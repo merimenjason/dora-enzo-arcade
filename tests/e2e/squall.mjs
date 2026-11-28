@@ -101,6 +101,7 @@ await tap('Space'); await wait(300);
 s = await st(); ok(s.screen === 'play' && !s.twoP && s.control === 'dora', 'Space starts a round as Dora');
 ok(s.muted === false, 'Space after clicking a button starts the round without clicking the button again');
 await figures('the opening');
+ok(await page.waitForFunction(() => window.__squall().scene?.guide && /Follow the glow to the washing: (press|hold)/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 2000 }).then(() => true, () => false), 'a round opens with a glow trail to the nearest washing, and the tip names the key for its next step');
 await wait(1200); s = await st();
 ok(s.scene.px.dora >= 80 && s.scene.px.dora <= 180, `the close third-person camera shows Dora ${s.scene.px.dora.toFixed(0)} px tall at 1440×900 (80-180)`);
 await shot('1-play');
@@ -178,12 +179,15 @@ ok(await page.waitForFunction(() => window.__squall().scene?.markerOn === true, 
 ok(['wait', 'go'].includes((await st()).scene.timed), 'a long jump shows the swing dial on the marker');
 // the swing: a long jump carries only while the bead is in the dial's blue stretch; wait for it, as a player would
 await shot('3-marker');
+{ const a = (await st()).scene.camAngle; ok(a >= 45 && a <= 85, `the camera stays three-quarters on to the wall with the marker up (${a.toFixed(0)}°)`); }
 ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'wait', null, { timeout: 2000 }).then(() => true, () => false), 'the bead goes round (not yet)');
 ok(await page.waitForFunction(() => window.__squall().scene?.timed !== 'wait' || /reach the blue, then/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1000 }).then(() => true, () => false) && /reach the blue|now for the long jump/.test(await page.textContent('.sq-tip')), 'and the tip explains the timing while it does');
 ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'go', null, { timeout: 2000, polling: 'raf' }).then(() => true, () => false), 'and the bead comes into the blue');
 // then pressed on time: the swing is put just inside the green window first, so a slow machine still lands the jump
 await G('g.dora.restAt = g.tick - Math.round(48 * 0.53)'); await page.keyboard.down('Space'); await wait(60); await page.keyboard.up('Space');
 await page.keyboard.up('KeyD'); ok(await sawAnim('jump'), 'Space jumps (jump clip)');
+{ let lo = 90, hi = 0; for (let i = 0; i < 12; i++) { const a = (await st()).scene.camAngle; lo = Math.min(lo, a); hi = Math.max(hi, a); await wait(40); }
+  ok(lo >= 45 && hi <= 85, `a jump towards the camera keeps the three-quarter angle, never square-on (${lo.toFixed(0)}-${hi.toFixed(0)}°)`); }
 await shot('3-jump');
 await idle(); d = await dora(); ok(d.b === gap[2] && d.f === gap[3], `and she lands on the marked hold (${d.b},${d.f}; marked ${gap[2]},${gap[3]} from ${gap[0]},${gap[1]})`);
 // a missed jump: with the assist off (T on the pause card) there are gaps nothing reaches; she drops and is caught
@@ -206,6 +210,7 @@ const pole = await G(`const p = g.pieces.find((p) => p.state === 'pole' && p.f >
 await putD(...pole) ; await aside();
 await tap('KeyE');
 ok(await sawAnim('grab'), 'E grabs with the grab clip');
+await wait(200); ok((await st()).scene.clips.dora === 'grab', 'and holds the reach a beat after the engine settles, so it reads');
 await idle(); d = await dora(); ok(d.carried === 1, 'and she carries the piece');
 // catching a piece blowing down
 await G(`const p = g.pieces.find((p) => p.state === 'pole' && Math.abs(p.f - g.dora.f) > 2); Object.assign(p, { state: 'falling', x: g.dora.b, y: g.dora.f + 0.5, vx: 0, vy: -0.004, spin: 0 })`);
@@ -286,6 +291,8 @@ const crow = await G('const c = g.crows.find((c) => c.state === "peck"); return 
 const watch = await G(`for (const dx of [2, 3, -2, -3]) for (const df of [0, -1, 1]) if (g.holds(a[0] + dx, a[1] + df) && a[1] + df >= 1) return [a[0] + dx, a[1] + df]; return null`, crow);
 if (watch) { await putD(...watch); await aside(); await G('g.crows.forEach((c) => { if (c.state === "peck") c.t = 0; })'); await wait(1500); }
 ok(await G('return g.crows.some((c) => c.state === "peck")'), 'the crow pecks while Dora is two bays off');
+ok(await page.evaluate(() => window.__squall().caws) > 0, 'it caws as it comes (counted, as the test runs muted)');
+ok((await st()).scene.tell, 'and a "!" tell marks where it is');
 await shot('8-crow');
 const perch = await G(`for (const dx of [0, -1, 1]) if (g.holds(a[0] + dx, a[1])) return [a[0] + dx, a[1]]; return null`, crow);
 if (perch) {
@@ -311,8 +318,9 @@ await G('for (const p of g.pieces.slice(0, 40)) { p.state = "banked"; p.how = "p
 await page.waitForFunction(() => window.__squall().screen === 'results', null, { timeout: 8000 });
 await wait(400);
 s = await st();
-ok(s.save.rounds === rounds0 + 1 && s.save.best, 'the round is saved under squall-v1');
-ok(await page.evaluate(() => JSON.parse(localStorage.getItem('squall-v1')).rounds) === rounds0 + 1, 'in localStorage');
+ok(s.save.rounds === rounds0 + 1 && s.save.best, 'the round is saved under squall-v2');
+ok(await page.evaluate(() => JSON.parse(localStorage.getItem('squall-v2')).rounds) === rounds0 + 1, 'in localStorage');
+ok(s.save.open === 2 && /evening squall/i.test(await page.textContent('.sq-card')), 'a starred round opens the evening block, and the card says so');
 ok((await page.textContent('.sq-card .tally')).includes('dry'), 'the results card tallies dry, damp and lost');
 { const h = await page.textContent('.sq-card h2'), sc = await page.textContent('.sq-card .score'), n = await G('return g.stars'), share = await G('return g.tally.share');
   ok(n === (share >= 0.75 ? 3 : share >= 0.55 ? 2 : share >= 0.3 ? 1 : 0) && (sc.match(/★/g) ?? []).length === n, `the stars (${n}) come from the share saved (${Math.round(share * 100)}%)`);
@@ -345,6 +353,19 @@ await page.click('.sq-card button:has-text("Start card")'); s = await st(); ok(s
 await page.click('.sq-card button:has-text("Two players")'); await wait(300); s = await st(); ok(s.screen === 'play' && s.twoP, 'the Two players button starts a two-player round');
 await tap('Escape'); await tap('KeyQ'); await tap('Digit2'); await wait(300); s = await st(); ok(s.screen === 'play' && s.twoP, 'and so does 2 on the start card');
 
+// ---------------------------------------------------------------- the evening block
+await tap('Escape'); await tap('KeyQ'); await wait(200); s = await st(); ok(s.screen === 'start', 'back to the start card');
+await tap('KeyB'); await wait(1200); s = await st(); ok(s.save.level === 1, 'B picks the evening block');
+ok(/Toa Payoh/.test(await page.textContent('.sq-card')), 'and the card names it');
+await readable('start card, evening block'); await shot('b2-start');
+await tap('Space'); await wait(1500);
+ok(await G('return g.lv.name') === 'Evening squall', 'Space plays the evening squall');
+await figures('the evening block');
+await G('g.gustAt = 1e9; g.crowAt = 1e9; g.frontSpeed = 0; g.front = 1.5; g.crows.length = 0');
+const mid = await G(`const p = g.pieces.find((p) => p.state === 'pole' && p.f >= 5 && p.f <= 8 && g.holds(p.b + 1, p.f) && p.b > 2 && p.b < 13); return [p.b, p.f]`);
+await putD(mid[0] + 1, mid[1]); await putE(mid[0], mid[1]); await wait(1600);
+s = await st(); ok(s.scene.onScreen.enzo && s.scene.px.enzo >= 30, `Enzo shows over the corridor parapet (${s.scene.px.enzo.toFixed(0)} px)`);
+await shot('b2-play');
 ok(errors.length === 0, `no page errors: ${errors.slice(0, 3).join(' | ')}`);
 await browser.close();
 console.log(`squall e2e: ${checks} checks passed`);

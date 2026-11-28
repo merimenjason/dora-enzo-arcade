@@ -54,13 +54,17 @@ export function doraPaths(g: SquallGame) {
 /** the way to the nearest washing on a pole, as the holds Dora would cross (hers first, the one beside the washing
  *  last), and the keys for its first step, for the first-timer's glow trail; no route when she is there or nothing is
  *  in reach */
-export function guideRoute(g: SquallGame) {
-  const d = g.dora;
+export function guideRoute(g: SquallGame, toEnzo = g.dora.carried.length >= CARRY_MAX) {
+  const d = g.dora, e = g.enzo;
   const none = { route: [] as { b: number; f: number }[], pad: null as Pad | null };
-  if (d.carried.length >= CARRY_MAX) return none;
   const paths = doraPaths(g);
   let best: { b: number; f: number; c: number } | null = null;
-  for (const p of g.pieces) {
+  // carrying: the way to a hold beside Enzo's window, where she hands it in
+  if (toEnzo) for (const b of [e.b, e.b - 1, e.b + 1]) {
+    if (!g.holds(b, e.f)) continue;
+    const c = paths.cost(b, e.f); if (c < Infinity && (!best || c < best.c)) best = { b, f: e.f, c };
+  }
+  else for (const p of g.pieces) {
     if (p.state !== 'pole' && p.state !== 'loose') continue;
     for (const b of [p.b, p.b - 1, p.b + 1]) {
       if (!g.holds(b, p.f)) continue;

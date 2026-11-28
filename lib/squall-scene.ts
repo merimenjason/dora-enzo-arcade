@@ -95,7 +95,7 @@ const LINGER = new Set<AnimState>(['grab', 'catch', 'caught', 'handIn', 'push', 
 /** each block's light: the afternoon (warm sun, the squall's slate) and the evening (an orange dusk, lit windows) */
 const PALETTE = [
   { sky: 'sky2.webp', wall: 'wall.webp', louvre: 'louvre.webp', glow: 0.22, bg: 0xc9a98e, sun: 0xffd9a6, sunI: 3.2, hemiSky: 0xcfdcf2, hemiGnd: 0x5a4a3c, hemiI: 1.0, exp: 1.05, rim: [1, 0.94, 0.85], fog: [0.55, 0.59, 0.65], sunAt: [70, 95, 85], lampI: 0 },
-  { sky: 'sky3.webp', wall: 'wall2.webp', louvre: 'louvre2.webp', glow: 1.0, bg: 0x6a4a5a, sun: 0xff9550, sunI: 2.5, hemiSky: 0xc0a8d8, hemiGnd: 0x4a3236, hemiI: 0.82, exp: 1.0, rim: [1, 0.78, 0.6], fog: [0.62, 0.46, 0.45], sunAt: [95, 38, 70], lampI: 1 },
+  { sky: 'sky3.webp', wall: 'wall2.webp', louvre: 'louvre2.webp', glow: 1.0, bg: 0x6a4a5a, sun: 0xffb27a, sunI: 1.8, hemiSky: 0xc0a8d8, hemiGnd: 0x4a3236, hemiI: 0.82, exp: 1.0, rim: [1, 0.78, 0.6], fog: [0.62, 0.46, 0.45], sunAt: [95, 38, 70], lampI: 1 },
 ];
 interface Cloth { o: T.Group; tint: T.Color; wind: { value: number }; wet: number; kind: string; fabric: number; base: T.Color }
 
@@ -156,7 +156,9 @@ export class SquallScene {
   /** for the browser tests' contact sheet: both heroes play this clip whatever the engine says (null: the engine's) */
   pose: AnimState | null = null;
   /** the glow trail to the nearest washing is on (the page turns it on for a round's first moments) */
-  guide = false;
+  /** the glow trail: off, to the nearest washing, or to Enzo's window */
+  guide: false | 'washing' | 'enzo' = false;
+  private trailKey = '';
   /** the trail's next step, as the keys to press (null when there is no trail) */
   guideNext: Pad | null = null;
   /** for the page: where the crow tell is on the canvas, in CSS pixels, and whether it is pinned to the edge (off screen) */
@@ -237,8 +239,8 @@ export class SquallScene {
       else if (name === 'louvre') m = std({ map: louvre, roughness: 0.3, emissiveMap: louvre, emissive: 0xffffff, emissiveIntensity: 0.22 });
       else if (name === 'ventwall') m = std({ map: vent, roughness: 0.95 });
       else if (name === 'ground') m = std({ map: ground, roughness: 0.6 });
-      else if (name === 'leaves') m = sway(new T.MeshStandardNodeMaterial({ map: leaves, color: 0xe2efd8, roughness: 0.75, alphaTest: 0.45, side: T.DoubleSide }));
-      else if (name === 'canopy-dark') m = sway(new T.MeshStandardNodeMaterial({ color: 0x2c4a2e, roughness: 0.9 }));
+      else if (name === 'leaves') m = sway(new T.MeshStandardNodeMaterial({ map: leaves, color: 0xffffff, roughness: 0.75, alphaTest: 0.45, side: T.DoubleSide }));
+      else if (name === 'canopy-dark') m = sway(new T.MeshStandardNodeMaterial({ color: 0x35573a, roughness: 0.9 }));
       else if (name === 'mosaic') m = std({ map: mosaic, roughness: 0.55 });
       else if (name === 'parapet') m = std({ map: parapet, roughness: 0.92 });
       else if (name === 'puddle') m = std({ color: 0x2a3340, roughness: 0.04, metalness: 0.6, envMap: env, envMapIntensity: 1.1 });
@@ -459,7 +461,7 @@ export class SquallScene {
     const corr = g.lv.side === 'corridor';
     // 1970s HDB paint: cream, mint, salmon pink and butter bands, three floors to a band, shifting at each stairwell; the
     // evening block wears one apricot coat (its painting), lightly varied
-    const tints = (corr ? [0xffffff, 0xfff4ea, 0xf7ebe4, 0xffffff, 0xfbf0e6] : [0xf6e9cc, 0xc9e2c2, 0xf3c3bb, 0xf5dca0, 0xbfd8e0]).map((c) => new T.Color(c));
+    const tints = (corr ? [0xf2ebe6, 0xe9e2dc, 0xf5eee8, 0xe4ddd8, 0xefe8e2] : [0xf6e9cc, 0xc9e2c2, 0xf3c3bb, 0xf5dca0, 0xbfd8e0]).map((c) => new T.Color(c));
     const by: Record<string, T.Matrix4[]> = {}, tintBy: Record<string, T.Color[]> = {};
     const add = (n: string, m: T.Matrix4, t?: T.Color) => { (by[n] ??= []).push(m); (tintBy[n] ??= []).push(t ?? tints[0]); };
     const band = (b: number, f: number) => tints[(Math.floor((f - 1) / 3) + (b >= 7 ? 2 : 0) + (b >= 15 ? 1 : 0)) % tints.length];
@@ -470,8 +472,11 @@ export class SquallScene {
         const k = g.cells[f][b].kind;
         if (corr) {
           // the corridor side: each bay brings its own stretch of corridor (the stairwells still need the strip)
-          const mod = k === 'stair' ? 'mod-stair' : k === 'pipe' ? 'corr-pipe' : k === 'ledge' ? 'corr-planter' : k === 'aircon' ? 'corr-meter' : 'corr-window';
+          // a drainpipe bay is a slim column carrying the pipe (the corridor runs on past it, so the view along the block is
+          // never walled off), on the open corridor with its meter cupboard
+          const mod = k === 'stair' ? 'mod-stair' : k === 'pipe' ? 'corr-meter' : k === 'ledge' ? 'corr-planter' : k === 'aircon' ? 'corr-meter' : 'corr-window';
           add(mod, this.place(b, f), band(b, f));
+          if (k === 'pipe') add('corr-pipe', this.place(b, f, 0, -0.13).multiply(new T.Matrix4().makeScale(0.35, 1, 1)), band(b, f));
           if (k === 'stair') add('corridor', this.place(b, f));
         } else {
           const mod = k === 'stair' ? 'mod-stair' : k === 'pipe' ? 'mod-pipe' : k === 'ledge' ? 'mod-ledge' : k === 'aircon' ? 'mod-aircon' : 'mod-window';
@@ -666,6 +671,8 @@ export class SquallScene {
     return v;
   }
   private enzoActing(g: SquallGame) {
+    // (a posed hero, in the test views, leans out as well)
+    if (this.pose && this.pose !== 'idle' && this.pose !== 'run') return true;
     const s = g.enzo.state; return s === 'push' || s === 'pull' || s === 'catch' || (s === 'carry' && g.enzo.t < 16);
   }
   private updateHeroes(g: SquallGame, dt: number) {
@@ -763,8 +770,13 @@ export class SquallScene {
       live.add(c.id);
       let v = this.crows.get(c.id);
       if (!v) {
-        const o = cloneSkinned(this.crowKit.scene); o.scale.setScalar(2.1);
-        o.traverse((m) => { const mm = m as T.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.frustumCulled = false; } });
+        // big for a crow, so it reads at a glance from a bay or two off; its gloss catches a cold sheen in the gloom
+        const o = cloneSkinned(this.crowKit.scene); o.scale.setScalar(2.6);
+        o.traverse((m) => {
+          const mm = m as T.Mesh; if (!mm.isMesh) return; mm.castShadow = true; mm.frustumCulled = false;
+          const mt = mm.material as T.MeshStandardMaterial;
+          if (mt.name === 'crow' && !mt.userData.sheen) { mt.emissive = new T.Color(0x1c2638); mt.roughness = 0.25; mt.userData.sheen = true; }
+        });
         const mixer = new T.AnimationMixer(o), acts = new Map<string, T.AnimationAction>();
         for (const cl of this.crowKit.animations) acts.set(cl.name, mixer.clipAction(cl));
         const bang = new T.Sprite(new T.SpriteMaterial({ map: this.bangTex, depthTest: false, transparent: true, fog: false })); bang.renderOrder = 10;
@@ -804,8 +816,8 @@ export class SquallScene {
       const p = v.bang.position.clone().applyMatrix4(this.cam.matrixWorldInverse), behind = p.z > 0;
       const n = v.bang.position.clone().project(this.cam);
       let x = n.x, y = n.y; if (behind) { x = -x; y = -y; }
-      const out = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.88;
-      if (out) { const k = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.84, 1e-3); x /= k; y /= k; }
+      const out = behind || Math.abs(x) > 0.92 || y > 0.8 || y < -0.8;
+      if (out) { const k = Math.max(Math.abs(x) / 0.9, y > 0 ? y / 0.68 : -y / 0.62, 1e-3); x /= k; y /= k; }
       const d = Math.hypot(n.x, n.y);
       if (!best || d < best.d) best = { x: (x + 1) / 2 * w, y: (1 - y) / 2 * h, edge: out, d };
     }
@@ -848,11 +860,13 @@ export class SquallScene {
   }
   /** the glow trail to the nearest washing, for a round's first moments: markers chasing along the holds */
   private updateTrail(g: SquallGame) {
-    const on = this.guide && !g.over && g.dora.state === 'idle';
+    const on = !!this.guide && !g.over && g.dora.state === 'idle';
     if (!on) { for (const t of this.trail) t.visible = false; if (!this.guide) this.guideNext = null; return; }
-    if (g.tick - this.trailAt > 10) {
-      this.trailAt = g.tick;
-      const r = guideRoute(g);
+    // fresh as soon as she settles on a new hold, so the tip never names the last hold's key
+    const at = `${g.dora.b},${g.dora.f},${this.guide}`;
+    if (g.tick - this.trailAt > 10 || at !== this.trailKey) {
+      this.trailAt = g.tick; this.trailKey = at;
+      const r = guideRoute(g, this.guide === 'enzo');
       this.guideNext = r.pad; this.trailPts = [];
       const pts = r.route.map((h) => { const o = holdOffset(g, h.b, h.f, g.holdKind(h.b, h.f)), v = facadeAt(h.b, h.f, o.out + 0.25, o.lx); v.y += o.up + 0.45; return v; });
       for (let i = 0; i + 1 < pts.length; i++) for (let k = i ? 0 : 1; k < 3; k++) this.trailPts.push(pts[i].clone().lerp(pts[i + 1], k / 3));

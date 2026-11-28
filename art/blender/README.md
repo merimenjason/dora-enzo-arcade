@@ -23,8 +23,20 @@ Finer detail for the figures, in stand-alone functions run in `chinchilla.py`'s 
 
 ## `squall_block.py`
 
-Builds Squall's HDB block kit (`public/art/squall/block.glb`): one facade module per kind of bay, the corridor, void deck, roof, end walls, water tanks, bamboo poles, pegs, the grounds, trees and lamp posts, crows and the basket. The louvre windows, vent blocks, bamboo and grounds are painted textures mapped onto their own UVs; the block pieces carry ambient occlusion baked in Cycles into a vertex colour attribute (`AO_SAMPLES`, default 96).
+Builds Squall's HDB block kit (`public/art/squall/block.glb`): one facade module per kind of bay for the flats side and for the corridor side (`corr-window`, `corr-planter`, `corr-meter`, `corr-pipe`: the evening block's open corridors, washing on poles out over the railing), the corridor, void deck, roof, end walls, water tanks, bamboo poles, pegs, the grounds and the basket, and the estate below: rain trees and angsanas (trunks, plus canopies of painted leaf cards that the game sways in gusts), lamp posts, the void deck's running drain, puddles, a covered linkway, two cars, a bicycle and an 80s dragon playground in mosaic tiles. The louvre windows, vent blocks, bamboo and grounds are painted textures mapped onto their own UVs; the block pieces carry ambient occlusion baked in Cycles into a vertex colour attribute (`AO_SAMPLES`, default 96).
 
 ```sh
 blender -b -P art/blender/squall_block.py -- --out public/art/squall/block.glb
+```
+
+## `squall_clips.py`
+
+Squall's own clips for Dora and Enzo, run by `chinchilla.py` when it builds the `squall` outfit, one clip per state in `lib/squall-clips.ts`. Dora's hang, grab, catch and caught each have their own silhouette at gameplay size (arms straight up with the legs dangling; one arm reaching out with the cloth; a hug to the chest with a hop; a startled flail with the raincoat flaring), and Enzo has his own shove, haul, hand-in and cheer. Arms raised past the big head are stretched along the bone so they still read.
+
+## `squall_crow.py`
+
+Squall's house crow: a glossy black body with a grey hood and a heavy beak, rigged like the chinchillas (one skinned mesh), with fly, hop, peck, carry-peg (a peg held in the beak), flap-off and idle clips.
+
+```sh
+blender -b -P art/blender/squall_crow.py -- --out public/art/squall/crow.glb --preview /tmp/crow.png
 ```

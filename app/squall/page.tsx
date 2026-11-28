@@ -71,6 +71,8 @@ export default function Squall() {
   const tellRef = useRef<HTMLImageElement | null>(null);
   const caws = useRef(0); const cawAt = useRef(0);
   const lastTimed = useRef('');
+  /** pieces grabbed so far and when the last one was, for the glow trail when she is lost */
+  const gotN = useRef(0); const gotAt = useRef(0);
 
   const setScreen = useCallback((s: Screen) => { screenRef.current = s; setScreenS(s); }, []);
   const setPaused = useCallback((p: boolean) => { pausedRef.current = p; setPausedS(p); }, []);
@@ -235,9 +237,14 @@ export default function Squall() {
         sc.aim = human ? { x: (any(dir.right) ? 1 : 0) - (any(dir.left) ? 1 : 0), y: (any(dir.up) ? 1 : 0) - (any(dir.down) ? 1 : 0) } : { x: 0, y: 0 };
         sc.showMarker = screenRef.current === 'play' && human;
         sc.follow = twoPRef.current ? 'both' : controlRef.current;
-        // a round's first moments: a glow trail to the nearest washing, until she has grabbed two pieces or 20 seconds pass
-        const got = g.pieces.reduce((n, p) => n + (p.state === 'carried' || p.state === 'banked' ? 1 : 0), 0);
-        sc.guide = screenRef.current === 'play' && human && g.tick < 20 * TPS && got < 2;
+        // the glow trail: in a round's first moments to the nearest washing (until she has grabbed two pieces or 20 seconds
+        // pass), and with assist on whenever she is lost (8 seconds without grabbing anything) or has an armful for Enzo
+        // (Dora's own: what she carries and has handed in, not what Enzo pulls in)
+        const got = g.pieces.reduce((n, p) => n + (p.state === 'carried' || (p.state === 'banked' && (p.how === 'handed' || p.how === 'carried-end')) ? 1 : 0), 0);
+        if (got !== gotN.current || g.tick < gotAt.current) { gotN.current = got; gotAt.current = g.tick; }
+        const opening = g.tick < 20 * TPS && got < 2, lost = g.opts.assist && g.tick - gotAt.current > 8 * TPS;
+        const carry = g.dora.carried.length, toEnzo = carry >= CARRY_MAX - 1;
+        sc.guide = screenRef.current === 'play' && human && (opening || lost || (g.opts.assist && toEnzo)) ? (toEnzo ? 'enzo' : 'washing') : false;
         sc.update(g, screenRef.current === 'play' && pausedRef.current ? 0 : dt);
         // the swing dial ticks as the bead comes into the blue
         if (sc.markerTimed === 'go' && lastTimed.current !== 'go') sfx('tick');
@@ -267,8 +274,9 @@ export default function Squall() {
       const k = !twoPRef.current ? { move: 'Arrows/WASD', jump: 'Space', act: 'E' } : ctl === 'dora' ? { move: 'WASD', jump: 'Space', act: 'E' } : { move: 'Arrows', jump: '.', act: '/' };
       if (ctl === 'dora' || twoPRef.current) {
         if (g.nearFalling(1.25)) { hint = `${k.act}: catch it!`; urgent = true; }
-        else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
+        else if (d.carried.length >= CARRY_MAX) hint = sceneRef.current?.guide === 'enzo' && sceneRef.current.guideNext ? `Arms full: follow the glow to Enzo: ${padWords(sceneRef.current.guideNext, k)}` : 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
         else if (g.reachable() && d.state === 'idle') { hint = `${k.act}: grab the washing`; urgent = true; }
+        else if (d.carried.length && sceneRef.current?.guide === 'enzo' && sceneRef.current.guideNext && d.state === 'idle') hint = `Carrying ${d.carried.length}: follow the glow to Enzo: ${padWords(sceneRef.current.guideNext, k)}`;
         else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
         else if (sceneRef.current?.markerTimed === 'wait') { hint = `Long jump: wait for the orange bead to reach the blue, then ${k.jump}`; urgent = true; }
         else if (sceneRef.current?.markerTimed === 'go') { hint = `In the blue: ${k.jump} now for the long jump!`; urgent = true; }
