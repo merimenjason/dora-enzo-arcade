@@ -13,6 +13,7 @@ ap.add_argument('--who', default='dora')
 ap.add_argument('--outfit', default='plain')
 ap.add_argument('--out', required=True)
 ap.add_argument('--preview', default='')
+ap.add_argument('--fluff', action='store_true', help='bigger glossy eyes, fluffier cheeks and tail (Jong round 2); off by default so other games keep their look')
 args = ap.parse_args(argv)
 
 FUR = {'dora': ((0.95, 0.91, 0.84), (0.99, 0.97, 0.93)), 'enzo': ((0.56, 0.57, 0.60), (0.80, 0.80, 0.82))}[args.who]
@@ -364,6 +365,46 @@ if args.outfit == 'jong':
             (10, P(root=((0, 0, 0), (0, 0.06, 0)), body=((r(10), r(14), 0),), head=((r(-16), 0, r(10)),), arm_L=((r(-80), 0, r(-10)),), arm_R=((r(-170), 0, r(30)),), leg_L=((r(-20), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-20), 0, r(30)),), ear_L=((0, r(-14), 0),), ear_R=((0, r(14), 0),))),
             (20, P(body=((r(10), r(-14), 0),), head=((r(-16), 0, r(-10)),), arm_L=((r(-170), 0, r(-30)),), arm_R=((r(-80), 0, r(10)),), leg_L=((r(10), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-30)),), ear_L=((0, r(14), 0),), ear_R=((0, r(-14), 0),))),
         ])
+
+# ---- optional extra fluff (--fluff). Each pass finds parts by name and only grows or adds, so the base rig is untouched.
+def _part(name):
+    for o, bn in PARTS:
+        if o.name == name: return o, bn
+    return None, None
+
+def fluff_eyes():
+    """bigger, glossier eyes: each eye a fifth larger and a little forward, a big soft highlight and a small sharp one"""
+    for s, n in ((1, 'L'), (-1, 'R')):
+        ey, _ = _part(f'eye.{n}')
+        if ey: ey.scale = (ey.scale[0] * 1.22, ey.scale[1] * 1.1, ey.scale[2] * 1.22); ey.location.y -= 0.004
+        sh, _ = _part(f'shine.{n}')
+        if sh: sh.scale = (sh.scale[0] * 1.35, sh.scale[1], sh.scale[2] * 1.35); sh.location = (s * 0.082, -0.203, 0.625)
+        sh2, _ = _part(f'shine2.{n}')
+        if sh2: sh2.scale = (sh2.scale[0] * 1.4, sh2.scale[1], sh2.scale[2] * 1.4); sh2.location = (s * 0.118, -0.2, 0.552)
+
+def fluff_cheeks():
+    """puffier cheeks: a ring of small fur tufts round each cheek so the face reads round and soft"""
+    for s, n in ((1, 'L'), (-1, 'R')):
+        ck, bn = _part(f'cheek.{n}')
+        if not ck: continue
+        ck.scale = (ck.scale[0] * 1.08, ck.scale[1] * 1.05, ck.scale[2] * 1.1)
+        for k in range(5):
+            a = math.radians(-70 + k * 35)
+            attach(ball(f'cheekfluff.{n}{k}', (s * (0.17 + 0.06 * math.cos(a)), -0.08, 0.49 + 0.05 * math.sin(a)), (0.032, 0.028, 0.03), ck.data.materials[0], 12, 8), bn)
+
+def fluff_tail():
+    """a fuller plume: the tail balls a little bigger, with side puffs and a soft tip"""
+    for k in range(4):
+        tb, _ = _part(f'tail{k}')
+        if tb: tb.scale = (tb.scale[0] * 1.15, tb.scale[1] * 1.1, tb.scale[2] * 1.12)
+    t0, bn = _part('tail1')
+    if not t0: return
+    m = t0.data.materials[0]
+    for k, (x, y, z, rr) in enumerate(((0.07, 0.25, 0.32, 0.07), (-0.07, 0.25, 0.32, 0.07), (0.06, 0.29, 0.43, 0.065), (-0.06, 0.29, 0.43, 0.065), (0, 0.24, 0.55, 0.07))):
+        attach(ball(f'tailfluff{k}', (x, y, z), (rr, rr * 0.9, rr), m, 14, 9), bn)
+
+if args.fluff:
+    fluff_eyes(); fluff_cheeks(); fluff_tail()
 
 # bake each part (subsurf applied), give it one full-weight vertex group, and join into one skinned mesh
 bpy.ops.object.select_all(action='DESELECT')

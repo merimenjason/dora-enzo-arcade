@@ -1,5 +1,5 @@
 // Jong sounds, all synthesised with WebAudio and driven by the engine's beat: the big lion drum (a deep boom with a
-// stick crack) on every beat, the cymbals on the second and fourth, a woodblock tick in the count-in, firecracker
+// stick crack) on every beat in each stage's own pattern, the cymbals on the second and fourth, a woodblock tick in the count-in, firecracker
 // bangs on the off-beats, a gong for the lettuce, a wooden knock for a stumble and bright chimes for good timing.
 // Silent until the first key or click, and muted with M.
 export class JongSound {
@@ -29,11 +29,20 @@ export class JongSound {
     s.buffer = this.noise; fl.type = kind; fl.frequency.value = f; fl.Q.value = q;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(fl); fl.connect(g); g.connect(o); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
-  /** the drum on a beat: `n` is the beat number (cymbals on the odd ones), `count` for the count-in */
-  beat(n: number, count: boolean) {
+  /** the drum on a beat: `n` is the beat number (cymbals on the odd ones), `count` for the count-in. `drum` is the
+   * stage's bar of eighth notes (2 big, 1 light, 0 rest): the beat itself always sounds, at least lightly, so there is
+   * always a hit to jump on, and the eighth after it is played half a beat later, which is where the later stages
+   * put their syncopated big hits. */
+  beat(n: number, count: boolean, drum: number[] = [2, 0, 1, 0, 2, 0, 1, 0], beatSec = 2 / 3) {
     if (count) { this.tone(1250, 0.06, 'square', 0.12); return; }
-    this.tone(120, 0.32, 'sine', 0.9, 48); this.hiss(0.05, 2400, 0.8, 0.25);
+    const i = ((n % 4) + 4) % 4 * 2, on = Math.max(1, drum[i] ?? 2), off = drum[i + 1] ?? 0;
+    this.hit(on, 0);
+    if (off) this.hit(off, beatSec / 2);
     if (n % 2 === 1) { this.hiss(0.5, 7000, 0.6, 0.22, 'highpass'); this.tone(830, 0.35, 'square', 0.03); this.tone(1170, 0.3, 'square', 0.025); }
+  }
+  private hit(v: number, at: number) {
+    if (v >= 2) { this.tone(120, 0.32, 'sine', 0.9, 48, at); this.hiss(0.05, 2400, 0.8, 0.25, 'bandpass', at); }
+    else { this.tone(150, 0.18, 'sine', 0.5, 70, at); this.hiss(0.04, 3200, 0.9, 0.16, 'bandpass', at); }
   }
   bang() { this.hiss(0.16, 1500, 0.5, 0.75); this.tone(160, 0.12, 'square', 0.25, 50); this.hiss(0.08, 4000, 1, 0.3, 'bandpass', 0.05); }
   good(perfect: boolean) { this.tone(perfect ? 1320 : 990, 0.18, 'triangle', 0.18); if (perfect) this.tone(1760, 0.22, 'triangle', 0.12, undefined, 0.06); }

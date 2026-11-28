@@ -14,8 +14,8 @@ class Fwd(types.ModuleType):
 def gltf(**kw): return _bpy.ops.export_scene.gltf(**kw, **PACK)
 sys.modules['bpy'] = Fwd(_bpy, {'ops': Fwd(_bpy.ops, {'export_scene': Fwd(_bpy.ops.export_scene, {'gltf': gltf})})})
 jobs = {
-    'dora': ('chinchilla.py', ['--who', 'dora', '--outfit', 'jong', '--out', os.path.join(OUT, 'dora.glb')]),
-    'enzo': ('chinchilla.py', ['--who', 'enzo', '--outfit', 'jong', '--out', os.path.join(OUT, 'enzo.glb')]),
+    'dora': ('chinchilla.py', ['--who', 'dora', '--outfit', 'jong', '--fluff', '--out', os.path.join(OUT, 'dora.glb')]),
+    'enzo': ('chinchilla.py', ['--who', 'enzo', '--outfit', 'jong', '--fluff', '--out', os.path.join(OUT, 'enzo.glb')]),
     'lion': ('jong-lion.py', ['--out', os.path.join(OUT, 'lion.glb')]),
     'set': ('jong-set.py', ['--out', os.path.join(OUT, 'set.glb')]),
 }

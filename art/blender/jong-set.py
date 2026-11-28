@@ -2,7 +2,8 @@
 # the steel pole (shaft, cap and foot, so the game can stand poles of any height), the red mat with its gold border,
 # a row of three Peranakan shophouses (the painted facade planar-mapped onto its front, a clay-tile roof, cornice and
 # five-foot-way ledge), a red paper lantern, the lion drum on its stand, the cymbal pair, a string of firecrackers, the
-# lettuce gantry with the lettuce and its red packet (cai qing) on a hook, and the gold rope posts that hold the crowd.
+# lettuce gantry with the lettuce and its red packet (cai qing) on a hook, the gold rope posts that hold the crowd, and
+# (round 2) a crossbar for joined poles, the skirted stage, a void deck pillar and a string of three small lanterns.
 # Run: blender -b -P art/blender/jong-set.py -- --out public/art/jong/set.glb [--preview out.png]
 # Materials carry base colours; the game shades them and lays the painted textures on by material name (`facade`,
 # `mat`, `cracker`, `roof`, `drum`).
@@ -90,9 +91,12 @@ def uv_planar(o, axis, a0, a1, b0, b1, su=1.0, sv=1.0):
 def at(o, x): o.location.x += x; return o
 
 # ---- the pole: a shaft one metre tall (scaled to height by the game), a flat cap with a rim, and a flared foot
-shaft = group('pole-shaft', [cyl((0, 0, 0.5), 0.06, 1.0, steel, verts=24)])
-cap = group('pole-cap', [bevel(cyl((0, 0, 0.025), 0.24, 0.05, steel, verts=40), 0.012), torus((0, 0, 0.05), 0.225, 0.012, steel), cyl((0, 0, -0.04), 0.07, 0.08, steel, r2=0.06, verts=24)])
-foot = group('pole-foot', [bevel(cyl((0, 0, 0.02), 0.22, 0.04, steel, verts=32), 0.01), cyl((0, 0, 0.1), 0.12, 0.14, steel, r2=0.065, verts=24)])
+# slim: a 9 cm pillar under a small round 32 cm top, the size of the real competition poles
+shaft = group('pole-shaft', [cyl((0, 0, 0.5), 0.045, 1.0, steel, verts=20)])
+cap = group('pole-cap', [bevel(cyl((0, 0, 0.02), 0.16, 0.04, steel, verts=36), 0.01), torus((0, 0, 0.04), 0.15, 0.01, steel), cyl((0, 0, -0.05), 0.055, 0.1, steel, r2=0.045, verts=20)])
+foot = group('pole-foot', [bevel(cyl((0, 0, 0.02), 0.2, 0.04, steel, verts=32), 0.01), cyl((0, 0, 0.09), 0.09, 0.12, steel, r2=0.048, verts=20)])
+# a crossbar that joins two poles a little below their tops: one metre long along X, the game scales and turns it
+group('brace', [cyl((0.5, 0, 0), 0.022, 1.0, steel, rot=(0, r(90), 0), verts=12)])
 for o, x in ((shaft, 0), (cap, 0), (foot, 0)): at(o, x)
 
 # ---- the mat: 6 x 11 metres of red felt (the texture repeats every metre and a half) with a gold border
@@ -177,6 +181,27 @@ for k in range(14):
     o.rotation_euler = Euler((r(25) * math.sin(a), r(25) * math.cos(a), a)); lt.append(o)
 lt += [ball((0, 0, -0.1), (0.07, 0.07, 0.08), leaf2, 12, 8), box((0, -0.02, -0.34), (0.11, 0.025, 0.17), packet), box((0, -0.034, -0.3), (0.06, 0.004, 0.06), gold), cyl((0, 0, -0.04), 0.006, 0.08, cord, verts=6)]
 let = group('lettuce', lt); at(let, 12.3)
+
+# ---- the stage: a low platform the lion starts from, red felt on top with a pleated gold-and-red skirt, 3 x 2 m, 0.4 m tall
+st = [bevel(box((0, 0, 0.38), (3.0, 2.0, 0.04), matm), 0.008), box((0, 0, 0.19), (2.9, 1.9, 0.34), wood)]
+for k in range(30):
+    t = k / 30; per = 2 * (3.0 + 2.0); d = t * per
+    if d < 3.0: x, y, rot = -1.5 + d, -1.02, 0
+    elif d < 5.0: x, y, rot = 1.52, -1.0 + (d - 3.0), r(90)
+    elif d < 8.0: x, y, rot = 1.5 - (d - 5.0), 1.02, 0
+    else: x, y, rot = -1.52, 1.0 - (d - 8.0), r(90)
+    st.append(box((x, y, 0.19), (0.3, 0.035, 0.34), velvet if k % 2 else red, rot=(0, 0, rot)))
+for sy in (1, -1): st.append(box((0, sy * 1.04, 0.35), (3.06, 0.02, 0.05), gold))
+for sx in (1, -1): st.append(box((sx * 1.54, 0, 0.35), (0.02, 2.06, 0.05), gold))
+group('stage', st); at(bpy.data.objects['stage'], 17)
+# ---- a void deck pillar (square, tiled to shoulder height, painted above) for the lunchtime stage
+group('pillar', [box((0, 0, 1.6), (0.6, 0.6, 3.2), plaster), box((0, 0, 0.6), (0.64, 0.64, 1.2), mat('tile', (0.55, 0.36, 0.3), 0.6))])
+at(bpy.data.objects['pillar'], 20)
+# ---- a short string of three small lanterns on a cord, 2 m between its ends, for over the five-foot way and the mat
+ls = [cyl((1.0, 0, 0), 0.006, 2.0, cord, rot=(0, r(90), 0), verts=6)]
+for k, x in enumerate((0.4, 1.0, 1.6)):
+    ls += [ball((x, 0, -0.2), (0.12, 0.12, 0.15), red, 16, 10), cyl((x, 0, -0.06), 0.045, 0.03, gold, verts=12), cyl((x, 0, -0.34), 0.045, 0.03, gold, verts=12), cyl((x, 0, -0.43), 0.01, 0.14, tassel, verts=6)]
+group('lantern-string', ls); at(bpy.data.objects['lantern-string'], 22)
 
 # ---- the gold rope posts and a red velvet rope between two of them
 group('post', [bevel(cyl((0, 0, 0.02), 0.13, 0.04, gold, verts=24), 0.008), cyl((0, 0, 0.45), 0.03, 0.85, gold, verts=16), ball((0, 0, 0.92), (0.06, 0.06, 0.06), gold, 14, 8)])

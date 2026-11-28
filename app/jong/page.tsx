@@ -4,7 +4,7 @@
 // head and tail pressed together, the key letters over the poles you can jump to), the start card, pause, the
 // results card and the save. Rules in lib/jong-game.ts, drawing in lib/jong-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BEAT, CHEER, JongGame, POLES, TPS, parseSave, record, type Dir, type Ev, type Flourish, type Input, type Save, SAVE_KEY } from '@/lib/jong-game';
+import { CHEER, JongGame, STAGES, TPS, parseSave, record, type Dir, type Ev, type Flourish, type Input, type Save, SAVE_KEY } from '@/lib/jong-game';
 import type { JongScene, Marker } from '@/lib/jong-scene';
 import { JongSound } from './sound';
 import './jong.css';
@@ -14,6 +14,7 @@ type Toast = { id: number; text: string; tone: 'gold' | 'good' | 'bad' | 'info' 
 type Hud = {
   beats: { x: number; bang: number | null; n: number }[]; ring: number; win: number; lanterns: number; cheer: number;
   doraLit: boolean; enzoLit: boolean; sync: '' | 'in' | 'off' | 'wait'; markers: Marker[]; prompt: string; sub: string; phase: string; big: boolean;
+  span: number; twoP: boolean; lionX: number; call: string;
 };
 const art = (n: string) => `/art/jong/${n}`;
 const KEY_DIR: Record<string, Dir> = { KeyA: 'left', ArrowLeft: 'left', KeyW: 'ahead', ArrowUp: 'ahead', KeyD: 'right', ArrowRight: 'right' };
@@ -21,9 +22,8 @@ const KEY_FL: Record<string, Flourish> = { KeyQ: 'blink', KeyE: 'jaw', KeyS: 'sh
 const DIR_KEY: Record<Dir, string> = { left: 'A', ahead: 'W', right: 'D' };
 const WHY: Record<string, string> = { late: 'Late! Stumble', early: 'Early! Stumble', enzo: 'Enzo missed the lift', startle: 'Startled by the bangs', wobble: 'The pole wobbles' };
 const FL_NAME: Record<Flourish, string> = { blink: 'Blink', jaw: 'Jaw snap', shake: 'Head shake' };
-/** how many ticks of beats the bar shows to the right of the ring */
-const SPAN = BEAT * 3;
-const emptyHud = (): Hud => ({ beats: [], ring: 0, win: 0, lanterns: 1, cheer: 30, doraLit: false, enzoLit: false, sync: '', markers: [], prompt: '', sub: '', phase: '', big: false });
+const FL_KEY: Record<Flourish, string> = { blink: 'Q', jaw: 'E', shake: 'S' };
+const emptyHud = (): Hud => ({ beats: [], ring: 0, win: 0, lanterns: 1, cheer: 30, doraLit: false, enzoLit: false, sync: '', markers: [], prompt: '', sub: '', phase: '', big: false, span: 120, twoP: false, lionX: 0.5, call: '' });
 
 export default function JongPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -37,7 +37,7 @@ export default function JongPage() {
   const [save, setSaveS] = useState<Save>(() => parseSave(null)); const saveRef = useRef(save);
   const [hud, setHud] = useState<Hud>(emptyHud);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [result, setResult] = useState<{ cheer: number; stars: number; best: boolean; stats: JongGame['stats']; twoP: boolean; assist: boolean } | null>(null);
+  const [result, setResult] = useState<{ cheer: number; stars: number; best: boolean; opened: boolean; stage: number; stats: JongGame['stats']; twoP: boolean; assist: boolean } | null>(null);
   const tap = useRef<Input>({});
   const pressT = useRef({ dora: -99, enzo: -99, sync: '' as Hud['sync'], syncT: -99 });
   const toastId = useRef(0);
@@ -52,9 +52,11 @@ export default function JongPage() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 1100);
   };
 
-  const start = useCallback(() => {
-    const s = saveRef.current;
-    gameRef.current = new JongGame({ seed: (s.plays * 7 + 3) % 997 + 1, assist: s.assist, twoP: s.twoP });
+  const start = useCallback((stage?: number) => {
+    let s = saveRef.current;
+    if (stage !== undefined && stage !== s.stage && stage < s.unlocked) { s = { ...s, stage }; setSave(s); }
+    gameRef.current = new JongGame({ seed: (s.plays * 7 + 3) % 997 + 1, assist: s.assist, twoP: s.twoP, stage: s.stage });
+    sceneRef.current?.setStage(gameRef.current.stage);
     tap.current = {}; pressT.current = { dora: -99, enzo: -99, sync: '', syncT: -99 }; doneAt.current = -1; log.current = [];
     setResult(null); setToasts([]); setPaused(false); setScreen('play');
     soundRef.current?.unlock();
@@ -67,7 +69,9 @@ export default function JongPage() {
     if (e.type !== 'beat') log.current.push(e.type === 'stumble' ? `stumble:${e.why}` : e.type === 'jump' ? `jump:${e.kind}:${e.grade}` : e.type === 'flourish' ? `flourish:${e.move}:${e.gain}` : e.type === 'select' ? `select:${e.dir}` : e.type);
     if (log.current.length > 60) log.current.shift();
     switch (e.type) {
-      case 'beat': snd?.beat(e.n, g.phase === 'intro' || e.n < 3); break;
+      case 'beat': snd?.beat(e.n, g.phase === 'intro' || e.n < 3, g.stage.drum, g.beatLen / TPS); break;
+      case 'call': toast(`The crowd calls for a ${FL_NAME[e.move].toLowerCase()}! ${FL_KEY[e.move]} on the beat`, 'info'); break;
+      case 'answer': snd?.cheer(); toast(`The crowd roars! +${CHEER.call}`, 'gold'); break;
       case 'bang': snd?.bang(); break;
       case 'select': snd?.select(); break;
       case 'jump': snd?.good(e.grade === 'perfect'); toast(e.grade === 'perfect' ? (e.kind === 'leap' ? 'Perfect leap!' : 'Perfect!') : 'Good', e.grade === 'perfect' ? 'gold' : 'good');
@@ -108,7 +112,7 @@ export default function JongPage() {
         }
         if (g.over && doneAt.current >= 0 && g.t - doneAt.current > TPS * 1.6 && screenRef.current === 'play') {
           const r = record(saveRef.current, g); setSave(r.save);
-          setResult({ cheer: g.cheer, stars: g.stars, best: r.best, stats: { ...g.stats }, twoP: g.twoP, assist: g.assist }); setScreen('results');
+          setResult({ cheer: g.cheer, stars: g.stars, best: r.best, opened: r.opened, stage: g.stage.id, stats: { ...g.stats }, twoP: g.twoP, assist: g.assist }); setScreen('results');
         }
       } else acc = 0;
       if (sc) sc.render(screenRef.current === 'start' ? null : g, pausedRef.current ? 0 : dt, reduced);
@@ -140,10 +144,15 @@ export default function JongPage() {
         if (c === 'Space' || c === 'Enter' || c === 'NumpadEnter') start();
         else if (c === 'KeyT') setSave({ ...saveRef.current, assist: !saveRef.current.assist });
         else if (c === 'Digit2' || c === 'Digit1' || c === 'Numpad2' || c === 'Numpad1') setSave({ ...saveRef.current, twoP: c.endsWith('2') });
+        else if (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'KeyA' || c === 'KeyD') {
+          const sv = saveRef.current, d = c === 'ArrowLeft' || c === 'KeyA' ? -1 : 1, st = Math.max(0, Math.min(sv.unlocked - 1, sv.stage + d));
+          if (st !== sv.stage) setSave({ ...sv, stage: st });
+        }
         return;
       }
       if (scr === 'results') {
-        if (c === 'Space' || c === 'KeyR' || c === 'Enter') start(); else if (c === 'Escape') toStart();
+        const g = gameRef.current, next = g && g.over && g.stage.id + 1 < saveRef.current.unlocked ? g.stage.id + 1 : -1;
+        if (c === 'Space' || c === 'Enter') start(next >= 0 ? next : undefined); else if (c === 'KeyR') start(); else if (c === 'Escape') toStart();
         return;
       }
       // playing
@@ -168,8 +177,8 @@ export default function JongPage() {
       return {
         ready: !!sc, screen: screenRef.current, paused: pausedRef.current, save: saveRef.current, backend: sc?.backend ?? '',
         game: g && { t: g.t, phase: g.phase, at: g.at, sel: g.sel, choice: g.choice, choices: g.choices, cheer: g.cheer, lanterns: g.lanterns, stars: g.stars, assist: g.assist, twoP: g.twoP, win: g.win,
-          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, fire: g.fire, stats: g.stats, over: g.over, last: POLES.length - 1 },
-        probe: sc?.probe(), clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
+          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, fire: g.fire, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen, call: g.call },
+        probe: sc?.probe(), stageKey: sc?.stageKey, clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
       };
     };
   }, []);
@@ -203,13 +212,18 @@ export default function JongPage() {
           <div className="jg-prompt"><p className="jg-p1">{hud.prompt}</p>{hud.sub && <p className="jg-p2">{hud.sub}</p>}</div>
           <div className="jg-beatbar">
             <div className="jg-track">
-              <div className="jg-window" style={{ width: `${(hud.win * 2 / SPAN) * 80}%`, left: `calc(12% - ${(hud.win / SPAN) * 80}%)` }} />
-              {hud.beats.map((b) => <img key={b.n} className="jg-hit" src={art('hud-hit.webp')} alt="" style={{ left: `${b.x}%` }} />)}
+              <div className="jg-window" style={{ width: `${(hud.win * 2 / hud.span) * 80}%`, left: `calc(12% - ${(hud.win / hud.span) * 80}%)` }} />
+              <div className={`jg-target ${hud.ring > 0.6 ? 'hot' : ''}`} />
+              {hud.beats.map((b, i) => <img key={b.n} className={`jg-hit ${i === 0 ? 'next' : ''}`} src={art('hud-hit.webp')} alt="" style={{ left: `${b.x}%` }} />)}
+              {hud.big && hud.twoP && hud.beats.slice(0, 2).map((b) => (
+                <span key={`p${b.n}`} className="jg-both" style={{ left: `${b.x}%` }}><img src={art('hud-paw-dora.webp')} alt="" /><img src={art('hud-paw-enzo.webp')} alt="" /></span>
+              ))}
               {hud.beats.filter((b) => b.bang !== null).map((b) => <img key={`b${b.n}`} className="jg-bang" src={art('hud-cracker.webp')} alt="" style={{ left: `${b.bang}%` }} />)}
               <img className="jg-ring" src={art('hud-ring.webp')} alt="" style={{ transform: `translate(-50%,-50%) scale(${1 + hud.ring * 0.25})` }} />
             </div>
           </div>
-          <div className="jg-toasts">{toasts.map((t) => <p key={t.id} className={`jg-toast ${t.tone}`}>{t.text}</p>)}</div>
+          <div className={`jg-toasts ${hud.lionX < 0.5 ? 'right' : 'left'}`}>{toasts.map((t) => <p key={t.id} className={`jg-toast ${t.tone}`}>{t.text}</p>)}</div>
+          {hud.call && <div className="jg-call"><p>{hud.call}</p></div>}
         </div>
       )}
 
@@ -218,13 +232,23 @@ export default function JongPage() {
           <img className="jg-cardart" src={art('start-card.webp')} alt="" />
           <div className="jg-panel jg-panel-start">
             <h1>Jong</h1>
-            <p className="jg-lede">A lion dance on the high poles for a shop opening in Joo Chiat. Dora is the head, Enzo the tail. Dance from pole to pole on the drum, shake off the firecrackers and pluck the lettuce.</p>
+            <p className="jg-lede">A lion dance on the high poles. Dora is the head, Enzo the tail. Dance from pole to pole on the drum, shake off the firecrackers, answer the crowd and pluck the lettuce.</p>
+            <div className="jg-stages" role="group" aria-label="Stage">
+              {STAGES.map((st) => {
+                const open = st.id < save.unlocked, b = save.stages[st.id];
+                return (
+                  <button key={st.id} className={`${save.stage === st.id ? 'on' : ''} ${open ? '' : 'locked'}`} disabled={!open} onClick={() => setSave({ ...saveRef.current, stage: st.id })}>
+                    {st.id + 1}. {st.name} <small>{open ? (b.cleared ? `${st.place} · best ${b.best} · ${b.stars}/3` : st.place) : 'clear the one before to open'}</small>
+                  </button>
+                );
+              })}
+            </div>
             <ul className="jg-keys">
               <li><kbd>A</kbd><kbd>W</kbd><kbd>D</kbd> <span>pick the next pole (or arrows)</span></li>
               <li><kbd>Space</kbd> <span>jump on the drum beat (Dora)</span></li>
               <li><kbd>Enter</kbd> <span>lift for a big leap (Enzo, 2 players)</span></li>
               <li><kbd>Q</kbd><kbd>E</kbd><kbd>S</kbd> <span>blink, snap the jaw, shake the head</span></li>
-              <li><kbd>Esc</kbd> <span>pause</span> <kbd>R</kbd> <span>restart</span> <kbd>M</kbd> <span>sound</span></li>
+              <li><kbd>Esc</kbd> <span>pause</span> <kbd>R</kbd> <span>restart</span> <kbd>M</kbd> <span>sound</span> <kbd>A</kbd><kbd>D</kbd> <span>stage, here</span></li>
             </ul>
             <div className="jg-opts">
               <button className={!save.twoP ? 'on' : ''} onClick={() => setSave({ ...saveRef.current, twoP: false })}>1 player <small>Enzo follows you</small></button>
@@ -232,8 +256,8 @@ export default function JongPage() {
               <button className="jg-assist" onClick={() => setSave({ ...saveRef.current, assist: !saveRef.current.assist })}>Timing: {save.assist ? 'wide' : 'strict'} <small>T to change</small></button>
             </div>
             <div className="jg-row">
-              <button className="jg-go" disabled={!ready} onClick={start}>{ready ? 'Start the dance (Space)' : failed ? 'Could not start 3D' : 'Loading the lion…'}</button>
-              {save.plays > 0 && <p className="jg-small">Best cheer {save.best} · {save.cleared} dances</p>}
+              <button className="jg-go" disabled={!ready} onClick={() => start()}>{ready ? 'Start the dance (Space)' : failed ? 'Could not start 3D' : 'Loading the lion…'}</button>
+              {save.plays > 0 && <p className="jg-small">{save.plays} dances · {save.unlocked} of {STAGES.length} stages open</p>}
             </div>
             {failed && <p className="jg-small jg-red">{failed}</p>}
           </div>
@@ -245,19 +269,25 @@ export default function JongPage() {
           <img className="jg-cardart" src={art('results-card.webp')} alt="" />
           <div className="jg-panel jg-panel-results">
             <h2>Huat ah!</h2>
+            <p className="jg-stagename">{STAGES[result.stage].name}</p>
             <p className="jg-stars" aria-label={`${result.stars} of 3 lanterns`}>{[0, 1, 2].map((i) => <img key={i} className={i < result.stars ? 'on' : 'off'} src={art(i < result.stars ? 'hud-lantern-lit.webp' : 'hud-lantern-dim.webp')} alt="" />)}</p>
-            <p className="jg-big">Cheer {result.cheer}{result.best && <span className="jg-best"> new best!</span>}</p>
+            <p className="jg-big">Cheer {result.cheer}</p>
+            {result.best && <p className="jg-best">New best for this stage!</p>}
+            {result.opened && <p className="jg-opened">Stage {result.stage + 2} is open: {STAGES[result.stage + 1].name}</p>}
             <dl className="jg-grades">
               <div><dt>Perfect</dt><dd>{result.stats.perfect}</dd></div>
               <div><dt>Good</dt><dd>{result.stats.good}</dd></div>
               <div><dt>Stumbles</dt><dd>{result.stats.stumbles}</dd></div>
               <div><dt>Big leaps</dt><dd>{result.stats.leaps}</dd></div>
               <div><dt>Flourishes</dt><dd>{result.stats.flourishes}</dd></div>
+              <div><dt>Crowd calls answered</dt><dd>{result.stats.calls}</dd></div>
               <div><dt>Firecrackers scared</dt><dd>{result.stats.scares}</dd></div>
             </dl>
-            <p className="jg-small">{result.twoP ? 'Two players' : 'One player'} · timing {result.assist ? 'wide' : 'strict'} · best {save.best}</p>
+            <p className="jg-small">{result.twoP ? 'Two players' : 'One player'} · timing {result.assist ? 'wide' : 'strict'} · best {save.stages[result.stage].best}</p>
             <div className="jg-row">
-              <button className="jg-go" onClick={start}>Dance again (Space)</button>
+              {result.stage + 1 < save.unlocked && result.stars > 0
+                ? <><button className="jg-go" onClick={() => start(result.stage + 1)}>Next stage (Space)</button><button onClick={() => start()}>Again (R)</button></>
+                : <button className="jg-go" onClick={() => start()}>Dance again (Space)</button>}
               <button onClick={toStart}>Start card (Esc)</button>
             </div>
           </div>
@@ -271,7 +301,7 @@ export default function JongPage() {
             <p>The drummer is waiting.</p>
             <div className="jg-row">
               <button className="jg-go" onClick={() => setPaused(false)}>Back to the dance (Esc)</button>
-              <button onClick={start}>Restart (R)</button>
+              <button onClick={() => start()}>Restart (R)</button>
               <button onClick={toStart}>Start card</button>
             </div>
           </div>
@@ -283,13 +313,15 @@ export default function JongPage() {
 
 /** the HUD for this frame, from the game */
 function makeHud(g: JongGame, sc: JongScene, pr: { dora: number; enzo: number; sync: Hud['sync']; syncT: number }): Hud {
+  const SPAN = g.beatLen * 3, B = g.beatLen;
   const beats = g.upcoming(5).filter((b) => b.dt >= -g.win && b.dt <= SPAN && b.n >= 0).map((b) => ({
-    n: b.n, x: 12 + (b.dt / SPAN) * 80, bang: b.bang && b.dt + BEAT / 2 <= SPAN ? 12 + ((b.dt + BEAT / 2) / SPAN) * 80 : null,
+    n: b.n, x: 12 + (b.dt / SPAN) * 80, bang: b.bang && b.dt + B / 2 <= SPAN ? 12 + ((b.dt + B / 2) / SPAN) * 80 : null,
   }));
   const { off } = g.nearest(), ring = Math.max(0, 1 - Math.abs(off) / 8);
+  const call = g.call && (g.phase === 'stand') ? `The crowd wants a ${FL_NAME[g.call.move].toLowerCase()}: ${FL_KEY[g.call.move]} on the beat` : '';
   const c = g.choice, big = !!c && (c.kind === 'leap' || c.kind === 'pluck');
   let prompt = '', sub = '';
-  if (g.phase === 'intro') { prompt = `Count-in… ${Math.max(1, 3 - Math.floor(Math.max(0, g.beatAt())))}`; sub = 'Pick a pole with A W D while the drum counts in'; }
+  if (g.phase === 'intro') { prompt = `${g.stage.name}: count-in… ${Math.max(1, 3 - Math.floor(Math.max(0, g.beatAt())))}`; sub = 'Pick a pole with A W D while the drum counts in'; }
   else if (g.phase === 'stand') {
     if (g.fire && !g.fire.scared) { prompt = 'Firecrackers! Shake the head: S'; sub = 'The drum beat is still the one to jump on'; }
     else if (c?.kind === 'pluck') { prompt = 'The lettuce! Space on the beat to pluck it'; sub = g.twoP ? 'Enzo lifts with Enter on the same beat' : 'Enzo lifts you'; }
@@ -303,5 +335,6 @@ function makeHud(g: JongGame, sc: JongScene, pr: { dora: number; enzo: number; s
   return {
     beats, ring, win: g.win, lanterns: g.lanterns, cheer: g.cheer,
     doraLit: g.t - pr.dora < 18, enzoLit: g.t - pr.enzo < 18, sync, markers: sc.markers(g), prompt, sub, phase: g.phase, big,
+    span: SPAN, twoP: g.twoP, lionX: sc.screenOf('lion').x, call,
   };
 }

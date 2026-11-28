@@ -62,6 +62,7 @@ def planar_uv(o, x0, x1, z0, z1):
             uv[li].uv = ((v.x - x0) / (x1 - x0), (v.z - z0) / (z1 - z0))
 
 silk = mat('silk', (0.8, 0.1, 0.08), 0.45)
+scales = mat('scales', (0.8, 0.12, 0.08), 0.45)
 face = mat('face', (0.9, 0.2, 0.12), 0.4)
 fur = mat('fur', (0.98, 0.97, 0.94), 0.95)
 gold = mat('gold', (0.95, 0.72, 0.18), 0.3, 0.6)
@@ -84,7 +85,7 @@ def bone(name, head, tail, parent):
     b = eb.new(name); b.head = head; b.tail = tail; b.parent = eb[parent]; return b
 bone('head', (0, 0.02, 0.1), (0, 0.02, 0.5), 'root')
 bone('jaw', (0, 0.06, 0.17), (0, -0.28, 0.12), 'head')
-EYE = {'L': (0.14, -0.27, 0.42), 'R': (-0.14, -0.27, 0.42)}
+EYE = {'L': (0.15, -0.26, 0.44), 'R': (-0.15, -0.26, 0.44)}
 for n, (x, y, z) in EYE.items():
     s = 1 if n == 'L' else -1
     bone(f'lid.{n}', (x, y, z), (x + s * 0.06, y, z), 'head')
@@ -95,6 +96,13 @@ prev = 'head'
 for i in range(len(CLOTH_Y) - 1):
     bone(f'cloth.{i}', (0, CLOTH_Y[i], CLOTH_Z[i]), (0, CLOTH_Y[i + 1], CLOTH_Z[i + 1]), prev); prev = f'cloth.{i}'
 bone('tail', (0, CLOTH_Y[-1], CLOTH_Z[-1]), (0, CLOTH_Y[-1] + 0.15, CLOTH_Z[-1] + 0.05), prev)
+# a hem bone each side of every cloth segment, lying along it at the spine: turning one about its own length swings
+# that side's skirt and fringe out and back
+for i in range(len(CLOTH_Y) - 1):
+    for sd in 'LR':
+        hb = bone(f'hem.{sd}.{i}', (0, CLOTH_Y[i], CLOTH_Z[i]), (0, CLOTH_Y[i + 1], CLOTH_Z[i + 1]), f'cloth.{i}')
+bone('crest', (0, -0.08, 0.6), (0, -0.1, 0.75), 'head')
+bone('beard', (0, -0.22, 0.1), (0, -0.24, -0.02), 'jaw')
 bpy.ops.object.mode_set(mode='OBJECT')
 NCLOTH = len(CLOTH_Y) - 1
 
@@ -109,19 +117,22 @@ planar_uv(fp, -0.33, 0.33, 0.11, 0.61); attach(fp, 'head')
 # the forehead mirror in its gold rim, and the horn above it
 attach(cyl('mirror', (0, -0.31, 0.53), 0.065, 0.02, mirror, rot=(r(78), 0, 0)), 'head')
 attach(torus('mirror.rim', (0, -0.31, 0.53), 0.068, 0.014, gold, rot=(r(78), 0, 0)), 'head')
-attach(cyl('horn', (0, -0.22, 0.66), 0.035, 0.12, gold, rot=(r(-30), 0, 0), r2=0.008), 'head')
-attach(ball('horn.ball', (0, -0.25, 0.6), (0.04, 0.04, 0.04), fur), 'head')
+attach(cyl('horn', (0, -0.2, 0.68), 0.04, 0.15, gold, rot=(r(-30), 0, 0), r2=0.008), 'crest')
+attach(ball('horn.ball', (0, -0.24, 0.61), (0.05, 0.05, 0.05), fur), 'crest')
+attach(ball('horn.pom', (0, -0.16, 0.76), (0.045, 0.045, 0.045), lid), 'crest')
 # eyes: big white balls with black pupils in gold rims, under eyelids fringed with white fur
 for n, (x, y, z) in EYE.items():
     s = 1 if n == 'L' else -1
-    attach(ball(f'eye.{n}', (x, y, z), (0.085, 0.07, 0.085), eye), 'head')
-    attach(ball(f'pupil.{n}', (x - s * 0.005, y - 0.062, z - 0.005), (0.045, 0.015, 0.05), pupil, 16, 10), 'head')
-    attach(ball(f'glint.{n}', (x + s * 0.015, y - 0.075, z + 0.02), (0.012, 0.005, 0.012), teeth, 8, 6), 'head')
-    attach(torus(f'eyerim.{n}', (x, y - 0.01, z), 0.088, 0.012, gold, rot=(r(90), 0, 0)), 'head')
+    attach(ball(f'eye.{n}', (x, y, z), (0.105, 0.08, 0.105), eye), 'head')
+    attach(ball(f'iris.{n}', (x - s * 0.006, y - 0.07, z - 0.006), (0.065, 0.018, 0.07), gold, 20, 12), 'head')
+    attach(ball(f'pupil.{n}', (x - s * 0.006, y - 0.082, z - 0.006), (0.045, 0.014, 0.05), pupil, 16, 10), 'head')
+    attach(ball(f'glint.{n}', (x + s * 0.012, y - 0.094, z + 0.022), (0.016, 0.005, 0.016), mirror, 8, 6), 'head')
+    attach(ball(f'glint2.{n}', (x - s * 0.022, y - 0.092, z - 0.025), (0.008, 0.004, 0.008), mirror, 8, 6), 'head')
+    attach(torus(f'eyerim.{n}', (x, y - 0.01, z), 0.108, 0.014, gold, rot=(r(90), 0, 0)), 'head')
     # the lid: the top half of a shell just bigger than the eye, hinged on the eye's sideways axis; at rest it is
     # tipped back (open), and the blink clip swings it down over the eye
     bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=1, location=(x, y, z))
-    lo = bpy.context.object; lo.name = f'lid.{n}'; lo.scale = (0.094, 0.08, 0.094); lo.data.materials.append(lid)
+    lo = bpy.context.object; lo.name = f'lid.{n}'; lo.scale = (0.114, 0.09, 0.114); lo.data.materials.append(lid)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.mesh.bisect(plane_co=(x, y, z), plane_no=(0, 0, 1), clear_inner=True); bpy.ops.object.mode_set(mode='OBJECT')
@@ -130,7 +141,7 @@ for n, (x, y, z) in EYE.items():
     attach(lo, f'lid.{n}')
     for k in range(5):
         a = r(-60 + k * 30)
-        attach(ball(f'lash.{n}{k}', (x + math.sin(a) * 0.09, y + 0.02, z + 0.09 + math.cos(a) * 0.015 - 0.01 * abs(k - 2)), (0.03, 0.03, 0.026), fur, 12, 8), 'head')
+        attach(ball(f'lash.{n}{k}', (x + math.sin(a) * 0.11, y + 0.02, z + 0.11 + math.cos(a) * 0.015 - 0.012 * abs(k - 2)), (0.038, 0.036, 0.032), fur, 12, 8), 'head')
 # the nose and gold cheeks, the upper lip with its teeth
 attach(ball('nose', (0, -0.35, 0.31), (0.075, 0.06, 0.055), lid), 'head')
 attach(ball('nose.tip', (0, -0.395, 0.32), (0.035, 0.02, 0.025), pupil, 12, 8), 'head')
@@ -148,7 +159,10 @@ for k in range(7):
     a = r(-75 + k * 25)
     attach(ball(f'brow{k}', (math.sin(a) * 0.3, -0.22 + abs(math.sin(a)) * 0.04, 0.53 + math.cos(a) * 0.08), (0.055, 0.05, 0.045), fur, 14, 8), 'head')
 for k, x in enumerate((-0.12, 0.12)):
-    attach(ball(f'topgold{k}', (x, -0.05, 0.63), (0.06, 0.06, 0.05), gold), 'head')
+    attach(ball(f'topgold{k}', (x, -0.05, 0.63), (0.06, 0.06, 0.05), gold), 'crest')
+# a fluffy white topknot behind the horn that bounces on the crest bone
+for k, (x, y, z, rr) in enumerate(((0, 0.02, 0.68, 0.08), (-0.07, 0.06, 0.66, 0.06), (0.07, 0.06, 0.66, 0.06), (0, 0.1, 0.64, 0.06))):
+    attach(ball(f'topknot{k}', (x, y, z), (rr, rr, rr * 0.9), fur, 14, 8), 'crest')
 # ears: red discs with fur edges, on their own bones
 for s, n in ((1, 'L'), (-1, 'R')):
     e = ball(f'ear.{n}', (s * 0.32, 0.04, 0.6), (0.09, 0.03, 0.11), silk); e.rotation_euler = Euler((0, s * r(-35), 0)); attach(e, f'ear.{n}')
@@ -162,53 +176,62 @@ for k in range(6):
     attach(cyl(f'ltooth{k}', (x, -0.33 + abs(x) * 0.35, 0.19), 0.014, 0.035, teeth, r2=0.004, verts=8), 'jaw')
 for k in range(9):
     a = r(-80 + k * 20)
-    attach(ball(f'beard{k}', (math.sin(a) * 0.22, -0.2 - math.cos(a) * 0.1, 0.07 - math.cos(a) * 0.03), (0.06, 0.06, 0.08), fur, 14, 8), 'jaw')
+    attach(ball(f'beard{k}', (math.sin(a) * 0.22, -0.2 - math.cos(a) * 0.1, 0.07 - math.cos(a) * 0.03), (0.065, 0.065, 0.09), fur, 14, 8), 'beard')
 
-# ---- the body cloth: an arched sheet from the back of the head to the tail, gold fringe along both hems, a fur spine
+# ---- the body cloth: a cape that drapes from the back of the head over Enzo's head and back, like a cloak, so both
+# dancers' legs (and Enzo's tail) show beneath it. Its cross-section is a shallow arch over the spine with the sides
+# hanging straight down to a scalloped hem; a white fur trim, gold piping and a long gold fringe run along the hem.
 CLOTH = []
 L0, L1 = CLOTH_Y[0], CLOTH_Y[-1]
-bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1, depth=1, end_fill_type='NOTHING', location=(0, 0, 0), rotation=(r(90), 0, 0))
-c = bpy.context.object; c.name = 'cloth'; c.data.materials.append(silk)
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-# reshape: y along the body, an arch (the bottom quarter cut away so the dancers' legs show), tapering to the tail
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
-me = c.data
-for v in me.vertices:
-    v.select = v.co.z < -0.72
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete(type='VERT'); bpy.ops.object.mode_set(mode='OBJECT')
-# subdivide along the length so it bends smoothly
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.mesh.subdivide(number_cuts=10); bpy.ops.object.mode_set(mode='OBJECT')
 def chain_z(t):
     """the cloth's spine height along the body (t 0..1)"""
     i = min(NCLOTH - 1, int(t * NCLOTH)); k = t * NCLOTH - i
     return CLOTH_Z[i] + (CLOTH_Z[i + 1] - CLOTH_Z[i]) * k
-for v in me.vertices:
-    t = v.co.y + 0.5  # 0 at the head end, 1 at the tail
-    w = 0.42 - 0.12 * t; h = 0.36 - 0.06 * t
-    v.co = Vector((v.co.x * w, L0 + t * (L1 - L0), chain_z(t) - 0.08 + v.co.z * h))
-for p in me.polygons: p.use_smooth = True
-# lay the silk along the body: u round the arch, v along the length
-if not me.uv_layers: me.uv_layers.new()
-uvd = me.uv_layers.active.data
+def width(t): return 0.27 + 0.1 * math.sin(math.pi * min(1, t * 1.25)) - 0.08 * t
+def arch(t): return 0.1 + 0.03 * math.sin(math.pi * t)
+def drop(t, side=0): return 0.13 + 0.12 * math.sin(math.pi * min(1, t * 1.15)) + 0.025 * abs(math.sin(t * math.pi * 6 + side))
+NA, NV = 28, 36   # samples across (hem to hem) and along
+def cross(t, a, side_phase=0):
+    """a point of the cloth at t along and a in -1..1 across: the arch over the top (|a| < 0.6), then the side hanging down"""
+    w, h, d = width(t), arch(t), drop(t, side_phase)
+    z0 = chain_z(t) - 0.02; s = 1 if a >= 0 else -1; aa = abs(a)
+    if aa <= 0.6:
+        th = aa / 0.6 * math.pi / 2
+        return Vector((s * math.sin(th) * w, 0, z0 - (1 - math.cos(th)) * h)), (aa / 0.6) * (math.pi / 2 * (w + h) / 2)
+    k = (aa - 0.6) / 0.4
+    return Vector((s * (w + 0.03 * k * k), 0, z0 - h - k * d)), (math.pi / 2 * (w + h) / 2) + k * d
+verts, faces, uvs = [], [], []
+for j in range(NV + 1):
+    t = j / NV; y = L0 + t * (L1 - L0)
+    for i in range(NA + 1):
+        a = -1 + 2 * i / NA
+        p, arc = cross(t, a, 0 if a >= 0 else 1.3); p.y = y; verts.append(p)
+        uvs.append(((arc if a >= 0 else -arc) / 0.42 + 4, (y - L0) / 0.42))
+for j in range(NV):
+    for i in range(NA):
+        q = j * (NA + 1) + i; faces.append((q, q + 1, q + NA + 2, q + NA + 1))
+me = bpy.data.meshes.new('cloth'); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
+c = bpy.data.objects.new('cloth', me); bpy.context.collection.objects.link(c); c.data.materials.append(scales)
+uvl = me.uv_layers.new()
 for poly in me.polygons:
-    for li in poly.loop_indices:
-        v = me.vertices[me.loops[li].vertex_index].co
-        uvd[li].uv = ((math.atan2(v.x, v.z - chain_z((v.y - L0) / (L1 - L0)) + 0.08) + math.pi) / math.pi * 1.5, (v.y - L0) / (L1 - L0) * 2.5)
-bpy.ops.object.modifier_add(type='SOLIDIFY'); c.modifiers[-1].thickness = 0.012
+    for li in poly.loop_indices: uvl.data[li].uv = uvs[me.loops[li].vertex_index]
+    poly.use_smooth = True
+bpy.context.view_layer.objects.active = c
+md = c.modifiers.new('solid', 'SOLIDIFY'); md.thickness = 0.014; md.offset = 1
 CLOTH.append(c)
-# hems: gold piping and fringe hanging from both lower edges, a white fur trim along the hem
-for s in (1, -1):
-    for k in range(30):
-        t = (k + 0.5) / 30; y = L0 + t * (L1 - L0)
-        w = 0.42 - 0.12 * t; h = 0.36 - 0.06 * t; ang = math.acos(-0.72)
-        x = s * math.sin(ang) * w; z = chain_z(t) - 0.08 + math.cos(ang) * h
-        CLOTH.append(cyl(f'fringe{s}{k}', (x * 1.02, y, z - 0.055), 0.012, 0.11, fringe, verts=6))
-        if k % 2 == 0: CLOTH.append(ball(f'hemfur{s}{k}', (x * 1.03, y, z + 0.005), (0.032, 0.05, 0.028), fur, 12, 8))
-# the spine: a crest of white fur and gold scales down the back
-for k in range(12):
-    t = (k + 0.5) / 12; y = L0 + t * (L1 - L0); h = 0.36 - 0.06 * t
-    CLOTH.append(ball(f'spine{k}', (0, y, chain_z(t) - 0.08 + h + 0.02), (0.05, 0.06, 0.04), fur if k % 2 == 0 else gold, 14, 8))
+# the hems: gold piping, a white fur trim and a long gold fringe hanging from each side, and round the tail end
+NF = 44
+for s, ph in ((1, 0), (-1, 1.3)):
+    for k in range(NF):
+        t = (k + 0.5) / NF; y = L0 + t * (L1 - L0)
+        p, _ = cross(t, s * 1.0, ph); p.y = y
+        CLOTH.append(cyl(f'fringe{s}{k}', (p.x + s * 0.004, y, p.z - 0.07), 0.009, 0.13, fringe, verts=5))
+        if k % 2 == 0: CLOTH.append(ball(f'hemfur{s}{k}', (p.x + s * 0.01, y, p.z + 0.012), (0.03, 0.036, 0.026), fur, 12, 8))
+        if k % 4 == 1: CLOTH.append(ball(f'piping{s}{k}', (p.x + s * 0.008, y, p.z + 0.045), (0.012, 0.05, 0.012), gold, 8, 6))
+# the spine: a crest of white fur tufts with gold scales between, down the back
+for k in range(14):
+    t = (k + 0.5) / 14; y = L0 + t * (L1 - L0)
+    CLOTH.append(ball(f'spine{k}', (0, y, chain_z(t) + 0.0), (0.045, 0.055, 0.04) if k % 2 == 0 else (0.03, 0.04, 0.025), fur if k % 2 == 0 else gold, 14, 8))
 
 def bake(o):
     bpy.context.view_layer.objects.active = o; o.select_set(True)
@@ -216,8 +239,9 @@ def bake(o):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     o.select_set(False)
 
-# weights: each cloth vertex blends between the two nearest bones of the chain (the first segment also leans on the
-# head, so the cloth stays tucked into the head's ruff)
+# weights: along the body each vertex blends between the two nearest bones of the chain (the first segment also leans
+# on the head, so the cloth stays tucked into the head's ruff); down each side, the lower part of the cape and its
+# fringe hang more and more from that side's hem bone, which the game swings so the skirts flutter and bounce
 for o in CLOTH: bake(o)
 bpy.ops.object.select_all(action='DESELECT')
 for o in CLOTH: o.select_set(True)
@@ -226,17 +250,30 @@ bpy.ops.object.join()
 cloth = CLOTH[0]; cloth.name = 'lion-cloth'
 names = ['head'] + [f'cloth.{i}' for i in range(NCLOTH)]
 groups = {n: cloth.vertex_groups.new(name=n) for n in names}
+for i in range(NCLOTH):
+    for sd in 'LR': groups[f'hem.{sd}.{i}'] = cloth.vertex_groups.new(name=f'hem.{sd}.{i}')
 joints = [CLOTH_Y[0]] + [CLOTH_Y[i] + (CLOTH_Y[i + 1] - CLOTH_Y[i]) * 0.5 for i in range(NCLOTH)]
 for v in cloth.data.vertices:
-    y = v.co.y
+    y = v.co.y; t = max(0.0, min(1.0, (y - L0) / (L1 - L0)))
+    hang = max(0.0, min(1.0, (chain_z(t) - arch(t) - v.co.z + 0.02) / (drop(t) + 0.15))) if abs(v.co.x) > 0.12 else 0.0
+    hang = hang ** 1.3
+    side = 'L' if v.co.x > 0 else 'R'
     if y <= joints[0]: groups['head'].add([v.index], 1.0, 'REPLACE'); continue
     for j in range(len(joints) - 1):
         if joints[j] <= y <= joints[j + 1] or j == len(joints) - 2:
             k = max(0.0, min(1.0, (y - joints[j]) / (joints[j + 1] - joints[j])))
-            groups[names[j]].add([v.index], 1 - k, 'REPLACE'); groups[names[j + 1]].add([v.index], k, 'REPLACE'); break
-# the tail: a fluffy plume of gold and white at the end of the chain
-for k, (dy, dz, rr, m) in enumerate(((0.04, 0.03, 0.08, gold), (0.12, 0.08, 0.09, fur), (0.2, 0.12, 0.07, gold), (0.26, 0.17, 0.06, fur))):
-    attach(ball(f'tail{k}', (0, L1 + dy, CLOTH_Z[-1] + dz), (rr, rr, rr), m, 16, 10), 'tail')
+            for nb, wb in ((names[j], 1 - k), (names[j + 1], k)):
+                if wb <= 0: continue
+                seg = int(nb.split('.')[1]) if nb.startswith('cloth') else 0
+                groups[nb].add([v.index], wb * (1 - hang), 'ADD')
+                if hang > 0: groups[f'hem.{side}.{seg}'].add([v.index], wb * hang, 'ADD')
+            break
+# the tail: a big fluffy plume of red, gold and white at the end of the chain, flicked up
+for k, (dy, dz, rr, m) in enumerate(((0.02, 0.0, 0.1, fur), (0.09, 0.05, 0.11, silk), (0.17, 0.11, 0.1, fur), (0.23, 0.18, 0.08, gold), (0.27, 0.25, 0.065, fur), (0.13, 0.13, 0.07, gold))):
+    attach(ball(f'tail{k}', (0, L1 + dy, CLOTH_Z[-1] + dz), (rr, rr * 1.1, rr), m, 16, 10), 'tail')
+for k in range(7):
+    a = r(-60 + k * 20)
+    attach(cyl(f'tailfringe{k}', (math.sin(a) * 0.1, L1 + 0.02, CLOTH_Z[-1] - 0.09), 0.009, 0.13, fringe, verts=5), 'tail')
 
 # ---- clips
 pb = arm.pose.bones
@@ -264,10 +301,27 @@ def clip(name, frames):
 # the lid bones point sideways (L along +X, R along -X): a turn about the bone's own Y axis swings the lid down
 SHUT = r(72)
 def lids(a): return dict(lid_L=((0, a, 0),), lid_R=((0, -a, 0),))
+# idle is the lion alive between moves (four seconds, looped): it breathes, looks round at the crowd one way and then
+# the other, blinks twice, flicks an ear and chatters its jaw
+def E(l=0, rr=0): return dict(ear_L=((0, r(l), 0),), ear_R=((0, r(-rr), 0),))
 clip('idle', [
-    (1, P(jaw=((r(-4), 0, 0),), ear_L=((0, 0, 0),), ear_R=((0, 0, 0),))),
-    (20, P(head=((r(-2), 0, 0),), jaw=((r(-8), 0, 0),), ear_L=((0, r(10), 0),), ear_R=((0, r(-10), 0),))),
-    (40, P(jaw=((r(-4), 0, 0),))),
+    (1, P(head=((r(-2), 0, 0),), jaw=((r(-6), 0, 0),), **E())),
+    (14, P(head=((r(-5), r(4), 0),), jaw=((r(-10), 0, 0),), **E(8, 4))),
+    (28, P(head=((r(-3), r(16), r(-4)),), jaw=((r(-5), 0, 0),), **E(-6, 10))),
+    (32, P(head=((r(-3), r(17), r(-4)),), jaw=((r(-5), 0, 0),), **E(24, 10))),
+    (36, P(head=((r(-3), r(17), r(-4)),), jaw=((r(-5), 0, 0),), **E(-4, 10))),
+    (46, P(head=((r(-6), r(10), r(-2)),), jaw=((r(-12), 0, 0),), **E(4, 4))),
+    (52, P(head=((r(-4), r(4), 0),), jaw=((r(-6), 0, 0),), **lids(0), **E())),
+    (55, P(head=((r(-3), r(2), 0),), jaw=((r(-6), 0, 0),), **lids(SHUT), **E())),
+    (59, P(head=((r(-3), 0, 0),), jaw=((r(-6), 0, 0),), **lids(0), **E())),
+    (72, P(head=((r(-2), r(-16), r(4)),), jaw=((r(-14), 0, 0),), **E(10, -6))),
+    (76, P(head=((r(-2), r(-17), r(4)),), jaw=((r(-4), 0, 0),), **E(10, 26))),
+    (80, P(head=((r(-2), r(-17), r(4)),), jaw=((r(-14), 0, 0),), **E(10, -4))),
+    (92, P(head=((r(-5), r(-8), r(2)),), jaw=((r(-6), 0, 0),), **E(4, 4))),
+    (100, P(head=((r(-6), r(-2), 0),), jaw=((r(-8), 0, 0),), **lids(0), **E())),
+    (103, P(head=((r(-5), 0, 0),), jaw=((r(-8), 0, 0),), **lids(SHUT), **E())),
+    (107, P(head=((r(-3), 0, 0),), jaw=((r(-6), 0, 0),), **lids(0), **E())),
+    (120, P(head=((r(-2), 0, 0),), jaw=((r(-6), 0, 0),), **E())),
 ])
 clip('blink', [
     (1, P()),

@@ -45,7 +45,13 @@
 .jg-stars img{height:3.2em}
 .jg-stars img.off{filter:grayscale(.85) brightness(.5)}
 .jg-big{font-family:'Lilita One',sans-serif;font-size:1.8em;color:var(--gold) !important}
-.jg-best{color:var(--jade);font-size:.7em}
+/* the new best and the opened stage: full-size, bold, on a dark chip so they read on the panel */
+.jg-shell .jg-best{display:inline-block;color:#0e2a1c !important;background:var(--jade);font-weight:800;font-size:1.05em;border-radius:10px;padding:.15em .7em;margin:.1em 0 .3em}
+.jg-shell .jg-opened{color:var(--gold) !important;font-weight:800;font-size:1.02em}
+.jg-shell .jg-stagename{color:#ffe6b0 !important;font-weight:800;font-size:1.05em;margin:.2em 0 0}
+.jg-stages{display:grid;gap:.35em;margin:.6em 0 .2em}
+.jg-stages button{text-align:left;padding:.35em .9em;min-height:40px}
+.jg-stages button.locked{opacity:.75;border-style:dashed}
 .jg-grades{display:grid;grid-template-columns:1fr 1fr;gap:.25em 1.4em;margin:.5em 0}
 .jg-grades div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,207,74,.25)}
 .jg-grades dt{color:var(--cream)} .jg-grades dd{margin:0;color:var(--gold);font-weight:800}
@@ -81,7 +87,19 @@
 .jg-hit{position:absolute;top:50%;height:58px;transform:translate(-50%,-50%)}
 .jg-bang{position:absolute;top:50%;height:46px;transform:translate(-50%,-50%);opacity:.9}
 .jg-ring{position:absolute;left:12%;top:50%;height:74px;transform:translate(-50%,-50%)}
-.jg-toasts{position:absolute;left:50%;top:30%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3em}
+/* the hit target: a bold gold circle where the beats have to be when you press, lit as one arrives */
+.jg-target{position:absolute;left:12%;top:50%;width:66px;height:66px;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--gold);box-shadow:0 0 0 3px rgba(40,6,6,.9),inset 0 0 0 3px rgba(40,6,6,.9);transition:box-shadow .08s,border-color .08s}
+.jg-target.hot{border-color:#fff3c4;box-shadow:0 0 0 3px rgba(40,6,6,.9),0 0 22px 6px rgba(255,207,74,.85)}
+.jg-hit.next{height:64px;filter:drop-shadow(0 0 6px rgba(255,220,120,.9))}
+/* on a big leap with two players, both paws ride on the coming beats: press together */
+.jg-both{position:absolute;top:2px;transform:translateX(-50%);display:flex;gap:1px}
+.jg-both img{height:22px}
+/* the crowd's call, a banner under the top bar */
+.jg-call{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--gold);border:2px solid #fff3c4;border-radius:12px;padding:.15em 1em;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.jg-call p{color:var(--ink) !important;font-weight:800;font-size:1.1em;margin:0 !important}
+/* the words that pop up stack down one side, the side away from the lion, so they never cover its face */
+.jg-toasts{position:absolute;top:150px;display:flex;flex-direction:column;gap:.3em;max-width:34vw}
+.jg-toasts.left{left:16px;align-items:flex-start} .jg-toasts.right{right:16px;align-items:flex-end}
 .jg-toast{font-family:'Lilita One',sans-serif;font-size:1.7em;padding:.1em .7em;border-radius:12px;background:rgba(40,6,6,.82);animation:jg-pop 1.1s ease-out forwards;margin:0 !important}
 .jg-toast.gold{color:var(--gold) !important} .jg-toast.good{color:var(--jade) !important} .jg-toast.bad{color:var(--hurt) !important} .jg-toast.info{color:var(--cream) !important;font-family:'Nunito',sans-serif;font-weight:800;font-size:1.1em}
 @keyframes jg-pop{0%{transform:scale(.7);opacity:0}12%{transform:scale(1.08);opacity:1}75%{opacity:1}100%{transform:translateY(-14px);opacity:0}}

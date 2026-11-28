@@ -4,12 +4,13 @@
 // Enzo always on the beat, two players needing both keys on one beat), flourishes (on the beat, one a beat, no
 // spamming the same one), the firecrackers (a head shake scares them, ignoring them startles the lion), the wobbling
 // pole, the restless crowd, the lettuce finale to the bow, every dancer state on its own clip and every clip in the
-// .glb files, and the save. Run after compiling the engine into .checks/ (npm test does).
+// .glb files, the three stages (their own poles and tempo, the window shrinking with the beat, height making leaps,
+// the crowd calling for a flourish) and the save. Run after compiling the engine into .checks/ (npm test does).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   JongGame, POLES, LAST, BEAT, FIRST_BEAT, WINDOW, PERFECT, COUNT_IN, CHEER, CHEER_START, WOBBLE_AFTER, RESTLESS_AFTER,
-  DORA_CLIP, ENZO_CLIP, LION_CLIP, choicesAt, playBot, Bot, freshSave, parseSave, record, SAVE_KEY,
+  DORA_CLIP, ENZO_CLIP, LION_CLIP, choicesAt, playBot, Bot, freshSave, parseSave, record, SAVE_KEY, STAGES, kindOf, LEAP_RISE, LEAP_DROP, CALL_BEATS,
 } from '../.checks/jong-game.js';
 
 let n = 0, bad = 0; const ok = (name, fn) => { try { fn(); n++; console.log(`  ok ${name}`); } catch (e) { bad++; console.log(`  FAIL ${name}\n    ${e.message.split('\n').join('\n    ')}`); } };
@@ -34,7 +35,7 @@ ok('the stage: 13 poles, one choice a direction, every pole on a route to the le
     const cs = choicesAt(p.id);
     assert.ok(cs.length >= 1 && cs.length <= 3, `pole ${p.id} has ${cs.length} choices`);
     assert.equal(new Set(cs.map((c) => c.dir)).size, cs.length, `pole ${p.id} has two choices one way`);
-    if (p.last) assert.deepEqual(cs, [{ dir: 'ahead', to: -1, kind: 'pluck' }]);
+    if (p.last) assert.deepEqual(cs, [{ dir: 'ahead', to: -1, kind: 'pluck', dh: 0 }]);
     else for (const c of cs) assert.ok(POLES[c.to].z > p.z - 0.3, `pole ${p.id} to ${c.to} never goes back`);
   }
   const reach = new Set([LAST]); for (let k = 0; k < 20; k++) for (const p of POLES) if (p.next.some((x) => reach.has(x))) reach.add(p.id);
@@ -189,15 +190,78 @@ ok('the bots reach every dancer and lion state, and each has its clip', () => {
   }
 });
 
-ok('the save: fresh, garbage ignored, a finished dance recorded, best kept', () => {
-  assert.equal(SAVE_KEY, 'jong-v1');
-  assert.deepEqual(parseSave(null), freshSave()); assert.deepEqual(parseSave('{nope'), freshSave()); assert.deepEqual(parseSave('{"v":2}'), freshSave());
+ok('three stages: each its own poles and tempo, faster and bigger as they go, every pole on a route to the lettuce', () => {
+  assert.equal(STAGES.length, 3);
+  for (const st of STAGES) {
+    const P = st.poles, last = P.length - 1;
+    assert.ok(P[last].last); P.forEach((p, i) => assert.equal(p.id, i));
+    const reach = new Set([last]); for (let k = 0; k < 30; k++) for (const p of P) if (p.next.some((x) => reach.has(x))) reach.add(p.id);
+    assert.equal(reach.size, P.length, `${st.key}: every pole reaches the lettuce`);
+    for (const p of P) {
+      const cs = choicesAt(p.id, P);
+      assert.equal(new Set(cs.map((c) => c.dir)).size, cs.length, `${st.key} pole ${p.id} has two choices one way`);
+      for (const c of cs) if (c.to >= 0) { assert.ok(P[c.to].z > p.z - 0.3, `${st.key} pole ${p.id} to ${c.to} never goes back`); assert.ok(Math.hypot(P[c.to].x - p.x, P[c.to].z - p.z) < 2.5, 'no jump too far'); }
+    }
+    const hs = P.map((p) => p.h); assert.ok(Math.min(...hs) <= 0.6 && Math.max(...hs) >= 2.3, `${st.key}: knee-high to tall poles`);
+    assert.equal(st.drum.length, 8);
+    const g = new JongGame({ stage: st.id }); assert.equal(g.poles, P); assert.equal(g.beatLen, st.beat); assert.ok(g.win < st.beat / 2, 'the window never reaches half way to the next beat');
+  }
+  assert.ok(STAGES[0].beat > STAGES[1].beat && STAGES[1].beat > STAGES[2].beat, 'each stage is faster');
+  assert.ok(STAGES[2].poles.length > STAGES[0].poles.length && Math.max(...STAGES[2].poles.map((p) => p.h)) > Math.max(...STAGES[0].poles.map((p) => p.h)), 'the finale has more and taller poles');
+  assert.ok(STAGES[2].poles.filter((p) => p.fire).length > STAGES[0].poles.filter((p) => p.fire).length);
+  assert.notDeepEqual(STAGES[0].drum, STAGES[2].drum);
+  assert.ok(STAGES[2].drum.some((v, i) => i % 2 === 1 && v > 1), 'the finale drum is syncopated: big hits off the beat');
+});
+
+ok('height matters: a climb or a deep drop is a big leap, a small step is a hop, and the arc follows the height', () => {
+  const a = { id: 0, x: 0, z: 0, h: 1, next: [] };
+  assert.equal(kindOf(a, { ...a, z: 1, h: 1 + LEAP_RISE - 0.05 }), 'hop'); assert.equal(kindOf(a, { ...a, z: 1, h: 1 + LEAP_RISE + 0.05 }), 'leap');
+  assert.equal(kindOf(a, { ...a, z: 1, h: 1 - LEAP_DROP + 0.05 }), 'hop'); assert.equal(kindOf(a, { ...a, z: 1, h: 1 - LEAP_DROP - 0.05 }), 'leap');
+  for (const st of STAGES) { const kinds = st.poles.flatMap((p) => choicesAt(p.id, st.poles)); assert.ok(kinds.some((c) => c.dh > 0.4) && kinds.some((c) => c.dh < -0.3), `${st.key} has climbs and drops`); }
+  // the top of a climb is higher than the top of a drop of the same length
+  const up = new JongGame({ seed: 3 }), dn = new JongGame({ seed: 3 });
+  until(up, (x) => x.phase === 'stand'); until(dn, (x) => x.phase === 'stand');
+  go(up, 1); go(dn, 2); // 0.9 -> 1.3 and 0.9 -> 0.55
+  pick(up, 3); pick(dn, 5); pressAt(up, 0); pressAt(dn, 0);
+  let topU = 0, topD = 0; while (up.phase === 'air') { topU = Math.max(topU, up.where().y - up.poles[up.air.from].h); step(up); }
+  while (dn.phase === 'air') { topD = Math.max(topD, dn.where().y - dn.poles[dn.air.from].h); step(dn); }
+  assert.ok(topU > topD + 0.3, `climb arcs higher (${topU.toFixed(2)} vs ${topD.toFixed(2)})`);
+});
+
+ok('the crowd calls for a flourish: answer it on the beat for cheer, ignore it and it just stops', () => {
+  for (const answer of [true, false]) {
+    const g = stand({ seed: 4 }); go(g, 1); go(g, 3); go(g, 6);
+    assert.equal(g.poles[6].call, 'blink'); assert.ok(evs.some((e) => e.type === 'call' && e.move === 'blink')); assert.equal(g.call.move, 'blink');
+    const c0 = g.cheer;
+    if (answer) {
+      const e = pressAt(g, 0, { flourish: 'blink' }); assert.ok(e.some((x) => x.type === 'answer')); assert.equal(g.cheer, c0 + CHEER.call); assert.equal(g.call, null); assert.equal(g.stats.calls, 1);
+    } else {
+      const e = pressAt(g, 0, { flourish: 'jaw' }); assert.ok(!e.some((x) => x.type === 'answer')); assert.equal(g.cheer, c0 + CHEER.flourish);
+      until(g, (x) => x.call === null, g.beatLen * (CALL_BEATS + 2)); assert.equal(g.stats.calls, 0);
+    }
+  }
+});
+
+ok('a faster stage shrinks the window with the beat: on the evening stage a press as late as the first stage allows stumbles', () => {
+  const g = stand({ seed: 2, stage: 2 }); assert.ok(g.win < WINDOW.assist);
+  const e = pressAt(g, g.win + 1); assert.ok(e.some((x) => x.type === 'stumble' && x.why === 'late'));
+  const h = stand({ seed: 2, stage: 2 }); const e2 = pressAt(h, g.win); assert.ok(e2.some((x) => x.type === 'jump'));
+});
+
+ok('the save: fresh, garbage and v1 saves ignored, a finished dance recorded per stage, the next stage opened, best kept', () => {
+  assert.equal(SAVE_KEY, 'jong-v2');
+  assert.deepEqual(parseSave(null), freshSave()); assert.deepEqual(parseSave('{nope'), freshSave()); assert.deepEqual(parseSave('{"v":1,"best":80}'), freshSave());
+  assert.equal(freshSave().unlocked, 1);
   const g = playBot('perfect', 1); const r = record(freshSave(), g);
-  assert.ok(r.best); assert.equal(r.save.plays, 1); assert.equal(r.save.cleared, 1); assert.equal(r.save.best, g.cheer); assert.equal(r.save.bestStars, g.stars);
-  const back = parseSave(JSON.stringify({ ...r.save, muted: true, twoP: true, assist: false }));
-  assert.equal(back.muted, true); assert.equal(back.twoP, true); assert.equal(back.assist, false); assert.equal(back.best, g.cheer);
+  assert.ok(r.best); assert.ok(r.opened); assert.equal(r.save.unlocked, 2); assert.equal(r.save.plays, 1);
+  assert.equal(r.save.stages[0].cleared, 1); assert.equal(r.save.stages[0].best, g.cheer); assert.equal(r.save.stages[0].stars, g.stars);
+  const back = parseSave(JSON.stringify({ ...r.save, muted: true, twoP: true, assist: false, stage: 1 }));
+  assert.equal(back.muted, true); assert.equal(back.twoP, true); assert.equal(back.assist, false); assert.equal(back.stages[0].best, g.cheer); assert.equal(back.stage, 1);
+  assert.equal(parseSave(JSON.stringify({ ...r.save, stage: 2 })).stage, 1, 'a stage that is not open yet is not picked');
   const worse = record(r.save, playBot('casual', 2, { assist: false, twoP: true }));
-  assert.equal(worse.save.best, Math.max(g.cheer, worse.save.best)); assert.equal(worse.save.plays, 2);
+  assert.equal(worse.save.stages[0].best, Math.max(g.cheer, worse.save.stages[0].best)); assert.equal(worse.save.plays, 2); assert.ok(!worse.opened);
+  const fin = record(record(r.save, playBot('perfect', 1, { stage: 1 })).save, playBot('perfect', 1, { stage: 2 }));
+  assert.equal(fin.save.unlocked, 3); assert.equal(fin.save.stages[2].cleared, 1);
 });
 
 console.log(`${n} passed, ${bad} failed`);
