@@ -108,3 +108,12 @@ for k, f in enumerate(range(1, 26, 2)):
     shiv.append((f, P(arm_L=((r(-50), 0, r(40)),), arm_R=((r(-50), 0, r(-40)),), body=((r(6), 0, r(2.5 * s)),), head=((r(10), 0, r(-2 * s)),),
                      ear_L=((r(35), r(-20), 0),), ear_R=((r(35), r(20), 0),), tail=((r(10), 0, r(4 * s)),), leg_L=((0, 0, r(3)),), leg_R=((0, 0, r(-3)),))))
 clip('shiver', shiv)
+
+# ---- the finer look (art/blender/chinchilla_look.py): bigger glossy eyes, fluff, and the outfits' details ----
+import os as _os
+exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'chinchilla_look.py')).read())
+look_eyes()
+look_limbs()
+look_fluff(FUR[1])
+if args.who == 'dora': look_raincoat()
+else: look_singlet(); look_towel()

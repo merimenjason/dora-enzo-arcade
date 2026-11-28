@@ -50,6 +50,8 @@ export default function Squall() {
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<{ dry: number; damp: number; lost: number; total: number; score: number; stars: number; best: boolean } | null>(null);
   const held = useRef(new Set<string>());
+  /** keys pressed since the last tick, so a quick tap released before the tick still moves (on a slow frame) */
+  const pressed = useRef(new Set<string>());
   const taps = useRef(new Set<string>());
   const banner = useRef({ text: '', until: 0 });
   const arrived = useRef(false);
@@ -70,7 +72,7 @@ export default function Squall() {
     gameRef.current = seed ? new SquallGame(Number(seed) || 1, { assist: saveRef.current.assist }) : g;
     arrived.current = false; banner.current = { text: '', until: 0 };
     setTwoP(two); setControl('dora'); setPaused(false); setResult(null); setScreen('play');
-    held.current.clear(); taps.current.clear();
+    held.current.clear(); taps.current.clear(); pressed.current.clear();
   }, [setControl, setPaused, setScreen, setTwoP]);
 
   // ---------------------------------------------------------------- set-up: the save, the scene, the sound
@@ -80,7 +82,7 @@ export default function Squall() {
     let gone = false;
     void import('@/lib/squall-scene').then((m) => m.SquallScene.build(cvRef.current!, gameRef.current)).then((sc) => {
       if (gone) { sc.dispose(); return; }
-      const cam = Number(new URLSearchParams(location.search).get('cam')); if (cam >= 2 && cam <= 60) sc.camDist = cam;
+      const cam = Number(new URLSearchParams(location.search).get('cam')); if (cam >= 0.3 && cam <= 4) sc.camDist = cam;
       sceneRef.current = sc; setScreen('start');
     }).catch((e) => setFailed(String(e?.message ?? e)));
     const vis = () => { if (document.hidden) { soundRef.current?.suspend(); if (screenRef.current === 'play') setPaused(true); } else soundRef.current?.resume(); };
@@ -98,7 +100,7 @@ export default function Squall() {
       if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       if (e.repeat) { held.current.add(c); return; }
       soundRef.current?.start();
-      held.current.add(c);
+      held.current.add(c); pressed.current.add(c);
       const sc = screenRef.current;
       if (c === 'KeyM') { setMuted(!soundRef.current?.muted); return; }
       if (sc === 'start') {
@@ -134,7 +136,7 @@ export default function Squall() {
   useEffect(() => {
     let raf = 0, last = performance.now(), acc = 0, hudAt = 0;
     const padFrom = (dir: typeof SOLO_DIR, act: typeof P1_ACT): Pad => {
-      const h = held.current, any = (ks: string[]) => ks.some((k) => h.has(k));
+      const h = held.current, p = pressed.current, any = (ks: string[]) => ks.some((k) => h.has(k) || p.has(k));
       return { left: any(dir.left), right: any(dir.right), up: any(dir.up), down: any(dir.down), jump: taps.current.has(act.jump), act: taps.current.has(act.act), act2: false };
     };
     const onEvents = (evs: Ev[], g: SquallGame) => {
@@ -172,13 +174,13 @@ export default function Squall() {
         const me = padFrom(SOLO_DIR, P1_ACT);
         if (ctl === 'dora') { dp = me; ep = enzoPad(g); } else { ep = me; dp = doraPad(g); }
       }
-      taps.current.clear();
+      taps.current.clear(); pressed.current.clear();
       g.step(dp, ep);
       onEvents(g.events, g);
       if (g.over) finish(g);
     };
     const finish = (g: SquallGame) => {
-      const t = g.tally, s = saveRef.current, best = t.saved > 0 && (!s.best || t.score > s.best.score);
+      const t = g.tally, s = saveRef.current, best = g.stars > 0 && (!s.best || t.score > s.best.score);
       persist({ ...s, rounds: s.rounds + 1, best: best ? { score: t.score, saved: t.saved, total: t.total, stars: g.stars } : s.best });
       setResult({ dry: t.dry, damp: t.damp, lost: t.lost, total: t.total, score: t.score, stars: g.stars, best });
       setTimeout(() => { if (screenRef.current === 'play' && gameRef.current === g) setScreen('results'); }, 1400);
@@ -219,15 +221,17 @@ export default function Squall() {
       const t = g.tally, d = g.dora, e = g.enzo, ctl = controlRef.current;
       const left = new Array(FLOORS + 1).fill(0); for (const p of g.pieces) if (p.state === 'pole' || p.state === 'loose') left[p.f]++;
       const recent = g.tick - g.note.t < 150 && g.note.why;
-      let hint = '';
+      let hint = '', urgent = false;
       // the keys of whoever plays Dora: in two-player, player one has WASD, Space and E, player two the arrows, . and /
       const k = !twoPRef.current ? { move: 'Arrows/WASD', jump: 'Space', act: 'E' } : ctl === 'dora' ? { move: 'WASD', jump: 'Space', act: 'E' } : { move: 'Arrows', jump: '.', act: '/' };
       if (ctl === 'dora' || twoPRef.current) {
-        if (g.nearFalling(1.25)) hint = `${k.act}: catch it!`;
+        if (g.nearFalling(1.25)) { hint = `${k.act}: catch it!`; urgent = true; }
         else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
-        else if (g.reachable() && d.state === 'idle') hint = `${k.act}: grab the washing`;
+        else if (g.reachable() && d.state === 'idle') { hint = `${k.act}: grab the washing`; urgent = true; }
         else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
-        else if (d.f === 0) hint = `Walk to a drainpipe or the stairwell vents and press ${k.move === 'Arrows' ? 'Up' : k.move === 'WASD' ? 'W' : 'Up'} to climb`;
+        else if (d.f === 0) hint = `Walk to a drainpipe or the stairwell vents and press ${k.move === 'Arrows' ? 'Up' : k.move === 'WASD' ? 'W' : 'W or Up'} to climb`;
+        else if (sceneRef.current?.markerTimed === 'wait') hint = `Long jump: press ${k.jump} when the ring turns green`;
+        else if (sceneRef.current?.markerTimed === 'go') hint = `Green: ${k.jump} now for the long jump!`;
         else hint = `${k.move} move and climb · ${k.jump} jumps to the green marker`;
       } else {
         const c = g.cell(e.b, e.f);
@@ -240,7 +244,7 @@ export default function Squall() {
       return {
         saved: t.saved, total: t.total, dry: t.dry, damp: t.damp, lost: t.lost, carried: d.carried.length, progress: g.frontProgress, secs: g.secondsLeft,
         doraFloor: Math.round(d.y), enzoFloor: e.f, left, spares: e.spares,
-        note: recent ? keyed(g.note.why, g.note.who as Hero) : '', noteWho: recent ? NAME[g.note.who as Hero] ?? '' : '',
+        note: recent && !urgent ? keyed(g.note.why, g.note.who as Hero) : '', noteWho: recent && !urgent ? NAME[g.note.who as Hero] ?? '' : '',
         banner: performance.now() < banner.current.until ? banner.current.text : '', hint,
       };
     };
@@ -256,12 +260,13 @@ export default function Squall() {
         screen: screenRef.current, paused: pausedRef.current, twoP: twoPRef.current, control: controlRef.current, muted: soundRef.current?.muted ?? false,
         assist: gameRef.current.opts.assist, game: gameRef.current, save: saveRef.current,
         scene: sc ? { backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, markerOn: sc.markerOnScreen(), timed: sc.markerTimed, pip: sc.pip, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
+        view: sc,
       };
     };
   }, []);
 
   const h = hud, me = control, mate = other(control);
-  const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const stars = (n: number) => <>{'★'.repeat(n)}<span className="sq-dim">{'☆'.repeat(3 - n)}</span></>;
   /** the results headline, by stars (which come from the share of the washing saved) */
   const HEADLINE = ['Soaked through…', 'Some of it saved from the rain', 'Most of it in, just in time!', 'A dry haul: the block’s washing is in!'];
   return (
@@ -299,7 +304,7 @@ export default function Squall() {
                 {h.left[f] > 0 && <span className="left">{h.left[f]}</span>}
               </div>
             ))}
-            <p className="g">{h.doraFloor === 0 ? 'Dora on the void deck' : 'floors'}</p>
+            <p className="g">{h.doraFloor === 0 ? 'void deck' : 'floors'}</p>
           </div>
           <div className="sq-pip" ref={pipRef}>Enzo, off-screen</div>
           <div className="sq-who">

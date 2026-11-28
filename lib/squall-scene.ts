@@ -8,7 +8,7 @@
 // the block at the coming squall, with the void deck far below. Rain falls in two depths of streaks behind the front,
 // splashes off the ledges, and a wall of rain stands at the front itself.
 import * as T from 'three/webgpu';
-import { uniform, positionLocal, sin, vec2, vec3, float, uv, texture, mix, color, pow, dot, normalView, positionViewDirection } from 'three/tsl';
+import { uniform, positionLocal, sin, vec2, vec3, vec4, float, uv, texture, mix, color, pow, dot, normalView, positionViewDirection } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BAYS, DRIZZLE, FLOORS, SWING_OK, type Piece, type SquallGame } from './squall-game';
 import { CLIP, ONE_SHOT, type AnimState } from './squall-clips';
@@ -76,7 +76,7 @@ function holdOffset(g: SquallGame, b: number, f: number, h: Hold) {
 }
 
 interface Figure { root: T.Group; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; yaw: number; pos: T.Vector3 }
-interface Cloth { o: T.Group; mat: T.MeshStandardNodeMaterial; wind: { value: number }; wet: number; kind: string; fabric: number; base: T.Color }
+interface Cloth { o: T.Group; tint: T.Color; wind: { value: number }; wet: number; kind: string; fabric: number; base: T.Color }
 
 export class SquallScene {
   readonly renderer: T.WebGPURenderer;
@@ -122,6 +122,8 @@ export class SquallScene {
   /** for the browser tests: is the marker up, and is it a landing or a drop; is the jump a long one, and is it on the swing */
   markerState: '' | 'land' | 'drop' = '';
   markerTimed: '' | 'wait' | 'go' = '';
+  /** for the browser tests' contact sheet: both heroes play this clip whatever the engine says (null: the engine's) */
+  pose: AnimState | null = null;
 
   private constructor(renderer: T.WebGPURenderer) {
     this.renderer = renderer;
@@ -129,7 +131,7 @@ export class SquallScene {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    this.scene.fog = new T.Fog(0x8d97a6, 70, 520); this.scene.background = new T.Color(0x6d7889);
+    this.scene.fog = new T.Fog(0x8d97a6, 70, 520); this.scene.background = new T.Color(0xc9a98e);
     this.hemi = new T.HemisphereLight(0xcfdcf2, 0x5a4a3c, 1.0); this.scene.add(this.hemi);
     // the warm late-afternoon sun, from the clear side; it casts the shadows
     this.sun = new T.DirectionalLight(0xffd9a6, 3.2); this.sun.castShadow = true;
@@ -237,7 +239,8 @@ export class SquallScene {
     model.scale.setScalar(FIG); root.add(model);
     const meshes: T.SkinnedMesh[] = [];
     const ink = new T.MeshBasicMaterial({ color: 0x2b1d1c, side: T.BackSide });
-    const ghost = new T.MeshBasicMaterial({ color: rim, depthFunc: T.GreaterDepth, depthWrite: false, fog: false, transparent: true, opacity: 0.5 });
+    // opaque on purpose: transparent things draw after the hero and would veil her; this draws before her (renderOrder)
+    const ghost = new T.MeshBasicMaterial({ color: new T.Color(rim).multiplyScalar(0.42), depthFunc: T.GreaterDepth, depthWrite: false, fog: false });
     const furTex = texture(fur, uv().mul(vec2(3, 2)));
     const rimNode = (k: number) => this.uRim.mul(pow(float(1).sub(dot(normalView, positionViewDirection).abs()), 2.6).mul(k));
     model.traverse((o) => {
@@ -252,7 +255,7 @@ export class SquallScene {
           // the painted fur, its clumps of light and shadow, over the base colour; a soft warm rim round the edge
           nm.colorNode = color(src.color).mul(mix(float(0.66), float(1.16), furTex.r));
           nm.emissiveNode = rimNode(0.55); nm.roughness = 1;
-        } else if (n === 'eye') { nm.color.set(0x160c0c); nm.roughness = 0.05; }
+        } else if (n === 'eye' || n === 'pupil') { nm.roughness = 0.04; nm.metalness = 0; nm.emissiveNode = rimNode(0.1); }
         else if (n === 'nose' || n === 'pink') nm.roughness = 0.6;
         else { nm.emissiveNode = rimNode(0.25); nm.roughness = n === 'raincoat' ? 0.35 : 0.8; }
         mt = nm;
@@ -262,7 +265,7 @@ export class SquallScene {
     });
     for (const m of [...meshes]) {
       const label = matLabel(gltf, m);
-      if (label === 'whisker' || label === 'shine' || label === 'blush' || label === 'shine2') continue;
+      if (label === 'whisker' || label === 'shine' || label === 'blush' || label === 'shine2' || label === 'pupil') continue;
       // the ink outline: each part again, a touch fatter and drawn inside out, on the same skeleton (never the whiskers,
       // the eye shines or the blush)
       const g = m.geometry.clone(), pos = g.attributes.position as T.BufferAttribute, nor = g.attributes.normal as T.BufferAttribute;
@@ -300,14 +303,15 @@ export class SquallScene {
     // the painted storm-and-sun sky on a dome that rides with the camera: the squall behind the far (left) end of the
     // block, the sunny side behind the camera's right shoulder
     const sky = tex('sky2.webp');
-    this.sky = new T.Mesh(new T.SphereGeometry(900, 48, 24, PI * 0.2, PI * 1.6, 0, PI * 0.56), new T.MeshBasicMaterial({ map: sky, side: T.BackSide, fog: false, depthWrite: false }));
+    this.sky = new T.Mesh(new T.SphereGeometry(900, 48, 24, -0.3 * PI * 1.5, PI * 1.5, 0, PI * 0.56), new T.MeshBasicMaterial({ map: sky, side: T.BackSide, fog: false, depthWrite: false }));
     this.sky.renderOrder = -10; this.scene.add(this.sky);
     // the distant estates: Codex's skyline painted round the horizon
     const line = tex('skyline.webp'); line.wrapS = T.RepeatWrapping; line.repeat.x = -5;
     this.skyline = new T.Mesh(new T.CylinderGeometry(560, 560, 120, 64, 1, true), new T.MeshBasicMaterial({ map: line, side: T.BackSide, transparent: true, alphaTest: 0.05, fog: false, color: 0xc9d0dc, depthWrite: false }));
     this.skyline.renderOrder = -9; this.scene.add(this.skyline);
     // wide ground under everything: the estate's grass running out to the skyline
-    const ground = new T.Mesh(new T.CircleGeometry(700, 48), new T.MeshStandardMaterial({ color: 0x47683a, roughness: 0.95 }));
+    const estate = tex('ground.webp'); estate.wrapS = estate.wrapT = T.RepeatWrapping; estate.repeat.set(17, 17);
+    const ground = new T.Mesh(new T.CircleGeometry(700, 48), new T.MeshStandardMaterial({ map: estate, color: 0xb4bfae, roughness: 0.95 }));
     ground.rotation.x = -PI / 2; ground.position.set(0, -0.08, -R); ground.receiveShadow = true; this.scene.add(ground);
     // the estate in front of the block (Codex's painting of it from above), its trees and lamp posts
     const gr = this.piece('grounds', false); gr.position.copy(facadeAt((BAYS - 1) / 2, 0)); gr.rotation.y = phiOf((BAYS - 1) / 2); this.scene.add(gr);
@@ -357,22 +361,35 @@ export class SquallScene {
     }
     this.pegGeo = this.parts('peg');
   }
+  /** one material for all the washing (one shader to compile, not one per piece): each piece's tint, wind and phase
+   *  are read off its mesh as it is drawn */
+  private clothMat?: T.MeshStandardNodeMaterial;
   private clothFor(p: Piece): Cloth {
-    const item = FAB_ITEM[p.fabric] ?? 0, geo = this.itemGeo[item], H = geo.userData.h as number, W = geo.userData.w as number;
+    const item = FAB_ITEM[p.fabric] ?? 0, geo = this.itemGeo[item], W = geo.userData.w as number;
     const base = new T.Color(FAB_TINT[p.fabric] ?? 0xffffff);
-    const mat = new T.MeshStandardNodeMaterial({ map: this.laundryTex, color: base.clone(), alphaTest: 0.45, side: T.DoubleSide, roughness: 0.92 });
-    // the wind: the cloth billows out from the wall and ripples, more the further down it hangs (it is pegged at the top)
-    const wind = uniform(0.1), phase = float((p.id * 1.7) % 6.28);
-    const k = positionLocal.y.negate().div(H).clamp(0, 1), t = this.uTime.add(phase);
-    const ripple = sin(t.mul(6.5).add(positionLocal.x.mul(7)).add(k.mul(4))).mul(wind).mul(k.pow(1.2));
-    mat.positionNode = positionLocal.add(vec3(sin(t.mul(2.7).add(k.mul(1.5))).mul(wind).mul(k).mul(0.18), ripple.abs().mul(0.08).negate(), ripple.mul(0.32).add(wind.mul(k).mul(0.25))));
-    const o = new T.Group(), m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; o.add(m);
+    if (!this.clothMat) {
+      const mat = new T.MeshStandardNodeMaterial({ alphaTest: 0.45, side: T.DoubleSide, roughness: 0.92 });
+      const tint = uniform(new T.Color(1, 1, 1)).onObjectUpdate(({ object }) => (object!.userData.tint as T.Color));
+      const wind = uniform(0.1).onObjectUpdate(({ object }) => (object!.userData.wind as { value: number }).value);
+      const phase = uniform(0).onObjectUpdate(({ object }) => object!.userData.phase as number);
+      const hgt = uniform(1).onObjectUpdate(({ object }) => object!.userData.h as number);
+      const tex = texture(this.laundryTex, uv());
+      mat.colorNode = vec4(tex.rgb.mul(tint), tex.a);
+      // the wind: the cloth billows out from the wall and ripples, more the further down it hangs (it is pegged at the top)
+      const k = positionLocal.y.negate().div(hgt).clamp(0, 1), t = this.uTime.add(phase);
+      const ripple = sin(t.mul(6.5).add(positionLocal.x.mul(7)).add(k.mul(4))).mul(wind).mul(k.pow(1.2));
+      mat.positionNode = positionLocal.add(vec3(sin(t.mul(2.7).add(k.mul(1.5))).mul(wind).mul(k).mul(0.18), ripple.abs().mul(0.08).negate(), ripple.mul(0.32).add(wind.mul(k).mul(0.25))));
+      this.clothMat = mat;
+    }
+    const wind = { value: 0.1 }, tint = base.clone();
+    const o = new T.Group(), m = new T.Mesh(geo, this.clothMat); m.castShadow = true; m.receiveShadow = true; o.add(m);
+    m.userData = { tint, wind, phase: (p.id * 1.7) % 6.28, h: geo.userData.h as number };
     for (const s of [-1, 1]) for (const part of this.pegGeo) {
       const pm = new T.Mesh(part.geo, part.mat === 'peg' ? this.pegMats[(p.id + (s > 0 ? 1 : 0)) % 4] : this.mat(part.mat));
       pm.position.set(s * W * 0.36, 0, 0); pm.rotation.y = PI / 2; pm.castShadow = true; o.add(pm);
     }
     this.scene.add(o);
-    return { o, mat, wind, wet: -1, kind: p.kind, fabric: p.fabric, base };
+    return { o, tint, wind, wet: -1, kind: p.kind, fabric: p.fabric, base };
   }
   private buildFx() {
     const sm = (map: T.Texture, op = 1) => { const s = new T.Sprite(new T.SpriteMaterial({ map, depthTest: false, transparent: true, fog: false, opacity: op })); s.renderOrder = 10; this.scene.add(s); return s; };
@@ -486,7 +503,7 @@ export class SquallScene {
     const d = g.dora, e = g.enzo;
     // Dora
     this.dora.pos.copy(this.heroPose(g, 'dora')); this.dora.root.position.copy(this.dora.pos); this.dora.root.scale.setScalar(this.figScale);
-    const da = g.doraAnim(); this.play(this.dora, da);
+    const da = this.pose ?? g.doraAnim(); this.play(this.dora, da);
     const phD = phiOf(d.x), h = g.holdKind(d.b, d.f);
     let yaw = phD + d.face * 0.35;
     if (da === 'climbUp' || da === 'climbDown' || (da === 'hang' && h === 'climb')) yaw = phD + PI;
@@ -501,7 +518,7 @@ export class SquallScene {
     this.dora.mixer.update(dt);
     // Enzo
     this.enzo.pos.copy(this.heroPose(g, 'enzo')); this.enzo.root.position.copy(this.enzo.pos); this.enzo.root.scale.setScalar(this.figScale);
-    const ea = g.enzoAnim(); this.play(this.enzo, ea);
+    const ea = this.pose ?? g.enzoAnim(); this.play(this.enzo, ea);
     const phE = phiOf(e.x);
     let ey = phE + e.face * 0.3;
     if (ea === 'run' || ea === 'carry') ey = phE + e.face * PI / 2;
@@ -522,7 +539,7 @@ export class SquallScene {
       v.o.visible = true;
       // wet washing darkens and hangs heavy
       const wet = p.state === 'lost' ? 1 : p.wet;
-      if (Math.abs(wet - v.wet) > 0.04) { v.wet = wet; v.mat.color.copy(v.base).multiplyScalar(1 - wet * 0.45); }
+      if (Math.abs(wet - v.wet) > 0.04) { v.wet = wet; v.tint.copy(v.base).multiplyScalar(1 - wet * 0.45); }
       const o = v.o;
       if (p.state === 'pole' || p.state === 'loose' || (p.state === 'lost' && p.how === 'soaked')) {
         const out = 0.55 + p.slot * 0.68;
@@ -631,10 +648,14 @@ export class SquallScene {
       look = lookAt(this.dora); fx = g.dora.x;
       // look ahead towards where she is jumping, and keep the marker in the picture
       const toCam = this.marker.visible || this.nomark.visible ? (this.markerDx > 0 ? 1 : 0) : g.dora.state === 'jump' && g.dora.tx > g.dora.fx ? 1 : 0;
-      this.camSwing = lerp(this.camSwing, toCam, 1 - Math.exp(-dt * 2.5));
+      this.camSwing = lerp(this.camSwing, toCam, 1 - Math.exp(-dt * 4));
       if (this.marker.visible) look.lerp(this.marker.position, 0.22 + this.camSwing * 0.2);
       else if (g.dora.state === 'jump' || g.dora.state === 'fall') look.lerp(facadeAt(g.dora.tx, g.dora.ty, 1, 0), 0.35);
-      want = this.rig(fx, g.dora.y, look, lerp(6.8, 7.4, this.camSwing) * K, lerp(6.0, 4.6, this.camSwing) * K, 1.3 * K);
+      // on the ground (the void deck) the camera drops low and further out and looks up the block, so its facade towers
+      // away into the storm and the first climb is in view
+      const gnd = clamp(1.6 - g.dora.y, 0, 1);
+      look.y += gnd * 3.2; look.add(facadeAt(fx, 1, 1, 0).sub(facadeAt(fx, 1, 0, 0)).multiplyScalar(gnd * 0.6));
+      want = this.rig(fx, g.dora.y, look, lerp(6.8, 7.4, this.camSwing) * K + gnd * 2.2, lerp(6.0, 4.6, this.camSwing) * K + gnd * 1.5, 1.3 * K - gnd * 3.4);
     } else if (this.follow === 'enzo') {
       look = lookAt(this.enzo); fx = g.enzo.x;
       want = this.rig(fx, g.enzo.y, look, 4.4 * K, 5.6 * K, 1.6 * K);
@@ -642,11 +663,17 @@ export class SquallScene {
     this.lastFx = fx; this.lastFy = this.follow === 'enzo' ? g.enzo.y : g.dora.y;
     if (!this.camInit) { this.camPos.copy(want); this.camLook.copy(look); this.camInit = true; }
     this.camPos.lerp(want, 1 - Math.exp(-dt * 4.5)); this.camLook.lerp(look, 1 - Math.exp(-dt * 6));
-    this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook);
+    this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook); this.cam.updateMatrixWorld();
     if (this.marker.visible) {
       // the marker must stay on screen: if it drifts to the edge, swing the view towards it
-      const p = this.marker.position.clone().project(this.cam);
-      if (Math.abs(p.x) > 0.82 || Math.abs(p.y) > 0.78) { this.camLook.lerp(this.marker.position, 0.08); this.cam.lookAt(this.camLook); }
+      // (a hard limit, eased in: each frame the look point is pulled just far enough that the marker is back inside)
+      const p = new T.Vector3();
+      for (let i = 0; i < 14; i++) {
+        p.copy(this.marker.position).applyMatrix4(this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert());
+        const behind = p.z > -0.5; p.copy(this.marker.position).project(this.cam);
+        if (!behind && Math.abs(p.x) < 0.74 && Math.abs(p.y) < 0.7) break;
+        this.camLook.lerp(this.marker.position, 0.12); this.cam.lookAt(this.camLook); this.cam.updateMatrixWorld();
+      }
     }
     if (this.pip) {
       const pl = this.enzo.pos.clone().add(new T.Vector3(0, 0.5, 0)), pw = this.rig(g.enzo.x, g.enzo.y, pl, 3.0, 1.6, 0.5);

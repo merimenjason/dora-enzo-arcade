@@ -7,8 +7,8 @@
 // blowing down (E), is refused with full arms, and hands her washing to Enzo at his window; Enzo (player two) runs
 // (arrows), takes the stairs, pushes a pole out (.), pulls one in banking its washing (/), and is refused a pole at a
 // wall and the stairs away from a stairwell. Then a gust and a crow (shooed), the squall front over the block, pause
-// (Esc and P, with R to restart from it), the results card, the save under squall-v1, and R for another round. Both
-// heroes must be at least 30 px tall on screen. Fails on any page error or card text under 4.5:1 contrast. Needs
+// (Esc and P, with R to restart from it), the results card, the save under squall-v1, and R for another round. The
+// camera rides close: the hero you play is 80 to 180 px tall, and a far-off Enzo gets a picture-in-picture. Fails on any page error or card text under 4.5:1 contrast. Needs
 // `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves screenshots.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -29,7 +29,8 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const wait = (ms) => page.waitForTimeout(ms);
-const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/squall-${n}.png` }); };
+const PREFIX = process.env.SHOT_PREFIX ?? 'squall-';
+const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${PREFIX}${n}.png` }); };
 const tap = async (key, ms = 60) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); };
 const st = () => page.evaluate(() => { const s = window.__squall(); return { screen: s.screen, paused: s.paused, twoP: s.twoP, control: s.control, muted: s.muted, assist: s.assist, save: s.save, scene: s.scene }; });
 const G = (fn, arg) => page.evaluate(([f, a]) => { const g = window.__squall().game; return new Function('g', 'a', f)(g, a); }, [fn, arg ?? null]);
@@ -39,9 +40,13 @@ const note = () => G('return g.note.why');
 const tip = () => page.evaluate(() => document.querySelector('.sq-tip')?.textContent ?? '');
 /** wait until a condition on the game holds (polling), or fail with its message */
 const until = async (fn, msg, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await G(fn)) return true; await wait(40); } ok(false, msg); };
+/** poll (every frame or so) for Dora's clip to become `name`, for up to half a second */
+const sawE = async (name) => { const t0 = Date.now(); while (Date.now() - t0 < 600) { if ((await enzo()).anim === name) return true; await wait(10); } return false; };
+const sawAnim = async (name) => { const t0 = Date.now(); while (Date.now() - t0 < 600) { if ((await dora()).anim === name) return true; await wait(10); } return false; };
 const idle = () => until('return g.dora.state === "idle" && g.enzo.state === "idle"', 'the heroes settle', 5000);
 /** no weather while a setup is staged */
-const quiet = () => G('g.gustAt = 1e9; g.crowAt = 1e9; g.gustWarn = false; g.front = -50; g.crows.length = 0');
+// the weather held off: no gusts or crows, and the front stopped where it is, short of the block but in sight
+const quiet = () => G('g.gustAt = 1e9; g.crowAt = 1e9; g.gustWarn = false; g.frontSpeed = 0; g.front = Math.min(g.front, -2); g.crows.length = 0');
 const putD = (b, f, keep = false) => G('if (!a[2]) { for (const p of g.dora.carried) p.state = "banked"; g.dora.carried.length = 0; } Object.assign(g.dora, { b: a[0], f: a[1], x: a[0], y: a[1], state: "idle", t: 0, miss: false }); g.note.why = ""', [b, f, keep]);
 const putE = (b, f) => G('Object.assign(g.enzo, { b: a[0], f: a[1], x: a[0], y: a[1], state: "idle", t: 0 })', [b, f]);
 /** Enzo parked near Dora (so the two-player camera frames them close) but out of her way: five bays off, inside a bay
@@ -96,6 +101,9 @@ await tap('Space'); await wait(300);
 s = await st(); ok(s.screen === 'play' && !s.twoP && s.control === 'dora', 'Space starts a round as Dora');
 ok(s.muted === false, 'Space after clicking a button starts the round without clicking the button again');
 await figures('the opening');
+await wait(1200); s = await st();
+ok(s.scene.px.dora >= 80 && s.scene.px.dora <= 180, `the close third-person camera shows Dora ${s.scene.px.dora.toFixed(0)} px tall at 1440×900 (80-180)`);
+await shot('1-play');
 await readable('HUD');
 // Dora up the block on the far side: the helper Enzo heads for her floor on his own
 const far = await G(`for (let f = 5; f <= 8; f++) for (let b = 13; b > 8; b--) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb') return [b, f]; } return null`);
@@ -109,7 +117,7 @@ await G('g.gustAt = 1e9; g.crowAt = 1e9; g.crows.length = 0');
 const d0 = await dora();
 const sr = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 14; b++) if (g.cell(b, f).kind !== 'stair' && g.cell(b + 1, f).kind !== 'stair') return [b, f]; return null`);
 await putE(...sr); await tap('KeyD');
-await until(`return g.enzo.state === 'run'`, 'D runs Enzo when you play him', 1500);
+await until(`return g.enzo.state === 'run' || g.enzo.b === ${sr[0] + 1}`, 'D runs Enzo when you play him', 1500);
 await idle(); ok((await enzo()).b === sr[0] + 1, 'one bay along');
 await putE(7, 3); await tap('KeyW');
 await until(`return g.enzo.state === 'stairs'`, 'W takes the stairs', 1500);
@@ -124,10 +132,13 @@ const d1 = await dora(); ok(d1.b !== d0.b || d1.f !== d0.f || d1.carried !== d0.
 await tap('KeyQ'); s = await st(); ok(s.control === 'dora', 'Q swaps back to Dora');
 await tap('Enter'); s = await st(); ok(s.twoP, 'Enter brings in player two');
 ok((await page.textContent('.sq-who')).includes('P2'), 'the panel shows both players');
-await G('g.gustAt = 1e9; g.crowAt = 1e9; g.front = -50');
+await G('g.gustAt = 1e9; g.crowAt = 1e9; g.frontSpeed = 0; g.front = Math.min(g.front, -2)');
 const top = await G(`for (let b = 1; b < 6; b++) if (g.holds(b, 11) && g.cell(b, 11).kind !== 'window') return [b, 11]; return null`);
 await putD(...top); await putE(12, 2); await wait(1800);
 s = await st(); ok(s.scene.onScreen.dora && s.scene.onScreen.enzo, 'with two players far apart, the camera keeps both in the picture');
+ok(s.scene.pip === 'enzo' && s.scene.px.dora >= 80, `far apart, Enzo gets a picture-in-picture and the camera stays close on Dora (${s.scene.px.dora.toFixed(0)} px)`);
+ok(await page.isVisible('.sq-pip'), 'and the picture-in-picture is labelled');
+await shot('11-pip');
 await figures('two players far apart');
 
 // ---------------------------------------------------------------- Dora, by real key (P1: WASD, Space, E)
@@ -140,34 +151,40 @@ let d = await dora(); ok(d.b === step[0] + 1 && d.f === step[1], `D steps her al
 // climbing a drainpipe
 const pipe = await G(`for (let f = 2; f <= 10; f++) for (let b = 0; b < 16; b++) if (g.cell(b, f).kind === 'pipe') return [b, f]; return null`);
 await putD(...pipe) ; await aside();
-await tap('KeyW', 60); await page.waitForTimeout(150);
-ok((await dora()).anim === 'climbUp', 'W climbs the drainpipe with the climb-up clip');
+await tap('KeyW', 60);
+ok(await sawAnim('climbUp'), 'W climbs the drainpipe with the climb-up clip');
 await idle(); d = await dora(); ok(d.f === pipe[1] + 1, 'and she is a floor up');
 await shot('2-climb');
 await figures('mid-climb');
-await tap('KeyS', 60); await page.waitForTimeout(150);
-ok((await dora()).anim === 'climbDown', 'S climbs down with the climb-down clip');
+await tap('KeyS', 60);
+ok(await sawAnim('climbDown'), 'S climbs down with the climb-down clip');
 await idle(); d = await dora(); ok(d.f === pipe[1], 'and she is back down');
 // a climb refused: nothing to hold above, and the reason is shown
-const flat = await G(`for (let f = 2; f <= 10; f++) for (let b = 1; b < 15; b++) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb' && !g.holds(b, f + 1)) return [b, f]; } return null`);
+const flat = await G(`for (let f = 2; f <= 10; f++) for (let b = 1; b < 15; b++) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb' && !g.holds(b, f + 1) && ![b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) return [b, f]; } return null`);
 await putD(...flat) ; await aside();
 await tap('KeyW', 60); await wait(150);
 ok((await note()).includes('Nothing to hold above'), 'W with nothing above is refused, with the reason');
 ok(await page.waitForFunction(() => /Nothing to hold above/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'and the reason is on screen');
 await readable('refusal tip');
 // a jump to the marker across a gap
-const gap = await G(`for (let f = 2; f <= 11; f++) for (let b = 0; b < 13; b++) { if (!g.holds(b, f) || g.cell(b, f).kind === 'stair' || g.holds(b + 1, f)) continue; Object.assign(g.dora, { b, f }); const t = g.jumpTarget(1, 0); if (t.ok && t.b >= b + 2) return [b, f, t.b, t.f]; } return null`);
+const gap = await G(`for (let f = 2; f <= 11; f++) for (let b = 0; b < 13; b++) { if (!g.holds(b, f) || g.cell(b, f).kind === 'stair' || g.holds(b + 1, f) || [b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) continue; Object.assign(g.dora, { b, f }); const t = g.jumpTarget(1, 0); if (t.ok && t.b >= b + 2) return [b, f, t.b, t.f]; } return null`);
 ok(gap, 'the block has a gap to jump');
 await putD(gap[0], gap[1]) ; await aside();
 await page.keyboard.down('KeyD'); await wait(120);
 s = await st(); ok(s.scene.marker === 'land', 'holding D at a gap shows the green landing marker');
 ok((await note()).includes('A gap'), 'and the step is refused with "A gap: press Space"');
+ok(await page.waitForFunction(() => /A gap: press Space/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'the refusal names player one\'s jump key (Space)');
+ok(await page.waitForFunction(() => window.__squall().scene?.markerOn === true, null, { timeout: 1500 }).then(() => true, () => false), 'the camera swings to keep the marker on screen');
+ok(['wait', 'go'].includes((await st()).scene.timed), 'a long jump shows the swing ring on the marker');
+// the swing: a long jump carries only while the ring sits on the marker (green); wait for it, as a player would
 await shot('3-marker');
-await page.keyboard.down('Space'); await wait(60); await page.keyboard.up('Space');
-await wait(120); d = await dora(); ok(d.state === 'jump' && d.anim === 'jump', 'Space jumps (jump clip)');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'wait', null, { timeout: 2000 }).then(() => true, () => false), 'the ring closes in (not yet)');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'go', null, { timeout: 2000, polling: 'raf' }).then(() => true, () => false), 'and turns green on the marker');
+// then pressed on time: the swing is put just inside the green window first, so a slow machine still lands the jump
+await G('g.dora.restAt = g.tick - Math.round(48 * 0.53)'); await page.keyboard.down('Space'); await wait(60); await page.keyboard.up('Space');
+await page.keyboard.up('KeyD'); ok(await sawAnim('jump'), 'Space jumps (jump clip)');
 await shot('3-jump');
-await page.keyboard.up('KeyD');
-await idle(); d = await dora(); ok(d.b === gap[2] && d.f === gap[3], `and she lands on the marked hold (${d.b},${d.f})`);
+await idle(); d = await dora(); ok(d.b === gap[2] && d.f === gap[3], `and she lands on the marked hold (${d.b},${d.f}; marked ${gap[2]},${gap[3]} from ${gap[0]},${gap[1]})`);
 // a missed jump: with the assist off (T on the pause card) there are gaps nothing reaches; she drops and is caught
 await tap('Escape'); await tap('KeyT'); s = await st(); ok(s.paused && s.assist === false, 'T on the pause card turns the assist off');
 await tap('Escape');
@@ -185,14 +202,14 @@ await tap('Escape'); await tap('KeyT'); await tap('Escape'); s = await st(); ok(
 // grabbing washing off a pole
 const pole = await G(`const p = g.pieces.find((p) => p.state === 'pole' && p.f >= 3 && g.holds(p.b, p.f) && p.b !== 0 && p.b !== 15); return [p.b, p.f]`);
 await putD(...pole) ; await aside();
-await tap('KeyE'); await wait(100);
-ok((await dora()).anim === 'grab', 'E grabs with the grab clip');
+await tap('KeyE');
+ok(await sawAnim('grab'), 'E grabs with the grab clip');
 await idle(); d = await dora(); ok(d.carried === 1, 'and she carries the piece');
 // catching a piece blowing down
 await G(`const p = g.pieces.find((p) => p.state === 'pole' && Math.abs(p.f - g.dora.f) > 2); Object.assign(p, { state: 'falling', x: g.dora.b, y: g.dora.f + 0.5, vx: 0, vy: -0.004, spin: 0 })`);
 ok(await page.waitForFunction(() => /catch it/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'a piece in reach brings up the "E: catch it!" prompt');
-await tap('KeyE'); await wait(100);
-d = await dora(); ok(d.carried === 2 && d.anim === 'catch', 'E catches it out of the air (catch clip)');
+await tap('KeyE');
+ok(await sawAnim('catch'), 'E catches it out of the air (catch clip)'); d = await dora(); ok(d.carried === 2, `and she holds it (${d.carried})`);
 await shot('5-catch');
 await idle();
 // arms full
@@ -213,21 +230,21 @@ await idle();
 await putD(0, 0);
 const run0 = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 14; b++) if (g.cell(b, f).kind !== 'stair' && g.cell(b + 1, f).kind !== 'stair') return [b, f]; return null`);
 await putE(...run0);
-await tap('ArrowRight'); await wait(60);
-ok((await enzo()).anim === 'run', 'the right arrow runs Enzo along the corridor (run clip)');
+await tap('ArrowRight'); 
+ok(await sawE('run'), 'the right arrow runs Enzo along the corridor (run clip)');
 await idle(); let e = await enzo(); ok(e.b === run0[0] + 1, 'one bay along');
 await tap('ArrowUp'); await wait(80);
 ok((await note()).includes('stairs'), 'up away from the stairwell is refused: floors change on the stairs');
 await putE(7, 5);
-await tap('ArrowUp'); await wait(60);
-ok((await enzo()).anim === 'climbUp', 'up at the stairwell takes the stairs');
+await tap('ArrowUp'); 
+ok(await sawE('climbUp'), 'up at the stairwell takes the stairs');
 await idle(); e = await enzo(); ok(e.f === 6, 'a floor up');
 // pushing a pole out
 const bare = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 15; b++) { const c = g.cell(b, f); if (c.kind === 'window' && !c.pole) return [b, f]; } for (let f = 2; f <= 11; f++) for (let b = 1; b < 15; b++) { const c = g.cell(b, f); if (c.kind === 'window' && c.pole) { c.pole = false; for (const p of g.piecesOn(b, f)) p.state = 'banked'; return [b, f]; } } return null`);
 await putE(...bare); await G('g.enzo.spares = 2');
 const near = await G(`for (const dx of [-1, 1, -2, 2]) if (g.holds(a[0] + dx, a[1]) && g.cell(a[0] + dx, a[1]).kind !== 'window') return [a[0] + dx, a[1]]; return [0, 0]`, bare); await putD(...near); await wait(700);
-await tap('Period'); await wait(150);
-ok((await enzo()).anim === 'push', '. pushes a pole out (push clip)');
+await tap('Period'); 
+ok(await sawE('push'), '. pushes a pole out (push clip)');
 await shot('6-push');
 await idle(); ok(await G(`return g.cell(${bare[0]}, ${bare[1]}).pole`), 'and the pole is out');
 e = await enzo(); ok(e.spares === 1, 'from his spares');
@@ -235,8 +252,8 @@ e = await enzo(); ok(e.spares === 1, 'from his spares');
 const full = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 15; b++) { const c = g.cell(b, f); if (c.kind === 'window' && c.pole && g.piecesOn(b, f).length) return [b, f]; } return null`);
 await putE(...full);
 const bk = await G(`return g.pieces.filter((p) => p.state === 'banked').length`);
-await tap('Slash'); await wait(100);
-ok((await enzo()).anim === 'pull', '/ pulls the pole in (pull clip)');
+await tap('Slash'); 
+ok(await sawE('pull'), '/ pulls the pole in (pull clip)');
 await idle();
 ok(await G(`return g.pieces.filter((p) => p.state === 'banked').length`) > bk, 'and banks the washing on it');
 ok(!(await G(`return g.cell(${full[0]}, ${full[1]}).pole`)), 'the pole is in');
@@ -245,6 +262,12 @@ const wall = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 15; b++)
 await putE(...wall);
 await tap('Period'); await wait(80);
 ok((await note()).includes('No pole holder'), '. at a wall is refused: no pole holder here');
+// no spares left: the refusal names player two's own pull key
+const noSpare = await G(`for (let f = 2; f <= 11; f++) for (let b = 1; b < 15; b++) { const c = g.cell(b, f); if (c.kind === 'window' && !c.pole) return [b, f]; } return null`);
+await putE(...noSpare); const sp = await G('const n = g.enzo.spares; g.enzo.spares = 0; return n');
+await tap('Period');
+ok(await page.waitForFunction(() => /No spare poles: pull one in first \(\/\)/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'with no spares, . is refused and the tip names player two\'s pull key (/)');
+await G(`g.enzo.spares = ${sp}`);
 
 // ---------------------------------------------------------------- the weather: a gust, a crow, the front
 await putD(10, 6); await putE(12, 6); await idle();
@@ -282,13 +305,16 @@ ok(s.screen === 'play' && !s.paused && (await G('return g.tick')) < 60, 'R on th
 
 // ---------------------------------------------------------------- the results card, the save, another round
 const rounds0 = (await st()).save.rounds;
-await G('for (const p of g.pieces.slice(0, 20)) { p.state = "banked"; p.how = "pulled"; } g.front = 16.5');
+await G('for (const p of g.pieces.slice(0, 40)) { p.state = "banked"; p.how = "pulled"; } g.front = 16.5');
 await page.waitForFunction(() => window.__squall().screen === 'results', null, { timeout: 8000 });
 await wait(400);
 s = await st();
 ok(s.save.rounds === rounds0 + 1 && s.save.best, 'the round is saved under squall-v1');
 ok(await page.evaluate(() => JSON.parse(localStorage.getItem('squall-v1')).rounds) === rounds0 + 1, 'in localStorage');
 ok((await page.textContent('.sq-card .tally')).includes('dry'), 'the results card tallies dry, damp and lost');
+{ const h = await page.textContent('.sq-card h2'), sc = await page.textContent('.sq-card .score'), n = await G('return g.stars'), share = await G('return g.tally.share');
+  ok(n === (share >= 0.75 ? 3 : share >= 0.55 ? 2 : share >= 0.3 ? 1 : 0) && (sc.match(/★/g) ?? []).length === n, `the stars (${n}) come from the share saved (${Math.round(share * 100)}%)`);
+  ok(n === 0 ? /Soaked/.test(h) : !/Soaked/.test(h), `and the headline matches ("${h}")`); }
 await readable('results card'); await shot('10-results');
 await tap('KeyR'); await wait(300); s = await st();
 ok(s.screen === 'play' && (await G('return g.tick')) < 60, 'R plays another round');
@@ -309,6 +335,7 @@ await tap('Escape'); await page.click('.sq-card button:has-text("Start again")')
 ok(s.screen === 'play' && !s.paused && (await G('return g.tick')) < 60, 'the Start again button restarts');
 ok(s.scene.cloth.wrong === 0 && s.scene.cloth.stray <= 0, 'and the restarted round draws its own washing');
 await G('g.front = 16.5'); await page.waitForFunction(() => window.__squall().screen === 'results', null, { timeout: 8000 });
+ok(!(await page.textContent('.sq-card .score')).includes('new best') && /Soaked/.test(await page.textContent('.sq-card h2')), 'a round with nothing saved is "Soaked through", with no new best');
 await page.click('.sq-card button:has-text("Play again")'); await wait(400); s = await st(); ok(s.screen === 'play', 'the Play again button plays another round');
 ok(s.scene.cloth.wrong === 0 && s.scene.cloth.stray <= 0, 'with its own washing');
 await G('g.front = 16.5'); await page.waitForFunction(() => window.__squall().screen === 'results', null, { timeout: 8000 });

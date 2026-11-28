@@ -21,14 +21,14 @@
 .sq-front .secs { font-size: 16px; font-weight: 800; color: #fbf6ea; min-width: 2.6em; text-align: right; }
 .sq-pip { position: absolute; display: none; text-align: center; font-size: 12px; font-weight: 800; color: #fbf6ea; background: #0f2233e0; border-radius: 6px; padding: 2px 0; pointer-events: none; }
 .sq-floors { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 0; padding: 5px 6px 4px; background: #0f2233d8; border: 1.5px solid #b9945a; border-radius: 10px; }
-.sq-floors .lamp { position: relative; display: flex; align-items: center; gap: 3px; height: 15px; }
-.sq-floors .n { width: 14px; text-align: right; font-size: 10px; font-weight: 800; color: #fbf6ea; }
+.sq-floors .lamp { position: relative; display: flex; align-items: center; gap: 3px; height: 17px; }
+.sq-floors .n { width: 16px; text-align: right; font-size: 12px; font-weight: 800; color: #fbf6ea; }
 .sq-floors .lamp img { width: 12px; height: 12px; }
 .sq-floors .lamp img.enzo { filter: hue-rotate(185deg) saturate(1.6); }
 .sq-floors .lamp img.who { width: 16px; height: 16px; position: absolute; right: 100%; margin-right: 2px; }
 .sq-floors .lamp img.who + img.who { right: calc(100% + 18px); }
-.sq-floors .left { min-width: 13px; height: 13px; border-radius: 7px; background: #f2c14b; color: #2a1d10; font-size: 9px; font-weight: 800; text-align: center; line-height: 13px; padding: 0 3px; }
-.sq-floors .g { font-size: 9px; color: #fbf6ea; text-align: center; max-width: 60px; margin: 1px 0 0; }
+.sq-floors .left { min-width: 15px; height: 15px; border-radius: 8px; background: #f2c14b; color: #2a1d10; font-size: 11px; font-weight: 800; text-align: center; line-height: 15px; padding: 0 3px; }
+.sq-floors .g { font-size: 11px; color: #fbf6ea; text-align: center; max-width: 60px; margin: 1px 0 0; }
 .sq-who { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: flex-end; gap: 10px; padding: 8px 12px; background: #0f2233e6; border: 2px solid #b9945a; border-radius: 16px; }
 .sq-who div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .sq-who .me img { width: 64px; height: 64px; }
@@ -63,3 +63,5 @@
 .sq-card .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .sq-card button { padding: 10px 18px; border-radius: 12px; border: 2px solid #b9945a; background: #ffd24a; color: #2a1d10; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
 .sq-card button + button { background: #1f3a52; color: #fbf6ea; }
+
+.sq-dim { opacity: 0.38; }
