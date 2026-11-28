@@ -380,7 +380,7 @@ def fluff_eyes():
         sh, _ = _part(f'shine.{n}')
         if sh: sh.scale = (sh.scale[0] * 1.35, sh.scale[1], sh.scale[2] * 1.35); sh.location = (s * 0.082, -0.203, 0.625)
         sh2, _ = _part(f'shine2.{n}')
-        if sh2: sh2.scale = (sh2.scale[0] * 1.4, sh2.scale[1], sh2.scale[2] * 1.4); sh2.location = (s * 0.118, -0.2, 0.552)
+        if sh2: sh2.scale = (sh2.scale[0] * 1.5, sh2.scale[1], sh2.scale[2] * 1.5); sh2.location = (s * 0.118, -0.213, 0.552)  # just proud of the bigger eye
 
 def fluff_cheeks():
     """puffier cheeks: a ring of small fur tufts round each cheek so the face reads round and soft"""

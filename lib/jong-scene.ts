@@ -12,7 +12,7 @@
 // The camera sits low beside and a little in front of the lion, so its face, the dancers' legs and the height of the
 // poles all read, swings round to show the poles you can pick, and to the side for a jump. Rules in lib/jong-game.ts.
 import * as T from 'three/webgpu';
-import { toonOutlinePass, texture, uv, normalView, positionViewDirection, dot, float, pow, mix, max as tmax, vec3 } from 'three/tsl';
+import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, float, pow, mix, smoothstep, max as tmax, vec3 } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DORA_CLIP, ENZO_CLIP, LION_CLIP, STAGES, TPS, type Dir, type Ev, type JongGame, type Pole, type Stage } from './jong-game';
@@ -23,7 +23,7 @@ const art = (n: string) => `/art/jong/${n}`;
 const FIG = 0.82;
 /** the lion's head and cloth, at this scale its head is about the size of a dancer's upper body */
 const LION = 0.92;
-const TAIL_TIP = 1.0; // how far Enzo's tail is swung down and back, out from under the cloth
+const TAIL_TIP = -1.2; // how far Enzo's tail is swung down and back, out from under the cloth (it is also turned 0.55 to one side so it clears the lion's tuft)
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -134,7 +134,12 @@ export class JongScene {
         else this.rim(mt, 0.25);
         m.material = mt; return;
       }
-      if (who === 'lion') { const mt = this.toon(old.color.clone(), maps[n]); this.rim(mt, n === 'fur' ? 0.5 : 0.3, 0xffe6b0); m.material = mt; return; }
+      if (who === 'lion') {
+        const mt = this.toon(old.color.clone(), maps[n]); this.rim(mt, n === 'fur' ? 0.5 : 0.3, 0xffe6b0);
+        // the painted face is mapped flat from the front, so it smears where the panel turns away: fade to the silk there, mapped from the side
+        if (n === 'face') mt.colorNode = mix(texture(maps.silk, positionLocal.zy.mul(2.5)).rgb, texture(maps.face, uv()).rgb, smoothstep(float(0.55), float(0.85), normalLocal.z));
+        m.material = mt; return;
+      }
       const p: T.MeshStandardNodeMaterialParameters = { color: old.color.clone(), roughness: old.roughness, metalness: Math.min(0.45, old.metalness), map: maps[n] ?? null };
       if (maps[n]) p.color = new T.Color(1, 1, 1);
       if (n === 'lantern') { p.emissive = new T.Color(0x801008); }
@@ -376,7 +381,7 @@ export class JongScene {
     for (const f of [this.dora, this.enzo, this.lion]) f.mixer.update(dt);
     // Enzo's grey tail sticks out behind, under the hem, and wags as he dances
     const et = this.enzo.bones.get('tail');
-    if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, Math.sin(this.now * 2.7) * 0.35); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); }
+    if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, 0.55 + Math.sin(this.now * 2.7) * 0.3); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); }
     this.dora.root.updateMatrixWorld(true); this.enzo.root.updateMatrixWorld(true);
     // ---- the lion head is held up above Dora's head on her raised paws; it nods on the beat
     const pawL = this.paw(this.dora, 'armL'), pawR = this.paw(this.dora, 'armR');
@@ -600,10 +605,19 @@ export class JongScene {
   /** the choice markers in screen space (fractions of the canvas), for the page's key labels */
   markers(g: JongGame | null): Marker[] {
     if (!g || !(g.phase === 'stand' || g.phase === 'stumble')) return [];
-    return g.choices.map((c, i) => ({ c, i })).filter(({ c }) => c.to >= 0).map(({ c, i }) => {
+    const ms = g.choices.map((c, i) => ({ c, i })).filter(({ c }) => c.to >= 0).map(({ c, i }) => {
       const p = this.P[c.to], v = W(p.x, p.z).setY(p.h + 1.0).project(this.cam);
       return { dir: c.dir, x: (v.x + 1) / 2, y: (1 - v.y) / 2, sel: i === g.sel, kind: c.kind, on: v.z < 1 };
     });
+    // a key badge hangs up from its point, about BW wide and BH tall: keep it off the lion's face and off the other badge
+    const BW = 0.05, BH = 0.11, box = this.lionBox(), mid = (box.x0 + box.x1) / 2;
+    const hits = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x + BW / 2 > x0 && x - BW / 2 < x1 && y > y0 && y - BH < y1;
+    for (const m of ms) if (hits(m.x, m.y, box.x0, box.y0, box.x1, box.y1)) m.x = m.x < mid ? box.x0 - BW * 0.6 : box.x1 + BW * 0.6;
+    for (let k = 1; k < ms.length; k++) for (let j = 0; j < k; j++) {
+      const a = ms[j], b = ms[k];
+      if (Math.abs(a.x - b.x) < BW * 1.1 && Math.abs(a.y - b.y) < BH) { const s = b.x >= a.x ? 1 : -1; b.x = a.x + s * BW * 1.15; if (hits(b.x, b.y, box.x0, box.y0, box.x1, box.y1)) b.x = a.x - s * BW * 1.15; }
+    }
+    return ms;
   }
   /** the lion's head on screen, as fractions of the canvas (x0, y0 top left, x1, y1 bottom right): words keep off it */
   lionBox() {

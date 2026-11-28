@@ -55,6 +55,20 @@ const readable = async (where) => {
   });
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
+/** the key badges over the poles: never on each other or on the lion's face */
+const keysClear = async (where) => {
+  const r = await page.evaluate(() => {
+    const ks = [...document.querySelectorAll('.jg-key b')].map((t) => t.getBoundingClientRect()), lion = window.__jong().lionBox, W = innerWidth, H = innerHeight;
+    let overlap = 0, onLion = 0;
+    for (let i = 0; i < ks.length; i++) {
+      const a = ks[i];
+      for (let j = i + 1; j < ks.length; j++) { const b = ks[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) overlap++; }
+      if (lion && a.left < lion.x1 * W && lion.x0 * W < a.right && a.top < lion.y1 * H && lion.y0 * H < a.bottom) onLion++;
+    }
+    return { n: ks.length, overlap, onLion };
+  });
+  ok(r.overlap === 0 && r.onLion === 0, `${where}: ${r.n} key badges, none on another (${r.overlap}) or on the lion (${r.onLion})`);
+};
 /** the words that pop up: never on top of each other, and on the side of the screen away from the lion */
 const toastsClear = async (where) => {
   const r = await page.evaluate(() => {
@@ -93,6 +107,7 @@ const landed = async (to) => {
   // once the camera has swung round, every pole you can jump to is on screen
   await wait(900); const m = (await st()).markers;
   ok(m.length > 0 && m.every((k) => k.on && k.x > 0.02 && k.x < 0.98 && k.y > 0.02 && k.y < 0.98), `on pole ${to} the choices are on screen (${m.map((k) => `${k.dir} ${k.x.toFixed(2)},${k.y.toFixed(2)}`).join('; ')})`);
+  await keysClear(`on pole ${to}`);
 };
 
 try {
@@ -141,7 +156,7 @@ try {
   ok((await game()).choice.dir === 'left', 'W with no pole ahead keeps the pick');
   s = await st(); ok(s.markers.length === 2 && s.markers.filter((m) => m.sel).length === 1, 'two pole markers, one picked');
   ok(await page.locator('.jg-key').count() === 2, 'two key labels over the poles');
-  await wait(400); await shot('2-pole-choice'); await readable('dance HUD');
+  await wait(400); await shot('2-pole-choice'); await readable('dance HUD'); await keysClear('the first pole');
 
   // flourishes on the beat
   for (const [key, move] of [['KeyQ', 'blink'], ['KeyE', 'jaw'], ['KeyS', 'shake']]) {
@@ -268,7 +283,7 @@ try {
     await wait(1200); s = await st();
     ok(s.px.dora >= 30 && s.px.lion >= 30, `stage ${k + 1}: figures are at least 30 px`);
     ok(s.markers.length > 0 && s.markers.every((m) => m.on && m.x > 0.02 && m.x < 0.98 && m.y > 0.02 && m.y < 0.98), `stage ${k + 1}: the first choices are on screen`);
-    await shot(`10-stage${k + 1}`); await readable(`stage ${k + 1} HUD`);
+    await shot(`10-stage${k + 1}`); await readable(`stage ${k + 1} HUD`); await keysClear(`stage ${k + 1} opening`);
     await page.keyboard.press('Escape'); await until(() => window.__jong().paused);
     await page.getByRole('button', { name: 'Start card' }).click(); await until(() => window.__jong().screen === 'start');
   }
