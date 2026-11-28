@@ -55,6 +55,20 @@ const readable = async (where) => {
   });
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
+/** the banners and toasts: none on top of another, and none cut off by the edge of the screen */
+const bannersClear = async (where) => {
+  const r = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('.jg-toast, .jg-call p, .jg-prompt p.jg-p1')].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() })).filter((e) => e.b.width > 0);
+    const bad = [];
+    for (let i = 0; i < els.length; i++) {
+      const a = els[i].b;
+      if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) bad.push(`clipped: ${els[i].t}`);
+      for (let j = i + 1; j < els.length; j++) { const b = els[j].b; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].t} / ${els[j].t}`); }
+    }
+    return { n: els.length, bad };
+  });
+  ok(r.bad.length === 0, `${where}: ${r.n} banners and toasts, none overlapping or cut off ${r.bad.join('; ')}`);
+};
 /** a key badge's point lies inside the inset of the poles you can pick */
 const inInset = (k, r) => !!r && r.on && k.x * r.W >= r.x - 2 && k.x * r.W <= r.x + r.w + 2 && k.y * r.H >= r.y - 2 && k.y * r.H <= r.y + r.h + 2;
 /** standing, the lion fills roughly a third of the screen's height (30 to 40 per cent, with a little slack for the bob) */
@@ -114,7 +128,7 @@ const landed = async (to) => {
   // once the camera has swung round, every pole you can jump to is on screen
   await wait(900); const s = await st(), m = s.markers;
   ok(m.length > 0 && m.every((k) => k.on && inInset(k, s.inset)), `on pole ${to} the choices show in the inset (${m.map((k) => `${k.dir} ${k.x.toFixed(2)},${k.y.toFixed(2)}`).join('; ')})`);
-  await lionSize(`on pole ${to}`);
+  await lionSize(`on pole ${to}`); await bannersClear(`on pole ${to}`);
   await keysClear(`on pole ${to}`);
 };
 
@@ -271,6 +285,7 @@ try {
   await landed(6);
   // the crowd calls for a blink on pole 6: answer it on the beat
   ok((await st()).log.includes('call') && (await game()).call?.move === 'blink', 'the crowd calls for a blink on pole 6');
+  await wait(300); await bannersClear('the crowd call');
   ok(await page.locator('.jg-call').isVisible(), 'the call shows as a banner');
   await readable('the call banner');
   await beforeBeat(); await page.keyboard.press('KeyQ'); await until(() => window.__jong().log.includes('answer') || window.__jong().game.call === null);

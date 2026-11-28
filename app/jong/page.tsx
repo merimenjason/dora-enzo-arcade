@@ -18,6 +18,8 @@ type Hud = {
   inset: { x: number; y: number; w: number; h: number; on: boolean }; pulse: number;
 };
 const art = (n: string) => `/art/jong/${n}`;
+/** phases with nothing to press: the beat bar fades back so the lion shows */
+const QUIET = new Set(['air', 'pluck', 'bow', 'done', 'stumble']);
 /** each stage's results painting */
 const RESULTS_ART: Record<string, string> = { shop: 'results-card.webp', voiddeck: 'results-voiddeck.webp', evening: 'results-evening.webp' };
 const KEY_DIR: Record<string, Dir> = { KeyA: 'left', ArrowLeft: 'left', KeyW: 'ahead', ArrowUp: 'ahead', KeyD: 'right', ArrowRight: 'right' };
@@ -215,7 +217,7 @@ export default function JongPage() {
             </div>
           ))}
           <div className="jg-prompt"><p className="jg-p1">{hud.prompt}</p>{hud.sub && <p className="jg-p2">{hud.sub}</p>}</div>
-          <div className={`jg-beatbar ${hud.pulse > 0 ? 'pulse' : ''} ${hud.phase === 'intro' ? 'count' : ''}`} style={{ ['--pulse' as string]: hud.pulse }}>
+          <div className={`jg-beatbar ${hud.pulse > 0 ? 'pulse' : ''} ${hud.phase === 'intro' ? 'count' : ''} ${QUIET.has(hud.phase) ? 'quiet' : ''}`} style={{ ['--pulse' as string]: hud.pulse }}>
             <div className="jg-track">
               <div className="jg-window" style={{ width: `${(hud.win * 2 / hud.span) * 80}%`, left: `calc(12% - ${(hud.win / hud.span) * 80}%)` }} />
               <div className={`jg-target ${hud.ring > 0.6 ? 'hot' : ''}`} />
