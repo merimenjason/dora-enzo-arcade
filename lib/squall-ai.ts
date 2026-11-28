@@ -2,7 +2,7 @@
 // out when she stands at a gap, pulls in poles she has cleared and rescues full ones the front is about to reach); when
 // you swap to Enzo, Dora is driven by doraPad. The test bots (tests/squall-bot.mjs) drive Dora with doraPad too, through
 // a human's reaction delay and aim noise. Both only press keys a player could press: they return a Pad. No DOM.
-import { BAYS, CARRY_MAX, FLOORS, FRONT_SPEED, STAIRS, T_CLIMB, T_JUMP, T_JUMP_PER, T_LAND, T_STEP, idlePad, type Pad, type SquallGame } from './squall-game.js';
+import { BAYS, CARRY_MAX, FLOORS, FRONT_SPEED, STAIRS, SWING_OK, T_CLIMB, T_JUMP, T_JUMP_PER, T_LAND, T_STEP, idlePad, type Pad, type SquallGame } from './squall-game.js';
 
 export interface Move { pad: Pad; to: { b: number; f: number } }
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -44,8 +44,10 @@ export function doraPaths(g: SquallGame) {
   return { cost: (b: number, f: number) => cost[key(b, f)], first: (b: number, f: number) => first[key(b, f)] };
 }
 
-/** what Dora should press now: catch, grab, hand over to Enzo, or head for the most urgent washing she can reach */
-export function doraPad(g: SquallGame): Pad {
+/** what Dora should press now: catch, grab, hand over to Enzo, or head for the most urgent washing she can reach.
+ *  A long jump waits for her swing: `lead` is how many ticks late the key will land (a human's reaction time), so the
+ *  press is timed for the swing then; `careless` jumps whenever. */
+export function doraPad(g: SquallGame, lead = 0, careless = false): Pad {
   const d = g.dora, pad = idlePad();
   if (g.over || d.state !== 'idle') return pad;
   if (g.nearFalling(1.1)) return { ...pad, act: true };
@@ -77,7 +79,13 @@ export function doraPad(g: SquallGame): Pad {
   if (!goal) return pad;
   const gl = goal as { b: number; f: number };
   if (gl.b === d.b && gl.f === d.f) return pad;
-  return paths.first(gl.b, gl.f) ?? pad;
+  const mv = paths.first(gl.b, gl.f) ?? pad;
+  if (mv.jump && !careless) {
+    const t = g.jumpTarget((mv.right ? 1 : 0) - (mv.left ? 1 : 0), (mv.up ? 1 : 0) - (mv.down ? 1 : 0));
+    // aim for the middle of the good part of the swing
+    if (t.timed) { const s = g.swing(g.tick + lead); if (s < SWING_OK[0] + 0.04 || s > SWING_OK[1] - 0.06) return pad; }
+  }
+  return mv;
 }
 
 /** what Enzo should press now, as Dora's helper */
@@ -141,7 +149,8 @@ export class HumanDora {
   pad(g: SquallGame): Pad {
     const out = this.queue.length && this.queue[0].at <= g.tick ? this.queue.shift()!.pad : idlePad();
     if (!this.queue.length && g.tick >= this.busyUntil && g.dora.state === 'idle') {
-      let p = doraPad(g);
+      const lead = (this.delay[0] + this.delay[1]) / 2;
+      let p = doraPad(g, lead, this.rnd() < this.noise / 2);
       if (p.left || p.right || p.up || p.down || p.jump || p.act) {
         if (this.rnd() < this.noise) {
           // a fumble: the wrong way, or a jump with the up/down key mis-held

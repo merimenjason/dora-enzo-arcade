@@ -6,7 +6,7 @@
 // Run after compiling the engine into .checks/ (npm run test:squall).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SquallGame, idlePad, rng, BAYS, FLOORS, LAYOUT, STAIRS, CARRY_MAX, SPARES, FRONT_SPEED, FRONT_END, ROUND_TICKS, DAMP_AT, TPS } from '../.checks/squall-game.js';
+import { SquallGame, idlePad, rng, BAYS, FLOORS, LAYOUT, STAIRS, CARRY_MAX, SPARES, FRONT_SPEED, FRONT_END, ROUND_TICKS, DAMP_AT, TPS, SWING, SWING_OK } from '../.checks/squall-game.js';
 import { CLIP } from '../.checks/squall-clips.js';
 import { doraPad, enzoPad, doraPaths } from '../.checks/squall-ai.js';
 
@@ -18,7 +18,8 @@ const P = (o = {}) => ({ ...idlePad(), ...o });
 const quiet = (seed = 1, opts) => { const g = new SquallGame(seed, opts); g.gustAt = 1e9; g.crowAt = 1e9; g.front = -50; return g; };
 const run = (g, dpad = P(), epad = P(), ticks = 1) => { const evs = []; for (let i = 0; i < ticks; i++) { g.step(i === 0 ? dpad : P(), i === 0 ? epad : P()); evs.push(...g.events); } return evs; };
 const settle = (g, max = 200) => { for (let i = 0; i < max && (g.dora.state !== 'idle' || g.enzo.state !== 'idle'); i++) g.step(P(), P()); };
-const put = (g, b, f) => { Object.assign(g.dora, { b, f, x: b, y: f, state: 'idle', t: 0 }); };
+/** put Dora on a hold, mid-swing (so a long jump made on the next tick carries) */
+const put = (g, b, f) => { Object.assign(g.dora, { b, f, x: b, y: f, state: 'idle', t: 0, restAt: g.tick + 1 - Math.round(SWING * (SWING_OK[0] + SWING_OK[1]) / 2) }); };
 const putE = (g, b, f) => { Object.assign(g.enzo, { b, f, x: b, y: f, state: 'idle', t: 0 }); };
 const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b < BAYS; b++) if (pred(g.cell(b, f), b, f)) return { b, f }; return null; };
 
@@ -60,7 +61,7 @@ const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b 
   put(g, gap.b, gap.f); ev = run(g, P({ right: true }));
   ok(ev.some((e) => e.k === 'refuse' && /gap/i.test(e.why)), 'a step into a gap says to jump');
   eq([g.dora.b, g.dora.f], [gap.b, gap.f], 'and she stays put');
-  ok(g.note.who === 'dora' && /Space/.test(g.note.why), 'the HUD note names the key');
+  ok(g.note.who === 'dora' && /\[jump\]/.test(g.note.why), 'the HUD note names the key (the page puts in the player\'s own)');
   // nothing above
   const flat = find(g, (c, b, f) => (c.kind === 'ledge' || c.kind === 'aircon') && f < FLOORS && !g.holds(b, f + 1));
   put(g, flat.b, flat.f); ev = run(g, P({ up: true }));
@@ -68,6 +69,33 @@ const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b 
   const flat2 = find(g, (c, b, f) => (c.kind === 'ledge' || c.kind === 'aircon') && f > 1 && !g.holds(b, f - 1));
   put(g, flat2.b, flat2.f); ev = run(g, P({ down: true }));
   ok(ev.some((e) => e.k === 'refuse' && /below/.test(e.why)), 'Down with nothing below says why');
+}
+
+// ---------------------------------------------------------------- the swing: long jumps need timing
+{
+  const g = quiet();
+  const gap = find(g, (c, b, f) => c.kind !== 'window' && b < BAYS - 3 && g.cell(b + 1, f).kind === 'window' && !g.cell(b + 1, f).pole && g.holds(b + 2, f) && f !== g.enzo.f && f > 1);
+  put(g, gap.b, gap.f); g.dora.face = 1;
+  const t = g.jumpTarget(1, 0);
+  ok(t.ok && t.timed, 'a jump across a gap two bays wide is a long one, and needs the swing');
+  ok(!g.jumpTarget(0, 1, { b: 4, f: 3 }).timed || g.jumpTarget(0, 1, { b: 4, f: 3 }).f - 3 >= 2, 'a hop of one bay or one floor needs no timing');
+  // the swing runs from when she came to rest
+  g.dora.restAt = g.tick; const seen = new Set();
+  for (let i = 0; i < SWING; i++) seen.add(g.swingOk(g.tick + i));
+  ok(seen.has(true) && seen.has(false), 'every swing has a good part and a bad part');
+  // off the swing: she falls a bay short and drops to the hold below
+  g.dora.restAt = g.tick + 1; // the next tick is the very start of the swing
+  const before = g.dora.f;
+  const ev = run(g, P({ right: true, jump: true }), P(), 200);
+  ok(ev.some((e) => e.k === 'miss') && ev.some((e) => e.k === 'caught'), 'a long jump off the swing falls short and is caught');
+  ok(g.dora.f < before && g.holds(g.dora.b, g.dora.f), `caught lower down (floor ${g.dora.f} from ${before})`);
+  ok(g.dora.b === gap.b + 1, 'a bay short of the mark');
+  // on the swing: it carries
+  const h = quiet(); put(h, gap.b, gap.f); h.dora.face = 1;
+  const ev2 = run(h, P({ right: true, jump: true }), P(), 80);
+  ok(ev2.some((e) => e.k === 'land') && !ev2.some((e) => e.k === 'miss') && h.dora.b === gap.b + 2, 'launched on the swing it lands on the mark');
+  // after landing, the swing starts again
+  ok(h.dora.restAt > 0 && h.swing() < 1, 'landing starts a new swing');
 }
 
 // ---------------------------------------------------------------- jumps, the marker and misses

@@ -36,6 +36,7 @@ interface Hud {
 export default function Squall() {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SquallScene | null>(null);
+  const pipRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<SquallGame>(new SquallGame(1));
   const soundRef = useRef<SquallSound | null>(null);
   const saveRef = useRef<Save>(freshSave());
@@ -177,7 +178,7 @@ export default function Squall() {
       if (g.over) finish(g);
     };
     const finish = (g: SquallGame) => {
-      const t = g.tally, s = saveRef.current, best = !s.best || t.score > s.best.score;
+      const t = g.tally, s = saveRef.current, best = t.saved > 0 && (!s.best || t.score > s.best.score);
       persist({ ...s, rounds: s.rounds + 1, best: best ? { score: t.score, saved: t.saved, total: t.total, stars: g.stars } : s.best });
       setResult({ dry: t.dry, damp: t.damp, lost: t.lost, total: t.total, score: t.score, stars: g.stars, best });
       setTimeout(() => { if (screenRef.current === 'play' && gameRef.current === g) setScreen('results'); }, 1400);
@@ -201,10 +202,18 @@ export default function Squall() {
         sc.showMarker = screenRef.current === 'play' && human;
         sc.follow = twoPRef.current ? 'both' : controlRef.current;
         sc.update(g, screenRef.current === 'play' && pausedRef.current ? 0 : dt);
+        const pl = pipRef.current;
+        if (pl) { const r = sc.pipRect; pl.style.display = sc.pip ? 'block' : 'none'; if (sc.pip) { pl.style.left = `${r.x}px`; pl.style.top = `${r.y - 24}px`; pl.style.width = `${r.w}px`; } }
         const near = Math.max(0, Math.min(1, (g.front - (g.dora.x - 4)) / 4));
         soundRef.current?.weather(near, g.gustWarn || g.tick - g.gustT < 90 ? 1 : 0, screenRef.current === 'play' && !pausedRef.current);
       }
       if (now - hudAt > 90 && screenRef.current === 'play') { hudAt = now; setHud(readHud(g)); }
+    };
+    /** the engine's refusals name keys as [jump], [act], [push] and [pull]: swap in the real key of whoever is refused */
+    const keyed = (why: string, who: Hero) => {
+      const p1 = !twoPRef.current || controlRef.current === who;
+      const keys = !twoPRef.current ? { jump: 'Space', act: 'E', push: 'Space', pull: 'E' } : p1 ? { jump: 'Space', act: 'E', push: 'Space', pull: 'E' } : { jump: '.', act: '/', push: '.', pull: '/' };
+      return why.replace(/\[(jump|act|push|pull)\]/g, (_, k: keyof typeof keys) => keys[k]);
     };
     const readHud = (g: SquallGame): Hud => {
       const t = g.tally, d = g.dora, e = g.enzo, ctl = controlRef.current;
@@ -231,7 +240,7 @@ export default function Squall() {
       return {
         saved: t.saved, total: t.total, dry: t.dry, damp: t.damp, lost: t.lost, carried: d.carried.length, progress: g.frontProgress, secs: g.secondsLeft,
         doraFloor: Math.round(d.y), enzoFloor: e.f, left, spares: e.spares,
-        note: recent ? g.note.why : '', noteWho: recent ? NAME[g.note.who as Hero] ?? '' : '',
+        note: recent ? keyed(g.note.why, g.note.who as Hero) : '', noteWho: recent ? NAME[g.note.who as Hero] ?? '' : '',
         banner: performance.now() < banner.current.until ? banner.current.text : '', hint,
       };
     };
@@ -246,13 +255,15 @@ export default function Squall() {
       return {
         screen: screenRef.current, paused: pausedRef.current, twoP: twoPRef.current, control: controlRef.current, muted: soundRef.current?.muted ?? false,
         assist: gameRef.current.opts.assist, game: gameRef.current, save: saveRef.current,
-        scene: sc ? { backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
+        scene: sc ? { backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, markerOn: sc.markerOnScreen(), timed: sc.markerTimed, pip: sc.pip, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
       };
     };
   }, []);
 
   const h = hud, me = control, mate = other(control);
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  /** the results headline, by stars (which come from the share of the washing saved) */
+  const HEADLINE = ['Soaked through…', 'Some of it saved from the rain', 'Most of it in, just in time!', 'A dry haul: the block’s washing is in!'];
   return (
     <main className="sq" data-ready={screen !== 'loading' ? 'true' : 'false'}>
       <canvas ref={cvRef} className="sq-cv" />
@@ -290,6 +301,7 @@ export default function Squall() {
             ))}
             <p className="g">{h.doraFloor === 0 ? 'Dora on the void deck' : 'floors'}</p>
           </div>
+          <div className="sq-pip" ref={pipRef}>Enzo, off-screen</div>
           <div className="sq-who">
             <div className="me"><img src={art(me)} alt="" /><p>{twoP ? 'P1' : 'You'}: {NAME[me]}</p></div>
             <div className="mate"><img src={art(mate)} alt="" /><p>{twoP ? 'P2' : 'Helper'}: {NAME[mate]}</p></div>
@@ -334,12 +346,12 @@ export default function Squall() {
 
       {screen === 'results' && result && (
         <div className="sq-veil art" style={{ backgroundImage: `url(${art('results')})` }}><div className="sq-card">
-          <h2>{result.stars >= 3 ? 'Every peg accounted for!' : result.stars >= 1 ? 'Washing in, just in time!' : 'Soaked through…'}</h2>
-          <p className="score">{stars(result.stars)} · {result.score} points{result.best ? ' · a new best!' : ''}</p>
+          <h2>{HEADLINE[result.stars]}</h2>
+          <p className="score"><span aria-label={`${result.stars} of 3 stars`}>{stars(result.stars)}</span> · {Math.round(((result.dry + result.damp) / Math.max(1, result.total)) * 100)}% saved · {result.score} points{result.best ? ' · a new best!' : ''}</p>
           <div className="tally">
             <p><b>{result.dry}</b> dry</p><p><b>{result.damp}</b> damp</p><p><b>{result.lost}</b> lost</p><p><b>{result.dry + result.damp}</b> of {result.total} saved</p>
           </div>
-          <p>Dry washing scores 10, damp 5. Washing left out when the front passes is soaked and lost.</p>
+          <p>Dry washing scores 10, damp 5. Washing left out when the front passes is soaked and lost. Stars: ★ for 30% saved, ★★ for 55%, ★★★ for 75%.</p>
           <div className="row">
             <button onClick={() => newRound(twoP)}>Play again (R)</button>
             <button onClick={() => setScreen('start')}>Start card (Esc)</button>

@@ -33,6 +33,10 @@ export const DAMP_AT = 0.35;
 export const T_STEP = 10, T_CLIMB = 18, T_JUMP = 22, T_JUMP_PER = 3, T_LAND = 7, T_GRAB = 13, T_CATCH = 14, T_CAUGHT = 40;
 export const T_RUN = 8, T_STAIRS = 22, T_PUSH = 20, T_PULL = 22, T_PULL_PER = 6, T_CARRY = 30, T_ECATCH = 24;
 export const FALL_SPEED = 0.16; // floors a tick while Dora drops after a missed jump
+/** a long jump (two or more bays across, or two floors) needs timing: Dora rocks on her hold, one swing every SWING
+ *  ticks counted from when she came to rest, and the jump carries only when it is launched in the forward part of the
+ *  swing (SWING_OK, as fractions of it). Launched off the swing she falls a bay short and drops to the hold below. */
+export const SWING = 48, SWING_OK: [number, number] = [0.5, 0.86];
 
 /** the facade, top floor first: S the stairwell's vent blocks (climbable; Enzo's stairs), I a drainpipe (climbable),
  *  P a window with a bamboo pole out, W a window with an empty pole holder (Enzo can push a pole out), L a concrete
@@ -56,8 +60,9 @@ export const STAIRS = [0, 7, 15];
 export type CellKind = 'stair' | 'pipe' | 'window' | 'ledge' | 'aircon' | 'ground';
 export type PieceKind = 'shirt' | 'sarong' | 'towel' | 'uniform';
 export const PIECE_KINDS: PieceKind[] = ['shirt', 'sarong', 'towel', 'uniform'];
-/** which fabric (a cell of the painted fabric sheet, 0-8) each kind can be cut from */
-export const FABRICS: Record<PieceKind, number[]> = { shirt: [5, 8, 1, 2], sarong: [0, 6, 1], towel: [4, 7, 8], uniform: [2] };
+/** which look each kind can have: an item of the painted laundry sheet (0 a school shirt, 1 a school pinafore, 2 a batik
+ *  sarong, 3 a striped towel, 4 a polka-dot T-shirt, 5 a gingham sarong; 6 and 7 the towel dyed blue and yellow) */
+export const FABRICS: Record<PieceKind, number[]> = { shirt: [0, 4], sarong: [2, 5], towel: [3, 6, 7], uniform: [1] };
 export type PieceState = 'pole' | 'loose' | 'falling' | 'carried' | 'banked' | 'lost';
 export interface Piece {
   id: number; kind: PieceKind; fabric: number; state: PieceState;
@@ -76,7 +81,7 @@ export interface Crow { id: number; b: number; f: number; state: 'in' | 'peck' |
 export type DoraState = 'idle' | 'step' | 'climb' | 'jump' | 'fall' | 'caught' | 'land' | 'grab' | 'catch';
 export type EnzoState = 'idle' | 'run' | 'stairs' | 'push' | 'pull' | 'carry' | 'catch';
 export interface Mover { b: number; f: number; x: number; y: number; fx: number; fy: number; tx: number; ty: number; t: number; dur: number; face: -1 | 1 }
-export interface Dora extends Mover { state: DoraState; carried: Piece[]; soaked: boolean; miss: boolean; catchT: number; up: boolean }
+export interface Dora extends Mover { state: DoraState; carried: Piece[]; soaked: boolean; miss: boolean; catchT: number; up: boolean; /** the tick she came to rest, for the swing */ restAt: number; /** this jump was mistimed: she falls a bay short */ short: boolean }
 export interface Enzo extends Mover { state: EnzoState; spares: number }
 export interface Pad { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; act: boolean; act2: boolean }
 export const idlePad = (): Pad => ({ left: false, right: false, up: false, down: false, jump: false, act: false, act2: false });
@@ -85,7 +90,7 @@ export type Ev =
   | { k: 'step' | 'climb' | 'jump' | 'land' | 'miss' | 'caught' | 'push' | 'pull' | 'stairs' }
   | { k: 'gust-warn' | 'gust' } | { k: 'crow' | 'crow-peg' | 'crow-shoo'; crow: number } | { k: 'soaked'; n: number }
   | { k: 'fell'; piece: number } | { k: 'drenched' } | { k: 'refuse'; who: 'dora' | 'enzo'; why: string } | { k: 'over' };
-export interface Target { b: number; f: number; ok: boolean; /** where Dora ends up after a miss */ cb: number; cf: number }
+export interface Target { b: number; f: number; ok: boolean; /** where Dora ends up after a miss */ cb: number; cf: number; /** a long jump, which needs the swing */ timed: boolean }
 export interface Opts { assist: boolean }
 
 export function rng(seed: number) {
@@ -101,6 +106,8 @@ export class SquallGame {
   private rnd: () => number;
   tick = 0; over = false;
   front = FRONT_START;
+  /** bays a tick the front moves (the browser tests set it to 0 to hold the weather still) */
+  frontSpeed = FRONT_SPEED;
   cells: Cell[][] = []; // [floor][bay], floor 0 is the void deck
   pieces: Piece[] = [];
   crows: Crow[] = [];
@@ -127,14 +134,14 @@ export class SquallGame {
     // the washing: most poles carry one or two pieces, a few three, some are empty already
     for (let f = 1; f <= FLOORS; f++) for (let b = 0; b < BAYS; b++) {
       if (!this.cells[f][b].pole) continue;
-      const r = this.rnd(), n = r < 0.18 ? 0 : r < 0.6 ? 1 : r < 0.92 ? 2 : 3;
+      const r = this.rnd(), n = r < 0.08 ? 0 : r < 0.36 ? 1 : r < 0.8 ? 2 : 3;
       for (let k = 0; k < n; k++) {
         const kind = PIECE_KINDS[Math.floor(this.rnd() * 4)], fab = FABRICS[kind];
         this.pieces.push({ id: this.nextId++, kind, fabric: fab[Math.floor(this.rnd() * fab.length)], state: 'pole', b, f, slot: k, x: b, y: f, vx: 0, vy: 0, spin: 0, wet: 0, looseT: 0, how: '' });
       }
     }
     const mover = (b: number, f: number): Mover => ({ b, f, x: b, y: f, fx: b, fy: f, tx: b, ty: f, t: 0, dur: 0, face: 1 });
-    this.dora = { ...mover(2, 0), state: 'idle', carried: [], soaked: false, miss: false, catchT: 0, up: false };
+    this.dora = { ...mover(2, 0), state: 'idle', carried: [], soaked: false, miss: false, catchT: 0, up: false, restAt: 0, short: false };
     this.enzo = { ...mover(3, 1), state: 'idle', spares: SPARES };
     this.gustAt = 8 * TPS + Math.floor(this.rnd() * 3 * TPS);
     this.crowAt = 10 * TPS + Math.floor(this.rnd() * 4 * TPS);
@@ -184,11 +191,14 @@ export class SquallGame {
       const s = Math.abs(ox) + Math.abs(oy) * 1.2 + (!dy && oy ? 0.6 + (oy < 0 ? 0.2 : 0) : 0);
       if (!best || s < best.s) best = { b, f, s };
     }
-    if (best) return { b: best.b, f: best.f, ok: true, cb: best.b, cf: best.f };
+    if (best) return { b: best.b, f: best.f, ok: true, cb: best.b, cf: best.f, timed: Math.max(Math.abs(best.b - from.b), Math.abs(best.f - from.f)) >= 2 };
     const b = clamp(from.b + (dx ? dx * 2 : 0), 0, BAYS - 1), f = clamp(from.f + Math.max(dy, 0), 0, FLOORS);
     const cf = this.catchBelow(b, f);
-    return { b, f, ok: false, cb: b, cf };
+    return { b, f, ok: false, cb: b, cf, timed: false };
   }
+  /** where Dora is in her swing, 0 to 1 (a long jump carries between SWING_OK[0] and SWING_OK[1]) */
+  swing(at = this.tick) { const k = ((at - this.dora.restAt) % SWING + SWING) % SWING; return k / SWING; }
+  swingOk(at = this.tick) { const s = this.swing(at); return s >= SWING_OK[0] && s < SWING_OK[1]; }
   /** the first hold at or below a point, the floor Dora is caught on after a drop (the void deck at worst) */
   catchBelow(b: number, f: number) { for (let k = Math.floor(f); k > 0; k--) if (this.holds(b, k)) return k; return 0; }
   /** the direction Dora would jump with no keys held: the way she last moved or faced */
@@ -250,7 +260,7 @@ export class SquallGame {
         if (k >= 1) {
           d.b = Math.round(d.tx); d.f = Math.round(d.ty);
           if (!d.miss && this.holds(d.b, d.f)) { this.startD('land', d.b, d.f, T_LAND); this.events.push({ k: 'land' }); }
-          else { const cf = this.catchBelow(d.b, d.f); d.miss = true; this.startD('fall', d.b, cf, Math.max(4, Math.ceil((d.f - cf) / FALL_SPEED))); this.events.push({ k: 'miss' }); }
+          else { const cf = this.catchBelow(d.b, d.short ? d.f - 1 : d.f); d.miss = true; d.short = false; this.startD('fall', d.b, cf, Math.max(4, Math.ceil((d.f - cf) / FALL_SPEED))); this.events.push({ k: 'miss' }); }
         }
         return;
       }
@@ -270,7 +280,7 @@ export class SquallGame {
       d.x = lerp(d.fx, d.tx, k); d.y = lerp(d.fy, d.ty, k);
       if (d.state === 'catch' || d.state === 'grab') { d.x = d.b; d.y = d.f; }
       if (k >= 1) {
-        d.b = Math.round(d.tx); d.f = Math.round(d.ty); d.x = d.b; d.y = d.f; d.state = 'idle';
+        d.b = Math.round(d.tx); d.f = Math.round(d.ty); d.x = d.b; d.y = d.f; d.state = 'idle'; d.restAt = this.tick;
       } else return;
     }
     // her hold went (Enzo walked away from the sill she was on): she drops to the next hold below
@@ -284,9 +294,12 @@ export class SquallGame {
       const jx = dx || dy ? dx : this.lastDir.x, jy = dx || dy ? dy : this.lastDir.y;
       const tg = this.jumpTarget(jx, jy);
       const dist = Math.hypot(tg.b - d.b, tg.f - d.f);
-      d.miss = !tg.ok; d.up = tg.f > d.f;
+      d.miss = !tg.ok; d.up = tg.f > d.f; d.short = false;
       if (tg.b !== d.b) d.face = (tg.b > d.b ? 1 : -1);
-      this.startD('jump', tg.b, tg.f, T_JUMP + Math.round(T_JUMP_PER * dist));
+      let tb = tg.b, tf = tg.f;
+      // a long jump off the swing falls a bay (or a floor) short
+      if (tg.ok && tg.timed && !this.swingOk()) { d.miss = true; d.short = true; tb -= Math.sign(tg.b - d.b); if (tb === d.b) tf -= Math.sign(tg.f - d.f); }
+      this.startD('jump', tb, tf, T_JUMP + Math.round(T_JUMP_PER * dist));
       this.events.push({ k: 'jump' });
       return;
     }
@@ -309,7 +322,7 @@ export class SquallGame {
       const b = d.b + dx;
       if (b < 0 || b >= BAYS) { this.refuse('dora', 'That is the end of the block'); return; }
       if (this.holds(b, d.f)) { this.startD('step', b, d.f, T_STEP); this.events.push({ k: 'step' }); return; }
-      this.refuse('dora', 'A gap: press Space to jump to the marker');
+      this.refuse('dora', 'A gap: press [jump] to jump to the marker');
       return;
     }
     if (dy > 0) {
@@ -321,7 +334,7 @@ export class SquallGame {
     if (dy < 0) {
       if (d.f === 0) { this.refuse('dora', 'You are on the ground'); return; }
       if (this.holds(d.b, d.f - 1)) { d.up = false; this.startD('climb', d.b, d.f - 1, T_CLIMB); this.events.push({ k: 'climb' }); return; }
-      this.refuse('dora', 'Nothing to hold below: jump down with Space');
+      this.refuse('dora', 'Nothing to hold below: jump down with [jump]');
     }
   }
 
@@ -365,7 +378,7 @@ export class SquallGame {
       const c = this.cells[e.f][e.b];
       if (c.kind !== 'window') return this.refuse('enzo', c.kind === 'stair' ? 'No window on the stairs' : 'No pole holder here: that is a wall');
       if (c.pole) return this.refuse('enzo', 'There is already a pole out here');
-      if (e.spares <= 0) return this.refuse('enzo', 'No spare poles: pull one in first (E)');
+      if (e.spares <= 0) return this.refuse('enzo', 'No spare poles: pull one in first ([pull])');
       c.pole = true; e.spares--;
       this.startE('push', e.b, e.f, T_PUSH); this.events.push({ k: 'push' });
       return;
@@ -406,7 +419,7 @@ export class SquallGame {
   }
 
   private stepWeather() {
-    this.front += FRONT_SPEED;
+    this.front += this.frontSpeed;
     const d = this.dora;
     const wasSoaked = d.soaked; d.soaked = this.wetAt(d.x);
     if (d.soaked && !wasSoaked) this.events.push({ k: 'drenched' });
@@ -480,7 +493,7 @@ export class SquallGame {
   }
 
   // ---------------------------------------------------------------- for the HUD, the scene and the tests
-  get secondsLeft() { return Math.max(0, Math.ceil((FRONT_END - this.front) / FRONT_SPEED / TPS)); }
+  get secondsLeft() { return Math.max(0, Math.min(Math.ceil(ROUND_TICKS / TPS), Math.ceil((FRONT_END - this.front) / FRONT_SPEED / TPS))); }
   /** how far the front has come: 0 at the start, 1 when it has crossed the block */
   get frontProgress() { return clamp((this.front - FRONT_START) / (FRONT_END - FRONT_START), 0, 1); }
   get tally() {

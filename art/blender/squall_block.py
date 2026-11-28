@@ -9,13 +9,14 @@
 #   corridor     the strip of corridor and flat behind one bay, where Enzo runs
 #   voiddeck     one bay of the open void deck under the block (3.4 m tall)
 #   roof         one bay of the roof parapet; tank a water tank on the roof
-#   pole         a bamboo laundry pole with its holder, sticking straight out (-Y) from the wall, 2.6 m
-#   shirt, sarong, towel, uniform   the washing, hanging from the origin (the peg line) downwards
+#   pole         a stout bamboo laundry pole, sticking straight out (-Y) from the wall, 2.6 m (its holder is in mod-window)
+#   peg          a plastic clothes peg clipped over the pole (the washing itself is drawn from Codex's laundry.webp)
 #   crow, crow-wing   a house crow and one wing (the game mirrors it and flaps both)
 #   basket       Enzo's rattan laundry basket
 #   grounds      the estate in front of the block: grass, paths, the playground; tree and lamp, instanced round it
-# Materials are flat colours named for what they are; the game gives them its toon shading, and paints the facade, the
-# washing and the sky with Codex's textures (public/art/squall/*.webp). Sizes in metres.
+# Materials are flat colours named for what they are; the game paints the wall, the louvre windows, the vent blocks, the
+# bamboo, the grounds, the washing and the sky with Codex's textures (public/art/squall/*.webp). The block's pieces carry
+# baked ambient occlusion in a vertex colour (see the end of this file). Sizes in metres.
 import bpy, bmesh, sys, math, argparse, os
 from mathutils import Vector, Matrix
 
@@ -55,7 +56,18 @@ M = {
     'bark': mat('bark', (0.38, 0.28, 0.2)), 'canopy': mat('canopy', (0.28, 0.52, 0.26)), 'tank': mat('tank', (0.8, 0.8, 0.78)), 'letterbox': mat('letterbox', (0.75, 0.2, 0.18)),
     'cloth': mat('cloth', (1, 1, 1), 0.9), 'cloth-b': mat('cloth-b', (1, 1, 1), 0.9), 'crow': mat('crow', (0.12, 0.12, 0.14), 0.6), 'crow-grey': mat('crow-grey', (0.32, 0.32, 0.34), 0.6),
     'beak': mat('beak', (0.18, 0.17, 0.17), 0.4), 'crow-eye': mat('crow-eye', (0.8, 0.7, 0.3), 0.2), 'rattan': mat('rattan', (0.78, 0.58, 0.3), 0.8),
+    # painted in the game: a louvre window, the vent-block wall, the estate's grounds, a plastic clothes peg
+    'louvre': mat('louvre', (1, 1, 1), 0.3), 'ventwall': mat('ventwall', (1, 1, 1)), 'ground': mat('ground', (1, 1, 1)), 'peg': mat('peg', (1, 1, 1), 0.4),
 }
+
+def quad(group, corners, m, uv=((0, 0), (1, 0), (1, 1), (0, 1))):
+    """a flat four-cornered face with its own uvs (for the painted window, vent-block and ground textures)"""
+    me = bpy.data.meshes.new(group); me.from_pydata([Vector(c) for c in corners], [], [(0, 1, 2, 3)])
+    me.uv_layers.new(name='UVMap')
+    for li, l in enumerate(me.uv_layers[0].data): l.uv = uv[li]
+    o = bpy.data.objects.new(group, me); scene.collection.objects.link(o); o.data.materials.append(M[m])
+    o['own_uv'] = True
+    return keep(group, o)
 
 PARTS = {}
 def keep(group, o):
@@ -96,11 +108,8 @@ def wall_with_window(g, hole=(-1.15, 1.15, 0.8, 2.45)):
     for (a, b) in ((x0, x0 + 0.05), (x1 - 0.05, x1), (-0.025, 0.025)):
         box(g, (a, b), (-0.02, 0.06), (z0, z1), 'frame')
     box(g, (x0, x1), (-0.02, 0.06), (z0, z0 + 0.05), 'frame'); box(g, (x0, x1), (-0.02, 0.06), (z1 - 0.05, z1), 'frame')
-    # left half: glass louvres, tilted open
-    n = 7
-    for k in range(n):
-        z = z0 + 0.12 + k * (z1 - z0 - 0.2) / (n - 1)
-        box(g, (x0 + 0.06, -0.04), (-0.06, 0.06), (z - 0.006, z + 0.006), 'glass', rot=(math.radians(-28), 0, 0))
+    # left half: the painted glass louvres (Codex's louvre.webp), set just behind the frame
+    quad(g, ((x0 + 0.05, 0.03, z0 + 0.05), (-0.025, 0.03, z0 + 0.05), (-0.025, 0.03, z1 - 0.05), (x0 + 0.05, 0.03, z1 - 0.05)), 'louvre')
     # right half: a casement window swung open outwards on its hinge
     hw = x1 - 0.05
     pane = 1.05
@@ -114,10 +123,13 @@ def wall_with_window(g, hole=(-1.15, 1.15, 0.8, 2.45)):
         box(g, (ex - 0.025, ex + 0.025), (ey - 0.025, ey + 0.025), (z0 + 0.03, z1 - 0.03), 'frame')
 
 def holder(g):
-    # the pole holder: a steel bracket under the sill that a bamboo pole slots into
-    box(g, (-0.09, 0.09), (-0.03, 0.0), (0.5, 0.74), 'metal')
-    box(g, (-0.07, -0.05), (-0.2, 0.0), (0.55, 0.7), 'metal'); box(g, (0.05, 0.07), (-0.2, 0.0), (0.55, 0.7), 'metal')
-    box(g, (-0.07, 0.07), (-0.2, -0.18), (0.55, 0.57), 'metal')
+    # the pole holder: a steel plate bolted under the sill, a stout bracket arm, and the sleeve the bamboo pole slots into
+    box(g, (-0.16, 0.16), (-0.03, 0.0), (0.4, 0.84), 'metal')
+    for z in (0.46, 0.78):
+        for x in (-0.11, 0.11): cyl(g, (x, -0.04, z), 0.022, 0.03, 'grille', rot=(math.radians(90), 0, 0), verts=8)
+    box(g, (-0.03, 0.03), (-0.3, 0.0), (0.38, 0.47), 'metal', rot=(math.radians(-24), 0, 0))
+    cyl(g, (0, -0.18, 0.62), 0.1, 0.34, 'metal', rot=(math.radians(90), 0, 0), verts=14)
+    cyl(g, (0, -0.35, 0.62), 0.112, 0.03, 'grille', rot=(math.radians(90), 0, 0), verts=14)
 
 wall_with_window('mod-window'); holder('mod-window')
 
@@ -141,25 +153,17 @@ g = 'mod-stair'
 box(g, (-W2, W2), (0.05, 0.25), (0, FLOOR_H), 'shadow')
 box(g, (-W2, -1.35), (-0.05, 0.25), (0, FLOOR_H), 'facade'); box(g, (1.35, W2), (-0.05, 0.25), (0, FLOOR_H), 'facade')
 box(g, (-W2, W2), (-0.09, 0.05), (0, 0.24), 'trim')
-cols, rows = 9, 8
-for i in range(cols + 1):
-    x = -1.35 + i * 2.7 / cols
-    box(g, (x - 0.025, x + 0.025), (-0.04, 0.05), (0.24, FLOOR_H), 'vent')
-for j in range(rows + 1):
-    z = 0.24 + j * (FLOOR_H - 0.24) / rows
-    box(g, (-1.35, 1.35), (-0.04, 0.05), (z - 0.025, z + 0.025), 'vent')
-for i in range(cols):
-    for j in range(rows):
-        x = -1.35 + (i + 0.5) * 2.7 / cols; z = 0.24 + (j + 0.5) * (FLOOR_H - 0.24) / rows
-        cyl(g, (x, 0.0, z), 0.07, 0.06, 'vent', rot=(math.radians(90), 0, 0), verts=8)
+# Codex's vent-block painting, four blocks across; a frame of concrete round it
+quad(g, ((-1.35, -0.04, 0.24), (1.35, -0.04, 0.24), (1.35, -0.04, FLOOR_H), (-1.35, -0.04, FLOOR_H)), 'ventwall', ((0, 0), (1, 0), (1, 0.95), (0, 0.95)))
+for x in (-1.35, 1.35):
+    box(g, (x - 0.06, x + 0.06), (-0.1, 0.05), (0.24, FLOOR_H), 'trim')
 
 # a stretch of plain wall with the drainpipe, and a small bathroom louvre window
 g = 'mod-pipe'
 box(g, (-W2, W2), (0, 0.25), (0, 1.6), 'facade'); box(g, (-W2, W2), (0, 0.25), (2.35, FLOOR_H), 'facade')
 box(g, (-W2, 0.5), (0, 0.25), (1.6, 2.35), 'facade'); box(g, (1.2, W2), (0, 0.25), (1.6, 2.35), 'facade')
 box(g, (0.5, 1.2), (0.1, 0.25), (1.6, 2.35), 'shadow')
-for k in range(4):
-    box(g, (0.52, 1.18), (-0.04, 0.04), (1.68 + k * 0.18, 1.69 + k * 0.18), 'glass', rot=(math.radians(-28), 0, 0))
+quad(g, ((0.5, 0.05, 1.6), (1.2, 0.05, 1.6), (1.2, 0.05, 2.35), (0.5, 0.05, 2.35)), 'louvre', ((0.52, 0.05), (0.95, 0.05), (0.95, 0.95), (0.52, 0.95)))
 box(g, (0.45, 1.25), (-0.1, 0.25), (1.55, 1.6), 'trim')
 box(g, (-W2, W2), (-0.09, 0), (0, 0.24), 'trim')
 cyl(g, (-0.2, -0.16, FLOOR_H / 2), 0.075, FLOOR_H, 'pipe', verts=14)
@@ -204,49 +208,18 @@ box(g, (0.3, 0.6), (0.6, 1.0), (0.1, 1.8), 'metal')
 # ---------------------------------------------------------------- the bamboo pole
 g = 'pole'
 L = 2.6
-cyl(g, (0, -L / 2, 0), 0.045, L, 'bamboo', rot=(math.radians(90), 0, 0), verts=10)
+# a stout bamboo pole: the painted bamboo (bamboo.webp) runs along it, swollen nodes, a cut end showing the hollow
+o = cyl(g, (0, -L / 2, 0), 0.068, L, 'bamboo', rot=(math.radians(90), 0, 0), verts=16); o['bamboo_uv'] = True
 for k in range(1, 6):
-    cyl(g, (0, -k * L / 6, 0), 0.052, 0.04, 'bamboo-node', rot=(math.radians(90), 0, 0), verts=10)
-cyl(g, (0, -L, 0), 0.05, 0.02, 'bamboo-node', rot=(math.radians(90), 0, 0), verts=10)
+    cyl(g, (0, -k * L / 6 + 0.1, 0), 0.077, 0.05, 'bamboo-node', rot=(math.radians(90), 0, 0), verts=16)
+cyl(g, (0, -L - 0.005, 0), 0.07, 0.012, 'bamboo-node', rot=(math.radians(90), 0, 0), verts=16)
+cyl(g, (0, -L - 0.012, 0), 0.045, 0.006, 'shadow', rot=(math.radians(90), 0, 0), verts=16)
 
-# ---------------------------------------------------------------- the washing
-def cloth(group, outline, nx, nz, m, wave=0.03, z_off=0.0):
-    """a hanging piece of cloth: a grid inside `outline(u, v) -> (x, z) or None`, waved a little, uvs across it"""
-    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); vs = {}
-    for i in range(nx + 1):
-        for j in range(nz + 1):
-            u, v = i / nx, j / nz
-            p = outline(u, v)
-            if p is None: continue
-            x, z = p
-            y = math.sin(u * math.pi * 2.3 + v * 1.7) * wave + math.sin(v * math.pi * 1.4) * wave * 0.6
-            vs[(i, j)] = (bm.verts.new((x, y, z + z_off)), u, v)
-    for i in range(nx):
-        for j in range(nz):
-            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            if all(k in vs for k in q):
-                f = bm.faces.new([vs[k][0] for k in q])
-                for loop, k in zip(f.loops, q): loop[uvl].uv = (vs[k][1], vs[k][2])
-    me = bpy.data.meshes.new(group); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(group, me); scene.collection.objects.link(o)
-    o.data.materials.append(M[m])
-    for p in o.data.polygons: p.use_smooth = True
-    return keep(group, o)
-
-def shirt(u, v):
-    # a T-shirt hung by its shoulders: wide at the sleeves near the top, the body below
-    x = (u - 0.5) * 0.62; z = -v * 0.62
-    if v < 0.32: return (x, z)
-    if abs(x) <= 0.2: return (x, z)
-    return None
-cloth('shirt', shirt, 12, 12, 'cloth')
-cloth('sarong', lambda u, v: ((u - 0.5) * 0.85, -v * 0.95 + math.sin(u * 9) * 0.02 * v), 12, 12, 'cloth', wave=0.05)
-cloth('towel', lambda u, v: ((u - 0.5) * 0.5, -v * 0.78), 6, 10, 'cloth', wave=0.025)
-cloth('uniform', shirt, 12, 12, 'cloth', z_off=0.0)
-cloth('uniform', lambda u, v: ((u - 0.5) * (0.36 + 0.22 * v), -v * 0.38), 8, 6, 'cloth-b', wave=0.02, z_off=-0.56)
-for g in ('shirt', 'sarong', 'towel', 'uniform'):
-    for x in ((-0.18, 0.18) if g != 'towel' else (-0.15, 0.15)):
-        box(g, (x - 0.018, x + 0.018), (-0.03, 0.03), (-0.06, 0.04), 'play-blue' if x < 0 else 'play-yellow')
+# a plastic clothes peg, clipped over the pole (origin at the pole's centre); the game tints each one
+g = 'peg'
+for x in (-0.014, 0.014):
+    box(g, (x - 0.011, x + 0.011), (-0.018, 0.018), (-0.14, 0.035), 'peg', rot=(0, math.radians(8 if x > 0 else -8), 0))
+cyl(g, (0, 0, -0.03), 0.02, 0.05, 'metal', rot=(0, math.radians(90), 0), verts=8)
 
 # ---------------------------------------------------------------- a house crow
 g = 'crow'
@@ -272,24 +245,10 @@ for k, (x, y, c) in enumerate(((-0.08, 0, 'play-blue'), (0.08, 0.05, 'cloth'), (
 
 # ---------------------------------------------------------------- the estate
 g = 'grounds'
-# grass in front, a wet footpath along the block, the playground
-box(g, (-70, 70), (-60, -1.2), (-0.12, -0.02), 'grass')
-box(g, (-70, 70), (-4.2, -1.2), (-0.1, 0.0), 'path')
-cyl(g, (6, -14, -0.02), 6.5, 0.06, 'rubber', verts=40)
-# the slide tower, a slide, the swings
-for x, y in ((3.6, -12.4), (5.0, -12.4), (3.6, -13.8), (5.0, -13.8)):
-    cyl(g, (x, y, 1.2), 0.08, 2.4, 'play-red', verts=8)
-box(g, (3.4, 5.2), (-14.0, -12.2), (1.25, 1.4), 'play-yellow')
-bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1.4, radius2=0.0, depth=0.9, location=(4.3, -13.1, 2.85), rotation=(0, 0, math.radians(45)))
-o = bpy.context.object; o.data.materials.append(M['play-red']); keep(g, o)
-box(g, (5.2, 8.6), (-13.5, -12.7), (0.55, 0.65), 'play-blue', rot=(0, math.radians(20), 0))
-for x in (8.5, 11.5):
-    cyl(g, (x, -16.5, 1.1), 0.07, 2.4, 'play-blue', rot=(0, math.radians(8 if x < 10 else -8), 0), verts=8)
-cyl(g, (10, -16.5, 2.25), 0.07, 3.2, 'play-blue', rot=(0, math.radians(90), 0), verts=8)
-for x in (9.2, 10.8):
-    cyl(g, (x, -16.5, 1.45), 0.012, 1.6, 'metal', verts=4)
-    box(g, (x - 0.25, x + 0.25), (-16.7, -16.3), (0.6, 0.66), 'play-yellow')
-# a stone table and stools under a shelter, a covered walkway
+# Codex's painting of the estate seen from above (ground.webp): the wet footpath, the car park, the playground, the
+# grass; its top strip (the void deck's tiles) is left off, the block's own void deck is there
+quad(g, ((-40, -61.2, -0.04), (40, -61.2, -0.04), (40, -1.2, -0.04), (-40, -1.2, -0.04)), 'ground', ((0, 0), (1, 0), (1, 0.76), (0, 0.76)))
+# a stone table and stools under the block's end, and the dragon playground's slide in 3D where the painting has it
 cyl(g, (-9, -9, 0.4), 0.55, 0.08, 'tile', verts=16); cyl(g, (-9, -9, 0.2), 0.12, 0.4, 'tile', verts=8)
 for k in range(4):
     a = k * math.pi / 2
@@ -304,8 +263,8 @@ cyl(g, (0, 0, 2.2), 0.06, 4.4, 'metal', verts=6)
 box(g, (-0.18, 0.18), (-0.18, 0.18), (4.4, 4.6), 'lamp')
 
 # ---------------------------------------------------------------- uvs for the painted facade, then one mesh a piece
-def facade_uvs(o, tile=3.2):
-    """world-scaled box-projected uvs, so the painted wall keeps one scale on every face"""
+def facade_uvs(o, tile=3.2, tile_v=FLOOR_H):
+    """world-scaled box-projected uvs, so the painted wall keeps one scale on every face (one storey a tile, upright)"""
     me = o.data
     if not me.uv_layers: me.uv_layers.new(name='UVMap')
     uv = me.uv_layers.active.data
@@ -316,7 +275,24 @@ def facade_uvs(o, tile=3.2):
         for li in poly.loop_indices:
             co = mw @ me.vertices[me.loops[li].vertex_index].co
             u, v = (co.y, co.z) if ax == 0 else (co.x, co.z) if ax == 1 else (co.x, co.y)
-            uv[li].uv = (u / tile, v / tile)
+            uv[li].uv = (u / tile, v / (tile_v if ax != 2 else tile))
+
+def bamboo_uvs(o):
+    """the bamboo painting along the pole (u, three repeats over its length) and round it (v)"""
+    me = o.data; uv = me.uv_layers.active.data
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv[li].uv = (-co.y / L * 3, (math.atan2(co.z, co.x) / (2 * math.pi)) % 1)
+
+def densify(o, step=0.35):
+    """split long edges until none is longer than `step`, so the baked shade has vertices to land on"""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for _ in range(8):
+        long = [e for e in bm.edges if e.calc_length() > step]
+        if not long: break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+    bm.to_mesh(o.data); bm.free()
 
 bpy.ops.object.select_all(action='DESELECT')
 out = []
@@ -325,18 +301,37 @@ for name, objs in PARTS.items():
         bpy.context.view_layer.objects.active = o; o.select_set(True)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         o.select_set(False)
-        if name not in ('shirt', 'sarong', 'towel', 'uniform'): facade_uvs(o)
+        if o.get('bamboo_uv'): bamboo_uvs(o)
+        elif not o.get('own_uv'): facade_uvs(o)
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     if len(objs) > 1: bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active; j.name = name; j.data.name = name
     j.select_set(False); out.append(j)
-# lay the pieces out side by side for the preview; the game reads each mesh's geometry, not where it sits
+# ---------------------------------------------------------------- baked ambient occlusion, into vertex colours
+# Each piece of the block is laid out on its own, split finely, and Cycles bakes its ambient occlusion into a colour
+# attribute: the soft shade in the corners of the window reveals, under the slab bands and ledges, behind the aircon
+# units and inside the corridor. The game multiplies it into the paint. The estate, the crow and the basket skip it.
+AO = [o for o in out if o.name.startswith('mod-') or o.name in ('corridor', 'voiddeck', 'roof', 'end', 'tank', 'pole')]
+for i, o in enumerate(AO):
+    densify(o, 0.3 if o.name.startswith('mod-') else 0.45)
+    o.location = (i * 40, 0, 0)
+    o.data.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); o.data.color_attributes.active_color_name = 'AO'
+scene.render.engine = 'CYCLES'; scene.cycles.samples = int(os.environ.get('AO_SAMPLES', '96')); scene.cycles.device = 'CPU'
+w = bpy.data.worlds.new('ao'); scene.world = w; w.light_settings.distance = 0.9
+bpy.ops.object.select_all(action='DESELECT')
+for o in AO: o.select_set(True)
+bpy.context.view_layer.objects.active = AO[0]
+scene.render.bake.target = 'VERTEX_COLORS'
+bpy.ops.object.bake(type='AO')
+print('AO baked', sum(len(o.data.vertices) for o in AO), 'vertices')
+for o in AO: o.select_set(False)
+# put the pieces back on the origin; the game reads each mesh's geometry, not where it sits
 for i, o in enumerate(out):
     o.location = (0, 0, 0)
 
 os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=args.out, export_format='GLB', export_apply=True, export_yup=True, export_animations=False, export_draco_mesh_compression_enable=False)
+bpy.ops.export_scene.gltf(filepath=args.out, export_format='GLB', export_apply=True, export_yup=True, export_animations=False, export_draco_mesh_compression_enable=False, export_vertex_color='ACTIVE')
 print('EXPORTED', args.out, os.path.getsize(args.out))
 
 if args.preview:
@@ -353,8 +348,6 @@ if args.preview:
             inst(names[ch], x, z); inst('corridor', x, z)
             if ch == 'P':
                 inst('pole', x, z + 0.62)
-                for k, n in enumerate(('shirt', 'sarong', 'uniform')):
-                    inst(n, x, z + 0.62, -0.7 - k * 0.7)
         for b in range(8):
             if f == 0: inst('voiddeck', (b - 4) * BAY_W, 0)
     inst('grounds', 0, 0); inst('tree', -8, 0, -8); inst('crow', -4 * BAY_W + 1, VOID_H + 2 * FLOOR_H + 1.0, -1.2)
