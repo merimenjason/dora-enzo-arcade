@@ -12,7 +12,7 @@
 // The camera sits low beside and a little in front of the lion, so its face, the dancers' legs and the height of the
 // poles all read, swings round to show the poles you can pick, and to the side for a jump. Rules in lib/jong-game.ts.
 import * as T from 'three/webgpu';
-import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, float, pow, mix, smoothstep, max as tmax, vec3, vec2, fract } from 'three/tsl';
+import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, lights, atan, sin, abs, float, pow, mix, smoothstep, max as tmax, vec3, vec2, fract } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DORA_CLIP, ENZO_CLIP, LION_CLIP, STAGES, TPS, type Dir, type Ev, type JongGame, type Pole, type Stage } from './jong-game';
@@ -24,11 +24,16 @@ const FIG = 0.82;
 /** the lion's head and cloth, at this scale its head is about the size of a dancer's upper body */
 const LION = 0.92;
 const ARM_AX = [0, 0, 0.3]; // opens Dora's raised arms out, so her sleeves pass beside her face, not across her cheeks // how far Dora's raised arms are opened out from the clip's pose
-const STAND_CAM = [2.95, 1.6, 0.55], STAND_LOOK = 0.3, WIDE_FOV = 9; // ahead, aside, up from the lion's feet: the lion fills about a third of the height
+const STAND_CAM = [2.95, 1.6, 0.55], STAND_LOOK = 0.3, WIDE_FOV = 9, TALL_LOOK = 0.3; // ahead, aside, up from the lion's feet: the lion fills about a third of the height
 const LINE_Y = 6.0; // the height of the lantern lines over the mat, up out of the low camera's way
 const CLOTH_SAG = 0.2, CLOTH_TAPER = 0.965; // how far the cloth dips between the dancers; how much each cloth bone narrows
 const FW_FRAME = 0.14; // seconds per frame of a painted firework
-const JAW_OPEN = -0.7, HEAD_REAR = -0.3; // how far a show-off opens the jaw on top of its clip (radians)
+const JAW_OPEN = -0.7, HEAD_REAR = -0.3;
+const TONE_EXPOSURE = 1.15;
+const LAND_PUFF = 0.35; // seconds a landing puff lasts
+const LETTUCE_SIZE = 1.6;
+const LID_SHUT = 3.3; // radians about the lid bone's own Y that swing a lid from open right down over the eye
+const BLINK_SHUT = 0.12; // seconds the lids stay fully shut in a blink // the lettuce head about as big as the lion's eyes and mirror together // how far a show-off opens the jaw on top of its clip (radians)
 const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung out to the side and grown, so it shows from the play camera // how far Enzo's tail is swung down and back, out from under the cloth (it is also turned 0.55 to one side so it clears the lion's tuft)
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
@@ -37,7 +42,7 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 const rand = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
 type Fig = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; bones: Map<string, T.Bone> };
-type Fx = { s: T.Sprite; life: number; max: number; v: T.Vector3; grow: number; spin: number; fade: boolean };
+type Fx = { s: T.Sprite; life: number; max: number; v: T.Vector3; grow: number; spin: number; fade: boolean; alpha: number };
 type Spring = { x: number; v: number };
 export type Marker = { dir: Dir; x: number; y: number; sel: boolean; kind: string; on: boolean; h: number };
 
@@ -47,7 +52,9 @@ const LOOK = {
   // midday under the block: flat, even light off the ceiling and tiles, hardly any sun
   voiddeck: { sky: 0xcfe3f2, fog: 0xdfe8ef, hemi: [0xffffff, 0xd8d4cc, 2.6], sun: [0xffffff, 0.55], lantern: 0x801008, back: 'voiddeck.webp' },
   // after dark: a dim blue fill, a last orange glow low in the west, and the lanterns doing the real lighting
-  evening: { sky: 0x1d2448, fog: 0x1c1a34, hemi: [0x6f7cc8, 0x3a1810, 0.55], sun: [0xff9a5a, 0.45], lantern: 0xff4a1a, back: 'dusk.webp' },
+  evening: { sky: 0x1d2448, fog: 0x1c1a34, hemi: [0x6f7cc8, 0x3a1810, 0.55], sun: [0xff9a5a, 0.45], lantern: 0xff4a1a, back: 'dusk.webp',
+    // the lion is lit as by a stage light, not the lamps: neutral key, soft fill, a cool rim off the night sky
+    fig: { hemi: [0xfff2e6, 0x5a4a48, 1.35], sun: [0xfff6ec, 2.1], rim: 1.8 } },
 } as const;
 
 export class JongScene {
@@ -78,6 +85,10 @@ export class JongScene {
   private bandMats = [0x1fb5a8, 0xffc21a, 0xe8322a].map((c) => new T.MeshStandardNodeMaterial({ color: c, roughness: 0.35, emissive: new T.Color(c).multiplyScalar(0.35) }));
   private bandGeo = new T.CylinderGeometry(0.062, 0.062, 0.12, 20); private cordMat = new T.MeshStandardNodeMaterial({ color: 0x8a1010 });
   private dusk: T.Texture | null = null; private lampLights: T.PointLight[] = []; private fireT = 0;
+  // the figures, the lion and the lettuce have lights of their own: the evening's warm lamps wash them out to orange, so
+  // they get a neutral key, a soft fill and a cool rim instead, and read red, gold and white as they do in the day
+  private figHemi = new T.HemisphereLight(0xfff4e6, 0xb06a52, 1.6); private figSun = new T.DirectionalLight(0xfff1d8, 2.4); private figRim = new T.DirectionalLight(0x9fbcff, 0);
+  private figLights = lights([this.figHemi, this.figSun, this.figRim]);
   private baseFov = 42; private wideK = 0; private shadowDisc!: T.Mesh; private mouth: T.Mesh | null = null;
   private fwTex: T.Texture[] = []; private fw: { s: T.Sprite; t: number }[] = [];
   private camSide = 1; private beatF = 0; private drumFlash!: T.Sprite;
@@ -93,7 +104,7 @@ export class JongScene {
     this.renderer = r;
     this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.SRGBColorSpace;
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = TONE_EXPOSURE; r.outputColorSpace = T.SRGBColorSpace;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.scene.background = new T.Color(0x9cc8ef);
     this.scene.fog = new T.Fog(0xc6dcef, 30, 90);
@@ -118,6 +129,19 @@ export class JongScene {
     const t = this.tex.load(art(n)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
     if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); }
     return t;
+  }
+  private lettuceMats: Record<string, T.Material> = {}; private lidRest = new Map<string, T.Quaternion>();
+  private lettuceMat(n: string, old: T.MeshStandardMaterial) {
+    const c = n === 'leaf' ? new T.Color(0x5fd23a) : n === 'leafpale' ? new T.Color(0xc8f27a) : n === 'packet' ? new T.Color(0xe0121c) : old.color.clone();
+    const mt = this.toon(c); mt.lightsNode = this.figLights; mt.name = n;
+    // crinkled leaves: ribs fanning out from the core, dark between them, so it reads as lettuce and not a smooth bun
+    if (n === 'leaf' || n === 'leafpale') {
+      const rib = abs(sin(atan(positionLocal.z, positionLocal.x).mul(11).add(positionLocal.y.mul(38))));
+      mt.colorNode = mix(vec3(c.r * 0.55, c.g * 0.7, c.b * 0.5), vec3(c.r, c.g, c.b), smoothstep(float(0.05), float(0.55), rib));
+    }
+    const lift = n === 'leaf' ? [0.06, 0.16, 0.03] : n === 'leafpale' ? [0.12, 0.18, 0.05] : n === 'packet' ? [0.14, 0.0, 0.0] : n === 'gold' ? [0.2, 0.14, 0.0] : [0, 0, 0];
+    (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(lift[0], lift[1], lift[2]);
+    return mt;
   }
   private toon(c: T.Color, map?: T.Texture) { const m = new T.MeshToonNodeMaterial({ color: c, gradientMap: this.ramp }); if (map) { m.map = map; m.color.setScalar(1); } return m; }
   /** a soft rim of light round a figure's edge, so the white and grey fur stands off the sky and the steel */
@@ -149,7 +173,7 @@ export class JongScene {
         if (n === 'fur' || n === 'belly') { this.furOver(mt, old.color.clone(), chinFur); this.rim(mt, 0.55); }
         else if (n === 'eye') { mt.color.setHex(0x1a0d0a); }
         else this.rim(mt, 0.25);
-        m.material = mt; return;
+        mt.lightsNode = this.figLights; m.material = mt; return;
       }
       if (who === 'lion') {
         const mt = this.toon(old.color.clone(), maps[n]); this.rim(mt, n === 'fur' ? 0.5 : 0.3, 0xffe6b0);
@@ -158,6 +182,11 @@ export class JongScene {
         if (n === 'fur') mt.colorNode = mix(vec3(0.62, 0.58, 0.52), vec3(1.0, 0.99, 0.95), smoothstep(float(0.18), float(0.8), texture(maps.fur, uv().mul(vec2(7, 4))).r));
         // a glossy catchlight up and to the left on the eyes, fixed to the view so it always shows
         if (n === 'eye' || n === 'pupil') (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(1, 1, 1).mul(smoothstep(float(0.955), float(0.975), dot(normalView, vec3(-0.38, 0.5, 0.78).normalize())));
+        mt.lightsNode = this.figLights;
+        // the teeth stay white inside the open mouth's shade
+        if (n === 'teeth') (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(0.42, 0.41, 0.38);
+        // the eyelids: gold fur, so a blink reads against the red face
+        if (n === 'lid') mt.colorNode = vec3(1.0, 0.74, 0.2).mul(mix(float(0.7), float(1.1), texture(maps.fur, uv().mul(vec2(4, 2))).r));
         if (n === 'face') mt.colorNode = mix(texture(maps.silk, positionLocal.zy.mul(2.5)).rgb, texture(maps.face, uv()).rgb, smoothstep(float(0.55), float(0.85), normalLocal.z));
         m.material = mt; return;
       }
@@ -203,13 +232,14 @@ export class JongScene {
     const [d, e, l, s] = await Promise.all(['dora', 'enzo', 'lion', 'set'].map((n) => this.loader.loadAsync(art(`${n}.glb`))));
     this.dora = this.fig(d, 'chin'); this.enzo = this.fig(e, 'chin'); this.lion = this.fig(l, 'lion');
     this.lion.root.traverse((o) => { o.frustumCulled = false; });
+    for (const n of ['lidL', 'lidR']) { const b = this.lion.bones.get(n); if (b) this.lidRest.set(n, b.quaternion.clone()); }
     // the cloth bones' rest frames, relative to the lion, so bending them keeps the cloth the right way up
     this.lion.root.updateMatrixWorld(true);
-    // the inside of the mouth: a dark red hollow on the head behind the teeth, so an open jaw shows red, not the sky
+    // the inside of the mouth: an unlit red hollow (it never goes black in the shade of the head) on the head behind the teeth, so an open jaw shows red, not the sky
     { const head = this.lion.bones.get('head'), tongue = this.lion.root.getObjectByName('tongue');
       if (head && tongue) {
         this.lion.root.updateMatrixWorld(true); const c = new T.Box3().setFromObject(tongue).getCenter(new T.Vector3());
-        const mouth = new T.Mesh(new T.SphereGeometry(1, 20, 12), this.toon(new T.Color(0x6a0812))); mouth.scale.set(0.17, 0.09, 0.12);
+        const mouth = new T.Mesh(new T.SphereGeometry(1, 20, 12), new T.MeshBasicNodeMaterial({ color: 0xa8121e })); mouth.castShadow = false; mouth.scale.set(0.17, 0.09, 0.12);
         head.add(mouth); mouth.position.copy(head.worldToLocal(c.add(new T.Vector3(0, 0.05, 0)))); this.mouth = mouth;
       } }
     // a soft round shadow on the mat right under the lion, so its height over the floor reads
@@ -350,7 +380,11 @@ export class JongScene {
     // the lettuce on a string from a tall post's arm, over the last pole, with its red packet
     const last = P[P.length - 1], lp = W(last.x, last.z), armY = last.h + 2.4, gs = armY / 3.95, hook = last.h + 1.72;
     const gt = put('gantry', lp.x + 1.3 * gs, 0, lp.z, 0); gt.scale.setScalar(gs);
-    this.lettuce = put('lettuce', lp.x, hook, lp.z, 0, 1.0);
+    this.lettuce = put('lettuce', lp.x, hook, lp.z, 0, LETTUCE_SIZE);
+    // big, bright and toon-lit like the lion, so it reads as a green head of lettuce, never a dark lump in the evening
+    // and a frill of painted leaves round its middle, so the outline is leafy
+    for (let k = 0; k < 7; k++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: this.fxTex.leaf, rotation: k * 0.9 })); const an = k / 7 * PI * 2; sp.position.set(Math.cos(an) * 0.13, -0.11 - (k % 2) * 0.05, Math.sin(an) * 0.13); sp.scale.setScalar(0.16); this.lettuce.add(sp); }
+    this.lettuce.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; const n = (m.material as T.Material).name; m.material = this.lettuceMats[n] ??= this.lettuceMat(n, m.material as T.MeshStandardMaterial); });
     this.lettuceHome.copy(this.lettuce.position);
     const str = new T.Mesh(new T.CylinderGeometry(0.007, 0.007, armY - hook, 6), new T.MeshStandardNodeMaterial({ color: 0x8a1010 })); str.position.set(lp.x, (armY + hook) / 2, lp.z); G.add(str);
     // firecracker strings hung down from the lantern line beside the poles where they go off
@@ -380,6 +414,9 @@ export class JongScene {
     }
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2];
     this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1];
+    const F = 'fig' in L ? L.fig : { hemi: L.hemi, sun: L.sun, rim: 0 };
+    this.figHemi.color.setHex(F.hemi[0]); this.figHemi.groundColor.setHex(F.hemi[1]); this.figHemi.intensity = F.hemi[2];
+    this.figSun.color.setHex(F.sun[0]); this.figSun.intensity = F.sun[1]; this.figRim.intensity = F.rim;
     this.back.material = this.backMats[L.back]; this.back.visible = st.key !== 'voiddeck';
     this.street.visible = st.key !== 'voiddeck'; this.voiddeck.visible = st.key === 'voiddeck';
     for (const m of this.lanternMats) m.emissive.setHex(L.lantern);
@@ -462,6 +499,11 @@ export class JongScene {
       // and the head rears back as it opens, so the red mouth and the teeth face the camera
       const hd = this.lion.bones.get('head'); if (hd && env > 0) hd.quaternion.multiply(this.q1.setFromEuler(this.e1.set(HEAD_REAR * env, 0, 0)));
     }
+    // a blink shuts both gold lids right over the eyes and holds them there for a moment, so it reads from the play camera
+    if (g && g.lion === 'blink') {
+      const k = sinceTicks(g.lionT), a = k < 0.06 ? k / 0.06 : k < 0.06 + BLINK_SHUT ? 1 : k < 0.14 + BLINK_SHUT ? 1 - (k - 0.06 - BLINK_SHUT) / 0.08 : 0;
+      for (const [n, sg] of [['lidL', 1], ['lidR', -1]] as const) { const b = this.lion.bones.get(n), q0 = this.lidRest.get(n); if (b && q0 && a > 0) b.quaternion.slerp(this.q1.copy(q0).multiply(new T.Quaternion().setFromEuler(this.e1.set(0, LID_SHUT * sg, 0))), a); }
+    }
     // Enzo's grey tail sticks out behind, under the hem, and wags as he dances
     const et = this.enzo.bones.get('tail');
     if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, TAIL_OUT + Math.sin(this.now * 2.7) * 0.25); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); et.scale.setScalar(TAIL_SIZE); }
@@ -483,7 +525,7 @@ export class JongScene {
     // ---- the lettuce: hangs on its string until plucked, then rides in the lion's jaw
     if (g && (g.phase === 'pluck' || g.phase === 'chew' || g.phase === 'bow' || g.phase === 'done')) {
       const jaw = this.lion.bones.get('jaw');
-      if (jaw) { jaw.getWorldPosition(this.tmp); const k = g.phase === 'pluck' ? Math.min(1, sinceTicks(g.phaseT) / 0.35) : 1; this.lettuce.position.lerpVectors(this.lettuceHome, this.tmp.add(new T.Vector3(0, 0.05, 0).addScaledVector(fwd, 0.3)), k); }
+      if (jaw) { jaw.getWorldPosition(this.tmp); const k = g.phase === 'pluck' ? Math.min(1, sinceTicks(g.phaseT) / 0.35) : 1; this.lettuce.position.lerpVectors(this.lettuceHome, this.tmp.add(new T.Vector3(0, 0.3, 0).addScaledVector(fwd, 0.3)), k); }
       if (g.phase === 'bow' || g.phase === 'done') this.lettuce.visible = false;
       this.plucked = true;
     } else if (this.plucked || !g) { this.lettuce.position.copy(this.lettuceHome); this.lettuce.visible = true; this.plucked = false; }
@@ -531,11 +573,15 @@ export class JongScene {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i]; f.life -= dt; if (f.life <= 0) { this.scene.remove(f.s); f.s.material.dispose(); this.fx.splice(i, 1); continue; }
       f.s.position.addScaledVector(f.v, dt); f.v.y -= f.fade ? 0 : 3.5 * dt; const k = 1 - f.life / f.max;
-      f.s.scale.multiplyScalar(1 + f.grow * dt); f.s.material.rotation += f.spin * dt; f.s.material.opacity = f.fade ? Math.min(1, (1 - k) * 1.6) : 1;
+      f.s.scale.multiplyScalar(1 + f.grow * dt); f.s.material.rotation += f.spin * dt; f.s.material.opacity = (f.fade ? Math.min(1, (1 - k) * 1.6) : 1) * f.alpha;
     }
     this.shadowDisc.position.set(this.lion.root.position.x, 0.03, this.lion.root.position.z);
     this.camera(g, base, fwd, rightF, dt, reduced);
     this.sun.position.set(base.x + 6, 12, base.z + 5); this.sun.target.position.copy(base);
+    // the figures' own lights follow: the key from the sun's side, the rim from behind the lion, away from the camera
+    this.figSun.position.copy(this.sun.position); this.figSun.target.position.copy(base);
+    this.figRim.position.copy(base).sub(this.cam.position).setY(0).normalize().multiplyScalar(6).add(base).setY(base.y + 4); this.figRim.target.position.copy(base);
+    for (const l of [this.figHemi, this.figSun, this.figSun.target, this.figRim, this.figRim.target]) l.updateMatrixWorld();
     this.pipe.render();
     this.renderInset(g, base, fwd);
   }
@@ -573,9 +619,10 @@ export class JongScene {
       } else {
       // the lion sits in the upper part of the frame and the pole runs down out of it, with the mat and the crowd far below;
       // the taller the pole, the wider the lens, so a 2.4 m pole feels high
-      look = focus.clone().add(new T.Vector3(0, STAND_LOOK, 0)).addScaledVector(fwd, 0.1);
-      want = focus.clone().addScaledVector(fwd, STAND_CAM[0]).addScaledVector(rightF, STAND_CAM[1] * side).setY(focus.y + STAND_CAM[2]);
       wide = Math.min(1, Math.max(0, (here.h - 1.2) / 1.2));
+      // on the tallest poles the wide lens would push the lion up and aside: aim higher, at the dancers' middle, to keep it centred
+      look = focus.clone().add(new T.Vector3(0, STAND_LOOK + wide * TALL_LOOK, 0)).addScaledVector(fwd, 0.1);
+      want = focus.clone().addScaledVector(fwd, STAND_CAM[0]).addScaledVector(rightF, STAND_CAM[1] * side).setY(focus.y + STAND_CAM[2]);
       }
     }
     if (this.debugCam) {
@@ -696,9 +743,9 @@ export class JongScene {
   event(e: Ev, g: JongGame) {
     const at = this.lion.root.position.clone();
     switch (e.type) {
-      case 'land': this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.05, 0)), 5, 'smoke', 0.25, 0.6); if (e.kind === 'leap') { this.shake = 0.5; this.cheerT = this.now; } break;
+      case 'land': this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.05, 0)), 3, 'smoke', 0.14, 0.7, true, LAND_PUFF, 0.5); if (e.kind === 'leap') { this.shake = 0.5; this.cheerT = this.now; } break;
       case 'jump': if (e.kind === 'leap') this.puffs(at.clone().add(new T.Vector3(0, 0.3, 0)), 6, 'spark', 0.18, 0.5); break;
-      case 'stumble': this.shake = 0.7; this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.1, 0)), 3, 'smoke', 0.3, 0.6); break;
+      case 'stumble': this.shake = 0.7; this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.1, 0)), 3, 'smoke', 0.18, 0.6, true, 0.5, 0.55); break;
       case 'fire': { const c = this.crackers.find((x) => x.at === e.at); if (c) c.burn = 1; break; }
       case 'bang': {
         const c = this.crackers.find((x) => x.burn > 0) ?? this.crackers.find((x) => x.at === g.at);
@@ -709,7 +756,7 @@ export class JongScene {
       case 'answer': this.cheerT = this.now; this.puffs(at.clone().add(new T.Vector3(0, 0.8, 0)), 10, 'confetti', 0.22, 1.5); break;
       case 'flourish': if (e.onBeat && e.gain > 0) this.puffs(at.clone().add(new T.Vector3(0, 0.6, 0)), 2, 'spark', 0.14, 0.6); break;
       case 'pluck': this.cheerT = this.now; this.puffs(this.lettuceHome.clone(), 4, 'leaf', 0.12, 0.8); break;
-      case 'chew': this.puffs(at.clone().add(new T.Vector3(0, 0.25, 0)), 5, 'leaf', 0.12, 1.0); break;
+      case 'chew': { const j = this.lion.bones.get('jaw'), m = j ? j.getWorldPosition(new T.Vector3()) : at.clone().add(new T.Vector3(0, 0.6, 0)); this.puffs(m.add(new T.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(0.3)), 14, 'leaf', 0.2, 1.5); break; } // green leaves spray out of the mouth
       case 'done': this.cheerT = this.now + 1; this.puffs(at.clone().add(new T.Vector3(0, 1.2, 0)), 26, 'confetti', 0.3, 2.4); break;
       default: break;
     }
@@ -727,13 +774,13 @@ export class JongScene {
     const s = new T.Sprite(new T.SpriteMaterial({ map: sheet, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
     const sz = 2.6 + Math.random() * 1.2; s.position.copy(p); s.scale.set(sz, sz * 2, 1); this.scene.add(s); this.fw.push({ s, t: 0 });
   }
-  private puffs(p: T.Vector3, n: number, kind: string, size: number, speed: number, fade = kind === 'smoke') {
+  private puffs(p: T.Vector3, n: number, kind: string, size: number, speed: number, fade = kind === 'smoke', life = 0, alpha = 1) {
     for (let i = 0; i < n && this.fx.length < 160; i++) {
       const s = new T.Sprite(new T.SpriteMaterial({ map: this.fxTex[kind], transparent: true, depthWrite: false }));
       s.position.copy(p); const sz = size * (0.7 + Math.random() * 0.6); s.scale.set(sz, sz, 1); this.scene.add(s);
       const a = Math.random() * PI * 2, v = new T.Vector3(Math.cos(a) * speed * 0.6, (fade ? 0.4 : 1) * speed * (0.6 + Math.random() * 0.6), Math.sin(a) * speed * 0.6);
-      const max = fade ? 1.2 : 0.9 + Math.random() * 0.5;
-      this.fx.push({ s, life: max, max, v, grow: fade ? 0.9 : 0, spin: (Math.random() - 0.5) * 6, fade });
+      const max = life || (fade ? 1.2 : 0.9 + Math.random() * 0.5);
+      this.fx.push({ s, life: max, max, v, grow: fade ? 0.9 : 0, spin: (Math.random() - 0.5) * 6, fade, alpha });
     }
   }
 

@@ -55,6 +55,29 @@ const readable = async (where) => {
   });
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
+/** the popups (Perfect!, Got the lettuce!, Bow!, Jaw snap +3 ...): each a dark pill, at least 16px, high contrast, and fully
+ *  opaque for most of its life. Waits for one with `want` in it first when given; shoots it as jong-11-popup-<name>. */
+const popups = async (where, want, name) => {
+  if (want) await until((w) => [...document.querySelectorAll('.jg-toast')].some((e) => e.textContent.includes(w)), want, 8000);
+  const bad = await page.evaluate(() => {
+    const px = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+    const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const out = [];
+    for (const el of document.querySelectorAll('.jg-toast')) {
+      const cs = getComputedStyle(el), age = el.getAnimations()[0]?.currentTime ?? 0, t = el.textContent;
+      const bg = px(cs.backgroundColor), fs = parseFloat(cs.fontSize);
+      if (fs < 16) out.push(`${t}: ${fs}px`);
+      if (bg.length < 4 && bg.length !== 3 || (bg[3] ?? 1) < 0.75) out.push(`${t}: no dark backing (${cs.backgroundColor})`);
+      const a = lum(px(cs.color).slice(0, 3)), b = lum(bg.slice(0, 3)), cr = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (cr < 4.5) out.push(`${t}: contrast ${cr.toFixed(2)}:1`);
+      // 150ms in to 1500ms in, it is all there: not faded
+      if (age > 150 && age < 1500 && parseFloat(cs.opacity) < 0.95) out.push(`${t}: faded to ${cs.opacity} at ${Math.round(age)}ms`);
+    }
+    return out;
+  });
+  ok(bad.length === 0, `the popups ${where} are readable pills: ${bad.join('; ')}`);
+  if (name) { await wait(200); await shot(`11-popup-${name}`); }
+};
 /** the banners and toasts: none on top of another, and none cut off by the edge of the screen */
 const bannersClear = async (where) => {
   const r = await page.evaluate(() => {
@@ -128,7 +151,7 @@ const landed = async (to) => {
   // once the camera has swung round, every pole you can jump to is on screen
   await wait(900); const s = await st(), m = s.markers;
   ok(m.length > 0 && m.every((k) => k.on && inInset(k, s.inset)), `on pole ${to} the choices show in the inset (${m.map((k) => `${k.dir} ${k.x.toFixed(2)},${k.y.toFixed(2)}`).join('; ')})`);
-  await lionSize(`on pole ${to}`); await bannersClear(`on pole ${to}`);
+  await lionSize(`on pole ${to}`); await bannersClear(`on pole ${to}`); await popups(`on pole ${to}`);
   await keysClear(`on pole ${to}`);
 };
 
@@ -184,6 +207,7 @@ try {
   for (const [key, move] of [['KeyQ', 'blink'], ['KeyE', 'jaw'], ['KeyS', 'shake']]) {
     await beforeBeat(); await page.keyboard.press(key);
     await until((m) => window.__jong().log.some((l) => l.startsWith(`flourish:${m}`)), move);
+    await popups(`after the ${move}`, '+3', move);
     s = await st(); ok(s.log.some((l) => l.startsWith(`flourish:${move}:3`)), `${key} plays the ${move} on the beat for cheer`);
     await until(() => window.__jong().game.lion === 'idle');
   }
@@ -225,7 +249,7 @@ try {
 
   // a whole solo dance by the obvious route: 0 2 4 7 (firecrackers) 10 (a big leap) 11 12, then the lettuce
   await until(() => window.__jong().game.phase === 'stand');
-  await jumpTo(2); await landed(2);
+  await jumpTo(2); await popups('after a jump', 'Perfect', 'jump'); await landed(2);
   await jumpTo(4); await landed(4);
   await jumpTo(7); await landed(7);
   ok((await st()).log.includes('fire'), 'landing on pole 7 lights the firecrackers');
@@ -244,12 +268,15 @@ try {
   await jumpTo(12); await landed(12);
   ok((await game()).choice.kind === 'pluck', 'the last pole offers the lettuce');
   ok(await jumpTo(-1) === 'pluck', 'Space on the beat plucks the lettuce');
-  await wait(350); await shot('7-lettuce');
+  await popups('after the pluck', 'Got the lettuce!', 'lettuce');
+  await wait(150); await shot('7-lettuce');
   ok((await st()).playing.dora === 'jong-pluck' && (await st()).playing.lion === 'roar', 'Dora plucks and the lion roars');
   await until(() => window.__jong().game.phase === 'chew');
   await beforeBeat(true); await page.keyboard.press('KeyE');
   await until(() => window.__jong().log.some((l) => l.startsWith('flourish:jaw')));
   ok((await st()).log.includes('flourish:jaw:4'), 'E on the beat snaps the jaw on the lettuce for cheer');
+  await popups('after the chew', 'Jaw snap +4', 'chew');
+  await popups('at the bow', 'Bow!', 'bow');
   await until(() => window.__jong().screen === 'results');
   s = await st();
   ok(s.save.plays === 1 && s.save.stages[0].cleared === 1 && s.save.stages[0].best === s.game.cheer && s.save.unlocked === 2, `the dance is saved and the next stage opened (cheer ${s.game.cheer})`);

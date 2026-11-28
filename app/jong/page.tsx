@@ -20,6 +20,7 @@ type Hud = {
 const art = (n: string) => `/art/jong/${n}`;
 /** phases with nothing to press: the beat bar fades back so the lion shows */
 const QUIET = new Set(['air', 'pluck', 'bow', 'done', 'stumble']);
+const TOAST_MS = 1800; // matches the jg-pop animation in jong.css
 /** each stage's results painting */
 const RESULTS_ART: Record<string, string> = { shop: 'results-card.webp', voiddeck: 'results-voiddeck.webp', evening: 'results-evening.webp' };
 const KEY_DIR: Record<string, Dir> = { KeyA: 'left', ArrowLeft: 'left', KeyW: 'ahead', ArrowUp: 'ahead', KeyD: 'right', ArrowRight: 'right' };
@@ -52,9 +53,9 @@ export default function JongPage() {
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
   const setPaused = (p: boolean) => { pausedRef.current = p; setPausedS(p); if (p) soundRef.current?.suspend(); else soundRef.current?.resume(); };
   const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
-  const toast = (text: string, tone: Toast['tone']) => {
+  const toast = (text: string, tone: Toast['tone']) => { // the popups: a dark pill each, on screen for TOAST_MS
     const id = ++toastId.current; setToasts((t) => [...t.slice(-2), { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 1100);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
   };
 
   const start = useCallback((stage?: number) => {
