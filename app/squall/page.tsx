@@ -230,8 +230,8 @@ export default function Squall() {
         else if (g.reachable() && d.state === 'idle') { hint = `${k.act}: grab the washing`; urgent = true; }
         else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
         else if (d.f === 0) hint = `Walk to a drainpipe or the stairwell vents and press ${k.move === 'Arrows' ? 'Up' : k.move === 'WASD' ? 'W' : 'W or Up'} to climb`;
-        else if (sceneRef.current?.markerTimed === 'wait') hint = `Long jump: press ${k.jump} when the ring turns green`;
-        else if (sceneRef.current?.markerTimed === 'go') hint = `Green: ${k.jump} now for the long jump!`;
+        else if (sceneRef.current?.markerTimed === 'wait') { hint = `Long jump: press ${k.jump} when the ring turns green`; urgent = true; }
+        else if (sceneRef.current?.markerTimed === 'go') { hint = `Green: ${k.jump} now for the long jump!`; urgent = true; }
         else hint = `${k.move} move and climb · ${k.jump} jumps to the green marker`;
       } else {
         const c = g.cell(e.b, e.f);

@@ -19,7 +19,7 @@ blender -b -P art/blender/chinchilla.py -- --who dora --outfit squall --out publ
 
 ## `chinchilla_look.py`
 
-Finer detail for the figures, in stand-alone functions run in `chinchilla.py`'s namespace after the parts are made and before they are joined (Squall calls them from `squall_clips.py`): `look_eyes()` (bigger eyes with a pupil and two highlights), `look_fluff()` (cheek tufts, a chin ruff, crown tufts and a fuller tail), `look_raincoat()` (hood folds, collar, toggles, pockets), `look_singlet()` (straps and neckline) and `look_towel()` (striped ends hanging down the chest). A figure with all of them is about 4.5 to 4.9 MB.
+Finer detail for the figures, in stand-alone functions run in `chinchilla.py`'s namespace after the parts are made and before they are joined (Squall calls them from `squall_clips.py`): `look_eyes()` (bigger eyes with a pupil and two highlights), `look_limbs()` (arms that stand clear of the body, so a reach or a pull reads), `look_fluff()` (cheek tufts, a chin ruff, crown tufts and a fuller tail), `look_raincoat()` (hood folds, collar, toggles, pockets), `look_singlet()` (straps and neckline) and `look_towel()` (striped ends hanging down the chest). A figure with all of them is about 4.5 to 4.9 MB.
 
 ## `squall_block.py`
 

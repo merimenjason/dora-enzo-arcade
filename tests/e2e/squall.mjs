@@ -31,7 +31,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const wait = (ms) => page.waitForTimeout(ms);
 const PREFIX = process.env.SHOT_PREFIX ?? 'squall-';
 const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${PREFIX}${n}.png` }); };
-const tap = async (key, ms = 60) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); };
+const tap = async (key, ms = 25) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); };
 const st = () => page.evaluate(() => { const s = window.__squall(); return { screen: s.screen, paused: s.paused, twoP: s.twoP, control: s.control, muted: s.muted, assist: s.assist, save: s.save, scene: s.scene }; });
 const G = (fn, arg) => page.evaluate(([f, a]) => { const g = window.__squall().game; return new Function('g', 'a', f)(g, a); }, [fn, arg ?? null]);
 const dora = () => G('const d = g.dora; return { b: d.b, f: d.f, state: d.state, carried: d.carried.length, anim: g.doraAnim() }');
@@ -146,23 +146,23 @@ await quiet(); await wait(100); await idle();
 // a step along a ledge row
 const step = await G(`for (let f = 1; f <= 12; f++) for (let b = 1; b < 15; b++) if (g.holdKind(b, f) === 'ledge' && g.holdKind(b + 1, f) === 'ledge') return [b, f]; return null`);
 await putD(...step); await aside();
-await tap('KeyD', 60); await idle();
-let d = await dora(); ok(d.b === step[0] + 1 && d.f === step[1], `D steps her along the ledge (${d.b},${d.f})`);
+await tap('KeyD'); await idle();
+let d = await dora(); ok(d.b === step[0] + 1 && d.f === step[1], `D steps her along the ledge (${d.b},${d.f}; from ${step[0]},${step[1]})`);
 // climbing a drainpipe
 const pipe = await G(`for (let f = 2; f <= 10; f++) for (let b = 0; b < 16; b++) if (g.cell(b, f).kind === 'pipe') return [b, f]; return null`);
 await putD(...pipe) ; await aside();
-await tap('KeyW', 60);
+await tap('KeyW');
 ok(await sawAnim('climbUp'), 'W climbs the drainpipe with the climb-up clip');
 await idle(); d = await dora(); ok(d.f === pipe[1] + 1, 'and she is a floor up');
 await shot('2-climb');
 await figures('mid-climb');
-await tap('KeyS', 60);
+await tap('KeyS');
 ok(await sawAnim('climbDown'), 'S climbs down with the climb-down clip');
 await idle(); d = await dora(); ok(d.f === pipe[1], 'and she is back down');
 // a climb refused: nothing to hold above, and the reason is shown
 const flat = await G(`for (let f = 2; f <= 10; f++) for (let b = 1; b < 15; b++) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb' && !g.holds(b, f + 1) && ![b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) return [b, f]; } return null`);
 await putD(...flat) ; await aside();
-await tap('KeyW', 60); await wait(150);
+await tap('KeyW'); await wait(150);
 ok((await note()).includes('Nothing to hold above'), 'W with nothing above is refused, with the reason');
 ok(await page.waitForFunction(() => /Nothing to hold above/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'and the reason is on screen');
 await readable('refusal tip');
@@ -173,12 +173,13 @@ await putD(gap[0], gap[1]) ; await aside();
 await page.keyboard.down('KeyD'); await wait(120);
 s = await st(); ok(s.scene.marker === 'land', 'holding D at a gap shows the green landing marker');
 ok((await note()).includes('A gap'), 'and the step is refused with "A gap: press Space"');
-ok(await page.waitForFunction(() => /A gap: press Space/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'the refusal names player one\'s jump key (Space)');
+ok(await page.waitForFunction(() => /Space when the ring turns green|Space now for the long jump/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'a long jump: the tip says to press Space when the ring turns green (player one\'s key)');
 ok(await page.waitForFunction(() => window.__squall().scene?.markerOn === true, null, { timeout: 1500 }).then(() => true, () => false), 'the camera swings to keep the marker on screen');
 ok(['wait', 'go'].includes((await st()).scene.timed), 'a long jump shows the swing ring on the marker');
 // the swing: a long jump carries only while the ring sits on the marker (green); wait for it, as a player would
 await shot('3-marker');
 ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'wait', null, { timeout: 2000 }).then(() => true, () => false), 'the ring closes in (not yet)');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed !== 'wait' || /when the ring turns green/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1000 }).then(() => true, () => false) && /ring turns green|now for the long jump/.test(await page.textContent('.sq-tip')), 'and the tip explains the timing while it does');
 ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'go', null, { timeout: 2000, polling: 'raf' }).then(() => true, () => false), 'and turns green on the marker');
 // then pressed on time: the swing is put just inside the green window first, so a slow machine still lands the jump
 await G('g.dora.restAt = g.tick - Math.round(48 * 0.53)'); await page.keyboard.down('Space'); await wait(60); await page.keyboard.up('Space');
@@ -191,12 +192,13 @@ await tap('Escape');
 const miss = await G(`for (const [x, y] of [[1, 0], [-1, 0], [0, 1]]) for (let f = 3; f <= 11; f++) for (let b = 1; b < 15; b++) { if (!g.holds(b, f) || g.cell(b, f).kind === 'stair') continue; Object.assign(g.dora, { b, f }); const t = g.jumpTarget(x, y); if (!t.ok && t.cf > 0) return [b, f, t.cf, x, y]; } return null`);
 ok(miss, 'the block has a jump with nothing in reach');
 await putD(miss[0], miss[1]); await G('g.lastDir = { x: a[0], y: a[1] }; if (a[0]) g.dora.face = a[0]', [miss[3], miss[4]]);
-await aside();
+await aside(); await wait(1300); // the camera settles on her (the test moved her there)
 await wait(80); s = await st(); ok(s.scene.marker === 'drop', 'with nothing in reach the marker shows a drop (red ring)');
 await tap('Space'); await until('return g.dora.state === "fall" || g.dora.state === "caught"', 'a missed jump falls');
 await until('return g.dora.state === "caught"', 'and she is caught');
 ok((await dora()).anim === 'caught', 'with the caught clip');
 await shot('4-caught');
+{ await wait(1200); const px = (await st()).scene.px.dora; ok(px >= 75, `and the camera follows her down: she is ${px.toFixed(0)} px tall`); }
 await idle(); d = await dora(); ok(d.f < miss[1] && d.f >= 1, `caught on a lower hold (floor ${d.f})`);
 await tap('Escape'); await tap('KeyT'); await tap('Escape'); s = await st(); ok(s.assist && !s.paused, 'and back on');
 // grabbing washing off a pole

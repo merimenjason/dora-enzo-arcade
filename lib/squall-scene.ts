@@ -8,7 +8,7 @@
 // the block at the coming squall, with the void deck far below. Rain falls in two depths of streaks behind the front,
 // splashes off the ledges, and a wall of rain stands at the front itself.
 import * as T from 'three/webgpu';
-import { uniform, positionLocal, sin, vec2, vec3, vec4, float, uv, texture, mix, color, pow, dot, normalView, positionViewDirection } from 'three/tsl';
+import { uniform, positionLocal, sin, vec2, vec3, vec4, float, uv, texture, mix, color, pow, dot, normalView, positionViewDirection, screenCoordinate, fract, step } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BAYS, DRIZZLE, FLOORS, SWING_OK, type Piece, type SquallGame } from './squall-game';
 import { CLIP, ONE_SHOT, type AnimState } from './squall-clips';
@@ -113,6 +113,7 @@ export class SquallScene {
   pip: '' | 'dora' | 'enzo' = '';
   /** the picture-in-picture's place on the canvas, in CSS pixels from the top left (for the page's frame and label) */
   pipRect = { x: 0, y: 0, w: 0, h: 0 };
+  private pipLeft = false;
   private figScale = 1;
   /** how far the camera rides from the hero, as a multiple of its usual distance (`?cam=` on the page sets it) */
   camDist = 1;
@@ -240,7 +241,9 @@ export class SquallScene {
     const meshes: T.SkinnedMesh[] = [];
     const ink = new T.MeshBasicMaterial({ color: 0x2b1d1c, side: T.BackSide });
     // opaque on purpose: transparent things draw after the hero and would veil her; this draws before her (renderOrder)
-    const ghost = new T.MeshBasicMaterial({ color: new T.Color(rim).multiplyScalar(0.42), depthFunc: T.GreaterDepth, depthWrite: false, fog: false });
+    // hatched in the hero's rim colour, so it reads as "behind the wall" rather than a hole in the picture
+    const ghost = new T.MeshBasicNodeMaterial({ color: new T.Color(rim).multiplyScalar(0.9), depthFunc: T.GreaterDepth, depthWrite: false, fog: false, alphaTest: 0.5 });
+    ghost.opacityNode = step(0.55, fract(screenCoordinate.x.add(screenCoordinate.y).div(6)));
     const furTex = texture(fur, uv().mul(vec2(3, 2)));
     const rimNode = (k: number) => this.uRim.mul(pow(float(1).sub(dot(normalView, positionViewDirection).abs()), 2.6).mul(k));
     model.traverse((o) => {
@@ -461,9 +464,14 @@ export class SquallScene {
     const r = this.renderer, c = r.domElement, w = c.clientWidth, h = c.clientHeight;
     r.render(this.scene, this.cam);
     if (!this.pip) { this.pipRect = { x: 0, y: 0, w: 0, h: 0 }; return; }
-    // the other hero in a small picture of its own, bottom right: a brass frame, then the scene again through the second
+    // the other hero in a small picture of its own, in a bottom corner: a brass frame, then the scene again through the second
     // camera into that corner of the canvas (viewport and scissor, measured from the top left on both backends)
-    const pw = Math.round(Math.min(300, w * 0.24)), ph = Math.round(pw * 0.62), px = w - pw - 18, py = h - ph - 74;
+    const pw = Math.round(Math.min(300, w * 0.24)), ph = Math.round(pw * 0.62);
+    // it sits bottom right unless Dora is there, then on the left above the players' panel (with some hysteresis)
+    const dp = this.dora.pos.clone().add(new T.Vector3(0, 0.5, 0)).project(this.cam), dx = (dp.x + 1) / 2 * w, dy = (1 - dp.y) / 2 * h;
+    const inBR = dx > w - pw - 90 && dy > h - ph - 160, inBL = dx < pw + 110 && dy > h - ph - 240;
+    if (this.pipLeft ? inBL && !inBR : inBR && !inBL) this.pipLeft = !this.pipLeft;
+    const px = this.pipLeft ? 18 : w - pw - 18, py = this.pipLeft ? h - ph - 150 : h - ph - 74;
     this.pipRect = { x: px, y: py, w: pw, h: ph };
     this.pipFrame.position.set(px + pw / 2, h - py - ph / 2, 0); this.pipFrame.scale.set(pw + 8, ph + 8, 1);
     const ac = r.autoClear; r.autoClear = false;
@@ -638,9 +646,9 @@ export class SquallScene {
       // two players: frame both while they are close enough to read; further apart, the camera stays with Dora and Enzo
       // gets a picture of his own in the corner
       const span = Math.max(Math.abs(g.dora.x - g.enzo.x) * BAY_W, Math.abs(this.dora.pos.y - this.enzo.pos.y) * 1.4);
-      if (span <= 10) {
+      if (span <= 7) {
         look = lookAt(this.dora).lerp(lookAt(this.enzo), 0.5); fx = (g.dora.x + g.enzo.x) / 2;
-        const k = K * clamp(1 + (span - 2.5) / 9, 1, 1.8);
+        const k = K * clamp(1 + (span - 2.5) / 12, 1, 1.35);
         want = this.rig(fx, (g.dora.y + g.enzo.y) / 2, look, 5.4 * k, 6.6 * k, 2.2 * k);
       } else this.pip = 'enzo';
     }
@@ -672,6 +680,7 @@ export class SquallScene {
         p.copy(this.marker.position).applyMatrix4(this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert());
         const behind = p.z > -0.5; p.copy(this.marker.position).project(this.cam);
         if (!behind && Math.abs(p.x) < 0.74 && Math.abs(p.y) < 0.7) break;
+        if (!behind && i >= 3) break; // in front of the camera: ease it in over a few frames, no snap
         this.camLook.lerp(this.marker.position, 0.12); this.cam.lookAt(this.camLook); this.cam.updateMatrixWorld();
       }
     }
