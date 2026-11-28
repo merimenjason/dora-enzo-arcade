@@ -1,0 +1,345 @@
+'use client';
+// Squall: the page. The start card, the round, pause and the results card; keys for one player (Dora, with Enzo as
+// the helper bot, or the other way round after Q) or two on one keyboard (player two joins with Enter); the fixed-step
+// loop at 60 ticks a second; the HUD (the storm-front meter, the washing saved, the floor lamps, who you are); the save
+// (`squall-v1`) and the sound. Rules in lib/squall-game.ts, helpers in lib/squall-ai.ts, drawing in lib/squall-scene.ts.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SquallGame, idlePad, CARRY_MAX, FLOORS, SAVE_KEY, TPS, type Pad, type Ev } from '@/lib/squall-game';
+import { doraPad, enzoPad } from '@/lib/squall-ai';
+import type { SquallScene } from '@/lib/squall-scene';
+import { SquallSound } from './sound';
+import './squall.css';
+
+type Screen = 'loading' | 'start' | 'play' | 'results';
+type Hero = 'dora' | 'enzo';
+const NAME: Record<Hero, string> = { dora: 'Dora', enzo: 'Enzo' };
+const other = (h: Hero): Hero => (h === 'dora' ? 'enzo' : 'dora');
+const art = (n: string) => `/art/squall/${n}.webp`;
+interface Save { v: 1; best: { score: number; saved: number; total: number; stars: number } | null; rounds: number; muted: boolean; assist: boolean }
+const freshSave = (): Save => ({ v: 1, best: null, rounds: 0, muted: false, assist: true });
+function readSave(): Save {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'); if (s && s.v === 1) return { ...freshSave(), ...s }; } catch { /* a bad save */ }
+  return freshSave();
+}
+function writeSave(s: Save) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } }
+
+const SOLO_DIR = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'] };
+const P1_DIR = { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'] };
+const P2_DIR = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'] };
+const P1_ACT = { jump: 'Space', act: 'KeyE' }, P2_ACT = { jump: 'Period', act: 'Slash' };
+
+interface Hud {
+  saved: number; total: number; dry: number; damp: number; lost: number; carried: number; progress: number; secs: number;
+  doraFloor: number; enzoFloor: number; left: number[]; spares: number; note: string; noteWho: string; banner: string; hint: string;
+}
+
+export default function Squall() {
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<SquallScene | null>(null);
+  const gameRef = useRef<SquallGame>(new SquallGame(1));
+  const soundRef = useRef<SquallSound | null>(null);
+  const saveRef = useRef<Save>(freshSave());
+  const [screen, setScreenS] = useState<Screen>('loading'); const screenRef = useRef<Screen>('loading');
+  const [paused, setPausedS] = useState(false); const pausedRef = useRef(false);
+  const [twoP, setTwoPS] = useState(false); const twoPRef = useRef(false);
+  const [control, setControlS] = useState<Hero>('dora'); const controlRef = useRef<Hero>('dora');
+  const [muted, setMutedS] = useState(false);
+  const [assist, setAssistS] = useState(true);
+  const [failed, setFailed] = useState('');
+  const [hud, setHud] = useState<Hud | null>(null);
+  const [result, setResult] = useState<{ dry: number; damp: number; lost: number; total: number; score: number; stars: number; best: boolean } | null>(null);
+  const held = useRef(new Set<string>());
+  const taps = useRef(new Set<string>());
+  const banner = useRef({ text: '', until: 0 });
+  const arrived = useRef(false);
+
+  const setScreen = useCallback((s: Screen) => { screenRef.current = s; setScreenS(s); }, []);
+  const setPaused = useCallback((p: boolean) => { pausedRef.current = p; setPausedS(p); }, []);
+  const setTwoP = useCallback((p: boolean) => { twoPRef.current = p; setTwoPS(p); }, []);
+  const setControl = useCallback((h: Hero) => { controlRef.current = h; setControlS(h); }, []);
+  const persist = (s: Save) => { saveRef.current = s; writeSave(s); };
+  const setMuted = useCallback((m: boolean) => { setMutedS(m); soundRef.current?.setMuted(m); persist({ ...saveRef.current, muted: m }); }, []);
+  const setAssist = useCallback((a: boolean) => { setAssistS(a); gameRef.current.opts.assist = a; persist({ ...saveRef.current, assist: a }); }, []);
+  const sfx = (k: string) => soundRef.current?.cue(k);
+
+  const newRound = useCallback((two: boolean) => {
+    soundRef.current?.start(); sfx('button');
+    const g = new SquallGame((Date.now() % 100000) + 1, { assist: saveRef.current.assist });
+    const seed = new URLSearchParams(location.search).get('seed');
+    gameRef.current = seed ? new SquallGame(Number(seed) || 1, { assist: saveRef.current.assist }) : g;
+    arrived.current = false; banner.current = { text: '', until: 0 };
+    setTwoP(two); setControl('dora'); setPaused(false); setResult(null); setScreen('play');
+    held.current.clear(); taps.current.clear();
+  }, [setControl, setPaused, setScreen, setTwoP]);
+
+  // ---------------------------------------------------------------- set-up: the save, the scene, the sound
+  useEffect(() => {
+    const s = readSave(); saveRef.current = s; setMutedS(s.muted); setAssistS(s.assist); gameRef.current.opts.assist = s.assist;
+    soundRef.current = new SquallSound(s.muted);
+    let gone = false;
+    void import('@/lib/squall-scene').then((m) => m.SquallScene.build(cvRef.current!, gameRef.current)).then((sc) => {
+      if (gone) { sc.dispose(); return; }
+      sceneRef.current = sc; setScreen('start');
+    }).catch((e) => setFailed(String(e?.message ?? e)));
+    const vis = () => { if (document.hidden) { soundRef.current?.suspend(); if (screenRef.current === 'play') setPaused(true); } else soundRef.current?.resume(); };
+    const rs = () => sceneRef.current?.resize();
+    document.addEventListener('visibilitychange', vis); window.addEventListener('resize', rs);
+    return () => { gone = true; document.removeEventListener('visibilitychange', vis); window.removeEventListener('resize', rs); sceneRef.current?.dispose(); sceneRef.current = null; soundRef.current?.dispose(); };
+  }, [setPaused, setScreen]);
+
+  // ---------------------------------------------------------------- keys
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const c = e.code;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Tab'].includes(c)) e.preventDefault();
+      if (e.repeat) { held.current.add(c); return; }
+      soundRef.current?.start();
+      held.current.add(c);
+      const sc = screenRef.current;
+      if (c === 'KeyM') { setMuted(!soundRef.current?.muted); return; }
+      if (sc === 'start') {
+        if (c === 'Space' || c === 'Enter') newRound(false);
+        else if (c === 'Digit2') newRound(true);
+        else if (c === 'KeyT') setAssist(!gameRef.current.opts.assist);
+        return;
+      }
+      if (sc === 'results') {
+        if (c === 'KeyR' || c === 'Space' || c === 'Enter') newRound(twoPRef.current);
+        else if (c === 'Escape') { sfx('button'); setScreen('start'); }
+        return;
+      }
+      if (sc !== 'play') return;
+      if (c === 'KeyP' || c === 'Escape') { sfx('button'); setPaused(!pausedRef.current); return; }
+      if (pausedRef.current) {
+        if (c === 'KeyR') newRound(twoPRef.current);
+        else if (c === 'KeyT') setAssist(!gameRef.current.opts.assist);
+        else if (c === 'KeyQ') { sfx('button'); setPaused(false); setScreen('start'); }
+        return;
+      }
+      if (c === 'KeyQ') { sfx('button'); setControl(other(controlRef.current)); return; }
+      if (c === 'Enter' && !twoPRef.current) { sfx('button'); setTwoP(true); banner.current = { text: `Player 2 joins as ${NAME[other(controlRef.current)]}: arrow keys, . and /`, until: performance.now() + 3500 }; return; }
+      taps.current.add(c);
+    };
+    const up = (e: KeyboardEvent) => { held.current.delete(e.code); };
+    const blur = () => held.current.clear();
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
+  }, [newRound, setAssist, setControl, setMuted, setPaused, setScreen, setTwoP]);
+
+  // ---------------------------------------------------------------- the loop
+  useEffect(() => {
+    let raf = 0, last = performance.now(), acc = 0, hudAt = 0;
+    const padFrom = (dir: typeof SOLO_DIR, act: typeof P1_ACT): Pad => {
+      const h = held.current, any = (ks: string[]) => ks.some((k) => h.has(k));
+      return { left: any(dir.left), right: any(dir.right), up: any(dir.up), down: any(dir.down), jump: taps.current.has(act.jump), act: taps.current.has(act.act), act2: false };
+    };
+    const onEvents = (evs: Ev[], g: SquallGame) => {
+      for (const e of evs) {
+        switch (e.k) {
+          case 'grab': sfx('grab'); break;
+          case 'catch': sfx('catch'); break;
+          case 'enzo-catch': sfx('catch'); break;
+          case 'bank': sfx('bank'); break;
+          case 'push': case 'pull': sfx('pole'); break;
+          case 'jump': sfx('jump'); break;
+          case 'land': sfx('land'); break;
+          case 'miss': sfx('miss'); break;
+          case 'caught': sfx('caught'); break;
+          case 'crow': sfx('crow'); banner.current = { text: 'A house crow is after the pegs: get close to shoo it!', until: performance.now() + 2600 }; break;
+          case 'crow-shoo': sfx('shoo'); break;
+          case 'crow-peg': sfx('peg'); banner.current = { text: 'A crow pulled a peg: that piece will blow loose', until: performance.now() + 2600 }; break;
+          case 'gust-warn': sfx('gust'); banner.current = { text: 'A gust is coming!', until: performance.now() + 1600 }; break;
+          case 'gust': sfx('thunder'); banner.current = { text: 'Gust! Catch the washing blowing down', until: performance.now() + 2200 }; break;
+          case 'soaked': sfx('soaked'); break;
+          case 'refuse': sfx('refuse'); break;
+          case 'step': case 'climb': sfx('step'); break;
+          case 'over': sfx('over'); break;
+        }
+      }
+      if (!arrived.current && g.front > -0.5) { arrived.current = true; sfx('thunder'); banner.current = { text: 'The squall reaches the block!', until: performance.now() + 2400 }; }
+    };
+    const tick = () => {
+      const g = gameRef.current, ctl = controlRef.current;
+      let dp: Pad, ep: Pad;
+      if (twoPRef.current) {
+        const p1 = padFrom(P1_DIR, P1_ACT), p2 = padFrom(P2_DIR, P2_ACT);
+        dp = ctl === 'dora' ? p1 : p2; ep = ctl === 'dora' ? p2 : p1;
+      } else {
+        const me = padFrom(SOLO_DIR, P1_ACT);
+        if (ctl === 'dora') { dp = me; ep = enzoPad(g); } else { ep = me; dp = doraPad(g); }
+      }
+      taps.current.clear();
+      g.step(dp, ep);
+      onEvents(g.events, g);
+      if (g.over) finish(g);
+    };
+    const finish = (g: SquallGame) => {
+      const t = g.tally, s = saveRef.current, best = !s.best || t.score > s.best.score;
+      persist({ ...s, rounds: s.rounds + 1, best: best ? { score: t.score, saved: t.saved, total: t.total, stars: g.stars } : s.best });
+      setResult({ dry: t.dry, damp: t.damp, lost: t.lost, total: t.total, score: t.score, stars: g.stars, best });
+      setTimeout(() => { if (screenRef.current === 'play' && gameRef.current === g) setScreen('results'); }, 1400);
+    };
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const sc = sceneRef.current, g = gameRef.current;
+      const playing = screenRef.current === 'play' && !pausedRef.current;
+      if (playing && !g.over) {
+        acc += dt; let n = 0;
+        while (acc >= 1 / TPS && n < 8) { tick(); acc -= 1 / TPS; n++; }
+        if (n === 8) acc = 0;
+      } else if (playing && g.over) g.step(idlePad(), idlePad());
+      if (sc) {
+        // the marker follows the keys Dora's player is holding
+        const h = held.current, dir = twoPRef.current ? (controlRef.current === 'dora' ? P1_DIR : P2_DIR) : SOLO_DIR;
+        const any = (ks: string[]) => ks.some((k) => h.has(k));
+        const human = twoPRef.current || controlRef.current === 'dora';
+        sc.aim = human ? { x: (any(dir.right) ? 1 : 0) - (any(dir.left) ? 1 : 0), y: (any(dir.up) ? 1 : 0) - (any(dir.down) ? 1 : 0) } : { x: 0, y: 0 };
+        sc.showMarker = screenRef.current === 'play' && human;
+        sc.follow = twoPRef.current ? 'dora' : controlRef.current;
+        sc.update(g, screenRef.current === 'play' && pausedRef.current ? 0 : dt);
+        const near = Math.max(0, Math.min(1, (g.front - (g.dora.x - 4)) / 4));
+        soundRef.current?.weather(near, g.gustWarn || g.tick - g.gustT < 90 ? 1 : 0, screenRef.current === 'play' && !pausedRef.current);
+      }
+      if (now - hudAt > 90 && screenRef.current === 'play') { hudAt = now; setHud(readHud(g)); }
+    };
+    const readHud = (g: SquallGame): Hud => {
+      const t = g.tally, d = g.dora, e = g.enzo, ctl = controlRef.current;
+      const left = new Array(FLOORS + 1).fill(0); for (const p of g.pieces) if (p.state === 'pole' || p.state === 'loose') left[p.f]++;
+      const recent = g.tick - g.note.t < 150 && g.note.why;
+      let hint = '';
+      if (ctl === 'dora' || twoPRef.current) {
+        if (g.nearFalling(1.25)) hint = 'E: catch it!';
+        else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
+        else if (g.reachable() && d.state === 'idle') hint = 'E: grab the washing';
+        else if (d.f === 0) hint = 'Walk to a drainpipe or the stairwell vents and press Up to climb';
+        else hint = 'Arrows/WASD move and climb · Space jumps to the green marker';
+      } else {
+        const c = g.cell(e.b, e.f);
+        if (c?.pole && g.piecesOn(e.b, e.f).length) hint = 'E: pull this pole in and bank its washing';
+        else if (c?.pole) hint = 'E: pull this empty pole in (you get it back as a spare)';
+        else if (c?.kind === 'window') hint = `Space: push a pole out as a bridge (${e.spares} spare)`;
+        else if (c?.kind === 'stair') hint = 'Up/Down: take the stairs';
+        else hint = 'Left/Right run the corridor · the stairs are at the vent-block columns';
+      }
+      return {
+        saved: t.saved, total: t.total, dry: t.dry, damp: t.damp, lost: t.lost, carried: d.carried.length, progress: g.frontProgress, secs: g.secondsLeft,
+        doraFloor: Math.round(d.y), enzoFloor: e.f, left, spares: e.spares,
+        note: recent ? g.note.why : '', noteWho: recent ? NAME[g.note.who as Hero] ?? '' : '',
+        banner: performance.now() < banner.current.until ? banner.current.text : '', hint,
+      };
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [setScreen]);
+
+  // ---------------------------------------------------------------- for the browser tests
+  useEffect(() => {
+    (window as unknown as { __squall: () => unknown }).__squall = () => {
+      const sc = sceneRef.current;
+      return {
+        screen: screenRef.current, paused: pausedRef.current, twoP: twoPRef.current, control: controlRef.current, muted: soundRef.current?.muted ?? false,
+        assist: gameRef.current.opts.assist, game: gameRef.current, save: saveRef.current,
+        scene: sc ? { backend: sc.backend, px: sc.figurePx(), marker: sc.markerState, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
+      };
+    };
+  }, []);
+
+  const h = hud, me = control, mate = other(control);
+  const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  return (
+    <main className="sq" data-ready={screen !== 'loading' ? 'true' : 'false'}>
+      <canvas ref={cvRef} className="sq-cv" />
+      {screen === 'loading' && !failed && <div className="sq-load"><p>Hanging out the washing…</p></div>}
+      {failed && <div className="sq-load"><p>Squall needs WebGPU or WebGL 2, which this browser could not start. ({failed})</p></div>}
+
+      {screen === 'play' && h && (
+        <div className="sq-hud">
+          <div className="sq-saved">
+            <img src={art('basket')} alt="" />
+            <div>
+              <p className="big">{h.saved}<span> / {h.total} saved</span></p>
+              <p>{h.dry} dry · {h.damp} damp · {h.lost} lost</p>
+              <p>Dora carries {h.carried}/{CARRY_MAX} · Enzo has {h.spares} spare pole{h.spares === 1 ? '' : 's'}</p>
+            </div>
+          </div>
+          <div className="sq-front" aria-label="storm front">
+            <img className="end" src={art('cloud')} alt="" />
+            <div className="track">
+              <img src={art('track')} alt="" />
+              <div className="fill" style={{ width: `${(h.progress * 100).toFixed(1)}%` }} />
+            </div>
+            <img className="end" src={art('sun')} alt="" />
+            <p className="secs">{h.secs}s</p>
+          </div>
+          <div className="sq-floors">
+            {Array.from({ length: FLOORS }, (_, i) => FLOORS - i).map((f) => (
+              <div key={f} className="lamp" data-floor={f}>
+                <span className="n">{f}</span>
+                <img src={art(f === h.doraFloor || f === h.enzoFloor ? 'lamp-on' : 'lamp-off')} alt="" className={f === h.enzoFloor && f !== h.doraFloor ? 'enzo' : ''} />
+                {f === h.doraFloor && <img className="who" src={art('dora')} alt="Dora" />}
+                {f === h.enzoFloor && <img className="who" src={art('enzo')} alt="Enzo" />}
+                {h.left[f] > 0 && <span className="left">{h.left[f]}</span>}
+              </div>
+            ))}
+            <p className="g">{h.doraFloor === 0 ? 'Dora on the void deck' : 'floors'}</p>
+          </div>
+          <div className="sq-who">
+            <div className="me"><img src={art(me)} alt="" /><p>{twoP ? 'P1' : 'You'}: {NAME[me]}</p></div>
+            <div className="mate"><img src={art(mate)} alt="" /><p>{twoP ? 'P2' : 'Helper'}: {NAME[mate]}</p></div>
+            <p className="keys">{twoP ? `P1 WASD Space E · P2 arrows . /` : 'Q swaps · Enter: player 2'}</p>
+          </div>
+          {h.banner && <div className="sq-banner"><p>{h.banner}</p></div>}
+          <div className="sq-tip"><p>{h.note ? <><b>{h.noteWho}:</b> {h.note}</> : h.hint}</p></div>
+          <button className="sq-mute" onClick={() => setMuted(!muted)}>{muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
+        </div>
+      )}
+
+      {screen === 'play' && paused && (
+        <div className="sq-veil"><div className="sq-card small">
+          <h2>Paused</h2>
+          <p>P or Esc: carry on · R: start the round again · Q: back to the start card</p>
+          <p>T: assist is <b>{assist ? 'on' : 'off'}</b> · M: sound is <b>{muted ? 'off' : 'on'}</b></p>
+          <div className="row">
+            <button onClick={() => setPaused(false)}>Carry on</button>
+            <button onClick={() => newRound(twoP)}>Start again</button>
+          </div>
+        </div></div>
+      )}
+
+      {screen === 'start' && (
+        <div className="sq-veil art" style={{ backgroundImage: `url(${art('start')})` }}><div className="sq-card">
+          <h1>Squall</h1>
+          <p className="lede">A Sumatra squall is ninety seconds from Block 314 in Ang Mo Kio, and every flat has its washing out on bamboo poles. Bring it in before it&rsquo;s soaked!</p>
+          <div className="cols">
+            <div><h3>Dora, outside</h3><p>Arrows or WASD move and climb. Space jumps to the green marker. E grabs washing off a pole or catches it in the air. Reach Enzo&rsquo;s window to hand it over.</p></div>
+            <div><h3>Enzo, inside</h3><p>Runs the corridors and takes the stairs. Space pushes a pole out as a bridge; E pulls a pole in, washing and all. He helps on his own when you play Dora.</p></div>
+          </div>
+          <p>Q swaps who you play · Enter in a round lets player 2 join (arrows, . and /) · P pauses · M sound</p>
+          {saveRef.current.best && <p className="best">Best: {saveRef.current.best.saved} of {saveRef.current.best.total} saved · {saveRef.current.best.score} points · {stars(saveRef.current.best.stars)}</p>}
+          <div className="row">
+            <button onClick={() => newRound(false)}>Play (Space)</button>
+            <button onClick={() => newRound(true)}>Two players (2)</button>
+            <button onClick={() => setAssist(!assist)}>Assist: {assist ? 'on' : 'off'} (T)</button>
+            <button onClick={() => setMuted(!muted)}>{muted ? 'Sound off' : 'Sound on'} (M)</button>
+          </div>
+        </div></div>
+      )}
+
+      {screen === 'results' && result && (
+        <div className="sq-veil art" style={{ backgroundImage: `url(${art('results')})` }}><div className="sq-card">
+          <h2>{result.stars >= 3 ? 'Every peg accounted for!' : result.stars >= 1 ? 'Washing in, just in time!' : 'Soaked through…'}</h2>
+          <p className="score">{stars(result.stars)} · {result.score} points{result.best ? ' · a new best!' : ''}</p>
+          <div className="tally">
+            <p><b>{result.dry}</b> dry</p><p><b>{result.damp}</b> damp</p><p><b>{result.lost}</b> lost</p><p><b>{result.dry + result.damp}</b> of {result.total} saved</p>
+          </div>
+          <p>Dry washing scores 10, damp 5. Washing left out when the front passes is soaked and lost.</p>
+          <div className="row">
+            <button onClick={() => newRound(twoP)}>Play again (R)</button>
+            <button onClick={() => setScreen('start')}>Start card (Esc)</button>
+          </div>
+        </div></div>
+      )}
+    </main>
+  );
+}
