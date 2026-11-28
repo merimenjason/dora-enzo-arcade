@@ -55,6 +55,13 @@ const readable = async (where) => {
   });
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
+/** a key badge's point lies inside the inset of the poles you can pick */
+const inInset = (k, r) => !!r && r.on && k.x * r.W >= r.x - 2 && k.x * r.W <= r.x + r.w + 2 && k.y * r.H >= r.y - 2 && k.y * r.H <= r.y + r.h + 2;
+/** standing, the lion fills roughly a third of the screen's height (30 to 40 per cent, with a little slack for the bob) */
+const lionSize = async (where) => {
+  const b = (await page.evaluate(() => window.__jong().lionBox)), h = b.y1 - b.y0;
+  ok(h > 0.27 && h < 0.45, `${where}: the lion is ${(h * 100).toFixed(0)}% of the screen's height`);
+};
 /** the key badges over the poles: never on each other or on the lion's face */
 const keysClear = async (where) => {
   const r = await page.evaluate(() => {
@@ -105,8 +112,9 @@ const landed = async (to) => {
   await until((t) => { const g = window.__jong().game; return g.at === t && g.phase !== 'air'; }, to);
   if (to === 12) return;
   // once the camera has swung round, every pole you can jump to is on screen
-  await wait(900); const m = (await st()).markers;
-  ok(m.length > 0 && m.every((k) => k.on && k.x > 0.02 && k.x < 0.98 && k.y > 0.02 && k.y < 0.98), `on pole ${to} the choices are on screen (${m.map((k) => `${k.dir} ${k.x.toFixed(2)},${k.y.toFixed(2)}`).join('; ')})`);
+  await wait(900); const s = await st(), m = s.markers;
+  ok(m.length > 0 && m.every((k) => k.on && inInset(k, s.inset)), `on pole ${to} the choices show in the inset (${m.map((k) => `${k.dir} ${k.x.toFixed(2)},${k.y.toFixed(2)}`).join('; ')})`);
+  await lionSize(`on pole ${to}`);
   await keysClear(`on pole ${to}`);
 };
 
@@ -282,7 +290,7 @@ try {
     const g = await game(); ok(g.stage === k && g.beatLen < 40, `stage ${k + 1} dances faster (${g.beatLen} ticks a beat)`);
     await wait(1200); s = await st();
     ok(s.px.dora >= 30 && s.px.lion >= 30, `stage ${k + 1}: figures are at least 30 px`);
-    ok(s.markers.length > 0 && s.markers.every((m) => m.on && m.x > 0.02 && m.x < 0.98 && m.y > 0.02 && m.y < 0.98), `stage ${k + 1}: the first choices are on screen`);
+    ok(s.markers.length > 0 && s.markers.every((m) => m.on && inInset(m, s.inset)), `stage ${k + 1}: the first choices show in the inset`);
     await shot(`10-stage${k + 1}`); await readable(`stage ${k + 1} HUD`); await keysClear(`stage ${k + 1} opening`);
     await page.keyboard.press('Escape'); await until(() => window.__jong().paused);
     await page.getByRole('button', { name: 'Start card' }).click(); await until(() => window.__jong().screen === 'start');

@@ -15,15 +15,18 @@ type Hud = {
   beats: { x: number; bang: number | null; n: number }[]; ring: number; win: number; lanterns: number; cheer: number;
   doraLit: boolean; enzoLit: boolean; sync: '' | 'in' | 'off' | 'wait'; markers: Marker[]; prompt: string; sub: string; phase: string; big: boolean;
   span: number; twoP: boolean; lionX: number; call: string;
+  inset: { x: number; y: number; w: number; h: number; on: boolean }; pulse: number;
 };
 const art = (n: string) => `/art/jong/${n}`;
+/** each stage's results painting */
+const RESULTS_ART: Record<string, string> = { shop: 'results-card.webp', voiddeck: 'results-voiddeck.webp', evening: 'results-evening.webp' };
 const KEY_DIR: Record<string, Dir> = { KeyA: 'left', ArrowLeft: 'left', KeyW: 'ahead', ArrowUp: 'ahead', KeyD: 'right', ArrowRight: 'right' };
 const KEY_FL: Record<string, Flourish> = { KeyQ: 'blink', KeyE: 'jaw', KeyS: 'shake' };
 const DIR_KEY: Record<Dir, string> = { left: 'A', ahead: 'W', right: 'D' };
 const WHY: Record<string, string> = { late: 'Late! Stumble', early: 'Early! Stumble', enzo: 'Enzo missed the lift', startle: 'Startled by the bangs', wobble: 'The pole wobbles' };
 const FL_NAME: Record<Flourish, string> = { blink: 'Blink', jaw: 'Jaw snap', shake: 'Head shake' };
 const FL_KEY: Record<Flourish, string> = { blink: 'Q', jaw: 'E', shake: 'S' };
-const emptyHud = (): Hud => ({ beats: [], ring: 0, win: 0, lanterns: 1, cheer: 30, doraLit: false, enzoLit: false, sync: '', markers: [], prompt: '', sub: '', phase: '', big: false, span: 120, twoP: false, lionX: 0.5, call: '' });
+const emptyHud = (): Hud => ({ beats: [], ring: 0, win: 0, lanterns: 1, cheer: 30, doraLit: false, enzoLit: false, sync: '', markers: [], prompt: '', sub: '', phase: '', big: false, span: 120, twoP: false, lionX: 0.5, call: '', inset: { x: 0, y: 0, w: 0, h: 0, on: false }, pulse: 0 });
 
 export default function JongPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -70,7 +73,7 @@ export default function JongPage() {
     if (log.current.length > 60) log.current.shift();
     switch (e.type) {
       case 'beat': snd?.beat(e.n, g.phase === 'intro' || e.n < 3, g.stage.drum, g.beatLen / TPS); break;
-      case 'call': toast(`The crowd calls for a ${FL_NAME[e.move].toLowerCase()}! ${FL_KEY[e.move]} on the beat`, 'info'); break;
+      case 'call': break; // the call banner over the lion says it; a toast as well only doubled it
       case 'answer': snd?.cheer(); toast(`The crowd roars! +${CHEER.call}`, 'gold'); break;
       case 'bang': snd?.bang(); break;
       case 'select': snd?.select(); break;
@@ -179,7 +182,7 @@ export default function JongPage() {
         ready: !!sc, screen: screenRef.current, paused: pausedRef.current, save: saveRef.current, backend: sc?.backend ?? '',
         game: g && { t: g.t, phase: g.phase, at: g.at, sel: g.sel, choice: g.choice, choices: g.choices, cheer: g.cheer, lanterns: g.lanterns, stars: g.stars, assist: g.assist, twoP: g.twoP, win: g.win,
           beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, fire: g.fire, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen, call: g.call },
-        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
+        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), inset: sc && (() => { const r = sc.insetRect(); return { ...r, W: innerWidth, H: innerHeight }; })(), clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
       };
     };
   }, []);
@@ -205,13 +208,14 @@ export default function JongPage() {
               <img src={art('hud-paw-enzo.webp')} alt="" className={hud.enzoLit ? 'on' : ''} />
             </div>
           </div>
+          {hud.inset.on && <div className="jg-inset" style={{ left: hud.inset.x, top: hud.inset.y, width: hud.inset.w, height: hud.inset.h }}><span>Next poles</span></div>}
           {hud.markers.filter((m) => m.on).map((m) => (
             <div key={m.dir} className={`jg-key ${m.sel ? 'sel' : ''} ${m.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}>
-              <b>{DIR_KEY[m.dir]}</b>{m.sel && <small>{m.kind === 'leap' ? 'big leap' : m.kind === 'pluck' ? 'lettuce' : 'hop'}</small>}
+              <b>{DIR_KEY[m.dir]}</b><small>{m.h.toFixed(1)} m{m.sel ? (m.kind === 'leap' ? ' · big leap' : m.kind === 'pluck' ? ' · lettuce' : ' · hop') : ''}</small>
             </div>
           ))}
           <div className="jg-prompt"><p className="jg-p1">{hud.prompt}</p>{hud.sub && <p className="jg-p2">{hud.sub}</p>}</div>
-          <div className="jg-beatbar">
+          <div className={`jg-beatbar ${hud.pulse > 0 ? 'pulse' : ''} ${hud.phase === 'intro' ? 'count' : ''}`} style={{ ['--pulse' as string]: hud.pulse }}>
             <div className="jg-track">
               <div className="jg-window" style={{ width: `${(hud.win * 2 / hud.span) * 80}%`, left: `calc(12% - ${(hud.win / hud.span) * 80}%)` }} />
               <div className={`jg-target ${hud.ring > 0.6 ? 'hot' : ''}`} />
@@ -267,7 +271,7 @@ export default function JongPage() {
 
       {screen === 'results' && result && (
         <section className="jg-card jg-resultscard" aria-label="Results">
-          <img className="jg-cardart" src={art('results-card.webp')} alt="" />
+          <img className="jg-cardart" src={art(RESULTS_ART[STAGES[result.stage].key] ?? 'results-card.webp')} alt="" />
           <div className="jg-panel jg-panel-results">
             <h2>Huat ah!</h2>
             <p className="jg-stagename">{STAGES[result.stage].name}</p>
@@ -337,5 +341,7 @@ function makeHud(g: JongGame, sc: JongScene, pr: { dora: number; enzo: number; s
     beats, ring, win: g.win, lanterns: g.lanterns, cheer: g.cheer,
     doraLit: g.t - pr.dora < 18, enzoLit: g.t - pr.enzo < 18, sync, markers: sc.markers(g), prompt, sub, phase: g.phase, big,
     span: SPAN, twoP: g.twoP, lionX: (() => { const b = sc.lionBox(); return (b.x0 + b.x1) / 2; })(), call,
+    // the bar flashes on every drum hit (harder in the count-in), so the beat can be felt coming and jumped on, not chased
+    inset: sc.insetRect(), pulse: Math.max(0, 1 - ((g.beatAt() % 1) + 1) % 1 * 4),
   };
 }

@@ -12,7 +12,7 @@
 // The camera sits low beside and a little in front of the lion, so its face, the dancers' legs and the height of the
 // poles all read, swings round to show the poles you can pick, and to the side for a jump. Rules in lib/jong-game.ts.
 import * as T from 'three/webgpu';
-import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, float, pow, mix, smoothstep, max as tmax, vec3 } from 'three/tsl';
+import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, float, pow, mix, smoothstep, max as tmax, vec3, fract } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DORA_CLIP, ENZO_CLIP, LION_CLIP, STAGES, TPS, type Dir, type Ev, type JongGame, type Pole, type Stage } from './jong-game';
@@ -23,7 +23,11 @@ const art = (n: string) => `/art/jong/${n}`;
 const FIG = 0.82;
 /** the lion's head and cloth, at this scale its head is about the size of a dancer's upper body */
 const LION = 0.92;
-const TAIL_TIP = -1.2; // how far Enzo's tail is swung down and back, out from under the cloth (it is also turned 0.55 to one side so it clears the lion's tuft)
+const ARM_AX = [0, 0, 0.3]; // opens Dora's raised arms out, so her sleeves pass beside her face, not across her cheeks // how far Dora's raised arms are opened out from the clip's pose
+const STAND_CAM = [2.95, 1.6, 0.85]; // ahead, aside, up from the lion's feet: the lion fills about a third of the height
+const LINE_Y = 6.0; // the height of the lantern lines over the mat, up out of the low camera's way
+const CLOTH_SAG = 0.2, CLOTH_TAPER = 0.965; // how far the cloth dips between the dancers; how much each cloth bone narrows
+const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung out to the side and grown, so it shows from the play camera // how far Enzo's tail is swung down and back, out from under the cloth (it is also turned 0.55 to one side so it clears the lion's tuft)
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -33,13 +37,15 @@ const rand = (seed: number) => () => { seed = (seed * 16807) % 2147483647; retur
 type Fig = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; bones: Map<string, T.Bone> };
 type Fx = { s: T.Sprite; life: number; max: number; v: T.Vector3; grow: number; spin: number; fade: boolean };
 type Spring = { x: number; v: number };
-export type Marker = { dir: Dir; x: number; y: number; sel: boolean; kind: string; on: boolean };
+export type Marker = { dir: Dir; x: number; y: number; sel: boolean; kind: string; on: boolean; h: number };
 
 /** the look of each stage: sky, fog and light */
 const LOOK = {
   shop: { sky: 0x9cc8ef, fog: 0xc6dcef, hemi: [0xfff4e6, 0xb06a52, 1.6], sun: [0xfff1d8, 2.4], lantern: 0x801008, back: 'backdrop.webp' },
-  voiddeck: { sky: 0xbfd8ea, fog: 0xd6e2ea, hemi: [0xffffff, 0x9c8a78, 1.9], sun: [0xfffaf0, 1.5], lantern: 0x801008, back: 'voiddeck.webp' },
-  evening: { sky: 0x1d2448, fog: 0x2a2a4a, hemi: [0xb9c4ff, 0x7a3020, 0.95], sun: [0xffb070, 1.3], lantern: 0xff3a1a, back: 'dusk.webp' },
+  // midday under the block: flat, even light off the ceiling and tiles, hardly any sun
+  voiddeck: { sky: 0xcfe3f2, fog: 0xdfe8ef, hemi: [0xffffff, 0xd8d4cc, 2.6], sun: [0xffffff, 0.55], lantern: 0x801008, back: 'voiddeck.webp' },
+  // after dark: a dim blue fill, a last orange glow low in the west, and the lanterns doing the real lighting
+  evening: { sky: 0x1d2448, fog: 0x1c1a34, hemi: [0x6f7cc8, 0x3a1810, 0.55], sun: [0xff9a5a, 0.45], lantern: 0xff4a1a, back: 'dusk.webp' },
 } as const;
 
 export class JongScene {
@@ -61,11 +67,18 @@ export class JongScene {
   /** bones the springs move, with their rest turn, put back before each frame's clip */
   private springRest = new Map<T.Bone, T.Quaternion>();
   private sp = { side: { x: 0, v: 0 } as Spring, up: { x: 0, v: 0 } as Spring, fore: { x: 0, v: 0 } as Spring, last: new T.Vector3(), vel: new T.Vector3(), init: false };
+  private armPose = new Map<T.Bone, T.Quaternion>(); private q1 = new T.Quaternion(); private e1 = new T.Euler();
   private enzoTail: T.Quaternion | null = null; private tailE = new T.Euler();
   private flick = { t: 0, side: 1, next: 2 };
   /** a fixed orbit round the lion for screenshots and checks: azimuth and elevation in degrees, distance in metres */
   debugCam: { az: number; el: number; dist: number } | null = null;
-  private camSide = 1;
+  private capMat = new T.MeshStandardNodeMaterial({ color: 0xfff4d0, roughness: 0.2, metalness: 0.3, emissive: new T.Color(0x6a5520) });
+  private bandMats = [0x1fb5a8, 0xffc21a, 0xe8322a].map((c) => new T.MeshStandardNodeMaterial({ color: c, roughness: 0.35, emissive: new T.Color(c).multiplyScalar(0.35) }));
+  private bandGeo = new T.CylinderGeometry(0.062, 0.062, 0.12, 20); private cordMat = new T.MeshStandardNodeMaterial({ color: 0x8a1010 });
+  private dusk: T.Texture | null = null; private lampLights: T.PointLight[] = []; private fireT = 0;
+  private camSide = 1; private beatF = 0; private drumFlash!: T.Sprite;
+  /** the inset that shows the poles you can pick, while the main camera stays close on the lion's face */
+  private insetCam = (() => { const c = new T.PerspectiveCamera(40, 5 / 3, 0.1, 200); c.layers.enable(1); return c; })(); private insetOn = false;
 
   static async create(canvas: HTMLCanvasElement) {
     const r = new T.WebGPURenderer({ canvas, antialias: true });
@@ -143,9 +156,11 @@ export class JongScene {
       const p: T.MeshStandardNodeMaterialParameters = { color: old.color.clone(), roughness: old.roughness, metalness: Math.min(0.45, old.metalness), map: maps[n] ?? null };
       if (maps[n]) p.color = new T.Color(1, 1, 1);
       if (n === 'lantern') { p.emissive = new T.Color(0x801008); }
-      if (n === 'steel') { p.color = new T.Color(0xc4c9d2); p.roughness = 0.25; p.metalness = 0.6; }
+      if (n === 'steel') { p.color = new T.Color(0xe4e9f0); p.roughness = 0.16; p.metalness = 0.45; }
       if (n === 'gold' || n === 'cymbal') { p.roughness = 0.35; p.metalness = 0.5; p.emissive = new T.Color(0x3a2400); }
       const mt = new T.MeshStandardNodeMaterial(p); mt.name = n; if (n === 'lantern') this.lanternMats.push(mt);
+      // brushed chrome: fine streaks down the steel and a bright line where the sky catches it
+      if (n === 'steel') (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(0.16, 0.17, 0.19).mul(smoothstep(float(0.55), float(0.95), normalLocal.x.abs()).add(fract(uv().x.mul(61.0)).mul(0.25)));
       m.material = mt;
     });
   }
@@ -210,13 +225,26 @@ export class JongScene {
     // ---- the void deck (Tampines): a tiled floor under the block, square pillars in a grid, a low ceiling, the next
     // block's painted facade beyond the open side
     const V = this.voiddeck;
-    const vfloor = this.t('floor.webp'); vfloor.wrapS = vfloor.wrapT = T.RepeatWrapping; vfloor.repeat.set(30, 30);
+    const vfloor = this.tileTex(); vfloor.repeat.set(50, 50);
     const vf = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardNodeMaterial({ map: vfloor, roughness: 0.55 })); vf.rotation.x = -PI / 2; vf.position.y = -0.01; vf.receiveShadow = true; V.add(vf);
     const ceil = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardNodeMaterial({ color: 0xf3efe6, roughness: 0.9, side: T.DoubleSide })); ceil.rotation.x = PI / 2; ceil.position.set(0, 6.2, 2); V.add(ceil);
     for (let k = 0; k < 6; k++) { const strip = new T.Mesh(new T.BoxGeometry(0.12, 0.05, 1.4), new T.MeshBasicNodeMaterial({ color: 0xfffdf2 })); strip.position.set(k % 2 ? 2.4 : -2.4, 6.15, 4 - k * 3.2); V.add(strip); }
     for (const x of [-6.5, 6.5, -12, 12]) for (const z of [6, 0, -6, -12]) { const c = put('pillar', x, 0, z, 0, 1, V); c.scale.set(1, 1.95, 1); }
     const fence = new T.Mesh(new T.BoxGeometry(30, 0.9, 0.08), new T.MeshStandardNodeMaterial({ color: 0x5a8f6a, roughness: 0.6 })); fence.position.set(0, 0.45, -18); V.add(fence);
     const lawn = new T.Mesh(new T.PlaneGeometry(120, 120), new T.MeshStandardNodeMaterial({ color: 0x7fae5a, roughness: 1 })); lawn.rotation.x = -PI / 2; lawn.position.set(0, -0.02, 0); V.add(lawn);
+    // stone tables with their four drum stools, where the uncles play chess on any other day
+    const stone = new T.MeshStandardNodeMaterial({ color: 0xb9b3a8, roughness: 0.85 });
+    for (const [x, z] of [[-5.3, 1.5], [5.4, -4.5], [-5.6, -9]] as const) {
+      const top = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 0.08, 28), stone); top.position.set(x, 0.74, z);
+      const leg = new T.Mesh(new T.CylinderGeometry(0.16, 0.24, 0.72, 16), stone); leg.position.set(x, 0.36, z);
+      V.add(top, leg); for (const m of [top, leg]) { m.castShadow = m.receiveShadow = true; }
+      for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4, st = new T.Mesh(new T.CylinderGeometry(0.17, 0.2, 0.42, 16), stone); st.position.set(x + Math.cos(a) * 0.85, 0.21, z + Math.sin(a) * 0.85); st.castShadow = true; V.add(st); }
+    }
+    // the next blocks: long slabs with rows of windows and corridor stripes, past the lawn
+    const slab = new T.MeshStandardNodeMaterial({ map: this.blockTex(), roughness: 0.9 });
+    for (const [x, z, ry, w] of [[-14, -34, 0, 30], [18, -38, 0, 26], [-34, 4, PI / 2, 34], [34, -2, -PI / 2, 30]] as const) {
+      const b = new T.Mesh(new T.BoxGeometry(w, 34, 8), slab); b.position.set(x, 17, z); b.rotation.y = ry; V.add(b);
+    }
     // the neighbouring blocks seen past the open sides of the deck, all round
     const blocks = new T.MeshBasicNodeMaterial({ map: this.t('voiddeck.webp'), fog: false });
     for (const [x, z, ry] of [[0, -44, 0], [-40, -4, PI / 2], [40, -4, -PI / 2], [0, 40, PI]] as const) { const b = new T.Mesh(new T.PlaneGeometry(80, 40), blocks); b.position.set(x, 14, z); b.rotation.y = ry; V.add(b); }
@@ -228,9 +256,9 @@ export class JongScene {
     // ---- the choice markers: a painted gold chevron over each pole you can jump to, a ring on its cap and a halo round it
     const chev = this.t('hud-chevron.webp');
     for (let k = 0; k < 3; k++) {
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: chev, transparent: true, depthTest: false, fog: false })); sp.scale.set(0.42, 0.34, 1); sp.renderOrder = 10; sp.visible = false; this.scene.add(sp); this.marks.push(sp);
-      const ring = new T.Mesh(new T.RingGeometry(0.17, 0.26, 40), new T.MeshBasicNodeMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, side: T.DoubleSide, fog: false, depthWrite: false })); ring.rotation.x = -PI / 2; ring.visible = false; this.scene.add(ring); this.rings.push(ring);
-      const halo = new T.Mesh(new T.RingGeometry(0.3, 0.34, 40), new T.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: T.DoubleSide, fog: false, depthWrite: false })); halo.rotation.x = -PI / 2; halo.visible = false; this.scene.add(halo); this.halos.push(halo);
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: chev, transparent: true, depthTest: false, fog: false })); sp.scale.set(0.42, 0.34, 1); sp.renderOrder = 10; sp.visible = false; sp.layers.set(1); this.scene.add(sp); this.marks.push(sp);
+      const ring = new T.Mesh(new T.RingGeometry(0.17, 0.26, 40), new T.MeshBasicNodeMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, side: T.DoubleSide, fog: false, depthWrite: false })); ring.rotation.x = -PI / 2; ring.visible = false; ring.layers.enable(1); this.scene.add(ring); this.rings.push(ring);
+      const halo = new T.Mesh(new T.RingGeometry(0.3, 0.34, 40), new T.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: T.DoubleSide, fog: false, depthWrite: false })); halo.rotation.x = -PI / 2; halo.visible = false; halo.layers.enable(1); this.scene.add(halo); this.halos.push(halo);
     }
     // ---- the crowd behind gold rope posts down both sides, the band at the front left
     const crowdTex = this.t('crowd.webp'), crowdFlip = this.t('crowd.webp'); crowdFlip.wrapS = T.RepeatWrapping; crowdFlip.repeat.x = -1;
@@ -246,9 +274,36 @@ export class JongScene {
     this.cat = new T.Sprite(new T.SpriteMaterial({ map: this.catTex[0], transparent: true, alphaTest: 0.3 })); this.cat.scale.set(1.5, 1.95, 1); this.cat.position.set(-3.45, 0.7, 1.9); this.scene.add(this.cat);
     this.coon = new T.Sprite(new T.SpriteMaterial({ map: this.coonTex[0], transparent: true, alphaTest: 0.3 })); this.coon.scale.set(1.25, 1.45, 1); this.coon.position.set(-4.3, 0.6, 0.6); this.scene.add(this.coon);
     for (const n of ['smoke', 'spark', 'confetti', 'leaf']) this.fxTex[n] = this.t(`${n}.webp`);
+    // a flash off the drum skin on every hit
+    this.drumFlash = new T.Sprite(new T.SpriteMaterial({ map: this.fxTex.spark, transparent: true, blending: T.AdditiveBlending, depthWrite: false, color: 0xffe08a }));
+    this.drumFlash.position.set(-3.0, 0.95, 1.4); this.scene.add(this.drumFlash);
     this.paperMat = [0, 1, 2, 3].map((k) => new T.MeshStandardNodeMaterial({ map: this.t(`paper${k}.webp`), transparent: true, alphaTest: 0.4, side: T.DoubleSide, roughness: 0.9 }));
     this.scene.add(this.stageG);
     this.build(STAGES[0]);
+  }
+
+  /** blue and white void deck tiles with grey grout */
+  private tileTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
+    x.fillStyle = '#8f98a3'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i * 3 + j * 5) % 7 === 0 ? '#5b8cc4' : (i + j) % 2 ? '#eef2f5' : '#c9d9ea'; x.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  /** an HDB block face: cream walls, a coloured corridor stripe every floor, dark windows */
+  private blockTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d')!;
+    x.fillStyle = '#efe6d4'; x.fillRect(0, 0, 256, 512);
+    for (let f = 0; f < 16; f++) {
+      const y = f * 32; x.fillStyle = f % 4 === 0 ? '#5aa37a' : '#d8cdb8'; x.fillRect(0, y + 24, 256, 6);
+      for (let k = 0; k < 8; k++) { x.fillStyle = (f * 7 + k * 3) % 5 ? '#4a5a6a' : '#e8c070'; x.fillRect(8 + k * 31, y + 6, 18, 14); }
+    }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3, 1); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  /** the dusk sky: deep blue overhead, through violet, to a last orange band on the horizon */
+  private duskTex() {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d')!, gr = x.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#141a3e'); gr.addColorStop(0.45, '#3b2d6a'); gr.addColorStop(0.72, '#a2487a'); gr.addColorStop(0.9, '#f08a4a'); gr.addColorStop(1, '#ffc070');
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
 
   /** dress the set for a stage: its poles, crossbars, firecrackers, lettuce, stage, paper and lanterns, and its light */
@@ -262,19 +317,18 @@ export class JongScene {
     // the mat runs from the stage to past the lettuce
     const mid = W(0, (z0 + z1) / 2 - 0.4), len = z1 - z0 + 5.6;
     const mt = put('mat', 0, 0, mid.z); mt.scale.set(1, 1, len / 11); const mb = put('mat-border', 0, 0, mid.z); mb.scale.set(1, 1, len / 11);
-    // the poles: slim steel on a foot, with a small round top
-    for (const p of P) {
+    // the poles: brushed chrome on a foot, a bright cap, and a band whose colour tells the height (low teal, mid gold, high red)
+    const tier = (h: number) => h < 1.3 ? 0 : h < 2.0 ? 1 : 2;
+    const pole = (x: number, z: number, h: number, real: boolean) => {
       const g = new T.Group(), sh = this.piece('pole-shaft').clone(), cap = this.piece('pole-cap').clone(), ft = this.piece('pole-foot').clone();
-      sh.scale.set(1, p.h, 1); cap.position.y = p.h; g.add(sh, cap, ft); g.position.copy(W(p.x, p.z)); G.add(g);
-      this.poles.push({ g, cap, h: p.h });
-    }
-    // crossbars join poles that stand close, a hand below the lower top, so the gaps between them show
-    for (const a of P) for (const b of P) {
-      if (a.id >= b.id || a.wobble || b.wobble) continue;
-      const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > 1.25) continue;
-      const pa = W(a.x, a.z), pb = W(b.x, b.z), y = Math.min(a.h, b.h) - 0.28; if (y < 0.3) continue;
-      const br = put('brace', pa.x, y, pa.z, Math.atan2(-(pb.z - pa.z), pb.x - pa.x)); br.scale.set(d, 1, 1);
-    }
+      sh.scale.set(1, h, 1); cap.position.y = h; cap.traverse((m) => { if ((m as T.Mesh).isMesh) (m as T.Mesh).material = this.capMat; });
+      const band = new T.Mesh(this.bandGeo, this.bandMats[tier(h)]); band.position.y = h - 0.22;
+      g.add(sh, cap, ft, band); g.position.copy(W(x, z)); G.add(g);
+      if (real) this.poles.push({ g, cap, h });
+    };
+    for (const p of P) pole(p.x, p.z, p.h, true);
+    // a few spare poles out at the edges, so the routine reads as a forest without crowding it
+    { const r = rand(st.id * 31 + 5); for (let k = 0; k < 6; k++) pole((k % 2 ? 1 : -1) * (3.1 + r() * 0.5), z0 + (z1 - z0) * (Math.floor(k / 2) + 0.5) / 3, 0.9 + r() * 1.4, false); }
     // the stage the lion starts from, behind the first pole
     const s0 = W(P[0].x, P[0].z); put('stage', s0.x, 0, s0.z + 1.9, 0);
     // the lettuce on a string from a tall post's arm, over the last pole, with its red packet
@@ -283,17 +337,17 @@ export class JongScene {
     this.lettuce = put('lettuce', lp.x, hook, lp.z, 0, 1.0);
     this.lettuceHome.copy(this.lettuce.position);
     const str = new T.Mesh(new T.CylinderGeometry(0.007, 0.007, armY - hook, 6), new T.MeshStandardNodeMaterial({ color: 0x8a1010 })); str.position.set(lp.x, (armY + hook) / 2, lp.z); G.add(str);
-    // firecracker strings on posts beside the poles where they go off
+    // firecracker strings hung down from the lantern line beside the poles where they go off
     for (const p of P.filter((q) => q.fire)) {
       const at = W(p.x, p.z), side = p.x > 0 ? 1.15 : -1.15;
-      put('gantry', at.x + side + (side > 0 ? 1.3 : -1.3) * 0.72, 0, at.z, side > 0 ? 0 : PI, 0.72);
-      const o = put('firecrackers', at.x + side, 2.6, at.z, 0, 1.3);
+      const o = put('firecrackers', at.x + side, 2.6, at.z, 0, 1.3), top = new T.Box3().setFromObject(o).max.y;
+      const cord = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, LINE_Y - top, 6), this.cordMat); cord.position.set(at.x + side, (LINE_Y + top) / 2, at.z); G.add(cord);
       this.crackers.push({ o, at: p.id, burn: 0 });
     }
     // strings of lanterns overhead across the mat, more of them for the finale
-    const nl = st.key === 'evening' ? 6 : 4;
-    for (let k = 0; k < nl; k++) { const z = mid.z + len / 2 - 1 - k * (len - 2) / (nl - 1); for (const x of [-4.4, -1.47, 1.47]) put('lantern-string', x, 5.2 + (k % 2) * 0.15, z, 0, 1.47); }
-    if (st.key !== 'voiddeck') for (let k = 0; k < 9; k++) for (const x of [-4.6, 4.6]) put('lantern', x, 4.2 + Math.sin(k) * 0.15, 4 - k * 2.6, 0, 1.6);
+    const nl = 3;
+    for (let k = 0; k < nl; k++) { const z = mid.z + len / 2 - 1 - k * (len - 2) / (nl - 1); for (const x of [-4.4, -1.47, 1.47]) put('lantern-string', x, LINE_Y + (k % 2) * 0.15, z, 0, 1.47); }
+    if (st.key !== 'voiddeck') for (let k = 0; k < 9; k += st.key === 'evening' ? 1 : 2) for (const x of [-4.6, 4.6]) put('lantern', x, 4.6 + Math.sin(k) * 0.15, 4 - k * 2.6, 0, 1.6);
     // red paper from earlier firecrackers scattered over the mat and the tiles
     const r = rand(st.id * 97 + 11), geo = new T.PlaneGeometry(0.13, 0.13);
     for (let k = 0; k < 140; k++) {
@@ -302,7 +356,12 @@ export class JongScene {
     }
     // the light and the place
     const L = LOOK[st.key];
-    (this.scene.background as T.Color).setHex(L.sky); (this.scene.fog as T.Fog).color.setHex(L.fog);
+    this.scene.background = st.key === 'evening' ? (this.dusk ??= this.duskTex()) : new T.Color(L.sky); (this.scene.fog as T.Fog).color.setHex(L.fog);
+    // in the evening the lanterns are the light: warm point lights hung along the mat
+    for (const l of this.lampLights) this.scene.remove(l); this.lampLights = [];
+    if (st.key === 'evening') for (let k = 0; k < 6; k++) {
+      const l = new T.PointLight(0xff8a3a, 14, 10, 1.4); l.position.set(k % 2 ? 2.6 : -2.6, 3.6, mid.z + len / 2 - 1 - k * (len - 2) / 5); this.scene.add(l); this.lampLights.push(l);
+    }
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2];
     this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1];
     this.back.material = this.backMats[L.back]; this.back.visible = st.key !== 'voiddeck';
@@ -378,17 +437,20 @@ export class JongScene {
     const ls = g ? g.lion : 'idle';
     this.play(this.lion, LION_CLIP[ls], ls === 'idle' ? this.now : sinceTicks(g!.lionT), ls === 'idle');
     for (const [b, q] of this.springRest) b.quaternion.copy(q);
+    for (const [b, q] of this.armPose) b.quaternion.copy(q); // undo last frame's opening out before the clip runs
     for (const f of [this.dora, this.enzo, this.lion]) f.mixer.update(dt);
     // Enzo's grey tail sticks out behind, under the hem, and wags as he dances
     const et = this.enzo.bones.get('tail');
-    if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, 0.55 + Math.sin(this.now * 2.7) * 0.3); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); }
+    if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, TAIL_OUT + Math.sin(this.now * 2.7) * 0.25); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); et.scale.setScalar(TAIL_SIZE); }
+    // Dora's raised arms open out a little, so her sleeves pass beside her face, not across her cheeks
+    for (const [n, sgn] of [['armL', 1], ['armR', -1]] as const) { const b = this.dora.bones.get(n); if (b) this.armPose.set(b, b.quaternion.clone()), b.quaternion.multiply(this.q1.setFromEuler(this.e1.set(ARM_AX[0] * sgn, ARM_AX[1] * sgn, ARM_AX[2] * sgn))); }
     this.dora.root.updateMatrixWorld(true); this.enzo.root.updateMatrixWorld(true);
     // ---- the lion head is held up above Dora's head on her raised paws; it nods on the beat
     const pawL = this.paw(this.dora, 'armL'), pawR = this.paw(this.dora, 'armR');
     const grip = pawL.add(pawR).multiplyScalar(0.5);
     const hb = this.dora.bones.get('head')!, top = new T.Vector3(); hb.getWorldPosition(top);
     top.add(new T.Vector3(0, 0.3 * FIG, 0).applyQuaternion(hb.getWorldQuaternion(new T.Quaternion())));
-    const lr = this.lion.root, bf = ((beatT % 1) + 1) % 1;
+    const lr = this.lion.root, bf = ((beatT % 1) + 1) % 1; this.beatF = bf;
     const nod = reduced || !g || g.air ? 0 : Math.max(0, 1 - bf * 3.5) * 0.09;
     lr.position.set(top.x, Math.max(top.y - 0.06, grip.y - 0.12), top.z).addScaledVector(fwd, 0.04);
     lr.rotation.set(nod, this.yaw, rock * 1.2, 'YXZ');
@@ -419,6 +481,7 @@ export class JongScene {
     // ---- the band plays the beat: the cat strikes on it, the raccoon clashes on the second and fourth
     const bn = Math.floor(beatT);
     const ci = bf < 0.22 ? 1 : 0, ri = bf < 0.25 && bn % 2 === 1 ? 1 : 0;
+    { const k = Math.max(0, 1 - bf * 4); (this.drumFlash.material as T.SpriteMaterial).opacity = k; this.drumFlash.scale.setScalar(0.5 + k * 0.9); }
     (this.cat.material as T.SpriteMaterial).map = this.catTex[ci]; (this.coon.material as T.SpriteMaterial).map = this.coonTex[ri];
     const CAT = [548 / 420, 498 / 420], COON = [447 / 420, 600 / 411], cw = 1.05, rw = 0.9;
     this.cat.scale.set(cw, cw * CAT[ci], 1); this.cat.position.y = cw / 2 * CAT[ci];
@@ -430,6 +493,12 @@ export class JongScene {
     for (const c of this.crowd) c.m.position.y = c.y + (reduced ? 0 : Math.abs(Math.sin(this.now * 9 + c.ph)) * 0.18 * cheer + Math.max(0, 1 - bf * 4) * 0.025);
     // ---- firecrackers burn down while they bang
     for (const c of this.crackers) { if (c.burn > 0) { c.burn = Math.max(0, c.burn - dt / (beatSec * 3.2)); c.o.scale.y = 1.3 * Math.max(0.15, c.burn); } }
+    // ---- the evening finale: fireworks over the street
+    if (g && this.stage.key === 'evening' && (g.phase === 'bow' || g.phase === 'done' || g.phase === 'chew') && this.now > this.fireT) {
+      this.fireT = this.now + 0.45 + Math.random() * 0.4;
+      const c = [0xffd24a, 0xff5a3a, 0x7ad8ff, 0xff8ad8, 0xb8ff7a][Math.floor(Math.random() * 5)];
+      this.burst(base.clone().addScaledVector(fwd, -3 - Math.random() * 4).add(new T.Vector3((Math.random() - 0.5) * 7, 3.2 + Math.random() * 2, 0)), c);
+    }
     // ---- effects
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i]; f.life -= dt; if (f.life <= 0) { this.scene.remove(f.s); f.s.material.dispose(); this.fx.splice(i, 1); continue; }
@@ -439,6 +508,7 @@ export class JongScene {
     this.camera(g, base, fwd, rightF, dt, reduced);
     this.sun.position.set(base.x + 6, 12, base.z + 5); this.sun.target.position.copy(base);
     this.pipe.render();
+    this.renderInset(g, base, fwd);
   }
 
   /** the camera: low beside the lion and a little in front, so its face, the dancers' legs and the drop all show */
@@ -453,30 +523,28 @@ export class JongScene {
       // the side, a touch ahead, so a leap crosses the frame with the gap below it
       const air = g.air, a = P[air.from], b = P[air.to];
       const mid = W((a.x + b.x) / 2, (a.z + b.z) / 2).setY(Math.max(a.h, b.h));
-      look = mid.clone().add(new T.Vector3(0, 0.75, 0)); want = mid.clone().addScaledVector(rightF, 6.0 * this.camSide).addScaledVector(fwd, 0.5).setY(low(mid.y) + 0.35);
+      // follow the lion up its arc (not only the middle of the gap), so the top of the leap stays in the frame
+      const c = mid.clone().lerp(focus, 0.6); look = c.clone().add(new T.Vector3(0, 0.8, 0)); want = mid.clone().addScaledVector(rightF, 4.8 * this.camSide).addScaledVector(fwd, 1.1).setY(c.y + 0.6);
     } else if (g.phase === 'pluck' || g.phase === 'chew' || g.phase === 'bow' || g.phase === 'done') {
-      look = focus.clone().add(new T.Vector3(0, 0.55, 0)); want = focus.clone().addScaledVector(fwd, 3.4).addScaledVector(rightF, -1.5).setY(focus.y + 0.6);
+      // the pluck: the lettuce on its string, its red packet and the lion's open jaw all in the frame, from the front
+      const last = P[P.length - 1], hook = last.h + 1.72;
+      look = focus.clone().addScaledVector(fwd, 0.25).setY(focus.y + 0.9 + (hook - focus.y - 0.9) * (g.phase === 'pluck' ? 0.3 : 0.1) - 0.15);
+      want = focus.clone().addScaledVector(fwd, 3.1).addScaledVector(rightF, 1.6 * this.camSide).setY(focus.y + 0.95);
     } else {
-      const cs = g.choices.filter((c) => c.to >= 0);
-      const at = (i: number) => W(P[i].x, P[i].z).setY(P[i].h);
-      const mid = cs.length ? cs.reduce((s, c) => s.add(at(c.to)), new T.Vector3()).multiplyScalar(1 / cs.length) : focus.clone().addScaledVector(fwd, 1.5);
-      const selP = g.choice && g.choice.to >= 0 ? at(g.choice.to) : mid;
-      // the camera takes the side away from the other choices, so they stay in view beside the lion
-      const others = cs.filter((c) => !(g.choice && c.to === g.choice.to)).reduce((s, c) => s + at(c.to).sub(focus).dot(rightF), 0);
-      let side = others > 0.15 ? -1 : others < -0.15 ? 1 : (this.camSide || 1);
-      const here = P[g.at]; if (here.fire && Math.abs(rightF.x) > 0.2) side = Math.sign(rightF.x) * (here.x > 0 ? -1 : 1);
-      this.camSide = side;
-      // during the count-in a front three-quarter on the lion's face; then it swings out to the side to show the poles
-      // ahead, and stays there between jumps so the choices are always in view
-      const landed = g.phase === 'intro' ? 1 : 0;
-      const lookC = focus.clone().lerp(selP, 0.5).lerp(mid, 0.15).add(new T.Vector3(0, 0.3, 0));
-      const lookF = focus.clone().add(new T.Vector3(0, 0.55, 0));
-      look = lookC.lerp(lookF, landed * 0.7);
-      const wantC = focus.clone().addScaledVector(fwd, 1.2).addScaledVector(rightF, 5.0 * side).setY(low(Math.max(focus.y, selP.y)) + 0.3);
-      // stand well back from every pole you can pick, so its marker never runs off the top of the screen
-      for (let k = 0; k < 3; k++) for (const c of cs) { const p = at(c.to), d = Math.hypot(p.x - wantC.x, p.z - wantC.z); if (d < 4.2) wantC.addScaledVector(rightF, (4.2 - d) * side); }
-      const wantF = focus.clone().addScaledVector(fwd, 3.6).addScaledVector(rightF, 3.0 * side).setY(low(focus.y) + 0.15);
-      want = wantC.lerp(wantF, landed * 0.75);
+      // standing: close in on the lion from the front three-quarter, so its face fills the shot and every blink and
+      // jaw snap shows; the poles you can pick show in the inset (see renderInset)
+      const here = P[g.at];
+      if (g.phase !== 'stumble') this.camSide = here.x > 0.2 ? 1 : here.x < -0.2 ? -1 : this.camSide || 1;
+      const side = this.camSide;
+      if (g.choice?.kind === 'pluck') {
+        // the lettuce is next: pull back and tilt up so the lettuce, its string, its red packet and the lion's jaw share the frame
+        const hook = this.lettuceHome.clone();
+        look = focus.clone().add(new T.Vector3(0, 0.9, 0)).lerp(hook, 0.4);
+        want = focus.clone().addScaledVector(fwd, 2.9).addScaledVector(rightF, 1.6 * side).setY(focus.y + 1.35);
+      } else {
+      look = focus.clone().add(new T.Vector3(0, 0.75, 0)).addScaledVector(fwd, 0.1);
+      want = focus.clone().addScaledVector(fwd, STAND_CAM[0]).addScaledVector(rightF, STAND_CAM[1] * side).setY(focus.y + STAND_CAM[2]);
+      }
     }
     if (this.debugCam) {
       const { az, el, dist } = this.debugCam, a = az * PI / 180, e = el * PI / 180;
@@ -491,9 +559,34 @@ export class JongScene {
     this.shake = Math.max(0, this.shake - dt * 2.5);
     const sh = reduced ? 0 : this.shake * 0.06;
     this.cam.position.copy(this.camPos).add(new T.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0));
+    // a small dip on every drum beat, so the beat is felt in the picture as well as heard
+    const bob = reduced || !g ? 0 : Math.max(0, 1 - this.beatF * 5) * 0.035;
+    this.cam.position.y -= bob;
     this.cam.lookAt(this.camLook);
   }
 
+  /** the inset, bottom right: from behind and above the lion, looking over the poles you can pick */
+  insetRect() {
+    const c = this.renderer.domElement, W0 = c.clientWidth, H0 = c.clientHeight;
+    const w = Math.round(Math.min(320, W0 * 0.27)), h = Math.round(w * 0.62);
+    return { x: W0 - w - 16, y: H0 - h - 112, w, h, on: this.insetOn };
+  }
+  private renderInset(g: JongGame | null, base: T.Vector3, fwd: T.Vector3) {
+    const cs = g && (g.phase === 'stand' || g.phase === 'stumble' || g.phase === 'intro') ? g.choices.filter((c) => c.to >= 0) : [];
+    this.insetOn = cs.length > 0 && !this.debugCam;
+    if (!this.insetOn) return;
+    const P = this.P, mid = base.clone();
+    for (const c of cs) mid.add(W(P[c.to].x, P[c.to].z).setY(P[c.to].h));
+    mid.multiplyScalar(1 / (cs.length + 1));
+    const dir = mid.clone().sub(base).setY(0); if (dir.lengthSq() < 0.01) dir.copy(fwd); dir.normalize();
+    this.insetCam.position.copy(base).addScaledVector(dir, -2.4).setY(Math.max(base.y, mid.y) + 2.6);
+    this.insetCam.lookAt(mid.clone().addScaledVector(dir, 0.4).add(new T.Vector3(0, 0.3, 0)));
+    const r = this.insetRect(), R = this.renderer, c = R.domElement;
+    this.insetCam.aspect = r.w / r.h; this.insetCam.updateProjectionMatrix();
+    R.setScissorTest(true); R.setScissor(r.x, r.y, r.w, r.h); R.setViewport(r.x, r.y, r.w, r.h); // WebGPU counts from the top left
+    R.render(this.scene, this.insetCam);
+    R.setScissorTest(false); R.setViewport(0, 0, c.clientWidth, c.clientHeight);
+  }
   /** secondary motion: the hem swings and flares, the crest and beard bounce, the ears flop and now and then flick */
   private secondary(dt: number, fwd: T.Vector3, rightF: T.Vector3, reduced: boolean) {
     const L = this.lion, head = L.bones.get('head'); if (!head || dt <= 0) return;
@@ -543,7 +636,7 @@ export class JongScene {
     const over = new T.Vector3(); eh.getWorldPosition(over); over.add(new T.Vector3(0, 0.44 * FIG, 0));
     const end = new T.Vector3(); eb.getWorldPosition(end); end.addScaledVector(back, 0.26).add(new T.Vector3(0, 0.12, 0));
     // a cubic from the head over Enzo's head to his tail: it sags between the two, then falls over his back
-    const c1 = start.clone().lerp(over, 0.45).add(new T.Vector3(0, -0.04, 0)), c2 = over.clone().addScaledVector(back, 0.18).add(new T.Vector3(0, 0.08, 0));
+    const c1 = start.clone().lerp(over, 0.5).add(new T.Vector3(0, -CLOTH_SAG, 0)), c2 = over.clone().addScaledVector(back, 0.18).add(new T.Vector3(0, 0.08, 0));
     const pts: T.Vector3[] = [];
     const n = chain.length + (tail ? 1 : 0);
     for (let i = 0; i <= n; i++) {
@@ -553,6 +646,8 @@ export class JongScene {
     const all = tail ? [...chain, tail] : chain, qRoot = this.lion.root.getWorldQuaternion(new T.Quaternion()), qP = new T.Quaternion(), inv = new T.Matrix4();
     all.forEach((b, i) => {
       const rest = this.clothRest.get(b.name); if (!rest) return;
+      // the cloth narrows from the head to the tail: each bone a little smaller than the one before (the tail tuft keeps its size)
+      b.scale.setScalar(b === tail ? 1 / Math.pow(CLOTH_TAPER, chain.length) : CLOTH_TAPER);
       const p = pts[i], dir = pts[i + 1].clone().sub(p).normalize();
       const qRest = qRoot.clone().multiply(rest.q), dRest = rest.dir.clone().applyQuaternion(qRoot);
       const qW = new T.Quaternion().setFromUnitVectors(dRest, dir).multiply(qRest);
@@ -579,8 +674,8 @@ export class JongScene {
       case 'scare': this.cheerT = this.now; this.puffs(at.clone().add(new T.Vector3(0, 0.5, 0)), 8, 'confetti', 0.25, 1.4); break;
       case 'answer': this.cheerT = this.now; this.puffs(at.clone().add(new T.Vector3(0, 0.8, 0)), 10, 'confetti', 0.22, 1.5); break;
       case 'flourish': if (e.onBeat && e.gain > 0) this.puffs(at.clone().add(new T.Vector3(0, 0.6, 0)), 2, 'spark', 0.14, 0.6); break;
-      case 'pluck': this.cheerT = this.now; this.puffs(this.lettuceHome.clone(), 8, 'leaf', 0.22, 1.2); break;
-      case 'chew': this.puffs(at.clone().add(new T.Vector3(0, 0.25, 0)), 10, 'leaf', 0.2, 1.6); break;
+      case 'pluck': this.cheerT = this.now; this.puffs(this.lettuceHome.clone(), 4, 'leaf', 0.12, 0.8); break;
+      case 'chew': this.puffs(at.clone().add(new T.Vector3(0, 0.25, 0)), 5, 'leaf', 0.12, 1.0); break;
       case 'done': this.cheerT = this.now + 1; this.puffs(at.clone().add(new T.Vector3(0, 1.2, 0)), 26, 'confetti', 0.3, 2.4); break;
       default: break;
     }
@@ -590,6 +685,15 @@ export class JongScene {
     for (let i = 0; i < n; i++) {
       const m = new T.Mesh(new T.PlaneGeometry(0.13, 0.13), this.paperMat[i % 4]); m.rotation.set(-PI / 2, 0, Math.random() * PI * 2);
       m.position.set(p.x + (Math.random() - 0.5) * 1.6, 0.03, p.z + (Math.random() - 0.5) * 1.6); this.stageG.add(m);
+    }
+  }
+  /** a firework: a ring of sparks thrown out in every direction, slowly falling */
+  private burst(p: T.Vector3, color: number) {
+    for (let i = 0; i < 26 && this.fx.length < 200; i++) {
+      const s = new T.Sprite(new T.SpriteMaterial({ map: this.fxTex.spark, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+      s.position.copy(p); s.scale.setScalar(0.9); this.scene.add(s);
+      const v = new T.Vector3().randomDirection().multiplyScalar(2.4 + Math.random() * 0.8);
+      this.fx.push({ s, life: 1.3, max: 1.3, v, grow: -0.4, spin: 0, fade: true });
     }
   }
   private puffs(p: T.Vector3, n: number, kind: string, size: number, speed: number, fade = kind === 'smoke') {
@@ -606,13 +710,14 @@ export class JongScene {
   markers(g: JongGame | null): Marker[] {
     if (!g || !(g.phase === 'stand' || g.phase === 'stumble')) return [];
     const ms = g.choices.map((c, i) => ({ c, i })).filter(({ c }) => c.to >= 0).map(({ c, i }) => {
-      const p = this.P[c.to], v = W(p.x, p.z).setY(p.h + 1.0).project(this.cam);
-      return { dir: c.dir, x: (v.x + 1) / 2, y: (1 - v.y) / 2, sel: i === g.sel, kind: c.kind, on: v.z < 1 };
+      // the key badges sit over the poles in the inset
+      const p = this.P[c.to], v = W(p.x, p.z).setY(p.h + 0.55).project(this.insetCam), r = this.insetRect(), cv = this.renderer.domElement;
+      const x = (r.x + (v.x + 1) / 2 * r.w) / cv.clientWidth, y = (r.y + (1 - v.y) / 2 * r.h) / cv.clientHeight;
+      return { dir: c.dir, x, y, h: p.h, sel: i === g.sel, kind: c.kind, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1.15 };
     });
-    // a key badge hangs up from its point, about BW wide and BH tall: keep it off the lion's face and off the other badge
-    const BW = 0.05, BH = 0.11, box = this.lionBox(), mid = (box.x0 + box.x1) / 2;
+    // a key badge hangs up from its point, about BW wide and BH tall: keep it off the other badge (the inset is clear of the lion)
+    const BW = 0.04, BH = 0.09, box = this.lionBox();
     const hits = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x + BW / 2 > x0 && x - BW / 2 < x1 && y > y0 && y - BH < y1;
-    for (const m of ms) if (hits(m.x, m.y, box.x0, box.y0, box.x1, box.y1)) m.x = m.x < mid ? box.x0 - BW * 0.6 : box.x1 + BW * 0.6;
     for (let k = 1; k < ms.length; k++) for (let j = 0; j < k; j++) {
       const a = ms[j], b = ms[k];
       if (Math.abs(a.x - b.x) < BW * 1.1 && Math.abs(a.y - b.y) < BH) { const s = b.x >= a.x ? 1 : -1; b.x = a.x + s * BW * 1.15; if (hits(b.x, b.y, box.x0, box.y0, box.x1, box.y1)) b.x = a.x - s * BW * 1.15; }
