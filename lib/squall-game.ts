@@ -75,10 +75,16 @@ export const LAYOUT_2 = [
 /** the two rounds. 0: the afternoon squall at an Ang Mo Kio slab block; 1: the evening squall at a Toa Payoh block with
  *  its washing out on the corridor side, which opens when round 0 has been saved with a star. The evening's gusts come
  *  more often and tug more pieces loose. Gust gaps are in seconds: the least, and the random extra on top. */
-export interface Level { name: string; place: string; layout: string[]; stairs: number[]; side: 'flats' | 'corridor'; firstGust: [number, number]; gustGap: [number, number]; gustMax: number; gustP: number }
+export interface Level {
+  name: string; place: string; layout: string[]; stairs: number[]; side: 'flats' | 'corridor'; firstGust: [number, number]; gustGap: [number, number]; gustMax: number; gustP: number;
+  /** how a pole is hung: the chance of 0, of 1 and of 2 pieces (the rest have 3) */
+  wash: [number, number, number];
+  /** washing the front has reached soaks through over this many bays before it is lost (it can still be saved, damp) */
+  grace: number;
+}
 export const LEVELS: Level[] = [
-  { name: 'Afternoon squall', place: 'Block 314, Ang Mo Kio', layout: LAYOUT, stairs: STAIRS, side: 'flats', firstGust: [8, 3], gustGap: [7, 4], gustMax: 4, gustP: 0.28 },
-  { name: 'Evening squall', place: 'Block 28, Toa Payoh Lorong 6', layout: LAYOUT_2, stairs: [0, 8, 15], side: 'corridor', firstGust: [7, 2], gustGap: [6, 3], gustMax: 5, gustP: 0.34 },
+  { name: 'Afternoon squall', place: 'Block 314, Ang Mo Kio', layout: LAYOUT, stairs: STAIRS, side: 'flats', firstGust: [8, 3], gustGap: [7, 4], gustMax: 4, gustP: 0.28, wash: [0.14, 0.4, 0.42], grace: 1.4 },
+  { name: 'Evening squall', place: 'Block 28, Toa Payoh Lorong 6', layout: LAYOUT_2, stairs: [0, 8, 15], side: 'corridor', firstGust: [7, 2], gustGap: [6, 3], gustMax: 5, gustP: 0.34, wash: [0.08, 0.28, 0.44], grace: 0.6 },
 ];
 
 export type CellKind = 'stair' | 'pipe' | 'window' | 'ledge' | 'aircon' | 'ground';
@@ -158,7 +164,7 @@ export class SquallGame {
     // the washing: most poles carry one or two pieces, a few three, some are empty already
     for (let f = 1; f <= FLOORS; f++) for (let b = 0; b < BAYS; b++) {
       if (!this.cells[f][b].pole) continue;
-      const r = this.rnd(), n = r < 0.08 ? 0 : r < 0.36 ? 1 : r < 0.8 ? 2 : 3;
+      const [w0, w1, w2] = this.lv.wash, r = this.rnd(), n = r < w0 ? 0 : r < w0 + w1 ? 1 : r < w0 + w1 + w2 ? 2 : 3;
       for (let k = 0; k < n; k++) {
         const kind = PIECE_KINDS[Math.floor(this.rnd() * 4)], fab = FABRICS[kind];
         this.pieces.push({ id: this.nextId++, kind, fabric: fab[Math.floor(this.rnd() * fab.length)], state: 'pole', b, f, slot: k, x: b, y: f, vx: 0, vy: 0, spin: 0, wet: 0, looseT: 0, how: '' });
@@ -362,10 +368,16 @@ export class SquallGame {
     }
   }
 
-  /** the piece Dora's grab would take: on her pole first, then the pole next to her the way she faces, then the other */
+  /** the piece Dora's grab would take: on her pole first, then the pole next to her the way she faces, then the other
+   *  (and with the assist on, the poles just above her and two bays along) */
   reachable(): Piece | null {
     const d = this.dora;
     for (const b of [d.b, d.b + d.face, d.b - d.face]) { const ps = this.piecesOn(b, d.f); if (ps.length) return ps[ps.length - 1]; }
+    // with the assist on she also reaches up to the pole over her head (and the ones beside it) and two bays along
+    if (this.opts.assist) {
+      for (const b of [d.b, d.b + d.face, d.b - d.face]) { const ps = this.piecesOn(b, d.f + 1); if (ps.length) return ps[ps.length - 1]; }
+      for (const b of [d.b + 2 * d.face, d.b - 2 * d.face]) { const ps = this.piecesOn(b, d.f); if (ps.length) return ps[ps.length - 1]; }
+    }
     return null;
   }
   nearFalling(r: number): Piece | null {
@@ -453,6 +465,8 @@ export class SquallGame {
       if (p.state !== 'pole' && p.state !== 'loose' && p.state !== 'falling') continue;
       if (this.wetAt(x)) {
         if (p.state === 'falling') { p.wet = 1; continue; }
+        // under the rain it soaks through for a while (still worth saving, damp) before it is lost
+        if (x >= this.front - 0.5 - this.lv.grace) { p.wet = Math.min(1, Math.max(p.wet, DAMP_AT) + 0.004); continue; }
         p.state = 'lost'; p.how = 'soaked'; p.wet = 1;
         this.events.push({ k: 'soaked', n: 1 });
       } else if (x < this.front + DRIZZLE) p.wet = Math.min(1, p.wet + 0.0045);

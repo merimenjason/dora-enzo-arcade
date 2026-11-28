@@ -83,11 +83,13 @@ clipS('hang', [(1, _hang(1)), (24, _hang(-1)), (48, _hang(1))])
 # grabbing a piece off a pole: the left paw keeps hold overhead, the right arm shoots straight out to the side and
 # closes on the cloth (the game puts the piece in that paw), the body leaning out after it, the far leg kicked out to
 # balance; then she reels it in
-_reach = SP(root=((0, 0, 0), (-0.04, 0, -0.04)), arm_L=UP_L, arm_R=((r(-10), 0, r(95)), _O, _S(2.0)), body=((r(4), 0, r(-18)),), head=((r(-4), 0, r(-14)),),
-            leg_L=((0, 0, r(-35)),), leg_R=((r(6), 0, r(8)),), tail=((r(30), 0, r(25)),), ear_L=((r(10), 0, r(-10)),), ear_R=((r(10), 0, r(-10)),))
+# (at gameplay size the reaching arm has to be unmistakable: stretched to nearly three times its length, the whole body
+# slung out after it like a flag, the far leg kicked straight out the other way)
+_reach = SP(root=((0, 0, 0), (-0.09, 0, -0.05)), arm_L=UP_L, arm_R=((r(-6), 0, r(92)), _O, _S(2.9)), body=((r(4), 0, r(-28)),), head=((r(-4), 0, r(-20)),),
+            leg_L=((0, 0, r(-62)),), leg_R=((r(6), 0, r(14)),), tail=((r(30), 0, r(45)),), ear_L=((r(10), 0, r(-25)),), ear_R=((r(10), 0, r(-25)),))
 clipS('grab', [
     (1, SP(arm_L=UP_L, arm_R=((r(-60), 0, r(60)), _O, _S(1.5)), body=((0, 0, r(-8)),))),
-    (3, _reach), (14, _reach),
+    (3, _reach), (16, _reach),
     (19, SP(arm_L=UP_L, arm_R=((r(-80), 0, r(-60)), _O, _S(1.3)), body=((r(4), 0, r(-4)),), head=((r(4), 0, 0),), leg_L=((0, 0, r(-8)),))),
 ])
 # catching a piece out of the air: a little hop with the knees tucked right up, both arms wrapped across the chest
@@ -101,9 +103,11 @@ clipS('catch', [
 ])
 # a missed jump, caught: one paw snatched up onto the hold, the other arm and both legs flung wide in a fright, the
 # raincoat's hem flaring out, ears pinned back, the tail bushed straight out; a shudder, then she gets her other paw up
-_flail = lambda k: SP(root=((0, r(6 * k), 0), (0.02 * k, 0, -0.1)), arm_L=UP_L, arm_R=((r(-5), 0, r(115 + 12 * k)), _O, _S(2.0)), body=((r(-14), 0, r(10 * k)),),
-                      head=((r(-24), 0, r(-8 * k)),), leg_L=((r(-20), 0, r(-50 - 8 * k)),), leg_R=((r(15), 0, r(50 - 8 * k)),), tail=((r(-75), 0, r(10 * k)),),
-                      ear_L=((r(-55), 0, r(-15)),), ear_R=((r(-55), 0, r(15)),), hem_L=((0, r(-60), 0),), hem_R=((0, r(60), 0),), hemback=((r(65), 0, 0),))
+# (a star shape at gameplay size, nothing like a grab's one long arm: both arms flung up and out in a wide V, both legs
+# splayed out in a wide A, symmetric, the coat flared)
+_flail = lambda k: SP(root=((0, r(6 * k), 0), (0.02 * k, 0, -0.1)), arm_L=((r(-8), 0, r(-128 - 8 * k)), _O, _S(2.2)), arm_R=((r(-8), 0, r(128 - 8 * k)), _O, _S(2.2)), body=((r(-14), 0, r(6 * k)),),
+                      head=((r(-24), 0, r(-8 * k)),), leg_L=((r(-15), 0, r(-72 - 6 * k)),), leg_R=((r(-15), 0, r(72 - 6 * k)),), tail=((r(-75), 0, r(10 * k)),),
+                      ear_L=((r(-55), 0, r(-15)),), ear_R=((r(-55), 0, r(15)),), hem_L=((0, r(-75), 0),), hem_R=((0, r(75), 0),), hemback=((r(80), 0, 0),))
 clipS('caught', [
     (1, SP(root=((0, 0, 0), (0, 0, -0.04)), arm_L=UP_L, arm_R=((r(-40), 0, r(90)), _O, _S(1.6)), leg_L=((r(-30), 0, 0),), leg_R=((r(20), 0, 0),), hem_L=((0, r(-25), 0),), hem_R=((0, r(25), 0),), hemback=((r(25), 0, 0),))),
     (3, _flail(1)), (8, _flail(-1)), (13, _flail(1)), (18, _flail(-0.5)),

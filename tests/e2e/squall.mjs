@@ -101,7 +101,8 @@ await tap('Space'); await wait(300);
 s = await st(); ok(s.screen === 'play' && !s.twoP && s.control === 'dora', 'Space starts a round as Dora');
 ok(s.muted === false, 'Space after clicking a button starts the round without clicking the button again');
 await figures('the opening');
-ok(await page.waitForFunction(() => window.__squall().scene?.guide && /Follow the glow to the washing: (press|hold)/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 2000 }).then(() => true, () => false), 'a round opens with a glow trail to the nearest washing, and the tip names the key for its next step');
+// (with assist on, Dora's reach takes in the pole above her, so a round can open with washing already in reach)
+ok(await page.waitForFunction(() => window.__squall().scene?.guide && /Follow the glow to the washing: (press|hold)|E: grab the washing/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 2000 }).then(() => true, () => false), 'a round opens with a glow trail to the nearest washing, and the tip names the key for its next step (or E, with washing already in reach)');
 await wait(1200); s = await st();
 ok(s.scene.px.dora >= 80 && s.scene.px.dora <= 180, `the close third-person camera shows Dora ${s.scene.px.dora.toFixed(0)} px tall at 1440×900 (80-180)`);
 await shot('1-play');
@@ -161,14 +162,14 @@ await tap('KeyS');
 ok(await sawAnim('climbDown'), 'S climbs down with the climb-down clip');
 await idle(); d = await dora(); ok(d.f === pipe[1], 'and she is back down');
 // a climb refused: nothing to hold above, and the reason is shown
-const flat = await G(`for (let f = 2; f <= 10; f++) for (let b = 1; b < 15; b++) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb' && !g.holds(b, f + 1) && ![b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) return [b, f]; } return null`);
+const flat = await G(`for (let f = 2; f <= 10; f++) for (let b = 1; b < 15; b++) { const k = g.holdKind(b, f); if (g.holds(b, f) && k !== 'climb' && !g.holds(b, f + 1) && ![b - 2, b - 1, b, b + 1, b + 2].some((x) => g.piecesOn(x, f).length || g.piecesOn(x, f + 1).length)) return [b, f]; } return null`);
 await putD(...flat) ; await aside();
 await tap('KeyW'); await wait(150);
 ok((await note()).includes('Nothing to hold above'), 'W with nothing above is refused, with the reason');
 ok(await page.waitForFunction(() => /Nothing to hold above/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'and the reason is on screen');
 await readable('refusal tip');
 // a jump to the marker across a gap
-const gap = await G(`for (let f = 2; f <= 11; f++) for (let b = 0; b < 13; b++) { if (!g.holds(b, f) || g.cell(b, f).kind === 'stair' || g.holds(b + 1, f) || [b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) continue; Object.assign(g.dora, { b, f }); const t = g.jumpTarget(1, 0); if (t.ok && t.b >= b + 2) return [b, f, t.b, t.f]; } return null`);
+const gap = await G(`for (let f = 2; f <= 11; f++) for (let b = 0; b < 13; b++) { if (!g.holds(b, f) || g.cell(b, f).kind === 'stair' || g.holds(b + 1, f) || [b - 1, b, b + 1].some((x) => g.piecesOn(x, f).length)) continue; Object.assign(g.dora, { b, f, x: b, y: f }); if (g.reachable()) continue; const t = g.jumpTarget(1, 0); if (t.ok && t.b >= b + 2) return [b, f, t.b, t.f]; } return null`);
 ok(gap, 'the block has a gap to jump');
 await putD(gap[0], gap[1]) ; await aside();
 await page.keyboard.down('KeyD'); await wait(120);

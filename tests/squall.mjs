@@ -183,8 +183,18 @@ const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b 
   ok(g.enzoAnim() === 'carry', 'and carries the basket in');
   ok(g.tally.saved === CARRY_MAX, 'banked pieces count as saved');
   // nothing to grab
-  const g2 = quiet(); const ev4 = run(g2, P({ act: true }));
+  const g2 = quiet(1, { assist: false }); const ev4 = run(g2, P({ act: true }));
   ok(ev4.some((e) => e.k === 'refuse' && /Nothing to grab/.test(e.why)), 'E with nothing in reach says so');
+  // the assist's longer reach: the pole over her head and two bays along
+  {
+    const ga = quiet(), gn = quiet(1, { assist: false });
+    for (const h of [ga, gn]) { h.pieces.length = 0; Object.assign(h.dora, { b: 4, f: 3, x: 4, y: 3, state: 'idle' }); }
+    const hang = (h, b, f) => h.pieces.push({ id: 900 + h.pieces.length, kind: 'shirt', fabric: 0, state: 'pole', b, f, slot: 0, x: b, y: f, vx: 0, vy: 0, spin: 0, wet: 0, looseT: 0, how: '' });
+    hang(ga, 4, 4); hang(gn, 4, 4);
+    ok(ga.reachable() && !gn.reachable(), 'with the assist she reaches the pole above her, without it she cannot');
+    ga.pieces.length = 0; gn.pieces.length = 0; ga.dora.face = gn.dora.face = 1; hang(ga, 6, 3); hang(gn, 6, 3);
+    ok(ga.reachable() && !gn.reachable(), 'with the assist she reaches two bays along');
+  }
   // grab from the next pole along
   const g3 = quiet();
   const p3 = g3.pieces.find((p) => g3.holds(p.b - 1, p.f) && !g3.cell(p.b - 1, p.f).pole);
@@ -240,6 +250,7 @@ const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b 
   const p0 = g.pieces.find((p) => p.b === Math.min(...g.pieces.map((q) => q.b)));
   for (let i = 0; i < ROUND_TICKS && p0.state === 'pole'; i++) g.step(P(), P());
   ok(p0.state === 'lost' && p0.how === 'soaked', 'the front soaks what is left on the poles');
+  ok(p0.b < g.front - 0.5 - g.lv.grace + FRONT_SPEED * 2, 'washing under the rain soaks through for a while before it is lost');
   const later = g.pieces.find((p) => p.state === 'pole' && p.b > g.front + 0.5 && p.b < g.front + 2.4 && p.wet > 0);
   ok(later, 'the drizzle ahead of the front dampens washing');
   ok(Math.abs(g.front - (-5 + FRONT_SPEED * g.tick)) < 1e-6, 'the front moves at a steady pace');

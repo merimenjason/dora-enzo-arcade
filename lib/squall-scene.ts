@@ -93,6 +93,8 @@ interface Figure {
 /** one-shot poses that hold for a beat when the hero settles straight after them */
 const LINGER = new Set<AnimState>(['grab', 'catch', 'caught', 'handIn', 'push', 'pull']);
 /** each block's light: the afternoon (warm sun, the squall's slate) and the evening (an orange dusk, lit windows) */
+/** the crows' scale: about 40 px tall from a bay or two away */
+const CROW_SCALE = 3.6;
 const PALETTE = [
   { sky: 'sky2.webp', wall: 'wall.webp', louvre: 'louvre.webp', glow: 0.22, bg: 0xc9a98e, sun: 0xffd9a6, sunI: 3.2, hemiSky: 0xcfdcf2, hemiGnd: 0x5a4a3c, hemiI: 1.0, exp: 1.05, rim: [1, 0.94, 0.85], fog: [0.55, 0.59, 0.65], sunAt: [70, 95, 85], lampI: 0 },
   { sky: 'sky3.webp', wall: 'wall2.webp', louvre: 'louvre2.webp', glow: 1.0, bg: 0x6a4a5a, sun: 0xffb27a, sunI: 1.8, hemiSky: 0xc0a8d8, hemiGnd: 0x4a3236, hemiI: 0.82, exp: 1.0, rim: [1, 0.78, 0.6], fog: [0.62, 0.46, 0.45], sunAt: [95, 38, 70], lampI: 1 },
@@ -113,8 +115,11 @@ export class SquallScene {
   private pegMats: T.MeshStandardMaterial[] = [];
   private poles = new Map<number, { m: T.Object3D; out: number }>();
   private pieces = new Map<number, Cloth>();
-  private crows = new Map<number, { o: T.Object3D; mixer: T.AnimationMixer; acts: Map<string, T.AnimationAction>; cur: string; bang: T.Sprite; px: T.Vector3; yaw: number }>();
+  private crows = new Map<number, { o: T.Object3D; mixer: T.AnimationMixer; acts: Map<string, T.AnimationAction>; cur: string; bang: T.Sprite; px: T.Vector3; yaw: number; rim: { value: number }; landed: number }>();
+  private uDusk = uniform(0);
   private crowKit!: GLTF; private bangTex!: T.Texture;
+  /** Dora's fright: a pop of sweat drops over her head when a missed jump is caught; and the moment she last landed, for the squash */
+  private sweat!: T.Sprite; private caughtAt = -9; private landAt = -9; private lastState = '';
   /** the block and the estate in front of it, rebuilt when a round is on another block */
   private lvGroup = new T.Group(); private builtLv: Level | null = null; private pal = PALETTE[0];
   private texCache = new Map<string, T.Texture>();
@@ -225,6 +230,12 @@ export class SquallScene {
     const sway = (m: T.MeshStandardNodeMaterial) => {
       const h = positionLocal.y.sub(5).max(0), ph = positionLocal.x.mul(0.35).add(positionLocal.z.mul(0.27)), w = this.uGust.mul(0.05).add(0.012);
       m.positionNode = positionLocal.add(vec3(sin(this.uTime.mul(1.7).add(ph)).mul(h).mul(w), 0, sin(this.uTime.mul(1.3).add(ph.mul(1.3))).mul(h).mul(w).mul(0.6)));
+      // at dusk the lit windows warm the canopies: the leaves glow a soft amber, more towards the crown that faces the
+      // block, so they read as trees and not black blobs (a glow through the leaf painting, not a rim: edge-on leaf
+      // cards would flare)
+      const crown = positionLocal.y.sub(3).max(0).mul(0.12).min(1).mul(0.5).add(0.5);
+      const leaf = m.map ? texture(m.map).rgb : vec3(0.12, 0.2, 0.13);
+      m.emissiveNode = leaf.mul(color(0xffb070)).mul(crown).mul(this.uDusk.mul(0.5));
       return m as unknown as T.MeshStandardMaterial;
     };
     const seen = new Map<string, T.Color>();
@@ -241,7 +252,10 @@ export class SquallScene {
       else if (name === 'ground') m = std({ map: ground, roughness: 0.6 });
       else if (name === 'leaves') m = sway(new T.MeshStandardNodeMaterial({ map: leaves, color: 0xffffff, roughness: 0.75, alphaTest: 0.45, side: T.DoubleSide }));
       else if (name === 'canopy-dark') m = sway(new T.MeshStandardNodeMaterial({ color: 0x35573a, roughness: 0.9 }));
-      else if (name === 'mosaic') m = std({ map: mosaic, roughness: 0.55 });
+      // the dragon playground under storm light: its tiles and paint muted and wet, its pit wet rubber matting
+      else if (name === 'mosaic') m = std({ map: mosaic, color: 0xa8a39a, roughness: 0.3 });
+      else if (name === 'sand') m = std({ color: 0x343d3b, roughness: 0.35 });
+      else if (name.startsWith('play-')) { const c = col.clone(), gr = (c.r + c.g + c.b) / 3; m = std({ color: c.lerp(new T.Color(gr, gr, gr), 0.45).multiplyScalar(0.7), roughness: 0.3 }); }
       else if (name === 'parapet') m = std({ map: parapet, roughness: 0.92 });
       else if (name === 'puddle') m = std({ color: 0x2a3340, roughness: 0.04, metalness: 0.6, envMap: env, envMapIntensity: 1.1 });
       else if (name === 'car-red' || name === 'car-white') m = std({ color: col, roughness: 0.28, metalness: 0.15, envMap: env, envMapIntensity: 0.6 });
@@ -260,6 +274,8 @@ export class SquallScene {
       m.name = name; this.mats.set(name, m);
     }
     this.bangTex = await texA('bang.webp');
+    this.sweat = new T.Sprite(new T.SpriteMaterial({ map: await texA('sweat.webp'), depthTest: false, transparent: true, fog: false }));
+    this.sweat.renderOrder = 11; this.sweat.visible = false; this.scene.add(this.sweat);
     this.pegMats = PEG_COLS.map((c) => std({ color: c, roughness: 0.35 }));
   }
   /** the meshes under a named node of the kit, one per material */
@@ -395,7 +411,7 @@ export class SquallScene {
     const lv = g.lv;
     for (const c of [...this.lvGroup.children]) this.lvGroup.remove(c);
     this.poles.clear(); this.wetMeshes = []; this.wetFront = -99;
-    this.builtLv = lv; this.pal = PALETTE[lv.side === 'corridor' ? 1 : 0];
+    this.builtLv = lv; this.pal = PALETTE[lv.side === 'corridor' ? 1 : 0]; this.uDusk.value = lv.side === 'corridor' ? 1 : 0;
     // repaint: the wall, the louvres (lit from inside at dusk), the sky and what the puddles and cars reflect
     const P = this.pal, wall = this.paint(P.wall, true), louvre = this.paint(P.louvre), sky = this.paint(P.sky);
     for (const [k, m] of this.mats) {
@@ -678,13 +694,30 @@ export class SquallScene {
   private updateHeroes(g: SquallGame, dt: number) {
     const d = g.dora, e = g.enzo;
     // Dora
-    this.dora.pos.copy(this.heroPose(g, 'dora')); this.dora.root.position.copy(this.dora.pos); this.dora.root.scale.setScalar(this.figScale);
+    this.dora.pos.copy(this.heroPose(g, 'dora')); this.dora.root.position.copy(this.dora.pos);
     const da = this.pose ?? this.linger(this.dora, g.doraAnim(), dt); this.play(this.dora, da);
+    if (d.state !== this.lastState) { if (d.state === 'land') this.landAt = this.time; if (d.state === 'caught') this.caughtAt = this.time; this.lastState = d.state; }
+    if (this.pose === 'caught' && this.time - this.caughtAt > 1.2) this.caughtAt = this.time;
+    // a landing squashes her down and springs her back up (a quarter of a second, toon style)
+    const ls = this.time - this.landAt, sq = ls < 0.28 ? Math.sin((ls / 0.28) * PI) * (1 - ls / 0.28) * 0.9 : 0;
+    this.dora.root.scale.set(this.figScale * (1 + sq * 0.3), this.figScale * (1 - sq * 0.38), this.figScale * (1 + sq * 0.3));
+    // caught: the sweat drops pop out over her head, overshoot, and fade
+    const cs = this.time - this.caughtAt;
+    this.sweat.visible = cs < 1.1;
+    if (this.sweat.visible) {
+      const pop = cs < 0.15 ? cs / 0.15 * 1.25 : cs < 0.25 ? 1.25 - (cs - 0.15) * 2.5 : 1;
+      this.sweat.scale.set(0.95 * pop * this.figScale, 0.86 * pop * this.figScale, 1);
+      this.sweat.position.copy(this.dora.pos); this.sweat.position.y += 1.35 * this.figScale + cs * 0.25;
+      this.sweat.material.opacity = cs < 0.8 ? 1 : 1 - (cs - 0.8) / 0.3;
+    }
     const phD = phiOf(d.x), h = g.holdKind(d.b, d.f);
     let yaw = phD + d.face * 0.35;
     if (da === 'climbUp' || da === 'climbDown' || (da === 'hang' && h === 'climb')) yaw = phD + PI;
     else if (da === 'pullUp') yaw = phD + PI * 0.85;
-    else if (da === 'hang' || da === 'shimmy' || da === 'caught') yaw = phD + d.face * 0.15;
+    else if (da === 'hang' || da === 'shimmy') yaw = phD + d.face * 0.15;
+    // a grab and a fright turn her square to the camera, so the long reaching arm or the star-shaped splay is seen
+    // flat-on, not edge-on along the wall
+    else if (da === 'grab' || da === 'caught' || da === 'catch') yaw = Math.atan2(this.cam.position.x - this.dora.pos.x, this.cam.position.z - this.dora.pos.z);
     else if (da === 'run' || da === 'jump' || da === 'fall') yaw = phD + d.face * 1.1;
     else if (da === 'cheer') yaw = phD;
     this.dora.yaw = turnTo(this.dora.yaw, yaw, dt * 12); this.dora.root.rotation.y = this.dora.yaw;
@@ -771,24 +804,32 @@ export class SquallScene {
       let v = this.crows.get(c.id);
       if (!v) {
         // big for a crow, so it reads at a glance from a bay or two off; its gloss catches a cold sheen in the gloom
-        const o = cloneSkinned(this.crowKit.scene); o.scale.setScalar(2.6);
+        const o = cloneSkinned(this.crowKit.scene); o.scale.setScalar(CROW_SCALE);
+        // its own feathers, with a cold rim of light round the edge that flares as it lands and pulses while it pecks,
+        // so the black bird reads against the dark facade
+        const rim = uniform(0.18);
         o.traverse((m) => {
           const mm = m as T.Mesh; if (!mm.isMesh) return; mm.castShadow = true; mm.frustumCulled = false;
           const mt = mm.material as T.MeshStandardMaterial;
-          if (mt.name === 'crow' && !mt.userData.sheen) { mt.emissive = new T.Color(0x1c2638); mt.roughness = 0.25; mt.userData.sheen = true; }
+          if (mt.name !== 'crow' && mt.name !== 'crow-grey') return;
+          const nm = new T.MeshStandardNodeMaterial({ color: mt.color, map: mt.map, roughness: mt.name === 'crow' ? 0.25 : mt.roughness, metalness: mt.metalness });
+          nm.name = mt.name;
+          const edge = pow(float(1).sub(dot(normalView, positionViewDirection).abs()), float(2.5));
+          nm.emissiveNode = color(0xa8ccff).mul(edge.mul(rim)).add(color(0x1c2638));
+          mm.material = nm;
         });
         const mixer = new T.AnimationMixer(o), acts = new Map<string, T.AnimationAction>();
         for (const cl of this.crowKit.animations) acts.set(cl.name, mixer.clipAction(cl));
         const bang = new T.Sprite(new T.SpriteMaterial({ map: this.bangTex, depthTest: false, transparent: true, fog: false })); bang.renderOrder = 10;
-        this.scene.add(o, bang); v = { o, mixer, acts, cur: '', bang, px: new T.Vector3(), yaw: 0 }; this.crows.set(c.id, v);
+        this.scene.add(o, bang); v = { o, mixer, acts, cur: '', bang, px: new T.Vector3(), yaw: 0, rim, landed: -9 }; this.crows.set(c.id, v);
       }
       const peck = c.state === 'peck';
       const prev = v.px.clone();
-      if (peck) { facadeAt(c.b, c.f, 1.25, 0, v.o.position); v.o.position.y += POLE_Y + 0.05; }
+      if (peck) { facadeAt(c.b, c.f, 1.25, 0, v.o.position); v.o.position.y += POLE_Y + 0.05; if (v.cur === 'fly' || v.cur === '') v.landed = this.time; }
       else { facadeAt(c.x, c.y, 2.0 + (c.state === 'off' ? c.t * 0.04 : 0), 0, v.o.position); v.o.position.y += c.state === 'off' ? c.t * 0.02 : 0; }
       v.px.copy(v.o.position);
-      // perched it stands across the pole, side-on to the camera; in flight it faces where it is going
-      let yaw = phiOf(c.b) + PI / 2;
+      // perched it turns three-quarters to the camera (beak, hood and tail all show); in flight it faces where it is going
+      let yaw = Math.atan2(this.cam.position.x - v.px.x, this.cam.position.z - v.px.z) + 0.75;
       if (!peck && prev.lengthSq()) { const d = v.px.clone().sub(prev); if (d.lengthSq() > 1e-6) yaw = Math.atan2(d.x, d.z); else yaw = v.yaw; }
       v.yaw = turnTo(v.yaw, yaw, 0.25); v.o.rotation.set(0, v.yaw, 0);
       // its clip: a cycle of pecks with a hop and a look round between; off: the startled flap, then away
@@ -800,8 +841,10 @@ export class SquallScene {
       }
       v.mixer.update(1 / 60);
       // the tell: a "!" over it, bobbing, while it is after the pegs
+      const since = this.time - v.landed;
+      v.rim.value = peck ? 0.22 + Math.max(0, 1.3 * (1 - since / 0.9)) + 0.45 * Math.max(0, Math.sin(this.time * 3.2)) ** 6 : 0.18;
       v.bang.visible = c.state !== 'off';
-      v.bang.position.copy(v.o.position); v.bang.position.y += 1.25 + Math.sin(this.time * 7) * 0.06;
+      v.bang.position.copy(v.o.position); v.bang.position.y += 0.48 * CROW_SCALE + Math.sin(this.time * 7) * 0.06;
       v.bang.scale.setScalar(0.85 * (1 + Math.max(0, Math.sin(this.time * 7)) * 0.12));
     }
     for (const [id, v] of this.crows) if (!live.has(id)) { this.scene.remove(v.o, v.bang); this.crows.delete(id); }
@@ -851,11 +894,19 @@ export class SquallScene {
     const on = this.markerTimed !== '', go = this.markerTimed === 'go';
     this.dial.visible = this.dialArc.visible = this.bead.visible = on; this.dialGo.visible = on && go;
     if (!on) return;
-    const c = this.marker.position, D = 2.1 * (go ? 1.06 : 1), r = D * 0.43;
+    // a compact ring the same size on screen wherever the target is (about 90 px across), drawn round the green target
+    // and nudged in from the edges so it is always whole
+    const el = this.renderer.domElement, w = el.clientWidth || 1, h = el.clientHeight || 1, PX = (go ? 112 : 106) * Math.min(1, h / 720);
+    const c = this.marker.position.clone(), dist = Math.max(0.5, c.distanceTo(this.cam.position));
+    const perPx = (2 * dist * Math.tan((this.cam.fov * PI) / 360)) / h, D = PX * perPx, r = D * 0.43;
+    const ndc = c.clone().project(this.cam), mx = (PX * 0.62) / (w / 2), my = (PX * 0.62) / (h / 2);
+    // keep clear of the HUD: the top bar, the tip along the bottom and the corner boxes
+    const nx = Math.max(-1 + mx, Math.min(1 - mx, ndc.x)), ny = Math.max(-1 + my + 120 / h, Math.min(1 - my - 100 / h, ndc.y));
+    if (nx !== ndc.x || ny !== ndc.y) c.copy(new T.Vector3(nx, ny, ndc.z).unproject(this.cam));
     for (const x of [this.dial, this.dialArc, this.dialGo]) { x.position.copy(c); x.scale.setScalar(D); }
     const a = g.swing() * PI * 2, right = new T.Vector3().setFromMatrixColumn(this.cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(this.cam.matrixWorld, 1);
     this.bead.position.copy(c).addScaledVector(right, Math.sin(a) * r).addScaledVector(up, Math.cos(a) * r);
-    this.bead.scale.setScalar(go ? 0.5 : 0.42);
+    this.bead.scale.setScalar(D * (go ? 0.24 : 0.2));
     (this.marker.material as T.SpriteMaterial).color.set(go ? 0xbfe6ff : 0xffffff);
   }
   /** the glow trail to the nearest washing, for a round's first moments: markers chasing along the holds */
