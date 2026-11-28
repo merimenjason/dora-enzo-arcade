@@ -2,7 +2,7 @@
 // out when she stands at a gap, pulls in poles she has cleared and rescues full ones the front is about to reach); when
 // you swap to Enzo, Dora is driven by doraPad. The test bots (tests/squall-bot.mjs) drive Dora with doraPad too, through
 // a human's reaction delay and aim noise. Both only press keys a player could press: they return a Pad. No DOM.
-import { BAYS, CARRY_MAX, FLOORS, FRONT_SPEED, STAIRS, SWING_OK, T_CLIMB, T_JUMP, T_JUMP_PER, T_LAND, T_STEP, idlePad, type Pad, type SquallGame } from './squall-game.js';
+import { BAYS, CARRY_MAX, FLOORS, FRONT_SPEED, SWING_OK, T_CLIMB, T_JUMP, T_JUMP_PER, T_LAND, T_STEP, idlePad, type Pad, type SquallGame } from './squall-game.js';
 
 export interface Move { pad: Pad; to: { b: number; f: number } }
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -99,7 +99,7 @@ export function enzoPad(g: SquallGame): Pad {
   if (d.b === e.b && d.f === e.f && !here.pole) return here.kind === 'window' && e.spares > 0 ? { ...pad, jump: true } : pad;
   const want = Math.max(1, Math.min(FLOORS, d.state === 'jump' || d.state === 'fall' ? Math.round(d.ty) : d.f));
   if (e.f !== want) {
-    let s = STAIRS[0]; for (const x of STAIRS) if (Math.abs(x - e.b) + Math.abs(x - d.b) * 0.3 < Math.abs(s - e.b) + Math.abs(s - d.b) * 0.3) s = x;
+    let s = g.lv.stairs[0]; for (const x of g.lv.stairs) if (Math.abs(x - e.b) + Math.abs(x - d.b) * 0.3 < Math.abs(s - e.b) + Math.abs(s - d.b) * 0.3) s = x;
     if (e.b !== s) return go(s);
     return { ...pad, up: want > e.f, down: want < e.f };
   }

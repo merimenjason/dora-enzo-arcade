@@ -13,7 +13,7 @@ import type { AnimState } from './squall-clips.js';
 export const TPS = 60;
 export const BAYS = 16;
 export const FLOORS = 12;
-export const SAVE_KEY = 'squall-v1';
+export const SAVE_KEY = 'squall-v2';
 /** how much Dora can carry under her raincoat before she has to hand it to Enzo */
 export const CARRY_MAX = 4;
 /** Enzo's spare poles at the start */
@@ -56,6 +56,30 @@ export const LAYOUT = [
   'SPAPIWPSLLWIPAPS', // 1
 ];
 export const STAIRS = [0, 7, 15];
+/** the evening block's corridor side, laid out the same way: its washing hangs off the open common corridors, so P and
+ *  W are pole holders on the corridor parapet, L a planter box on it and A a meter cupboard ledge */
+export const LAYOUT_2 = [
+  'SPWPLIPWSPAWIPWS', // 12
+  'SAPWPIWPSWPLIPPS', // 11
+  'SPLLPIPWSPWPIAWS', // 10
+  'SWPAWIPPSLLPIWPS', // 9
+  'SPPWAIWPSPWAIPLS', // 8
+  'SLWPPIPASWPPIWPS', // 7
+  'SPAWPILLSPWPIPAS', // 6
+  'SWPPWIPWSAPWIPPS', // 5
+  'SPLLPIWPSPWLIAWS', // 4
+  'SAPWPIPWSWPPIPLS', // 3
+  'SPWAPIWPSPLLIWPS', // 2
+  'SPPWLIPASPWPIWPS', // 1
+];
+/** the two rounds. 0: the afternoon squall at an Ang Mo Kio slab block; 1: the evening squall at a Toa Payoh block with
+ *  its washing out on the corridor side, which opens when round 0 has been saved with a star. The evening's gusts come
+ *  more often and tug more pieces loose. Gust gaps are in seconds: the least, and the random extra on top. */
+export interface Level { name: string; place: string; layout: string[]; stairs: number[]; side: 'flats' | 'corridor'; firstGust: [number, number]; gustGap: [number, number]; gustMax: number; gustP: number }
+export const LEVELS: Level[] = [
+  { name: 'Afternoon squall', place: 'Block 314, Ang Mo Kio', layout: LAYOUT, stairs: STAIRS, side: 'flats', firstGust: [8, 3], gustGap: [7, 4], gustMax: 4, gustP: 0.28 },
+  { name: 'Evening squall', place: 'Block 28, Toa Payoh Lorong 6', layout: LAYOUT_2, stairs: [0, 8, 15], side: 'corridor', firstGust: [7, 2], gustGap: [6, 3], gustMax: 5, gustP: 0.34 },
+];
 
 export type CellKind = 'stair' | 'pipe' | 'window' | 'ledge' | 'aircon' | 'ground';
 export type PieceKind = 'shirt' | 'sarong' | 'towel' | 'uniform';
@@ -77,7 +101,7 @@ export interface Piece {
   how: '' | 'grabbed' | 'caught' | 'pulled' | 'handed' | 'enzo-caught' | 'soaked' | 'ground' | 'carried-end';
 }
 export interface Cell { kind: CellKind; pole: boolean; b: number; f: number }
-export interface Crow { id: number; b: number; f: number; state: 'in' | 'peck' | 'off'; t: number; x: number; y: number; sx: number; sy: number }
+export interface Crow { id: number; b: number; f: number; state: 'in' | 'peck' | 'off'; /** it flew off with a peg (else it was chased off) */ peg: boolean; t: number; x: number; y: number; sx: number; sy: number }
 export type DoraState = 'idle' | 'step' | 'climb' | 'jump' | 'fall' | 'caught' | 'land' | 'grab' | 'catch';
 export type EnzoState = 'idle' | 'run' | 'stairs' | 'push' | 'pull' | 'carry' | 'catch';
 export interface Mover { b: number; f: number; x: number; y: number; fx: number; fy: number; tx: number; ty: number; t: number; dur: number; face: -1 | 1 }
@@ -91,7 +115,7 @@ export type Ev =
   | { k: 'gust-warn' | 'gust' } | { k: 'crow' | 'crow-peg' | 'crow-shoo'; crow: number } | { k: 'soaked'; n: number }
   | { k: 'fell'; piece: number } | { k: 'drenched' } | { k: 'refuse'; who: 'dora' | 'enzo'; why: string } | { k: 'over' };
 export interface Target { b: number; f: number; ok: boolean; /** where Dora ends up after a miss */ cb: number; cf: number; /** a long jump, which needs the swing */ timed: boolean }
-export interface Opts { assist: boolean }
+export interface Opts { assist: boolean; /** which round: an index into LEVELS */ level: number }
 
 export function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -102,7 +126,7 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const KIND: Record<string, CellKind> = { S: 'stair', I: 'pipe', P: 'window', W: 'window', L: 'ledge', A: 'aircon' };
 
 export class SquallGame {
-  readonly seed: number; readonly opts: Opts;
+  readonly seed: number; readonly opts: Opts; readonly lv: Level;
   private rnd: () => number;
   tick = 0; over = false;
   front = FRONT_START;
@@ -122,11 +146,11 @@ export class SquallGame {
   private nextId = 1;
 
   constructor(seed = 1, opts: Partial<Opts> = {}) {
-    this.seed = seed; this.opts = { assist: true, ...opts }; this.rnd = rng(seed * 7919 + 17);
+    this.seed = seed; this.opts = { assist: true, level: 0, ...opts }; this.lv = LEVELS[this.opts.level] ?? LEVELS[0]; this.rnd = rng(seed * 7919 + 17);
     for (let f = 0; f <= FLOORS; f++) {
       const row: Cell[] = [];
       for (let b = 0; b < BAYS; b++) {
-        const ch = f === 0 ? 'G' : LAYOUT[FLOORS - f][b];
+        const ch = f === 0 ? 'G' : this.lv.layout[FLOORS - f][b];
         row.push({ kind: f === 0 ? 'ground' : KIND[ch], pole: ch === 'P', b, f });
       }
       this.cells.push(row);
@@ -143,7 +167,7 @@ export class SquallGame {
     const mover = (b: number, f: number): Mover => ({ b, f, x: b, y: f, fx: b, fy: f, tx: b, ty: f, t: 0, dur: 0, face: 1 });
     this.dora = { ...mover(2, 0), state: 'idle', carried: [], soaked: false, miss: false, catchT: 0, up: false, restAt: 0, short: false };
     this.enzo = { ...mover(3, 1), state: 'idle', spares: SPARES };
-    this.gustAt = 8 * TPS + Math.floor(this.rnd() * 3 * TPS);
+    this.gustAt = this.lv.firstGust[0] * TPS + Math.floor(this.rnd() * this.lv.firstGust[1] * TPS);
     this.crowAt = 10 * TPS + Math.floor(this.rnd() * 4 * TPS);
   }
 
@@ -404,7 +428,7 @@ export class SquallGame {
     }
     if (dy) {
       const f = e.f + dy;
-      if (!STAIRS.includes(e.b)) return this.refuse('enzo', 'Floors change on the stairs (the vent-block columns)');
+      if (!this.lv.stairs.includes(e.b)) return this.refuse('enzo', 'Floors change on the stairs (the vent-block columns)');
       if (f < 1 || f > FLOORS) return this.refuse('enzo', f < 1 ? 'This is the lowest corridor' : 'This is the top corridor');
       this.startE('stairs', e.b, f, T_STAIRS); this.events.push({ k: 'stairs' });
     }
@@ -437,13 +461,13 @@ export class SquallGame {
     if (!this.gustWarn && this.tick >= this.gustAt - 90) { this.gustWarn = true; this.events.push({ k: 'gust-warn' }); }
     if (this.tick >= this.gustAt) {
       this.gustWarn = false; this.gustT = this.tick;
-      this.gustAt = this.tick + 7 * TPS + Math.floor(this.rnd() * 4 * TPS);
+      this.gustAt = this.tick + this.lv.gustGap[0] * TPS + Math.floor(this.rnd() * this.lv.gustGap[1] * TPS);
       this.events.push({ k: 'gust' });
       let n = 0;
       const near = this.pieces.filter((p) => (p.state === 'pole' || p.state === 'loose') && p.b > this.front - 0.5 && p.b < this.front + 6);
       for (const p of near) {
-        if (n >= 4) break;
-        if (p.state === 'loose' || this.rnd() < 0.28) { this.blowOff(p); n++; }
+        if (n >= this.lv.gustMax) break;
+        if (p.state === 'loose' || this.rnd() < this.lv.gustP) { this.blowOff(p); n++; }
       }
     }
   }
@@ -469,7 +493,7 @@ export class SquallGame {
       const options = this.pieces.filter((p) => p.state === 'pole' && p.b > this.front + 1 && p.b < this.front + 9 && !taken.has(p.b * 100 + p.f) && !(Math.abs(p.b - d.b) <= 1 && p.f === d.f));
       if (options.length && this.crows.filter((c) => c.state !== 'off').length < 2) {
         const p = options[Math.floor(this.rnd() * options.length)];
-        const c: Crow = { id: this.nextId++, b: p.b, f: p.f, state: 'in', t: 0, x: p.b + 4, y: p.f + 3, sx: p.b + 4, sy: p.f + 3 };
+        const c: Crow = { id: this.nextId++, b: p.b, f: p.f, state: 'in', peg: false, t: 0, x: p.b + 4, y: p.f + 3, sx: p.b + 4, sy: p.f + 3 };
         this.crows.push(c); this.events.push({ k: 'crow', crow: c.id });
       }
     }
@@ -482,7 +506,7 @@ export class SquallGame {
         if (!this.piecesOn(c.b, c.f).length || !this.cells[c.f][c.b].pole) { this.shoo(c); continue; }
         if (c.t >= 200) {
           const ps = this.piecesOn(c.b, c.f).filter((p) => p.state === 'pole');
-          if (ps.length) { const p = ps[0]; p.state = 'loose'; p.looseT = 200; this.events.push({ k: 'crow-peg', crow: c.id }); }
+          if (ps.length) { const p = ps[0]; p.state = 'loose'; p.looseT = 200; c.peg = true; this.events.push({ k: 'crow-peg', crow: c.id }); }
           this.shoo(c);
         }
       } else { c.x = c.sx + c.t * 0.05; c.y = c.sy + c.t * 0.03; }
