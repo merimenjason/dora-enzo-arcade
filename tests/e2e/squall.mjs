@@ -173,14 +173,14 @@ await putD(gap[0], gap[1]) ; await aside();
 await page.keyboard.down('KeyD'); await wait(120);
 s = await st(); ok(s.scene.marker === 'land', 'holding D at a gap shows the green landing marker');
 ok((await note()).includes('A gap'), 'and the step is refused with "A gap: press Space"');
-ok(await page.waitForFunction(() => /Space when the ring turns green|Space now for the long jump/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'a long jump: the tip says to press Space when the ring turns green (player one\'s key)');
+ok(await page.waitForFunction(() => /the blue, then Space|Space now for the long jump/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false), 'a long jump: the tip says to press Space when the bead reaches the blue (player one\'s key)');
 ok(await page.waitForFunction(() => window.__squall().scene?.markerOn === true, null, { timeout: 1500 }).then(() => true, () => false), 'the camera swings to keep the marker on screen');
-ok(['wait', 'go'].includes((await st()).scene.timed), 'a long jump shows the swing ring on the marker');
-// the swing: a long jump carries only while the ring sits on the marker (green); wait for it, as a player would
+ok(['wait', 'go'].includes((await st()).scene.timed), 'a long jump shows the swing dial on the marker');
+// the swing: a long jump carries only while the bead is in the dial's blue stretch; wait for it, as a player would
 await shot('3-marker');
-ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'wait', null, { timeout: 2000 }).then(() => true, () => false), 'the ring closes in (not yet)');
-ok(await page.waitForFunction(() => window.__squall().scene?.timed !== 'wait' || /when the ring turns green/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1000 }).then(() => true, () => false) && /ring turns green|now for the long jump/.test(await page.textContent('.sq-tip')), 'and the tip explains the timing while it does');
-ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'go', null, { timeout: 2000, polling: 'raf' }).then(() => true, () => false), 'and turns green on the marker');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'wait', null, { timeout: 2000 }).then(() => true, () => false), 'the bead goes round (not yet)');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed !== 'wait' || /reach the blue, then/.test(document.querySelector('.sq-tip')?.textContent ?? ''), null, { timeout: 1000 }).then(() => true, () => false) && /reach the blue|now for the long jump/.test(await page.textContent('.sq-tip')), 'and the tip explains the timing while it does');
+ok(await page.waitForFunction(() => window.__squall().scene?.timed === 'go', null, { timeout: 2000, polling: 'raf' }).then(() => true, () => false), 'and the bead comes into the blue');
 // then pressed on time: the swing is put just inside the green window first, so a slow machine still lands the jump
 await G('g.dora.restAt = g.tick - Math.round(48 * 0.53)'); await page.keyboard.down('Space'); await wait(60); await page.keyboard.up('Space');
 await page.keyboard.up('KeyD'); ok(await sawAnim('jump'), 'Space jumps (jump clip)');

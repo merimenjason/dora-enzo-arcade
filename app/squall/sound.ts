@@ -77,6 +77,7 @@ export class SquallSound {
       case 'gust': this.hiss(t, 1.6, 0.22, 300, 0.7, 'bandpass', 1400); break;
       case 'thunder': this.hiss(t, 2.6, 0.5, 120, 0.6, 'lowpass', 60); this.hiss(t + 0.05, 0.4, 0.25, 900, 0.5, 'lowpass', 200); break;
       case 'over': for (const [i, m] of [523, 659, 784, 1047, 1319].entries()) this.tone(m, t + i * 0.1, 0.35, 'triangle', 0.14); break;
+      case 'tick': this.tone(1760, t, 0.05, 'square', 0.07); this.tone(2640, t + 0.02, 0.06, 'sine', 0.06); break;
       case 'button': this.tone(880, t, 0.06, 'sine', 0.08); break;
     }
   }

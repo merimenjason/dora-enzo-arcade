@@ -26,6 +26,11 @@ function readSave(): Save {
   } catch { /* a bad save */ }
   return freshSave();
 }
+/** the keys for one step of the glow trail, in words: "→", "↑", "hold → and press Space" */
+function padWords(p: Pad, k: { jump: string }) {
+  const dir = [p.left && '←', p.right && '→', p.up && '↑', p.down && '↓'].filter(Boolean).join('');
+  return p.jump ? (dir ? `hold ${dir} and press ${k.jump}` : `press ${k.jump}`) : dir ? `press ${dir}` : 'wait';
+}
 function writeSave(s: Save) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } }
 
 const SOLO_DIR = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'] };
@@ -62,6 +67,10 @@ export default function Squall() {
   const taps = useRef(new Set<string>());
   const banner = useRef({ text: '', until: 0 });
   const arrived = useRef(false);
+  /** the crow tell over the canvas (pinned to the edge when the crow is out of the picture), and how often a crow cawed */
+  const tellRef = useRef<HTMLImageElement | null>(null);
+  const caws = useRef(0); const cawAt = useRef(0);
+  const lastTimed = useRef('');
 
   const setScreen = useCallback((s: Screen) => { screenRef.current = s; setScreenS(s); }, []);
   const setPaused = useCallback((p: boolean) => { pausedRef.current = p; setPausedS(p); }, []);
@@ -74,6 +83,8 @@ export default function Squall() {
   const setLevel = useCallback((l: number) => {
     if (l < 0 || l >= saveRef.current.open) return;
     levelRef.current = l; setLevelS(l); persist({ ...saveRef.current, level: l });
+    // the start card shows the block picked
+    if (screenRef.current === 'start') gameRef.current = new SquallGame(1, { assist: saveRef.current.assist, level: l });
   }, []);
   const sfx = (k: string) => soundRef.current?.cue(k);
 
@@ -90,6 +101,7 @@ export default function Squall() {
   useEffect(() => {
     const s = readSave(); saveRef.current = s; setMutedS(s.muted); setAssistS(s.assist); gameRef.current.opts.assist = s.assist;
     setOpen(s.open); levelRef.current = s.level; setLevelS(s.level);
+    gameRef.current = new SquallGame(1, { assist: s.assist, level: s.level });
     soundRef.current = new SquallSound(s.muted);
     let gone = false;
     void import('@/lib/squall-scene').then((m) => m.SquallScene.build(cvRef.current!, gameRef.current)).then((sc) => {
@@ -165,7 +177,7 @@ export default function Squall() {
           case 'land': sfx('land'); break;
           case 'miss': sfx('miss'); break;
           case 'caught': sfx('caught'); break;
-          case 'crow': sfx('crow'); banner.current = { text: 'A house crow is after the pegs: get close to shoo it!', until: performance.now() + 2600 }; break;
+          case 'crow': sfx('crow'); caws.current++; cawAt.current = g.tick; banner.current = { text: 'A house crow is after the pegs: get close to shoo it!', until: performance.now() + 2600 }; break;
           case 'crow-shoo': sfx('shoo'); break;
           case 'crow-peg': sfx('peg'); banner.current = { text: 'A crow pulled a peg: that piece will blow loose', until: performance.now() + 2600 }; break;
           case 'gust-warn': sfx('gust'); banner.current = { text: 'A gust is coming!', until: performance.now() + 1600 }; break;
@@ -176,6 +188,8 @@ export default function Squall() {
           case 'over': sfx('over'); break;
         }
       }
+      // a crow on a pole keeps cawing while it works at the pegs
+      if (g.crows.some((c) => c.state === 'peck') && g.tick - cawAt.current > 4 * TPS) { sfx('crow'); caws.current++; cawAt.current = g.tick; }
       if (!arrived.current && g.front > -0.5) { arrived.current = true; sfx('thunder'); banner.current = { text: 'The squall reaches the block!', until: performance.now() + 2400 }; }
     };
     const tick = () => {
@@ -221,7 +235,16 @@ export default function Squall() {
         sc.aim = human ? { x: (any(dir.right) ? 1 : 0) - (any(dir.left) ? 1 : 0), y: (any(dir.up) ? 1 : 0) - (any(dir.down) ? 1 : 0) } : { x: 0, y: 0 };
         sc.showMarker = screenRef.current === 'play' && human;
         sc.follow = twoPRef.current ? 'both' : controlRef.current;
+        // a round's first moments: a glow trail to the nearest washing, until she has grabbed two pieces or 20 seconds pass
+        const got = g.pieces.reduce((n, p) => n + (p.state === 'carried' || p.state === 'banked' ? 1 : 0), 0);
+        sc.guide = screenRef.current === 'play' && human && g.tick < 20 * TPS && got < 2;
         sc.update(g, screenRef.current === 'play' && pausedRef.current ? 0 : dt);
+        // the swing dial ticks as the bead comes into the blue
+        if (sc.markerTimed === 'go' && lastTimed.current !== 'go') sfx('tick');
+        lastTimed.current = sc.markerTimed;
+        // a crow out of the picture: its "!" pinned to the edge of the screen on its side (in the picture, the scene draws it)
+        const tl = tellRef.current, ct = screenRef.current === 'play' && sc.crowTell?.edge ? sc.crowTell : null;
+        if (tl) { tl.style.display = ct ? 'block' : 'none'; if (ct) { tl.style.left = `${ct.x}px`; tl.style.top = `${ct.y}px`; } }
         const pl = pipRef.current;
         if (pl) { const r = sc.pipRect; pl.style.display = sc.pip ? 'block' : 'none'; if (sc.pip) { pl.style.left = `${r.x}px`; pl.style.top = `${r.y - 24}px`; pl.style.width = `${r.w}px`; } }
         const near = Math.max(0, Math.min(1, (g.front - (g.dora.x - 4)) / 4));
@@ -247,9 +270,10 @@ export default function Squall() {
         else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
         else if (g.reachable() && d.state === 'idle') { hint = `${k.act}: grab the washing`; urgent = true; }
         else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
+        else if (sceneRef.current?.markerTimed === 'wait') { hint = `Long jump: wait for the orange bead to reach the blue, then ${k.jump}`; urgent = true; }
+        else if (sceneRef.current?.markerTimed === 'go') { hint = `In the blue: ${k.jump} now for the long jump!`; urgent = true; }
+        else if (sceneRef.current?.guide && sceneRef.current.guideNext) { hint = `Follow the glow to the washing: ${padWords(sceneRef.current.guideNext, k)}`; urgent = true; }
         else if (d.f === 0) hint = `Walk to a drainpipe or the stairwell vents and press ${k.move === 'Arrows' ? 'Up' : k.move === 'WASD' ? 'W' : 'W or Up'} to climb`;
-        else if (sceneRef.current?.markerTimed === 'wait') { hint = `Long jump: press ${k.jump} when the ring turns green`; urgent = true; }
-        else if (sceneRef.current?.markerTimed === 'go') { hint = `Green: ${k.jump} now for the long jump!`; urgent = true; }
         else hint = `${k.move} move and climb · ${k.jump} jumps to the green marker`;
       } else {
         const c = g.cell(e.b, e.f);
@@ -277,7 +301,8 @@ export default function Squall() {
       return {
         screen: screenRef.current, paused: pausedRef.current, twoP: twoPRef.current, control: controlRef.current, muted: soundRef.current?.muted ?? false,
         assist: gameRef.current.opts.assist, game: gameRef.current, save: saveRef.current,
-        scene: sc ? { backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, markerOn: sc.markerOnScreen(), timed: sc.markerTimed, pip: sc.pip, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
+        caws: caws.current,
+        scene: sc ? { camAngle: sc.camAngle(), guide: sc.guide, guideNext: sc.guideNext, tell: sc.crowTell, backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, markerOn: sc.markerOnScreen(), timed: sc.markerTimed, pip: sc.pip, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
         view: sc,
       };
     };
@@ -331,6 +356,7 @@ export default function Squall() {
             <p className="keys">{twoP ? `P1 WASD Space E · P2 arrows . /` : 'Q swaps · Enter: player 2'}</p>
           </div>
           {h.banner && <div className="sq-banner"><p>{h.banner}</p></div>}
+          <img ref={tellRef} className="sq-tell" src={art('bang')} alt="A crow is after the pegs" style={{ display: 'none' }} />
           <div className="sq-tip"><p>{h.note ? <><b>{h.noteWho}:</b> {h.note}</> : h.hint}</p></div>
           <button className="sq-mute" onClick={() => setMuted(!muted)}>{muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
         </div>

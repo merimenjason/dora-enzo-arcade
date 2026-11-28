@@ -37,6 +37,8 @@
 .sq-who .me p { color: #ffe9a8; }
 .sq-who .keys { font-size: 12px; font-weight: 600; max-width: 120px; align-self: center; color: #fbf6ea; }
 .sq-banner { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 8px 18px; background: #12263af0; border: 2px solid #f2c14b; border-radius: 14px; }
+.sq-tell { position: absolute; width: 72px; height: auto; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 2px 4px #0008); animation: sq-tell 0.5s ease-in-out infinite alternate; }
+@keyframes sq-tell { from { scale: 1; } to { scale: 1.15; } }
 .sq-banner p { font-size: 20px; font-weight: 800; color: #ffe9a8; white-space: nowrap; }
 .sq-tip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 18px; background: #0f2233e6; border-radius: 14px; max-width: 54vw; }
 .sq-tip p { font-size: 16px; font-weight: 700; color: #fbf6ea; text-align: center; }

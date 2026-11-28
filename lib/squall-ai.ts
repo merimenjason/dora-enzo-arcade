@@ -29,6 +29,7 @@ export function doraMoves(g: SquallGame, b: number, f: number) {
 export function doraPaths(g: SquallGame) {
   const d = g.dora, n = BAYS * (FLOORS + 1);
   const cost = new Array<number>(n).fill(Infinity), first = new Array<Pad | null>(n).fill(null), done = new Array<boolean>(n).fill(false);
+  const prev = new Array<number>(n).fill(-1);
   cost[key(d.b, d.f)] = 0;
   for (;;) {
     let u = -1, best = Infinity;
@@ -38,10 +39,39 @@ export function doraPaths(g: SquallGame) {
     const ub = u % BAYS, uf = Math.floor(u / BAYS);
     for (const m of doraMoves(g, ub, uf)) {
       const v = key(m.b, m.f), c = best + m.cost;
-      if (c < cost[v]) { cost[v] = c; first[v] = u === key(d.b, d.f) ? m.pad : first[u]; }
+      if (c < cost[v]) { cost[v] = c; first[v] = u === key(d.b, d.f) ? m.pad : first[u]; prev[v] = u; }
     }
   }
-  return { cost: (b: number, f: number) => cost[key(b, f)], first: (b: number, f: number) => first[key(b, f)] };
+  /** the holds on the cheapest way from Dora to (b, f), hers first */
+  const route = (b: number, f: number) => {
+    const out: { b: number; f: number }[] = [];
+    for (let k = key(b, f); k >= 0 && out.length <= n; k = prev[k]) out.unshift({ b: k % BAYS, f: Math.floor(k / BAYS) });
+    return out;
+  };
+  return { cost: (b: number, f: number) => cost[key(b, f)], first: (b: number, f: number) => first[key(b, f)], route };
+}
+
+/** the way to the nearest washing on a pole, as the holds Dora would cross (hers first, the one beside the washing
+ *  last), and the keys for its first step, for the first-timer's glow trail; no route when she is there or nothing is
+ *  in reach */
+export function guideRoute(g: SquallGame) {
+  const d = g.dora;
+  const none = { route: [] as { b: number; f: number }[], pad: null as Pad | null };
+  if (d.carried.length >= CARRY_MAX) return none;
+  const paths = doraPaths(g);
+  let best: { b: number; f: number; c: number } | null = null;
+  for (const p of g.pieces) {
+    if (p.state !== 'pole' && p.state !== 'loose') continue;
+    for (const b of [p.b, p.b - 1, p.b + 1]) {
+      if (!g.holds(b, p.f)) continue;
+      const c = paths.cost(b, p.f) + (b === p.b ? 0 : 3);
+      if (c < Infinity && (!best || c < best.c)) best = { b, f: p.f, c };
+    }
+  }
+  if (!best) return none;
+  const bb = best as { b: number; f: number };
+  if (bb.b === d.b && bb.f === d.f) return none;
+  return { route: paths.route(bb.b, bb.f), pad: paths.first(bb.b, bb.f) };
 }
 
 /** what Dora should press now: catch, grab, hand over to Enzo, or head for the most urgent washing she can reach.
