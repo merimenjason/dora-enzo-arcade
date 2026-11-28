@@ -178,7 +178,9 @@ const find = (g, pred) => { for (let f = 1; f <= FLOORS; f++) for (let b = 0; b 
   putE(g, g.dora.b + 1 < BAYS ? g.dora.b + 1 : g.dora.b - 1, g.dora.f);
   const ev3 = run(g);
   ok(ev3.some((e) => e.k === 'bank' && e.how === 'handed' && e.n === CARRY_MAX), 'beside Enzo she hands him everything');
-  ok(g.dora.carried.length === 0 && g.enzoAnim() === 'carry', 'and he carries the basket in');
+  ok(g.dora.carried.length === 0 && g.enzoAnim() === 'handIn', 'he takes it in at the window');
+  run(g, P(), P(), 20);
+  ok(g.enzoAnim() === 'carry', 'and carries the basket in');
   ok(g.tally.saved === CARRY_MAX, 'banked pieces count as saved');
   // nothing to grab
   const g2 = quiet(); const ev4 = run(g2, P({ act: true }));

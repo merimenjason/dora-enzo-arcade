@@ -563,7 +563,8 @@ export class SquallGame {
       case 'stairs': return e.ty > e.fy ? 'climbUp' : 'climbDown';
       case 'push': return 'push';
       case 'pull': return 'pull';
-      case 'carry': return 'carry';
+      // taking the washing in at the window first, then off down the corridor with the basket
+      case 'carry': return e.t < 16 ? 'handIn' : 'carry';
       case 'catch': return 'catch';
     }
     return 'idle';
