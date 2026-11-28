@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 29-11-2026
 
+### Added
+
+- **Jong** (preview at `/jong`, not in the arcade menu yet): a 3D lion dance on the high poles at a shop opening in Joo Chiat for Chinese New Year. Dora works the lion head and Enzo the tail. Pick the next pole with A, W or D and jump on the drum beat with Space. Show off with a blink, a jaw snap or a head shake. Shake the firecrackers off, ride out the wobbling pole and pluck the lettuce for the crowd. Big leaps need both dancers: on your own Enzo always lifts on the beat, and a second player lifts with Enter. A late jump is a stumble, never a fall. The timing window is wide by default, with a strict option.
+
 ### Documentation
 
 - Added `art/blender/chinchilla.py`, a headless Blender script that builds rigged, animated Dora and Enzo models in each game's outfit and exports them as `.glb` for the 3D games.
