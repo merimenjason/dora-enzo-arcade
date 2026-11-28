@@ -12,7 +12,7 @@
 // The camera sits low beside and a little in front of the lion, so its face, the dancers' legs and the height of the
 // poles all read, swings round to show the poles you can pick, and to the side for a jump. Rules in lib/jong-game.ts.
 import * as T from 'three/webgpu';
-import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionViewDirection, dot, lights, atan, sin, abs, float, pow, mix, smoothstep, max as tmax, vec3, vec2, fract } from 'three/tsl';
+import { toonOutlinePass, texture, uv, normalView, normalLocal, positionLocal, positionGeometry, positionViewDirection, dot, lights, atan, sin, abs, float, pow, mix, smoothstep, max as tmax, vec3, vec2, fract } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DORA_CLIP, ENZO_CLIP, LION_CLIP, STAGES, TPS, type Dir, type Ev, type JongGame, type Pole, type Stage } from './jong-game';
@@ -32,9 +32,12 @@ const JAW_OPEN = -0.7, HEAD_REAR = -0.3; // how far a show-off opens the jaw on 
 const TONE_EXPOSURE = { shop: 1.0, voiddeck: 1.0, evening: 1.15 }; // per stage: the day keeps its colour, the night a little lift
 const LAND_PUFF = 0.35; // seconds a landing puff lasts
 const LETTUCE_SIZE = 1.6; // the lettuce head about as big as the lion's eyes and mirror together
-const LID_SHUT = 3.3; // radians about the lid bone's own Y that swing a lid from open right down over the eye
-const BLINK_SHUT = 0.12, LID_GROW = 0.16; // seconds the lids stay fully shut in a blink; how much a shut lid swells to hide the pupil and catchlight
-const LASH = [0.425, 4.5, 0.009]; // the lash line on a shut lid: its height at the eye's middle, how much it curves down at the sides, its half width
+const LID_SHUT = 3.1; // radians about the lid bone's own Y that swing a lid from open right down over the eye
+const BLINK_SHUT = 0.12; // seconds the lids stay fully shut in a blink
+/** a shut lid's scale on its bone's axes: the lid is half a shell whose rim is narrower top to bottom than the eye, so it stretches
+ *  that way to close right over the eye's top and bottom, keeps its width, and sits a little flatter so it is not a ball */
+const LID_SCALE = [1.35, 1.04, 0.95];
+const LASH = [-0.045, 3, 0.007]; // the lash line on a shut lid: how far below the eye's middle it dips, how much it lifts at the sides, its half width
 const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung down and back, out to the side and grown, so it shows from the play camera
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
@@ -183,6 +186,8 @@ export class JongScene {
         // the white trim: the painted fur at a finer scale and with more contrast, so it reads as fur up close, not plastic
         if (n === 'fur') mt.colorNode = mix(vec3(0.62, 0.58, 0.52), vec3(1.0, 0.99, 0.95), smoothstep(float(0.18), float(0.8), texture(maps.fur, uv().mul(vec2(7, 4))).r));
         // a glossy catchlight up and to the left on the eyes, fixed to the view so it always shows
+        // the nose tip shares the pupils' black: below the eyes it turns a soft deep rose, so the nose never reads as a third eye
+        if (n === 'pupil') mt.colorNode = mix(vec3(0.02, 0.02, 0.03), vec3(0.55, 0.12, 0.16), float(1).sub(smoothstep(float(0.36), float(0.38), positionGeometry.y))); // the bind-pose height, so it holds as the head rears
         if (n === 'eye' || n === 'pupil') (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(1, 1, 1).mul(smoothstep(float(0.955), float(0.975), dot(normalView, vec3(-0.38, 0.5, 0.78).normalize())));
         mt.lightsNode = this.figLights;
         // the teeth stay white inside the open mouth's shade
@@ -190,10 +195,14 @@ export class JongScene {
         // the eyelids: deep red fur with a dark lash line along the closing edge, so a shut eye reads as a lid
         if (n === 'lid') { // the nose and the horn pom share this material; they sit on the middle line, the lids out to the sides
           const furRed = vec3(0.78, 0.1, 0.07).mul(mix(float(0.7), float(1.15), texture(maps.fur, uv().mul(vec2(6, 3))).r));
-          // the lash: a dark smile-shaped line across a shut lid, just under the eye's middle (the eyes sit at x ±0.15, height 0.44)
-          const dx = abs(positionLocal.x).sub(0.15), lineY = float(LASH[0]).sub(dx.mul(dx).mul(LASH[1]));
-          const lash = float(1).sub(smoothstep(float(LASH[2]), float(LASH[2] * 1.8), abs(positionLocal.y.sub(lineY)))).mul(smoothstep(float(0.06), float(0.1), abs(positionLocal.x)));
-          mt.colorNode = mix(furRed, vec3(0.12, 0.02, 0.02), lash);
+          // the lash: a dark smile across the lower part of a shut lid, drawn on the bind-pose shell so it rides with the lid and
+          // the rearing head. v runs across the shell from its hinge (the eye's centre: x ±0.15, height 0.44, 0.26 forward) and
+          // ends up pointing down the face once the lid is shut; the line dips at the eye's middle and lifts towards its sides
+          const rel = positionGeometry.sub(vec3(positionGeometry.x.sign().mul(0.15), 0.44, 0.26)), v = rel.dot(vec3(0, -0.94, -0.342));
+          const lash = float(1).sub(smoothstep(float(LASH[2]), float(LASH[2] * 1.8), abs(v.sub(rel.x.mul(rel.x).mul(LASH[1]).add(LASH[0]))))).mul(smoothstep(float(0.06), float(0.1), abs(positionGeometry.x)));
+          // the nose on the middle line is rosy pink with a soft tip, so it never reads as a third eye beside the shut lids
+          const mid = float(1).sub(smoothstep(float(0.075), float(0.085), abs(positionGeometry.x))).mul(float(1).sub(smoothstep(float(0.37), float(0.39), positionGeometry.y))); // the nose: x within ±0.075, below the lids (height up to 0.365)
+          mt.colorNode = mix(mix(furRed, vec3(0.12, 0.02, 0.02), lash), vec3(0.93, 0.42, 0.42), mid);
         }
         if (n === 'face') mt.colorNode = mix(texture(maps.silk, positionLocal.zy.mul(2.5)).rgb, texture(maps.face, uv()).rgb, smoothstep(float(0.55), float(0.85), normalLocal.z));
         m.material = mt; return;
@@ -508,12 +517,13 @@ export class JongScene {
       // and the head rears back as it opens, so the red mouth and the teeth face the camera
       const hd = this.lion.bones.get('head'); if (hd && env > 0) hd.quaternion.multiply(this.q1.setFromEuler(this.e1.set(HEAD_REAR * env, 0, 0)));
     }
-    // a blink shuts both gold lids right over the eyes and holds them there for a moment, so it reads from the play camera
+    // a blink shuts both red lids right over the eyes and holds them there for a moment, so it reads from the play camera
     for (const m of this.glints) m.visible = true;
     if (g && g.lion === 'blink') {
       const k = sinceTicks(g.lionT), a = k < 0.06 ? k / 0.06 : k < 0.06 + BLINK_SHUT ? 1 : k < 0.14 + BLINK_SHUT ? 1 - (k - 0.06 - BLINK_SHUT) / 0.08 : 0;
       for (const m of this.glints) m.visible = a < 0.5; // the eye's catchlights would poke through a shut lid
-      for (const [n, sg] of [['lidL', 1], ['lidR', -1]] as const) { const b = this.lion.bones.get(n), q0 = this.lidRest.get(n); if (b) b.scale.setScalar(1 + LID_GROW * a); // a shade bigger shut, so the pupils and catchlights stay under it
+      const ls = LID_SCALE;
+      for (const [n, sg] of [['lidL', 1], ['lidR', -1]] as const) { const b = this.lion.bones.get(n), q0 = this.lidRest.get(n); if (b) b.scale.set(1 + (ls[0] - 1) * a, 1 + (ls[1] - 1) * a, 1 + (ls[2] - 1) * a);
         if (b && q0 && a > 0) b.quaternion.slerp(this.q1.copy(q0).multiply(new T.Quaternion().setFromEuler(this.e1.set(0, LID_SHUT * sg, 0))), a); }
     }
     // Enzo's grey tail sticks out behind, under the hem, and wags as he dances

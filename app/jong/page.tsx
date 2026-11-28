@@ -54,7 +54,7 @@ export default function JongPage() {
   const setPaused = (p: boolean) => { pausedRef.current = p; setPausedS(p); if (p) soundRef.current?.suspend(); else soundRef.current?.resume(); };
   const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
   const toast = (text: string, tone: Toast['tone']) => { // the popups: a dark pill each, on screen for TOAST_MS
-    const id = ++toastId.current; setToasts((t) => [...t.slice(-2), { id, text, tone }]);
+    const id = ++toastId.current; setToasts((t) => t.some((x) => x.text === text) ? t : [...t.slice(-2), { id, text, tone }]); // the same message already up is not shown twice
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
   };
 

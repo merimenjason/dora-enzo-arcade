@@ -95,11 +95,17 @@ const bannersClear = async (where) => {
   ok(r.bad.length === 0, `${where}: ${r.n} banners and toasts, none overlapping or cut off ${r.bad.join('; ')}`);
 };
 /** a burst of popups: sampled every 100ms through their whole life, fading ones included, none overlaps another */
-const stackClear = async (where, press, n = 4) => {
-  const bad = new Set(); let most = 0;
-  for (let k = 0; k < n; k++) { await press(); for (let t = 0; t < 3; t++) { const r = await overlaps(); r.bad.forEach((b) => bad.add(b)); most = Math.max(most, r.n); await wait(100); } }
-  for (let t = 0; t < 22; t++) { const r = await overlaps(); r.bad.forEach((b) => bad.add(b)); most = Math.max(most, r.n); await wait(100); }
+const stackClear = async (where, keys) => {
+  const bad = new Set(), twice = new Set(); let most = 0;
+  const look = async () => {
+    const r = await overlaps(); r.bad.forEach((b) => bad.add(b)); most = Math.max(most, r.n);
+    const texts = await page.$$eval('.jg-toast', (es) => es.map((e) => e.textContent));
+    texts.filter((t, i) => texts.indexOf(t) !== i).forEach((t) => twice.add(t));
+  };
+  for (const k of keys) { await page.keyboard.press(k); for (let t = 0; t < 3; t++) { await look(); await wait(100); } }
+  for (let t = 0; t < 22; t++) { await look(); await wait(100); }
   ok(bad.size === 0 && most >= 3, `${where}: up to ${most} popups at once, fading ones too, none overlapping ${[...bad].join('; ')}`);
+  ok(twice.size === 0, `${where}: the same popup never shows twice at once ${[...twice].join('; ')}`);
 };
 /** a key badge's point lies inside the inset of the poles you can pick */
 const inInset = (k, r) => !!r && r.on && k.x * r.W >= r.x - 2 && k.x * r.W <= r.x + r.w + 2 && k.y * r.H >= r.y - 2 && k.y * r.H <= r.y + r.h + 2;
@@ -208,7 +214,9 @@ try {
   await page.keyboard.press('ArrowLeft'); await until(() => window.__jong().game.choice?.dir === 'left'); checks++;
   await page.keyboard.press('KeyW'); await until(() => window.__jong().log.includes('nochoice')); checks++;
   ok((await game()).choice.dir === 'left', 'W with no pole ahead keeps the pick');
-  await stackClear('a burst of popups', () => page.keyboard.press('KeyW'));
+  // W twice: the second 'No pole that way' is still up from the first, so it must not stack a copy; Q and E add different popups
+  await stackClear('a burst of popups', ['KeyW', 'KeyQ', 'KeyW', 'KeyE', 'KeyW']);
+  ok((await game()).choice.dir === 'left', 'the burst kept the pick');
   s = await st(); ok(s.markers.length === 2 && s.markers.filter((m) => m.sel).length === 1, 'two pole markers, one picked');
   ok(await page.locator('.jg-key').count() === 2, 'two key labels over the poles');
   await wait(400); await shot('2-pole-choice'); await readable('dance HUD'); await keysClear('the first pole');
