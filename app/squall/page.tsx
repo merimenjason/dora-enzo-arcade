@@ -79,6 +79,7 @@ export default function Squall() {
     let gone = false;
     void import('@/lib/squall-scene').then((m) => m.SquallScene.build(cvRef.current!, gameRef.current)).then((sc) => {
       if (gone) { sc.dispose(); return; }
+      const cam = Number(new URLSearchParams(location.search).get('cam')); if (cam >= 2 && cam <= 60) sc.camDist = cam;
       sceneRef.current = sc; setScreen('start');
     }).catch((e) => setFailed(String(e?.message ?? e)));
     const vis = () => { if (document.hidden) { soundRef.current?.suspend(); if (screenRef.current === 'play') setPaused(true); } else soundRef.current?.resume(); };
@@ -92,6 +93,8 @@ export default function Squall() {
     const down = (e: KeyboardEvent) => {
       const c = e.code;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Tab'].includes(c)) e.preventDefault();
+      // a clicked button keeps focus, and Space or Enter would click it again: hand the keys back to the game
+      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       if (e.repeat) { held.current.add(c); return; }
       soundRef.current?.start();
       held.current.add(c);
@@ -208,13 +211,15 @@ export default function Squall() {
       const left = new Array(FLOORS + 1).fill(0); for (const p of g.pieces) if (p.state === 'pole' || p.state === 'loose') left[p.f]++;
       const recent = g.tick - g.note.t < 150 && g.note.why;
       let hint = '';
+      // the keys of whoever plays Dora: in two-player, player one has WASD, Space and E, player two the arrows, . and /
+      const k = !twoPRef.current ? { move: 'Arrows/WASD', jump: 'Space', act: 'E' } : ctl === 'dora' ? { move: 'WASD', jump: 'Space', act: 'E' } : { move: 'Arrows', jump: '.', act: '/' };
       if (ctl === 'dora' || twoPRef.current) {
-        if (g.nearFalling(1.25)) hint = 'E: catch it!';
+        if (g.nearFalling(1.25)) hint = `${k.act}: catch it!`;
         else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
-        else if (g.reachable() && d.state === 'idle') hint = 'E: grab the washing';
+        else if (g.reachable() && d.state === 'idle') hint = `${k.act}: grab the washing`;
         else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
-        else if (d.f === 0) hint = 'Walk to a drainpipe or the stairwell vents and press Up to climb';
-        else hint = 'Arrows/WASD move and climb · Space jumps to the green marker';
+        else if (d.f === 0) hint = `Walk to a drainpipe or the stairwell vents and press ${k.move === 'Arrows' ? 'Up' : k.move === 'WASD' ? 'W' : 'Up'} to climb`;
+        else hint = `${k.move} move and climb · ${k.jump} jumps to the green marker`;
       } else {
         const c = g.cell(e.b, e.f);
         if (c?.pole && g.piecesOn(e.b, e.f).length) hint = 'E: pull this pole in and bank its washing';
@@ -241,7 +246,7 @@ export default function Squall() {
       return {
         screen: screenRef.current, paused: pausedRef.current, twoP: twoPRef.current, control: controlRef.current, muted: soundRef.current?.muted ?? false,
         assist: gameRef.current.opts.assist, game: gameRef.current, save: saveRef.current,
-        scene: sc ? { backend: sc.backend, px: sc.figurePx(), marker: sc.markerState, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
+        scene: sc ? { backend: sc.backend, px: sc.figurePx(), cloth: sc.clothShown(), marker: sc.markerState, onScreen: { dora: sc.onScreen('dora'), enzo: sc.onScreen('enzo') }, clips: sc.clips() } : null,
       };
     };
   }, []);

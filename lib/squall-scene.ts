@@ -63,7 +63,7 @@ export class SquallScene {
   private fabricMats: T.MeshToonMaterial[] = [];
   private cloth = new Map<PieceKind, ClothSrc>();
   private poles = new Map<number, { m: T.Object3D; out: number }>();
-  private pieces = new Map<number, { o: T.Object3D; mats: T.MeshToonMaterial[]; wet: number }>();
+  private pieces = new Map<number, { o: T.Object3D; mats: T.MeshToonMaterial[]; wet: number; kind: PieceKind; fabric: number }>();
   private crows = new Map<number, { o: T.Group; l: T.Object3D; r: T.Object3D }>();
   private basket!: T.Object3D;
   private marker!: T.Sprite; private nomark!: T.Sprite; private catchMark!: T.Sprite;
@@ -76,6 +76,9 @@ export class SquallScene {
   private time = 0;
   /** who the camera follows */
   follow: 'dora' | 'enzo' | 'both' = 'dora';
+  private figScale = 1;
+  /** how far the camera follows from, in metres (`?cam=` on the page changes it, for close-ups) */
+  camDist = 17;
   /** the direction keys Dora's player holds, so the marker shows where Space would take her */
   aim = { x: 0, y: 0 };
   showMarker = true;
@@ -266,7 +269,7 @@ export class SquallScene {
       mats.push(m); o.add(new T.Mesh(part.geo, m));
     }
     this.scene.add(o);
-    return { o, mats, wet: -1 };
+    return { o, mats, wet: -1, kind: p.kind, fabric: p.fabric };
   }
   private buildFx() {
     const sm = (n: string) => new T.Sprite(new T.SpriteMaterial({ map: tex(n), depthTest: false, transparent: true, fog: false }));
@@ -297,7 +300,15 @@ export class SquallScene {
   }
 
   // ---------------------------------------------------------------- each frame
+  private lastGame: SquallGame | null = null;
+  /** a new round is a new engine: its washing and crows are new objects with new ids, so drop the old ones */
+  private reset() {
+    for (const v of this.pieces.values()) this.scene.remove(v.o);
+    for (const v of this.crows.values()) this.scene.remove(v.o);
+    this.pieces.clear(); this.crows.clear(); this.camInit = false; this.wetFront = -99;
+  }
   update(g: SquallGame, dt: number) {
+    if (g !== this.lastGame) { this.reset(); this.lastGame = g; }
     this.time += dt;
     this.updatePoles(g, dt);
     this.updateHeroes(g, dt);
@@ -336,7 +347,7 @@ export class SquallScene {
   private updateHeroes(g: SquallGame, dt: number) {
     const d = g.dora, e = g.enzo;
     // Dora
-    this.dora.pos.copy(this.heroPose(g, 'dora')); this.dora.root.position.copy(this.dora.pos);
+    this.dora.pos.copy(this.heroPose(g, 'dora')); this.dora.root.position.copy(this.dora.pos); this.dora.root.scale.setScalar(this.figScale);
     const da = g.doraAnim(); this.play(this.dora, da);
     const phD = phiOf(d.x), h = g.holdKind(d.b, d.f);
     let yaw = phD + d.face * 0.35;
@@ -349,7 +360,7 @@ export class SquallScene {
     this.dora.mixer.update(dt);
     // the washing she carries, tucked at her side
     // Enzo
-    this.enzo.pos.copy(this.heroPose(g, 'enzo')); this.enzo.root.position.copy(this.enzo.pos);
+    this.enzo.pos.copy(this.heroPose(g, 'enzo')); this.enzo.root.position.copy(this.enzo.pos); this.enzo.root.scale.setScalar(this.figScale);
     const ea = g.enzoAnim(); this.play(this.enzo, ea);
     const phE = phiOf(e.x);
     let ey = phE + e.face * 0.3;
@@ -437,12 +448,15 @@ export class SquallScene {
   }
   private updateCamera(g: SquallGame, dt: number) {
     // one player: follow that hero; two: frame both, standing further back the further apart they are
-    let look: T.Vector3, x: number, dist = 17;
+    let look: T.Vector3, x: number, dist = this.camDist;
     if (this.follow === 'both') {
       look = this.dora.pos.clone().lerp(this.enzo.pos, 0.5); x = (g.dora.x + g.enzo.x) / 2;
       const span = Math.max(Math.abs(g.dora.x - g.enzo.x) * BAY_W * 0.62, Math.abs(this.dora.pos.y - this.enzo.pos.y) * 1.05);
-      dist = clamp(13 + span * 1.1, 17, 34);
+      dist = clamp(13 + span * 1.25, this.camDist, 46);
+      // pulled right back, the heroes grow a little so they still read (30 px or more)
+      this.figScale = lerp(this.figScale, Math.max(1, dist / 36), 1 - Math.exp(-dt * 4));
     } else {
+      if (this.figScale !== 1) { this.figScale = lerp(this.figScale, 1, 1 - Math.exp(-dt * 4)); if (Math.abs(this.figScale - 1) < 0.01) this.figScale = 1; }
       const f = this.follow === 'dora' ? this.dora : this.enzo;
       look = f.pos.clone(); x = this.follow === 'dora' ? g.dora.x : g.enzo.x;
     }
@@ -498,10 +512,20 @@ export class SquallScene {
   }
 
   /** for the browser tests: each hero's height on screen, in CSS pixels */
+  /** for the browser tests: the washing the scene shows, by state, to check against the engine */
+  clothShown() {
+    const g = this.lastGame; let n = 0, wrong = 0;
+    if (!g) return { n, wrong, engine: 0 };
+    for (const p of g.pieces) {
+      const v = this.pieces.get(p.id); if (!v || !v.o.visible) continue; n++;
+      if (v.kind !== p.kind || v.fabric !== p.fabric) wrong++;
+    }
+    return { n, wrong, engine: g.pieces.filter((p) => p.state !== 'banked').length, stray: this.pieces.size - g.pieces.length };
+  }
   figurePx() {
     const c = this.renderer.domElement, h = c.clientHeight, out: Record<string, number> = {};
     for (const [n, f] of [['dora', this.dora], ['enzo', this.enzo]] as const) {
-      const a = f.pos.clone().project(this.cam), b = f.pos.clone().add(new T.Vector3(0, FIG, 0)).project(this.cam);
+      const a = f.pos.clone().project(this.cam), b = f.pos.clone().add(new T.Vector3(0, FIG * this.figScale, 0)).project(this.cam);
       out[n] = Math.abs(b.y - a.y) * h / 2;
     }
     return out;
