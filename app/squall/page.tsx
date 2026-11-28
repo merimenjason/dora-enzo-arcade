@@ -139,7 +139,7 @@ export default function Squall() {
           case 'grab': sfx('grab'); break;
           case 'catch': sfx('catch'); break;
           case 'enzo-catch': sfx('catch'); break;
-          case 'bank': sfx('bank'); break;
+          case 'bank': sfx('bank'); banner.current = { text: e.how === 'handed' ? `Dora hands Enzo ${e.n} piece${e.n === 1 ? '' : 's'}: in the basket!` : `Enzo pulls the pole in: ${e.n} piece${e.n === 1 ? '' : 's'} saved`, until: performance.now() + 1800 }; break;
           case 'push': case 'pull': sfx('pole'); break;
           case 'jump': sfx('jump'); break;
           case 'land': sfx('land'); break;
@@ -196,7 +196,7 @@ export default function Squall() {
         const human = twoPRef.current || controlRef.current === 'dora';
         sc.aim = human ? { x: (any(dir.right) ? 1 : 0) - (any(dir.left) ? 1 : 0), y: (any(dir.up) ? 1 : 0) - (any(dir.down) ? 1 : 0) } : { x: 0, y: 0 };
         sc.showMarker = screenRef.current === 'play' && human;
-        sc.follow = twoPRef.current ? 'dora' : controlRef.current;
+        sc.follow = twoPRef.current ? 'both' : controlRef.current;
         sc.update(g, screenRef.current === 'play' && pausedRef.current ? 0 : dt);
         const near = Math.max(0, Math.min(1, (g.front - (g.dora.x - 4)) / 4));
         soundRef.current?.weather(near, g.gustWarn || g.tick - g.gustT < 90 ? 1 : 0, screenRef.current === 'play' && !pausedRef.current);
@@ -212,6 +212,7 @@ export default function Squall() {
         if (g.nearFalling(1.25)) hint = 'E: catch it!';
         else if (d.carried.length >= CARRY_MAX) hint = 'Arms full: get to Enzo’s window (the blue lamp is his floor)';
         else if (g.reachable() && d.state === 'idle') hint = 'E: grab the washing';
+        else if (d.carried.length) hint = `Carrying ${d.carried.length}: reach Enzo’s window to hand it in (his floor has the blue lamp)`;
         else if (d.f === 0) hint = 'Walk to a drainpipe or the stairwell vents and press Up to climb';
         else hint = 'Arrows/WASD move and climb · Space jumps to the green marker';
       } else {

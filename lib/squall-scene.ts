@@ -67,13 +67,15 @@ export class SquallScene {
   private crows = new Map<number, { o: T.Group; l: T.Object3D; r: T.Object3D }>();
   private basket!: T.Object3D;
   private marker!: T.Sprite; private nomark!: T.Sprite; private catchMark!: T.Sprite;
-  private rain!: T.LineSegments; private rainPos!: Float32Array; private rainSeed!: Float32Array;
+  private rain!: T.InstancedMesh; private rainSeed!: Float32Array;
+  /** the block's instanced parts, darkened bay by bay as the rain soaks them */
+  private wetMeshes: { im: T.InstancedMesh; bays: number[]; base: T.Color[] }[] = []; private wetFront = -99;
   private curtains: T.Mesh[] = [];
   private hemi!: T.HemisphereLight; private sun!: T.DirectionalLight;
   private camPos = new T.Vector3(); private camLook = new T.Vector3(); private camInit = false;
   private time = 0;
   /** who the camera follows */
-  follow: 'dora' | 'enzo' = 'dora';
+  follow: 'dora' | 'enzo' | 'both' = 'dora';
   /** the direction keys Dora's player holds, so the marker shows where Space would take her */
   aim = { x: 0, y: 0 };
   showMarker = true;
@@ -85,7 +87,7 @@ export class SquallScene {
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-    this.scene.fog = new T.Fog(0x9aa7b8, 60, 420);
+    this.scene.fog = new T.Fog(0x9aa7b8, 60, 420); this.scene.background = new T.Color(0x9aa7b8);
     this.hemi = new T.HemisphereLight(0xdfe8ff, 0x6a5a48, 1.25); this.scene.add(this.hemi);
     this.sun = new T.DirectionalLight(0xffe2b8, 2.2); this.sun.position.set(60, 80, 70); this.scene.add(this.sun);
     this.resize();
@@ -146,9 +148,17 @@ export class SquallScene {
     if (!mats.length) return;
     for (const p of this.parts(name)) {
       const im = new T.InstancedMesh(p.geo, this.mat(p.mat), mats.length);
-      mats.forEach((m, i) => { im.setMatrixAt(i, m); if (tint && p.mat === 'facade') im.setColorAt(i, tint[i]); });
+      const wets = tint !== undefined && p.mat !== 'glass' && p.mat !== 'lamp';
+      const base: T.Color[] = [], bays: number[] = [];
+      mats.forEach((m, i) => {
+        im.setMatrixAt(i, m);
+        if (!wets) return;
+        base.push(p.mat === 'facade' ? tint![i].clone() : new T.Color(1, 1, 1)); im.setColorAt(i, base[i]);
+        bays.push(Math.atan2(m.elements[12], m.elements[14] + R) * R / BAY_W + (BAYS - 1) / 2);
+      });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.frustumCulled = false; this.scene.add(im);
+      if (wets) this.wetMeshes.push({ im, bays, base });
     }
   }
   private place(x: number, y: number, out = 0, lx = 0, up = 0, turn = 0) {
@@ -206,11 +216,14 @@ export class SquallScene {
     const line = tex('skyline.webp'); line.wrapS = T.RepeatWrapping; line.repeat.x = -2; line.offset.x = 1;
     const sk = new T.Mesh(new T.CylinderGeometry(330, 330, 76, 48, 1, true, PI - 1.4, 2.8), new T.MeshBasicMaterial({ map: line, side: T.BackSide, transparent: true, alphaTest: 0.05, fog: false, color: 0xd8dde6 }));
     sk.position.set(0, 30, -R); this.scene.add(sk);
+    // wide ground under everything: the estate's grass running out to the skyline
+    const ground = new T.Mesh(new T.CircleGeometry(600, 48), toon(0x8da070)); ground.rotation.x = -PI / 2; ground.position.set(0, -0.05, -R); this.scene.add(ground);
     // the estate in front of the block, and its trees and lamp posts
     const gr = this.piece('grounds'); gr.position.copy(facadeAt((BAYS - 1) / 2, 0)); gr.rotation.y = phiOf((BAYS - 1) / 2); this.scene.add(gr);
     const trees: T.Matrix4[] = [], lamps: T.Matrix4[] = [];
-    const tr = [[-6, 9], [-3, 16], [1, 24], [5, 30], [-9, 22], [19, 10], [22, 19], [17, 28], [12, 36], [26, 30], [-14, 12], [30, 14], [-2, 38], [8, 44]];
-    for (const [x, z] of tr) trees.push(this.place(x * 0.55 + 2, 0, z, 0, 0, x));
+    // rain trees out past the camera's path (it sits ~20 m off the block), and a few off either end of it
+    const tr = [[-4, 34], [2, 40], [7, 33], [12, 42], [17, 35], [22, 41], [-10, 38], [26, 34], [-9, 9], [-12, 18], [25, 8], [28, 18], [0, 52], [14, 54]];
+    for (const [x, z] of tr) trees.push(this.place(x, 0, z, 0, 0, x));
     for (let b = -1; b <= BAYS; b += 5) lamps.push(this.place(b, 0, 16));
     this.instanced('tree', trees); this.instanced('lamp-post', lamps);
   }
@@ -262,14 +275,14 @@ export class SquallScene {
     (this.catchMark.material as T.SpriteMaterial).opacity = 0.7;
     this.scene.add(this.marker, this.nomark, this.catchMark);
     // rain: streaks round the camera, shown behind the front (all of them) and in the drizzle just ahead (a few)
-    const N = 3200; this.rainPos = new Float32Array(N * 6); this.rainSeed = new Float32Array(N * 4);
-    for (let i = 0; i < N; i++) { this.rainSeed[i * 4] = Math.random(); this.rainSeed[i * 4 + 1] = Math.random(); this.rainSeed[i * 4 + 2] = Math.random(); this.rainSeed[i * 4 + 3] = Math.random(); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(this.rainPos, 3));
-    this.rain = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xcfdcec, transparent: true, opacity: 0.55, fog: false }));
+    // (thin quads, not lines: a line is one pixel wide and vanishes against the pale concrete)
+    const N = 3000; this.rainSeed = new Float32Array(N * 4);
+    for (let i = 0; i < N * 4; i++) this.rainSeed[i] = Math.random();
+    this.rain = new T.InstancedMesh(new T.PlaneGeometry(0.045, 1.6), new T.MeshBasicMaterial({ color: 0xe4eef8, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide, fog: false }), N);
     this.rain.frustumCulled = false; this.scene.add(this.rain);
     // the front: sheets of rain standing across the estate at the squall line, darker the deeper into the storm
-    for (const [k, op] of [[0, 0.24], [2.5, 0.2], [6, 0.18], [11, 0.16]] as const) {
-      const m = new T.Mesh(new T.PlaneGeometry(140, 140), new T.MeshBasicMaterial({ color: 0x55606e, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false }));
+    for (const [k, op] of [[0, 0.3], [1.5, 0.26], [4, 0.24], [8, 0.22], [13, 0.2]] as const) {
+      const m = new T.Mesh(new T.PlaneGeometry(140, 140), new T.MeshBasicMaterial({ color: 0x46505e, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false }));
       m.userData.k = k; this.curtains.push(m); this.scene.add(m);
     }
   }
@@ -408,6 +421,7 @@ export class SquallScene {
     const on = this.showMarker && !g.over && (d.state === 'idle' || d.state === 'land') && d.f >= 0;
     this.marker.visible = this.nomark.visible = this.catchMark.visible = false; this.markerState = '';
     if (!on) return;
+    if (d.f === 0 && !g.jumpTarget(this.aim.x || (this.aim.y ? 0 : g.aim.x), this.aim.y || (this.aim.x ? 0 : g.aim.y)).ok) return;
     const t = g.jumpTarget(this.aim.x || (this.aim.y ? 0 : g.aim.x), this.aim.y || (this.aim.x ? 0 : g.aim.y));
     const pulse = 1 + Math.sin(this.time * 6) * 0.08;
     if (t.ok) {
@@ -422,38 +436,59 @@ export class SquallScene {
     }
   }
   private updateCamera(g: SquallGame, dt: number) {
-    const f = this.follow === 'dora' ? this.dora : this.enzo;
-    const x = this.follow === 'dora' ? g.dora.x : g.enzo.x;
-    const look = f.pos.clone(); look.y += 0.9;
+    // one player: follow that hero; two: frame both, standing further back the further apart they are
+    let look: T.Vector3, x: number, dist = 17;
+    if (this.follow === 'both') {
+      look = this.dora.pos.clone().lerp(this.enzo.pos, 0.5); x = (g.dora.x + g.enzo.x) / 2;
+      const span = Math.max(Math.abs(g.dora.x - g.enzo.x) * BAY_W * 0.62, Math.abs(this.dora.pos.y - this.enzo.pos.y) * 1.05);
+      dist = clamp(13 + span * 1.1, 17, 34);
+    } else {
+      const f = this.follow === 'dora' ? this.dora : this.enzo;
+      look = f.pos.clone(); x = this.follow === 'dora' ? g.dora.x : g.enzo.x;
+    }
+    look.y += 0.9;
     const ph = phiOf(x) + 0.36;
-    const want = new T.Vector3(look.x + Math.sin(ph) * 17, look.y + 3.6, look.z + Math.cos(ph) * 17);
+    const want = new T.Vector3(look.x + Math.sin(ph) * dist, look.y + 3.6, look.z + Math.cos(ph) * dist);
     want.y = Math.max(want.y, 3.2);
     if (!this.camInit) { this.camPos.copy(want); this.camLook.copy(look); this.camInit = true; }
     const k = 1 - Math.exp(-dt * 4);
     this.camPos.lerp(want, k); this.camLook.lerp(look, k);
     this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook);
     // the light dims as the storm closes over the camera
-    const inStorm = clamp((g.front - (x - 3)) / 6, 0, 1);
+    const inStorm = clamp((g.front - (x - 7)) / 8, 0, 1);
     this.sun.intensity = lerp(2.4, 0.5, inStorm); this.hemi.intensity = lerp(1.25, 0.85, inStorm);
     (this.scene.fog as T.Fog).far = lerp(420, 140, inStorm);
   }
   private updateRain(g: SquallGame, dt: number) {
-    const N = this.rainSeed.length / 4, c = this.camLook, P = this.rainPos, S = this.rainSeed;
-    const fall = 26, slant = 7, span = 36, top = 34;
+    const N = this.rainSeed.length / 4, c = this.camLook, S = this.rainSeed;
+    const fall = 26, slant = 7, span = 30, top = 30;
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), pos = new T.Vector3(), one = new T.Vector3(1, 1, 1), zero = new T.Vector3(0, 0, 0);
+    e.set(0, Math.atan2(this.cam.position.x - c.x, this.cam.position.z - c.z), Math.atan(slant / fall)); q.setFromEuler(e);
     for (let i = 0; i < N; i++) {
       const s0 = S[i * 4], s1 = S[i * 4 + 1], s2 = S[i * 4 + 2], s3 = S[i * 4 + 3];
       // each streak loops down through a box round the camera's focus, leaning with the wind
       const yy = ((s2 * top - this.time * fall * (0.8 + s3 * 0.4)) % top + top) % top;
       const wx = c.x + (s0 - 0.5) * span * 2 + (top - yy) * slant / fall;
-      const wz = c.z + (s1 - 0.4) * span * 1.4;
+      const wz = c.z + (s1 - 0.15) * span;
       const wy = c.y - 12 + yy;
       // which bay this streak is over, to put it behind the front (all) or in the drizzle (a few)
       const bay = Math.atan2(wx, wz + R) * R / BAY_W + (BAYS - 1) / 2;
       const show = bay < g.front - 0.3 || (bay < g.front + DRIZZLE && s3 < 0.18);
-      const j = i * 6, len = show ? 0.9 + s3 * 0.6 : 0;
-      P[j] = wx; P[j + 1] = wy; P[j + 2] = wz; P[j + 3] = wx - len * slant / fall; P[j + 4] = wy + len; P[j + 5] = wz;
+      pos.set(wx, wy, wz); m4.compose(pos, q, show ? one : zero); this.rain.setMatrixAt(i, m4);
     }
-    (this.rain.geometry.attributes.position as T.BufferAttribute).needsUpdate = true;
+    this.rain.instanceMatrix.needsUpdate = true;
+    // the concrete darkens bay by bay as the front soaks it
+    if (Math.abs(g.front - this.wetFront) > 0.02) {
+      this.wetFront = g.front;
+      const col = new T.Color();
+      for (const w of this.wetMeshes) {
+        for (let i = 0; i < w.bays.length; i++) {
+          const k = clamp(g.front - w.bays[i] + 0.3, 0, 1);
+          col.copy(w.base[i]).multiply(new T.Color(1 - k * 0.42, 1 - k * 0.38, 1 - k * 0.3)); w.im.setColorAt(i, col);
+        }
+        if (w.im.instanceColor) w.im.instanceColor.needsUpdate = true;
+      }
+    }
     for (const m of this.curtains) {
       const x = g.front - 0.5 - (m.userData.k as number);
       m.position.copy(facadeAt(x, 0, 40)); m.position.y = 50; m.rotation.set(0, phiOf(x) + PI / 2, 0);

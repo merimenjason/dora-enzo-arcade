@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 29-11-2026
 
+### Added
+
+- **Squall** (preview, at `/squall` only, not yet in the arcade menu): a Sumatra squall is ninety seconds from an Ang Mo Kio HDB block. Dora climbs the outside, pole to pole and ledge to aircon ledge, grabbing washing and catching it as gusts blow it down; Enzo runs the corridors inside, pushing poles out as bridges and pulling them in. Crows go for the pegs. One round on a 12-floor block, solo with Enzo as a helper or two players on one keyboard, scored by washing saved dry or damp.
+
 ### Documentation
 
 - Added `art/blender/chinchilla.py`, a headless Blender script that builds rigged, animated Dora and Enzo models in each game's outfit and exports them as `.glb` for the 3D games.
