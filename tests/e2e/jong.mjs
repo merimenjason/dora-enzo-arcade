@@ -58,7 +58,7 @@ const readable = async (where) => {
 /** the popups (Perfect!, Got the lettuce!, Bow!, Jaw snap +3 ...): each a dark pill, at least 16px, high contrast, and fully
  *  opaque for most of its life. Waits for one with `want` in it first when given; shoots it as jong-11-popup-<name>. */
 const popups = async (where, want, name) => {
-  if (want) await until((w) => [...document.querySelectorAll('.jg-toast')].some((e) => e.textContent.includes(w)), want, 8000);
+  if (want) await until((w) => [...document.querySelectorAll('.jg-toast')].some((e) => new RegExp(w).test(e.textContent)), want, 8000);
   const bad = await page.evaluate(() => {
     const px = (s) => (s.match(/[\d.]+/g) || []).map(Number);
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -79,18 +79,27 @@ const popups = async (where, want, name) => {
   if (name) { await wait(200); await shot(`11-popup-${name}`); }
 };
 /** the banners and toasts: none on top of another, and none cut off by the edge of the screen */
-const bannersClear = async (where) => {
-  const r = await page.evaluate(() => {
-    const els = [...document.querySelectorAll('.jg-toast, .jg-call p, .jg-prompt p.jg-p1')].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() })).filter((e) => e.b.width > 0);
+const overlaps = () => page.evaluate(() => {
+    const PILL_GAP = 6; // popups must keep a clear gap between them, not just not overlap: touching pills read as one smear
+    const els = [...document.querySelectorAll('.jg-toast, .jg-call p, .jg-prompt p.jg-p1')].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect(), pill: e.classList.contains('jg-toast') })).filter((e) => e.b.width > 0);
     const bad = [];
     for (let i = 0; i < els.length; i++) {
       const a = els[i].b;
       if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) bad.push(`clipped: ${els[i].t}`);
-      for (let j = i + 1; j < els.length; j++) { const b = els[j].b; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${els[i].t} / ${els[j].t}`); }
+      for (let j = i + 1; j < els.length; j++) { const b = els[j].b, m = els[i].pill && els[j].pill ? PILL_GAP : 0; if (a.left < b.right && b.left < a.right && a.top < b.bottom + m && b.top < a.bottom + m) bad.push(`${els[i].t} / ${els[j].t}`); }
     }
     return { n: els.length, bad };
   });
+const bannersClear = async (where) => {
+  const r = await overlaps();
   ok(r.bad.length === 0, `${where}: ${r.n} banners and toasts, none overlapping or cut off ${r.bad.join('; ')}`);
+};
+/** a burst of popups: sampled every 100ms through their whole life, fading ones included, none overlaps another */
+const stackClear = async (where, press, n = 4) => {
+  const bad = new Set(); let most = 0;
+  for (let k = 0; k < n; k++) { await press(); for (let t = 0; t < 3; t++) { const r = await overlaps(); r.bad.forEach((b) => bad.add(b)); most = Math.max(most, r.n); await wait(100); } }
+  for (let t = 0; t < 22; t++) { const r = await overlaps(); r.bad.forEach((b) => bad.add(b)); most = Math.max(most, r.n); await wait(100); }
+  ok(bad.size === 0 && most >= 3, `${where}: up to ${most} popups at once, fading ones too, none overlapping ${[...bad].join('; ')}`);
 };
 /** a key badge's point lies inside the inset of the poles you can pick */
 const inInset = (k, r) => !!r && r.on && k.x * r.W >= r.x - 2 && k.x * r.W <= r.x + r.w + 2 && k.y * r.H >= r.y - 2 && k.y * r.H <= r.y + r.h + 2;
@@ -199,6 +208,7 @@ try {
   await page.keyboard.press('ArrowLeft'); await until(() => window.__jong().game.choice?.dir === 'left'); checks++;
   await page.keyboard.press('KeyW'); await until(() => window.__jong().log.includes('nochoice')); checks++;
   ok((await game()).choice.dir === 'left', 'W with no pole ahead keeps the pick');
+  await stackClear('a burst of popups', () => page.keyboard.press('KeyW'));
   s = await st(); ok(s.markers.length === 2 && s.markers.filter((m) => m.sel).length === 1, 'two pole markers, one picked');
   ok(await page.locator('.jg-key').count() === 2, 'two key labels over the poles');
   await wait(400); await shot('2-pole-choice'); await readable('dance HUD'); await keysClear('the first pole');
@@ -207,7 +217,7 @@ try {
   for (const [key, move] of [['KeyQ', 'blink'], ['KeyE', 'jaw'], ['KeyS', 'shake']]) {
     await beforeBeat(); await page.keyboard.press(key);
     await until((m) => window.__jong().log.some((l) => l.startsWith(`flourish:${m}`)), move);
-    await popups(`after the ${move}`, '+3', move);
+    await popups(`after the ${move}`, '\\+3', move);
     s = await st(); ok(s.log.some((l) => l.startsWith(`flourish:${move}:3`)), `${key} plays the ${move} on the beat for cheer`);
     await until(() => window.__jong().game.lion === 'idle');
   }
@@ -249,7 +259,7 @@ try {
 
   // a whole solo dance by the obvious route: 0 2 4 7 (firecrackers) 10 (a big leap) 11 12, then the lettuce
   await until(() => window.__jong().game.phase === 'stand');
-  await jumpTo(2); await popups('after a jump', 'Perfect', 'jump'); await landed(2);
+  await jumpTo(2); await popups('after a jump', 'Perfect|Good', 'jump'); await landed(2);
   await jumpTo(4); await landed(4);
   await jumpTo(7); await landed(7);
   ok((await st()).log.includes('fire'), 'landing on pole 7 lights the firecrackers');
@@ -275,7 +285,7 @@ try {
   await beforeBeat(true); await page.keyboard.press('KeyE');
   await until(() => window.__jong().log.some((l) => l.startsWith('flourish:jaw')));
   ok((await st()).log.includes('flourish:jaw:4'), 'E on the beat snaps the jaw on the lettuce for cheer');
-  await popups('after the chew', 'Jaw snap +4', 'chew');
+  await popups('after the chew', 'Jaw snap \\+4', 'chew');
   await popups('at the bow', 'Bow!', 'bow');
   await until(() => window.__jong().screen === 'results');
   s = await st();

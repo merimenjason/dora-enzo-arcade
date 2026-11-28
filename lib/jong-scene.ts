@@ -28,13 +28,14 @@ const STAND_CAM = [2.95, 1.6, 0.55], STAND_LOOK = 0.3, WIDE_FOV = 9, TALL_LOOK =
 const LINE_Y = 6.0; // the height of the lantern lines over the mat, up out of the low camera's way
 const CLOTH_SAG = 0.2, CLOTH_TAPER = 0.965; // how far the cloth dips between the dancers; how much each cloth bone narrows
 const FW_FRAME = 0.14; // seconds per frame of a painted firework
-const JAW_OPEN = -0.7, HEAD_REAR = -0.3;
-const TONE_EXPOSURE = 1.15;
+const JAW_OPEN = -0.7, HEAD_REAR = -0.3; // how far a show-off opens the jaw on top of its clip, and how far the head rears back (radians)
+const TONE_EXPOSURE = { shop: 1.0, voiddeck: 1.0, evening: 1.15 }; // per stage: the day keeps its colour, the night a little lift
 const LAND_PUFF = 0.35; // seconds a landing puff lasts
-const LETTUCE_SIZE = 1.6;
+const LETTUCE_SIZE = 1.6; // the lettuce head about as big as the lion's eyes and mirror together
 const LID_SHUT = 3.3; // radians about the lid bone's own Y that swing a lid from open right down over the eye
-const BLINK_SHUT = 0.12; // seconds the lids stay fully shut in a blink // the lettuce head about as big as the lion's eyes and mirror together // how far a show-off opens the jaw on top of its clip (radians)
-const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung out to the side and grown, so it shows from the play camera // how far Enzo's tail is swung down and back, out from under the cloth (it is also turned 0.55 to one side so it clears the lion's tuft)
+const BLINK_SHUT = 0.12, LID_GROW = 0.16; // seconds the lids stay fully shut in a blink; how much a shut lid swells to hide the pupil and catchlight
+const LASH = [0.425, 4.5, 0.009]; // the lash line on a shut lid: its height at the eye's middle, how much it curves down at the sides, its half width
+const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung down and back, out to the side and grown, so it shows from the play camera
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -104,7 +105,7 @@ export class JongScene {
     this.renderer = r;
     this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = TONE_EXPOSURE; r.outputColorSpace = T.SRGBColorSpace;
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = TONE_EXPOSURE.shop; r.outputColorSpace = T.SRGBColorSpace;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.scene.background = new T.Color(0x9cc8ef);
     this.scene.fog = new T.Fog(0xc6dcef, 30, 90);
@@ -130,7 +131,7 @@ export class JongScene {
     if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); }
     return t;
   }
-  private lettuceMats: Record<string, T.Material> = {}; private lidRest = new Map<string, T.Quaternion>();
+  private lettuceMats: Record<string, T.Material> = {}; private lidRest = new Map<string, T.Quaternion>(); private glints: T.Mesh[] = [];
   private lettuceMat(n: string, old: T.MeshStandardMaterial) {
     const c = n === 'leaf' ? new T.Color(0x5fd23a) : n === 'leafpale' ? new T.Color(0xc8f27a) : n === 'packet' ? new T.Color(0xe0121c) : old.color.clone();
     const mt = this.toon(c); mt.lightsNode = this.figLights; mt.name = n;
@@ -167,6 +168,7 @@ export class JongScene {
       const m = o as T.Mesh; if (!m.isMesh) return;
       m.castShadow = true; m.receiveShadow = who === 'set';
       const old = m.material as T.MeshStandardMaterial, n = old.name;
+      if (who === 'lion' && n === 'glint') this.glints.push(m);
       if (n === 'whisker' || n === 'shine' || n === 'mirror' || n === 'glint') { m.material = new T.MeshBasicNodeMaterial({ color: n === 'whisker' ? old.color : new T.Color(n === 'mirror' ? 0xeaf4ff : 0xffffff) }); m.castShadow = false; return; }
       if (who === 'chin') {
         const mt = this.toon(old.color.clone());
@@ -185,8 +187,14 @@ export class JongScene {
         mt.lightsNode = this.figLights;
         // the teeth stay white inside the open mouth's shade
         if (n === 'teeth') (mt as unknown as { emissiveNode: unknown }).emissiveNode = vec3(0.42, 0.41, 0.38);
-        // the eyelids: gold fur, so a blink reads against the red face
-        if (n === 'lid') mt.colorNode = vec3(1.0, 0.74, 0.2).mul(mix(float(0.7), float(1.1), texture(maps.fur, uv().mul(vec2(4, 2))).r));
+        // the eyelids: deep red fur with a dark lash line along the closing edge, so a shut eye reads as a lid
+        if (n === 'lid') { // the nose and the horn pom share this material; they sit on the middle line, the lids out to the sides
+          const furRed = vec3(0.78, 0.1, 0.07).mul(mix(float(0.7), float(1.15), texture(maps.fur, uv().mul(vec2(6, 3))).r));
+          // the lash: a dark smile-shaped line across a shut lid, just under the eye's middle (the eyes sit at x ±0.15, height 0.44)
+          const dx = abs(positionLocal.x).sub(0.15), lineY = float(LASH[0]).sub(dx.mul(dx).mul(LASH[1]));
+          const lash = float(1).sub(smoothstep(float(LASH[2]), float(LASH[2] * 1.8), abs(positionLocal.y.sub(lineY)))).mul(smoothstep(float(0.06), float(0.1), abs(positionLocal.x)));
+          mt.colorNode = mix(furRed, vec3(0.12, 0.02, 0.02), lash);
+        }
         if (n === 'face') mt.colorNode = mix(texture(maps.silk, positionLocal.zy.mul(2.5)).rgb, texture(maps.face, uv()).rgb, smoothstep(float(0.55), float(0.85), normalLocal.z));
         m.material = mt; return;
       }
@@ -414,6 +422,7 @@ export class JongScene {
     }
     this.hemi.color.setHex(L.hemi[0]); this.hemi.groundColor.setHex(L.hemi[1]); this.hemi.intensity = L.hemi[2];
     this.sun.color.setHex(L.sun[0]); this.sun.intensity = L.sun[1];
+    this.renderer.toneMappingExposure = TONE_EXPOSURE[st.key];
     const F = 'fig' in L ? L.fig : { hemi: L.hemi, sun: L.sun, rim: 0 };
     this.figHemi.color.setHex(F.hemi[0]); this.figHemi.groundColor.setHex(F.hemi[1]); this.figHemi.intensity = F.hemi[2];
     this.figSun.color.setHex(F.sun[0]); this.figSun.intensity = F.sun[1]; this.figRim.intensity = F.rim;
@@ -500,9 +509,12 @@ export class JongScene {
       const hd = this.lion.bones.get('head'); if (hd && env > 0) hd.quaternion.multiply(this.q1.setFromEuler(this.e1.set(HEAD_REAR * env, 0, 0)));
     }
     // a blink shuts both gold lids right over the eyes and holds them there for a moment, so it reads from the play camera
+    for (const m of this.glints) m.visible = true;
     if (g && g.lion === 'blink') {
       const k = sinceTicks(g.lionT), a = k < 0.06 ? k / 0.06 : k < 0.06 + BLINK_SHUT ? 1 : k < 0.14 + BLINK_SHUT ? 1 - (k - 0.06 - BLINK_SHUT) / 0.08 : 0;
-      for (const [n, sg] of [['lidL', 1], ['lidR', -1]] as const) { const b = this.lion.bones.get(n), q0 = this.lidRest.get(n); if (b && q0 && a > 0) b.quaternion.slerp(this.q1.copy(q0).multiply(new T.Quaternion().setFromEuler(this.e1.set(0, LID_SHUT * sg, 0))), a); }
+      for (const m of this.glints) m.visible = a < 0.5; // the eye's catchlights would poke through a shut lid
+      for (const [n, sg] of [['lidL', 1], ['lidR', -1]] as const) { const b = this.lion.bones.get(n), q0 = this.lidRest.get(n); if (b) b.scale.setScalar(1 + LID_GROW * a); // a shade bigger shut, so the pupils and catchlights stay under it
+        if (b && q0 && a > 0) b.quaternion.slerp(this.q1.copy(q0).multiply(new T.Quaternion().setFromEuler(this.e1.set(0, LID_SHUT * sg, 0))), a); }
     }
     // Enzo's grey tail sticks out behind, under the hem, and wags as he dances
     const et = this.enzo.bones.get('tail');

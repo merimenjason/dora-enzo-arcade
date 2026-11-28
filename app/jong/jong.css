@@ -98,12 +98,13 @@
 .jg-call{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--gold);border:2px solid #fff3c4;border-radius:12px;padding:.15em 1em;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 .jg-call p{color:var(--ink) !important;font-weight:800;font-size:1.1em;margin:0 !important}
 /* the words that pop up stack down one side, the side away from the lion, so they never cover its face */
-.jg-toasts{position:absolute;top:150px;display:flex;flex-direction:column;gap:.3em;max-width:34vw}
+.jg-toasts{position:absolute;top:150px;display:flex;flex-direction:column;gap:12px;max-width:34vw}
 .jg-toasts.left{left:16px;align-items:flex-start} .jg-toasts.right{right:16px;align-items:flex-end}
 /* every popup is a dark pill, at least 16px, and stays fully opaque until its last moment */
 .jg-shell .jg-toast{font-family:'Lilita One',sans-serif;font-size:max(22px,1.5em);line-height:1.25;padding:.15em .75em;border-radius:999px;background:rgba(30,4,4,.92);border:2px solid rgba(255,200,80,.55);box-shadow:0 2px 8px rgba(0,0,0,.35);animation:jg-pop 1.8s ease-out forwards;margin:0 !important}
 .jg-toast.gold{color:var(--gold) !important} .jg-toast.good{color:var(--jade) !important} .jg-toast.bad{color:var(--hurt) !important} .jg-shell .jg-toast.info{color:var(--cream) !important;font-family:'Nunito',sans-serif;font-weight:800;font-size:max(17px,1.1em)}
-@keyframes jg-pop{0%{transform:scale(.7);opacity:0}8%{transform:scale(1.08);opacity:1}14%{transform:scale(1)}88%{opacity:1;transform:none}100%{transform:translateY(-10px);opacity:0}}
+/* no movement at the end: a fading pill keeps its own slot, so it never slides over the one above */
+@keyframes jg-pop{0%{transform:scale(.9);opacity:0}8%{transform:scale(1.02);opacity:1}14%{transform:none}88%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion: reduce){.jg-toast{animation:none}}
 @media (max-width:900px){.jg-panel-start,.jg-panel-results{width:auto;right:3.5%}.jg-startcard .jg-cardart{left:0;width:100%}}
 
