@@ -3,9 +3,12 @@
 // pole that way), each flourish (Q blink, E jaw, S shake), a late jump stumbling on the same pole, an on-beat hop
 // landing on the next pole, pause on Esc and P with the dance frozen and keys locked, T locked while dancing, M in the
 // dance, R to restart; then a whole solo dance by the obvious route with a head shake at the firecrackers and the
-// lettuce plucked, its results card, the save under jong-v1, Space to dance again and Esc back to the start card; then
-// two players on the strict window: a big leap with only Dora's key stumbling on Enzo, and Space with Enter leaping
-// together. Fails on any page error, a missing clip, figures under 30 px, sideways scroll or card text under 4.5:1.
+// lettuce plucked, its results card (a readable new best, the next stage opened), the save under jong-v2, Space on to
+// the next stage and Esc back to the start card; then the stage picker and two players on the strict window on the
+// first stage: a big leap with only Dora's key stumbling on Enzo, Space with Enter leaping together, and the crowd's
+// call answered on the beat; then the opening of each later stage. Fails on any page error, a missing clip, figures
+// under 30 px, sideways scroll, card or HUD text under 4.5:1 or under 12 px, or words that pop up on top of each
+// other or over the lion.
 // Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves the screenshots.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -46,10 +49,25 @@ const readable = async (where) => {
       const a = lum(px(getComputedStyle(el).color).slice(0, 3)), b = lum(bgOf(el));
       const cr = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       if (cr < 4.5) out.push(`${el.textContent.trim().slice(0, 30)} (${cr.toFixed(2)}:1)`);
+      const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < 12) out.push(`${el.textContent.trim().slice(0, 30)} (${fs}px)`);
     }
     return out;
   });
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
+};
+/** the words that pop up: never on top of each other, and on the side of the screen away from the lion */
+const toastsClear = async (where) => {
+  const r = await page.evaluate(() => {
+    const ts = [...document.querySelectorAll('.jg-toast')].map((t) => t.getBoundingClientRect()).filter((b) => b.width > 2);
+    const s = window.__jong(), W = innerWidth, lion = s.lionBox;
+    let overlap = 0, onLion = 0;
+    for (let i = 0; i < ts.length; i++) {
+      for (let j = i + 1; j < ts.length; j++) { const a = ts[i], b = ts[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap++; }
+      const a = ts[i]; if (lion && a.left < lion.x1 * W && lion.x0 * W < a.right && a.top < lion.y1 * innerHeight && lion.y0 * innerHeight < a.bottom) onLion++;
+    }
+    return { n: ts.length, overlap, onLion };
+  });
+  ok(r.overlap === 0 && r.onLion === 0, `${where}: ${r.n} words up, none on another (${r.overlap}) or on the lion (${r.onLion})`);
 };
 const noScroll = async (where) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `no sideways scroll on ${where}`);
 /** wait until the dancers stand and the next beat is a few ticks away (frames here can be slow, so leave room) */
@@ -80,7 +98,7 @@ const landed = async (to) => {
 try {
   await page.goto(`${base}/jong`, { waitUntil: 'load' });
   await page.waitForSelector('main[data-ready="true"]', { timeout: 120000 });
-  await page.evaluate(() => { try { localStorage.removeItem('jong-v1'); } catch {} }); await page.reload({ waitUntil: 'load' });
+  await page.evaluate(() => { try { localStorage.removeItem('jong-v2'); } catch {} }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('main[data-ready="true"]', { timeout: 120000 });
   let s = await st();
   ok(s.screen === 'start' && s.backend, `start card with a 3D backend (${s.backend})`);
@@ -99,7 +117,9 @@ try {
   await page.getByRole('button', { name: /1 player/ }).click(); ok((await st()).save.twoP === false, 'the 1 player button');
   await page.keyboard.press('KeyM'); ok((await st()).save.muted === true, 'M mutes'); ok((await page.locator('.jg-mute').textContent()).includes('off'), 'the sound button says off');
   await page.keyboard.press('KeyM'); ok((await st()).save.muted === false, 'M unmutes');
-  ok(JSON.parse(await page.evaluate(() => localStorage.getItem('jong-v1'))).v === 1, 'the save is under jong-v1');
+  ok(JSON.parse(await page.evaluate(() => localStorage.getItem('jong-v2'))).v === 2, 'the save is under jong-v2');
+  ok(await page.locator('.jg-stages button').count() === 3 && await page.locator('.jg-stages button:disabled').count() === 2, 'three stages on the start card, the later two shut');
+  await page.keyboard.press('KeyD'); ok((await st()).save.stage === 0, 'D cannot pick a stage that is shut');
 
   // the count-in
   await page.keyboard.press('Space');
@@ -139,10 +159,11 @@ try {
   await until(() => { const g = window.__jong().game; return g.phase === 'stand' && g.off >= 15 && g.off <= 19; });
   await page.keyboard.press('Space');
   await until(() => window.__jong().log.some((l) => l.startsWith('stumble:')));
-  await wait(120); await shot('3-stumble');
-  s = await st(); ok(s.game.at === at0 && s.game.cheer < c0, 'a late jump stumbles on the same pole and costs cheer');
+  await wait(60); s = await st(); await shot('3-stumble');
+  ok(s.game.at === at0 && s.game.cheer < c0, 'a late jump stumbles on the same pole and costs cheer');
   ok(s.game.phase === 'stumble' && s.game.dora === 'stumble' && s.playing.dora === 'jong-stumble', 'Dora plays her stumble');
   ok(await page.locator('.jg-toast.bad').count() > 0, 'a stumble word pops up');
+  await toastsClear('a stumble');
 
   // an on-beat hop
   await until(() => window.__jong().game.phase === 'stand');
@@ -165,18 +186,19 @@ try {
   await page.keyboard.press('KeyR'); await until(() => { const g = window.__jong().game; return g.at === 0 && g.t < 200; });
   ok((await game()).phase === 'intro', 'R starts the dance again');
 
-  // a whole solo dance by the obvious route: 0 2 4 7 (firecrackers) 10 11 12, then the lettuce
+  // a whole solo dance by the obvious route: 0 2 4 7 (firecrackers) 10 (a big leap) 11 12, then the lettuce
   await until(() => window.__jong().game.phase === 'stand');
   await jumpTo(2); await landed(2);
   await jumpTo(4); await landed(4);
-  await jumpTo(7); await until(() => window.__jong().game.phase === 'air'); await wait(100); await shot('5-mid-leap'); await landed(7);
+  await jumpTo(7); await landed(7);
   ok((await st()).log.includes('fire'), 'landing on pole 7 lights the firecrackers');
   await until(() => window.__jong().log.includes('bang')); await shot('6-firecrackers');
   await beforeBeat(); await page.keyboard.press('KeyS');
   await until(() => window.__jong().log.includes('scare') || window.__jong().log.includes('stumble:startle'));
   ok((await st()).log.includes('scare'), 'S shakes the head and scares the firecrackers off');
   await until(() => !window.__jong().game.fire);
-  await jumpTo(10); await landed(10);
+  await jumpTo(10); await until(() => { const g = window.__jong().game; return g.air && g.t - g.air.t0 > (g.air.t1 - g.air.t0) * 0.4; }); await shot('5-mid-leap'); await landed(10);
+  ok((await st()).log.some((l) => l.startsWith('jump:leap')), 'pole 7 to 10 is a big leap');
   await jumpTo(11); await landed(11);
   await page.keyboard.press('KeyD'); await until(() => window.__jong().log.at(-1) === 'nochoice'); checks++;
   await page.keyboard.press('ArrowUp'); await until(() => window.__jong().log.at(-1) === 'select:ahead'); checks++;
@@ -193,21 +215,29 @@ try {
   ok((await st()).log.includes('flourish:jaw:4'), 'E on the beat snaps the jaw on the lettuce for cheer');
   await until(() => window.__jong().screen === 'results');
   s = await st();
-  ok(s.save.plays === 1 && s.save.cleared === 1 && s.save.best === s.game.cheer, `the dance is saved (cheer ${s.game.cheer})`);
+  ok(s.save.plays === 1 && s.save.stages[0].cleared === 1 && s.save.stages[0].best === s.game.cheer && s.save.unlocked === 2, `the dance is saved and the next stage opened (cheer ${s.game.cheer})`);
   ok(await page.locator('.jg-grades').textContent().then((t) => t.includes('Perfect')), 'the results card shows the timing grades');
+  ok(await page.locator('.jg-best').isVisible() && await page.locator('.jg-opened').isVisible(), 'the results card says new best and names the stage that opened');
+  const bestPx = await page.locator('.jg-best').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)); ok(bestPx >= 16, `"new best" is big enough to read (${bestPx}px)`);
   await readable('results card'); await noScroll('the results card'); await wait(300); await shot('8-results');
-  await page.keyboard.press('Space'); await until(() => window.__jong().screen === 'play' && window.__jong().game.t < 200); checks++;
+  ok(await page.getByRole('button', { name: /Next stage/ }).isVisible(), 'the results card offers the next stage');
+  await page.keyboard.press('Space'); await until(() => window.__jong().screen === 'play' && window.__jong().game.t < 200);
+  ok((await st()).game.stage === 1, 'Space goes on to the next stage');
+  await until(() => window.__jong().stageKey === 'voiddeck'); checks++;
   await page.keyboard.press('Escape'); await until(() => window.__jong().paused);
   await page.getByRole('button', { name: 'Start card' }).click(); await until(() => window.__jong().screen === 'start'); checks++;
 
-  // two players on the strict window
+  // the stage picker, then two players on the strict window on the first stage
+  ok((await st()).save.stage === 1 && await page.locator('.jg-stages button:disabled').count() === 1, 'two stages open, the second picked');
+  await page.keyboard.press('KeyA'); ok((await st()).save.stage === 0, 'A picks the first stage again');
   await page.keyboard.press('Digit2'); await page.keyboard.press('KeyT');
   s = await st(); ok(s.save.twoP && !s.save.assist, 'two players, strict');
   await page.keyboard.press('Enter'); await until(() => window.__jong().game?.phase === 'stand');
-  ok((await game()).twoP && (await game()).win === 6, 'the dance is two players on the strict window');
+  ok((await game()).twoP && (await game()).win === 6 && (await game()).stage === 0, 'the dance is two players on the strict window, first stage');
   await jumpTo(2); await landed(2); await jumpTo(4); await landed(4);
-  await page.keyboard.press('KeyA'); await until(() => window.__jong().game.choice?.to === 6);
+  await page.keyboard.press('KeyW'); await until(() => window.__jong().game.choice?.to === 6);
   ok((await game()).choice.kind === 'leap', 'pole 6 is a big leap');
+  ok(await page.locator('.jg-both').count() > 0, 'the beat bar shows both paws on the coming beats for a two-player leap');
   ok(await page.locator('.jg-sync span').textContent().then((t) => t.includes('Enter')), 'the sync panel asks for Space + Enter');
   await beforeBeat(); await page.keyboard.press('Space');
   await until(() => window.__jong().log.some((l) => l.startsWith('stumble:')) || window.__jong().game.phase === 'air');
@@ -216,10 +246,32 @@ try {
   ok((await st()).log.some((l) => l.startsWith('jump:leap')), 'the leap is graded');
   await wait(200); await shot('9-two-player-leap');
   await landed(6);
+  // the crowd calls for a blink on pole 6: answer it on the beat
+  ok((await st()).log.includes('call') && (await game()).call?.move === 'blink', 'the crowd calls for a blink on pole 6');
+  ok(await page.locator('.jg-call').isVisible(), 'the call shows as a banner');
+  await readable('the call banner');
+  await beforeBeat(); await page.keyboard.press('KeyQ'); await until(() => window.__jong().log.includes('answer') || window.__jong().game.call === null);
+  ok((await st()).log.includes('answer'), 'Q on the beat answers the crowd'); await wait(150); await shot('9b-crowd-call');
+  await toastsClear('the crowd cheering');
   ok((await game()).choices.some((c) => c.to === 10 && c.kind === 'leap'), 'pole 6 has a big leap to 10');
   ok(await jumpTo(10, { enter: 'ArrowDown' }) === 'air', 'Space with the down arrow (Enzo) leaps together too');
   await landed(10);
   await noScroll('the dance');
+
+  // the later stages' openings (the third opened here by the save, as clearing the second is a long dance)
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('jong-v2')); s.unlocked = 3; s.twoP = false; s.assist = true; localStorage.setItem('jong-v2', JSON.stringify(s)); });
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('main[data-ready="true"]', { timeout: 120000 });
+  for (const [k, key] of [[1, 'voiddeck'], [2, 'evening']]) {
+    await page.locator('.jg-stages button').nth(k).click(); ok((await st()).save.stage === k, `stage ${k + 1} picked`);
+    await page.keyboard.press('Space'); await until((kk) => window.__jong().stageKey === kk && window.__jong().game?.phase === 'stand', key);
+    const g = await game(); ok(g.stage === k && g.beatLen < 40, `stage ${k + 1} dances faster (${g.beatLen} ticks a beat)`);
+    await wait(1200); s = await st();
+    ok(s.px.dora >= 30 && s.px.lion >= 30, `stage ${k + 1}: figures are at least 30 px`);
+    ok(s.markers.length > 0 && s.markers.every((m) => m.on && m.x > 0.02 && m.x < 0.98 && m.y > 0.02 && m.y < 0.98), `stage ${k + 1}: the first choices are on screen`);
+    await shot(`10-stage${k + 1}`); await readable(`stage ${k + 1} HUD`);
+    await page.keyboard.press('Escape'); await until(() => window.__jong().paused);
+    await page.getByRole('button', { name: 'Start card' }).click(); await until(() => window.__jong().screen === 'start');
+  }
 
   ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
   console.log(`jong e2e: ${checks} checks passed`);

@@ -23,6 +23,7 @@ const art = (n: string) => `/art/jong/${n}`;
 const FIG = 0.82;
 /** the lion's head and cloth, at this scale its head is about the size of a dancer's upper body */
 const LION = 0.92;
+const TAIL_TIP = 1.0; // how far Enzo's tail is swung down and back, out from under the cloth
 /** where each pole stands in the world: forward in the engine is -Z here */
 const W = (x: number, z: number) => new T.Vector3(x, 0, -z);
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -60,7 +61,8 @@ export class JongScene {
   /** bones the springs move, with their rest turn, put back before each frame's clip */
   private springRest = new Map<T.Bone, T.Quaternion>();
   private sp = { side: { x: 0, v: 0 } as Spring, up: { x: 0, v: 0 } as Spring, fore: { x: 0, v: 0 } as Spring, last: new T.Vector3(), vel: new T.Vector3(), init: false };
-  private landT = -9; private flick = { t: 0, side: 1, next: 2 };
+  private enzoTail: T.Quaternion | null = null; private tailE = new T.Euler();
+  private flick = { t: 0, side: 1, next: 2 };
   /** a fixed orbit round the lion for screenshots and checks: azimuth and elevation in degrees, distance in metres */
   debugCam: { az: number; el: number; dist: number } | null = null;
   private camSide = 1;
@@ -160,6 +162,8 @@ export class JongScene {
   /** the clip names in each figure's .glb, for the tests */
   clips() { return { dora: [...this.dora.actions.keys()], enzo: [...this.enzo.actions.keys()], lion: [...this.lion.actions.keys()] }; }
   /** which clip each figure is playing now, for the tests */
+  /** browser tests and screenshots: hide one figure to look at the others */
+  show(which: 'dora' | 'enzo' | 'lion', on: boolean) { this[which].root.visible = on; }
   playing() { return { dora: this.dora.cur, enzo: this.enzo.cur, lion: this.lion.cur }; }
   /** which stage the set is dressed for, for the tests */
   get stageKey() { return this.stage.key; }
@@ -370,6 +374,9 @@ export class JongScene {
     this.play(this.lion, LION_CLIP[ls], ls === 'idle' ? this.now : sinceTicks(g!.lionT), ls === 'idle');
     for (const [b, q] of this.springRest) b.quaternion.copy(q);
     for (const f of [this.dora, this.enzo, this.lion]) f.mixer.update(dt);
+    // Enzo's grey tail sticks out behind, under the hem, and wags as he dances
+    const et = this.enzo.bones.get('tail');
+    if (et) { if (!this.enzoTail) this.enzoTail = et.quaternion.clone(); this.tailE.set(TAIL_TIP + Math.sin(this.now * 4.2) * 0.12, 0, Math.sin(this.now * 2.7) * 0.35); et.quaternion.copy(this.enzoTail).multiply(new T.Quaternion().setFromEuler(this.tailE)); }
     this.dora.root.updateMatrixWorld(true); this.enzo.root.updateMatrixWorld(true);
     // ---- the lion head is held up above Dora's head on her raised paws; it nods on the beat
     const pawL = this.paw(this.dora, 'armL'), pawR = this.paw(this.dora, 'armR');
@@ -441,9 +448,9 @@ export class JongScene {
       // the side, a touch ahead, so a leap crosses the frame with the gap below it
       const air = g.air, a = P[air.from], b = P[air.to];
       const mid = W((a.x + b.x) / 2, (a.z + b.z) / 2).setY(Math.max(a.h, b.h));
-      look = mid.clone().add(new T.Vector3(0, 0.35, 0)); want = mid.clone().addScaledVector(rightF, 5.2 * this.camSide).addScaledVector(fwd, 0.5).setY(low(mid.y) + 0.1);
+      look = mid.clone().add(new T.Vector3(0, 0.75, 0)); want = mid.clone().addScaledVector(rightF, 6.0 * this.camSide).addScaledVector(fwd, 0.5).setY(low(mid.y) + 0.35);
     } else if (g.phase === 'pluck' || g.phase === 'chew' || g.phase === 'bow' || g.phase === 'done') {
-      look = focus.clone().add(new T.Vector3(0, 1.1, 0)); want = focus.clone().addScaledVector(fwd, 2.8).addScaledVector(rightF, -1.6).setY(low(focus.y) + 0.2);
+      look = focus.clone().add(new T.Vector3(0, 0.55, 0)); want = focus.clone().addScaledVector(fwd, 3.4).addScaledVector(rightF, -1.5).setY(focus.y + 0.6);
     } else {
       const cs = g.choices.filter((c) => c.to >= 0);
       const at = (i: number) => W(P[i].x, P[i].z).setY(P[i].h);
@@ -454,13 +461,15 @@ export class JongScene {
       let side = others > 0.15 ? -1 : others < -0.15 ? 1 : (this.camSide || 1);
       const here = P[g.at]; if (here.fire && Math.abs(rightF.x) > 0.2) side = Math.sign(rightF.x) * (here.x > 0 ? -1 : 1);
       this.camSide = side;
-      // just landed (and during the count-in): a front three-quarter on the lion's face; then it swings out to the side
-      // to show the poles ahead
-      const landed = g.phase === 'intro' ? 1 : Math.max(0, 1 - (this.now - this.landT) / 0.9);
+      // during the count-in a front three-quarter on the lion's face; then it swings out to the side to show the poles
+      // ahead, and stays there between jumps so the choices are always in view
+      const landed = g.phase === 'intro' ? 1 : 0;
       const lookC = focus.clone().lerp(selP, 0.5).lerp(mid, 0.15).add(new T.Vector3(0, 0.3, 0));
       const lookF = focus.clone().add(new T.Vector3(0, 0.55, 0));
       look = lookC.lerp(lookF, landed * 0.7);
-      const wantC = focus.clone().addScaledVector(fwd, 1.5).addScaledVector(rightF, 5.0 * side).setY(low(Math.max(focus.y, selP.y)));
+      const wantC = focus.clone().addScaledVector(fwd, 1.2).addScaledVector(rightF, 5.0 * side).setY(low(Math.max(focus.y, selP.y)) + 0.3);
+      // stand well back from every pole you can pick, so its marker never runs off the top of the screen
+      for (let k = 0; k < 3; k++) for (const c of cs) { const p = at(c.to), d = Math.hypot(p.x - wantC.x, p.z - wantC.z); if (d < 4.2) wantC.addScaledVector(rightF, (4.2 - d) * side); }
       const wantF = focus.clone().addScaledVector(fwd, 3.6).addScaledVector(rightF, 3.0 * side).setY(low(focus.y) + 0.15);
       want = wantC.lerp(wantF, landed * 0.75);
     }
@@ -553,7 +562,7 @@ export class JongScene {
   event(e: Ev, g: JongGame) {
     const at = this.lion.root.position.clone();
     switch (e.type) {
-      case 'land': this.landT = this.now; this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.05, 0)), 5, 'smoke', 0.25, 0.6); if (e.kind === 'leap') { this.shake = 0.5; this.cheerT = this.now; } break;
+      case 'land': this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.05, 0)), 5, 'smoke', 0.25, 0.6); if (e.kind === 'leap') { this.shake = 0.5; this.cheerT = this.now; } break;
       case 'jump': if (e.kind === 'leap') this.puffs(at.clone().add(new T.Vector3(0, 0.3, 0)), 6, 'spark', 0.18, 0.5); break;
       case 'stumble': this.shake = 0.7; this.puffs(this.dora.root.position.clone().add(new T.Vector3(0, 0.1, 0)), 3, 'smoke', 0.3, 0.6); break;
       case 'fire': { const c = this.crackers.find((x) => x.at === e.at); if (c) c.burn = 1; break; }
@@ -595,6 +604,15 @@ export class JongScene {
       const p = this.P[c.to], v = W(p.x, p.z).setY(p.h + 1.0).project(this.cam);
       return { dir: c.dir, x: (v.x + 1) / 2, y: (1 - v.y) / 2, sel: i === g.sel, kind: c.kind, on: v.z < 1 };
     });
+  }
+  /** the lion's head on screen, as fractions of the canvas (x0, y0 top left, x1, y1 bottom right): words keep off it */
+  lionBox() {
+    const m = this.lion.root.matrixWorld; let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const x of [-0.45, 0.45]) for (const y of [0.0, 0.8]) for (const z of [-0.35, 0.4]) {
+      const v = new T.Vector3(x, y, z).applyMatrix4(m).project(this.cam), sx = (v.x + 1) / 2, sy = (1 - v.y) / 2;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    return { x0, y0, x1, y1 };
   }
   /** where a figure is on screen (fractions, the top of it too, and its height in pixels), for the tests and for keeping words off the lion */
   screenOf(which: 'dora' | 'enzo' | 'lion') {

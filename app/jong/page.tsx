@@ -172,13 +172,14 @@ export default function JongPage() {
   // ---- for the browser tests
   useEffect(() => {
     (window as unknown as { __jongCam: (c: JongScene['debugCam']) => void }).__jongCam = (c) => { if (sceneRef.current) sceneRef.current.debugCam = c; };
+    (window as unknown as { __jongShow: (w: 'dora' | 'enzo' | 'lion', on: boolean) => void }).__jongShow = (w, on) => sceneRef.current?.show(w, on);
     (window as unknown as { __jong: () => unknown }).__jong = () => {
       const g = gameRef.current, sc = sceneRef.current;
       return {
         ready: !!sc, screen: screenRef.current, paused: pausedRef.current, save: saveRef.current, backend: sc?.backend ?? '',
         game: g && { t: g.t, phase: g.phase, at: g.at, sel: g.sel, choice: g.choice, choices: g.choices, cheer: g.cheer, lanterns: g.lanterns, stars: g.stars, assist: g.assist, twoP: g.twoP, win: g.win,
           beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, fire: g.fire, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen, call: g.call },
-        probe: sc?.probe(), stageKey: sc?.stageKey, clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
+        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
       };
     };
   }, []);
@@ -335,6 +336,6 @@ function makeHud(g: JongGame, sc: JongScene, pr: { dora: number; enzo: number; s
   return {
     beats, ring, win: g.win, lanterns: g.lanterns, cheer: g.cheer,
     doraLit: g.t - pr.dora < 18, enzoLit: g.t - pr.enzo < 18, sync, markers: sc.markers(g), prompt, sub, phase: g.phase, big,
-    span: SPAN, twoP: g.twoP, lionX: sc.screenOf('lion').x, call,
+    span: SPAN, twoP: g.twoP, lionX: (() => { const b = sc.lionBox(); return (b.x0 + b.x1) / 2; })(), call,
   };
 }
