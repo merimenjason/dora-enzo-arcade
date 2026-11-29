@@ -48,10 +48,12 @@ Squall's Dora and Enzo are no longer built from spheres. Codex paints each four 
 - rescales the mesh to the old figure's height (0.99, feet on the ground, head centred) and voxel-remeshes it to a clean ~50k-face surface;
 - moves the old rig's bones (taken from the previous `dora.glb`, so the clips come with it) onto the new mesh's shoulders, paws, ears, legs and tail, keeping each bone's direction and roll so every clip still means the same pose;
 - skins it with automatic weights, then keeps the arms out of the jacket (arm weight fades in only past the shoulder), the head out of the chest, and the ear bones on the part of each ear that sticks out of the head, so a flopping ear never drags the scalp;
-- bakes the four paintings into one 2048 texture (each surface takes the painting it faces most, aligned on the head; above the brow only the front and back paintings count, since the side views hide the far ear), with the tail filled in fur, and names the material `painted`.
+- replaces the flat paddle that image-to-3D makes of the tail: the vertices the first skin gives mostly to the tail bone slide into the hips (the surface stays closed, and the rim is smoothed), and a bushy tail grows from the back instead, a core along a spine that curls up and back with 96 fur clumps swept along it and a tuft at the tip, remeshed on its own and joined, the tail bone re-laid along it, shaded darker between the clumps and lighter at their tips (`_fur.tail: false` keeps the old paddle; `_fur.tail_len` sets its length, default 0.36);
+- bakes the four paintings into one 2048 texture (each surface takes the painting it faces most, aligned on the head; above the brow only the front and back paintings count, since the side views hide the far ear), with the tail filled in fur, and names the material `painted`. Round the rump only the back painting counts (the side paintings show their own tail there), and on the -x half of the back it is read mirrored from the clean half, since every back painting so far curls its tail that way.
 
 ```sh
 python3 art/blender/painted_prep.py front.png v-front.png   # prints the bounding box and head band for views.json
+python3 art/blender/painted_cleanback.py views.json          # writes <back>-clean.png with the painted tail taken out
 blender -b -P art/blender/painted_rig.py -- shape.glb old-dora.glb views.json public/art/squall/dora.glb
 ```
 
