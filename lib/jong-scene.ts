@@ -37,6 +37,7 @@ const BLINK_SHUT = 0.12; // seconds the lids stay fully shut in a blink
 /** a shut lid's scale on its bone's axes: the lid is half a shell whose rim is narrower top to bottom than the eye, so it stretches
  *  that way to close right over the eye's top and bottom, keeps its width, and sits a little flatter so it is not a ball */
 const LID_SCALE = [1.35, 1.04, 0.95];
+const EYE_X = 0.205; // the lion's eyes sit this far either side of the middle, on the painted face's eye domes (art/blender/painted_lion.py prints it)
 const LASH = [-0.045, 3, 0.007]; // the lash line on a shut lid: how far below the eye's middle it dips, how much it lifts at the sides, its half width
 const TAIL_TIP = -1.2, TAIL_OUT = 1.0, TAIL_SIZE = 1.45; // Enzo's tail: swung down and back, out to the side and grown, so it shows from the play camera
 /** where each pole stands in the world: forward in the engine is -Z here */
@@ -174,14 +175,15 @@ export class JongScene {
       if (who === 'lion' && n === 'glint') this.glints.push(m);
       if (n === 'whisker' || n === 'shine' || n === 'mirror' || n === 'glint') { m.material = new T.MeshBasicNodeMaterial({ color: n === 'whisker' ? old.color : new T.Color(n === 'mirror' ? 0xeaf4ff : 0xffffff) }); m.castShadow = false; return; }
       if (who === 'chin') {
-        const mt = this.toon(old.color.clone());
+        // a painted model (one texture baked from Codex paintings) keeps its texture; the older ball-built ones are flat colours
+        const mt = this.toon(old.color.clone(), n === 'painted' ? old.map ?? undefined : undefined);
         if (n === 'fur' || n === 'belly') { this.furOver(mt, old.color.clone(), chinFur); this.rim(mt, 0.55); }
         else if (n === 'eye') { mt.color.setHex(0x1a0d0a); }
         else this.rim(mt, 0.25);
         mt.lightsNode = this.figLights; m.material = mt; return;
       }
       if (who === 'lion') {
-        const mt = this.toon(old.color.clone(), maps[n]); this.rim(mt, n === 'fur' ? 0.5 : 0.3, 0xffe6b0);
+        const mt = this.toon(old.color.clone(), maps[n] ?? (n === 'painted' ? old.map ?? undefined : undefined)); this.rim(mt, n === 'fur' ? 0.5 : 0.3, 0xffe6b0);
         // the painted face is mapped flat from the front, so it smears where the panel turns away: fade to the silk there, mapped from the side
         // the white trim: the painted fur at a finer scale and with more contrast, so it reads as fur up close, not plastic
         if (n === 'fur') mt.colorNode = mix(vec3(0.62, 0.58, 0.52), vec3(1.0, 0.99, 0.95), smoothstep(float(0.18), float(0.8), texture(maps.fur, uv().mul(vec2(7, 4))).r));
@@ -196,9 +198,9 @@ export class JongScene {
         if (n === 'lid') { // the nose and the horn pom share this material; they sit on the middle line, the lids out to the sides
           const furRed = vec3(0.78, 0.1, 0.07).mul(mix(float(0.7), float(1.15), texture(maps.fur, uv().mul(vec2(6, 3))).r));
           // the lash: a dark smile across the lower part of a shut lid, drawn on the bind-pose shell so it rides with the lid and
-          // the rearing head. v runs across the shell from its hinge (the eye's centre: x ±0.15, height 0.44, 0.26 forward) and
+          // the rearing head. v runs across the shell from its hinge (the eye's centre: x ±EYE_X, height 0.44, 0.26 forward) and
           // ends up pointing down the face once the lid is shut; the line dips at the eye's middle and lifts towards its sides
-          const rel = positionGeometry.sub(vec3(positionGeometry.x.sign().mul(0.15), 0.44, 0.26)), v = rel.dot(vec3(0, -0.94, -0.342));
+          const rel = positionGeometry.sub(vec3(positionGeometry.x.sign().mul(EYE_X), 0.44, 0.26)), v = rel.dot(vec3(0, -0.94, -0.342));
           const lash = float(1).sub(smoothstep(float(LASH[2]), float(LASH[2] * 1.8), abs(v.sub(rel.x.mul(rel.x).mul(LASH[1]).add(LASH[0]))))).mul(smoothstep(float(0.06), float(0.1), abs(positionGeometry.x)));
           // the nose on the middle line is rosy pink with a soft tip, so it never reads as a third eye beside the shut lids
           const mid = float(1).sub(smoothstep(float(0.075), float(0.085), abs(positionGeometry.x))).mul(float(1).sub(smoothstep(float(0.37), float(0.39), positionGeometry.y))); // the nose: x within ±0.075, below the lids (height up to 0.365)
