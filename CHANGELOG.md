@@ -6,7 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Jong**: Dora and Enzo are now painted 3D models in their red silk tunics, gold sashes and black trousers, made from four paintings of each instead of being built from spheres, each with a bushy chinchilla tail of fur clumps curling up behind, and the lion has a painted face: a full Foshan-style head with a mirror, gold brows, cheeks, a flower, teeth and pompoms, made from a painting, closed behind with red silk so no gap shows from the side. Its eyes still blink, its jaw still drops open onto a dark red mouth, and the cloth, tail and every dance move are as before.
+- **Jong**: Dora and Enzo are now painted 3D models in their red silk tunics, gold sashes and black trousers, made from four paintings of each instead of being built from spheres, each with a plump, soft chinchilla tail curling up behind in the same painted fur as the head (the tunic behind it is clean when it swings aside), and the lion has a painted face: a full Foshan-style head with a mirror, gold brows, cheeks, a flower, teeth and pompoms, made from a painting, closed behind with red silk so no gap shows from the side. Its eyes still blink, its jaw still drops open onto a dark red mouth, and the cloth, tail and every dance move are as before.
 
 ### Added
 
