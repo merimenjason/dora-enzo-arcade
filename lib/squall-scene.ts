@@ -339,7 +339,9 @@ export class SquallScene {
       const m = o as T.SkinnedMesh; if (!m.isSkinnedMesh) return;
       const src = m.material as T.MeshStandardMaterial, n = matLabel(gltf, m) || src.name;
       let mt: T.Material;
-      if (n === 'shine' || n === 'shine2') mt = new T.MeshBasicMaterial({ color: 0xffffff });
+      // a painted figure (made from Codex paintings, art/blender/painted_rig.py): one mesh, its paint in one texture
+      if (n === 'painted' && src.map) { const nm = new T.MeshStandardNodeMaterial({ map: src.map, roughness: 0.8, metalness: 0 }); nm.emissiveNode = rimNode(0.35); mt = nm; }
+      else if (n === 'shine' || n === 'shine2') mt = new T.MeshBasicMaterial({ color: 0xffffff });
       else if (n === 'whisker') mt = new T.MeshBasicMaterial({ color: 0x4a3a38 });
       else {
         const nm = new T.MeshStandardNodeMaterial({ color: src.color, roughness: 0.9, metalness: 0 });
