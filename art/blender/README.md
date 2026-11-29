@@ -48,12 +48,21 @@ Squall's Dora and Enzo are no longer built from spheres. Codex paints each four 
 - rescales the mesh to the old figure's height (0.99, feet on the ground, head centred) and voxel-remeshes it to a clean ~50k-face surface;
 - moves the old rig's bones (taken from the previous `dora.glb`, so the clips come with it) onto the new mesh's shoulders, paws, ears, legs and tail, keeping each bone's direction and roll so every clip still means the same pose;
 - skins it with automatic weights, then keeps the arms out of the jacket (arm weight fades in only past the shoulder), the head out of the chest, and the ear bones on the part of each ear that sticks out of the head, so a flopping ear never drags the scalp;
-- replaces the flat paddle that image-to-3D makes of the tail: the vertices the first skin gives mostly to the tail bone slide into the hips (the surface stays closed, and the rim is smoothed), and a bushy tail grows from the back instead, a core along a spine that curls up and back with 96 fur clumps swept along it and a tuft at the tip, remeshed on its own and joined, the tail bone re-laid along it, shaded darker between the clumps and lighter at their tips (`_fur.tail: false` keeps the old paddle; `_fur.tail_len` sets its length, default 0.36);
+- replaces the flat paddle that image-to-3D makes of the tail: the vertices the first skin gives mostly to the tail bone slide into the hips (the surface stays closed, and the rim is smoothed), and a bushy tail grows from the back instead, a plump plume along a spine that curls back and then up, a core with 161 soft rounded fur clumps lying along it and a round end, remeshed on its own, smoothed and joined (the tail's vertices are tagged with an `istail` attribute, so the crumb cleanup can't shift them), the tail bone re-laid along it, and only the tail weighted to it, so the hips stay put when it swings. It wears the fur painted on the back of the head (`<back>-fur.png`, cropped by `painted_cleanback.py`), with the strands running along the tail, paler at the fluffy rim (`_fur.tail: false` keeps the old paddle; `_fur.tail_len` sets its length, default 0.3);
 - bakes the four paintings into one 2048 texture (each surface takes the painting it faces most, aligned on the head; above the brow only the front and back paintings count, since the side views hide the far ear), with the tail filled in fur, and names the material `painted`. Round the rump only the back painting counts (the side paintings show their own tail there), and on the -x half of the back it is read mirrored from the clean half, since every back painting so far curls its tail that way.
 
 ```sh
 python3 art/blender/painted_prep.py front.png v-front.png   # prints the bounding box and head band for views.json
 python3 art/blender/painted_cleanback.py views.json          # writes <back>-clean.png with the painted tail taken out
+```
+
+`painted_cleanback.py` uses `notail-<back>.png` beside the back painting when it is there: a Codex repaint of that painting with the tail painted out (`codex exec` with the back painting passed with `-i`, as for the paintings themselves), with this prompt:
+
+> Edit the attached image: remove the chinchilla's tail completely. Repaint the area the tail covered as the clothes and body that would be behind it, continuing the fabric, folds, trims, sash and waistband straight across the back exactly as they look on either side. Change nothing else: same canvas size, same framing, same pose, same position of every part, same colours, same lighting, same background. Output the edited image only.
+
+Only the back and hips are taken from the repaint, with a soft edge, so the head stays exactly as painted. Without a repaint it falls back to mirroring the clean half over the tail, which leaves a stripe on the centre line.
+
+```sh
 blender -b -P art/blender/painted_rig.py -- shape.glb old-dora.glb views.json public/art/squall/dora.glb
 ```
 

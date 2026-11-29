@@ -83,7 +83,7 @@ def ss(a,b,x):
 # (the paddle is whatever the first automatic skin gives mostly to the tail bone; the new tail is a core along a
 # curling spine with fur clumps swept back along it, all voxel-remeshed into the body so it joins without a seam)
 SPINE=[]
-def TR(t): return max(0.006,0.03+0.026*ss(0,0.3,t)-0.05*ss(0.55,1.0,t))
+def TR(t): return max(0.03,0.04+0.045*ss(0,0.4,t)-0.05*ss(0.65,1.0,t))
 if FUR.get('tail',True):
   import random
   ti=ob.vertex_groups['tail'].index
@@ -114,9 +114,9 @@ if FUR.get('tail',True):
   ob.parent=None
   for md in list(ob.modifiers): ob.modifiers.remove(md)
   ob.vertex_groups.clear()
-  L_=FUR.get('tail_len',0.36); n=48; p=Vector((0,yback-0.035,0.2*H))
+  L_=FUR.get('tail_len',0.3); n=48; p=Vector((0,yback-0.035,0.2*H))
   for i in range(n+1):
-    t=i/n; th=0.45+0.95*t**1.8; T=Vector((0,math.cos(th),math.sin(th)))
+    t=i/n; th=0.55+1.15*t**1.5; T=Vector((0,math.cos(th),math.sin(th)))   # back, then up, the tip just past upright
     SPINE.append((t,p.copy(),T)); p=p+T*(L_/n)
   bm=bmesh.new(); rnd=random.Random(3); X=Vector((1,0,0))
   for t,c,T in SPINE[::2]:
@@ -126,21 +126,25 @@ if FUR.get('tail',True):
     bmesh.ops.create_cone(bm,cap_ends=True,segments=8,radius1=rb,radius2=0.005,depth=ln,matrix=M)
   def at(t):
     i=min(n,int(round(t*n))); return SPINE[i]
-  for j in range(16):
-    t=0.1+0.86*j/15; _,c,T=at(t); Nv=X.cross(T)
-    for k in range(6):
-      ph=k*math.tau/6+j*0.9+rnd.uniform(-0.25,0.25); o=math.cos(ph)*Nv+math.sin(ph)*X
-      d=(T*0.8+o*0.6).normalized(); ln=(0.05+0.07*ss(0,0.35,t)*(1-0.4*ss(0.7,1,t)))*rnd.uniform(0.85,1.15)
-      cone(c+o*TR(t)*0.5,d,ln,TR(t)*0.75+0.008)
-  _,c,T=SPINE[-1]; Nv=X.cross(T)
-  for k in range(5):
-    ph=k*math.tau/5; o=math.cos(ph)*Nv+math.sin(ph)*X
-    cone(c,(T+o*0.35).normalized(),0.06*rnd.uniform(0.9,1.1),0.014)
+  # soft, rounded clumps lying along the tail: a plump, scalloped plume (as the paintings draw it), not a brush of spikes
+  for j in range(23):
+    t=0.06+0.9*j/22; _,c,T=at(t); Nv=X.cross(T)
+    for k in range(7):
+      ph=k*math.tau/7+j*1.1+rnd.uniform(-0.3,0.3); o=math.cos(ph)*Nv+math.sin(ph)*X
+      d=(T*0.9+o*0.45).normalized(); ln=TR(t)*0.9*rnd.uniform(0.8,1.2)
+      M=mathutils.Matrix.Translation(c+o*TR(t)*0.7+d*ln/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()
+      bmesh.ops.create_cone(bm,cap_ends=True,segments=10,radius1=TR(t)*0.55,radius2=TR(t)*0.25,depth=ln,matrix=M)
+  # a round end
+  bmesh.ops.create_icosphere(bm,subdivisions=2,radius=TR(1.0)*1.2,matrix=mathutils.Matrix.Translation(SPINE[-1][1]))
   tme=bpy.data.meshes.new('tailfur'); bm.to_mesh(tme); bm.free()
   to=bpy.data.objects.new('tailfur',tme); sc.collection.objects.link(to)
   # the tail is remeshed on its own (clumps and core fuse into one fur surface), then joined; its root sinks into the hips
-  to.data.remesh_voxel_size=0.0045; sel(to); bpy.ops.object.voxel_remesh()
+  to.data.remesh_voxel_size=0.005; sel(to); bpy.ops.object.voxel_remesh()
+  sm=to.modifiers.new('s','SMOOTH'); sm.factor=1.0; sm.iterations=8; bpy.ops.object.modifier_apply(modifier='s')
   d=to.modifiers.new('d','DECIMATE'); d.ratio=min(1,8000/len(to.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+  # tag the tail's own vertices; the tag rides through the join and the crumb cleanup (indices do not)
+  ta_=to.data.attributes.new('istail','FLOAT','POINT')
+  for i_ in range(len(to.data.vertices)): ta_.data[i_].value=1.0
   bpy.ops.object.select_all(action='DESELECT'); to.select_set(True); ob.select_set(True); bpy.context.view_layer.objects.active=ob; bpy.ops.object.join()
   sel(ob); bpy.ops.object.shade_smooth()
   # crumbs: loose bits under 300 vertices (stray fragments from the shape) go
@@ -166,11 +170,14 @@ if FUR.get('tail',True):
   bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 G={g.name:g.index for g in ob.vertex_groups}
 print('GROUPS',list(G))
-def tailpos(co):
-  if not SPINE or co.z<0.06*H: return None
-  t,c,_=min(SPINE,key=lambda s_:(co-s_[1]).length_squared); dd=(co-c).length
-  return (t,dd) if dd<TR(t)+0.13 and co.y>SPINE[0][1].y-0.01 else None
+def tailpos(co,i):
+  if not SPINE or 'istail' not in ob.data.attributes or ob.data.attributes['istail'].data[i].value<0.5: return None
+  t,c,T=min(SPINE,key=lambda s_:(co-s_[1]).length_squared); dd=(co-c).length
+  if not (dd<TR(t)+0.13 and co.y>SPINE[0][1].y-0.01): return None
+  o=co-c; ph=math.atan2(o.dot(Vector((1,0,0))),o.dot(Vector((1,0,0)).cross(T)))
+  return (t,dd,ph)
 ts=ob.data.attributes.new('tailshade','FLOAT','POINT')
+tuv=ob.data.attributes.new('tailuv','FLOAT2','POINT')
 pmr=ob.data.attributes.new('pmirror','FLOAT','POINT')
 pzn=ob.data.attributes.new('pzone','FLOAT','POINT')
 SH=FUR.get('shoulder',0.15)*H
@@ -191,7 +198,9 @@ for v in ob.data.vertices:
   for n in ('ear.L','ear.R'):
     if n in w: w['head']=w.get('head',0.0)+w[n]*(1-fe); w[n]*=fe
   w['body']=w.get('body',0.0)+moved
-  tp=tailpos(v.co); ts.data[v.index].value=1.0
+  tp=tailpos(v.co,v.index); ts.data[v.index].value=1.0
+  # only the tail itself follows the tail bone: the hips around its root stay with the body
+  if SPINE and not tp and 'tail' in w: w['body']=w.get('body',0.0)+w['tail']; w['tail']=0.0
   # the back painting has its own tail curled over the -x half of the back: there the back is painted from the clean +x half
   # (the side paintings show their tails over the rump too, so in that zone the back painting alone paints it)
   c_=v.co; pz=ss(0.08*H,0.14*H,c_.z)*(1-ss(0.58*H,0.66*H,c_.z))*ss(-0.02,0.04,c_.y) if SPINE else 0.0
@@ -199,7 +208,9 @@ for v in ob.data.vertices:
   if tp:
     wt=ss(0.0,0.18,tp[0]); w={'tail':wt,'body':1-wt}
     # the clumps' tips catch the light, the roots between them sit in shade
-    ts.data[v.index].value=0.58+0.52*ss(TR(tp[0])*0.6,TR(tp[0])+0.07,tp[1])
+    ts.data[v.index].value=0.9+0.3*ss(TR(tp[0])*0.8,TR(tp[0])*1.5,tp[1])   # paler at the fluffy rim, as painted
+    # fur runs along the tail: across it by angle round the spine (mirrored, so no seam), along it by length
+    tuv.data[v.index].vector=(abs(tp[2])/math.pi*1.3,tp[0]*2.6)
   tot=sum(w.values()) or 1
   for n,x in w.items():
     vg=ob.vertex_groups[n]
@@ -208,7 +219,7 @@ for v in ob.data.vertices:
   tm.data[v.index].value=ss(0.03,0.12,tp[0]) if tp else (0.0 if SPINE else ss(0.35,0.7,w.get('tail',0.0)/tot))
 # ---- texture: bake a multi-view projection into an atlas ----
 sel(ob); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=0.004); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=0.008); bpy.ops.object.mode_set(mode='OBJECT')
 atlas=bpy.data.images.new('dora_tex',2048,2048)
 mat=bpy.data.materials.new('dora'); mat.use_nodes=True; nt=mat.node_tree; N=nt.nodes; L=nt.links
 for n in list(N): N.remove(n)
@@ -273,13 +284,22 @@ L.new(tc_.outputs['Object'],nz.inputs['Vector'])
 fr=N.new('ShaderNodeMix'); fr.data_type='RGBA'; fr.inputs['A'].default_value=[c*0.86 for c in FUR.get('rgb',(0.93,0.86,0.76))]+[1]; fr.inputs['B'].default_value=[min(1,c*1.06) for c in FUR.get('rgb',(0.93,0.86,0.76))]+[1]
 L.new(nz.outputs['Fac'],fr.inputs['Factor'])
 sha=N.new('ShaderNodeAttribute'); sha.attribute_name='tailshade'
-frs=N.new('ShaderNodeVectorMath'); frs.operation='SCALE'; L.new(fr.outputs['Result'],frs.inputs[0]); L.new(sha.outputs['Fac'],frs.inputs['Scale'])
+frs=N.new('ShaderNodeVectorMath'); frs.operation='SCALE'; L.new(sha.outputs['Fac'],frs.inputs['Scale'])
+import os
+FURIMG=V['back'][0][:-4]+'-fur.png'
+if SPINE and os.path.exists(FURIMG):
+  # the tail wears the fur painted on the back of the head (cleanback.py crops it), strands along the tail
+  tua=N.new('ShaderNodeAttribute'); tua.attribute_name='tailuv'; tua.attribute_type='GEOMETRY'
+  ftx=N.new('ShaderNodeTexImage'); ftx.image=bpy.data.images.load(FURIMG); ftx.extension='MIRROR'
+  L.new(tua.outputs['Vector'],ftx.inputs['Vector']); L.new(ftx.outputs['Color'],frs.inputs[0])
+else:
+  L.new(fr.outputs['Result'],frs.inputs[0])
 mx_=N.new('ShaderNodeMix'); mx_.data_type='RGBA'; L.new(attr.outputs['Fac'],mx_.inputs['Factor']); L.new(div.outputs[0],mx_.inputs['A']); L.new(frs.outputs[0],mx_.inputs['B'])
 L.new(mx_.outputs['Result'],em.inputs['Color'])
 bk=N.new('ShaderNodeTexImage'); bk.image=atlas; N.active=bk
 ob.data.materials.clear(); ob.data.materials.append(mat)
 sc.render.engine='CYCLES'; sc.cycles.samples=4; sc.cycles.device='CPU'
-arm.data.pose_position='REST'; sel(ob); bpy.ops.object.bake(type='EMIT',margin=8); arm.data.pose_position='POSE'
+arm.data.pose_position='REST'; sel(ob); bpy.ops.object.bake(type='EMIT',margin=16); arm.data.pose_position='POSE'
 print('BAKED')
 atlas.filepath_raw=OUT[:-4]+'-tex.png'; atlas.file_format='PNG'; atlas.save()
 # final material: the baked atlas
