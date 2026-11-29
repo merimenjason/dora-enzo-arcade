@@ -83,7 +83,7 @@ def ss(a,b,x):
 # (the paddle is whatever the first automatic skin gives mostly to the tail bone; the new tail is a core along a
 # curling spine with fur clumps swept back along it, all voxel-remeshed into the body so it joins without a seam)
 SPINE=[]
-def TR(t): return max(0.03,0.04+0.045*ss(0,0.4,t)-0.05*ss(0.65,1.0,t))
+def TR(t): return max(0.03,0.052+0.056*ss(0,0.45,t)-0.022*ss(0.4,1.0,t))
 if FUR.get('tail',True):
   import random
   ti=ob.vertex_groups['tail'].index
@@ -120,7 +120,7 @@ if FUR.get('tail',True):
     SPINE.append((t,p.copy(),T)); p=p+T*(L_/n)
   bm=bmesh.new(); rnd=random.Random(3); X=Vector((1,0,0))
   for t,c,T in SPINE[::2]:
-    bmesh.ops.create_icosphere(bm,subdivisions=2,radius=TR(t),matrix=mathutils.Matrix.Translation(c))
+    bmesh.ops.create_icosphere(bm,subdivisions=3,radius=TR(t),matrix=mathutils.Matrix.Translation(c))
   def cone(base,d,ln,rb):
     M=mathutils.Matrix.Translation(base+d*ln/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()
     bmesh.ops.create_cone(bm,cap_ends=True,segments=8,radius1=rb,radius2=0.005,depth=ln,matrix=M)
@@ -128,20 +128,21 @@ if FUR.get('tail',True):
     i=min(n,int(round(t*n))); return SPINE[i]
   # soft, rounded clumps lying along the tail: a plump, scalloped plume (as the paintings draw it), not a brush of spikes
   for j in range(23):
-    t=0.06+0.9*j/22; _,c,T=at(t); Nv=X.cross(T)
+    t=0.04+0.7*j/22; _,c,T=at(t); Nv=X.cross(T)
     for k in range(7):
       ph=k*math.tau/7+j*1.1+rnd.uniform(-0.3,0.3); o=math.cos(ph)*Nv+math.sin(ph)*X
-      d=(T*0.9+o*0.45).normalized(); ln=TR(t)*0.9*rnd.uniform(0.8,1.2)
-      M=mathutils.Matrix.Translation(c+o*TR(t)*0.7+d*ln/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()
+      fd=1-ss(0.15,0.65,t); d=(T*0.9+o*0.28*fd).normalized(); ln=TR(t)*0.6*rnd.uniform(0.8,1.2)
+      M=mathutils.Matrix.Translation(c+o*TR(t)*(0.25+0.27*fd)+d*ln/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()
       bmesh.ops.create_cone(bm,cap_ends=True,segments=10,radius1=TR(t)*0.55,radius2=TR(t)*0.25,depth=ln,matrix=M)
   # a round end
-  bmesh.ops.create_icosphere(bm,subdivisions=2,radius=TR(1.0)*1.2,matrix=mathutils.Matrix.Translation(SPINE[-1][1]))
+  bmesh.ops.create_icosphere(bm,subdivisions=2,radius=TR(1.0)*1.02,matrix=mathutils.Matrix.Translation(SPINE[-1][1]))
   tme=bpy.data.meshes.new('tailfur'); bm.to_mesh(tme); bm.free()
   to=bpy.data.objects.new('tailfur',tme); sc.collection.objects.link(to)
   # the tail is remeshed on its own (clumps and core fuse into one fur surface), then joined; its root sinks into the hips
   to.data.remesh_voxel_size=0.005; sel(to); bpy.ops.object.voxel_remesh()
-  sm=to.modifiers.new('s','SMOOTH'); sm.factor=1.0; sm.iterations=8; bpy.ops.object.modifier_apply(modifier='s')
+  sm=to.modifiers.new('s','SMOOTH'); sm.factor=1.0; sm.iterations=24; bpy.ops.object.modifier_apply(modifier='s')
   d=to.modifiers.new('d','DECIMATE'); d.ratio=min(1,8000/len(to.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+  sm=to.modifiers.new('s2','SMOOTH'); sm.factor=0.5; sm.iterations=4; bpy.ops.object.modifier_apply(modifier='s2')
   # tag the tail's own vertices; the tag rides through the join and the crumb cleanup (indices do not)
   ta_=to.data.attributes.new('istail','FLOAT','POINT')
   for i_ in range(len(to.data.vertices)): ta_.data[i_].value=1.0
@@ -173,13 +174,13 @@ print('GROUPS',list(G))
 def tailpos(co,i):
   if not SPINE or 'istail' not in ob.data.attributes or ob.data.attributes['istail'].data[i].value<0.5: return None
   t,c,T=min(SPINE,key=lambda s_:(co-s_[1]).length_squared); dd=(co-c).length
-  if not (dd<TR(t)+0.13 and co.y>SPINE[0][1].y-0.01): return None
   o=co-c; ph=math.atan2(o.dot(Vector((1,0,0))),o.dot(Vector((1,0,0)).cross(T)))
   return (t,dd,ph)
 ts=ob.data.attributes.new('tailshade','FLOAT','POINT')
 tuv=ob.data.attributes.new('tailuv','FLOAT2','POINT')
 pmr=ob.data.attributes.new('pmirror','FLOAT','POINT')
 pzn=ob.data.attributes.new('pzone','FLOAT','POINT')
+psd=ob.data.attributes.new('pside','FLOAT','POINT')   # where the side paintings don't count: the rump, and the head behind the ears (they bleed the ear's pink and rim there)
 SH=FUR.get('shoulder',0.15)*H
 tm=ob.data.attributes.new('tailmask','FLOAT','POINT')
 # head ball: the ears move only what sticks out of it, so a flopping ear never drags the scalp
@@ -204,11 +205,12 @@ for v in ob.data.vertices:
   # the back painting has its own tail curled over the -x half of the back: there the back is painted from the clean +x half
   # (the side paintings show their tails over the rump too, so in that zone the back painting alone paints it)
   c_=v.co; pz=ss(0.08*H,0.14*H,c_.z)*(1-ss(0.58*H,0.66*H,c_.z))*ss(-0.02,0.04,c_.y) if SPINE else 0.0
+  psd.data[v.index].value=max(pz,ss(0.0,0.06,c_.y)*ss(0.56*H,0.62*H,c_.z)) if SPINE else 0.0
   pzn.data[v.index].value=pz; pmr.data[v.index].value=ss(0.02,-0.03,c_.x)*pz
   if tp:
     wt=ss(0.0,0.18,tp[0]); w={'tail':wt,'body':1-wt}
     # the clumps' tips catch the light, the roots between them sit in shade
-    ts.data[v.index].value=0.9+0.3*ss(TR(tp[0])*0.8,TR(tp[0])*1.5,tp[1])   # paler at the fluffy rim, as painted
+    ts.data[v.index].value=0.9+0.3*ss(0.2,1.0,tp[0])*ss(TR(tp[0])*0.6,TR(tp[0])*1.3,min(tp[1],TR(tp[0])))   # paler at the fluffy rim, as painted
     # fur runs along the tail: across it by angle round the spine (mirrored, so no seam), along it by length
     tuv.data[v.index].vector=(abs(tp[2])/math.pi*1.3,tp[0]*2.6)
   tot=sum(w.values()) or 1
@@ -216,7 +218,7 @@ for v in ob.data.vertices:
     vg=ob.vertex_groups[n]
     if x/tot<0.002: vg.remove([v.index])
     else: vg.add([v.index],x/tot,'REPLACE')
-  tm.data[v.index].value=ss(0.03,0.12,tp[0]) if tp else (0.0 if SPINE else ss(0.35,0.7,w.get('tail',0.0)/tot))
+  tm.data[v.index].value=1.0 if tp else (0.0 if SPINE else ss(0.35,0.7,w.get('tail',0.0)/tot))
 # ---- texture: bake a multi-view projection into an atlas ----
 sel(ob); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=0.008); bpy.ops.object.mode_set(mode='OBJECT')
@@ -265,12 +267,15 @@ for name,(img,bb,gain) in V.items():
   # so there the front and back paintings own every surface that faces their way at all
   hi_=m('DIVIDE',m('SUBTRACT',sep.outputs['Z'],mn.z+0.70*(mx.z-mn.z)),0.06*(mx.z-mn.z)); hi_.node.use_clamp=True
   pzo=N.new('ShaderNodeAttribute'); pzo.attribute_name='pzone'; pz_=pzo.outputs['Fac']
+  pso=N.new('ShaderNodeAttribute'); pso.attribute_name='pside'
   if comp=='Y':
-    w=m('MULTIPLY',m('MULTIPLY',m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),10.0),gain),m('SUBTRACT',1.0,hi_)),m('SUBTRACT',1.0,pz_))
+    w=m('MULTIPLY',m('MULTIPLY',m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),10.0),gain),m('SUBTRACT',1.0,hi_)),m('SUBTRACT',1.0,pso.outputs['Fac']))
   elif name=='back':
-    w=m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),m('SUBTRACT',m('SUBTRACT',10.0,m('MULTIPLY',hi_,9.0)),m('MULTIPLY',pz_,8.0))),gain)
+    # (the tops of the ears and the crown face neither painting: they lean to the back one, whose rim cleanback.py filled with fur)
+    db=m('DIVIDE',m('ADD',dp,m('MULTIPLY',hi_,0.5)),m('ADD',1.0,m('MULTIPLY',hi_,0.5)))
+    w=m('MULTIPLY',m('POWER',m('MAXIMUM',db,0.0),m('SUBTRACT',m('SUBTRACT',10.0,m('MULTIPLY',hi_,9.0)),m('MULTIPLY',pz_,8.0))),gain)
   else:
-    w=m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),m('SUBTRACT',10.0,m('MULTIPLY',hi_,9.0))),gain)
+    w=m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),m('SUBTRACT',10.0,m('MULTIPLY',hi_,7.0))),gain)
   w=m('ADD',w,0.0001)
   c=vm('SCALE',tex.outputs['Color'],(0,0,0)); L.new(w,c.inputs['Scale'])
   acc=c.outputs[0] if acc is None else vm('ADD',acc,c.outputs[0]).outputs[0]
