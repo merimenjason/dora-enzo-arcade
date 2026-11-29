@@ -58,7 +58,7 @@ for p in me.polygons:
 def dom(v):
     return G[max(v.groups, key=lambda g: g.weight).group] if v.groups else None
 yback = fmx.y - 0.03
-drop = []; moved = []
+drop = []; moved = []; flat = []
 for v in me.vertices:
     b, m = dom(v), vmat.get(v.index)
     if b not in HEADS and not (b or '').startswith('lid'): continue
@@ -66,7 +66,25 @@ for v in me.vertices:
     if keep:
         if m != 'tongue': moved.append(v)
         continue
-    if b in ('ear.L', 'ear.R') or v.co.y < yback: drop.append(v.index)
+    if b in ('ear.L', 'ear.R'): drop.append(v.index)
+    elif v.co.y < yback: flat.append(v)
+# the old front behind the relief folds flat into a red wall, so the head stays closed and no gap shows round the face's edge
+# ...and stays inside the face's outline (seen from the front), so none of it pokes out past the relief's edge
+CZ = (fmn.z + fmx.z) / 2; NB = 72; R = [0.0] * NB
+for c in fv:
+    a = math.atan2(c.z - CZ, c.x); k = int((a + math.pi) / (2 * math.pi) * NB) % NB
+    R[k] = max(R[k], math.hypot(c.x, c.z - CZ))
+for v in flat:
+    v.co.y = yback
+    a = math.atan2(v.co.z - CZ, v.co.x); k = int((a + math.pi) / (2 * math.pi) * NB) % NB
+    r = math.hypot(v.co.x, v.co.z - CZ); lim = 0.95 * min(R[k], R[(k - 1) % NB], R[(k + 1) % NB])
+    if r > lim: f = lim / r; v.co.x *= f; v.co.z = CZ + (v.co.z - CZ) * f
+    for g in list(v.groups): lion.vertex_groups[g.group].remove([v.index])
+    lion.vertex_groups['head'].add([v.index], 1.0, 'REPLACE')
+fs = {v.index for v in flat}; silk = mats.index('silk')
+for p in me.polygons:
+    if all(i in fs for i in p.vertices): p.material_index = silk
+print('FLATTENED', len(flat))
 dx = EYE_X - 0.15
 for v in moved: v.co.x += math.copysign(dx, v.co.x)
 sel(lion); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
