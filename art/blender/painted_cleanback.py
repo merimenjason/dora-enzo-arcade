@@ -47,6 +47,26 @@ if os.path.exists(rp):
     m = Image.new('L', (W, H), 0)
     ImageDraw.Draw(m).rectangle((int(cx - 0.30*fw), int(y0 + 0.33*(y1-y0)), int(cx + 0.36*fw), int(y0 + 0.97*(y1-y0))), fill=255)
     out = Image.composite(rim, im, m.filter(ImageFilter.GaussianBlur(10))); print('repaint', rp)
+# the head's pale fluffy rim, and the background bled from it, end up on the tops of the ears and crown (they face neither
+# painting). Above the neck both are replaced by the fur just inside the rim, folded outwards so it keeps its strands.
+src = os.path.join(os.path.dirname(img), os.path.basename(img)[2:])
+if not os.path.exists(src): src = os.path.join(os.path.dirname(img), 'dora-' + os.path.basename(src))   # Squall Dora's are dora-<view>.png
+if os.path.exists(src):
+    import numpy as np
+    from scipy import ndimage
+    o = np.asarray(Image.open(src).convert('RGB').resize((W, H))).astype(np.float32)
+    bg = np.median(np.concatenate([o[:20, :20].reshape(-1, 3), o[:20, -20:].reshape(-1, 3)]), 0)
+    mk = ndimage.binary_opening(np.abs(o - bg).max(2) > 10, iterations=2)
+    lab, n = ndimage.label(mk); mk = lab == 1 + int(np.argmax(ndimage.sum(mk, lab, range(1, n + 1))))
+    core = ndimage.binary_erosion(ndimage.binary_fill_holes(mk), iterations=int(0.04*fw))
+    dist, (iy, ix) = ndimage.distance_transform_edt(~core, return_indices=True)
+    yy, xx = np.mgrid[0:H, 0:W]; dd = np.maximum(dist, 1); L = 0.10*fw
+    k = L - np.abs((dist % (2*L)) - L)                       # out along the fold: in, back out, in again
+    sy = np.clip(iy + (iy - yy)/dd*k, 0, H-1).astype(int); sx = np.clip(ix + (ix - xx)/dd*k, 0, W-1).astype(int)
+    bad = ~core[sy, sx]; sy[bad], sx[bad] = iy[bad], ix[bad]
+    arr = np.asarray(out).astype(np.float32)
+    al = np.clip(dist/6, 0, 1) * np.clip((y0 + 0.42*(y1-y0) - yy)/(0.05*(y1-y0)), 0, 1)
+    arr = arr*(1 - al[..., None]) + arr[sy, sx]*al[..., None]; out = Image.fromarray(arr.astype(np.uint8)); print('rim', src)
 out.save(img[:-4] + '-clean.png')
 # a square of the painted fur from the back of the head, for painted_rig.py to wrap round the tail
 r = int(0.11*fw); fy = int(y0 + 0.30*(y1-y0))

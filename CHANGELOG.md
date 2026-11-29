@@ -6,7 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Squall**: Dora and Enzo are now painted 3D models, made from four paintings of each (Dora in her yellow rain jacket, Enzo in his white singlet, blue shorts and towel) instead of being built from spheres; they keep every animation. Each has a plump, soft chinchilla tail that curls up behind, in place of a flat paddle, wearing the same painted fur as the head, and when it swings aside the jacket and singlet backs behind it are clean.
+- **Squall**: Dora and Enzo are now painted 3D models, made from four paintings of each (Dora in her yellow rain jacket, Enzo in his white singlet, blue shorts and towel) instead of being built from spheres; they keep every animation. Each has a plump, smooth-edged chinchilla tail that curls up behind, in place of a flat paddle, wearing the same painted fur as the head, and when it swings aside the jacket and singlet backs behind it are clean.
 
 ### Added
 
