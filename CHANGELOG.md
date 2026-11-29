@@ -6,7 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Squall**: Dora is now a painted 3D model, made from four paintings of her in her yellow rain jacket instead of being built from spheres; she keeps every animation.
+- **Squall**: Dora and Enzo are now painted 3D models, made from four paintings of each (Dora in her yellow rain jacket, Enzo in his white singlet, blue shorts and towel) instead of being built from spheres; they keep every animation.
 
 ### Added
 

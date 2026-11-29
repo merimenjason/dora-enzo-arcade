@@ -1,6 +1,3 @@
-# Turns an image-to-3D mesh (Hunyuan3D-2mv, from four Codex paintings) into a game hero: rescales it, fits the old
-# chinchilla rig (same bones, so every clip still plays), skins it, and bakes the four paintings into one texture.
-# Views come from painted_prep.py (one per painting: bounding box and head band, background bled out).
 # blender -b -P rig.py -- shape.glb old.glb views.json out.glb
 import bpy, sys, json, math, bmesh, mathutils
 from mathutils import Vector
@@ -26,6 +23,14 @@ band=[v for v in vs if mnz+0.58*H0<v.z<mnz+0.66*H0]
 cx=(min(v.x for v in band)+max(v.x for v in band))/2; cy=(min(v.y for v in band)+max(v.y for v in band))/2
 for v in ob.data.vertices: v.co=Vector(((v.co.x-cx)*s,(v.co.y-cy)*s,(v.co.z-mnz)*s))
 ob.data.update()
+# optional: copy one half onto the other when the shape came back lopsided (views.json _fur.mirror = 'NEGATIVE_X' etc.)
+if FUR.get('mirror'):
+  zc=FUR.get('mirror_above',0.0)*0.99
+  for v in ob.data.vertices: v.select=v.co.z>zc
+  for e in ob.data.edges: e.select=all(ob.data.vertices[i].select for i in e.vertices)
+  for f in ob.data.polygons: f.select=all(ob.data.vertices[i].select for i in f.vertices)
+  sel(ob); bpy.ops.object.mode_set(mode='EDIT')
+  bpy.ops.mesh.symmetrize(direction=FUR['mirror'],threshold=0.002); bpy.ops.object.mode_set(mode='OBJECT')
 # clean manifold surface: voxel remesh then decimate
 ob.data.remesh_voxel_size=0.0045; sel(ob); bpy.ops.object.voxel_remesh()
 d=ob.modifiers.new('d','DECIMATE'); d.ratio=min(1,30000/len(ob.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
@@ -67,7 +72,8 @@ for b in arm.data.edit_bones:
   if b.name in P:
     roll=b.roll; b.use_connect=False; b.head,b.tail=P[b.name]; b.roll=roll
 bpy.ops.object.mode_set(mode='OBJECT')
-for n in ('hem.L','hem.R','hemback'): arm.data.bones[n].use_deform=False
+for n in ('hem.L','hem.R','hemback'):
+  if n in arm.data.bones: arm.data.bones[n].use_deform=False
 # ---- skin (before the bake: the tail weights mark the tail for its fur paint) ----
 bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active=arm
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
@@ -77,6 +83,8 @@ def ss(a,b,x):
   t=max(0.0,min(1.0,(x-a)/(b-a))); return t*t*(3-2*t)
 SH=FUR.get('shoulder',0.15)*H
 tm=ob.data.attributes.new('tailmask','FLOAT','POINT')
+# head ball: the ears move only what sticks out of it, so a flopping ear never drags the scalp
+_hb=[v.co.x for v in ob.data.vertices if 0.60*H<v.co.z<0.68*H]; HR=(max(_hb)-min(_hb))/2; HC=Vector((0,yb,0.64*H))
 for v in ob.data.vertices:
   w={ob.vertex_groups[g.group].name:g.weight for g in v.groups}
   moved=0.0
@@ -87,6 +95,9 @@ for v in ob.data.vertices:
       moved+=w[n]*(1-f); w[n]*=f
   # the head never moves the jacket below the chin; the ears only their own ear
   if 'head' in w and v.co.z<0.44*H: moved+=w['head']; w['head']=0.0
+  hd=(v.co-HC).length; fe=ss(HR*0.92,HR*1.08,hd)
+  for n in ('ear.L','ear.R'):
+    if n in w: w['head']=w.get('head',0.0)+w[n]*(1-fe); w[n]*=fe
   w['body']=w.get('body',0.0)+moved
   tot=sum(w.values()) or 1
   for n,x in w.items():
@@ -133,7 +144,13 @@ for name,(img,bb,gain) in V.items():
   cmb=N.new('ShaderNodeCombineXYZ'); L.new(u,cmb.inputs[0]); L.new(v,cmb.inputs[1])
   tex=N.new('ShaderNodeTexImage'); tex.image=bpy.data.images.load(img); tex.extension='EXTEND'; L.new(cmb.outputs[0],tex.inputs[0])
   dp=vm('DOT_PRODUCT',geo.outputs['Normal'],dirv).outputs['Value']
-  w=m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),10.0),gain)
+  # above the brow (the ears): side paintings hide the far ear and foreshorten the near one,
+  # so there the front and back paintings own every surface that faces their way at all
+  hi_=m('DIVIDE',m('SUBTRACT',sep.outputs['Z'],mn.z+0.70*(mx.z-mn.z)),0.06*(mx.z-mn.z)); hi_.node.use_clamp=True
+  if comp=='Y':
+    w=m('MULTIPLY',m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),10.0),gain),m('SUBTRACT',1.0,hi_))
+  else:
+    w=m('MULTIPLY',m('POWER',m('MAXIMUM',dp,0.0),m('SUBTRACT',10.0,m('MULTIPLY',hi_,9.0))),gain)
   w=m('ADD',w,0.0001)
   c=vm('SCALE',tex.outputs['Color'],(0,0,0)); L.new(w,c.inputs['Scale'])
   acc=c.outputs[0] if acc is None else vm('ADD',acc,c.outputs[0]).outputs[0]

@@ -7,7 +7,7 @@ h,w,_=im.shape
 corners=np.concatenate([im[:20,:20].reshape(-1,3),im[:20,-20:].reshape(-1,3),im[-20:,:20].reshape(-1,3),im[-20:,-20:].reshape(-1,3)])
 bg=np.median(corners,0)
 d=np.abs(im-bg).max(2)
-m=d>18
+m=d>10
 m=ndimage.binary_opening(m,iterations=2)
 lab,n=ndimage.label(m); sizes=ndimage.sum(m,lab,range(1,n+1)); m=lab==(1+int(np.argmax(sizes)))
 m=ndimage.binary_fill_holes(m)

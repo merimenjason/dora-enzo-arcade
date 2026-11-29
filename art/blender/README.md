@@ -43,16 +43,16 @@ blender -b -P art/blender/squall_crow.py -- --out public/art/squall/crow.glb --p
 
 ## `painted_rig.py` and `painted_prep.py`: heroes made from paintings
 
-Squall's Dora is no longer built from spheres. Codex paints her four times (straight-on front, back, left and right, plain grey background); Hunyuan3D-2mv turns the four paintings into one mesh; `painted_rig.py` then:
+Squall's Dora and Enzo are no longer built from spheres. Codex paints each four times (straight-on front, back, left and right, plain grey background); Hunyuan3D-2mv turns the four paintings into one mesh; `painted_rig.py` then:
 
 - rescales the mesh to the old figure's height (0.99, feet on the ground, head centred) and voxel-remeshes it to a clean ~50k-face surface;
 - moves the old rig's bones (taken from the previous `dora.glb`, so the clips come with it) onto the new mesh's shoulders, paws, ears, legs and tail, keeping each bone's direction and roll so every clip still means the same pose;
-- skins it with automatic weights, then keeps the arms out of the jacket (arm weight fades in only past the shoulder) and the head out of the chest;
-- bakes the four paintings into one 2048 texture (each surface takes the painting it faces most, aligned on the head), with the tail filled in fur, and names the material `painted`.
+- skins it with automatic weights, then keeps the arms out of the jacket (arm weight fades in only past the shoulder), the head out of the chest, and the ear bones on the part of each ear that sticks out of the head, so a flopping ear never drags the scalp;
+- bakes the four paintings into one 2048 texture (each surface takes the painting it faces most, aligned on the head; above the brow only the front and back paintings count, since the side views hide the far ear), with the tail filled in fur, and names the material `painted`.
 
 ```sh
 python3 art/blender/painted_prep.py front.png v-front.png   # prints the bounding box and head band for views.json
 blender -b -P art/blender/painted_rig.py -- shape.glb old-dora.glb views.json public/art/squall/dora.glb
 ```
 
-`views.json` maps `front`, `back`, `left`, `right` to `[prepared image, prep output, weight]`, plus `_fur: {"rgb": [r, g, b]}` for the tail. The scene uses the texture as is for a `painted` material.
+`views.json` maps `front`, `back`, `left`, `right` to `[prepared image, prep output, weight]`, plus `_fur: {"rgb": [r, g, b]}` for the tail (Dora cream `[0.93, 0.86, 0.76]`, Enzo grey `[0.72, 0.73, 0.78]`). `_fur.mirror` (`POSITIVE_X` or `NEGATIVE_X`, with `mirror_above` as a share of the height) copies one half onto the other when the mesh comes back lopsided. `painted_prep.py` cuts the figure out of a background within 10 levels of the corners' grey, so pale grey fur next to it is kept. The scene uses the texture as is for a `painted` material.
