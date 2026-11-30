@@ -7,7 +7,7 @@ import { toonOutlinePass, normalView, positionViewDirection, dot, pow, float, ve
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DORA_CLIPS, ENZO_CLIPS, HALF_X, HALF_Z, LORRY, THROW_T, TPS, rng, type DurianGame, type Ev, type Kind } from './durian-game';
+import { COCO_R, DORA_CLIPS, ENZO_CLIPS, HALF_X, HALF_Z, LORRY, THROW_T, TPS, rng, type DurianGame, type Ev, type Kind } from './durian-game';
 
 const PI = Math.PI, art = (n: string) => `/art/durian/${n}`;
 const DORA = 2.05, ENZO = 2.05, ENZO_AT = { x: LORRY.x - 1.15, y: 0.9, z: LORRY.z + 0.02, face: 0.9 };
@@ -23,7 +23,7 @@ export class DurianScene {
   private r: T.WebGPURenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(40, 16 / 9, 0.1, 200); private pipe!: T.RenderPipeline;
   private tex = new T.TextureLoader(); private loader = new GLTFLoader(); private ramp: T.DataTexture;
   private dora!: Fig; private enzo!: Fig; private geo!: T.BufferGeometry; private mats!: Record<Kind, T.Material>; private coco!: T.BufferGeometry;
-  private drops = new Map<number, { o: T.Object3D; ring: T.Mesh; disc: T.Mesh }>(); private boars = new Map<number, Beast & { lane: T.Mesh }>(); private macs = new Map<number, Beast>(); private shots = new Map<number, T.Object3D>();
+  private drops = new Map<number, { o: T.Object3D; ring: T.Mesh; ghost: T.Mesh; disc: T.Mesh }>(); private boars = new Map<number, Beast & { lane: T.Mesh }>(); private macs = new Map<number, Beast>(); private shots = new Map<number, T.Object3D>();
   private pile: T.Object3D[] = []; private basket!: T.Object3D; private heap: T.Object3D[] = []; private heapN = 0; private bed!: T.Group;
   private sway = { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0 }; private fx: Fx[] = []; private fxTex: Record<string, T.Texture> = {}; private now = 0; private shake = 0; private face = 0; private efa = 0.9;
   private ringGeo = new T.RingGeometry(0.9, 1.05, 48).rotateX(-PI / 2); private discGeo = new T.CircleGeometry(1, 40).rotateX(-PI / 2); private camX = 0; private fireflies: T.Mesh[] = []; private lamp!: T.PointLight; private tmp = new T.Vector3();
@@ -35,8 +35,8 @@ export class DurianScene {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.scene.background = new T.Color(0x14283c); this.scene.fog = new T.Fog(0x1c3a48, 24, 60);
     this.ramp = new T.DataTexture(new Uint8Array([125, 125, 125, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1); this.ramp.minFilter = this.ramp.magFilter = T.NearestFilter; this.ramp.generateMipmaps = false; this.ramp.needsUpdate = true;
-    this.scene.add(new T.HemisphereLight(0xd0e2ff, 0x5a7a60, 2.1));
-    const moon = new T.DirectionalLight(0xcfe0ff, 2.0); moon.position.set(5, 14, 6); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); const c = moon.shadow.camera; c.left = -13; c.right = 13; c.top = 10; c.bottom = -10; c.far = 40; moon.shadow.bias = -0.0008; this.scene.add(moon, moon.target);
+    this.hemi = new T.HemisphereLight(0xd0e2ff, 0x5a7a60, 2.1); this.scene.add(this.hemi);
+    const moon = new T.DirectionalLight(0xcfe0ff, 2.0); moon.position.set(5, 14, 6); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); const c = moon.shadow.camera; c.left = -13; c.right = 13; c.top = 10; c.bottom = -10; c.far = 40; moon.shadow.bias = -0.0008; this.moon = moon; this.scene.add(moon, moon.target);
     this.lamp = new T.PointLight(0xffb45a, 7, 9, 1.4); this.lamp.position.set(LORRY.x + 0.6, 4.6, LORRY.z + 2); this.scene.add(this.lamp);
     this.pipe = new T.RenderPipeline(r); this.pipe.outputNode = toonOutlinePass(this.scene, this.cam, new T.Color(0x14100c), 0.0026); this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
@@ -69,15 +69,15 @@ export class DurianScene {
   }
   private fruit(k: Kind) { const o = new T.Mesh(k === 'coconut' ? this.coco : this.geo, this.mats[k]); o.castShadow = true; if (k === 'gold') o.scale.setScalar(1.25); return o; }
   private async load() {
-    const [d, e] = await Promise.all(['dora', 'enzo'].map((n) => this.loader.loadAsync(art(`${n}.glb`)))); this.dora = this.fig(d, DORA, 0xd8d0c8); this.enzo = this.fig(e, ENZO, 0xa8a8b0);
+    const [d, e] = await Promise.all(['dora', 'enzo'].map((n) => this.loader.loadAsync(art(`${n}.glb`)))); this.dora = this.fig(d, DORA, 0xe0d0b8); this.enzo = this.fig(e, ENZO, 0xa8a8b0);
     const husk = this.t('husk.webp', 2), bark = this.t('bark.webp', 2, 4), furB = this.t('furboar.webp', 2), furM = this.t('furmac.webp', 2);
     this.geo = this.thorny(); this.coco = new T.SphereGeometry(0.3, 18, 14);
-    const gold = this.toon(husk, 0xffd23a, 0.9); gold.emissive = new T.Color(0x6a4600); this.mats = { durian: this.toon(husk, 0xf0ffc0, 0.35), gold, coconut: this.toon(this.t('bark.webp', 1), 0xd08a5a, 0.3) };
+    const gold = this.toon(husk, 0xffd23a, 0.9); gold.emissive = new T.Color(0x6a4600); this.mats = { durian: this.toon(husk, 0xf0ffc0, 0.35), gold, coconut: this.toon(this.t('coco.webp', 1), 0xffffff, 0.3) };
     this.furB = this.toon(furB, 0xffe8d8, 0.15); this.furM = this.toon(furM, 0xffffff, 0.15);
     this.faceB = new T.MeshBasicNodeMaterial({ map: this.t('faceboar.webp'), transparent: true }); this.faceM = new T.MeshBasicNodeMaterial({ map: this.t('facemac.webp'), transparent: true });
     for (const n of ['fx-splat', 'fx-star', 'fx-puff']) this.fxTex[n] = this.t(`${n}.webp`);
     const floor = new T.Mesh(new T.PlaneGeometry(90, 60), this.std(this.t('floor.webp', 18, 12), 1, 0xe0f0f0)); floor.rotation.x = -PI / 2; floor.receiveShadow = true; this.scene.add(floor);
-    const back = new T.Mesh(new T.PlaneGeometry(64, 18), new T.MeshBasicNodeMaterial({ map: this.t('backdrop.webp'), fog: false })); back.position.set(0, 3.6, -22); this.scene.add(back);
+    const back = new T.Mesh(new T.PlaneGeometry(64, 18), (this.back = new T.MeshBasicNodeMaterial({ map: this.t('backdrop.webp'), fog: false }))); back.position.set(0, 3.6, -22); this.scene.add(back);
     this.trees(bark); this.lorry(); this.ring();
     const rat = this.std(this.t('rattan.webp', 3, 1), 0.9); this.basket = new T.Group(); this.mesh(new T.CylinderGeometry(0.4, 0.28, 0.22, 24, 1, true), rat, [0, 0, 0], this.basket); this.mesh(new T.CircleGeometry(0.34, 24).rotateX(-PI / 2), rat, [0, -0.08, 0], this.basket); this.mesh(new T.TorusGeometry(0.4, 0.04, 8, 28).rotateX(PI / 2), rat, [0, 0.12, 0], this.basket); rat.side = T.DoubleSide; this.scene.add(this.basket);
   }
@@ -97,11 +97,13 @@ export class DurianScene {
     this.mesh(B(1.9, 1.5, 1.2), blue, [0, 1.15, -2.1], L); this.mesh(B(1.7, 0.6, 1.0), new T.MeshStandardNodeMaterial({ color: 0x9fd0e8, roughness: 0.15 }), [0, 1.65, -1.95], L); this.mesh(B(2.1, 0.2, 2.8), wood, [0, 0.8, 0], L);
     for (const s of [-1, 1]) { this.mesh(B(0.1, 0.55, 2.8), blue, [s * 1.0, 1.15, 0], L); for (const z of [-1.9, 0.8]) this.mesh(new T.CylinderGeometry(0.42, 0.42, 0.3, 20).rotateZ(PI / 2), dark, [s * 0.9, 0.42, z], L); }
     this.mesh(B(2.0, 0.55, 0.1), blue, [0, 1.15, -1.35], L); const lm = this.mesh(new T.SphereGeometry(0.16, 14, 10), new T.MeshBasicNodeMaterial({ color: 0xffdf9a }), [0.95, 2.5, 1.2], L); lm.castShadow = false; this.mesh(new T.CylinderGeometry(0.04, 0.04, 2, 8), dark, [1.0, 1.6, 1.2], L);
+    for (const s of [-1, 1]) { for (const y of [1.5, 1.72]) this.mesh(B(0.07, 0.13, 2.7), wood, [s * 1.02, y, 0], L); for (const z of [-1.2, 0, 1.2]) this.mesh(B(0.12, 1.0, 0.12), wood, [s * 1.02, 1.4, z], L); this.mesh(B(0.2, 0.2, 0.06), new T.MeshBasicNodeMaterial({ color: 0xff5a3a }), [s * 0.8, 0.78, 1.43], L); this.mesh(new T.CylinderGeometry(0.2, 0.2, 0.32, 16).rotateZ(PI / 2), new T.MeshStandardNodeMaterial({ color: 0xc8c8c0, roughness: 0.5 }), [s * 0.9, 0.42, 0.8], L); this.mesh(B(0.16, 0.1, 1.2), blue, [s * 0.95, 0.9, 0.8], L); }
+    this.mesh(B(2.0, 0.14, 1.35), blue, [0, 1.97, -2.1], L); this.mesh(B(2.1, 0.34, 0.08), blue, [0, 0.62, 1.42], L); this.mesh(B(0.6, 0.18, 0.04), new T.MeshBasicNodeMaterial({ color: 0xf4ecd0 }), [0, 0.62, 1.47], L); for (const x of [-0.7, 0, 0.7]) this.mesh(B(0.1, 0.1, 1.2), wood, [x, 2.09, -2.1], L);
     this.bed = new T.Group(); this.bed.position.set(0, 1.1, -0.25); L.add(this.bed); this.scene.add(L); const r = rng(5);
     for (let k = 0; k < 60; k++) { const f = this.fruit('durian'), lay = Math.floor(k / 12), i = k % 12; f.position.set(-0.66 + (i % 4) * 0.44 + (r() - 0.5) * 0.08, lay * 0.36, -0.8 + Math.floor(i / 4) * 0.62 + (r() - 0.5) * 0.1); f.rotation.set(r() * 6, r() * 6, 0); f.visible = false; this.bed.add(f); this.heap.push(f); }
   }
-  private lorryRing!: T.Mesh;
-  private ring() { this.lorryRing = new T.Mesh(new T.RingGeometry(LORRY.r - 0.12, LORRY.r, 56).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.7, depthWrite: false })); this.lorryRing.position.set(LORRY.x, 0.03, LORRY.z); this.scene.add(this.lorryRing); }
+  private lorryRing!: T.Mesh; private foot!: T.Mesh; private back!: T.MeshBasicNodeMaterial; private hemi!: T.HemisphereLight; private moon!: T.DirectionalLight; private pull = 0;
+  private ring() { this.lorryRing = new T.Mesh(new T.RingGeometry(LORRY.r - 0.12, LORRY.r, 56).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.7, depthWrite: false })); this.lorryRing.position.set(LORRY.x, 0.03, LORRY.z); this.scene.add(this.lorryRing); this.foot = new T.Mesh(new T.RingGeometry(0.34, 0.44, 40).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.55, depthWrite: false })); this.foot.renderOrder = 4; this.scene.add(this.foot); }
   private beast(kind: 'boar' | 'mac'): Beast {
     const root = new T.Group(), body = new T.Group(), b = kind === 'boar', m = b ? this.furB : this.furM, sp = new T.SphereGeometry(1, 22, 16), legs: T.Object3D[] = []; root.add(body);
     const face = new T.SphereGeometry(1.03, 24, 18, PI / 2 - 0.95, 1.9, PI / 2 - 0.95, 1.9); // the patch of a ball that looks along +Z
@@ -121,6 +123,7 @@ export class DurianScene {
   private play(f: Fig, name: string, fade = 0.1) { if (f.cur === name) return; const a = f.actions.get(name); if (!a) throw new Error(`clip ${name} missing`); const o = f.actions.get(f.cur); a.reset().play(); if (o) a.crossFadeFrom(o, fade, false); f.cur = name; }
   private puff(n: string, x: number, y: number, z: number, size: number, life: number, v = new T.Vector3(), flat = false) {
     const m = flat ? new T.MeshBasicNodeMaterial({ map: this.fxTex[n], transparent: true, depthWrite: false }) : new T.SpriteNodeMaterial({ map: this.fxTex[n], transparent: true, depthWrite: false });
+    if (n === 'fx-puff') { m.color.setHex(0xa89068); m.opacity = 0.6; }
     const s = flat ? new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), m) : new T.Sprite(m as T.SpriteNodeMaterial); s.position.set(x, y, z); s.scale.setScalar(size); if (flat) s.rotation.y = this.now * 7; this.scene.add(s); this.fx.push({ s, life, max: life, v, spin: 0, grow: flat ? 0 : 0.8, flat });
   }
   event(e: Ev, g: DurianGame) {
@@ -137,9 +140,9 @@ export class DurianScene {
   private project(x: number, y: number, z: number): [number, number] { this.tmp.set(x, y, z).project(this.cam); return [(this.tmp.x + 1) / 2, (1 - this.tmp.y) / 2]; }
   tags(g: DurianGame): Tags { const t = g.target(); return { dora: this.project(g.x, 3.15 + g.pile.length * LAYER, g.z), lorry: this.project(LORRY.x - 0.6, 4, LORRY.z), target: t ? this.project(t.x, 1.9, t.z) : null }; }
   render(g: DurianGame, dt: number) {
-    this.now += dt; const t = this.now, D = this.dora, E = this.enzo;
+    this.now += dt; this.mood(g.night.id); const t = this.now, D = this.dora, E = this.enzo;
     // Dora and the swaying pile on her head
-    this.face += Math.atan2(Math.sin(g.face - this.face), Math.cos(g.face - this.face)) * (1 - Math.exp(-16 * dt)); D.root.position.set(g.x, 0, g.z); D.root.rotation.y = this.face; D.root.visible = !(g.safe > 0 && g.stun <= 0 && Math.floor(t * 12) % 2 === 0);
+    this.face += Math.atan2(Math.sin(g.face - this.face), Math.cos(g.face - this.face)) * (1 - Math.exp(-16 * dt)); D.root.position.set(g.x, 0, g.z); D.root.rotation.y = this.face; const fm = this.foot.material as T.MeshBasicNodeMaterial, safe = g.safe > 0; this.foot.position.set(g.x, 0.045, g.z); fm.color.setHex(safe ? 0xffffff : 0xfff0c0); fm.opacity = safe ? 0.55 + 0.4 * Math.sin(t * 16) : 0.55; this.foot.scale.setScalar(safe ? 1.25 : 1);
     this.play(D, DORA_CLIPS[g.dora], g.dora === 'bonk' || g.dora === 'catch' ? 0.04 : 0.1); this.play(E, ENZO_CLIPS[g.enzo]); for (const f of [D, E]) f.mixer.update(dt * (f === D && (g.dora === 'run' || g.dora === 'holdrun') ? 1.3 : 1));
     E.root.position.set(ENZO_AT.x, ENZO_AT.y, ENZO_AT.z); const look = g.enzo === 'receive' ? ENZO_AT.face : Math.atan2(g.x - ENZO_AT.x, g.z - ENZO_AT.z + 3); this.efa = damp(this.efa, look, 6, dt); E.root.rotation.y = this.efa;
     D.root.updateMatrixWorld(true); const hp = D.head ? D.head.getWorldPosition(this.tmp).clone() : new T.Vector3(g.x, 0.65, g.z), top = hp.y + 0.43 * DORA;
@@ -151,12 +154,12 @@ export class DurianScene {
     const seen = new Set<number>();
     for (const d of g.drops) {
       seen.add(d.id); let o = this.drops.get(d.id);
-      if (!o) { const c = RING[d.kind], mk = (geo: T.BufferGeometry, color: number, op: number, y: number) => { const m = new T.Mesh(geo, new T.MeshBasicNodeMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.set(d.x, y, d.z); this.scene.add(m); return m; }; o = { o: this.fruit(d.kind), ring: mk(this.ringGeo, c, 0.95, 0.05), disc: mk(this.discGeo, d.kind === 'coconut' ? 0xc01a10 : 0x0a140a, 0.45, 0.04) }; this.scene.add(o.o); this.drops.set(d.id, o); }
-      const p = d.t / d.warn, k = Math.max(0, (p - 0.35) / 0.65); o.ring.scale.setScalar(0.85 + 0.06 * Math.sin(t * 9)); o.disc.scale.setScalar(0.15 + 0.7 * p); o.o.visible = p > 0.35; o.o.position.set(d.x, 1.9 + (DROP_FROM - 1.9) * (1 - k * k), d.z); o.o.rotation.set(t * 3, t * 2, 0);
+      if (!o) { const c = RING[d.kind], mk = (geo: T.BufferGeometry, color: number, op: number, y: number) => { const m = new T.Mesh(geo, new T.MeshBasicNodeMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.set(d.x, y, d.z); this.scene.add(m); return m; }; o = { o: this.fruit(d.kind), ring: mk(this.ringGeo, c, 1, 0.05), ghost: mk(this.ringGeo, c, 0.45, 0.05), disc: mk(this.discGeo, d.kind === 'coconut' ? 0xc01a10 : 0x0a140a, 0.45, 0.04) }; o.disc.renderOrder = 2; o.ring.renderOrder = 3; o.ghost.renderOrder = 6; (o.ghost.material as T.Material).depthTest = false; this.scene.add(o.o); this.drops.set(d.id, o); }
+      const p = d.t / d.warn, k = Math.max(0, (p - 0.35) / 0.65); const inn = Math.hypot(d.x - g.x, d.z - g.z) < (d.kind === 'coconut' ? COCO_R : g.landR), rs = (inn ? 0.98 : 0.85) + 0.06 * Math.sin(t * (inn ? 16 : 9)); o.ring.scale.setScalar(rs); o.ghost.scale.setScalar(rs); (o.ring.material as T.MeshBasicNodeMaterial).color.setHex(inn && d.kind !== 'coconut' ? 0xffffff : RING[d.kind]); o.disc.scale.setScalar(0.15 + 0.7 * p); o.o.visible = p > 0.35; o.o.position.set(d.x, 1.9 + (DROP_FROM - 1.9) * (1 - k * k), d.z); o.o.rotation.set(t * 3, t * 2, 0);
     }
-    for (const [id, o] of this.drops) if (!seen.has(id)) { this.scene.remove(o.o, o.ring, o.disc); this.drops.delete(id); }
+    for (const [id, o] of this.drops) if (!seen.has(id)) { this.scene.remove(o.o, o.ring, o.ghost, o.disc); this.drops.delete(id); }
     for (const b of g.boars) {
-      seen.add(b.id); let o = this.boars.get(b.id); if (!o) { const lane = new T.Mesh(new T.PlaneGeometry(2 * HALF_X + 5, 1.5).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.4, depthWrite: false })); lane.position.set(0, 0.035, b.z); this.scene.add(lane); o = { ...this.beast('boar'), lane }; this.boars.set(b.id, o); }
+      seen.add(b.id); let o = this.boars.get(b.id); if (!o) { const lane = new T.Mesh(new T.PlaneGeometry(2 * HALF_X + 5, 1.5).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.4, depthWrite: false })); lane.position.set(0, 0.035, b.z); lane.renderOrder = 1; this.scene.add(lane); o = { ...this.beast('boar'), lane }; this.boars.set(b.id, o); }
       o.lane.visible = b.state === 'warn' || b.state === 'charge'; (o.lane.material as T.MeshBasicNodeMaterial).opacity = b.state === 'warn' ? 0.28 + 0.22 * Math.sin(b.t * 0.3) : 0.2;
       const wait = b.state === 'warn'; o.root.position.set(wait ? b.dir * -(HALF_X + 0.2) : b.x, 0, b.z); o.root.rotation.y = b.dir * PI / 2; o.body.position.y = b.state === 'charge' ? Math.abs(Math.sin(t * 16)) * 0.14 : 0; o.body.rotation.x = wait ? 0.08 + Math.sin(t * 20) * 0.03 : 0; o.body.rotation.z = b.state === 'dizzy' ? 1.3 : 0; o.legs.forEach((l, i) => { l.rotation.x = b.state === 'charge' ? Math.sin(t * 18 + i * PI) * 0.9 : wait && i === 0 ? Math.sin(t * 14) * 0.6 : 0; }); this.dizzy(o, b.state === 'dizzy', 1.9);
     }
@@ -168,13 +171,16 @@ export class DurianScene {
     for (const [id, o] of this.macs) if (!seen.has(id)) { this.scene.remove(o.root); this.macs.delete(id); }
     for (const s of g.shots) { seen.add(s.id); let o = this.shots.get(s.id); if (!o) { o = this.fruit(s.gold ? 'gold' : 'durian'); this.scene.add(o); this.shots.set(s.id, o); } const q = s.at === 'boar' ? g.boars.find((b) => b.id === s.to) : g.macs.find((m) => m.id === s.to), p = s.t / THROW_T, x = q ? q.x : s.x0, z = q ? q.z : s.z0; o.position.set(s.x0 + (x - s.x0) * p, 2.2 + Math.sin(p * PI) * 1.2 - p * 1.3, s.z0 + (z - s.z0) * p); o.rotation.set(t * 14, t * 9, 0); }
     for (const [id, o] of this.shots) if (!seen.has(id)) { this.scene.remove(o); this.shots.delete(id); }
-    for (const f of this.fx) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); if (f.spin) { f.v.y -= 9 * dt; f.s.rotation.x += f.spin * dt; if (f.s.position.y < 0.25) { f.s.position.y = 0.25; f.v.multiplyScalar(0.4).setY(0); } } if (f.grow) f.s.scale.multiplyScalar(1 + f.grow * dt); if (!f.spin) (f.s.material as T.Material).opacity = Math.min(1, f.life / f.max * 2); }
+    for (const f of this.fx) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); if (f.spin) { f.v.y -= 9 * dt; f.s.rotation.x += f.spin * dt; if (f.s.position.y < 0.25) { f.s.position.y = 0.25; f.v.multiplyScalar(0.4).setY(0); } } if (f.grow) f.s.scale.multiplyScalar(1 + f.grow * dt); if (!f.spin) (f.s.material as T.Material).opacity = Math.min(1, f.life / f.max * 2) * (f.grow && (f.s.material as T.SpriteMaterial).map === this.fxTex['fx-puff'] ? 0.55 : 1); }
     this.fx = this.fx.filter((f) => { if (f.life <= 0) this.scene.remove(f.s); return f.life > 0; });
     this.fireflies.forEach((f, k) => { f.position.y += Math.sin(t * 1.4 + k) * 0.004; f.position.x += Math.cos(t * 0.9 + k * 2) * 0.005; f.visible = Math.sin(t * 2.2 + k * 1.7) > -0.4; });
     const rm = this.lorryRing.material as T.MeshBasicNodeMaterial; rm.opacity = g.pile.length ? 0.65 + 0.35 * Math.sin(t * 5) : 0.3; this.lamp.intensity = 10 + Math.sin(t * 9);
-    this.camX = damp(this.camX, g.x * 0.14, 3, dt); this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(this.camX + Math.sin(t * 60) * j, 7.9 + Math.cos(t * 53) * j, 14.9); this.cam.lookAt(this.camX * 0.7, 2.55, -0.8); this.cam.updateMatrixWorld();
+    this.pull = damp(this.pull, Math.max(0, g.pile.length - 5) * 0.5, 2, dt); this.camX = damp(this.camX, g.x * 0.14, 3, dt); this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(this.camX + Math.sin(t * 60) * j, 7.9 + this.pull * 0.12 + Math.cos(t * 53) * j, 14.9 + this.pull); this.cam.lookAt(this.camX * 0.7, 2.55 + this.pull * 0.28, -0.8); this.cam.updateMatrixWorld();
     this.pipe.render();
   }
+  private moodOf = -1;
+  /** each night has its own light: dusk, moon, mist, deep night, first gold of morning */
+  private mood(n: number) { if (n === this.moodOf) return; this.moodOf = n; const [h, gr, m, b, f] = [[0xd0e2ff, 0x5a7a60, 0xcfe0ff, 0xffffff, 0x1c3a48], [0xdcd4ff, 0x625c70, 0xf0d8dc, 0xffb0cc, 0x4a2c48], [0xd0f4ec, 0x527e70, 0xd4f4ea, 0x98f0d0, 0x24584c], [0xc4d0ff, 0x50608a, 0xbccaff, 0x8c9cf0, 0x141c44], [0xe8e4e0, 0x66704e, 0xf0e4d0, 0xffd090, 0x5a4424]][n]; this.hemi.color.setHex(h); this.hemi.groundColor.setHex(gr); this.moon.color.setHex(m); this.back.color.setHex(b); (this.scene.fog as T.Fog).color.setHex(f); this.hemi.intensity = n === 3 ? 1.9 : 2.1; }
   private dizzy(o: Beast, on: boolean, y: number) { o.stars.forEach((s, k) => { s.visible = on; s.position.set(Math.cos(this.now * 5 + k * 2.1) * 0.5, y, Math.sin(this.now * 5 + k * 2.1) * 0.5); }); }
   get fps() { return TPS; }
 }

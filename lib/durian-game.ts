@@ -12,6 +12,8 @@ export const MAX_PILE = 12, SPEED = 5.2, SLOW_EACH = 0.1, CATCH_R = { assist: 1.
 export const COCO_R = 0.8, BOAR_R = 0.75, MAC_R = 0.7, THROW_RANGE = 9, THROW_T = 18;
 /** ticks a falling thing's shadow shows before it lands */
 export const WARN = { assist: 120, strict: 90 } as const;
+/** a hit pays this, and what the durian was worth on the pile: throwing never costs points */
+export const HIT = 30;
 export const BOAR_WARN = 84, STUN_T = 66, HAND_EVERY = 8, SAFE_T = 90;
 /** points for a pile: 10, 30, 60, 100 ... */
 export const payFor = (n: number) => 5 * n * (n + 1);
@@ -24,15 +26,15 @@ export const NIGHTS: Night[] = [
   { id: 1, name: 'Monkey business', news: 'Macaques steal from your pile. Space throws a durian at them.', secs: 70, every: 1.4, gold: 0, coconut: 0, macaque: 10, boar: 0, stars: [400, 900, 1600] },
   { id: 2, name: 'The boar path', news: 'A red path means a boar is about to charge. Step off it.', secs: 70, every: 1.35, gold: 0, coconut: 0, macaque: 0, boar: 7.5, stars: [400, 900, 1550] },
   { id: 3, name: 'Mind your head', news: 'A red ring is a coconut. Keep out of it.', secs: 75, every: 1.3, gold: 0, coconut: 2.2, macaque: 16, boar: 0, stars: [400, 1000, 1800] },
-  { id: 4, name: 'The king falls', news: 'A golden ring is a Musang King. It counts as three.', secs: 90, every: 1.2, gold: 9, coconut: 4.5, macaque: 17, boar: 13, stars: [700, 2000, 3100] },
+  { id: 4, name: 'The king falls', news: 'A golden ring is a Musang King. It counts as three.', secs: 90, every: 1.2, gold: 9, coconut: 4.5, macaque: 17, boar: 13, stars: [700, 1700, 3100] },
 ];
 export interface Drop { id: number; kind: Kind; x: number; z: number; t: number; warn: number }
 export interface Boar { id: number; z: number; dir: 1 | -1; x: number; warn: number; state: 'warn' | 'charge' | 'dizzy' | 'gone'; t: number }
 export interface Macaque { id: number; x: number; z: number; state: 'peek' | 'chase' | 'flee' | 'dizzy' | 'gone'; t: number; loot: boolean; face: number }
-export interface Shot { id: number; x0: number; z0: number; t: number; at: 'boar' | 'macaque'; to: number; gold: boolean }
+export interface Shot { id: number; x0: number; z0: number; t: number; at: 'boar' | 'macaque'; to: number; gold: boolean; pts: number }
 export type Ev =
   | { k: 'shadow'; kind: Kind } | { k: 'catch'; n: number; gold: boolean } | { k: 'splat'; x: number; z: number; kind: Kind } | { k: 'full' }
-  | { k: 'throw' } | { k: 'notarget' } | { k: 'empty' } | { k: 'hit'; at: 'boar' | 'macaque'; x: number; z: number }
+  | { k: 'throw' } | { k: 'notarget' } | { k: 'empty' } | { k: 'hit'; at: 'boar' | 'macaque'; x: number; z: number; pts: number }
   | { k: 'macaque' } | { k: 'steal' } | { k: 'boar' } | { k: 'bonk'; by: 'boar' | 'coconut'; lost: number }
   | { k: 'hand'; n: number; left: number } | { k: 'paid'; n: number; pts: number } | { k: 'hurry' } | { k: 'over' };
 export interface Input { x: number; z: number; act: boolean }
@@ -119,8 +121,8 @@ export class DurianGame {
     if (this.t >= this.next.coconut) { this.drop('coconut'); this.next.coconut = this.t + jit(n.coconut); }
     if (this.t >= this.next.macaque) { const s = this.rnd() < 0.5 ? -1 : 1; this.macs.push({ id: this.ids++, x: s * (HALF_X + 0.6) , z: s < 0 ? 2.4 + this.rnd() * 1.8 : -3 + this.rnd() * 6.5, state: 'peek', t: 0, loot: false, face: -s }); this.emit({ k: 'macaque' }); this.next.macaque = this.t + jit(n.macaque); }
     if (this.t >= this.next.boar) {
-      // a lane through where she is, but never over the lorry's side of the clearing
-      const z = clamp(this.z + (this.rnd() - 0.5) * 1.6, 0.6, HALF_Z - 0.4), dir = this.rnd() < 0.5 ? 1 : -1;
+      // a lane through where she is, but never across the lorry's ring: loading is safe from boars
+      const z = clamp(this.z + (this.rnd() - 0.5) * 1.6, LORRY.z + LORRY.r + BOAR_R + 0.1, HALF_Z - 0.4), dir = this.rnd() < 0.5 ? 1 : -1;
       this.boars.push({ id: this.ids++, z, dir, x: -dir * (HALF_X + 2.2), warn: this.assist ? BOAR_WARN : 60, state: 'warn', t: 0 }); this.emit({ k: 'boar' }); this.next.boar = this.t + jit(n.boar);
     }
   }
@@ -182,14 +184,14 @@ export class DurianGame {
     if (this.stun > 0) return;
     if (!this.pile.length) { this.emit({ k: 'empty' }); return; }
     const g = this.target(); if (!g) { this.emit({ k: 'notarget' }); return; }
-    const gold = this.pile.pop()!; this.giving = null; this.stats.thrown++; this.throwT = this.t; this.face = Math.atan2(g.x - this.x, g.z - this.z);
-    this.shots.push({ id: this.ids++, x0: this.x, z0: this.z, t: 0, at: g.at, to: g.id, gold }); this.emit({ k: 'throw' });
+    const w = this.weight, gold = this.pile.pop()!, pts = HIT + payFor(w) - payFor(this.weight); this.giving = null; this.stats.thrown++; this.throwT = this.t; this.face = Math.atan2(g.x - this.x, g.z - this.z);
+    this.shots.push({ id: this.ids++, x0: this.x, z0: this.z, t: 0, at: g.at, to: g.id, gold, pts }); this.emit({ k: 'throw' });
   }
   private fly() {
     for (const s of this.shots) {
       if (++s.t < THROW_T) continue;
       const o = s.at === 'boar' ? this.boars.find((b) => b.id === s.to) : this.macs.find((m) => m.id === s.to);
-      if (o && o.state !== 'dizzy') { o.state = 'dizzy'; o.t = 0; this.stats.hits++; this.score += 30; this.emit({ k: 'hit', at: s.at, x: o.x, z: o.z }); }
+      if (o && o.state !== 'dizzy') { o.state = 'dizzy'; o.t = 0; this.stats.hits++; this.score += s.pts; this.emit({ k: 'hit', at: s.at, x: o.x, z: o.z, pts: s.pts }); }
     }
     this.shots = this.shots.filter((s) => s.t < THROW_T);
   }

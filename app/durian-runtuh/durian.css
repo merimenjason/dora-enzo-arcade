@@ -18,7 +18,7 @@
 .dr-bar{position:relative;width:clamp(180px,20vw,300px);height:14px;border-radius:8px;background:#0a140a;margin-right:14px}.dr-bar i{position:absolute;inset:0 auto 0 0;background:var(--gold);border-radius:8px;transition:width .3s}
 .dr-bar img{position:absolute;top:50%;width:32px;height:32px;transform:translate(-50%,-50%);filter:grayscale(1) brightness(.55)}.dr-bar img.on{filter:none}
 .dr-worth,.dr-bring,.dr-aim,.dr-pop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap}
-.dr-worth b{font-family:'Lilita One';font-weight:400;font-size:1.45em;color:var(--gold);background:rgba(16,30,16,.88);border-radius:10px;padding:.02em .45em}
+.dr-worth b{font-family:'Lilita One';font-weight:400;font-size:1.45em;color:var(--gold);background:rgba(16,30,16,.88);border-radius:10px;padding:.02em .45em}.dr-worth small{margin-left:.3em;font-size:.95em;background:rgba(16,30,16,.88);border-radius:8px;padding:.1em .4em}
 .dr-bring{background:#0f3a52;color:#e8f8ff;border-radius:10px;padding:.15em .7em;animation:dr-bob .7s infinite alternate ease-in-out}@keyframes dr-bob{to{margin-top:8px}}
 .dr-tip{position:absolute;left:50%;top:78px;transform:translateX(-50%);background:rgba(16,30,16,.92);border-radius:14px;padding:.25em 1.2em;font-size:1.15em;white-space:nowrap}.dr-tip.warn{background:#8a1c12}
 .dr-shell .dr-tip p{color:#fff}
@@ -31,3 +31,5 @@
 .dr-news{display:flex;gap:.7em;align-items:center}.dr-news img{width:54px;height:54px;object-fit:contain}.dr-row{display:flex;flex-wrap:wrap;gap:.6em;margin-top:.7em}
 .dr-shell .dr-stars{display:flex;gap:.3em;margin:.4em 0}.dr-stars img{width:62px;filter:grayscale(1) brightness(.5)}.dr-stars img.on{filter:none}.dr-shell .dr-big{font-family:'Lilita One';font-weight:400;font-size:3em;color:var(--gold);line-height:1.1}.dr-shell .dr-best{color:#b8ff8a}
 .dr-pause{position:absolute;inset:0;z-index:25;display:grid;place-items:center;background:rgba(8,16,10,.6)}
+
+.dr-intro .dr-panel{width:min(560px,80%)}.dr-intro .dr-news img{width:96px;height:96px}.dr-intro .dr-news p{font-size:1.25em}
