@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 30-11-2026
+
+### Added
+
+- **Durian Runtuh** (preview, at `/durian-runtuh` only, not yet in the arcade menu): durians fall in a Pulau Ubin orchard at night; Dora catches them in the basket on her head and carries the wobbling pile to Enzo's lorry, where a taller pile pays much more per fruit. Five nights, each with one new thing: macaques that steal (throw a durian at them), a boar on a red path, coconuts to keep out from under, and the golden Musang King. Dora and Enzo are the painted 3D models in new orchard clothes, with a clip for every action.
+
 ## 29-11-2026
 
 ### Documentation
