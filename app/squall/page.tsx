@@ -179,7 +179,7 @@ export default function Squall() {
         sc.showMarker = play;
         sc.update(g, play && pausedRef.current ? 0 : dt);
         // the pointer to Enzo: over his head while she carries any, pinned to the edge towards him when he is out of the picture
-        const el = ptrRef.current, W = innerWidth, H = innerHeight, e = sc.enzoAt, mx = 64, top = 150, bot = H - 92;
+        const el = ptrRef.current, W = innerWidth, H = innerHeight, e = sc.enzoAt, mx = 92, top = 150, bot = H - 92;
         const off = e.x < 0 || e.x > W || e.y < 70 || e.y > H + 20, carry = g.dora.carried.length > 0;
         if (el) {
           el.style.display = play && !g.over && (off || carry) ? 'block' : 'none';
