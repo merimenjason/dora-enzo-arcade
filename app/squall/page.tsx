@@ -157,7 +157,7 @@ export default function Squall() {
       const crow = g.crows.find((c) => c.state !== 'off' && g.inView(c.b, c.f));
       if (crow) { const x = crow.b - d.x, y = crow.f - d.y, way = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'above' : 'below'; return `A crow ${way === 'above' || way === 'below' ? way : `on the ${way}`}! Get close to shoo it off`; }
       if (g.pieces.some((p) => (p.state === 'loose' && g.inView(p.b, p.f)) || (p.state === 'falling' && g.inView(p.x, p.y)))) return 'Loose washing! Get under it';
-      if (g.tick - n.lostT < 120) return 'The rain is taking the washing!';
+      if (g.tick - n.lostT < 120) return 'The rain is taking the washing on the left!';
       if (g.opts.level === 0 && !n.grab) return 'Arrow keys: climb to the washing';
       if (g.opts.level === 0 && !n.give) return 'Take it to Enzo';
       return '';
@@ -294,7 +294,7 @@ export default function Squall() {
         <div className={`sq-veil art${result.stars ? '' : ' rain'}`} style={{ backgroundImage: `url(${art(result.stars ? 'results' : 'sky2')})` }}><div className="sq-card">
           <h2>{HEADLINE[result.stars]}</h2>
           <p className="score">{stars(result.stars)} {result.saved} of {result.total} saved{result.best ? ' · a new best!' : ''}</p>
-          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : result.early && result.saved < result.total ? ' There was no washing left to save.' : ''}</p>
+          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : result.early && result.saved < result.total ? ' The rain took the rest.' : ''}</p>
           {result.opened && <p className="opened">Stage {level + 2} is open: {LEVELS[level + 1].name}</p>}
           <div className="row">
             {result.stars > 0 && more && <button onClick={() => { setLevel(level + 1); newRound(); }}>Next: {LEVELS[level + 1].name} (Space)</button>}

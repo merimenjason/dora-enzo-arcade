@@ -110,6 +110,16 @@ for (let L = 0; L < LEVELS.length; L++) {
   const w = quiet(); w.dora.carried = [w.pieces[0]]; w.pieces[0].state = 'carried'; ok(w.enzoAnim() === 'cheer', 'he beckons while she carries'); w.dora.carried = []; w.pieces[0].state = 'pole'; ok(w.enzoAnim() === 'idle', 'and only then');
   const e0 = { ...w.enzo }; run(w, P({ right: true }), 400); eq([w.enzo.b, w.enzo.f], [e0.b, e0.f], 'and never leaves his window');
 }
+// a key tapped while she hands in is kept; one held since before is not, so she stops where it was let go
+for (const kept of [true, false]) {
+  const g = quiet(1), e = g.enzo, t = [1, -1].map((x) => [x, g.plan(x, 0, { b: e.b - 1, f: e.f })]).find(([, p]) => p && p.how !== 'long'); ok(t, 'a way on from beside Enzo');
+  put(g, e.b - 1, e.f); for (const p of g.pieces) if (p.b === e.b - 1 && p.f === e.f) p.state = 'saved';
+  g.dora.carried = g.pieces.filter((p) => p.state === 'pole').slice(0, CARRY_MAX); for (const p of g.dora.carried) p.state = 'carried';
+  const key = P(t[0] > 0 ? { right: true } : { left: true });
+  if (!kept) g.step(key); else g.step(P());
+  ok(g.dora.state === 'give', 'she hands in first'); run(g, key, 1); run(g, P(), 60);
+  ok((g.dora.b === t[1].b) === kept && g.dora.state === 'idle', kept ? 'a tap during the hand-in is kept' : 'a key held into the hand-in is not repeated');
+}
 
 // ---------------------------------------------------------------- the rain
 {

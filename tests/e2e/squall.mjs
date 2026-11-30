@@ -173,6 +173,14 @@ ok(await page.textContent('.sq-pop p') === '+4', '+4, where Enzo is');
 const at = await page.evaluate(() => { const r = document.querySelector('.sq-pop').getBoundingClientRect(), e = window.__squall().view.enzoAt; return Math.hypot(r.x - e.x, r.y - e.y); }); ok(at < 120, `at Enzo, not somewhere else (${at.toFixed(0)} px)`);
 await wait(500); const both = await page.evaluate(() => { clearInterval(window.__cw); return [window.__clips.some((c) => c.dora === 'hand-in'), window.__clips.some((c) => c.enzo === 'hand-in')]; });
 ok(both[0] && both[1], 'both play the hand-in'); ok(await G('return g.tally.saved') === before + 4, 'and four are saved');
+// a key tapped while she hands in a full load moves her when it is done
+{
+  const to = await G('for (const x of [1, -1]) { const t = g.plan(x, 0, { b: g.enzo.b - 1, f: g.enzo.f }); if (t && t.how !== "long" && !g.piecesOn(t.b, t.f).length) return [x, t.b]; } return null'); ok(to, 'a way on from beside Enzo');
+  await put(...await G('return [g.enzo.b - 1, g.enzo.f]'));
+  await G('g.dora.carried = g.pieces.filter((p) => p.state === "pole").slice(0, 4); for (const p of g.dora.carried) p.state = "carried"; return 0');
+  await until('return g.dora.state === "give"', 'she starts handing in'); await tap(to[0] > 0 ? 'ArrowRight' : 'ArrowLeft', 30);
+  await wait(1600); ok((await dora()).b === to[1], 'a tap during the hand-in is not lost');
+}
 // the rain
 await put(8, 3); await G('g.front = 9; '); await wait(900); await picture('in the rain'); s = await st(); ok(s.scene.clips.dora === 'shiver', 'in the rain she shivers, and can be seen'); await shot('10-rain');
 const lost = await G('const p = g.pieces.find((q) => q.state === "pole"); if (!p) return "none"; g.front = p.b - 0.5; return p.id'); await wait(100);

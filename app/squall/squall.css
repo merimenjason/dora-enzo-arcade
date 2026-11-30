@@ -55,7 +55,7 @@
 /* a round without a star: nothing but the storm */
 .sq-veil.rain { background-position: left center; }
 .sq-veil.art.rain { place-items: center; }
-.sq-card.small { max-width: 560px; }
+.sq-card.small { max-width: 700px; }
 .sq-card h1 { font-size: 54px; line-height: 1; margin: 0 0 8px; color: #ffd24a; letter-spacing: 0.02em; text-shadow: 0 3px 0 #6b4a12; }
 .sq-card h2 { font-size: 30px; margin: 0 0 8px; color: #ffd24a; }
 .sq-card h3 { font-size: 17px; margin: 0 0 4px; color: #ffe9a8; }

@@ -138,6 +138,8 @@ export class SquallGame {
   readonly seed: number; readonly opts: Opts; readonly lv: Level;
   private rnd: () => number;
   tick = 0; over = false; private rest = 0;
+  /** the direction held last tick, and one newly pressed while her hands were busy, kept for when they are free */
+  private held = { x: 0, y: 0 }; private queued: { x: number; y: number } | null = null;
   front = FRONT_START;
   /** bays a tick the rain moves (the browser tests set it to 0 to hold the weather still) */
   frontSpeed: number;
@@ -238,6 +240,8 @@ export class SquallGame {
     if (d.landT > 0) d.landT--;
     const dx = (pad.right ? 1 : 0) - (pad.left ? 1 : 0), dy = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
     if (dx || dy) this.aim = { x: dx, y: dy };
+    const fresh = (dx && dx !== this.held.x) || (dy && dy !== this.held.y); this.held = { x: dx, y: dy };
+    if (fresh && (d.state === 'give' || d.state === 'grab')) this.queued = { x: dx, y: dy };
     // resting at a gap she climbed to, she looks across it, so the marker, the Space cap and the picture all show it
     this.rest = dx || dy || d.state !== 'idle' ? 0 : this.rest + 1;
     if (this.rest >= LOOK_T && !this.aim.x) { const s = [d.face, -d.face].find((k) => this.plan(k, 0)?.how === 'long'); if (s) { this.aim = { x: s, y: 0 }; d.face = s as 1 | -1; } }
@@ -268,12 +272,13 @@ export class SquallGame {
     if (here.length && d.carried.length < CARRY_MAX) { this.take(here[here.length - 1], 'grab'); this.startD('grab', d.b, d.f, T_GRAB); return; }
     // a direction goes to the hold the marker is on; Space, only when that is a long jump
     const jump = this.tick - this.jumpAt <= 8;
-    const a = dx || dy ? { x: dx, y: dy } : jump ? this.aim : { x: 0, y: 0 };
+    const q = this.queued; this.queued = null;
+    const a = dx || dy ? { x: dx, y: dy } : jump ? this.aim : q ?? { x: 0, y: 0 };
     let p = a.x || a.y ? this.plan(a.x, a.y) : null;
     // Space at a gap jumps it, whichever way she came to it: the way she faces first
     if (jump && !dx && !dy && p?.how !== 'long') { const l = [d.face, -d.face].map((s) => this.plan(s, 0)).find((q) => q?.how === 'long'); if (l) p = l; }
     if (dx) d.face = dx as 1 | -1;
-    if (!p || (p.how === 'long') !== jump && (p.how === 'long' || !(dx || dy))) return;
+    if (!p || (p.how === 'long') !== jump && (p.how === 'long' || !(dx || dy || q))) return;
     this.jumpAt = -99;
     if (p.b !== d.b) d.face = p.b > d.b ? 1 : -1;
     d.up = p.f > d.f;
