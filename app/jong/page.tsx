@@ -189,7 +189,7 @@ export default function JongPage() {
               {hud.fills.map((f, i) => (
                 <span key={i} className={`jg-lantern ${f >= 1 ? 'on' : ''}`}><img src={art('hud-lantern-dim.webp')} alt="" /><img className="lit" src={art('hud-lantern-lit.webp')} alt="" style={{ clipPath: `inset(${(1 - f) * 100}% 0 0 0)` }} /></span>
               ))}
-              <span className="jg-score"><b>{hud.score}</b><small>{hud.streak >= STREAK ? `${hud.streak} in a row` : 'points'}</small></span>
+              <span className="jg-score"><b>{hud.score}</b><small>{hud.streak >= STREAK ? `${hud.streak} in a row: +1` : 'points'}</small></span>
             </div>
             <div className="jg-route" aria-label={`Pole ${hud.at + 1} of ${poles.length}, then the lettuce`}>
               {poles.map((p) => <i key={p.id} className={p.id < hud.at ? 'done' : p.id === hud.at ? 'here' : ''} style={{ height: `${10 + p.h * 12}px` }}>{p.id === hud.at && <img src={art('hud-chevron.webp')} alt="" />}</i>)}
@@ -303,7 +303,7 @@ function makeHud(g: JongGame): Hud {
     if (g.resting) h.order = 'wait'; // just answered: the jump is the next beat
     else if (g.order) { h.keys = ['E']; h.order = 'order'; h.fire = g.order.kind === 'fire'; h.prompt = g.order.kind === 'fire' ? 'Firecrackers! Shake them off' : 'The crowd calls: show off!'; }
     else if (c.kind === 'leap' && g.twoP) { h.keys = ['Space', 'Enter']; h.prompt = 'Big leap: both together'; }
-    else { h.keys = ['Space']; h.prompt = c.kind === 'pluck' ? 'Grab the lettuce!' : c.kind === 'leap' ? 'Big leap!' : 'Jump!'; }
+    else { h.keys = ['Space']; h.prompt = c.kind === 'pluck' ? 'Grab the lettuce!' : c.kind === 'leap' ? 'Big leap!' : g.at < 2 ? 'Jump when the ring closes' : 'Jump!'; }
   } else if (g.phase === 'air') h.order = 'wait';
   else h.on = false;
   return h;
@@ -314,5 +314,5 @@ function drawCue(g: JongGame, sc: JongScene, cue: HTMLDivElement | null, ring: H
   const c = sc.cue(g), b = g.beatAt(), k = b - Math.floor(b), { off } = g.nearest();
   cue.style.left = `${c.x * 100}%`; cue.style.top = `min(${c.y * 100}%, calc(100% - 185px))`; // a low pole: keep the words under it in the window
   ring.style.transform = `scale(${1.6 - 0.6 * k})`; ring.style.opacity = String(Math.min(1, k * 2.2));
-  cue.classList.toggle('now', Math.abs(off) <= g.win && g.phase !== 'intro' && !g.resting); cue.classList.toggle('hit', Math.abs(off) <= g.perfect);
+  cue.classList.toggle('now', Math.abs(off) <= g.win && g.phase !== 'intro' && !g.resting); cue.classList.toggle('hit', Math.abs(off) <= g.perfect && g.phase !== 'intro');
 }

@@ -193,7 +193,7 @@ try {
 
   // stage 1 is Space only
   await until(() => document.querySelector('.jg-target b')?.textContent === 'Space');
-  ok(await keysShown() === 'Space' && (await prompt()) === 'Jump!', 'the cue asks for Space'); await readable('dance HUD'); await viewClear('the first pole'); await cueClear('the first pole'); await shot('2-stand');
+  ok(await keysShown() === 'Space' && (await prompt()) === 'Jump when the ring closes', 'the cue asks for Space'); await readable('dance HUD'); await viewClear('the first pole'); await cueClear('the first pole'); await shot('2-stand');
   for (const k of ['KeyE', 'KeyA', 'KeyW', 'KeyD', 'KeyQ', 'KeyS', 'Enter']) await page.keyboard.press(k);
   await wait(200); ok((await game()).phase === 'stand' && (await game()).score === 0 && (await st()).log.every((l) => !l.startsWith('stumble')), 'every other dance key does nothing on stage 1');
   await page.keyboard.press('KeyT'); ok((await st()).save.assist === true && (await game()).win === 12, 'T does nothing mid-dance');
@@ -228,6 +228,9 @@ try {
   await page.keyboard.press('KeyM'); ok((await st()).save.muted === true, 'M mutes mid-dance'); await page.keyboard.press('KeyM');
   await page.keyboard.press('KeyR'); await until(() => { const g = window.__jong().game; return g.at === 0 && g.t < 200; });
   ok((await game()).phase === 'intro' && (await game()).score === 0, 'R starts the dance again');
+  // the cue never turns green while the count-in runs (it once did, and a press then was refused)
+  const count = await page.evaluate(() => new Promise((done) => { let n = 0, green = 0; const f = () => { if (window.__jong().game.phase !== 'intro') { done({ n, green }); return; } n++; if (document.querySelector('.jg-cue.hit, .jg-cue.now')) green++; requestAnimationFrame(f); }; f(); }));
+  ok(count.n > 30 && count.green === 0, `no green cue in the count-in (${count.green} of ${count.n} frames)`);
 
   // all three stages, one after the other, by real keys
   for (const [k, key] of [[0, 'shop'], [1, 'voiddeck'], [2, 'evening']]) {

@@ -14,6 +14,7 @@
 .jg-shell button:disabled{opacity:.7;cursor:default}
 .jg-shell button small{display:block;font-weight:600;font-size:.78em;color:#ffe6b0}
 .jg-shell button.on{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.jg-shell button.on:hover:not(:disabled){background:#ffe07a;color:var(--ink)}
 .jg-shell button.on small{color:#4a2a08}
 .jg-shell .jg-go{background:var(--gold);color:var(--ink);border-color:var(--gold);font-size:1.08em}
 .jg-shell .jg-go:hover:not(:disabled){background:#ffe07a;color:var(--ink)}
@@ -32,7 +33,7 @@
 .jg-startcard{background:radial-gradient(circle at 20% 30%,#9a1a14,#4a0a0a 70%)}
 /* the painting fills the right of the screen so the panel never covers Enzo */
 .jg-startcard .jg-cardart{left:36%;width:64%}
-.jg-panel-start{position:absolute;left:2%;top:50%;transform:translateY(-50%);width:33%;min-width:330px;font-size:.94em}
+.jg-panel-start{position:absolute;left:2%;top:calc(50% + 24px);transform:translateY(-50%);width:33%;min-width:330px;max-height:calc(100vh - 66px);overflow:auto;font-size:.88em;padding-block:.7em .8em}
 .jg-panel-results{position:absolute;left:3.5%;top:10%;width:min(470px,38%)}
 .jg-lede{color:var(--cream) !important}
 .jg-keys{list-style:none;margin:.7em 0;padding:0;display:grid;gap:.32em}
@@ -67,6 +68,7 @@
 .jg-lantern{position:relative;display:block;height:56px;width:40px}
 .jg-lantern img{position:absolute;inset:0;height:100%;width:100%;object-fit:contain}
 .jg-lantern img:first-child{filter:grayscale(.75) brightness(1.15)}
+.jg-lantern:not(.on) img.lit{filter:brightness(.55) saturate(.55)}
 .jg-lantern.on{filter:drop-shadow(0 0 8px rgba(255,190,60,.9))}
 .jg-score{display:flex;flex-direction:column;margin-left:.5em;line-height:1.05;min-width:5.4em}
 .jg-score b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:1.7em;color:var(--gold)}
