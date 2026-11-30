@@ -170,6 +170,8 @@ if (lost !== 'none') { await G('g.front = g.pieces.find((q) => q.id === a).b + 0
 // pause
 await tap('Escape'); await wait(100); s = await st(); ok(s.paused, 'Esc pauses'); await readable('pause'); await shot('11-pause');
 await tap('KeyP'); s = await st(); ok(!s.paused, 'P carries on'); await tap('KeyP');
+// the round is over by now: the results must wait behind the pause card, however long it stays up
+ok(await G('return g.over'), 'the round has ended under the pause'); await wait(2200); s = await st(); ok(s.screen === 'play' && s.paused && await page.locator('.sq-card button:has-text("Carry on")').isVisible(), 'the results wait while paused');
 await page.click('.sq-card button:has-text("Carry on")'); s = await st(); ok(!s.paused, 'so does its button');
 await tap('KeyP'); await tap('KeyR'); await wait(200); ok(await G('return g.tick') < 60, 'R starts again'); await tap('KeyP'); await tap('KeyQ'); s = await st(); ok(s.screen === 'start', 'Q goes to the stages');
 // a round without a star

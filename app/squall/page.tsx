@@ -119,7 +119,7 @@ export default function Squall() {
 
   // ---------------------------------------------------------------- the loop
   useEffect(() => {
-    let raf = 0, last = performance.now(), acc = 0, hudAt = 0;
+    let raf = 0, last = performance.now(), acc = 0, hudAt = 0, endIn = 0;
     const dirs = (extra: boolean) => { const any = (ks: string[]) => ks.some((k) => held.current.has(k) || (extra && pressed.current.has(k))); return { left: any(DIR.left), right: any(DIR.right), up: any(DIR.up), down: any(DIR.down) }; };
     const onEvents = (evs: Ev[]) => {
       for (const e of evs) switch (e.k) {
@@ -144,7 +144,7 @@ export default function Squall() {
       const t = g.tally, lv = g.opts.level, was = saveRef.current, next = withResult(was, lv, { saved: t.saved, total: t.total, stars: g.stars });
       persist(next);
       setResult({ saved: t.saved, total: t.total, carried: t.carried, stars: g.stars, need: g.need, best: !!was.best[lv] && next.best[lv] !== was.best[lv], opened: openStages(next) > openStages(was) });
-      setTimeout(() => { if (screenRef.current === 'play' && gameRef.current === g) setScreen('results'); }, 1600);
+      endIn = 1.6;
     };
     /** the one message: what matters most right now, and only about what is in the picture */
     const message = (g: SquallGame): string => {
@@ -172,7 +172,11 @@ export default function Squall() {
           acc -= 1 / TPS; n++;
         }
         if (n === 8) acc = 0;
-      } else { pressed.current.clear(); if (playing && g.over) g.step(idlePad()); }
+      } else {
+        pressed.current.clear();
+        // the last moment plays out before the results, and waits while paused
+        if (playing && g.over) { g.step(idlePad()); if (endIn > 0 && (endIn -= dt) <= 0) setScreen('results'); }
+      }
       if (sc) {
         const h = dirs(false);
         sc.aim = { x: (h.right ? 1 : 0) - (h.left ? 1 : 0), y: (h.up ? 1 : 0) - (h.down ? 1 : 0) };
