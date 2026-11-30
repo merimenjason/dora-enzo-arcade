@@ -14,7 +14,7 @@ export const COCO_R = 0.8, BOAR_R = 0.75, MAC_R = 0.7, THROW_RANGE = 9, THROW_T 
 export const WARN = { assist: 120, strict: 90 } as const;
 /** a hit pays this, and what the durian was worth on the pile: throwing never costs points */
 export const HIT = 30;
-export const BOAR_WARN = 84, STUN_T = 66, HAND_EVERY = 8, SAFE_T = 90;
+export const BOAR_WARN = 84, STUN_T = 66, HAND_EVERY = 5, SAFE_T = 90;
 /** points for a pile: 10, 30, 60, 100 ... */
 export const payFor = (n: number) => 5 * n * (n + 1);
 
@@ -103,7 +103,8 @@ export class DurianGame {
     return this.events;
   }
   private move(i: Input) {
-    let dx = this.stun > 0 ? 0 : clamp(i.x, -1, 1), dz = this.stun > 0 ? 0 : clamp(i.z, -1, 1);
+    // she stands still while the pile goes up (a second at most), so a tall one is never paid in two halves
+    const busy = this.stun > 0 || this.giving !== null; let dx = busy ? 0 : clamp(i.x, -1, 1), dz = busy ? 0 : clamp(i.z, -1, 1);
     const l = Math.hypot(dx, dz); if (l > 1) { dx /= l; dz /= l; }
     const v = SPEED - SLOW_EACH * this.pile.length;
     this.vx = dx * v; this.vz = dz * v;
@@ -153,7 +154,7 @@ export class DurianGame {
   private bonk(by: 'boar' | 'coconut') {
     // a coconut knocks off the top three; a boar scatters the lot
     const lost = by === 'boar' ? this.pile.length : Math.min(3, this.pile.length);
-    this.pile.length -= lost; this.giving = null; this.stun = STUN_T; this.safe = STUN_T + SAFE_T; this.stats.bonks++; this.lossT = this.t; this.emit({ k: 'bonk', by, lost });
+    this.pile.length -= lost; if (this.giving) this.pay(); this.stun = STUN_T; this.safe = STUN_T + SAFE_T; this.stats.bonks++; this.lossT = this.t; this.emit({ k: 'bonk', by, lost });
   }
   private runBoars() {
     for (const b of this.boars) {
@@ -181,7 +182,7 @@ export class DurianGame {
     this.macs = this.macs.filter((m) => m.state !== 'gone');
   }
   private throwTop() {
-    if (this.stun > 0) return;
+    if (this.stun > 0 || this.giving) return;
     if (!this.pile.length) { this.emit({ k: 'empty' }); return; }
     const g = this.target(); if (!g) { this.emit({ k: 'notarget' }); return; }
     const w = this.weight, gold = this.pile.pop()!, pts = HIT + payFor(w) - payFor(this.weight); this.giving = null; this.stats.thrown++; this.throwT = this.t; this.face = Math.atan2(g.x - this.x, g.z - this.z);
@@ -200,8 +201,7 @@ export class DurianGame {
   private hand() {
     if (this.atLorry && this.stun <= 0 && this.pile.length && !this.giving) this.giving = { n: 0, wait: 0 };
     const g = this.giving; if (!g) return;
-    // walking off midway pays for what went up
-    if (!this.atLorry || !this.pile.length) { this.pay(); return; }
+    if (!this.pile.length) { this.pay(); return; }
     if (--g.wait <= 0) { g.wait = HAND_EVERY; this.give(); if (!this.pile.length) this.pay(); }
   }
   private pose(v: number) {

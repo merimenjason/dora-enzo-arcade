@@ -11,7 +11,7 @@ import { COCO_R, DORA_CLIPS, ENZO_CLIPS, HALF_X, HALF_Z, LORRY, THROW_T, TPS, rn
 
 const PI = Math.PI, art = (n: string) => `/art/durian/${n}`;
 const DORA = 2.05, ENZO = 2.05, ENZO_AT = { x: LORRY.x - 1.15, y: 0.9, z: LORRY.z + 0.02, face: 0.9 };
-const LAYER = 0.54, DROP_FROM = 9, RING: Record<Kind, number> = { durian: 0xd8ff5a, gold: 0xffc21a, coconut: 0xff3a2a };
+const LAYER = 0.54, DROP_FROM = 9, RING: Record<Kind, number> = { durian: 0xd8ff5a, gold: 0xff9a00, coconut: 0xff3a2a };
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 type Fig = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; head: T.Object3D | null };
 type Beast = { root: T.Group; legs: T.Object3D[]; body: T.Object3D; loot?: T.Object3D; tail?: T.Object3D; stars: T.Sprite[] };
@@ -154,8 +154,8 @@ export class DurianScene {
     const seen = new Set<number>();
     for (const d of g.drops) {
       seen.add(d.id); let o = this.drops.get(d.id);
-      if (!o) { const c = RING[d.kind], mk = (geo: T.BufferGeometry, color: number, op: number, y: number) => { const m = new T.Mesh(geo, new T.MeshBasicNodeMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.set(d.x, y, d.z); this.scene.add(m); return m; }; o = { o: this.fruit(d.kind), ring: mk(this.ringGeo, c, 1, 0.05), ghost: mk(this.ringGeo, c, 0.45, 0.05), disc: mk(this.discGeo, d.kind === 'coconut' ? 0xc01a10 : 0x0a140a, 0.45, 0.04) }; o.disc.renderOrder = 2; o.ring.renderOrder = 3; o.ghost.renderOrder = 6; (o.ghost.material as T.Material).depthTest = false; this.scene.add(o.o); this.drops.set(d.id, o); }
-      const p = d.t / d.warn, k = Math.max(0, (p - 0.35) / 0.65); const inn = Math.hypot(d.x - g.x, d.z - g.z) < (d.kind === 'coconut' ? COCO_R : g.landR), rs = (inn ? 0.98 : 0.85) + 0.06 * Math.sin(t * (inn ? 16 : 9)); o.ring.scale.setScalar(rs); o.ghost.scale.setScalar(rs); (o.ring.material as T.MeshBasicNodeMaterial).color.setHex(inn && d.kind !== 'coconut' ? 0xffffff : RING[d.kind]); o.disc.scale.setScalar(0.15 + 0.7 * p); o.o.visible = p > 0.35; o.o.position.set(d.x, 1.9 + (DROP_FROM - 1.9) * (1 - k * k), d.z); o.o.rotation.set(t * 3, t * 2, 0);
+      if (!o) { const c = RING[d.kind], mk = (geo: T.BufferGeometry, color: number, op: number, y: number) => { const m = new T.Mesh(geo, new T.MeshBasicNodeMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.set(d.x, y, d.z); this.scene.add(m); return m; }; o = { o: this.fruit(d.kind), ring: mk(this.ringGeo, c, 1, 0.05), ghost: mk(this.ringGeo, c, 0.2, 0.05), disc: mk(this.discGeo, d.kind === 'coconut' ? 0xc01a10 : 0x0a140a, 0.45, 0.04) }; o.disc.renderOrder = 2; o.ring.renderOrder = 3; o.ghost.renderOrder = 6; (o.ghost.material as T.Material).depthTest = false; this.scene.add(o.o); this.drops.set(d.id, o); }
+      const p = d.t / d.warn, k = Math.max(0, (p - 0.35) / 0.65); const inn = Math.hypot(d.x - g.x, d.z - g.z) < (d.kind === 'coconut' ? COCO_R : g.landR), rs = (d.kind === 'coconut' ? COCO_R : g.landR) / 1.05, hid = !inn && d.z < g.z && g.z - d.z < 3 && Math.abs(d.x - g.x) < 1.1; o.ghost.visible = hid; o.ring.scale.setScalar(rs); o.ghost.scale.setScalar(rs); (o.ring.material as T.MeshBasicNodeMaterial).color.setHex(inn && d.kind !== 'coconut' ? 0xffffff : RING[d.kind]); o.disc.scale.setScalar((0.15 + 0.75 * p) * rs); o.o.visible = p > 0.35; o.o.position.set(d.x, 1.9 + (DROP_FROM - 1.9) * (1 - k * k), d.z); o.o.rotation.set(t * 3, t * 2, 0);
     }
     for (const [id, o] of this.drops) if (!seen.has(id)) { this.scene.remove(o.o, o.ring, o.ghost, o.disc); this.drops.delete(id); }
     for (const b of g.boars) {
@@ -175,7 +175,7 @@ export class DurianScene {
     this.fx = this.fx.filter((f) => { if (f.life <= 0) this.scene.remove(f.s); return f.life > 0; });
     this.fireflies.forEach((f, k) => { f.position.y += Math.sin(t * 1.4 + k) * 0.004; f.position.x += Math.cos(t * 0.9 + k * 2) * 0.005; f.visible = Math.sin(t * 2.2 + k * 1.7) > -0.4; });
     const rm = this.lorryRing.material as T.MeshBasicNodeMaterial; rm.opacity = g.pile.length ? 0.65 + 0.35 * Math.sin(t * 5) : 0.3; this.lamp.intensity = 10 + Math.sin(t * 9);
-    this.pull = damp(this.pull, Math.max(0, g.pile.length - 5) * 0.5, 2, dt); this.camX = damp(this.camX, g.x * 0.14, 3, dt); this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(this.camX + Math.sin(t * 60) * j, 7.9 + this.pull * 0.12 + Math.cos(t * 53) * j, 14.9 + this.pull); this.cam.lookAt(this.camX * 0.7, 2.55 + this.pull * 0.28, -0.8); this.cam.updateMatrixWorld();
+    this.pull = damp(this.pull, Math.max(0, g.pile.length - 5) * 0.5, 2, dt); this.camX = damp(this.camX, g.x * 0.3, 3, dt); this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(this.camX + Math.sin(t * 60) * j, 7.9 + this.pull * 0.12 + Math.cos(t * 53) * j, 14.9 + this.pull); this.cam.lookAt(this.camX, 2.55 + this.pull * 0.28, -0.8); this.cam.updateMatrixWorld();
     this.pipe.render();
   }
   private moodOf = -1;

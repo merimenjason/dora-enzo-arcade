@@ -19,7 +19,7 @@ const NEWS_OF = ['durian', 'mac', 'boar', 'coco', 'gold'];
 function tipFor(g: DurianGame): { tip: string; warn: boolean } {
   const n = g.pile.length;
   if (g.over) return { tip: '', warn: false };
-  if (g.giving) return { tip: 'Stay here while Enzo loads the pile', warn: false };
+  if (g.giving) return { tip: 'Enzo is loading the pile', warn: false };
   if (g.t - g.fullT < 120) return { tip: `The pile is full at ${MAX_PILE}: take it to Enzo`, warn: true };
   if (g.boars.some((b) => b.state === 'warn' && Math.abs(b.z - g.z) < 1)) return { tip: 'A boar! Step off the red path', warn: true };
   const m = g.macs.find((x) => x.state === 'peek' || x.state === 'chase');
@@ -119,20 +119,20 @@ export default function DurianPage() {
         {hud.ready && !paused && !hud.giving && <div className="dr-bring" style={{ left: `${Math.max(9, hud.tags.lorry[0] * 100)}%`, top: `${Math.max(16, hud.tags.lorry[1] * 100)}%` }}>Bring it here ▼</div>}
         {hud.tags.target && hud.pile > 0 && !paused && <div className="dr-aim" style={{ left: `${Math.min(95, Math.max(5, hud.tags.target[0] * 100))}%`, top: `${hud.tags.target[1] * 100}%` }}><kbd>Space</kbd></div>}
         {hud.tip && !paused && <div className={`dr-tip ${hud.warn ? 'warn' : ''}`}><p>{hud.tip}</p></div>}
-        {pops.map((p, i) => <p key={p.id} className={`dr-pop ${p.tone}`} style={{ left: `${Math.min(88, Math.max(12, p.x * 100))}%`, top: `${Math.max(28, p.y * 100) + (pops.length - 1 - i) * -7 + Math.max(0, pops.length - 1) * 7 * (p.y < 0.34 ? 1 : 0)}%` }}>{p.text}</p>)}
+        {pops.map((p, i) => <p key={p.id} className={`dr-pop ${p.tone}`} style={{ left: `${Math.min(88, Math.max(12, p.x * 100))}%`, top: `${Math.max(29 + i * 7, p.y * 100 - (pops.length - 1 - i) * 7)}%` }}>{p.text}</p>)}
       </div>}
       {screen === 'start' && <section className="dr-card"><img className="dr-cardart" src={art('start.webp')} alt="" />
         <div className="dr-panel dr-panel-start"><h1>Durian Runtuh</h1><p>Durians are falling on Pulau Ubin. Catch them on Dora&rsquo;s head, and carry the pile to Enzo. <b>The taller the pile, the more each one pays.</b></p>
           <div className="dr-keys"><span><kbd>WASD</kbd> or arrows: run</span><span><kbd>Space</kbd>: throw</span><span><kbd>Esc</kbd>: pause</span></div>
           <div className="dr-nights" role="group" aria-label="Night">{NIGHTS.map((n) => <button key={n.id} className={n.id === save.night ? 'on' : ''} disabled={n.id >= save.open} onClick={() => setSave({ ...save, night: n.id })}><span>{n.id + 1}. {n.name}</span><small>{n.id >= save.open ? `Earn a star on night ${n.id} to open` : save.best[n.id].stars ? `${'★'.repeat(save.best[n.id].stars)} best ${save.best[n.id].score}` : 'New'}</small></button>)}</div>
-          <div className="dr-news"><img src={art(NEWS[NEWS_OF[save.night]])} alt="" /><p>{night.news}</p></div>
+          <div className="dr-news"><img src={art(NEWS[NEWS_OF[save.night]])} alt="" /><p>{night.news} Stars at {night.stars.join(', ')}.</p></div>
           <div className="dr-row"><button className="dr-go" disabled={!ready} onClick={() => start()}>{ready ? 'Play (Space)' : failed ? 'Could not start 3D' : 'Loading…'}</button><button onClick={() => setSave({ ...save, assist: !save.assist })}>Help: {save.assist ? 'on' : 'off'} (T)</button></div></div></section>}
       {screen === 'results' && result && <section className="dr-card"><img className="dr-cardart" src={art(result.stars ? 'results.webp' : 'nostar.webp')} alt="" />
-        <div className="dr-panel dr-panel-results"><h2>{result.stars === 3 ? 'Durian king!' : result.stars ? 'Shiok!' : result.score ? 'So close' : 'Too late!'}</h2><p>Night {result.night + 1}: {NIGHTS[result.night].name}</p>
+        <div className="dr-panel dr-panel-results"><h2>{result.stars === 3 ? 'Durian king!' : result.stars ? 'Shiok!' : result.score >= NIGHTS[result.night].stars[0] * 0.75 ? 'So close' : result.score ? 'Not yet' : 'Too late!'}</h2><p>Night {result.night + 1}: {NIGHTS[result.night].name}</p>
           <p className="dr-stars">{[0, 1, 2].map((i) => <img key={i} className={i < result.stars ? 'on' : ''} src={art('fx-star.webp')} alt="" />)}</p><p className="dr-big">{result.score}</p>{result.best && <p className="dr-best">New best!</p>}
           {result.stars === 0 ? <p>One star needs {NIGHTS[result.night].stars[0]}. Try taking bigger piles: five pays {payFor(5)}, ten pays {payFor(10)}.</p> : result.stars < 3 ? <p>Next star at {NIGHTS[result.night].stars[result.stars]}.</p> : null}
           {result.left > 0 && <p>{result.left === 1 ? 'One durian was' : `${result.left} durians were`} still on Dora&rsquo;s head: take the pile to Enzo before the time runs out.</p>}
-          <p>Tallest pile {result.stats.best} · caught {result.stats.caught} · lost to thieves and bumps {result.stats.stolen + result.stats.bonks}</p>
+          <p>Tallest pile {result.stats.best} · caught {result.stats.caught} · stolen {result.stats.stolen} · bumped {result.stats.bonks}</p>
           <div className="dr-row">{result.stars > 0 && result.night + 1 < NIGHTS.length ? <><button className="dr-go" onClick={() => start(result.night + 1, true)}>Next night (Space)</button><button onClick={() => start(result.night)}>Again (R)</button></> : <button className="dr-go" onClick={() => start(result.night)}>Again (Space)</button>}<button onClick={toStart}>Nights (Esc)</button></div></div></section>}
       {screen === 'play' && intro && <section className="dr-pause dr-intro"><div className="dr-panel"><h2>Night {gn.id + 1}: {gn.name}</h2><div className="dr-news"><img src={art(NEWS[NEWS_OF[gn.id]])} alt="" /><p>{gn.news}</p></div><p>Stars at {gn.stars.join(', ')}.</p><div className="dr-row"><button className="dr-go" onClick={() => setIntro(false)}>Start (Space)</button><button onClick={toStart}>Nights (Esc)</button></div></div></section>}
       {screen === 'play' && paused && <section className="dr-pause"><div className="dr-panel"><h2>Paused</h2><p>The durians can wait.</p><div className="dr-row"><button className="dr-go" onClick={() => setPaused(false)}>Carry on (Esc)</button><button onClick={() => start()}>Restart (R)</button><button onClick={toStart}>Nights</button></div></div></section>}
