@@ -1,55 +1,44 @@
-// Squall bots: Dora played the way people play her, through tests/../lib/squall-ai.ts's HumanDora (she sees the
-// facade 12-15 ticks late, a human's reaction time, makes one move at a time, and fumbles a step or a jump now and
-// then), with Enzo as the in-game helper, the way solo play works. Three players:
-//  * casual: the assist on (the default), 8% fumbles. Must finish every round and save at least 40% of the washing on
-//    average, and never under 25% in a round. (Tuned for people: about 80% on the afternoon block, so a first-timer
-//    playing by hand lands somewhere around 55-60%.)
-//  * steady: the assist on, 3% fumbles. Saves more than casual.
-//  * no-assist: the assist off, 8% fumbles. Must still finish every round, and saves less than casual: the assist's
-//    longer reach is worth something.
-// Also a round with nobody at the keys (Dora idle, Enzo helping) to show the washing is not saved without her. Both
-// rounds are played: the afternoon block and the evening block (more washing, stronger gusts), which must still be
-// winnable by the casual player but come out a little harder than the afternoon.
-// Run after compiling the engine into .checks/ (npm run bot:squall). `--quick` runs fewer seeds.
+// Squall bots: Dora played the way people play her (HumanDora in lib/squall-ai.ts: 12-15 ticks of reaction time before
+// every press, one press at a time, wrong ones now and then), on all four stages. Three players:
+//  * casual: the assist on (the default), 8% wrong presses and a 12-tick dither between moves. Must earn a star in
+//    every round of every stage, whatever the seed.
+//  * steady: the assist on, 3% wrong presses, no dither. Saves at least as much as casual.
+//  * no-assist: casual hands with the assist off. Must save less than with it on, across the stages.
+// And a round with nobody at the keys, which saves nothing.
+// Three stars are always in reach of steady hands. `--quick` runs fewer seeds.
+// Run after compiling the engine into .checks/ (npm run bot:squall).
 import assert from 'node:assert/strict';
-import { SquallGame, rng, idlePad, ROUND_TICKS, LEVELS } from '../.checks/squall-game.js';
-import { HumanDora, enzoPad } from '../.checks/squall-ai.js';
+import { SquallGame, rng, idlePad, LEVELS } from '../.checks/squall-game.js';
+import { HumanDora } from '../.checks/squall-ai.js';
 
-const QUICK = process.argv.includes('--quick');
-const SEEDS = QUICK ? 8 : 24;
-
+const SEEDS = process.argv.includes('--quick') ? 8 : 30;
 function play(seed, kind, level) {
   const g = new SquallGame(seed, { assist: kind !== 'no-assist', level });
-  const noise = kind === 'steady' ? 0.03 : 0.08;
-  const bot = kind === 'idle' ? null : new HumanDora(rng(seed * 31 + 7), [12, 15], noise);
-  let misses = 0, catches = 0, jumps = 0;
-  for (let t = 0; t < ROUND_TICKS + 600 && !g.over; t++) {
-    g.step(bot ? bot.pad(g) : idlePad(), enzoPad(g));
-    for (const e of g.events) { if (e.k === 'miss') misses++; if (e.k === 'catch') catches++; if (e.k === 'jump') jumps++; }
-  }
-  return { over: g.over, ...g.tally, stars: g.stars, misses, catches, jumps, secs: g.tick / 60 };
+  const bot = kind === 'idle' ? null : new HumanDora(rng(seed * 31 + 7), kind === 'steady' ? [12, 15] : [24, 27], kind === 'steady' ? 0.03 : 0.08);
+  const n = {};
+  for (let t = 0; t < 120 * 60 && !g.over; t++) { g.step(bot ? bot.pad(g) : idlePad()); for (const e of g.events) n[e.k] = (n[e.k] ?? 0) + 1; }
+  return { over: g.over, ...g.tally, share: g.tally.saved / g.tally.total, stars: g.stars, n, secs: g.tick / 60 };
 }
-
-const all = [];
+const avg = (rs, f) => rs.reduce((a, r) => a + f(r), 0) / rs.length;
+let on = 0, off = 0;
 for (let level = 0; level < LEVELS.length; level++) {
-  console.log(`${LEVELS[level].name}, ${LEVELS[level].place}`);
-  const report = {};
+  const lv = LEVELS[level], rep = {};
+  console.log(`${level + 1} ${lv.name}, ${lv.place}`);
   for (const kind of ['casual', 'steady', 'no-assist', 'idle']) {
-    const rs = [];
-    for (let s = 1; s <= SEEDS; s++) rs.push(play(s, kind, level));
-    const avg = (k) => rs.reduce((a, r) => a + r[k], 0) / rs.length;
-    const min = Math.min(...rs.map((r) => r.share));
-    report[kind] = { rs, avg: avg('share'), min };
-    console.log(`  ${kind.padEnd(9)} finished ${rs.filter((r) => r.over).length}/${rs.length}  saved ${(avg('share') * 100).toFixed(0)}% (worst ${(min * 100).toFixed(0)}%)  of ${avg('total').toFixed(0)} pieces  dry ${avg('dry').toFixed(1)} damp ${avg('damp').toFixed(1)}  stars ${avg('stars').toFixed(2)}  jumps ${avg('jumps').toFixed(0)} misses ${avg('misses').toFixed(1)} air-catches ${avg('catches').toFixed(1)}  ${avg('secs').toFixed(0)}s`);
+    const rs = []; for (let s = 1; s <= SEEDS; s++) rs.push(play(s, kind, level));
+    rep[kind] = rs;
+    const ev = (k) => avg(rs, (r) => r.n[k] ?? 0).toFixed(1);
+    console.log(`  ${kind.padEnd(9)} saved ${(avg(rs, (r) => r.share) * 100).toFixed(0)}% (worst ${(Math.min(...rs.map((r) => r.share)) * 100).toFixed(0)}%) of ${rs[0].total}  stars ${[0, 1, 2, 3].map((k) => rs.filter((r) => r.stars === k).length).join('/')}  in arms at the end ${avg(rs, (r) => r.carried).toFixed(1)}  long jumps ${ev('long')}  gusts ${ev('gust')} catches ${ev('catch')}  crows ${ev('crow')} pegs ${ev('crow-peg')}  ${avg(rs, (r) => r.secs).toFixed(0)}s`);
   }
-  const n = LEVELS[level].name;
-  for (const k of ['casual', 'steady', 'no-assist']) assert.ok(report[k].rs.every((r) => r.over), `${n}: ${k} finishes every round`);
-  assert.ok(report.casual.avg >= 0.4, `${n}: casual saves at least 40% on average (${(report.casual.avg * 100).toFixed(0)}%)`);
-  assert.ok(report.casual.min >= 0.25, `${n}: casual never saves under 25% (${(report.casual.min * 100).toFixed(0)}%)`);
-  assert.ok(report.steady.avg >= report.casual.avg - 0.02, `${n}: steadier hands save at least as much`);
-  assert.ok(report.idle.avg < report.casual.avg / 2, `${n}: without Dora most of the washing is lost`);
-  assert.ok(report['no-assist'].avg < report.casual.avg - 0.03, `${n}: the assist helps (no-assist saves less than casual)`);
-  all.push(report);
+  for (const k in rep) assert.ok(rep[k].every((r) => r.over), `${lv.name}: ${k} finishes every round`);
+  assert.ok(rep.casual.every((r) => r.stars >= 1), `${lv.name}: casual earns a star on every seed`);
+  assert.ok(avg(rep.steady, (r) => r.share) >= avg(rep.casual, (r) => r.share), `${lv.name}: steadier hands save at least as much`);
+  assert.ok(rep.steady.some((r) => r.stars === 3), `${lv.name}: three stars can be earned`);
+  assert.ok(rep.idle.every((r) => r.saved === 0 && r.stars === 0), `${lv.name}: nobody at the keys saves nothing`);
+  if (level === 1) assert.ok(avg(rep.casual, (r) => r.n.long ?? 0) >= 2, 'the long jump is used');
+  if (level >= 2) assert.ok(avg(rep.casual, (r) => r.n.gust ?? 0) >= 1, `${lv.name}: gusts come`);
+  if (level === 3) assert.ok(avg(rep.casual, (r) => r.n.crow ?? 0) >= 1, 'crows come');
+  on += avg(rep.casual, (r) => r.share); off += avg(rep['no-assist'], (r) => r.share);
 }
-assert.ok(all[1].casual.avg < all[0].casual.avg, 'the evening block is harder than the afternoon one');
+assert.ok(off < on - 0.1, `the assist helps (${(on / 4 * 100).toFixed(0)}% with it, ${(off / 4 * 100).toFixed(0)}% without)`);
 console.log('\nSquall bot: PASS');
