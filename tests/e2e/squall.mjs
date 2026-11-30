@@ -38,12 +38,12 @@ const idle = () => until('return g.dora.state === "idle"', 'Dora comes to rest')
 const quiet = () => G('g.gustAt = 1e9; g.crowAt = 1e9; g.frontSpeed = 0; g.front = -5; g.crows.length = 0');
 /** put Dora on a hold, empty-handed, with nothing hanging there to grab unless asked */
 const put = (b, f, keep = false) => G('if (!a[2]) { g.dora.carried.length = 0; for (const p of g.pieces) if (p.state === "carried" || (p.b === a[0] && p.f === a[1])) { p.state = "saved"; p.at = g.tick - 999; } } Object.assign(g.dora, { b: a[0], f: a[1], x: a[0], y: a[1], fx: a[0], fy: a[1], tx: a[0], ty: a[1], state: "idle", t: 0, landT: 0, catchT: 0 })', [b, f, keep]);
-/** press a key and watch, every 8 ms inside the page, for the clip to play on the model (a fast press can't slip by) */
+/** press a key and watch, every frame inside the page, for the clip to play on the model (a fast press can't slip by) */
 const press = async (key, clip) => {
-  await page.evaluate(() => { window.__clips = []; clearInterval(window.__cw); window.__cw = setInterval(() => window.__clips.push(window.__squall().scene.clips.dora), 8); });
-  await tap(key, 40); await wait(650);
-  const seen = await page.evaluate(() => { clearInterval(window.__cw); return [...new Set(window.__clips)]; });
-  ok(seen.includes(clip.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)), `${key} plays ${clip} (${seen})`);
+  await page.evaluate(() => { window.__clips = []; const id = window.__cw = {}; const f = () => { window.__clips.push(window.__squall().scene.clips.dora); if (window.__cw === id) requestAnimationFrame(f); }; f(); });
+  const t0 = await G('return g.tick'); await tap(key, 40); await until(`return g.tick >= ${t0 + 36}`, 'the game runs', 8000);
+  const seen = await page.evaluate(() => { window.__cw = null; return [...new Set(window.__clips)]; });
+  const d = await dora(); ok(seen.includes(clip.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)), `${key} plays ${clip} (${seen}; at ${d.b},${d.f} ${d.state})`);
 };
 const readable = async (where) => {
   const bad = await page.evaluate(() => {
@@ -196,6 +196,13 @@ await put(1, 1); await G('const p = g.pieces.find((q) => q.state === "pole" && q
 await tap('Escape'); await tap('KeyQ'); await tap('ArrowRight'); s = await st(); ok(s.level === 3, 'the arrows pick a stage too'); await tap('Space'); await wait(400); await quiet();
 await put(4, 3); await wait(700); await picture('the evening block'); await shot('15-evening');
 await G('g.front = 5.5'); await wait(900); await picture('the evening block in the rain'); await shot('16-evening-rain'); await G('g.front = -5'); await put(10, 4); await wait(700); await G('g.crowAt = 0'); await until('return g.crows.length > 0', 'a crow comes'); await G('g.crowAt = 1e9'); await until('return g.crows[0]?.state === "peck"', 'and pecks', 6000);
+// what the game calls in the picture is in the camera's: at the edge of the gap, marker across it, and along the block
+for (const [b, f, key] of [[5, 2, 'ArrowRight'], [8, 2, 'ArrowLeft'], [3, 3, null], [0, 5, null], [11, 4, null]]) {
+  await G('for (const c of g.crows) c.state = "off"'); await put(b, f); if (key) await tap(key, 40); await wait(900);
+  const out = await page.evaluate(() => { const { game: g, view } = window.__squall(), bad = []; for (const c of g.cells.flat()) if (c.f > 0 && c.kind === 'pole' && g.inView(c.b, c.f)) { const p = view.facadePoint(c.b, c.f); if (p.x < 0 || p.x > 1 || p.y < 0.02 || p.y > 1) bad.push([c.b, c.f, +p.x.toFixed(2), +p.y.toFixed(2)]); } return bad; });
+  ok(out.length === 0, `from bay ${b}, all that counts as in the picture is in it: ${JSON.stringify(out)}`);
+}
+await quiet(); await put(10, 4); await wait(700); await G('g.crowAt = 0'); await until('return g.crows[0]?.state === "peck"', 'another crow pecks', 6000); await G('g.crowAt = 1e9');
 ok(await tip() === 'A crow! Get close to shoo it off', 'the message says what to do'); await shot('17-crow');
 await G('const c = g.crows[0]; Object.assign(g.dora, { b: c.b, f: c.f, x: c.b, y: c.f, state: "idle" })'); await until('return g.crows[0]?.state === "off"', 'close to it, she shoos it off');
 

@@ -250,7 +250,7 @@ export default function Squall() {
       {screen === 'play' && paused && (
         <div className="sq-veil"><div className="sq-card small">
           <h2>Paused</h2>
-          <p>Arrow keys or WASD climb{level > 0 ? ' · Space is the long jump' : ''}</p>
+          <p>Arrow keys or WASD climb{LEVELS[level].layout[0].includes(' ') ? ' · Space is the long jump' : ''}</p>
           <div className="row">
             <button onClick={() => setPaused(false)}>Carry on (P)</button>
             <button onClick={() => newRound()}>Start again (R)</button>
@@ -273,7 +273,7 @@ export default function Squall() {
               </button>
             ))}
           </div>
-          <p>Arrow keys or WASD climb{level > 0 ? ' · Space is the long jump' : ''} · P pauses</p>
+          <p>Arrow keys or WASD climb{LEVELS[level].layout[0].includes(' ') ? ' · Space is the long jump' : ''} · P pauses</p>
           <div className="row">
             <button onClick={() => newRound()}>Play (Space)</button>
             <button onClick={() => setAssist(!save.assist)}>Assist: {save.assist ? 'on' : 'off'} (T)</button>

@@ -181,7 +181,11 @@ export class SquallGame {
   piecesOn(b: number, f: number) { return this.pieces.filter((p) => (p.state === 'pole' || p.state === 'loose' || p.state === 'down') && p.b === b && p.f === f); }
   piecesOut() { return this.pieces.filter((p) => p.state === 'pole' || p.state === 'loose' || p.state === 'falling' || p.state === 'down'); }
   /** is a point round about Dora, in the picture whichever way the camera is tracking */
-  inView(b: number, f: number) { return Math.abs(b - this.dora.x) <= VIEW_B && Math.abs(f - this.dora.y) <= VIEW_F; }
+  inView(b: number, f: number) {
+    // at the edge of a long jump the picture is midway between her and its far side
+    const d = this.dora, t = this.plan(this.aim.x, this.aim.y, d.state === 'idle' ? d : { b: Math.round(d.tx), f: Math.round(d.ty) }), c = t?.how === 'long' ? (d.x + t.b) / 2 : d.x;
+    return Math.abs(b - c) <= VIEW_B && Math.abs(f - d.y) <= VIEW_F;
+  }
 
   /** where a direction takes Dora from a hold: the nearest hold that way, one or two bays or floors off, stepping,
    *  climbing or hopping as it needs; a wider gap sideways is a long jump, which wants Space. Null: nowhere. */

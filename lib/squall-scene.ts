@@ -491,7 +491,7 @@ export class SquallScene {
       c.fillStyle = '#ffe9a8'; c.font = '800 52px ui-rounded, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Space', 128, 50);
     }));
     this.keycap.renderOrder = 11;
-    // rain: two depths of streaks round the camera, shown behind the front (all) and in the drizzle ahead (a few)
+    // rain: two depths of streaks round the camera, shown behind the front only
     const streak = canvasTex(8, 128, (c) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0.2)'); c.fillStyle = g; c.fillRect(2, 0, 4, 128); });
     const NN = 1400, NF = 3600; this.rainSeed = new Float32Array((NN + NF) * 4);
     for (let i = 0; i < this.rainSeed.length; i++) this.rainSeed[i] = Math.random();
@@ -714,7 +714,7 @@ export class SquallScene {
     // a long jump's far side is brought into the picture with her
     const t = this.marked, far = t?.how === 'long' ? t.b * BAY_W : this.dora.pos.x;
     const x = Rt - L < hw * 2 ? (L + Rt) / 2 : clamp((this.dora.pos.x + far) / 2, L + hw, Rt - hw);
-    const y = clamp(this.dora.pos.y + 1.9, VIEW_H / 2 - 1.3, heightOf(floors + 1) + 1.6 - VIEW_H / 2);
+    const y = clamp(heightOf(g.dora.y) + 1.8, VIEW_H / 2 - 1.3, heightOf(floors + 1) + 1.6 - VIEW_H / 2);
     const want = new T.Vector3(x, y, 0);
     if (!this.camInit) { this.camLook.copy(want); this.camInit = true; }
     this.camLook.lerp(want, 1 - Math.exp(-dt * 9));
@@ -745,7 +745,7 @@ export class SquallScene {
         const wx = centre.x + (s0 - 0.5) * span * 2 + (top - yy) * slant / fall;
         const wz = centre.z + (s1 - 0.5) * span * 2;
         const wy = centre.y - top * 0.45 + yy;
-        // over which bay: behind the front (all of it) or in the drizzle (a few)
+        // over which bay: behind the front only
         const bay = wx / BAY_W;
         const show = bay < g.front - CAUGHT_AT;
         pos.set(wx, wy, wz); m4.compose(pos, q, show ? one : zero); im.setMatrixAt(i, m4);
@@ -813,6 +813,8 @@ export class SquallScene {
   spot(who: 'dora' | 'enzo') { const p = (who === 'dora' ? this.dora : this.enzo).pos.clone().add(new T.Vector3(0, FIG / 2, 0)).project(this.cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
   /** for the browser tests: the marker's place, the same way (null: no marker up) */
   markerSpot() { if (!this.marker.visible) return null; const p = this.marker.position.clone().project(this.cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
+  /** for the browser tests: where a pole's washing is in the picture, the same way */
+  facadePoint(b: number, f: number) { const p = poleAt(b, f, 1.2, new T.Vector3()).project(this.cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
   /** for the browser tests: the camera's angle off square-on to the wall, and its tilt, in degrees */
   camAngle() { const d = new T.Vector3(); this.cam.getWorldDirection(d); return { yaw: Math.atan2(d.x, -d.z) * 180 / PI, tilt: Math.asin(d.y) * 180 / PI }; }
   /** which clip each hero is playing */
