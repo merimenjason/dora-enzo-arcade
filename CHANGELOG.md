@@ -2,6 +2,20 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 30-11-2026
+
+### Changed
+
+- **Squall** (preview, at `/squall`): made clear to play from the first minute. The camera now faces the block squarely and only follows Dora, and one marker shows the hold the next arrow key reaches; she steps, climbs or hops there by herself, and every hold beside her can be reached. Washing comes off the pole when she pulls level and flies into her arms, and flies on to Enzo at his lit window with a +N. Four stages open one by one with a star: climbing and handing in, the long jump (Space) between two blocks, gusts, and crows. The rain is a sheet sweeping along the wall that takes washing as you watch, with the seconds left above. Spare poles, swapping heroes, two players, the swing dial, damp washing and the floor list are gone. Squall starts a new save; scores from the old rules are not carried over.
+
+### Fixed
+
+- **Squall**: two messages no longer fight for one place, which used to hide why a key did nothing, and a round without a star no longer ends on a cheering picture.
+
+### Documentation
+
+- Added `docs/squall.md`: how to play Squall, its stages and where its code is.
+
 ## 29-11-2026
 
 ### Changed

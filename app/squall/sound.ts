@@ -1,8 +1,8 @@
 // Squall sounds, all synthesised with WebAudio: a bed of rain (filtered noise, louder as the front comes closer and a
 // roar once it is overhead), wind that swells with each gust, thunder when the front arrives and on a gust, and small
-// cues for every action: a bright pluck for a grab, a rising pair for a catch, a basket thump and chime for washing
-// banked, a hollow bamboo knock for a pole pushed or pulled, a whoosh for a jump, a caw for a crow and a soft buzz
-// when something can't be done. Silent until the first key or click; M mutes everything.
+// cues for every action: a bright pluck for a grab, a rising pair for a catch, a thump and chime for washing handed in,
+// a whoosh for a jump, a caw for a crow, a low buzz for full arms, and a falling note for a round without a star.
+// Silent until the first key or click; M mutes everything.
 export class SquallSound {
   private ctx: AudioContext | null = null; private out: GainNode | null = null; private noise: AudioBuffer | null = null;
   private rain: GainNode | null = null; private rainF: BiquadFilterNode | null = null; private wind: GainNode | null = null;
@@ -63,11 +63,9 @@ export class SquallSound {
       case 'grab': this.tone(784, t, 0.12, 'triangle', 0.18); this.tone(1175, t + 0.05, 0.1, 'sine', 0.08); break;
       case 'catch': this.tone(659, t, 0.1, 'triangle', 0.18); this.tone(988, t + 0.07, 0.16, 'triangle', 0.18); break;
       case 'bank': this.hiss(t, 0.12, 0.2, 300, 1, 'lowpass'); for (const [i, m] of [523, 659, 784, 1047].entries()) this.tone(m, t + 0.06 + i * 0.06, 0.2, 'sine', 0.12); break;
-      case 'pole': this.tone(330, t, 0.09, 'square', 0.06, 220); this.hiss(t, 0.08, 0.12, 900, 4); this.tone(196, t + 0.12, 0.12, 'triangle', 0.12); break;
       case 'jump': this.hiss(t, 0.22, 0.09, 600, 1.2, 'bandpass', 2400); break;
       case 'land': this.tone(150, t, 0.07, 'sine', 0.12, 90); break;
       case 'miss': this.tone(520, t, 0.35, 'triangle', 0.12, 180); break;
-      case 'caught': this.tone(196, t, 0.08, 'square', 0.06); this.tone(294, t + 0.08, 0.14, 'triangle', 0.12); break;
       case 'crow': this.tone(780, t, 0.18, 'sawtooth', 0.06, 520); this.tone(760, t + 0.24, 0.2, 'sawtooth', 0.06, 480); break;
       case 'shoo': this.hiss(t, 0.25, 0.1, 1800, 2, 'bandpass', 3800); this.tone(700, t, 0.12, 'sawtooth', 0.04, 1100); break;
       case 'peg': this.tone(1500, t, 0.05, 'square', 0.05); break;
@@ -77,7 +75,6 @@ export class SquallSound {
       case 'gust': this.hiss(t, 1.6, 0.22, 300, 0.7, 'bandpass', 1400); break;
       case 'thunder': this.hiss(t, 2.6, 0.5, 120, 0.6, 'lowpass', 60); this.hiss(t + 0.05, 0.4, 0.25, 900, 0.5, 'lowpass', 200); break;
       case 'over': for (const [i, m] of [523, 659, 784, 1047, 1319].entries()) this.tone(m, t + i * 0.1, 0.35, 'triangle', 0.14); break;
-      case 'tick': this.tone(1760, t, 0.05, 'square', 0.07); this.tone(2640, t + 0.02, 0.06, 'sine', 0.06); break;
       case 'button': this.tone(880, t, 0.06, 'sine', 0.08); break;
     }
   }
