@@ -199,6 +199,8 @@ await G('g.front = 5.5'); await wait(900); await picture('the evening block in t
 // what the game calls in the picture is in the camera's: at the edge of the gap, marker across it, and along the block
 for (const [b, f, key] of [[5, 2, 'ArrowRight'], [8, 2, 'ArrowLeft'], [3, 3, null], [0, 5, null], [11, 4, null]]) {
   await G('for (const c of g.crows) c.state = "off"'); await put(b, f); if (key) await tap(key, 40); await wait(900);
+  // the camera at rest (a busy machine draws few frames in that time)
+  await page.waitForFunction(() => { const v = window.__squall().view, y = v.camLook.y, x = v.camLook.x, was = window.__cam; window.__cam = [x, y]; return was && Math.abs(was[0] - x) + Math.abs(was[1] - y) < 0.002; }, null, { timeout: 8000, polling: 250 });
   const out = await page.evaluate(() => { const { game: g, view } = window.__squall(), bad = []; for (const c of g.cells.flat()) if (c.f > 0 && c.kind === 'pole' && g.inView(c.b, c.f)) { const p = view.facadePoint(c.b, c.f); if (p.x < 0 || p.x > 1 || p.y < 0.02 || p.y > 1) bad.push([c.b, c.f, +p.x.toFixed(2), +p.y.toFixed(2)]); } return bad; });
   ok(out.length === 0, `from bay ${b}, all that counts as in the picture is in it: ${JSON.stringify(out)}`);
 }
