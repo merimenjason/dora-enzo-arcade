@@ -59,6 +59,7 @@ const cueClear = async (where) => {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const shown = (e) => parseFloat(getComputedStyle(e).opacity) > 0.02 && getComputedStyle(e).visibility !== 'hidden';
     const els = [...document.querySelectorAll('.jg-target, .jg-prompt, .jg-verdict')].filter((e) => shown(e) && shown(e.parentElement) && e.textContent.trim()).map((e) => ({ e, t: e.textContent.trim(), b: e.getBoundingClientRect() }));
+    for (const p of document.querySelectorAll('.jg-lanterns, .jg-route')) { const b = p.getBoundingClientRect(); if (b.left < l.x1 * W && l.x0 * W < b.right && b.top < l.y1 * H && l.y0 * H < b.bottom) bad.push(`${p.className} on the lion`); }
     for (const [i, { e, t, b }] of els.entries()) {
       if (b.left < 0 || b.top < 0 || b.right > W || b.bottom > H) bad.push(`cut off: ${t}`);
       if (b.left < l.x1 * W && l.x0 * W < b.right && b.top < l.y1 * H && l.y0 * H < b.bottom) bad.push(`on the lion: ${t}`);
@@ -128,7 +129,7 @@ const dance = async (stage, { strict = false, two = false } = {}) => {
     await until(() => window.__jong().game.phase !== 'stand');
     const a = await st();
     if (a.game.phase === 'air') {
-      await wait(90); await cueClear(`${where}, in the air`);
+      await until(() => { const g = window.__jong().game; return !g.air || g.t - g.air.t0 > (g.air.t1 - g.air.t0) * 0.45; }); await cueClear(`${where}, in the air`);
       if (two) ok(!leap2 || a.log.some((x) => x.startsWith('jump:leap')), `${where}: Space with Enter leaps`);
       if (!shotAir) { shotAir = true; await shot(`s${stage + 1}${two ? '-2p' : ''}-air`); }
       await until((n) => window.__jong().game.at === n, g.next.to);
@@ -216,6 +217,10 @@ try {
   await page.keyboard.press('Escape'); await until(() => window.__jong().paused);
   const tp = (await game()).t; await page.keyboard.press('Space'); await page.keyboard.press('KeyE'); await wait(600);
   ok((await game()).t === tp && (await game()).phase === 'stand', 'paused: the dance is frozen and keys do nothing');
+  // paused in a blink, the lion's head and jaw hold still (they once wound round a little every frame)
+  await page.keyboard.press('Escape'); await until(() => { const g = window.__jong().game; return g.lion === 'blink' && g.t - g.lionT > 8 && g.t - g.lionT < 22; }); await page.keyboard.press('Escape'); await until(() => window.__jong().paused); await wait(100);
+  const still = () => page.evaluate(() => window.__jong().lionHead), h0 = await still(); await wait(900); const h1 = await still();
+  ok(h0.length === 8 && h0.every((v, i) => Math.abs(v - h1[i]) < 1e-3), `paused in a blink, the lion's head holds still (${h0.map((v) => v.toFixed(2))} / ${h1.map((v) => v.toFixed(2))})`);
   await readable('pause card'); await shot('4-pause');
   await page.keyboard.press('Escape'); await until(() => !window.__jong().paused); checks++;
   await page.keyboard.press('KeyP'); await until(() => window.__jong().paused); checks++;

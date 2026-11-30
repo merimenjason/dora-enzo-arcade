@@ -72,7 +72,7 @@
 .jg-score b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:1.7em;color:var(--gold)}
 .jg-score small{color:var(--cream);font-weight:800;font-size:max(13px,.82em)}
 /* the way there: the stage's poles at their heights, a chevron over the one the lion is on, and the lettuce at the end */
-.jg-route{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:14px;height:92px;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.4em 1em}
+.jg-route{position:absolute;right:0;display:flex;align-items:flex-end;gap:14px;height:92px;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.4em 1em}
 .jg-route i{position:relative;display:block;width:9px;border-radius:5px 5px 2px 2px;background:#a98f86}
 .jg-route i.done{background:var(--gold2)}
 .jg-route i.here{background:var(--gold);box-shadow:0 0 8px rgba(255,207,74,.9)}

@@ -501,6 +501,7 @@ export class JongScene {
     for (const [b, q] of this.springRest) b.quaternion.copy(q);
     for (const [b, q] of this.armPose) b.quaternion.copy(q); // undo last frame's opening out before the clip runs
     for (const f of [this.dora, this.enzo, this.lion]) f.mixer.update(dt);
+    for (const n of ['jaw', 'head', 'lidL', 'lidR']) { const b = this.lion.bones.get(n); if (b) this.armPose.set(b, b.quaternion.clone()); } // put back next frame, so a pause never winds them round
     // every show-off opens the jaw wide and snaps it shut, big enough to read from the play camera
     if (g && (g.lion === 'blink' || g.lion === 'jaw' || g.lion === 'shake')) {
       const k = sinceTicks(g.lionT), env = k < 0.45 ? Math.sin(Math.PI * k / 0.45) : 0, jaw = this.lion.bones.get('jaw');
@@ -732,6 +733,8 @@ export class JongScene {
     const v = p.last ? this.lettuceHome.clone().add(new T.Vector3(0, -0.1, -0.85)) : W(to.x, to.z + 0.2).setY(to.h + 0.04); // a touch past the pole, so the key never sits on the lion
     return { ...this.onScreen(v), on: ['intro', 'stand', 'air', 'stumble'].includes(g.phase) };
   }
+  /** the lion's head and jaw bones, for the tests */
+  lionHead() { return ['head', 'jaw'].flatMap((n) => this.lion.bones.get(n)!.quaternion.toArray()); }
   /** the whole lion and both dancers on screen, as fractions of the canvas (x0, y0 top left, x1, y1 bottom right): words keep off it */
   lionBox() {
     let x0 = 9, y0 = 9, x1 = -9, y1 = -9; const v = new T.Vector3();

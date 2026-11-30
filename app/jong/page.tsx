@@ -168,8 +168,8 @@ export default function JongPage() {
       return {
         ready: !!sc, screen: screenRef.current, paused: pausedRef.current, save: saveRef.current, backend: sc?.backend ?? '',
         game: g && { t: g.t, phase: g.phase, at: g.at, next: g.next, score: g.score, streak: g.streak, lanterns: g.lanterns, fills: g.fills, max: g.max, assist: g.assist, twoP: g.twoP, win: g.win,
-          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, order: g.order, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen },
-        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), view: sc?.view(g ?? null), clips: sc?.clips(), playing: sc?.playing(), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
+          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, lionT: g.lionT, air: g.air, pend: g.pend, order: g.order, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen },
+        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), lionHead: sc?.lionHead(), view: sc?.view(g ?? null), clips: sc?.clips(), playing: sc?.playing(), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
       };
     };
   }, []);
