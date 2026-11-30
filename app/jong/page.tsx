@@ -312,7 +312,7 @@ function makeHud(g: JongGame): Hud {
 function drawCue(g: JongGame, sc: JongScene, cue: HTMLDivElement | null, ring: HTMLDivElement | null) {
   if (!cue || !ring) return;
   const c = sc.cue(g), b = g.beatAt(), k = b - Math.floor(b), { off } = g.nearest();
-  cue.style.left = `${c.x * 100}%`; cue.style.top = `${c.y * 100}%`;
-  ring.style.transform = `scale(${1.75 - 0.75 * k})`; ring.style.opacity = String(Math.min(1, k * 2.2));
+  cue.style.left = `${c.x * 100}%`; cue.style.top = `min(${c.y * 100}%, calc(100% - 185px))`; // a low pole: keep the words under it in the window
+  ring.style.transform = `scale(${1.6 - 0.6 * k})`; ring.style.opacity = String(Math.min(1, k * 2.2));
   cue.classList.toggle('now', Math.abs(off) <= g.win && g.phase !== 'intro' && !g.resting); cue.classList.toggle('hit', Math.abs(off) <= g.perfect);
 }

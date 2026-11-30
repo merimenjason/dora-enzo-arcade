@@ -729,7 +729,7 @@ export class JongScene {
   /** where the beat cue goes: the cap of the pole to land on next, or just past the lettuce. In the air it stays on the pole it was on, so the verdict shows where the press was made */
   cue(g: JongGame): Cue {
     const p = this.P[g.at], to = this.P[g.at + 1];
-    const v = p.last ? this.lettuceHome.clone().add(new T.Vector3(0, -0.1, -0.85)) : W(to.x, to.z).setY(to.h + 0.04);
+    const v = p.last ? this.lettuceHome.clone().add(new T.Vector3(0, -0.1, -0.85)) : W(to.x, to.z + 0.2).setY(to.h + 0.04); // a touch past the pole, so the key never sits on the lion
     return { ...this.onScreen(v), on: ['intro', 'stand', 'air', 'stumble'].includes(g.phase) };
   }
   /** the whole lion and both dancers on screen, as fractions of the canvas (x0, y0 top left, x1, y1 bottom right): words keep off it */

@@ -191,6 +191,7 @@ try {
 
 
   // stage 1 is Space only
+  await until(() => document.querySelector('.jg-target b')?.textContent === 'Space');
   ok(await keysShown() === 'Space' && (await prompt()) === 'Jump!', 'the cue asks for Space'); await readable('dance HUD'); await viewClear('the first pole'); await cueClear('the first pole'); await shot('2-stand');
   for (const k of ['KeyE', 'KeyA', 'KeyW', 'KeyD', 'KeyQ', 'KeyS', 'Enter']) await page.keyboard.press(k);
   await wait(200); ok((await game()).phase === 'stand' && (await game()).score === 0 && (await st()).log.every((l) => !l.startsWith('stumble')), 'every other dance key does nothing on stage 1');
