@@ -67,6 +67,7 @@ P={
  'hem.R':(Vector((-0.14*H,yb,0.24*H)),Vector((-0.17*H,yb,0.2*H))),
  'hemback':(Vector((0,yb+0.12,0.24*H)),Vector((0,yb+0.16,0.2*H))),
 }
+REST0={b.name:b.matrix_local.to_3x3().copy() for b in arm.data.bones}; DIR0={b.name:(b.tail_local-b.head_local).normalized() for b in arm.data.bones}
 sel(arm); bpy.ops.object.mode_set(mode='EDIT')
 for b in arm.data.edit_bones:
   if b.name in P:
@@ -74,6 +75,46 @@ for b in arm.data.edit_bones:
 bpy.ops.object.mode_set(mode='OBJECT')
 for n in ('hem.L','hem.R','hemback'):
   if n in arm.data.bones: arm.data.bones[n].use_deform=False
+# ---- retarget: the clips are authored on the old rest pose, so each key is turned into the same motion on the new one.
+# Every bone keeps its turn in body axes; a raised or reaching arm points where the old arm pointed (a resting one keeps the painted A-pose).
+REST1={b.name:b.matrix_local.to_3x3().copy() for b in arm.data.bones}; DIR1={b.name:(b.tail_local-b.head_local).normalized() for b in arm.data.bones}
+from mathutils import Quaternion, Matrix
+def fcs(act):
+  if getattr(act,'layers',None):
+    return [fc for l in act.layers for st in l.strips for cb in st.channelbags for fc in cb.fcurves]
+  return list(act.fcurves)
+def smooth01(a,b,x):
+  t=max(0.0,min(1.0,(x-a)/(b-a))); return t*t*(3-2*t)
+for act in bpy.data.actions:
+  by={}
+  for fc in fcs(act): by.setdefault((fc.data_path),{})[fc.array_index]=fc
+  for pth,ch in by.items():
+    if not pth.startswith('pose.bones["'): continue
+    n=pth.split('"')[1]
+    if n not in REST1 or n=='tail': continue
+    R0,R1=REST0[n],REST1[n]
+    if pth.endswith('rotation_quaternion') and len(ch)==4:
+      fr=sorted({round(k.co.x,3) for fc in ch.values() for k in fc.keyframe_points}); out=[]; prev=None
+      for f in fr:
+        q=Quaternion([ch[i].evaluate(f) for i in range(4)]).normalized()
+        A=R0@q.to_matrix()@R0.inverted()
+        if n.startswith('arm.'):
+          w=smooth01(math.radians(20),math.radians(70),(A@DIR0[n]).angle(DIR0[n]))
+          Q=DIR1[n].rotation_difference(DIR0[n]); A=A@Quaternion().slerp(Q,w).to_matrix()
+        q1=(R1.inverted()@A@R1).to_quaternion()
+        if prev and prev.dot(q1)<0: q1.negate()
+        prev=q1; out.append(q1)
+      for i in range(4):
+        fc=ch[i]; fc.keyframe_points.clear(); fc.keyframe_points.add(len(fr))
+        for kp,f,q in zip(fc.keyframe_points,fr,out): kp.co=(f,q[i]); kp.interpolation='LINEAR'
+        fc.update()
+    elif pth.endswith('location') and len(ch)==3:
+      fr=sorted({round(k.co.x,3) for fc in ch.values() for k in fc.keyframe_points})
+      out=[R1.inverted()@(R0@Vector([ch[i].evaluate(f) for i in range(3)])) for f in fr]
+      for i in range(3):
+        fc=ch[i]; fc.keyframe_points.clear(); fc.keyframe_points.add(len(fr))
+        for kp,f,v in zip(fc.keyframe_points,fr,out): kp.co=(f,v[i]); kp.interpolation='LINEAR'
+        fc.update()
 # ---- skin (before the bake: the tail weights mark the tail for its fur paint) ----
 bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active=arm
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
@@ -111,9 +152,6 @@ if FUR.get('tail',True):
   for f_ in ob.data.polygons: f_.select=all(ob.data.vertices[i].select for i in f_.vertices)
   sel(ob); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_more(); bpy.ops.mesh.select_more()
   bpy.ops.mesh.vertices_smooth(factor=1.0,repeat=40); bpy.ops.object.mode_set(mode='OBJECT')
-  ob.parent=None
-  for md in list(ob.modifiers): ob.modifiers.remove(md)
-  ob.vertex_groups.clear()
   L_=FUR.get('tail_len',0.3); n=48; p=Vector((0,yback-0.035,0.2*H))
   for i in range(n+1):
     t=i/n; th=0.55+1.15*t**1.5; T=Vector((0,math.cos(th),math.sin(th)))   # back, then up, the tip just past upright
@@ -167,8 +205,7 @@ if FUR.get('tail',True):
   sel(arm); bpy.ops.object.mode_set(mode='EDIT')
   b=arm.data.edit_bones['tail']; roll=b.roll; b.head=at(0.08)[1]; b.tail=at(0.5)[1]; b.roll=roll
   bpy.ops.object.mode_set(mode='OBJECT')
-  bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active=arm
-  bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+  # the body keeps its first skin (skinning again with the tail's overlapping shells in place makes the heat solver give up)
 G={g.name:g.index for g in ob.vertex_groups}
 print('GROUPS',list(G))
 def tailpos(co,i):
@@ -312,6 +349,14 @@ for n in list(N): N.remove(n)
 out=N.new('ShaderNodeOutputMaterial'); bs=N.new('ShaderNodeBsdfPrincipled'); L.new(bs.outputs[0],out.inputs[0])
 tx=N.new('ShaderNodeTexImage'); tx.image=atlas; L.new(tx.outputs['Color'],bs.inputs['Base Color']); bs.inputs['Roughness'].default_value=0.85
 mat.name='painted'
+# a model whose limbs carry no weight looks fine standing still and never moves: stop rather than ship it
+_sum={}; _none=0
+for v in ob.data.vertices:
+  if sum(g.weight for g in v.groups)<0.5: _none+=1
+  for g in v.groups: k=ob.vertex_groups[g.group].name; _sum[k]=_sum.get(k,0)+g.weight
+print('WEIGHTS',{k:round(x) for k,x in _sum.items()},'loose',_none)
+bad=[n for n in ('body','head','arm.L','arm.R','leg.L','leg.R','ear.L','ear.R','tail') if _sum.get(n,0)<100]
+if bad or _none: print('RIGFAIL empty bones',bad,'unweighted verts',_none); sys.stdout.flush(); import os; os._exit(3)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_skins=True, export_animations=True,
   export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_yup=True, export_image_format='WEBP')
 print('DONE')
