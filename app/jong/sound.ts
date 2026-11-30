@@ -48,7 +48,6 @@ export class JongSound {
   good(perfect: boolean) { this.tone(perfect ? 1320 : 990, 0.18, 'triangle', 0.18); if (perfect) this.tone(1760, 0.22, 'triangle', 0.12, undefined, 0.06); }
   stumble() { this.tone(180, 0.18, 'triangle', 0.4, 90); this.hiss(0.12, 600, 1.4, 0.3); }
   flourish(move: string) { if (move === 'jaw') this.tone(300, 0.07, 'square', 0.22, 140); else if (move === 'blink') this.tone(1500, 0.07, 'sine', 0.12, 2000); else this.hiss(0.18, 3000, 2, 0.18); }
-  select() { this.tone(660, 0.05, 'sine', 0.1); }
   land() { this.tone(90, 0.14, 'sine', 0.35, 60); }
   gong() { for (const [f, v] of [[110, 0.5], [164, 0.28], [221, 0.2], [293, 0.12]] as const) this.tone(f, 2.4, 'sine', v, f * 0.98); this.hiss(0.6, 900, 0.7, 0.18); }
   cheer() { this.hiss(1.4, 1200, 0.4, 0.22); for (let k = 0; k < 4; k++) this.tone(880 * (1 + k * 0.25), 0.3, 'triangle', 0.08, undefined, k * 0.08); }

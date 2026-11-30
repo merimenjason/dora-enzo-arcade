@@ -76,24 +76,23 @@ export const STAGES: Stage[] = [
     P(1, 0.1, 1.0, 1.0),
     P(2, -0.1, 2.0, 1.3, { call: 'jaw' }),
     P(3, 0.1, 3.0, 0.9),
-    P(4, -0.1, 4.5, 1.5),
-    P(5, 0.1, 5.5, 1.7, { call: 'blink', wobble: true }),
-    P(6, -0.1, 6.5, 1.3),
-    P(7, 0.1, 8.0, 2.0, { call: 'jaw' }),
-    P(8, 0, 9.1, 2.35, { last: true }),
+    P(4, -0.1, 4.35, 1.5),
+    P(5, 0.1, 5.35, 1.7, { call: 'blink', wobble: true }),
+    P(6, -0.1, 6.35, 1.3),
+    P(7, 0.1, 7.7, 2.0, { call: 'jaw' }),
+    P(8, 0, 8.7, 2.35, { last: true }),
   ] },
   { id: 2, key: 'evening', name: 'The evening finale', place: 'Joo Chiat Road, after dark', beat: 30, drum: [2, 0, 1, 2, 0, 1, 2, 1], poles: [
     P(0, 0, 0, 1.0),
     P(1, 0.1, 1.0, 0.55),
     P(2, -0.1, 2.0, 0.95, { fire: true }),
-    P(3, 0.1, 3.5, 1.6),
-    P(4, -0.1, 4.5, 1.3, { call: 'jaw' }),
-    P(5, 0.1, 5.5, 1.7, { wobble: true }),
-    P(6, -0.1, 6.5, 2.1, { fire: true }),
-    P(7, 0.1, 8.0, 2.5),
-    P(8, -0.1, 9.0, 2.2, { call: 'blink' }),
-    P(9, 0.1, 10.0, 2.6, { fire: true }),
-    P(10, 0, 11.1, 2.8, { last: true }),
+    P(3, 0.1, 3.35, 1.6),
+    P(4, -0.1, 4.35, 1.3, { call: 'jaw' }),
+    P(5, 0.1, 5.35, 1.7, { wobble: true }),
+    P(6, -0.1, 6.35, 2.1, { fire: true }),
+    P(7, 0.1, 7.7, 2.5),
+    P(8, -0.1, 8.7, 2.2, { call: 'blink' }),
+    P(9, 0, 9.7, 2.8, { last: true }),
   ] },
 ];
 /** the first stage's poles (the tests and the scene's start card use them) */
@@ -211,6 +210,8 @@ export class JongGame {
   get lanterns() { return this.marks.filter((m) => this.score >= m).length; }
   get fills() { return this.marks.map((m, i) => { const a = i ? this.marks[i - 1] : 0; return Math.max(0, Math.min(1, (this.score - a) / (m - a))); }); }
   get max() { return maxScore(this.stage); }
+  /** an order has just been answered on this beat: the next press is on the next one */
+  get resting() { return this.nearest().n === this.answered; }
   get over() { return this.phase === 'done'; }
   pole(id = this.at) { return this.poles[id]; }
   get last() { return this.poles.length - 1; }
@@ -267,7 +268,7 @@ export class JongGame {
     if (this.phase !== 'stand') return;
     if (this.order) { if (dora) this.emit({ type: 'held' }); return; } // the jump waits for the order
     const c = this.next, { n, off } = this.nearest(), ok = Math.abs(off) <= this.win;
-    if (n === this.answered) return; // one press a beat
+    if (this.resting) return; // one press a beat
     if (c.kind !== 'leap' || !this.twoP) {
       if (!dora) return; // Enzo's press on a hop or the pluck: he just follows her. Solo he is always on the beat
       return ok ? this.launch(c, off) : this.stumble(off > 0 ? 'late' : 'early', off);

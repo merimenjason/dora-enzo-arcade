@@ -1,35 +1,26 @@
 'use client';
-// Jong: the page. Keys, the fixed 60 Hz loop that steps the engine, the drum and cymbals on the engine's beat, the
-// HUD (the beat bar with drum hits sliding into the ring, five lanterns of cheer, the two paws that show whether the
-// head and tail pressed together, the key letters over the poles you can jump to), the start card, pause, the
-// results card and the save. Rules in lib/jong-game.ts, drawing in lib/jong-scene.ts.
+// Jong: the page. Keys, the fixed 60 Hz loop that steps the engine, the drum and cymbals on the engine's beat, the HUD,
+// the start card, pause, the results card and the save. The HUD has one place to look: the cue on the next pole, a ring
+// that closes on the drum beat with the key to press in it, one line saying what to do and the verdict on the last press
+// beside it. Along the top, the three lanterns filling and the line of poles up to the lettuce. Rules in
+// lib/jong-game.ts, drawing in lib/jong-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHEER, JongGame, STAGES, TPS, parseSave, record, type Dir, type Ev, type Flourish, type Input, type Save, SAVE_KEY } from '@/lib/jong-game';
-import type { JongScene, Marker } from '@/lib/jong-scene';
+import { COUNT_IN, JongGame, OLD_SAVE_KEY, STAGES, STREAK, TPS, parseSave, record, type Ev, type Input, type Save, SAVE_KEY } from '@/lib/jong-game';
+import type { JongScene } from '@/lib/jong-scene';
 import { JongSound } from './sound';
 import './jong.css';
 
 type Screen = 'start' | 'play' | 'results';
-type Toast = { id: number; text: string; tone: 'gold' | 'good' | 'bad' | 'info' };
-type Hud = {
-  beats: { x: number; bang: number | null; n: number }[]; ring: number; win: number; lanterns: number; cheer: number;
-  doraLit: boolean; enzoLit: boolean; sync: '' | 'in' | 'off' | 'wait'; markers: Marker[]; prompt: string; sub: string; phase: string; big: boolean;
-  span: number; twoP: boolean; lionX: number; call: string;
-  inset: { x: number; y: number; w: number; h: number; on: boolean }; pulse: number;
-};
+type Verdict = { id: number; text: string; tone: 'gold' | 'good' | 'bad' | 'info'; off: number | null };
+type Hud = { fills: number[]; score: number; streak: number; at: number; keys: string[]; prompt: string; order: string; side: boolean; fire: boolean; on: boolean };
 const art = (n: string) => `/art/jong/${n}`;
-/** phases with nothing to press: the beat bar fades back so the lion shows */
-const QUIET = new Set(['air', 'pluck', 'bow', 'done', 'stumble']);
-const TOAST_MS = 1800; // matches the jg-pop animation in jong.css
+/** how long a verdict stays up */
+const VERDICT_MS = 1500;
 /** each stage's results painting */
 const RESULTS_ART: Record<string, string> = { shop: 'results-card.webp', voiddeck: 'results-voiddeck.webp', evening: 'results-evening.webp' };
-const KEY_DIR: Record<string, Dir> = { KeyA: 'left', ArrowLeft: 'left', KeyW: 'ahead', ArrowUp: 'ahead', KeyD: 'right', ArrowRight: 'right' };
-const KEY_FL: Record<string, Flourish> = { KeyQ: 'blink', KeyE: 'jaw', KeyS: 'shake' };
-const DIR_KEY: Record<Dir, string> = { left: 'A', ahead: 'W', right: 'D' };
-const WHY: Record<string, string> = { late: 'Late! Stumble', early: 'Early! Stumble', enzo: 'Enzo missed the lift', startle: 'Startled by the bangs', wobble: 'The pole wobbles' };
-const FL_NAME: Record<Flourish, string> = { blink: 'Blink', jaw: 'Jaw snap', shake: 'Head shake' };
-const FL_KEY: Record<Flourish, string> = { blink: 'Q', jaw: 'E', shake: 'S' };
-const emptyHud = (): Hud => ({ beats: [], ring: 0, win: 0, lanterns: 1, cheer: 30, doraLit: false, enzoLit: false, sync: '', markers: [], prompt: '', sub: '', phase: '', big: false, span: 120, twoP: false, lionX: 0.5, call: '', inset: { x: 0, y: 0, w: 0, h: 0, on: false }, pulse: 0 });
+const emptyHud = (): Hud => ({ fills: [0, 0, 0], score: 0, streak: 0, at: 0, keys: [], prompt: '', order: '', side: false, fire: false, on: false });
+/** how far off a press was, in words */
+const lean = (off: number, by = 1) => Math.abs(off) <= by ? '' : off < 0 ? 'a bit early' : 'a bit late';
 
 export default function JongPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -42,20 +33,20 @@ export default function JongPage() {
   const [paused, setPausedS] = useState(false); const pausedRef = useRef(false);
   const [save, setSaveS] = useState<Save>(() => parseSave(null)); const saveRef = useRef(save);
   const [hud, setHud] = useState<Hud>(emptyHud);
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const [result, setResult] = useState<{ cheer: number; stars: number; best: boolean; opened: boolean; stage: number; stats: JongGame['stats']; twoP: boolean; assist: boolean } | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const cueRef = useRef<HTMLDivElement>(null); const ringRef = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<{ score: number; max: number; stars: number; best: boolean; opened: boolean; stage: number; stats: JongGame['stats']; twoP: boolean; assist: boolean } | null>(null);
   const tap = useRef<Input>({});
-  const pressT = useRef({ dora: -99, enzo: -99, sync: '' as Hud['sync'], syncT: -99 });
-  const toastId = useRef(0);
+  const verdictId = useRef(0);
   const doneAt = useRef(-1);
   const log = useRef<string[]>([]);
 
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
   const setPaused = (p: boolean) => { pausedRef.current = p; setPausedS(p); if (p) soundRef.current?.suspend(); else soundRef.current?.resume(); };
   const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
-  const toast = (text: string, tone: Toast['tone']) => { // the popups: a dark pill each, on screen for TOAST_MS
-    const id = ++toastId.current; setToasts((t) => t.some((x) => x.text === text) ? t : [...t.slice(-2), { id, text, tone }]); // the same message already up is not shown twice
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
+  const say = (text: string, tone: Verdict['tone'], off: number | null = null) => { // the one place for a verdict: a new one replaces the last
+    const id = ++verdictId.current; setVerdict({ id, text, tone, off });
+    setTimeout(() => setVerdict((v) => v?.id === id ? null : v), VERDICT_MS);
   };
 
   const start = useCallback((stage?: number) => {
@@ -63,8 +54,8 @@ export default function JongPage() {
     if (stage !== undefined && stage !== s.stage && stage < s.unlocked) { s = { ...s, stage }; setSave(s); }
     gameRef.current = new JongGame({ seed: (s.plays * 7 + 3) % 997 + 1, assist: s.assist, twoP: s.twoP, stage: s.stage });
     sceneRef.current?.setStage(gameRef.current.stage);
-    tap.current = {}; pressT.current = { dora: -99, enzo: -99, sync: '', syncT: -99 }; doneAt.current = -1; log.current = [];
-    setResult(null); setToasts([]); setPaused(false); setScreen('play');
+    tap.current = {}; doneAt.current = -1; log.current = [];
+    setResult(null); setVerdict(null); setHud(emptyHud()); setPaused(false); setScreen('play');
     soundRef.current?.unlock();
   }, []);
   const toStart = useCallback(() => { gameRef.current = null; setPaused(false); setScreen('start'); }, []);
@@ -72,34 +63,26 @@ export default function JongPage() {
   // ---- events from the engine: sound, effects and the words that pop up
   const onEvent = useCallback((e: Ev, g: JongGame) => {
     const snd = soundRef.current; sceneRef.current?.event(e, g);
-    if (e.type !== 'beat') log.current.push(e.type === 'stumble' ? `stumble:${e.why}` : e.type === 'jump' ? `jump:${e.kind}:${e.grade}` : e.type === 'flourish' ? `flourish:${e.move}:${e.gain}` : e.type === 'select' ? `select:${e.dir}` : e.type);
+    if (e.type !== 'beat') log.current.push(e.type === 'stumble' ? `stumble:${e.why}` : e.type === 'jump' ? `jump:${e.kind}:${e.grade}` : e.type === 'flourish' ? `flourish:${e.move}` : e.type === 'order' || e.type === 'answer' ? `${e.type}:${e.kind}` : e.type);
     if (log.current.length > 60) log.current.shift();
     switch (e.type) {
       case 'beat': snd?.beat(e.n, g.phase === 'intro' || e.n < 3, g.stage.drum, g.beatLen / TPS); break;
-      case 'call': break; // the call banner over the lion says it; a toast as well only doubled it
-      case 'answer': snd?.cheer(); toast(`The crowd roars! +${CHEER.call}`, 'gold'); break;
       case 'bang': snd?.bang(); break;
-      case 'select': snd?.select(); break;
-      case 'jump': snd?.good(e.grade === 'perfect'); toast(e.grade === 'perfect' ? (e.kind === 'leap' ? 'Perfect leap!' : 'Perfect!') : 'Good', e.grade === 'perfect' ? 'gold' : 'good');
-        if (e.kind === 'leap') { pressT.current.sync = 'in'; pressT.current.syncT = g.t; } break;
+      case 'jump': snd?.good(e.grade === 'perfect'); say(hitText(e, e.kind === 'leap' ? 'Perfect leap!' : 'Perfect!', 'Good'), e.grade === 'perfect' ? 'gold' : 'good', e.off); break;
+      case 'answer': snd?.cheer(); say(hitText(e, e.kind === 'fire' ? 'Scared them off!' : 'The crowd roars!', 'Good'), e.grade === 'perfect' ? 'gold' : 'good', e.off); break;
       case 'land': snd?.land(); break;
-      case 'stumble': snd?.stumble(); toast(WHY[e.why], 'bad'); if (e.why === 'enzo') { pressT.current.sync = 'off'; pressT.current.syncT = g.t; } break;
-      case 'wait': toast('Wait for the drum to start', 'info'); break;
-      case 'nochoice': toast('No pole that way', 'info'); break;
-      case 'flourish': snd?.flourish(e.move); if (e.gain > 0) toast(`${FL_NAME[e.move]} +${e.gain}`, 'good'); else if (!e.onBeat) toast(`${FL_NAME[e.move]}: on the beat to score`, 'info'); else toast('Mix up your moves', 'info'); break;
-      case 'fire': toast('Firecrackers! Shake the head (S)', 'info'); break;
-      case 'scare': toast('Scared them off! +' + CHEER.scare, 'gold'); break;
-      case 'restless': toast('The crowd is restless: jump!', 'info'); break;
-      case 'pluck': snd?.gong(); toast('Got the lettuce!', 'gold'); break;
-      case 'chew': toast('Snap the jaw (E) on the beat', 'info'); break;
-      case 'bow': toast('Bow!', 'gold'); break;
+      case 'stumble': snd?.stumble(); if (e.why === 'enzo') say('Press both together', 'bad'); else say(e.why === 'early' ? 'Too early!' : 'Too late!', 'bad', e.off); break;
+      case 'wait': say('Wait for 3, 2, 1', 'info'); break;
+      case 'held': say('Press E first', 'info'); break;
+      case 'flourish': snd?.flourish(e.move); break;
+      case 'pluck': snd?.gong(); say(hitText(e, 'Got the lettuce!', 'Got the lettuce'), 'gold', e.off); break;
       case 'done': snd?.cheer(); break;
     }
   }, []);
 
   // ---- the loop
   useEffect(() => {
-    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); } catch { /* no storage */ }
+    try { const s = parseSave(localStorage.getItem(SAVE_KEY), localStorage.getItem(OLD_SAVE_KEY)); saveRef.current = s; setSaveS(s); } catch { /* no storage */ }
     soundRef.current = new JongSound(saveRef.current.muted);
     let raf = 0, last = performance.now(), acc = 0, alive = true, hudAt = 0;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -112,17 +95,19 @@ export default function JongPage() {
         while (acc >= 1 / TPS && n < 8) {
           acc -= 1 / TPS; n++;
           const inp = tap.current; tap.current = {};
-          if (inp.jump) pressT.current.dora = g.t; if (inp.lift || (inp.jump && !g.twoP)) pressT.current.enzo = g.t;
           for (const e of g.step(inp)) onEvent(e, g);
           if (g.over && doneAt.current < 0) doneAt.current = g.t;
         }
         if (g.over && doneAt.current >= 0 && g.t - doneAt.current > TPS * 1.6 && screenRef.current === 'play') {
           const r = record(saveRef.current, g); setSave(r.save);
-          setResult({ cheer: g.cheer, stars: g.stars, best: r.best, opened: r.opened, stage: g.stage.id, stats: { ...g.stats }, twoP: g.twoP, assist: g.assist }); setScreen('results');
+          setResult({ score: g.score, max: g.max, stars: g.lanterns, best: r.best, opened: r.opened, stage: g.stage.id, stats: { ...g.stats }, twoP: g.twoP, assist: g.assist }); setScreen('results');
         }
       } else acc = 0;
       if (sc) sc.render(screenRef.current === 'start' ? null : g, pausedRef.current ? 0 : dt, reduced);
-      if (now - hudAt > 30 && sc && g && screenRef.current === 'play') { hudAt = now; setHud(makeHud(g, sc, pressT.current)); }
+      if (sc && g && screenRef.current === 'play') {
+        drawCue(g, sc, cueRef.current, ringRef.current);
+        if (now - hudAt > 30) { hudAt = now; setHud(makeHud(g)); }
+      }
       raf = requestAnimationFrame(frame);
     };
     void import('@/lib/jong-scene').then((m) => m.JongScene.create(canvasRef.current!)).then((sc) => {
@@ -166,10 +151,9 @@ export default function JongPage() {
       if (c === 'KeyR') { start(); return; }
       if (pausedRef.current) return;
       const t = tap.current;
-      if (KEY_DIR[c]) t.dir = KEY_DIR[c];
-      else if (c === 'Space') t.jump = true;
-      else if (c === 'Enter' || c === 'NumpadEnter' || c === 'ArrowDown') t.lift = true;
-      else if (KEY_FL[c]) t.flourish = KEY_FL[c];
+      if (c === 'Space') t.jump = true;
+      else if (c === 'Enter' || c === 'NumpadEnter') t.lift = true;
+      else if (c === 'KeyE') t.show = true;
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
@@ -183,15 +167,15 @@ export default function JongPage() {
       const g = gameRef.current, sc = sceneRef.current;
       return {
         ready: !!sc, screen: screenRef.current, paused: pausedRef.current, save: saveRef.current, backend: sc?.backend ?? '',
-        game: g && { t: g.t, phase: g.phase, at: g.at, sel: g.sel, choice: g.choice, choices: g.choices, cheer: g.cheer, lanterns: g.lanterns, stars: g.stars, assist: g.assist, twoP: g.twoP, win: g.win,
-          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, fire: g.fire, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen, call: g.call },
-        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), inset: sc && (() => { const r = sc.insetRect(); return { ...r, W: innerWidth, H: innerHeight }; })(), clips: sc?.clips(), playing: sc?.playing(), markers: sc?.markers(g ?? null), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
+        game: g && { t: g.t, phase: g.phase, at: g.at, next: g.next, score: g.score, streak: g.streak, lanterns: g.lanterns, fills: g.fills, max: g.max, assist: g.assist, twoP: g.twoP, win: g.win,
+          beat: g.beatAt(), off: g.nearest().off, dora: g.dora, enzo: g.enzo, lion: g.lion, air: g.air, pend: g.pend, order: g.order, stats: g.stats, over: g.over, last: g.last, stage: g.stage.id, beatLen: g.beatLen },
+        probe: sc?.probe(), stageKey: sc?.stageKey, lionBox: sc?.lionBox(), view: sc?.view(g ?? null), clips: sc?.clips(), playing: sc?.playing(), px: sc && { dora: sc.screenOf('dora').px, enzo: sc.screenOf('enzo').px, lion: sc.screenOf('lion').px }, log: [...log.current],
       };
     };
   }, []);
 
   const muted = save.muted;
-  const lit = (i: number) => i < hud.lanterns;
+  const poles = STAGES[gameRef.current?.stage.id ?? save.stage].poles;
   return (
     <main className={`jg-shell jg-on-${screen}`} data-ready={ready ? 'true' : 'false'}>
       <canvas ref={canvasRef} className="jg-canvas" />
@@ -201,37 +185,25 @@ export default function JongPage() {
       {screen === 'play' && (
         <div className="jg-hud" aria-hidden={paused}>
           <div className="jg-top">
-            <div className="jg-lanterns" title={`Cheer ${hud.cheer}`}>
-              {[0, 1, 2, 3, 4].map((i) => <img key={i} src={art(lit(i) ? 'hud-lantern-lit.webp' : 'hud-lantern-dim.webp')} alt="" className={lit(i) ? 'on' : ''} />)}
-              <span className="jg-cheer">Cheer {hud.cheer}</span>
-            </div>
-            <div className={`jg-sync jg-sync-${hud.sync || 'none'}`}>
-              <img src={art('hud-paw-dora.webp')} alt="" className={hud.doraLit ? 'on' : ''} />
-              <span>{hud.sync === 'in' ? 'In sync!' : hud.sync === 'off' ? 'Out of sync' : hud.big ? (gameRef.current?.twoP ? 'Space + Enter together' : 'Enzo lifts you') : 'Head · Tail'}</span>
-              <img src={art('hud-paw-enzo.webp')} alt="" className={hud.enzoLit ? 'on' : ''} />
-            </div>
-          </div>
-          {hud.inset.on && <div className="jg-inset" style={{ left: hud.inset.x, top: hud.inset.y, width: hud.inset.w, height: hud.inset.h }}><span>Next poles</span></div>}
-          {hud.markers.filter((m) => m.on).map((m) => (
-            <div key={m.dir} className={`jg-key ${m.sel ? 'sel' : ''} ${m.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}>
-              <b>{DIR_KEY[m.dir]}</b><small>{m.h.toFixed(1)} m{m.sel ? (m.kind === 'leap' ? ' · big leap' : m.kind === 'pluck' ? ' · lettuce' : ' · hop') : ''}</small>
-            </div>
-          ))}
-          <div className="jg-prompt"><p className="jg-p1">{hud.prompt}</p>{hud.sub && <p className="jg-p2">{hud.sub}</p>}</div>
-          <div className={`jg-beatbar ${hud.pulse > 0 ? 'pulse' : ''} ${hud.phase === 'intro' ? 'count' : ''} ${QUIET.has(hud.phase) ? 'quiet' : ''}`} style={{ ['--pulse' as string]: hud.pulse }}>
-            <div className="jg-track">
-              <div className="jg-window" style={{ width: `${(hud.win * 2 / hud.span) * 80}%`, left: `calc(12% - ${(hud.win / hud.span) * 80}%)` }} />
-              <div className={`jg-target ${hud.ring > 0.6 ? 'hot' : ''}`} />
-              {hud.beats.map((b, i) => <img key={b.n} className={`jg-hit ${i === 0 ? 'next' : ''}`} src={art('hud-hit.webp')} alt="" style={{ left: `${b.x}%` }} />)}
-              {hud.big && hud.twoP && hud.beats.slice(0, 2).map((b) => (
-                <span key={`p${b.n}`} className="jg-both" style={{ left: `${b.x}%` }}><img src={art('hud-paw-dora.webp')} alt="" /><img src={art('hud-paw-enzo.webp')} alt="" /></span>
+            <div className="jg-lanterns" aria-label={`Score ${hud.score}`}>
+              {hud.fills.map((f, i) => (
+                <span key={i} className={`jg-lantern ${f >= 1 ? 'on' : ''}`}><img src={art('hud-lantern-dim.webp')} alt="" /><img className="lit" src={art('hud-lantern-lit.webp')} alt="" style={{ clipPath: `inset(${(1 - f) * 100}% 0 0 0)` }} /></span>
               ))}
-              {hud.beats.filter((b) => b.bang !== null).map((b) => <img key={`b${b.n}`} className="jg-bang" src={art('hud-cracker.webp')} alt="" style={{ left: `${b.bang}%` }} />)}
-              <img className="jg-ring" src={art('hud-ring.webp')} alt="" style={{ transform: `translate(-50%,-50%) scale(${1 + hud.ring * 0.25})` }} />
+              <span className="jg-score"><b>{hud.score}</b><small>{hud.streak >= STREAK ? `${hud.streak} in a row` : 'points'}</small></span>
+            </div>
+            <div className="jg-route" aria-label={`Pole ${hud.at + 1} of ${poles.length}, then the lettuce`}>
+              {poles.map((p) => <i key={p.id} className={p.id < hud.at ? 'done' : p.id === hud.at ? 'here' : ''} style={{ height: `${10 + p.h * 12}px` }}>{p.id === hud.at && <img src={art('hud-chevron.webp')} alt="" />}</i>)}
+              <img className="jg-goal" src={art('hud-lettuce.webp')} alt="" />
             </div>
           </div>
-          <div className={`jg-toasts ${hud.lionX < 0.5 ? 'right' : 'left'}`}>{toasts.map((t) => <p key={t.id} className={`jg-toast ${t.tone}`}>{t.text}</p>)}</div>
-          {hud.call && <div className="jg-call"><p>{hud.call}</p></div>}
+          <div ref={cueRef} className={`jg-cue ${hud.on ? '' : 'off'} ${hud.side ? 'side' : ''} ${hud.order}`}>
+            <div className="jg-target">{hud.keys.map((k) => <b key={k} className={k.length > 1 ? '' : 'big'}>{k}</b>)}</div>
+            <div ref={ringRef} className="jg-closing" />
+            <div className="jg-say">
+              {hud.prompt && <p className="jg-prompt">{hud.fire && <img src={art('hud-cracker.webp')} alt="" />}{hud.prompt}</p>}
+              {verdict && <p key={verdict.id} className={`jg-verdict ${verdict.tone}`}>{verdict.text}{verdict.off !== null && <span className="jg-lean" aria-hidden><i /><b style={{ left: `${50 + Math.max(-1, Math.min(1, verdict.off / 20)) * 46}%` }} /></span>}</p>}
+            </div>
+          </div>
         </div>
       )}
 
@@ -240,27 +212,26 @@ export default function JongPage() {
           <img className="jg-cardart" src={art('start-card.webp')} alt="" />
           <div className="jg-panel jg-panel-start">
             <h1>Jong</h1>
-            <p className="jg-lede">A lion dance on the high poles. Dora is the head, Enzo the tail. Dance from pole to pole on the drum, shake off the firecrackers, answer the crowd and pluck the lettuce.</p>
+            <p className="jg-lede">Dora is the lion's head, Enzo the tail. Jump from pole to pole on the drum beat and grab the lettuce at the end.</p>
             <div className="jg-stages" role="group" aria-label="Stage">
               {STAGES.map((st) => {
                 const open = st.id < save.unlocked, b = save.stages[st.id];
                 return (
                   <button key={st.id} className={`${save.stage === st.id ? 'on' : ''} ${open ? '' : 'locked'}`} disabled={!open} onClick={() => setSave({ ...saveRef.current, stage: st.id })}>
-                    {st.id + 1}. {st.name} <small>{open ? (b.cleared ? `${st.place} · best ${b.best} · ${b.stars}/3` : st.place) : 'clear the one before to open'}</small>
+                    {st.id + 1}. {st.name} <small>{open ? (b.cleared ? `${st.place} · best ${b.best} · ${b.stars} of 3 lanterns` : st.place) : 'clear the one before to open'}</small>
                   </button>
                 );
               })}
             </div>
             <ul className="jg-keys">
-              <li><kbd>A</kbd><kbd>W</kbd><kbd>D</kbd> <span>pick the next pole (or arrows)</span></li>
-              <li><kbd>Space</kbd> <span>jump on the drum beat (Dora)</span></li>
-              <li><kbd>Enter</kbd> <span>lift for a big leap (Enzo, 2 players)</span></li>
-              <li><kbd>Q</kbd><kbd>E</kbd><kbd>S</kbd> <span>blink, snap the jaw, shake the head</span></li>
-              <li><kbd>Esc</kbd> <span>pause</span> <kbd>R</kbd> <span>restart</span> <kbd>M</kbd> <span>sound</span> <kbd>A</kbd><kbd>D</kbd> <span>stage, here</span></li>
+              <li><kbd>Space</kbd> <span>jump when the ring closes</span></li>
+              {save.stage > 0 && <li><kbd>E</kbd> <span>show off when you are asked to</span></li>}
+              {save.twoP && <li><kbd>Space</kbd><kbd>Enter</kbd> <span>together on a big leap</span></li>}
+              <li className="jg-minor"><kbd>Esc</kbd> <span>pause</span> <kbd>R</kbd> <span>restart</span> <kbd>M</kbd> <span>sound</span></li>
             </ul>
             <div className="jg-opts">
-              <button className={!save.twoP ? 'on' : ''} onClick={() => setSave({ ...saveRef.current, twoP: false })}>1 player <small>Enzo follows you</small></button>
-              <button className={save.twoP ? 'on' : ''} onClick={() => setSave({ ...saveRef.current, twoP: true })}>2 players <small>one keyboard</small></button>
+              <button className={!save.twoP ? 'on' : ''} onClick={() => setSave({ ...saveRef.current, twoP: false })}>1 player <small>one key to jump</small></button>
+              <button className={save.twoP ? 'on' : ''} onClick={() => setSave({ ...saveRef.current, twoP: true })}>2 players <small>Enzo too: Enter</small></button>
               <button className="jg-assist" onClick={() => setSave({ ...saveRef.current, assist: !saveRef.current.assist })}>Timing: {save.assist ? 'wide' : 'strict'} <small>T to change</small></button>
             </div>
             <div className="jg-row">
@@ -279,7 +250,7 @@ export default function JongPage() {
             <h2>Huat ah!</h2>
             <p className="jg-stagename">{STAGES[result.stage].name}</p>
             <p className="jg-stars" aria-label={`${result.stars} of 3 lanterns`}>{[0, 1, 2].map((i) => <img key={i} className={i < result.stars ? 'on' : 'off'} src={art(i < result.stars ? 'hud-lantern-lit.webp' : 'hud-lantern-dim.webp')} alt="" />)}</p>
-            <p className="jg-big">Cheer {result.cheer}</p>
+            <p className="jg-big">{result.score} of {result.max} points</p>
             {result.best && <p className="jg-best">New best for this stage!</p>}
             {result.opened && <p className="jg-opened">Stage {result.stage + 2} is open: {STAGES[result.stage + 1].name}</p>}
             <dl className="jg-grades">
@@ -287,13 +258,13 @@ export default function JongPage() {
               <div><dt>Good</dt><dd>{result.stats.good}</dd></div>
               <div><dt>Stumbles</dt><dd>{result.stats.stumbles}</dd></div>
               <div><dt>Big leaps</dt><dd>{result.stats.leaps}</dd></div>
-              <div><dt>Flourishes</dt><dd>{result.stats.flourishes}</dd></div>
-              <div><dt>Crowd calls answered</dt><dd>{result.stats.calls}</dd></div>
-              <div><dt>Firecrackers scared</dt><dd>{result.stats.scares}</dd></div>
+              <div><dt>Longest streak</dt><dd>{result.stats.bestStreak}</dd></div>
+              {result.stage > 0 && <div><dt>Calls answered</dt><dd>{result.stats.calls}</dd></div>}
+              {result.stage > 1 && <div><dt>Firecrackers scared</dt><dd>{result.stats.scares}</dd></div>}
             </dl>
             <p className="jg-small">{result.twoP ? 'Two players' : 'One player'} · timing {result.assist ? 'wide' : 'strict'} · best {save.stages[result.stage].best}</p>
             <div className="jg-row">
-              {result.stage + 1 < save.unlocked && result.stars > 0
+              {result.stage + 1 < save.unlocked
                 ? <><button className="jg-go" onClick={() => start(result.stage + 1)}>Next stage (Space)</button><button onClick={() => start()}>Again (R)</button></>
                 : <button className="jg-go" onClick={() => start()}>Dance again (Space)</button>}
               <button onClick={toStart}>Start card (Esc)</button>
@@ -319,32 +290,29 @@ export default function JongPage() {
   );
 }
 
+/** what a press on the beat says: the grade, which way it leaned and what it earned */
+function hitText(e: { grade: 'perfect' | 'good'; off: number; gain: number }, perfect: string, good: string) {
+  const l = e.grade === 'perfect' ? '' : lean(e.off);
+  return `${e.grade === 'perfect' ? perfect : good}${l ? `, ${l}` : ''} +${e.gain}`;
+}
 /** the HUD for this frame, from the game */
-function makeHud(g: JongGame, sc: JongScene, pr: { dora: number; enzo: number; sync: Hud['sync']; syncT: number }): Hud {
-  const SPAN = g.beatLen * 3, B = g.beatLen;
-  const beats = g.upcoming(5).filter((b) => b.dt >= -g.win && b.dt <= SPAN && b.n >= 0).map((b) => ({
-    n: b.n, x: 12 + (b.dt / SPAN) * 80, bang: b.bang && b.dt + B / 2 <= SPAN ? 12 + ((b.dt + B / 2) / SPAN) * 80 : null,
-  }));
-  const { off } = g.nearest(), ring = Math.max(0, 1 - Math.abs(off) / 8);
-  const call = g.call && (g.phase === 'stand') ? `The crowd wants a ${FL_NAME[g.call.move].toLowerCase()}: ${FL_KEY[g.call.move]} on the beat` : '';
-  const c = g.choice, big = !!c && (c.kind === 'leap' || c.kind === 'pluck');
-  let prompt = '', sub = '';
-  if (g.phase === 'intro') { prompt = `${g.stage.name}: count-in… ${Math.max(1, 3 - Math.floor(Math.max(0, g.beatAt())))}`; sub = 'Pick a pole with A W D while the drum counts in'; }
-  else if (g.phase === 'stand') {
-    if (g.fire && !g.fire.scared) { prompt = 'Firecrackers! Shake the head: S'; sub = 'The drum beat is still the one to jump on'; }
-    else if (c?.kind === 'pluck') { prompt = 'The lettuce! Space on the beat to pluck it'; sub = g.twoP ? 'Enzo lifts with Enter on the same beat' : 'Enzo lifts you'; }
-    else if (c?.kind === 'leap') { prompt = `Big leap: ${g.twoP ? 'Space + Enter' : 'Space'} on the beat`; sub = 'A W D to pick another pole'; }
-    else { prompt = 'Space on the beat to hop'; sub = 'A W D to pick a pole · Q E S to show off'; }
-  } else if (g.phase === 'stumble') prompt = 'Steady…';
-  else if (g.phase === 'chew') prompt = 'Snap the jaw on the beat: E';
-  else if (g.phase === 'bow' || g.phase === 'done') prompt = 'Take a bow!';
-  const pending = !!g.pend;
-  const sync: Hud['sync'] = g.t - pr.syncT < 40 ? pr.sync : pending ? 'wait' : '';
-  return {
-    beats, ring, win: g.win, lanterns: g.lanterns, cheer: g.cheer,
-    doraLit: g.t - pr.dora < 18, enzoLit: g.t - pr.enzo < 18, sync, markers: sc.markers(g), prompt, sub, phase: g.phase, big,
-    span: SPAN, twoP: g.twoP, lionX: (() => { const b = sc.lionBox(); return (b.x0 + b.x1) / 2; })(), call,
-    // the bar flashes on every drum hit (harder in the count-in), so the beat can be felt coming and jumped on, not chased
-    inset: sc.insetRect(), pulse: Math.max(0, 1 - ((g.beatAt() % 1) + 1) % 1 * 4),
-  };
+function makeHud(g: JongGame): Hud {
+  const c = g.next, h: Hud = { fills: g.fills, score: g.score, streak: g.streak, at: g.at, keys: [], prompt: '', order: '', side: g.pole().last ?? false, fire: false, on: true };
+  if (g.phase === 'intro') { const n = COUNT_IN - 1 - Math.floor(Math.max(0, g.beatAt())); h.keys = [String(Math.max(1, n))]; h.prompt = 'Jump when the ring closes'; h.order = 'count'; }
+  else if (g.phase === 'stand' || g.phase === 'stumble') {
+    if (g.resting) h.order = 'wait'; // just answered: the jump is the next beat
+    else if (g.order) { h.keys = ['E']; h.order = 'order'; h.fire = g.order.kind === 'fire'; h.prompt = g.order.kind === 'fire' ? 'Firecrackers! Shake them off' : 'The crowd calls: show off!'; }
+    else if (c.kind === 'leap' && g.twoP) { h.keys = ['Space', 'Enter']; h.prompt = 'Big leap: both together'; }
+    else { h.keys = ['Space']; h.prompt = c.kind === 'pluck' ? 'Grab the lettuce!' : c.kind === 'leap' ? 'Big leap!' : 'Jump!'; }
+  } else if (g.phase === 'air') h.order = 'wait';
+  else h.on = false;
+  return h;
+}
+/** move the cue to the next pole and close its ring on the beat: every frame, straight onto the page, so it never lags the drum */
+function drawCue(g: JongGame, sc: JongScene, cue: HTMLDivElement | null, ring: HTMLDivElement | null) {
+  if (!cue || !ring) return;
+  const c = sc.cue(g), b = g.beatAt(), k = b - Math.floor(b), { off } = g.nearest();
+  cue.style.left = `${c.x * 100}%`; cue.style.top = `${c.y * 100}%`;
+  ring.style.transform = `scale(${1.75 - 0.75 * k})`; ring.style.opacity = String(Math.min(1, k * 2.2));
+  cue.classList.toggle('now', Math.abs(off) <= g.win && g.phase !== 'intro' && !g.resting); cue.classList.toggle('hit', Math.abs(off) <= g.perfect);
 }

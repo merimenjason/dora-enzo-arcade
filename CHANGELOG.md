@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 30-11-2026
+
+### Changed
+
+- **Jong**: much clearer to play. The camera now holds one side-on view for the whole dance, the lion always goes left to right, and the next pole and the lettuce at the end are both in sight. There is one line of poles, so there is no pole to pick: Space on the drum beat is the whole of stage 1. Stage 2 adds the crowd's calls and stage 3 the firecrackers, both answered with E, and each waits for you before the next jump. A ring closes over the next pole on the beat, with the key inside it, and the verdict beside it says whether you were early or late. A row of poles at the top shows how far the lettuce is. Points only go up, and the three lanterns fill as you earn them, the same three as on the results card. With two players, Enter joins Space on the big leaps. The "Next poles" view, heights, paws and separate show-off keys are gone; the lion blinks by itself and chews the lettuce by itself. Opened stages are kept; best scores start again.
+
 ## 29-11-2026
 
 ### Changed

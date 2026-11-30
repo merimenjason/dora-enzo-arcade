@@ -43,7 +43,7 @@
 .jg-opts button{flex:1 1 9em;text-align:left}
 .jg-stars{display:flex;gap:.4em;margin:.5em 0}
 .jg-stars img{height:3.2em}
-.jg-stars img.off{filter:grayscale(.85) brightness(.5)}
+.jg-stars img.off{filter:grayscale(.75) brightness(1.15)}
 .jg-big{font-family:'Lilita One',sans-serif;font-size:1.8em;color:var(--gold) !important}
 /* the new best and the opened stage: full-size, bold, on a dark chip so they read on the panel */
 .jg-shell .jg-best{display:inline-block;color:#0e2a1c !important;background:var(--jade);font-weight:800;font-size:1.05em;border-radius:10px;padding:.15em .7em;margin:.1em 0 .3em}
@@ -61,62 +61,43 @@
 
 /* HUD */
 .jg-hud{position:absolute;inset:0;z-index:10;pointer-events:none}
-.jg-top{position:absolute;top:56px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:1em}
-.jg-lanterns{display:flex;align-items:flex-end;gap:.25em;background:rgba(40,6,6,.72);border:1px solid var(--gold2);border-radius:14px;padding:.35em .7em}
-.jg-lanterns img{height:46px;opacity:.85;transition:transform .2s}
-.jg-lanterns img:not(.on){filter:grayscale(.85) brightness(.5);opacity:.75}
-.jg-lanterns img.on{opacity:1;filter:drop-shadow(0 0 8px rgba(255,190,60,.8))}
-.jg-cheer{color:var(--cream);font-weight:800;margin-left:.5em;align-self:center}
-.jg-sync{display:flex;align-items:center;gap:.5em;background:rgba(40,6,6,.72);border:1px solid var(--gold2);border-radius:14px;padding:.35em .7em}
-.jg-sync img{height:40px;opacity:.55;transition:transform .1s,opacity .1s}
-.jg-sync img.on{opacity:1;transform:scale(1.2);filter:drop-shadow(0 0 6px rgba(255,220,120,.9))}
-.jg-sync span{color:var(--cream);font-weight:800;min-width:9.5em;text-align:center}
-.jg-sync-in span{color:var(--jade)} .jg-sync-off span{color:var(--hurt)} .jg-sync-wait span{color:var(--gold)}
-.jg-key{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px}
-.jg-key b{display:grid;place-items:center;width:1.9em;height:1.9em;border-radius:50%;background:rgba(40,6,6,.86);border:2px solid var(--gold2);color:var(--cream);font-weight:800;font-size:1.05em}
-.jg-key.sel b{background:var(--gold);color:var(--ink);border-color:#fff3c4;width:2.3em;height:2.3em;font-size:1.25em}
-.jg-key small{background:rgba(40,6,6,.86);color:var(--gold);font-weight:800;border-radius:8px;padding:0 .45em;font-size:.8em}
-.jg-key.leap.sel b{background:#ff9a5a}
-.jg-prompt{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);text-align:center;background:rgba(40,6,6,.78);border:1px solid var(--gold2);border-radius:14px;padding:.3em 1.1em;max-width:min(92vw,720px)}
-.jg-prompt:empty{display:none}
-.jg-prompt .jg-p1{color:var(--cream);font-weight:800;font-size:1.15em;margin:.1em 0}
-.jg-prompt .jg-p2{color:#ffe6b0;font-size:.9em;margin:0 0 .1em}
-.jg-beatbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(760px,88vw);height:84px;background:rgba(40,6,6,.78);border:2px solid var(--gold2);border-radius:42px}
-.jg-track{position:absolute;inset:0;overflow:hidden;border-radius:40px}
-.jg-window{position:absolute;top:10%;bottom:10%;background:rgba(255,207,74,.18);border-radius:30px}
-.jg-hit{position:absolute;top:50%;height:58px;transform:translate(-50%,-50%)}
-.jg-bang{position:absolute;top:50%;height:46px;transform:translate(-50%,-50%);opacity:.9}
-.jg-ring{position:absolute;left:12%;top:50%;height:74px;transform:translate(-50%,-50%)}
-/* the hit target: a bold gold circle where the beats have to be when you press, lit as one arrives */
-.jg-target{position:absolute;left:12%;top:50%;width:66px;height:66px;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--gold);box-shadow:0 0 0 3px rgba(40,6,6,.9),inset 0 0 0 3px rgba(40,6,6,.9);transition:box-shadow .08s,border-color .08s}
-.jg-target.hot{border-color:#fff3c4;box-shadow:0 0 0 3px rgba(40,6,6,.9),0 0 22px 6px rgba(255,207,74,.85)}
-.jg-hit.next{height:64px;filter:drop-shadow(0 0 6px rgba(255,220,120,.9))}
-/* on a big leap with two players, both paws ride on the coming beats: press together */
-.jg-both{position:absolute;top:2px;transform:translateX(-50%);display:flex;gap:1px}
-.jg-both img{height:22px}
-/* the crowd's call, a banner under the top bar */
-.jg-call{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--gold);border:2px solid #fff3c4;border-radius:12px;padding:.15em 1em;box-shadow:0 4px 18px rgba(0,0,0,.35)}
-.jg-call p{color:var(--ink) !important;font-weight:800;font-size:1.1em;margin:0 !important}
-/* the words that pop up stack down one side, the side away from the lion, so they never cover its face */
-.jg-toasts{position:absolute;top:150px;display:flex;flex-direction:column;gap:12px;max-width:34vw}
-.jg-toasts.left{left:16px;align-items:flex-start} .jg-toasts.right{right:16px;align-items:flex-end}
-/* every popup is a dark pill, at least 16px, and stays fully opaque until its last moment */
-.jg-shell .jg-toast{font-family:'Lilita One',sans-serif;font-size:max(22px,1.5em);line-height:1.25;padding:.15em .75em;border-radius:999px;background:rgba(30,4,4,.92);border:2px solid rgba(255,200,80,.55);box-shadow:0 2px 8px rgba(0,0,0,.35);animation:jg-pop 1.8s ease-out forwards;margin:0 !important}
-.jg-toast.gold{color:var(--gold) !important} .jg-toast.good{color:var(--jade) !important} .jg-toast.bad{color:var(--hurt) !important} .jg-shell .jg-toast.info{color:var(--cream) !important;font-family:'Nunito',sans-serif;font-weight:800;font-size:max(17px,1.1em)}
-/* no movement at the end: a fading pill keeps its own slot, so it never slides over the one above */
-@keyframes jg-pop{0%{transform:scale(.9);opacity:0}8%{transform:scale(1.02);opacity:1}14%{transform:none}88%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion: reduce){.jg-toast{animation:none}}
+.jg-top{position:absolute;top:56px;left:14px;right:14px;display:flex;align-items:flex-start;gap:1em}
+.jg-lanterns{display:flex;align-items:center;gap:.25em;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.35em .8em}
+/* each lantern fills from the bottom up and glows once it is full */
+.jg-lantern{position:relative;display:block;height:56px;width:40px}
+.jg-lantern img{position:absolute;inset:0;height:100%;width:100%;object-fit:contain}
+.jg-lantern img:first-child{filter:grayscale(.75) brightness(1.15)}
+.jg-lantern.on{filter:drop-shadow(0 0 8px rgba(255,190,60,.9))}
+.jg-score{display:flex;flex-direction:column;margin-left:.5em;line-height:1.05;min-width:5.4em}
+.jg-score b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:1.7em;color:var(--gold)}
+.jg-score small{color:var(--cream);font-weight:800;font-size:max(13px,.82em)}
+/* the way there: the stage's poles at their heights, a chevron over the one the lion is on, and the lettuce at the end */
+.jg-route{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:14px;height:92px;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.4em 1em}
+.jg-route i{position:relative;display:block;width:9px;border-radius:5px 5px 2px 2px;background:#a98f86}
+.jg-route i.done{background:var(--gold2)}
+.jg-route i.here{background:var(--gold);box-shadow:0 0 8px rgba(255,207,74,.9)}
+.jg-route i img{position:absolute;left:50%;bottom:calc(100% + 1px);width:30px;max-width:none;transform:translateX(-50%)}
+.jg-goal{height:44px;align-self:center;margin-left:2px}
+/* the cue: the one place to look. Its middle sits on the next pole's cap (or the lettuce) and a ring closes on it on every beat */
+.jg-cue{position:absolute;width:0;height:0}
+.jg-target,.jg-closing{position:absolute;left:-37px;top:-37px;width:74px;height:74px;border-radius:50%}
+.jg-target{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:5px solid var(--gold);background:rgba(40,6,6,.86);box-shadow:0 0 0 3px rgba(40,6,6,.9)}
+.jg-target b{color:var(--cream);font-weight:800;font-size:18px;line-height:1.15} .jg-target b.big{font-family:'Lilita One',sans-serif;font-weight:400;font-size:40px;line-height:1}
+.jg-closing{border:6px solid #fff3c4;box-shadow:0 0 0 2px rgba(40,6,6,.75),inset 0 0 0 2px rgba(40,6,6,.75)}
+/* green while a press counts, gold-white right on the beat */
+.jg-cue.now .jg-target{border-color:var(--jade)} .jg-cue.hit .jg-target{border-color:#fff;background:#1f6b48}
+.jg-cue.order .jg-target{background:#a3330c} .jg-cue.order.hit .jg-target{background:#1f6b48}
+.jg-cue.wait .jg-target,.jg-cue.wait .jg-closing{visibility:hidden}
+.jg-cue.off .jg-target,.jg-cue.off .jg-closing{display:none}
+.jg-say{position:absolute;left:-37px;top:48px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:max-content;max-width:420px}
+.jg-cue.side .jg-say{left:56px;top:-34px}
+.jg-shell .jg-prompt{font-weight:800;font-size:20px;line-height:1.2;padding:.25em .8em;border-radius:12px;background:rgba(40,6,6,.93);border:1px solid var(--gold2);margin:0}
+.jg-shell .jg-cue.order .jg-prompt{background:var(--gold);color:var(--ink);border-color:#fff3c4}
+.jg-shell .jg-verdict{font-family:'Lilita One',sans-serif;font-size:24px;line-height:1.2;padding:.15em .7em .3em;border-radius:14px;background:rgba(30,4,4,.95);border:2px solid rgba(255,200,80,.55);margin:0}
+.jg-shell .jg-verdict.gold{color:var(--gold)} .jg-shell .jg-verdict.good{color:var(--jade)} .jg-shell .jg-verdict.bad{color:var(--hurt)} .jg-shell .jg-verdict.info{color:var(--cream)}
+.jg-prompt img{display:inline-block;height:38px;margin:-8px .4em -8px 0;vertical-align:middle}
+/* a small line under the verdict: the beat in the middle, the press left of it (early) or right (late) */
+.jg-lean{position:relative;display:block;height:8px;margin-top:5px;min-width:130px;border-radius:4px;background:#6d4a44}
+.jg-lean i{position:absolute;left:calc(50% - 2px);top:-2px;width:4px;height:12px;background:#fff3c4}
+.jg-lean b{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:currentColor;border:2px solid #1e0404}
 @media (max-width:900px){.jg-panel-start,.jg-panel-results{width:auto;right:3.5%}.jg-startcard .jg-cardart{left:0;width:100%}}
-
-/* the inset of the poles you can pick, bottom right */
-.jg-inset{position:absolute;pointer-events:none;border:3px solid var(--gold2);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
-.jg-inset span{position:absolute;left:8px;top:-1.1em;background:rgba(40,6,6,.9);color:var(--gold);font-weight:800;font-size:.85em;border-radius:8px;padding:.05em .55em}
-/* the beat bar flashes on every drum hit; in the count-in the whole bar thumps */
-.jg-beatbar.pulse .jg-target{box-shadow:0 0 calc(var(--pulse) * 22px) calc(var(--pulse) * 6px) rgba(255,214,90,.9)}
-.jg-beatbar.count.pulse{transform:translateX(-50%) scale(calc(1 + var(--pulse) * .05))}
-.jg-beatbar.pulse{border-color:rgba(255,226,140,calc(.4 + var(--pulse) * .6))}
-.jg-key b{width:1.6em;height:1.6em;font-size:.95em}
-.jg-key.sel b{width:1.9em;height:1.9em;font-size:1.05em}
-.jg-key small{font-size:.75em}
-.jg-beatbar{transition:opacity .25s}
-.jg-beatbar.quiet{opacity:.4}
