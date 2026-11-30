@@ -142,11 +142,21 @@ const hop = await G('for (const c of g.cells.flat()) { const t = g.plan(1, 0, c)
 await put(...hop); await press('ArrowRight', 'jump'); ok((await dora()).b === hop[0] + 1, 'a hop goes to the next hold by itself');
 await put(...hop); await press('ArrowRight', 'land');
 const still = await dora(); await tap('Space'); await wait(250); ok((await dora()).b === still.b && (await dora()).f === still.f, 'Space does nothing where there is no long jump');
+// a gap reached by climbing, with no sideways key: after a moment she looks across it, and everything shows it
+const under = await G('for (const f of [2, 4]) { const t = g.plan(0, 3 - f, { b: 5, f }); if (t && t.b === 5 && t.f === 3) return [5, f]; } return null');
+ok(under, 'the hold by the gap can be climbed to');
+const climbToGap = async () => {
+  await put(...under); await wait(100); await tap(under[1] < 3 ? 'ArrowUp' : 'ArrowDown', 60); await wait(1100);
+  ok((await dora()).b === 5 && (await dora()).f === 3, 'she climbed to the gap');
+  s = await st(); ok(s.scene.marked?.how === 'long' && s.scene.markerSpot.x > 0.05 && s.scene.markerSpot.x < 0.95, 'a gap she climbed to is marked, in the picture');
+};
+await climbToGap(); ok(await tip() === 'Press Space to jump across', 'and, the first time, says what to press'); await shot('05a-climbed-to-gap');
 await put(5, 3); await wait(200); await tap('ArrowRight', 40); await wait(700);
 ok((await dora()).b === 5 && (await dora()).state === 'idle', 'Right alone stays at the edge of the gap');
 s = await st(); ok(s.scene.marked?.how === 'long' && s.scene.markerSpot.x > 0.1 && s.scene.markerSpot.x < 0.95, 'and the marker is across it, in the picture');
 ok(await tip() === 'Press Space to jump across', 'with what to press'); await picture('the gap'); await shot('05-gap');
 await press('Space', 'jump'); await idle(); ok((await dora()).b === 8 && (await dora()).f === 3, 'Space jumps the gap to the marker'); await picture('across');
+await climbToGap(); await press('Space', 'jump'); await idle(); ok((await dora()).b === 8 && (await dora()).f === 3, 'Space alone crosses it'); await shot('05b-crossed');
 await put(5, 3); await wait(700); await tap('ArrowRight', 40); await press('Space', 'fall'); await shot('06-across');
 for (const [b, f, w] of [[12, 5, 'the top right'], [0, 5, 'the top left'], [12, 1, 'the bottom right']]) { await put(b, f); await wait(700); await picture(w); }
 // grabbing, full arms, handing in

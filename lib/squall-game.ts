@@ -22,6 +22,8 @@ export const NO_ASSIST_RAIN = 1.2;
 
 // action lengths, in ticks
 export const T_STEP = 10, T_CLIMB = 14, T_HOP = 14, T_LONG = 34, T_GRAB = 10, T_GIVE = 14, T_GIVE_PER = 6, T_TAKE = 24;
+/** resting this long at a gap she climbed to, she looks across it */
+export const LOOK_T = 20;
 /** a gust shakes a piece this long before it comes off; a crow pecks this long before its peg goes */
 export const T_LOOSE = 80, T_CROW_IN = 80, T_PECK = 170;
 /** what is in the picture round Dora: gusts and crows only ever touch washing inside this */
@@ -135,7 +137,7 @@ const KIND: Record<string, CellKind> = { S: 'stair', I: 'pipe', P: 'pole', L: 'l
 export class SquallGame {
   readonly seed: number; readonly opts: Opts; readonly lv: Level;
   private rnd: () => number;
-  tick = 0; over = false;
+  tick = 0; over = false; private rest = 0;
   front = FRONT_START;
   /** bays a tick the rain moves (the browser tests set it to 0 to hold the weather still) */
   frontSpeed: number;
@@ -236,6 +238,9 @@ export class SquallGame {
     if (d.landT > 0) d.landT--;
     const dx = (pad.right ? 1 : 0) - (pad.left ? 1 : 0), dy = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
     if (dx || dy) this.aim = { x: dx, y: dy };
+    // resting at a gap she climbed to, she looks across it, so the marker, the Space cap and the picture all show it
+    this.rest = dx || dy || d.state !== 'idle' ? 0 : this.rest + 1;
+    if (this.rest >= LOOK_T && !this.aim.x) { const s = [d.face, -d.face].find((k) => this.plan(k, 0)?.how === 'long'); if (s) { this.aim = { x: s, y: 0 }; d.face = s as 1 | -1; } }
     if (pad.jump) this.jumpAt = this.tick;
     this.airCatch();
     if (d.state !== 'idle') {
