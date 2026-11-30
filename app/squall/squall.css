@@ -46,16 +46,21 @@
 .sq-veil { position: absolute; inset: 0; display: grid; place-items: center; background: #0a1420b0; padding: 16px; }
 .sq-veil.art { background-size: cover; background-position: center; }
 .sq-card { box-sizing: border-box; max-width: 820px; width: 100%; padding: 22px 28px; border-radius: 20px; background: #0f2233; border: 3px solid #b9945a; box-shadow: 0 12px 40px #0009; }
-.sq-veil.art .sq-card { margin-top: 28vh; }
+.sq-veil.art { place-items: end center; padding-bottom: 18px; }
+.sq-veil.art .sq-card { padding: 14px 28px 16px; }
+/* the start painting's heroes are on its right */
+.sq-veil.art .sq-card.opening { justify-self: start; align-self: center; width: 48vw; max-width: 720px; margin-left: 1vw; }
+.sq-card.opening .sq-stages { flex-wrap: wrap; }
+.sq-card.opening .sq-stages button { flex: 1 1 40%; }
 /* a round without a star: nothing but the storm */
 .sq-veil.rain { background-position: left center; }
-.sq-veil.art.rain .sq-card { margin-top: 0; }
+.sq-veil.art.rain { place-items: center; }
 .sq-card.small { max-width: 560px; }
 .sq-card h1 { font-size: 54px; line-height: 1; margin: 0 0 8px; color: #ffd24a; letter-spacing: 0.02em; text-shadow: 0 3px 0 #6b4a12; }
 .sq-card h2 { font-size: 30px; margin: 0 0 8px; color: #ffd24a; }
 .sq-card h3 { font-size: 17px; margin: 0 0 4px; color: #ffe9a8; }
-.sq-card p { color: #f6efe2; font-size: 15px; line-height: 1.45; margin: 6px 0; }
-.sq-card .lede { font-size: 17px; color: #fff8ea; }
+.sq-card p { color: #f6efe2; font-size: 18px; line-height: 1.45; margin: 6px 0; }
+.sq-card .lede { font-size: 20px; color: #fff8ea; }
 .sq-card .opened { color: #ffd24a; font-weight: 700; }
 .sq-stages { display: flex; gap: 10px; margin: 10px 0; }
 .sq-card .sq-stages button { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 9px 12px; border-radius: 12px; background: #1b3a52; border: 2px solid #4d6f88; color: #f6efe2; cursor: pointer; font: inherit; }

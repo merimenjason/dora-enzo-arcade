@@ -10,7 +10,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Fixed
 
-- **Squall**: two messages no longer fight for one place, which used to hide why a key did nothing, and a round without a star no longer ends on a cheering picture. Pausing just after a round ends no longer loses the pause card to the results.
+- **Squall**: two messages no longer fight for one place, which used to hide why a key did nothing, and a round without a star no longer ends on a cheering picture. Pausing just after a round ends no longer loses the pause card to the results. She hands in from any hold next to Enzo's window, Space jumps a gap however she came to it, the crow warning says which way, the messages say when the rain is taking washing and where to take a full armful, and the cards no longer cover the heroes.
 
 ### Documentation
 

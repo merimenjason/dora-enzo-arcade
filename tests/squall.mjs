@@ -19,6 +19,8 @@ const DIRS = [[-1, 0, 'left'], [1, 0, 'right'], [0, 1, 'up'], [0, -1, 'down']];
 /** only one piece left out, far off the block, so nothing she lands on is grabbed and the round goes on
  *  (`bare`), in a quiet game on a stage: no gusts or crows, the rain parked far off */
 const quiet = (level = 0, opts = {}, seed = 1) => { const g = new SquallGame(seed, { level, ...opts }); g.gustAt = 1e9; g.crowAt = 1e9; g.front = -50; g.frontSpeed = 0; return g; };
+/** is there a long jump sideways from this hold */
+const h0 = (L, c, s) => quiet(L).plan(s, 0, { b: c.b, f: c.f })?.how === 'long';
 const run = (g, pad = P(), ticks = 1) => { const evs = []; for (let i = 0; i < ticks; i++) { g.step(i === 0 ? pad : P()); evs.push(...g.events); } return evs; };
 const settle = (g) => { const evs = []; for (let i = 0; i < 200; i++) { g.step(P()); evs.push(...g.events); if (g.dora.state === 'idle') break; } return evs; };
 const put = (g, b, f) => Object.assign(g.dora, { b, f, x: b, y: f, fx: b, fy: f, tx: b, ty: f, state: 'idle', t: 0 });
@@ -46,6 +48,7 @@ for (let L = 0; L < LEVELS.length; L++) {
     const j = bare(quiet(L)); put(j, c.b, c.f); j.aim = { x: dx, y: dy };
     j.step(P({ jump: true }));
     if (t?.how === 'long') { for (let i = 0; i < 60 && j.dora.state === 'long'; i++) j.step(P()); if (j.dora.b !== t.b || j.dora.f !== t.f) wrong.push([c.b, c.f, key, 'long']); }
+    else if (j.dora.state === 'long') { if (![1, -1].some((s) => h0(L, c, s))) spaced.push([c.b, c.f, key]); }
     else if (!['idle', 'grab', 'give'].includes(j.dora.state)) spaced.push([c.b, c.f, key]);
   }
   eq(wrong, [], `stage ${L + 1}: from every hold every key lands on the hold the marker is on, or does nothing (${moves} moves)`);
@@ -88,13 +91,15 @@ for (let L = 0; L < LEVELS.length; L++) {
   const ev2 = settle(g); run(g); settle(g);
   eq(g.dora.carried.length, 2, 'and then the other');
   // full arms
-  for (const q of g.pieces.filter((x) => x.state === 'pole').slice(0, 3)) { put(g, q.b, q.f); ev2.push(...settle(g), ...settle(g)); }
+  for (const q of g.pieces.filter((x) => x.state === 'pole' && Math.abs(x.b - g.enzo.b) > 1).slice(0, 3)) { put(g, q.b, q.f); ev2.push(...settle(g), ...settle(g)); }
   eq(g.dora.carried.length, CARRY_MAX, 'four fill her arms');
   ok(ev2.filter((e) => e.k === 'full').length === 1, 'said once');
   const left = g.pieces.find((x) => x.state === 'pole' && Math.abs(x.b - g.enzo.b) > 1); put(g, left.b, left.f); run(g, P(), 20);
   ok(left.state === 'pole', 'full arms take no more');
   // handing in
-  put(g, g.enzo.b, g.enzo.f + 1); run(g, P(), 5); eq(g.tally.saved, 0, 'not from the floor above');
+  { for (const assist of [true, false]) for (const [x, y] of [[0, 1], [0, -1], [1, 1], [-1, -1]]) { const h = quiet(0, { assist }); const q = h.pieces[0]; q.state = 'carried'; h.dora.carried = [q]; put(h, h.enzo.b + x, h.enzo.f + y); run(h, P(), 8); eq(h.tally.saved, assist ? 1 : 0, `a hold next to his window ${x},${y}: ${assist}`); } }
+  { for (const face of [1, -1]) { const h = quiet(1); h.pieces = []; h.over = false; const b = h.lv.layout[2].indexOf(' ') - 1; put(h, b, 3); h.dora.face = face; h.aim = { x: 0, y: 1 }; const q = h.plan(1, 0); ok(q?.how === 'long', 'that is a gap'); { h.pieces = [{ ...quiet(1).pieces[0], b: 12, f: 5 }]; h.step(P({ jump: true })); eq(h.dora.state, 'long', `Space jumps the gap after arriving by Up, facing ${face}`); } } }
+  put(g, g.enzo.b, g.enzo.f + 3); run(g, P(), 5); eq(g.tally.saved, 0, 'not from three floors up');
   put(g, g.enzo.b, g.enzo.f); const ev3 = run(g);
   ok(ev3.some((e) => e.k === 'give' && e.n === CARRY_MAX) && g.tally.saved === CARRY_MAX && !g.dora.carried.length, 'at his window she hands in the lot');
   ok(g.doraAnim() === 'handIn' && g.enzoAnim() === 'handIn', 'and both play it');

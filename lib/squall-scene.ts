@@ -69,8 +69,8 @@ function holdOffset(g: SquallGame, b: number, f: number) {
   // the corridor side: the planters' standing lip, the meter cupboards' steel ledge, the parapet's coping
   if (g.lv.side === 'corridor') {
     if (h === 'ledge') return { out: 0.5, up: 1.2, lx: 0 };
-    if (h === 'aircon') return { out: 0.5, up: 1.0, lx: 0.3 };
-    if (h === 'enzo') return { out: 0.2, up: 1.0, lx: -0.75 };
+    if (h === 'aircon') return { out: 0.42, up: 0.39, lx: -0.35 };
+    if (h === 'enzo') return { out: -0.06, up: 1.05, lx: -0.75 };
   }
   switch (h) {
     case 'ground': return { out: 1.0, up: 0, lx: 0 };

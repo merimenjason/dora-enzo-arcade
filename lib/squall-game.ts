@@ -17,13 +17,13 @@ export const CARRY_MAX = 4;
 export const FRONT_START = -5, FRONT_PAST = 0.6;
 /** a piece is caught by the rain when the rain's edge is this far past it, so it is seen to happen */
 export const CAUGHT_AT = 0.3;
-/** without the assist the rain comes this much faster, and Dora must reach Enzo's own window (not the bay beside it) */
+/** without the assist the rain comes this much faster, and Dora must reach Enzo's own window (not a hold beside, above or below it) */
 export const NO_ASSIST_RAIN = 1.2;
 
 // action lengths, in ticks
 export const T_STEP = 10, T_CLIMB = 14, T_HOP = 14, T_LONG = 34, T_GRAB = 10, T_GIVE = 14, T_GIVE_PER = 6, T_TAKE = 24;
 /** a gust shakes a piece this long before it comes off; a crow pecks this long before its peg goes */
-export const T_LOOSE = 80, T_CROW_IN = 80, T_PECK = 110;
+export const T_LOOSE = 80, T_CROW_IN = 80, T_PECK = 170;
 /** what is in the picture round Dora: gusts and crows only ever touch washing inside this */
 export const VIEW_B = 2, VIEW_F = 1;
 
@@ -248,9 +248,9 @@ export class SquallGame {
       if (d.state === 'hop' || d.state === 'long') { d.landT = 10; this.events.push({ k: 'land' }); }
       d.b = Math.round(d.tx); d.f = Math.round(d.ty); d.x = d.b; d.y = d.f; d.state = 'idle';
     }
-    // at Enzo's window (with the assist, or in the bay beside it) she hands over all she has
+    // at Enzo's window (with the assist, or on any hold next to it) she hands over all she has
     const e = this.enzo;
-    if (d.carried.length && d.f === e.f && Math.abs(d.b - e.b) <= (this.opts.assist ? 1 : 0)) {
+    if (d.carried.length && Math.max(Math.abs(d.f - e.f), Math.abs(d.b - e.b)) <= (this.opts.assist ? 1 : 0)) {
       const n = d.carried.length;
       d.carried.forEach((p, i) => { p.state = 'saved'; p.at = this.tick + i * T_GIVE_PER; });
       d.carried = []; if (e.b !== d.b) d.face = e.b > d.b ? 1 : -1;
@@ -264,7 +264,9 @@ export class SquallGame {
     // a direction goes to the hold the marker is on; Space, only when that is a long jump
     const jump = this.tick - this.jumpAt <= 8;
     const a = dx || dy ? { x: dx, y: dy } : jump ? this.aim : { x: 0, y: 0 };
-    const p = a.x || a.y ? this.plan(a.x, a.y) : null;
+    let p = a.x || a.y ? this.plan(a.x, a.y) : null;
+    // Space at a gap jumps it, whichever way she came to it: the way she faces first
+    if (jump && !dx && !dy && p?.how !== 'long') { const l = [d.face, -d.face].map((s) => this.plan(s, 0)).find((q) => q?.how === 'long'); if (l) p = l; }
     if (dx) d.face = dx as 1 | -1;
     if (!p || (p.how === 'long') !== jump && (p.how === 'long' || !(dx || dy))) return;
     this.jumpAt = -99;

@@ -1,7 +1,7 @@
 // Squall in the browser, muted, with real keys at 1440×900 (WebGPU, or WebGL 2 where there is none). The start card
 // and its four stages (opened one by one by a star); a first-timer's whole round of stage 1 with nothing but real keys;
 // then every action staged and pressed: run, climb, pull up, hop, shimmy, long jump (and Space doing nothing anywhere
-// else), grab, full arms ("Arms full!" always on screen, over every other message), handing in with the +N at Enzo,
+// else), grab, full arms ("Arms full! Take it to Enzo" always on screen, over every other message), handing in with the +N at Enzo,
 // catching, picking up off the ground, shooing a crow; the rain taking washing; pause, results with and without a star,
 // and the save. Throughout: the camera square on to the wall, Dora in the picture and 80 to 180 px tall, one marker, one
 // message, Enzo in sight or pointed to, and every line of text at 4.5:1. Needs `npm run dev` (or BASE_URL) and
@@ -115,7 +115,7 @@ for (let t0 = Date.now(); Date.now() - t0 < 100000;) {
   const was = await dora();
   await wait(120);
   s = await st(); if (Math.abs(s.scene.cam.yaw) > 0.01) camBad++; if (s.scene.dora.x < 0.03 || s.scene.dora.x > 0.97 || s.scene.dora.y < 0.1 || s.scene.dora.y > 0.95) offPicture++;
-  if (was.carried >= 4) { fulls++; if (await tip() === 'Arms full!') fullTip++; }
+  if (was.carried >= 4) { fulls++; if (await tip() === 'Arms full! Take it to Enzo') fullTip++; }
   if (await page.$('.sq-pop p')) pops++;
   if (shots < 8 && (was.carried === 4 || shots % 2 === 0)) await shot(`03-round-${shots++}`);
   await tap(KEYS[k], 45); await wait(40);
@@ -154,7 +154,7 @@ const pole = await G('const p = g.pieces.find((q) => q.state === "pole" && g.pla
 await put(pole[0], pole[1] - 1); await wait(600); await press('ArrowUp', 'grab'); ok((await dora()).carried >= 1, 'climbing level with washing takes it, with no other key');
 await picture('carrying'); await shot('07-grab');
 await G('for (const p of g.pieces) { if (g.dora.carried.length >= 4) break; if (p.state === "pole") { p.state = "carried"; p.at = g.tick; g.dora.carried.push(p); } }'); await wait(200);
-for (let i = 0; i < 4; i++) { ok(await tip() === 'Arms full!', 'with full arms that is the message, and the only one'); await tap(i % 2 ? 'ArrowLeft' : 'ArrowRight', 30); await wait(300); if (i === 1) { const q = await G('const p = g.pieces.find((x) => x.state === "pole" && g.inView(x.b, x.f)) ?? g.pieces.find((x) => x.state === "pole"); p.state = "loose"; p.looseT = 400; return 1'); ok(q === 1, 'even with washing shaking loose beside her'); } }
+for (let i = 0; i < 4; i++) { ok(await tip() === 'Arms full! Take it to Enzo', 'with full arms that is the message, and the only one'); await tap(i % 2 ? 'ArrowLeft' : 'ArrowRight', 30); await wait(300); if (i === 1) { const q = await G('const p = g.pieces.find((x) => x.state === "pole" && g.inView(x.b, x.f)) ?? g.pieces.find((x) => x.state === "pole"); p.state = "loose"; p.looseT = 400; return 1'); ok(q === 1, 'even with washing shaking loose beside her'); } }
 await readable('HUD with full arms'); await shot('08-full');
 const ez = await G('return [g.enzo.b, g.enzo.f]'); const before = await G('return g.tally.saved');
 await put(ez[0], ez[1] - 1, true); await wait(600); await page.evaluate(() => { window.__clips = []; window.__cw = setInterval(() => window.__clips.push(window.__squall().scene.clips), 8); });
@@ -207,7 +207,7 @@ for (const [b, f, key] of [[5, 2, 'ArrowRight'], [8, 2, 'ArrowLeft'], [3, 3, nul
   ok(out.length === 0, `from bay ${b}, all that counts as in the picture is in it: ${JSON.stringify(out)}`);
 }
 await quiet(); await put(10, 4); await wait(700); await G('g.crowAt = 0'); await until('return g.crows[0]?.state === "peck"', 'another crow pecks', 6000); await G('g.crowAt = 1e9');
-ok(await tip() === 'A crow! Get close to shoo it off', 'the message says what to do'); await shot('17-crow');
+ok(/^A crow (on the left|on the right|above|below)! Get close to shoo it off$/.test(await tip()), 'the message says what to do'); await shot('17-crow');
 await G('const c = g.crows[0]; Object.assign(g.dora, { b: c.b, f: c.f, x: c.b, y: c.f, state: "idle" })'); await until('return g.crows[0]?.state === "off"', 'close to it, she shoos it off');
 
 ok(errors.length === 0, `no page errors: ${errors.slice(0, 3).join(' | ')}`);

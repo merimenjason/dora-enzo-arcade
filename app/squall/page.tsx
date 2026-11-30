@@ -15,7 +15,7 @@ type Screen = 'loading' | 'start' | 'play' | 'results';
 const art = (n: string) => `/art/squall/${n}.webp`;
 const DIR = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'] };
 interface Hud { saved: number; need: number[]; stars: number; carried: number; progress: number; secs: number; msg: string }
-interface Result { saved: number; total: number; carried: number; stars: number; need: number[]; best: boolean; opened: boolean }
+interface Result { saved: number; total: number; carried: number; stars: number; need: number[]; best: boolean; early: boolean; opened: boolean }
 
 export default function Squall() {
   const cvRef = useRef<HTMLCanvasElement>(null);
@@ -36,7 +36,7 @@ export default function Squall() {
   /** keys pressed since the last tick, so a quick tap released before the tick still moves (on a slow frame) */
   const pressed = useRef(new Set<string>());
   /** what she has done this round, so a tip goes once it has been followed */
-  const did = useRef({ grab: 0, give: 0, long: 0 });
+  const did = useRef({ grab: 0, give: 0, long: 0, lostT: -999 });
   const ptrRef = useRef<HTMLDivElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
 
@@ -56,7 +56,7 @@ export default function Squall() {
     soundRef.current?.start(); sfx('button');
     const seed = new URLSearchParams(location.search).get('seed');
     gameRef.current = new SquallGame(seed ? Number(seed) || 1 : (Date.now() % 100000) + 1, { assist: saveRef.current.assist, level: levelRef.current });
-    did.current = { grab: 0, give: 0, long: 0 };
+    did.current = { grab: 0, give: 0, long: 0, lostT: -999 };
     setPop({ n: 0, id: 0 }); setHud(null); setPaused(false); setResult(null); setScreen('play');
     held.current.clear(); pressed.current.clear();
   }, [setPaused, setScreen]);
@@ -132,7 +132,7 @@ export default function Squall() {
         case 'step': case 'climb': sfx('step'); break;
         case 'gust': sfx('gust'); break;
         case 'rain': sfx('thunder'); break;
-        case 'lost': if (Math.abs(gameRef.current.pieces.find((p) => p.id === e.piece)!.b - gameRef.current.dora.x) < 4) sfx('soaked'); break;
+        case 'lost': did.current.lostT = gameRef.current.tick; if (Math.abs(gameRef.current.pieces.find((p) => p.id === e.piece)!.b - gameRef.current.dora.x) < 4) sfx('soaked'); break;
         case 'crow': sfx('crow'); break;
         case 'crow-shoo': sfx('shoo'); break;
         case 'crow-peg': sfx('peg'); break;
@@ -143,17 +143,21 @@ export default function Squall() {
     const finish = (g: SquallGame) => {
       const t = g.tally, lv = g.opts.level, was = saveRef.current, next = withResult(was, lv, { saved: t.saved, total: t.total, stars: g.stars });
       persist(next);
-      setResult({ saved: t.saved, total: t.total, carried: t.carried, stars: g.stars, need: g.need, best: !!was.best[lv] && next.best[lv] !== was.best[lv], opened: openStages(next) > openStages(was) });
+      setResult({ early: g.front < g.lv.bays, saved: t.saved, total: t.total, carried: t.carried, stars: g.stars, need: g.need, best: !!was.best[lv] && next.best[lv] !== was.best[lv], opened: openStages(next) > openStages(was) });
       endIn = 1.6;
     };
     /** the one message: what matters most right now, and only about what is in the picture */
     const message = (g: SquallGame): string => {
       const d = g.dora, n = did.current;
       if (g.over) return '';
-      if (d.carried.length >= CARRY_MAX) return 'Arms full!';
-      if (g.crows.some((c) => c.state !== 'off' && g.inView(c.b, c.f))) return 'A crow! Get close to shoo it off';
+      const long = sceneRef.current?.marked?.how === 'long';
+      if (long && !n.long) return d.carried.length >= CARRY_MAX ? 'Arms full! Press Space to jump across' : 'Press Space to jump across';
+      if (d.carried.length >= CARRY_MAX) return 'Arms full! Take it to Enzo';
+      if (!g.piecesOut().length && d.carried.length) return 'That was the last of it! Take it to Enzo';
+      const crow = g.crows.find((c) => c.state !== 'off' && g.inView(c.b, c.f));
+      if (crow) { const x = crow.b - d.x, y = crow.f - d.y, way = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'above' : 'below'; return `A crow ${way === 'above' || way === 'below' ? way : `on the ${way}`}! Get close to shoo it off`; }
       if (g.pieces.some((p) => (p.state === 'loose' && g.inView(p.b, p.f)) || (p.state === 'falling' && g.inView(p.x, p.y)))) return 'Loose washing! Get under it';
-      if (sceneRef.current?.marked?.how === 'long' && !n.long) return 'Press Space to jump across';
+      if (g.tick - n.lostT < 120) return 'The rain is taking the washing!';
       if (g.opts.level === 0 && !n.grab) return 'Arrow keys: climb to the washing';
       if (g.opts.level === 0 && !n.give) return 'Take it to Enzo';
       return '';
@@ -265,7 +269,7 @@ export default function Squall() {
       )}
 
       {screen === 'start' && (
-        <div className="sq-veil art" style={{ backgroundImage: `url(${art('start')})` }}><div className="sq-card">
+        <div className="sq-veil art" style={{ backgroundImage: `url(${art('start')})` }}><div className="sq-card opening">
           <h1>Squall</h1>
           <p className="lede">Rain is coming! Climb the block, grab the washing and hand it to Enzo.</p>
           <div className="sq-stages" role="radiogroup" aria-label="stage">
@@ -280,7 +284,7 @@ export default function Squall() {
           <p>Arrow keys or WASD climb{LEVELS[level].layout[0].includes(' ') ? ' · Space is the long jump' : ''} · P pauses</p>
           <div className="row">
             <button onClick={() => newRound()}>Play (Space)</button>
-            <button onClick={() => setAssist(!save.assist)}>Assist: {save.assist ? 'on' : 'off'} (T)</button>
+            <button onClick={() => setAssist(!save.assist)}>{save.assist ? 'Assist on: slower rain' : 'Assist off: faster rain'} (T)</button>
             <button onClick={() => setMuted(!save.muted)}>Sound {save.muted ? 'off' : 'on'} (M)</button>
           </div>
         </div></div>
@@ -290,7 +294,7 @@ export default function Squall() {
         <div className={`sq-veil art${result.stars ? '' : ' rain'}`} style={{ backgroundImage: `url(${art(result.stars ? 'results' : 'sky2')})` }}><div className="sq-card">
           <h2>{HEADLINE[result.stars]}</h2>
           <p className="score">{stars(result.stars)} {result.saved} of {result.total} saved{result.best ? ' · a new best!' : ''}</p>
-          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : ''}</p>
+          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : result.early && result.saved < result.total ? ' There was no washing left to save.' : ''}</p>
           {result.opened && <p className="opened">Stage {level + 2} is open: {LEVELS[level + 1].name}</p>}
           <div className="row">
             {result.stars > 0 && more && <button onClick={() => { setLevel(level + 1); newRound(); }}>Next: {LEVELS[level + 1].name} (Space)</button>}

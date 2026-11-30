@@ -12,7 +12,7 @@ Rain is sweeping along an HDB block from the left. Dora climbs the outside; pull
 | Space (stages 2 and 4) | the long jump between two blocks, when the marker says Space |
 | P or Esc | pause (R again, Q stages) |
 | M | sound |
-| T (start card) | assist: slower rain, and handing in from the bay beside Enzo |
+| T (start card) | assist: slower rain, and handing in from any hold next to Enzo |
 
 ## Stages
 
