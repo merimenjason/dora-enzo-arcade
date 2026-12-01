@@ -4,11 +4,15 @@ Route `/still-warm`. 4 a.m. at the Night Safari in Mandai, seen only through a t
 
 ## How it works
 
-- `lib/still-warm-game.ts` holds the rules at 60 steps a second, deterministic for a seed. Heat is a 300 x 165 field that cools, spreads, and is washed out by rain and water. The camera shows ground heat only within 160 px of Dora.
-- `lib/still-warm-stages.ts` holds the ten stages, each with one new thing: loris (one clear trail), civet (crossing old trails), mousedeer (rain and the dry boardwalk), porcupines (warm decoys), otters (a family splits), colugos (gliding, no prints between trees), fishing cats (the stream wipes, drips remain), pangolins (the cold spot is the animal), binturongs (trees that keep the day's heat), clouded leopard cub (all of it; slips off twice).
-- Hidden animals move on in time, and at once if a wrong coax is made near them, leaving fresh prints.
-- `lib/still-warm-scene.ts` composes one greyscale temperature picture and colours it through an ironbow, white-hot or lagoon table in WebGL 2 (lens bleed, sensor grain, dawn). `?flat` forces the Canvas version. The keeper's album is the only full colour.
-- `lib/still-warm-ai.ts` has the test players: they see only the heat field inside the camera's range.
+- `lib/still-warm-game.ts` holds the rules at 60 steps a second, deterministic for a seed. Heat is a 300 x 165 field that cools, spreads, and is washed out by rain and water. Prints are separate objects that cool with the tile under them, so their colour depends on age only and their toes point the way the animal went. The camera reads ground within 135 px of Dora; the rest is darkened.
+- One warmth, `glow()`, feeds the picture, the thermometer, the line and the bots. From stage 2 a hiding place shows its own warmth only within 84 px.
+- Space acts on `near()`: the nearest place in reach, ahead of Dora first, a real hiding place before a warm machine. It is bracketed before the press. An emptied place is never offered again.
+- The green box round Enzo is the trigger, for Dora or anything following her. Inside it with an animal in tow, Space touches no scenery. Dora walks faster with an animal in tow and Enzo drives to the nearer gate.
+- A right coax always works; only the clouded leopard cub runs off, twice, and its card says so. An animal bolts only after a wrong coax within 110 px, with a second of shaking and "Your knock scared one!" first. Otherwise one left alone moves on in time, never while Dora is within 130 px.
+- Enzo's lamp rings a hiding place that is occupied now, waits while the only ones left are running, and from stage 2 brings dawn 8 seconds nearer.
+- `lib/still-warm-stages.ts` holds the ten stages, each with one new thing: Keeper's Path (loris, one clear trail), East Lodge Crossing (civets, crossing old trails), Rain Boardwalk (mousedeer, dry under the roof), Tram Depot (porcupines, warm decoys), River Bank (otters, a family splits), Tall Trees (colugos, warmth only where they land), Stilt Stream (fishing cats, water wipes prints), Sunbaked Slope (pangolins, warm stones and one that chills the ground), Fig Terrace (binturongs, every tree warm, bark prints up close on the climbed one), Mandai Hill (the cub).
+- `lib/still-warm-scene.ts` composes one greyscale temperature picture and colours it through an ironbow, white-hot or lagoon table in WebGL 2. `?flat` forces the Canvas version. The win picture seats the animals that were rescued in the buggy. The keeper's album is the only full colour.
+- `lib/still-warm-ai.ts` has the test players; they see only what the picture shows. The fumbler walks badly and knocks on wrong places, and must still never lose stages 1 to 6.
 - Save: `still-warm-v1` in local storage.
 
 ## Art

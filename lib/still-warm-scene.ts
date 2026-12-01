@@ -115,6 +115,8 @@ void main(){
   render(g: StillWarmGame, dt: number) {
     const c = this.c, t = g.t + g.overT; this.paintGround(g); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(this.ground, 0, 0); c.setTransform(Q, 0, 0, Q, 0, 0);
     this.heatMap(g); c.imageSmoothingEnabled = true; c.globalCompositeOperation = 'lighter'; c.drawImage(this.inRange(g), 0, 0, W, H); c.globalCompositeOperation = 'source-over'; if (g.stage.cold) { c.save(); c.beginPath(); c.arc(g.x, g.y, 96, 0, 7); c.clip(); c.drawImage(this.neg, 0, 0, W, H); c.restore(); }
+    if (!g.over) { const gr = c.createRadialGradient(g.x, g.y, RANGE, g.x, g.y, RANGE + 16); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.38)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); }
+    if (!g.over) { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgb(15,15,15)'; c.beginPath(); c.arc(g.x, g.y, RANGE, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
     this.prints(g);
     // everything that stands up, back to front
     const list: { y: number; f: () => void }[] = [], behind = (x: number, y: number, w: number, h: number) => Math.abs(g.x - x) < w / 2 + 6 && g.y < y && g.y > y - h;
@@ -130,9 +132,8 @@ void main(){
     }
     for (const s of g.spots) list.push({ y: s.y + 10, f: () => this.spot(g, s, t, behind(s.x, s.y + 14, SIZE[s.kind][2], s.kind === 'tree' ? 56 : 34)) });
     this.playing.animals = []; for (const a of g.animals) { const o = this.animal(g, a, t); if (o) list.push(o); }
-    const [ds, df, flip] = this.dora(g, t); list.push({ y: Math.abs(g.x - g.buggy.x) < 60 && g.y > H - 80 ? H : g.y + 6, f: () => { const gr = c.createRadialGradient(g.x, g.y - 12, 14, g.x, g.y - 12, 44), k = 0.42 + 0.5 * g.dawn; gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.5, `rgba(0,0,0,${k * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(g.x - 46, g.y - 58, 92, 92); this.spr(ds, df, g.x, g.y + 7, { flip }); } });
+    const [ds, df, flip] = this.dora(g, t); list.push({ y: Math.abs(g.x - g.buggy.x) < 60 && g.y > H - 80 ? H : g.y + 6, f: () => { const gr = c.createRadialGradient(g.x, g.y - 12, 14, g.x, g.y - 12, 44), k = 0.42 + 0.5 * g.dawn; gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.5, `rgba(0,0,0,${k * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(g.x - 46, g.y - 58, 92, 92); c.save(); c.beginPath(); c.arc(g.x, g.y - 12, 44, 0, 7); c.clip(); this.prints(g); c.restore(); this.spr(ds, df, g.x, g.y + 7, { flip }); } });
     list.push({ y: g.roadY - 15, f: () => this.enzo(g, t) }); list.sort((a, b) => a.y - b.y); for (const o of list) o.f(); this.drawn = list.length;
-    if (!g.over) { const gr = c.createRadialGradient(g.x, g.y, RANGE, g.x, g.y, RANGE + 16); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.24)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); }
     this.effects(g, dt, t); this.show(lift(g.dawn));
   }
   private spot(g: StillWarmGame, s: Spot, t: number, faded: boolean) {
@@ -176,7 +177,7 @@ void main(){
   picture(n: 'title' | 'win' | 'lose' | 'howto', t: number, riders?: { who: number; n: number }) {
     const c = this.c, im = this.img[n]; if (!im) return; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; const z = (n === 'title' ? 1.06 : 1.02) + (this.still ? 0 : 0.008 * Math.sin(t * 0.2)); if (n !== 'win') c.drawImage(im, (SW - SW * z) / 2, n === 'title' ? -SH * 0.085 : (SH - SH * z) / 2, SW * z, SH * z); if (n === 'title') { c.fillStyle = '#040404'; c.fillRect(0, SH * 0.96, SW, SH * 0.05); }
     if (n === 'win') { // the buggy a little smaller, at the right; whoever came home sits in its bed, behind the rail it was painted with
-      const k = 0.94 * SW / im.width, at = (x: number, y: number): [number, number] => [SW - (im.width - x) * k, SH - (im.height - y) * k], px = (x: number) => x * 0.859, py = (y: number) => y * 0.859 - 77; c.drawImage(im, 0, 0, im.width, 120, 0, 0, SW, SH * 0.2); c.drawImage(im, ...at(0, 0), im.width * k, im.height * k);
+      const k = 0.94 * SW / im.width, at = (x: number, y: number): [number, number] => [SW - (im.width - x) * k, SH - (im.height - y) * k], px = (x: number) => x * 0.859, py = (y: number) => y * 0.859 - 77; c.drawImage(im, 0, 0, im.width, 120, 0, 0, SW, SH * 0.2); c.drawImage(im, 0, 0, 80, im.height, 0, 0, SW * 0.1, SH); c.drawImage(im, ...at(0, 0), im.width * k, im.height * k);
       const r = riders ?? { who: 0, n: 1 }, q = ART.riders[r.who], size = r.n > 1 ? 178 : 225, j = size / Math.max(q[2], q[3] * 0.9) * k; for (let i = r.n - 1; i >= 0; i--) { const [x, y] = at(px(r.n > 1 ? 560 + i * 84 : 640), py(742) - i * 2), hop = this.still ? 0 : Math.abs(Math.sin(t * 2.2 + i)) * 3; c.drawImage(this.img.riders, q[0], q[1], q[2], q[3], x - q[2] * j / 2, y - q[3] * j - hop, q[2] * j, q[3] * j); }
       for (const [x0, y0, x1, y1] of [[505, 655, 803, 678], [512, 676, 532, 730], [595, 676, 612, 730], [685, 676, 704, 730], [783, 660, 812, 730], [505, 722, 835, 1005]]) { const sx = px(x0), sy = py(y0), sw = px(x1) - sx, sh = Math.min(im.height, py(y1)) - sy; c.drawImage(im, sx, sy, sw, sh, ...at(sx, sy), sw * k, sh * k); }
     }

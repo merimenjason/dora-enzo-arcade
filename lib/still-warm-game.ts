@@ -137,7 +137,7 @@ export class StillWarmGame {
   /** what Space acts on: the nearest place in reach, those ahead of her first, and a real hiding place before a warm machine */
   near(spent = false): Spot | null {
     if (this.following.length && (this.inBox(this) || this.following.some((a) => this.inBox(a)))) return null; let b: Spot | null = null, bd = 1e9;
-    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy ? 100 : 0); if (d < bd) { bd = d; b = s; } } return b;
+    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy ? 100 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) < Math.min(REACH, this.gap(b!) + 4)) ? null : b;
   }
   get following() { return this.animals.filter((a) => a.state === 'follow'); }
   get stars() { return this.over !== 'win' ? 0 : this.seconds <= this.stage.stars[0] ? 3 : this.seconds <= this.stage.stars[1] ? 2 : 1; }
@@ -206,7 +206,7 @@ export class StillWarmGame {
     this.dStride += m; if (this.dStride > 15) { this.dStride = 0; ev.push({ k: 'step' }); }
   }
   private coax(ev: Ev[]) {
-    if (this.pose && this.poseT < 34) return; const s = this.near(); if (!s) { if (!this.following.length || !this.inBox(this)) ev.push({ k: this.near(true) ? 'spent' : 'nospot' }); return; }
+    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const s = this.near(); if (!s) { if (!this.following.length || !this.inBox(this)) ev.push({ k: this.near(true) ? 'spent' : 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
     if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const side = this.x > s.x ? -1 : 1, d = [44, 36, 30].flatMap((k) => [{ x: s.x + side * k, y: s.y + 14 }, { x: s.x - side * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6)) ?? this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; this.callBuggy(ev); ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
     this.pose = 'empty'; this.stats.wrong++; ev.push({ k: 'empty', why: s.decoy ? 'decoy' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
@@ -260,8 +260,8 @@ export class StillWarmGame {
   tip(): string {
     if (this.over || this.pose === 'empty') return ''; const st = this.stage, n = this.near(), s = this.seconds; if (this.animals.some((a) => a.state === 'out')) return 'Here it comes…';
     if (n) {
-      const v = this.glow(n); if (st.cold && n.kind === 'stone') return v > 0.6 ? 'A warm stone: nothing cold curled up here' : 'A cold stone. Is the ground round it chilled too? Space to coax';
-      if (st.warmTrees && n.kind === 'tree') return 'Are there paw prints on this bark? Space to coax'; if (n.decoy) return `A warm ${n.kind}. Do fresh prints end here? Space to try`;
+      const v = this.glow(n); if (this.following.length && !st.cold && !st.warmTrees && (n.decoy || !n.who)) return ''; if (st.cold && n.kind === 'stone') return v > 0.6 ? 'A warm stone: nothing cold curled up here' : 'A cold stone. Is the ground round it chilled too? Space to coax';
+      if (st.warmTrees && n.kind === 'tree') return 'Are there paw prints on this bark? Space to coax'; if (n.decoy) return `A warm ${n.kind === 'compost' ? 'compost heap' : n.kind}. Do fresh prints end here? Space to try`;
       return v > 0.3 ? (n.who ? 'Still warm! Press Space to coax' : 'Still a little warm, but it has gone. Find newer prints') : 'This one is cold';
     }
     if (st.id === 0 && !this.following.length) { if (this.walked < 40) return 'Paw prints! Walk along them (arrows or WASD)'; if (this.walked < 170) return 'Toes point the way it went. Brighter is newer'; if (s < 40) return 'Your camera only reads the ground inside the lit circle'; return 'Lost? Press H and Enzo’s lamp marks where it hides'; }
