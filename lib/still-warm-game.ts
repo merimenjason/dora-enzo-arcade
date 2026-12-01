@@ -21,7 +21,7 @@ export interface Print { x: number; y: number; a: number; v: number; s: number; 
 export interface Input { x?: number; y?: number; act?: boolean; hint?: boolean }
 export type Ev =
   | { k: 'found'; a: number; x: number; y: number } | { k: 'slip'; a: number; x: number; y: number } | { k: 'follow'; a: number }
-  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
+  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'gathered' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
   | { k: 'move'; a: number; x: number; y: number; bolt: boolean } | { k: 'hid'; a: number; x: number; y: number } | { k: 'step' }
   | { k: 'hint'; x: number; y: number; cost: number } | { k: 'nohint'; secs: number; why: 'rest' | 'running' } | { k: 'home'; a: number; n: number } | { k: 'drive' } | { k: 'win' } | { k: 'dawn' };
 interface Rect { x0: number; y0: number; x1: number; y1: number }
@@ -130,7 +130,7 @@ export class StillWarmGame {
   /** how warm the picture shows a hiding place right now: the bracket's reading, the line and the bots all use this one number */
   glow(s: Spot) { if (this.over || s.decoy || (s.kind === 'tree' && this.stage.warmTrees)) return s.heat; return this.close(s) ? s.heat : s.base; }
   /** can the camera see into a place? Only when Space would reach it. */
-  close(s: Spot) { return this.gap(s) <= REACH ? 1 : 0; }
+  close(s: Spot) { return this.gap(s) <= REACH && !this.gathered ? 1 : 0; }
   /** does it look as if somebody is in there: a glow, bark that has been climbed, or a stone gone cold. A place something slept in and left looks the same: only the prints tell. */
   shows(s: Spot) { return !s.spent && this.close(s) === 1 && (this.stage.cold && s.kind === 'stone' ? s.heat < 0.6 : !!s.who || s.nap); }
   /** has Dora an animal in tow and is she (or it) inside Enzo's box? */
@@ -139,9 +139,12 @@ export class StillWarmGame {
   gap(s: Spot) { const w = s.kind === 'engine' ? 36 : 17, dx = Math.max(0, Math.abs(s.x - this.x) - w), y0 = s.y - 10, y1 = s.y + 15, dy = this.y < y0 ? y0 - this.y : this.y > y1 ? this.y - y1 : 0; return hyp(dx, dy); }
   /** what Space acts on: a place that shows somebody first, then the nearest place in reach with those ahead of her before the rest, and a warm machine only when there is nothing else */
   near(spent = false): Spot | null {
+    if (!spent && this.gathered) return null;
     if (this.following.length && (this.inBox(this) || this.following.some((a) => this.inBox(a)))) return null; let b: Spot | null = null, bd = 1e9;
     for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy && s.kind !== 'stone' ? 500 : this.shows(s) ? -1000 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) <= REACH) ? null : b;
   }
+  /** nobody is left to find: everyone is at her heels or home, so there is nothing to coax and no bed to mistake for one */
+  get gathered() { return this.animals.every((a) => a.state === 'follow' || a.state === 'home'); }
   get following() { return this.animals.filter((a) => a.state === 'follow'); }
   get stars() { return this.over !== 'win' ? 0 : this.seconds <= this.stage.stars[0] ? 3 : this.seconds <= this.stage.stars[1] ? 2 : 1; }
   // ---- before the night starts: the trails are walked ----
@@ -215,7 +218,7 @@ export class StillWarmGame {
   /** move, then be pushed out of anything solid: that slides her round corners and bases */
   private shift(dx: number, dy: number) { let x = this.x + dx, y = this.y + dy; for (let k = 0; k < 4; k++) { let hit = false; for (const s of this.solids) { const qx = Math.max(s.x0, Math.min(s.x1, x)), qy = Math.max(s.y0, Math.min(s.y1, y)), ax = x - qx, ay = y - qy, d = hyp(ax, ay); if (d >= BODY - 0.01) continue; if (d < 0.001) return; x = qx + ax / d * BODY; y = qy + ay / d * BODY; hit = true; } if (!hit) break; } x = Math.max(BODY, Math.min(W - BODY, x)); y = Math.max(BODY, Math.min(H - BODY, y)); if (this.hits(x, y, BODY - 0.15)) return; this.x = x; this.y = y; }
   private coax(ev: Ev[]) {
-    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const s = this.near(); if (!s) { if (!this.following.length || !this.inBox(this)) ev.push({ k: this.near(true) ? 'spent' : 'nospot' }); return; }
+    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const s = this.near(); if (!s) { if (!this.following.length || !this.inBox(this)) ev.push({ k: this.gathered ? 'gathered' : this.near(true) ? 'spent' : 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
     if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const side = this.x > s.x ? -1 : 1, d = [44, 36, 30].flatMap((k) => [{ x: s.x + side * k, y: s.y + 14 }, { x: s.x - side * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6)) ?? this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
     this.pose = 'empty'; this.stats.wrong++; const cost = this.stage.id ? KNOCK_COST : 0, nap = s.nap; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
