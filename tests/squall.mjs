@@ -121,6 +121,19 @@ for (const kept of [true, false]) {
   ok((g.dora.b === t[1].b) === kept && g.dora.state === 'idle', kept ? 'a tap during the hand-in is kept' : 'a key held into the hand-in is not repeated');
 }
 
+// a key tapped in the middle of a move is kept: Up then Down at once brings her back, and Up then Up takes her two up
+for (const [second, d] of [['down', 0], ['up', 2]]) {
+  const g = quiet(0); g.pieces = g.pieces.slice(0, 1); Object.assign(g.pieces[0], { b: 99, f: 99 }); const c = g.cells.flat().find((q) => q.f > 0 && g.plan(0, 1, q)?.f === q.f + 1 && g.plan(0, 1, { b: q.b, f: q.f + 1 })?.f === q.f + 2); ok(c, 'a column to climb');
+  put(g, c.b, c.f); g.step(P()); run(g, P({ up: true }), 3); run(g, P(), 2); ok(g.dora.state !== 'idle', 'she is on her way'); run(g, P({ [second]: true }), 3); run(g, P(), 90);
+  eq(g.dora.f, c.f + d, `up, then a quick ${second}, is kept`);
+}
+// the first gust waits for a free arm, so what it teaches can be done; later ones do not
+{
+  const g = quiet(2); put(g, 4, 2); const four = g.pieces.filter((p) => Math.abs(p.b - 4) > 2).slice(0, CARRY_MAX);
+  for (const p of four) p.state = 'carried'; g.dora.carried = four; g.gustAt = 0; run(g, P(), 30); ok(g.gustT < 0, 'no first gust with full arms');
+  four[0].state = 'pole'; g.dora.carried = four.slice(1); run(g, P(), 2); ok(g.gustT >= 0, 'it comes when an arm is free');
+}
+
 // ---------------------------------------------------------------- the rain
 {
   const g = new SquallGame(3, { level: 0 }); let early = [], caught = [];

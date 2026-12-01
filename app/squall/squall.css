@@ -76,3 +76,6 @@
 .sq-card button + button { background: #1f3a52; color: #fbf6ea; }
 
 .sq-dim { color: #8fa3b3; }
+
+.sq-crow b { position: absolute; width: 52px; height: 52px; left: -26px; top: -26px; border-radius: 50%; background: #ffd24a; border: 3px solid #0f2233; box-sizing: border-box; color: #0f2233; font-size: 32px; line-height: 46px; text-align: center; }
+.sq-crow svg { fill: #ffd24a; transform: rotate(var(--turn)) translateX(40px); }

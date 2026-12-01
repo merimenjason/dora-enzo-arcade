@@ -92,6 +92,18 @@ interface Figure {
 /** one-shot poses that hold for a beat when the hero settles straight after them */
 const LINGER = new Set<AnimState>(['grab', 'catch', 'handIn']);
 /** each block's light: the afternoon (warm sun, the squall's slate) and the evening (an orange dusk, lit windows) */
+/** Enzo's painted head is too big for the cheer's lean: thrown back it folds the face and loses an ear. The head, body
+ *  and ears keep a third of the lean, measured from the idle pose, and the fist pumps a little lower, clear of his eye. */
+function uprightCheer(clips: T.AnimationClip[]) {
+  const cheer = clips.find((c) => c.name === 'cheer'), idle = clips.find((c) => c.name === 'idle'); if (!cheer || !idle) return;
+  const a = new T.Quaternion(), b = new T.Quaternion();
+  for (const t of cheer.tracks) {
+    const m = /^(head|body|ear[LR]|armL)\.quaternion$/.exec(t.name); if (!m) continue;
+    const rest = idle.tracks.find((q) => q.name === t.name); if (!rest) continue;
+    a.fromArray(rest.values, 0);
+    for (let i = 0; i < t.values.length; i += 4) { b.fromArray(t.values, i); b.slerpQuaternions(a, b.clone(), m[1] === 'armL' ? 0.8 : 0.33).toArray(t.values, i); }
+  }
+}
 /** the crows' scale: about 40 px tall from a bay or two away */
 const CROW_SCALE = 3.0;
 const PALETTE = [
@@ -174,6 +186,7 @@ export class SquallScene {
     kit.scene.traverse((o) => { const c = (o as T.Mesh).geometry?.attributes.color; if (c) for (let i = 0; i < c.count; i++) c.setXYZ(i, 0.45 + 0.55 * c.getX(i), 0.45 + 0.55 * c.getY(i), 0.45 + 0.55 * c.getZ(i)); });
     await this.makeMats();
     const fur = await texA('fur.webp', true);
+    uprightCheer(enzo.animations);
     this.dora = this.figure(dora, fur, 0xfff3d6); this.enzo = this.figure(enzo, fur, 0xd7e0ee);
     this.scene.add(this.lvGroup);
     this.buildSky();
@@ -810,6 +823,8 @@ export class SquallScene {
     return out;
   }
   /** for the browser tests: where a hero is in the picture, as fractions of it (0 to 1 from the top left) */
+  /** where a hold is on the canvas, in CSS pixels: the page points at a crow with it */
+  crowSpot(b: number, f: number) { const p = poleAt(b, f, 1.2, new T.Vector3()).project(this.cam), el = this.renderer.domElement; return { x: (p.x + 1) / 2 * el.clientWidth, y: (1 - p.y) / 2 * el.clientHeight }; }
   spot(who: 'dora' | 'enzo') { const p = (who === 'dora' ? this.dora : this.enzo).pos.clone().add(new T.Vector3(0, FIG / 2, 0)).project(this.cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
   /** for the browser tests: the marker's place, the same way (null: no marker up) */
   markerSpot() { if (!this.marker.visible) return null; const p = this.marker.position.clone().project(this.cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }

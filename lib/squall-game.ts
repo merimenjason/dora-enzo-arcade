@@ -1,7 +1,7 @@
 // Squall: the rules. A Sumatra squall is crossing an HDB block from left to right, and the washing is out on bamboo
 // poles. Dora climbs the outside: pulling level with washing takes it, and reaching Enzo's window hands it in to him.
 // Washing the rain reaches is lost. Four stages, each adding one thing: climbing and handing in; the long jump between
-// two blocks; gusts that shake washing loose; crows after the pegs.
+// two blocks; gusts that shake washing loose; crows that steal it.
 //
 // The facade is a grid of holds: lv.bays columns by floors 0 (the void deck) to lv.floors. Every bay of the block is a
 // hold, so what looks reachable is; the only bays without one are the open air between two blocks. `plan` is the one
@@ -79,7 +79,7 @@ export const LEVELS: Level[] = [
     ],
   }),
   level({
-    name: 'Evening', place: 'Block 28, Toa Payoh', side: 'corridor', adds: 'Crows after the pegs', secs: 90, wash: 28, share: [0.4, 0.65, 0.85], gusts: true, crows: true,
+    name: 'Evening', place: 'Block 28, Toa Payoh', side: 'corridor', adds: 'Crows steal washing', secs: 90, wash: 28, share: [0.4, 0.65, 0.85], gusts: true, crows: true,
     layout: [
       'SPIPLA  PIPAS', // 6
       'SAIPPL  PIALS', // 5
@@ -241,7 +241,7 @@ export class SquallGame {
     const dx = (pad.right ? 1 : 0) - (pad.left ? 1 : 0), dy = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
     if (dx || dy) this.aim = { x: dx, y: dy };
     const fresh = (dx && dx !== this.held.x) || (dy && dy !== this.held.y); this.held = { x: dx, y: dy };
-    if (fresh && (d.state === 'give' || d.state === 'grab')) this.queued = { x: dx, y: dy };
+    if (fresh && d.state !== 'idle') this.queued = { x: dx, y: dy }; // a key tapped while she is busy is kept for when she is done
     // resting at a gap she climbed to, she looks across it, so the marker, the Space cap and the picture all show it
     this.rest = dx || dy || d.state !== 'idle' ? 0 : this.rest + 1;
     if (this.rest >= LOOK_T && !this.aim.x) { const s = [d.face, -d.face].find((k) => this.plan(k, 0)?.how === 'long'); if (s) { this.aim = { x: s, y: 0 }; d.face = s as 1 | -1; } }
@@ -308,6 +308,8 @@ export class SquallGame {
       this.events.push({ k: 'lost', piece: p.id });
     }
     if (!this.lv.gusts || this.tick < this.gustAt) return;
+    // the first one waits until she has an arm free, so what it teaches can be done and the message is not 'Arms full'
+    if (this.gustT < 0 && this.dora.carried.length >= CARRY_MAX) return;
     // a gust shakes loose a piece or two that Dora can see and get under; with none, it waits
     const d = this.dora, near = this.pieces.filter((p) => p.state === 'pole' && this.inView(p.b, p.f) && p.f >= d.f && p.f >= 2 && p.b > this.front + 1 && !(p.b === d.b && p.f === d.f));
     if (!near.length) return;

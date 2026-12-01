@@ -16,7 +16,7 @@ Rain is sweeping along an HDB block from the left. Dora climbs the outside; pull
 
 ## Stages
 
-Each opens with a star on the one before: 1 climb, grab, hand in; 2 the long jump; 3 gusts shake washing loose (be under it; on the ground it can still be picked up); 4 crows take pegs (go near to shoo them).
+Each opens with a star on the one before: 1 climb, grab, hand in; 2 the long jump; 3 gusts shake washing loose (be under it; on the ground it can still be picked up); 4 crows steal washing (a mark shows where one will land; go near, full arms or not, to shoo it).
 
 ## Where things are
 

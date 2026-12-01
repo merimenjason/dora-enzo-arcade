@@ -37,7 +37,7 @@ export default function Squall() {
   const pressed = useRef(new Set<string>());
   /** what she has done this round, so a tip goes once it has been followed */
   const did = useRef({ grab: 0, give: 0, long: 0, lostT: -999 });
-  const ptrRef = useRef<HTMLDivElement | null>(null);
+  const ptrRef = useRef<HTMLDivElement | null>(null); const crowRef = useRef<HTMLDivElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
 
   const setScreen = useCallback((s: Screen) => { screenRef.current = s; setScreenS(s); }, []);
@@ -152,12 +152,13 @@ export default function Squall() {
       if (g.over) return '';
       const long = sceneRef.current?.marked?.how === 'long';
       if (long && !n.long) return d.carried.length >= CARRY_MAX ? 'Arms full! Press Space to jump across' : 'Press Space to jump across';
-      if (d.carried.length >= CARRY_MAX) return 'Arms full! Take it to Enzo';
-      if (!g.piecesOut().length && d.carried.length) return 'That was the last of it! Take it to Enzo';
+      // a crow can be shooed with full arms, so it comes before them
       const crow = g.crows.find((c) => c.state !== 'off' && g.inView(c.b, c.f));
       if (crow) { const x = crow.b - d.x, y = crow.f - d.y, way = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'above' : 'below'; return `A crow ${way === 'above' || way === 'below' ? way : `on the ${way}`}! Get close to shoo it off`; }
+      if (d.carried.length >= CARRY_MAX) return 'Arms full! Take it to Enzo';
+      if (!g.piecesOut().length && d.carried.length) return 'That was the last of it! Take it to Enzo';
       if (g.pieces.some((p) => (p.state === 'loose' && g.inView(p.b, p.f)) || (p.state === 'falling' && g.inView(p.x, p.y)))) return 'Loose washing! Get under it';
-      if (g.tick - n.lostT < 120) return 'The rain is taking the washing on the left!';
+      if (g.tick - n.lostT < 120 && g.piecesOut().length) return 'The rain is taking the washing on the left!';
       if (g.opts.level === 0 && !n.grab) return 'Arrow keys: climb to the washing';
       if (g.opts.level === 0 && !n.give) return 'Take it to Enzo';
       return '';
@@ -187,14 +188,22 @@ export default function Squall() {
         sc.showMarker = play;
         sc.update(g, play && pausedRef.current ? 0 : dt);
         // the pointer to Enzo: over his head while she carries any, pinned to the edge towards him when he is out of the picture
-        const el = ptrRef.current, W = innerWidth, H = innerHeight, e = sc.enzoAt, mx = 92, top = 150, bot = H - 92;
-        const off = e.x < 0 || e.x > W || e.y < 70 || e.y > H + 20, carry = g.dora.carried.length > 0;
+        const el = ptrRef.current, W = innerWidth, H = innerHeight, e = sc.enzoAt, off = e.x < 0 || e.x > W || e.y < 70 || e.y > H + 20;
+        const mx = 92, top = 150, bot = H - (off ? 150 : 92), // clear of the message at the foot
+           carry = g.dora.carried.length > 0;
         if (el) {
           el.style.display = play && !g.over && (off || carry) ? 'block' : 'none';
           const x = Math.max(mx, Math.min(W - mx, e.x)), y = Math.max(top, Math.min(bot, e.y - (off ? 0 : 36)));
           el.style.left = `${x}px`; el.style.top = `${y}px`;
           el.style.setProperty('--turn', `${off ? Math.atan2(e.y - y, e.x - x) : Math.PI / 2}rad`);
           el.dataset.off = String(off); el.dataset.carry = String(carry);
+        }
+        // and one for a crow: over the pole it is flying to until it lands (then it has its own bubble), or on the edge towards it
+        const cel = crowRef.current, bird = g.crows.find((c) => c.state !== 'off' && g.inView(c.b, c.f));
+        if (cel) {
+          const q = bird ? sc.crowSpot(bird.b, bird.f) : null, out = !!q && (q.x < 40 || q.x > W - 40 || q.y < 100 || q.y > H - 40);
+          cel.style.display = play && !g.over && q && (out || bird?.state === 'in') ? 'block' : 'none';
+          if (q) { const x = Math.max(70, Math.min(W - 70, q.x)), y = Math.max(150, Math.min(H - 150, q.y - (out ? 0 : 60))); cel.style.left = `${x}px`; cel.style.top = `${y}px`; cel.style.setProperty('--turn', `${out ? Math.atan2(q.y - y, q.x - x) : Math.PI / 2}rad`); }
         }
         if (popRef.current) { popRef.current.style.left = `${Math.max(60, Math.min(W - 60, e.x))}px`; popRef.current.style.top = `${Math.max(110, Math.min(H - 60, e.y))}px`; }
         soundRef.current?.weather(Math.max(0, Math.min(1, (g.front - (g.dora.x - 4)) / 4)), g.tick - g.gustT < 90 ? 1 : 0, playing);
@@ -250,6 +259,7 @@ export default function Squall() {
             {Array.from({ length: CARRY_MAX }, (_, i) => <i key={i} className={i < h.carried ? 'on' : ''} />)}
           </div>
           <div ref={ptrRef} className="sq-ptr" style={{ display: 'none' }}><svg viewBox="0 0 40 40" aria-hidden><path d="M4 8 L36 20 L4 32 Z" /></svg><img src={art('enzo')} alt="Enzo is this way" /></div>
+          <div ref={crowRef} className="sq-ptr sq-crow" style={{ display: 'none' }}><svg viewBox="0 0 40 40" aria-hidden><path d="M4 8 L36 20 L4 32 Z" /></svg><b aria-label="A crow is this way">!</b></div>
           <div ref={popRef} className="sq-pop">{pop.id > 0 && <p key={pop.id}>+{pop.n}</p>}</div>
           {h.msg && !paused && <div className="sq-tip"><p>{h.msg}</p></div>}
         </div>
@@ -294,7 +304,7 @@ export default function Squall() {
         <div className={`sq-veil art${result.stars ? '' : ' rain'}`} style={{ backgroundImage: `url(${art(result.stars ? 'results' : 'sky2')})` }}><div className="sq-card">
           <h2>{HEADLINE[result.stars]}</h2>
           <p className="score">{stars(result.stars)} {result.saved} of {result.total} saved{result.best ? ' · a new best!' : ''}</p>
-          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : result.early && result.saved < result.total ? ' The rain took the rest.' : ''}</p>
+          <p>{result.stars < 3 ? `${result.need[result.stars]} earns ${result.stars ? 'the next star' : 'a star'}.` : 'Every star earned.'}{result.carried ? ` ${result.carried} never got to Enzo.` : result.early && result.saved < result.total ? level >= 2 ? ' The squall took the rest.' : ' The rain took the rest.' : ''}</p>
           {result.opened && <p className="opened">Stage {level + 2} is open: {LEVELS[level + 1].name}</p>}
           <div className="row">
             {result.stars > 0 && more && <button onClick={() => { setLevel(level + 1); newRound(); }}>Next: {LEVELS[level + 1].name} (Space)</button>}
