@@ -102,9 +102,10 @@ export class StillWarmGame {
     const h = this.heat, live: number[] = [];
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; if (this.act[i] || (c && this.act[i - 1]) || (c < COLS - 1 && this.act[i + 1]) || (r && this.act[i - COLS]) || (r < ROWS - 1 && this.act[i + COLS])) live.push(i); }
     for (const i of live) {
-      const r = (i / COLS) | 0, c = i % COLS, k = this.cool[i], d = 0.004; let big = 0;
-      for (let y = r * TC; y < (r + 1) * TC; y++) for (let x = c * TC; x < (c + 1) * TC; x++) {
-        const q = y * FW + x, v = h[q], n = ((x ? h[q - 1] : v) + (x < FW - 1 ? h[q + 1] : v) + (y ? h[q - FW] : v) + (y < FH - 1 ? h[q + FW] : v)); let o = (v + d * (n - 4 * v)) * k; const ab = o < 0 ? -o : o; if (ab < 0.0015) o = 0; else if (ab > big) big = ab; h[q] = o;
+      const r = (i / COLS) | 0, c = i % COLS, k = this.cool[i], d = 0.004, x0 = c * TC, y0 = r * TC, cold = !this.act[i], inner = r > 0 && c > 0 && r < ROWS - 1 && c < COLS - 1; let big = 0;
+      // a tile with no heat in it can only be warmed along its edge, so its inside is skipped
+      for (let y = y0; y < y0 + TC; y++) for (let x = x0, step = cold && y > y0 && y < y0 + TC - 1 ? TC - 1 : 1; x < x0 + TC; x += step) {
+        const q = y * FW + x, v = h[q], n = inner ? h[q - 1] + h[q + 1] + h[q - FW] + h[q + FW] : ((x ? h[q - 1] : v) + (x < FW - 1 ? h[q + 1] : v) + (y ? h[q - FW] : v) + (y < FH - 1 ? h[q + FW] : v)); let o = (v + d * (n - 4 * v)) * k; const ab = o < 0 ? -o : o; if (ab < 0.0015) o = 0; else if (ab > big) big = ab; h[q] = o;
       }
       this.act[i] = big > 0 ? 1 : 0;
     }
