@@ -6,7 +6,7 @@ export { STAGES };
 export const TPS = 60, TILE = 30, COLS = 20, ROWS = 11, W = COLS * TILE, H = ROWS * TILE;
 /** heat cells are 2 world pixels; the field steps every 8 ticks */
 export const CELL = 2, FW = W / CELL, FH = H / CELL, HEAT_EVERY = 8, TC = TILE / CELL;
-export const REACH = 40, SPEED = 1.3, RANGE = 160, NIGHT_C = 20, DAWN_C = 33, SKIN_C = 34, BODY_C = 36.5, SAVE_KEY = 'still-warm-v1';
+export const REACH = 48, SPEED = 1.3, RANGE = 160, NIGHT_C = 20, DAWN_C = 33, SKIN_C = 34, BODY_C = 36.5, SAVE_KEY = 'still-warm-v1';
 const COOL = 36, RAIN_COOL = 9, WATER_COOL = 0.5, NAV = 10, NW = W / NAV, NH = H / NAV;
 export interface Pt { x: number; y: number }
 export type SpotKind = 'log' | 'bush' | 'drain' | 'crate' | 'burrow' | 'hut' | 'mound' | 'tree' | 'stone' | 'engine' | 'lamp' | 'compost' | 'generator';
@@ -124,7 +124,7 @@ export class StillWarmGame {
   }
   /** the crosshair sits on the hiding place in reach, or a step in front of Dora */
   get aim(): Pt { const s = this.near(); if (s) return { x: s.x, y: s.y }; const d = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[this.dir]; return { x: this.x + d[0] * 24, y: this.y + d[1] * 24 - (d[0] ? 2 : 0) }; }
-  near(): Spot | null { let b: Spot | null = null, bd = REACH; for (const s of this.spots) { const d = hyp((s.x - this.x) * (s.kind === 'engine' ? 0.6 : 1), s.y + 2 - this.y); if (d < bd) { bd = d; b = s; } } return b; }
+  near(): Spot | null { let b: Spot | null = null, bd = REACH; for (const s of this.spots) { const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -8 : f === 'down' ? dy > 8 : f === 'left' ? dx < -8 : dx > 8, r = hyp(dx * (s.kind === 'engine' ? 0.6 : 1), dy) * (s.kind === 'tree' ? 0.75 : 1), d = r < REACH ? r - (ahead ? 12 : 0) : REACH; if (d < bd) { bd = d; b = s; } } return b; }
   get following() { return this.animals.filter((a) => a.state === 'follow'); }
   get stars() { return this.over !== 'win' ? 0 : this.seconds <= this.stage.stars[0] ? 3 : this.seconds <= this.stage.stars[1] ? 2 : 1; }
   // ---- before the night starts: the trails are walked ----
@@ -160,7 +160,7 @@ export class StillWarmGame {
   private stroll(a: Pt & { face: number; stride: number; side: number; wet: number; moving: boolean }, pts: Pt[], v: number, strength: number): boolean {
     const p = pts[0]; a.moving = !!p; if (!p) return true; const dx = p.x - a.x, dy = p.y - a.y, d = hyp(dx, dy); if (d <= v) { a.x = p.x; a.y = p.y; pts.shift(); } else { a.x += dx / d * v; a.y += dy / d * v; }
     if (Math.abs(dx) > 0.4) a.face = dx > 0 ? 1 : -1; a.stride += Math.min(v, d); const ux = d ? dx / d : 0, uy = d ? dy / d : 1, water = this.tileAt(a.x, a.y) === '~'; if (water) a.wet = 170; else if (a.wet > 0) a.wet -= Math.min(v, d);
-    if (a.stride >= (a.wet > 0 ? 17 : 14)) { a.stride = 0; a.side = -a.side; if (!water) { if (a.wet > 0) this.stamp(a.x + a.side * 2 * uy, a.y - a.side * 2 * ux, 1.7, strength * 0.95); else this.print(a.x - uy * a.side * 4.4, a.y + ux * a.side * 4.4, ux, uy, this.size, strength); } }
+    if (a.stride >= (a.wet > 0 ? 17 : 14)) { a.stride = 0; a.side = -a.side; if (!water) { if (a.wet > 0) this.stamp(a.x + a.side * 2 * uy, a.y - a.side * 2 * ux, 2.5, strength); else this.print(a.x - uy * a.side * 4.4, a.y + ux * a.side * 4.4, ux, uy, this.size, strength); } }
     return !pts.length;
   }
   get size() { return { loris: 0.85, civet: 0.9, mousedeer: 0.75, porcupine: 0.95, otter: 0.85, colugo: 0.95, fishingcat: 1, pangolin: 0.95, binturong: 1.1, cub: 1.05 }[this.stage.animal as Species]; }
