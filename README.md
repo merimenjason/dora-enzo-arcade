@@ -1862,7 +1862,7 @@ The arcade is live at **https://chinchillas.jason.engineering**. It runs on Clou
 
 ### Automatic deploys
 
-Every push to `main` deploys automatically. The `deploy` job in `.github/workflows/ci.yml` runs after the typecheck, tests and build pass, then rebuilds and runs `npm run deploy`. Pull requests and pushes to other branches are checked but never deployed. Deploys run one at a time, in push order, and each replaces the live version.
+Every push to `main` deploys automatically. The `deploy` job in `.github/workflows/ci.yml` runs after the typecheck, tests and build pass, then rebuilds and runs `npm run deploy`. Pull requests are checked but never deployed; pushes to other branches run nothing. Deploys run one at a time, in push order, and each replaces the live version.
 
 The job needs two repository secrets, under **Settings → Secrets and variables → Actions**:
 
@@ -1908,7 +1908,7 @@ The project was originally hosted on OpenAI Sites, linked by `.openai/hosting.js
 
 ## Contributing and CI
 
-GitHub Actions runs `npm ci`, `npm run typecheck`, `npm test` and `npm run build` on every push and pull request (`.github/workflows/ci.yml`). Pushes to `main` that pass are then deployed (see **Automatic deploys** above). The browser suites in `tests/e2e/` need a running dev server and a local Playwright install, so they are run manually rather than in CI.
+GitHub Actions runs `npm run typecheck`, `npm test` and `npm run build` on every pull request and every push to `main` (`.github/workflows/ci.yml`); a branch with no pull request is not checked. Jade Street's tests are skipped when nothing they depend on has changed, and a nightly run on `main` tests everything. The tests are shared between eight machines by `tests/ci-shard.mjs`, which reads the list from the `test` script in `package.json`, so a test added there needs nothing else; `tests/ci-weights.json` holds measured seconds and only balances the machines (`node tests/ci-shard.mjs all 4` measures them again). Pushes to `main` that pass are then deployed (see **Automatic deploys** above). The browser suites in `tests/e2e/` need a running dev server and a local Playwright install, so they are run manually rather than in CI.
 
 [`HANDOFF.md`](HANDOFF.md) records where the work stands, engine notes for the newest games and ideas for what to do next. [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md) hold the project guide and house rules for coding agents.
 
