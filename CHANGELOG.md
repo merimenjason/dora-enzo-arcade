@@ -18,6 +18,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Chinchilla Cosmic Odyssey: The Great Hay-Heist** joins the arcade menu as game 116: a 3D Three.js space exploration and boss-encounter adventure starring Dora and Enzo aboard The Sunflower Seed, featuring a 3D Chinchilla Constellation Galaxy Map, Tractor Beam hay-pellet harvesting, Enzo's Hangar Ship Upgrade Workshop, an interactive 2D Data-Vault lockpick minigame, a multi-phase battle against Meowthra in detachable shipping-crate armor, and the persistent Galactic Hay-Master achievement.
 - **Durian Runtuh** joins the arcade menu as game 115: catch falling durians on Dora's head in a Pulau Ubin orchard and take the pile to Enzo's lorry.
 - **Squall** joins the arcade menu as game 114: climb an HDB block and bring the washing in before the rain, in four stages.
 - **Jong** joins the arcade menu as game 113: a 3D lion dance on the high poles, three stages from a Joo Chiat shop opening to an evening finale.

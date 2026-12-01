@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fifteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -125,6 +125,7 @@ Listed in arcade-menu order.
 | 113 | Jong | `/jong` | Rhythm lion dance |
 | 114 | Squall | `/squall` | Climbing rescue |
 | 115 | Durian Runtuh | `/durian-runtuh` | Catch and stack |
+| 116 | Chinchilla Cosmic Odyssey | `/cosmic-odyssey` | 3D space adventure |
 
 ## Run
 
@@ -1830,6 +1831,22 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:durian` (the engine checks, and that every main bone of the painted models carries skin) and `npm run bot:durian` (bots acting 30, 18 and 10 ticks late: the casual one earns a star on every night, the steady one two, the sharp one usually three). `npm run test:e2e:durian` (with `npm run dev` and Playwright) plays it in a muted browser with real keys, and checks that the camera holds still and a full pile stays on screen.
 
 **Docs:** [`docs/durian-runtuh.md`](docs/durian-runtuh.md).
+
+### 116 · Chinchilla Cosmic Odyssey (`/cosmic-odyssey`)
+
+**Play:** A 3D space exploration and boss-encounter adventure rendered with Three.js. Dora and Enzo pilot their open-cockpit cobbled-together spaceship, *The Sunflower Seed*, across the Chinchilla Constellation to recover the Golden Timothy stolen by Meowthra, the Feline Hoarder. Pick a star sector from the interactive 3D Galaxy Map: start in the *Hay-Bale Asteroid Field* (quota: 10 pellets, unlocks *Crate-urn*), then explore *Crate-urn* (12 pellets, unlocks *The Dust Bunny Moon*) and *The Dust Bunny Moon* (14 pellets). Reel in glowing green and golden hay pellets with the golden Tractor Beam while dodging drifting hay bales, shipping crates, and dust bunnies. Spend harvested pellets in **Enzo's Hangar Workshop** (`U`) to bolt multi-tier upgrades directly onto your 3D ship — Tractor Beam Coil (longer reach and Lv 3 dual-tether), Seed-Blaster Pods (twin and tri-spread cannons), Fluff-Tech Shields (higher max shields + passive regen), Sunburst Thrusters (quad afterburners + Boost Dash), and Hull Patches — without reducing your Boss Quota. Fly close to the spinning Ancient Data-Vault in each sector and press V to pause the 3D loop for a three-stage 2D frequency lockpick minigame worth +6 bonus pellets and +35 shields. Gathering 15 total pellets unlocks *Meowthra's Hoard*: face Meowthra in a crimson-lit two-phase boss encounter, cracking her four makeshift shipping-crate armor plates with the Seed-Blaster and yanking them off with the Tractor Beam (dropping healing pellets), then targeting her three glowing weak points in Phase 2 to reclaim the hoard and unlock the persistent **Galactic Hay-Master** achievement (saved in `localStorage` under `cosmic-odyssey-v1`).
+
+**Controls:**
+
+- WASD or Arrow keys: steer, thrust forward/back, and bank. Q climbs; C / Z dives. B or Shift triggers a Sunburst Boost Dash with brief dodge invulnerability. Moving the mouse over the viewport aims the reticle.
+- Exploring: hold Left Click, E, or Space for the Tractor Beam; Right Click, F, or J fires the Seed-Blaster; V opens a nearby Ancient Data-Vault; U opens the Hangar Ship Upgrade Workshop; G returns to the 3D Galaxy Map.
+- Boss Fight: hold Left Click or Space to fire the Seed-Blaster; hold Right Click or E for the Tractor Beam to rip off cracked armor plates or reel in dropped pellets; B or Shift dodge-boosts.
+- Data-Vault minigame: Space or Enter locks the frequency needle; Esc closes the overlay.
+- P or Esc: pause (losing window focus also pauses). M: toggle sound. On-screen touch buttons cover flight, boost, beam, and blaster on touch screens.
+
+**Tests:** `npm run test:cosmic-odyssey` (also in `npm test`) runs `tests/cosmic-odyssey.mjs`, verifying the state machine (`TITLE` → `GALAXY_MAP` → `EXPLORING` → `BOSS_FIGHT` → `VICTORY` / `GAME_OVER`), 3D flight and banking, Tractor Beam reeling, asteroid collisions and invulnerability frames, the 2D Data-Vault minigame pause/reward cycle, Hangar upgrades and Boost Dash, Chinchilla Constellation sector unlocks, Meowthra's two-phase boss mechanics, deterministic seeded replay, and `cosmic-odyssey-v1` save persistence.
+
+**Docs:** This section.
 
 ## Validation
 
