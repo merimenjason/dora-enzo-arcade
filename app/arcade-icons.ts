@@ -1,10 +1,23 @@
 // The arcade menu's pixel-art game icons. Each lives at public/arcade/icons/<slug>.png, 64x64, where <slug> is the
-// game's route without the slash; scripts/arcade-icons.py draws them from art/arcade-icons/sheet.webp. A game not
+// game's route without the slash; scripts/arcade-icons.py draws them from the pictures in art/arcade-icons. A game not
 // listed here (or whose file fails to load) shows the shared cabinet frame with its emoji instead, so a new game
 // needs nothing here until its icon exists. To add one: draw public/arcade/icons/<slug>.png and add the slug below.
 export const ICONS = new Set([
  'fighter', 'checkpoint-remake', 'checkpoint', 'escape', 'adventure', 'chin-x-pit', 'survival', 'kart',
  'soccer', 'hop', 'dust-bath', 'mountain-retreat', 'paw-buster', 'burrow-town', 'dusty-hollow', 'fluff-forge',
+ 'fluffstevania', 'clash', 'hay-maze', 'chinchillas-vs-zombies', 'scribble', 'tactics', 'barrage', 'summit',
+ 'poof', 'express', 'moonlight', 'pinball', 'detectives', 'frontier', 'moonpond', 'saga',
+ 'kitchen', 'acorn-hand', 'whisker-ware', 'brawl', 'trek', 'cave', 'hunt', 'putt',
+ 'roll', 'pawhaven', 'disco', 'pebble', 'safari', 'dungeon', 'command', 'hayloft',
+ 'parade', 'prism', 'seedstorm', 'driftwood', 'ropeclimb', 'echo', 'snowdrift', 'meadow',
+ 'bridges', 'pottery', 'stars', 'orbit', 'pips', 'fold', 'fort', 'curl',
+ 'honey', 'powder', 'cubby', 'kite', 'shadow', 'clatter', 'market', 'band',
+ 'tide', 'rally', 'pass', 'smash', 'deep', 'skate', 'balloon', 'glider',
+ 'clocktower', 'tether', 'frame', 'order', 'coin', 'smith', 'combo', 'space',
+ 'rulebook', 'snowball', 'league', 'misprint', 'clinic', 'bellspire', 'overclock', 'cloudsteel',
+ 'salt-dust', 'brinelight', 'above-and-below', 'every-creature', 'after-dark', 'highburrow', 'cloudpop', 'straits',
+ 'jade-street', 'tembusu', 'lookout-ridge', 'kopi', 'dragon-playground', 'moth-hoop', 'tambak', 'neon-lane',
+ 'jong', 'squall',
 ]);
 
 export const slugOf = (href: string) => href.replace(/^\//, '');
