@@ -63,7 +63,7 @@ WARM = [(0, 0.02), (0.1, 0.06), (0.3, 0.4), (0.5, 0.66), (0.7, 0.83), (0.85, 0.9
 FUR = [(0, 0.0), (0.2, 0.1), (0.4, 0.4), (0.6, 0.62), (0.75, 0.76), (0.9, 0.93), (1, 1)]
 sheet('dora1', 6, 4, 18, 41, FUR)
 sheet('dora2', 6, 4, 11, 41, FUR)
-sheet('enzo', 4, 4, 4, 62, [(0, 0.02), (0.08, 0.1), (0.16, 0.3), (0.24, 0.44), (0.35, 0.52), (0.5, 0.64), (0.7, 0.76), (0.9, 0.92), (1, 1)])
+sheet('enzo', 4, 4, 4, 66, [(0, 0.02), (0.08, 0.1), (0.16, 0.3), (0.24, 0.44), (0.35, 0.52), (0.5, 0.64), (0.7, 0.76), (0.9, 0.92), (1, 1)])
 for k, h in dict(loris=27, civet=30, mousedeer=31, porcupine=28, otter=29, colugo=30, fishingcat=32, pangolin=26, binturong=33, cub=31).items():
     sheet(k, 4, 3, 4 if k != 'pangolin' else 4, h, WARM if k != 'pangolin' else [(0, 0.02), (0.3, 0.14), (0.6, 0.5), (0.8, 0.8), (1, 0.97)])
 def props(name, dims, pts):
@@ -91,7 +91,7 @@ if p.exists():
     im = Image.open(p).convert('L'); w, h = im.width // 2, im.height // 2
     for n, (x, y, lo, hi) in dict(water=(0, 0, 0.05, 0.3), boards=(w, 0, 0.2, 0.36), hot=(0, h, 0.5, 0.64), road=(w, h, 0.05, 0.16)).items():
         a = np.asarray(im.crop((x + 4, y + 4, x + w - 4, y + h - 4)).resize((600, 400), Image.LANCZOS)).astype(np.float32); l, u = np.percentile(a, 2), np.percentile(a, 98); Image.fromarray((np.clip(lo + (a - l) / (u - l) * (hi - lo), 0, 1) * 255).astype(np.uint8)).save(OUT / f'tile-{n}.webp', quality=82, method=6)
-for n in ('title', 'win', 'lose', 'howto'): grey(n, (1320, 726), [(0, 0.02), (1, 1)])
+for n in ('title', 'win', 'win2', 'win3', 'lose', 'howto'): grey(n, (1320, 726), [(0, 0.02), (1, 1)])
 # the passengers of the win picture: each animal's happy frame, large
 P_ = []
 for k in ('loris', 'civet', 'mousedeer', 'porcupine', 'otter', 'colugo', 'fishingcat', 'pangolin', 'binturong', 'cub'):

@@ -131,7 +131,7 @@ export class StillWarmGame {
   shows(s: Spot) { return !s.spent && this.close(s) === 1 && (this.stage.cold && s.kind === 'stone' ? s.heat < 0.6 : !!s.who || s.nap); }
   /** has Dora an animal in tow and is she (or it) inside Enzo's box? */
 /** the buggy as it is painted, wherever it stands */
-  get box() { const b = this.buggy, f = b.face; return { x0: b.x - (f > 0 ? 39 : 41), x1: b.x + (f > 0 ? 41 : 39), y0: this.roadY - 52, y1: this.roadY + 13 }; }
+  get box() { const b = this.buggy; return { x0: b.x - 40, x1: b.x + 40, y0: this.roadY - 52, y1: this.roadY + 13 }; }
   /** does any part of something standing here touch the buggy? */
   touches(p: Pt, w = 13) { const b = this.box; return p.x + w > b.x0 && p.x - w < b.x1 && p.y + 8 > b.y0; }
   gap(s: Spot) { const w = s.kind === 'engine' ? 36 : 17, dx = Math.max(0, Math.abs(s.x - this.x) - w), y0 = s.y - 10, y1 = s.y + 15, dy = this.y < y0 ? y0 - this.y : this.y > y1 ? this.y - y1 : 0; return hyp(dx, dy); }
