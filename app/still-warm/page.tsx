@@ -15,7 +15,7 @@ const KEYS: Record<string, [number, number]> = { KeyW: [0, -1], ArrowUp: [0, -1]
 const FACTS = ['Her big eyes drink in the dark. She will not hurry for anyone.', 'Climbs like a cat, loves fruit, and leaves the seeds wherever it goes.', 'No taller than a rabbit. When it is nervous it drums its feet.', 'Rattles its quills before it would ever use them.', 'They hunt, nap and argue as one family.', 'The best glider of any mammal: a hundred metres from one leap.', 'Dives for its dinner, and does not mind getting its ears wet.', 'Its scales hold no heat at all. It sleeps in its own armour.', 'Smells of warm popcorn, so the keepers always know it has been by.', 'Can walk down a tree head first. Thinks everything is a game.'];
 const NAMES = ['Sunda slow loris', 'Common palm civet', 'Lesser mousedeer', 'Malayan porcupine', 'Small-clawed otters', 'Colugo', 'Fishing cat', 'Sunda pangolin', 'Binturong', 'Clouded leopard cub'];
 const PALS: Palette[] = ['iron', 'white', 'sea'];
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => `${Math.floor(s)}s`;
 const Stars = ({ n }: { n: number }) => <span className="sw-stars" aria-label={`${n} of 3 stars`}>{[0, 1, 2].map((i) => <i key={i} className={i < n ? 'on' : ''}>★</i>)}</span>;
 const pos = (p: Pt) => ({ left: `${p.x / W * 100}%`, top: `${p.y / H * 100}%` });
 

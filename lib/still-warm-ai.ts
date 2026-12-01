@@ -23,7 +23,7 @@ export function makeBot(m: Mind, seed: number) {
     if (g.t >= think) {
       think = g.t + m.delay + Math.floor(r() * 10); if (r() < m.pause * 0.3) look = g.t + Math.floor(r() * 80 * m.pause) + m.delay;
       seenAt.set(Math.floor(g.x / 60) * 100 + Math.floor(g.y / 60), g.t);
-      for (const q of g.spots) if (g.close(q) && !g.shows(q)) checked.add(q); else if (g.close(q) && g.near() !== q) checked.delete(q); if (r() < 0.002) checked.clear(); const open = (q: Spot) => !q.decoy && !q.spent && !checked.has(q) && !tried.has(q) && !g.close(q);
+      for (const q of g.spots) if (g.close(q) && (!g.shows(q) || (g.stage.glide && left0(q, g.prints.filter((p) => dist(p, g) < RANGE))))) checked.add(q); else if (g.close(q) && g.near() !== q) checked.delete(q); if (r() < 0.002) checked.clear(); const open = (q: Spot) => !q.decoy && !q.spent && !checked.has(q) && !tried.has(q) && !g.close(q);
       const vis = g.prints.filter((p) => p.v > 0.06 && dist(p, g) < RANGE), left = g.animals.length - n; vis.forEach(warm); const s = g.near();
       if (!left) feet.to(g, { x: g.gate.x, y: g.gateY });
       else if (hinted) { if (s === hinted) act = { at: g.t + m.delay, s: hinted }; else if (!feet.on) feet.to(g, g.door(hinted)); if (act || tried.has(hinted)) hinted = null; }
@@ -35,13 +35,15 @@ export function makeBot(m: Mind, seed: number) {
         let end = false; if (cur) { for (let k = 0; k < 40; k++) { let b: Print | null = null, bv = -1; for (const q of vis) { const f = fit(q); if (f > bv) { bv = f; b = q; } } if (!b) { end = true; break; } done.add(cur); cur = b; if (dist(cur, g) > RANGE - 20) break; } }
         if (cur) {
           const near = dist(cur, g) < 34; const c = cur;
-          if (end && near && s && !s.decoy && g.shows(s) && dist(s, c) < 62 && (r() < m.noise * 0.4 || g.stage.cold || g.stage.glide || cur.k === 'drip' || !left0(s, vis)) && g.t - (tried.get(s) ?? -1e9) > 14 * TPS) act = { at: g.t + m.delay, s };
+          if (end && near && s && !s.decoy && g.shows(s) && dist(s, c) < 62 && (r() < m.noise * 0.4 || g.stage.cold || cur.k === 'drip' || !left0(s, vis)) && g.t - (tried.get(s) ?? -1e9) > 14 * TPS) act = { at: g.t + m.delay, s };
+          else if (g.stage.glide && near && s && g.shows(s) && dist(s, c) < 80 && left0(s, vis)) { // slept in and left: remember the tree, then walk the way its newest toes point
+            const by = vis.filter((p) => dist(p, { x: s.x, y: s.y + 12 }) < 85).sort((a, b) => b.v - a.v), p = by[0]; by.forEach((q) => { if (q.v > 0.06) done.add(q); }); checked.add(s); cur = null; const t = g.spots.filter((q) => q !== s && !tried.has(q)).map((q) => ({ q, k: ((q.x - s.x) * Math.sin(p.a) - (q.y - s.y) * Math.cos(p.a)) / dist(q, s) })).filter((o) => o.k > 0.9).sort((a, b) => dist(a.q, s) - dist(b.q, s))[0]; if (t) { beyond = g.door(t.q); feet.to(g, beyond); } else feet.stop(); }
           else if (end && near) { // look into the place it ends at, or cross the water, or find the tree the toes point to
             const at = g.spots.filter((q) => !q.decoy && !q.spent && dist(q, c) < 66 && g.gap(q) > REACH && !tried.has(q)).sort((a, b) => dist(a, c) - dist(b, c))[0];
             if (at) { if (!feet.on || lost !== g.spots.indexOf(at)) { lost = g.spots.indexOf(at); feet.to(g, g.door(at)); if (!feet.on) tried.set(at, g.t); } }
             else { drop(c); cur = null; if (g.stage.glide) { const dx = Math.sin(c.a), dy = -Math.cos(c.a); const t = g.spots.filter((q) => !tried.has(q) && dist(q, c) > 60).map((q) => ({ q, k: ((q.x - c.x) * dx + (q.y - c.y) * dy) / dist(q, c) })).filter((o) => o.k > 0.94).sort((a, b) => dist(a.q, c) - dist(b.q, c))[0]; if (t && c.v > 0.3) beyond = g.door(t.q); } else if (g.map.some((l) => l.includes('~'))) beyond = { x: Math.max(40, Math.min(W - 40, c.x + Math.sin(c.a) * 150)), y: Math.max(40, Math.min(H - 60, c.y - Math.cos(c.a) * 150)) }; if (beyond) feet.to(g, beyond); }
           } else feet.to(g, c);
-        } else if (s && !s.decoy && g.shows(s) && g.t - (tried.get(s) ?? -1e9) > 14 * TPS && (r() < m.noise * 0.05 || (!g.stage.cold && !g.stage.glide && !left0(s, vis)))) act = { at: g.t + m.delay, s };
+        } else if (s && !s.decoy && g.shows(s) && g.t - (tried.get(s) ?? -1e9) > 14 * TPS && (r() < m.noise * 0.05 || (!g.stage.cold && !left0(s, vis)))) act = { at: g.t + m.delay, s };
         else if (!feet.on && g.spots.some(open) && r() > 0.2) feet.to(g, g.door(g.spots.filter(open).sort((a, b) => dist(a, g) - dist(b, g))[0]));
         else if (!feet.on) { // nothing in the circle: walk to ground she has not seen
           if (searching && dist(searching, g) < 50) { searching = null; } let bd = 1e9; for (let x = 60; x < W; x += 60) for (let y = 60; y < H - 40; y += 60) { if (g.hits(x, y, 8)) continue; let at = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) at = Math.max(at, seenAt.get((Math.floor(x / 60) + i) * 100 + Math.floor(y / 60) + j) ?? -1e9); const d = dist({ x, y }, g) + Math.max(0, 30 * TPS - (g.t - at)) * 0.5 + r() * 60; if (d < bd) { bd = d; searching = { x, y }; } } if (searching) feet.to(g, searching); }
