@@ -169,4 +169,3 @@ void main(){
     this.show(0);
   }
 }
-export const cells = CELL;

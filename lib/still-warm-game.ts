@@ -99,7 +99,7 @@ export class StillWarmGame {
     for (const i of live) {
       const r = (i / COLS) | 0, c = i % COLS, k = this.cool[i], d = 0.004; let big = 0;
       for (let y = r * TC; y < (r + 1) * TC; y++) for (let x = c * TC; x < (c + 1) * TC; x++) {
-        const q = y * FW + x, v = h[q], n = ((x ? h[q - 1] : v) + (x < FW - 1 ? h[q + 1] : v) + (y ? h[q - FW] : v) + (y < FH - 1 ? h[q + FW] : v)); let o = (v + d * (n - 4 * v)) * k; const ab = o < 0 ? -o : o; if (ab < 0.004) o = 0; else if (ab > big) big = ab; h[q] = o;
+        const q = y * FW + x, v = h[q], n = ((x ? h[q - 1] : v) + (x < FW - 1 ? h[q + 1] : v) + (y ? h[q - FW] : v) + (y < FH - 1 ? h[q + FW] : v)); let o = (v + d * (n - 4 * v)) * k; const ab = o < 0 ? -o : o; if (ab < 0.0015) o = 0; else if (ab > big) big = ab; h[q] = o;
       }
       this.act[i] = big > 0 ? 1 : 0;
     }
