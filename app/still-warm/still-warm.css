@@ -23,7 +23,7 @@
 .sw-side .sw-btn{font-size:1.5cqh;padding:.6cqh .3cqw;white-space:normal;text-align:center;width:100%}
 .sw-hud{position:absolute;inset:0;pointer-events:none}
 .sw-box{position:absolute;transform:translate(-50%,-50%);--c:#fff;background:linear-gradient(var(--c),var(--c)) 0 0/22% 3px,linear-gradient(var(--c),var(--c)) 0 0/3px 22%,linear-gradient(var(--c),var(--c)) 100% 0/22% 3px,linear-gradient(var(--c),var(--c)) 100% 0/3px 22%,linear-gradient(var(--c),var(--c)) 0 100%/22% 3px,linear-gradient(var(--c),var(--c)) 0 100%/3px 22%,linear-gradient(var(--c),var(--c)) 100% 100%/22% 3px,linear-gradient(var(--c),var(--c)) 100% 100%/3px 22%;background-repeat:no-repeat;filter:drop-shadow(0 0 2px #000)}
-.sw-box b,.sw-box span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:#07070ae0;padding:0 .6cqh;font-size:2cqh;line-height:1.3;border-radius:.3cqh;color:#fff;white-space:nowrap}.sw-box.below b{bottom:auto;top:100%}
+.sw-box b,.sw-box span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:#07070ae0;padding:0 .6cqh;font-size:2cqh;line-height:1.3;border-radius:.3cqh;color:#fff;white-space:nowrap}
 .sw-box.go{--c:#7dffcf;animation:sw-glow 1s infinite alternate}.sw-shell .sw-box.go span{color:#7dffcf}
 .sw-box.ring{background:none;border:4px dashed #7dffcf;border-radius:50%;width:17cqh;height:17cqh;animation:sw-glow .5s infinite alternate}
 @keyframes sw-glow{from{opacity:.65}to{opacity:1}}
@@ -60,5 +60,6 @@
 .sw-zoom{position:absolute;inset:2cqh 10cqh;background:#f6f1e4;border:0;padding:1.6cqh;display:flex;flex-direction:column;font:inherit;cursor:pointer}.sw-zoom img{flex:1;min-height:0;width:100%;object-fit:cover}.sw-zoom span,.sw-zoom b{color:#2a2118!important;font-size:2.5cqh;padding-top:1cqh}
 @media(prefers-reduced-motion:reduce){.sw-shell *{animation:none!important}}
 
-.sw-box.warm{background:none;border-bottom:3px dotted #b9b4c4}.sw-shell .sw-box.warm b{color:#d8d2c4;background:#07070ae0}
 .sw-gone{position:absolute;transform:translate(-50%,-50%);background:#07070ae0;color:#d8d2c4;padding:0 .6cqh;font-size:1.8cqh;line-height:1.3;border-radius:.3cqh}
+
+.sw-map{position:absolute;right:1.6cqh;top:1.6cqh;width:44cqh;margin:0;border:1px solid #5a5a6c;border-radius:1cqh;overflow:hidden;background:#0b0b11}.sw-map img{display:block;width:100%}.sw-map figcaption{position:absolute;left:0;top:0;padding:.2cqh 1cqh;font-size:2cqh;color:#f4efe6;background:#0b0b11}

@@ -21,7 +21,7 @@ export interface Print { x: number; y: number; a: number; v: number; s: number; 
 export interface Input { x?: number; y?: number; act?: boolean }
 export type Ev =
   | { k: 'found'; a: number; x: number; y: number } | { k: 'slip'; a: number; x: number; y: number } | { k: 'follow'; a: number }
-  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'almost'; kind: SpotKind } | { k: 'gathered' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
+  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'almost'; kind: SpotKind } | { k: 'gathered' } | { k: 'running' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
   | { k: 'move'; a: number; x: number; y: number; bolt: boolean } | { k: 'hid'; a: number; x: number; y: number } | { k: 'step' }
   | { k: 'home'; a: number; n: number } | { k: 'drive' } | { k: 'win' } | { k: 'dawn' };
 interface Rect { x0: number; y0: number; x1: number; y1: number }
@@ -147,13 +147,19 @@ export class StillWarmGame {
   /** the place in the white brackets. It keeps hold of it until Dora leaves it or turns clearly to another, and Space opens this one and no other. */
   aim: Spot | null = null;
   private boarded = -1e9;
+  /** the knock that has just found nothing is still being answered: a press on another bracketed place is kept until it is over */
+  private get locked() { return !!this.pose && this.poseT < 34; }
+  private last: Spot | null = null;
+  private want: Spot | null = null;
+  /** one is running, gliding or walking where she can see it: nothing is knocked on until it has hidden */
+  get running() { return this.animals.some((a) => a.state === 'bolt' || ((a.state === 'glide' || a.state === 'walk') && hyp(a.x - this.x, a.y - this.y) < RANGE)); }
   private took = { x: -1e9, y: 0, t: -1e9 };
   private aimNow() {
     const fresh = this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22;
-    this.aim = this.over || fresh || this.animals.some((a) => a.state === 'out') ? null : this.near();
+    const n = this.over || fresh || this.running || this.animals.some((a) => a.state === 'out') ? null : this.near(); this.aim = this.locked && n === this.last ? null : n;
   }
   /** the place she just misses: not in reach, but nearly */
-  almost(): Spot | null { let b: Spot | null = null, bd = REACH + 46; for (const s of this.spots) { const d = this.gap(s); if (!s.spent && d > REACH && d < bd) { b = s; bd = d; } } return b; }
+  almost(): Spot | null { let b: Spot | null = null, bd = REACH + 46; for (const s of this.spots) { const d = this.gap(s); if (!s.spent && !s.decoy && d > REACH && d < bd) { b = s; bd = d; } } return b; }
   get following() { return this.animals.filter((a) => a.state === 'follow'); }
   get stars() { return this.over !== 'win' ? 0 : this.seconds <= this.stage.stars[0] ? 3 : this.seconds <= this.stage.stars[1] ? 2 : 1; }
   // ---- before the night starts: the trails are walked ----
@@ -208,7 +214,7 @@ export class StillWarmGame {
   // ---- one tick ----
   step(i: Input = {}): Ev[] {
     const ev: Ev[] = []; this.tick++; if (this.over) { this.overT++; this.animals.forEach((a) => { a.t++; }); this.buggy.t++; return ev; } this.t++;
-    this.walk(i, ev); if (i.act) this.coax(ev);
+    this.walk(i, ev); const w = this.want; if (i.act && this.locked) this.want = this.aim ?? w; else if (i.act) { this.want = null; this.coax(ev); } else if (w && !this.locked) { this.want = null; if (!w.spent && this.gap(w) <= REACH) { this.aim = w; this.coax(ev); } }
     for (const a of this.animals) this.animal(a, ev);
     this.drive(ev); if (this.tick % HEAT_EVERY === 0) this.cooling(); this.aimNow();
     if (!this.over && this.t >= this.stage.dawn * TPS) { this.over = 'dawn'; ev.push({ k: 'dawn' }); }
@@ -227,11 +233,11 @@ export class StillWarmGame {
   /** move, then be pushed out of anything solid: that slides her round corners and bases */
   private shift(dx: number, dy: number) { let x = this.x + dx, y = this.y + dy; for (let k = 0; k < 4; k++) { let hit = false; for (const s of this.solids) { const qx = Math.max(s.x0, Math.min(s.x1, x)), qy = Math.max(s.y0, Math.min(s.y1, y)), ax = x - qx, ay = y - qy, d = hyp(ax, ay); if (d >= BODY - 0.01) continue; if (d < 0.001) return; x = qx + ax / d * BODY; y = qy + ay / d * BODY; hit = true; } if (!hit) break; } x = Math.max(BODY, Math.min(W - BODY, x)); y = Math.max(TOP, Math.min(H - BODY, y)); if (this.hits(x, y, BODY - 0.15)) return; this.x = x; this.y = y; }
   private coax(ev: Ev[]) {
-    if ((this.t - this.boarded < 50 && !this.aim) || (this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const q0 = this.aim, s = q0 && !q0.spent && this.gap(q0) <= REACH && this.near() ? q0 : this.near(); if (!s || (s !== this.aim && this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22)) { const q = this.almost(); if (!this.following.length || !this.touches(this)) ev.push(this.gathered ? { k: 'gathered' } : q && !this.near(true) ? { k: 'almost', kind: q.kind } : { k: this.near(true) ? 'spent' : 'nospot' }); return; }
+    if ((this.t - this.boarded < 50 && !this.aim) || this.locked || this.animals.some((a) => a.state === 'out')) return; if (this.running) { ev.push({ k: 'running' }); return; } const q0 = this.aim, s = q0 && !q0.spent && this.gap(q0) <= REACH && this.near() ? q0 : this.near(); if (!s || (s !== this.aim && this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22)) { const q = this.almost(); if (!this.following.length || !this.touches(this)) ev.push(this.gathered ? { k: 'gathered' } : q && !this.near(true) ? { k: 'almost', kind: q.kind } : { k: this.near(true) ? 'spent' : 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
     if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const h = this.hole(s), away = this.x > h.x + 6 ? -1 : this.x < h.x - 6 ? 1 : this.x > s.x ? -1 : 1, d = [26, 34, 18, 42].flatMap((k) => [{ x: h.x + away * k, y: s.y + 24 }, { x: h.x - away * k, y: s.y + 24 }, { x: h.x + away * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6) && hyp(q.x - this.x, q.y - this.y) > 18) ?? this.door(s); a.from = h; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; this.took = { x: this.x, y: this.y, t: this.t }; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
-    this.pose = 'empty'; this.stats.wrong++; const cost = KNOCK_COST, nap = s.nap; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
-    if (!this.stage.glide) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < (this.stage.id ? SCARE : 999)) { o.scared = true; o.stay = o.t + 66 + (this.tick % 20); ev.push({ k: 'scare', a: o.id, x: o.spot.x, y: o.spot.y }); }
+    this.pose = 'empty'; this.last = s; const machine = s.decoy && s.kind !== 'stone', cost = machine ? 0 : KNOCK_COST, nap = s.nap; if (!machine) this.stats.wrong++; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
+    if (!this.stage.glide && !machine) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < (this.stage.id ? SCARE : 999)) { o.scared = true; o.stay = o.t + 66 + (this.tick % 20); ev.push({ k: 'scare', a: o.id, x: o.spot.x, y: o.spot.y }); }
   }
   /** where Dora stands to hand an animal up */
   get gateY() { return this.roadY < H / 2 ? this.roadY + 28 : this.roadY - 28; }
@@ -271,12 +277,8 @@ export class StillWarmGame {
   }
   /** the line about what is in front of Dora. It reads the same warmth the picture shows. */
   tip(): string {
-    if (this.over || this.pose === 'empty') return ''; const st = this.stage, n = this.near(), s = this.seconds; if (this.animals.some((a) => a.state === 'out')) return 'Here it comes…';
-    if (n) {
-      const v = this.glow(n), sh = this.shows(n); if (this.following.length && (n.decoy || !sh) && !st.cold) return ''; if (st.cold && n.kind === 'stone') return sh ? 'A cold stone. Is the ground round it chilled too? Space to coax' : 'A warm stone: nothing cold curled up here';
-      if (st.warmTrees && n.kind === 'tree') return sh ? 'Paw prints on the bark! If none lead away, Space to coax' : 'No paw prints on this bark'; if (n.decoy) return `A warm ${n.kind === 'compost' ? 'compost heap' : n.kind}. Do fresh prints end here? Space to try`;
-      return sh ? (st.id ? 'Still warm! If no prints lead away, press Space' : 'Still warm! Press Space to coax') : v > 0.3 ? 'Still a little warm, but it has gone. Find newer prints' : 'This one is cold';
-    }
+    if (this.over || this.pose === 'empty') return ''; const st = this.stage, n = this.running || (this.locked && this.near() === this.last) ? null : this.near(), s = this.seconds; if (this.animals.some((a) => a.state === 'out')) return 'Here it comes…';
+    if (n) return `${st.cold ? 'Is the ground round it chilled' : st.warmTrees ? 'Paw prints on the bark, and none leading away' : 'Do the prints end here'}? Space to look${this.stats.wrong ? '' : '. If it is empty: 5 seconds lost'}`; // the same words for every place, so they never say whether somebody is in
     if (st.id === 0 && !this.following.length) { if (this.walked < 40) return 'Dora, paw prints! Walk along them (arrows or WASD)'; if (this.walked < 170) return 'Toes point the way it went. Brighter is newer'; return 'Dora’s camera only reads the ground inside the lit circle'; }
     if (st.id === 1 && !this.following.length && !this.home) { if (s < 5) return 'Several can follow Dora at once'; }
     if (st.id === 2 && s < 6 && this.walked < 60) return 'The top bar is dawn. When it fills, the prints are gone'; const d = this.dawn; if (d > 0.8) return 'Nearly dawn! When the bar is full, the night is over'; if (d > 0.5 && d < 0.54) return 'Dawn is warming the ground: the prints are fading'; return '';

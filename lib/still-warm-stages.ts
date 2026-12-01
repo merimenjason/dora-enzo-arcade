@@ -31,7 +31,7 @@ export const STAGES: Stage[] = [
     '##.......T..1......#',
     '#...a.........oo...#',
     '#.@....##.....###..#',
-    '#.....####.....##..#',
+    '#.....####.........#',
     '===_==========_=====',
   ], walks: [{ from: 'a', via: ['3', '1', '2'], to: ['L0'] }], ghosts: [] }),
   S({ id: 1, place: 'East Lodge Crossing', animal: 'civet', one: 'palm civet', many: 'palm civets', news: 'A bed stays warm after a nap. If prints lead away from it, follow them instead of knocking.', stay: 50, stars: [30, 60], dawn: 240, map: [

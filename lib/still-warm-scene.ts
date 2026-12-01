@@ -1,7 +1,7 @@
 // Still Warm: the thermal camera. Everything (ground, heat field, sprites) is composed as temperature in one greyscale
 // buffer, and one lookup turns temperature into false colour: in WebGL at full size, or in plain Canvas when WebGL is missing.
 import { ART } from './still-warm-art';
-import { CELL, COLS, FH, FW, H, RANGE, ROWS, TILE, TPS, W, type Animal, type Ev, type Spot, type StillWarmGame } from './still-warm-game';
+import { CELL, COLS, FH, FW, H, RANGE, ROWS, TILE, TPS, W, type Animal, type Ev, type Print, type Spot, type StillWarmGame } from './still-warm-game';
 /** sensor pixels per world unit */
 const Q = 1.4, SW = W * Q, SH = H * Q, PX = 2, base = '/art/still-warm/';
 type Stop = [number, [number, number, number]];
@@ -11,6 +11,10 @@ export function lut(): Uint8Array { const o = new Uint8Array(256 * 4), s = IRON;
 export const lift = (dawn: number) => 0.74 * dawn ** 1.8;
 const SIZE: Record<string, [string, number, number]> = { log: ['props3', 5, 60], bush: ['props3', 4, 58], drain: ['props3', 3, 58], crate: ['props3', 6, 54], burrow: ['props3', 7, 58], hut: ['props3', 8, 56], mound: ['props3', 7, 52], tree: ['props3', 9, 64], stone: ['props2', 6, 40], engine: ['props2', 2, 96], lamp: ['props2', 3, 17], compost: ['props2', 4, 46], generator: ['props2', 5, 40] };
 /** which painted foot each animal leaves */
+/** the size a print is drawn: so that toes and heel read and steps do not run together */
+const BIG = (foot: number) => (foot === 3 ? 14 : foot === 4 ? 16.5 : 15.5);
+/** which painted foot an animal's prints use: a porcupine's and an otter's read best with the round-toed pads */
+const PAD: Record<number, number> = { 3: 9, 4: 1 };
 const FEET = ['loris', 'civet', 'mousedeer', 'porcupine', 'otter', 'colugo', 'fishingcat', 'pangolin', 'binturong', 'cub'], SHADES = 24;
 export const SHEETS = ['dora1', 'dora2', 'enzo', 'loris', 'civet', 'mousedeer', 'porcupine', 'otter', 'colugo', 'fishingcat', 'pangolin', 'binturong', 'cub', 'props1', 'props2', 'props3', 'paws', 'riders', 'fx'];
 const PICS = ['title', 'win', 'win2', 'win3', 'lose', 'howto', 'tile-water', 'tile-boards', 'tile-hot', 'tile-road'];
@@ -60,7 +64,7 @@ void main(){
     gl.uniform1i(this.u.tx, 0); gl.uniform1i(this.u.lut, 1); gl.uniform2f(this.u.px, 1 / SW, 1 / SH); this.gl = gl; this.uploadLut();
   }
   private uploadLut() { const gl = this.gl; if (!gl) return; gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.table); }
-  newNight() { this.near = {}; this.fx = []; this.groundOf = -1; this.heatAt = -1; this.welcomeT = -1e9; this.playing.animals = []; }
+  newNight() { this.near = {}; this.fx = []; this.lead = { p: [], until: 0 }; this.groundOf = -1; this.heatAt = -1; this.welcomeT = -1e9; this.playing.animals = []; }
   dispose() { this.img = {}; }
   // ---- the look-up: temperature to colour ----
   private show(up: number) {
@@ -99,12 +103,23 @@ void main(){
   /** 0 to 1: how well the camera reads something this far from Dora */
   private clear(g: StillWarmGame, x: number, y: number) { const d = Math.hypot(x - g.x, y - g.y); return g.over ? 1 : Math.max(0, Math.min(1, (RANGE + 4 - d) / 12)); }
   /** a paw print's painted shape, filled flat with one of a few temperatures */
-  private foot(f: number, shade: number) { const key = `paw${f}-${shade}`; let h = this.hot[key]; if (h) return h; const q = ART.paws[f]; h = this.hot[key] = document.createElement('canvas'); h.width = q[2]; h.height = q[3]; const g = h.getContext('2d')!, v = Math.round(255 * (0.34 + 0.64 * (shade / SHADES))); g.drawImage(this.img.paws, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, 0, q[2], q[3]); return h; }
+  private foot(f: number, shade: number) { f = PAD[f] ?? f; const key = `paw${f}-${shade}`; let h = this.hot[key]; if (h) return h; const q = ART.paws[f]; h = this.hot[key] = document.createElement('canvas'); h.width = q[2]; h.height = q[3]; const g = h.getContext('2d')!, v = Math.round(255 * (0.34 + 0.64 * (shade / SHADES))); g.drawImage(this.img.paws, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, 0, q[2], q[3]); return h; }
   private print(f: number, x: number, y: number, a: number, size: number, v: number) { const h = this.foot(f, Math.max(0, Math.min(SHADES, Math.round(v ** 0.85 * SHADES)))), c = this.c, k = size / Math.max(h.width, h.height); c.save(); c.translate(x, y); c.rotate(a); c.drawImage(h, -h.width * k / 2, -h.height * k / 2, h.width * k, h.height * k); c.restore(); }
   private prints(g: StillWarmGame) {
     const c = this.c, foot = FEET.indexOf(g.stage.animal), r2 = RANGE * RANGE; c.globalCompositeOperation = 'lighten';
-    for (const p of g.prints) { const d = (p.x - g.x) ** 2 + (p.y - g.y) ** 2; if (d > r2 && !g.over) continue; c.globalAlpha = Math.min(1, p.v * 9); this.print(p.k === 'drip' ? 10 : foot, p.x, p.y, p.a, p.k === 'drip' ? 9 : 15.5 * p.s, p.v); if (p.k === 'drip') { this.print(10, p.x - Math.sin(p.a) * 8, p.y + Math.cos(p.a) * 8, 0, 6, p.v); this.print(10, p.x - Math.sin(p.a) * 13.5, p.y + Math.cos(p.a) * 13.5, 0, 3.8, p.v); } if (foot === 2 && p.k === 'paw') for (const e of [-1, 1]) this.print(10, p.x + e * 3.2 * Math.cos(p.a) - Math.sin(p.a) * 9.5, p.y + e * 3.2 * Math.sin(p.a) + Math.cos(p.a) * 9.5, 0, 4.6, p.v); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    for (const p of g.prints) { const d = (p.x - g.x) ** 2 + (p.y - g.y) ** 2; if (d > r2 && !g.over) continue; c.globalAlpha = Math.min(1, p.v * 9); this.print(p.k === 'drip' ? 10 : foot, p.x, p.y, p.a, p.k === 'drip' ? 9 : BIG(foot) * p.s, p.v); if (p.k === 'drip') { this.print(10, p.x - Math.sin(p.a) * 8, p.y + Math.cos(p.a) * 8, 0, 6, p.v); this.print(10, p.x - Math.sin(p.a) * 13.5, p.y + Math.cos(p.a) * 13.5, 0, 3.8, p.v); } if (foot === 2 && p.k === 'paw') for (const e of [-1, 1]) this.print(10, p.x + e * 3.2 * Math.cos(p.a) - Math.sin(p.a) * 9.5, p.y + e * 3.2 * Math.sin(p.a) + Math.cos(p.a) * 9.5, 0, 4.6, p.v); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
+  /** nothing that stands up hides a print: those behind it are drawn again over it, in their own colour */
+  private onTop(g: StillWarmGame, x0: number, y0: number, x1: number, y1: number) {
+    const foot = FEET.indexOf(g.stage.animal), c = this.c; for (const p of g.prints) { if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 || (!g.over && Math.hypot(p.x - g.x, p.y - g.y) > RANGE)) continue; c.globalAlpha = Math.min(0.9, p.v * 9); this.print(p.k === 'drip' ? 10 : foot, p.x, p.y, p.a, p.k === 'drip' ? 9 : BIG(foot) * p.s, p.v); } c.globalAlpha = 1;
+  }
+  private lead: { p: Print[]; until: number } = { p: [], until: 0 };
+  /** after a wrong knock the prints that lead away from that place flash, for as far as the circle shows them */
+  private leading(g: StillWarmGame, x: number, y: number) {
+    const near = g.stage.glide ? 85 : 58, ok = g.prints.filter((p) => Math.hypot(p.x - g.x, p.y - g.y) < RANGE), out = new Set(ok.filter((p) => { const d = Math.hypot(p.x - x, p.y - y - 12) || 1; return d < near && ((p.x - x) * Math.sin(p.a) - (p.y - y - 12) * Math.cos(p.a)) / d > 0.35; }));
+    for (const p of out) for (const q of ok) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > 1 && d < 34 && q.v > p.v - 0.01 && ((q.x - p.x) * Math.sin(p.a) - (q.y - p.y) * Math.cos(p.a)) / d > 0.3) out.add(q); } return [...out];
+  }
+  private flash(g: StillWarmGame) { if (g.t > this.lead.until || (!this.still && g.t % 24 > 13)) return; const foot = FEET.indexOf(g.stage.animal); for (const p of this.lead.p) this.print(p.k === 'drip' ? 10 : foot, p.x, p.y, p.a, (p.k === 'drip' ? 12 : BIG(foot) + 4) * p.s, 1); }
   render(g: StillWarmGame, dt: number) {
     const c = this.c, t = g.t + g.overT; this.paintGround(g); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(this.ground, 0, 0); c.setTransform(Q, 0, 0, Q, 0, 0);
     this.heatMap(g); c.imageSmoothingEnabled = true; c.globalCompositeOperation = 'lighter'; c.drawImage(this.inRange(g), 0, 0, W, H); c.globalCompositeOperation = 'source-over'; if (g.stage.cold) { c.save(); c.beginPath(); c.arc(g.x, g.y, 96, 0, 7); c.clip(); c.drawImage(this.neg, 0, 0, W, H); c.restore(); }
@@ -123,12 +138,12 @@ void main(){
       else if (ch === '_') { const down = g.roadY > H / 2; list.push({ y: y - 59, f: () => this.spr('props3', 2, x, down ? y - 16 : y + 9, { w: 56 }) }); }
       else if (ch === 's') { const row = (d: number) => g.map[r][q + d] === 's', col = (d: number) => g.map[r + d]?.[q] === 's'; if (row(1) || row(-1)) { let n = 0; while (g.map[r][q - n - 1] === 's') n++; if (n % 2 === 0) list.push({ y: y - 30, f: () => this.spr('props3', 0, x + (row(1) ? 15 : 0), y - 22, { w: row(1) ? 62 : 34, alpha: g.over ? 1 : 1 - 0.78 * this.clear(g, x, y - 20) }) }); } else if (col(1) || col(-1)) { if (r % 2 === 0) list.push({ y: y - 6, f: () => this.spr('props3', 1, x, y - 2, { w: 46, alpha: 0.6 - 0.4 * this.clear(g, x, y - 10) }) }); } }
     }
-    for (const s of g.spots) list.push({ y: s.y + 10, f: () => this.spot(g, s, t, behind(s.x, s.y + 14, SIZE[s.kind][2], s.kind === 'tree' ? 78 : 40)) });
+    for (const s of g.spots) list.push({ y: s.y + 10, f: () => { this.spot(g, s, t, behind(s.x, s.y + 14, SIZE[s.kind][2], s.kind === 'tree' ? 78 : 40)); if (s.kind !== 'stone') this.onTop(g, s.x - SIZE[s.kind][2] / 2 - 4, s.y - (s.kind === 'tree' ? 46 : 34), s.x + SIZE[s.kind][2] / 2 + 4, s.y + 16); } });
     this.playing.animals = []; for (const a of g.animals) { const o = this.animal(g, a, t); if (o) list.push(o); }
-    const [ds, df, flip] = this.dora(g, t); const thin = g.spots.some((q) => !q.spent && Math.abs(q.x - g.x) < 22 && g.y > q.y - 4 && g.y < q.y + 52 && g.close(q)) && !g.over && !g.pose ? 0.5 : 1;
+    const [ds, df, flip] = this.dora(g, t); const thin = g.spots.some((q) => !q.spent && Math.abs(q.x - g.x) < 22 && g.y > q.y - 4 && g.y < q.y + 52 && g.close(q)) && !g.over && !g.pose ? 0.75 : 1;
     list.push({ y: Math.abs(g.x - g.buggy.x) < 60 && g.y > H - 80 ? H : g.y + 6, f: () => { if (!g.stage.cold) { const gr = c.createRadialGradient(g.x, g.y - 12, 14, g.x, g.y - 12, 44), k = (0.42 + 0.5 * g.dawn) * (thin < 1 ? 0.25 : 1); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.5, `rgba(0,0,0,${k * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(g.x - 46, g.y - 58, 92, 92); } c.save(); c.beginPath(); c.arc(g.x, g.y - 12, 44, 0, 7); c.clip(); this.prints(g); c.restore(); this.spr(ds, df, g.x, g.y + 7, { flip, alpha: thin }); } });
-    list.push({ y: g.roadY - 15, f: () => this.enzo(g, t) }); list.sort((a, b) => a.y - b.y); for (const o of list) o.f(); this.drawn = list.length;
-    this.effects(g, dt, t); this.show(lift(g.dawn));
+    list.push({ y: g.roadY - 15, f: () => { this.enzo(g, t); if (!g.over) this.onTop(g, g.box.x0 - 4, g.box.y0, g.box.x1 + 4, g.roadY - 8); } }); list.sort((a, b) => a.y - b.y); for (const o of list) o.f(); this.drawn = list.length;
+    this.flash(g); this.effects(g, dt, t); this.show(lift(g.dawn));
   }
   private spot(g: StillWarmGame, s: Spot, t: number, faded: boolean) {
     const [sh, f0, w] = SIZE[s.kind], f = s.kind === 'stone' && hash(s.x, s.y) > 0.5 ? 7 : f0, y = s.y + 15, alpha = faded ? (s.kind === 'tree' ? 0.45 : 0.5) : 1; const near = this.ease(g, s); if (s.kind === 'stone') { const v = 0.85 + (s.heat - 0.85) * (s.heat < 0.6 ? near : 1); this.spr(sh, f, s.x, y, { w, alpha }); const c = this.c, q = ART[sh][f], k = w / q[2]; if (v < 0.95) { this.dark(sh, f, s.x, y, w, Math.min(0.85, (1 - v) * 0.85)); } void c; void k; return; }
@@ -151,7 +166,7 @@ void main(){
     this.playing.dora = n; const time = g.over ? g.overT : g.pose ? g.poseT : t, [s, f] = this.clip(n, time); return [s, f, (n.includes('side') || n === 'dora-coax') && g.dir === 'left'];
   }
   private enzo(g: StillWarmGame, t: number) {
-    const b = g.buggy, n = g.over === 'win' ? 'enzo-win' : g.over === 'dawn' ? 'enzo-lose' : b.moving ? 'enzo-drive' : t - this.welcomeT < 60 ? 'enzo-welcome' : g.following.length && Math.hypot(g.x - b.x, g.y - g.gateY) < 150 ? 'enzo-wave' : 'enzo-idle'; this.playing.enzo = n;
+    const b = g.buggy, n = g.over === 'win' ? 'enzo-win' : g.over === 'dawn' ? 'enzo-lose' : b.moving ? 'enzo-drive' : t - this.welcomeT < 60 ? 'enzo-welcome' : g.following.length && Math.hypot(g.x - b.x, g.y - g.gateY) < 150 ? 'enzo-wave' : 'enzo-idle'; this.playing.enzo = n; if (b.moving && !this.still && g.t % 6 === 0 && this.dust !== g.t) { this.dust = g.t; this.puff('puff', b.x - b.face * 44, g.roadY + 12, 22, 26, 6); }
     const aboard = g.animals.filter((a) => a.state === 'home'), sit = (a: Animal, i: number) => { const p = g.stage.animal, n2 = p === 'pangolin' ? 'pangolin-home' : 'animal-home', [s2, f2] = this.clip(n2, a.t, p), k = Math.min(1, a.t / 24), x = b.x + b.face * (-30 + i * 13), y = g.roadY - 6; this.spr(s2, f2, a.x + (x - a.x) * k, a.y + (y - a.y) * k - Math.sin(k * Math.PI) * 26, { k: 0.62, flip: b.face < 0 }); this.playing.animals[a.id] = n2; };
     aboard.forEach((a, i) => { if (a.t >= 24) sit(a, i); }); const [s, f] = this.clip(n, g.over ? g.overT : t); this.spr(s, f, b.x, g.roadY + 12, { flip: b.face < 0 });
     // one that is climbing in is in front; once aboard it sits in the bed, behind the side of it
@@ -162,9 +177,10 @@ void main(){
     const n = st === 'glide' ? 'colugo-glide' : st === 'out' ? (p === 'pangolin' && a.t < 34 ? 'pangolin-curl' : 'animal-out') : st === 'bolt' ? (p === 'pangolin' ? 'animal-walk' : 'animal-bolt') : st === 'follow' && !a.moving ? (p === 'pangolin' ? 'animal-wait' : 'animal-wait') : p === 'colugo' ? 'colugo-hop' : 'animal-walk'; this.playing.animals[a.id] = n;
     const time = st === 'out' ? a.t : t, [s, f] = this.clip(n, time + a.id * 5, p), lift0 = st === 'glide' ? 26 : st === 'out' ? Math.abs(Math.sin(a.t / 12 * Math.PI)) * 4 * (a.t < 36 ? 1 : a.slips && a.t < 100 ? 2.4 : 0) : 0; return { y: a.y + 4 + (st === 'glide' ? 60 : st === 'out' ? 14 : 0), f: () => this.spr(s, f, a.x, a.y + 7 - lift0, { flip: a.face < 0, alpha: st === 'follow' || st === 'out' || st === 'bolt' ? 1 : this.clear(g, a.x, a.y) }) };
   }
+  private dust = -1;
   private puff(k: Fx['k'], x: number, y: number, w: number, life: number, rise = 10) { this.fx.push({ k, x, y, t: 0, life, w, rise }); if (this.fx.length > 60) this.fx.shift(); }
   event(e: Ev, g: StillWarmGame) {
-    if (e.k === 'empty') this.puff('puff', e.x, e.y - 2, 46, 44, 16); else if (e.k === 'follow') { const a = g.animals[e.a]; this.puff('heart', a.x, a.y - 22, 18, 50, 18); } else if (e.k === 'scare') this.puff('puff', e.x, e.y - 12, 30, 40, 20); else if (e.k === 'found') this.puff('breath', e.x, e.y - 8, 34, 40, 16); else if (e.k === 'home') { this.welcomeT = g.t; this.puff('heart', g.buggy.x, g.roadY - 34, 20, 60, 20); }
+    if (e.k === 'empty' && (e.cost || e.kind === 'stone')) this.lead = { p: this.leading(g, e.x, e.y), until: g.t + 150 }; if (e.k === 'empty') this.puff('puff', e.x, e.y - 2, 46, 44, 16); else if (e.k === 'follow') { const a = g.animals[e.a]; this.puff('heart', a.x, a.y - 22, 18, 50, 18); } else if (e.k === 'scare') this.puff('puff', e.x, e.y - 12, 30, 40, 20); else if (e.k === 'found') this.puff('breath', e.x, e.y - 8, 34, 40, 16); else if (e.k === 'home') { this.welcomeT = g.t; this.puff('heart', g.buggy.x, g.roadY - 34, 20, 60, 20); }
     else if (e.k === 'win') for (let i = 0; i < 5; i++) this.puff('star', g.x + (i - 2) * 22, g.y - 34 - Math.abs(i - 2) * -6, 14, 110, 22);
   }
   private effects(g: StillWarmGame, dt: number, t: number) {
