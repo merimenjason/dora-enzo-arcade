@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fourteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -123,6 +123,7 @@ Listed in arcade-menu order.
 | 111 | Tambak | `/tambak` | Area capture |
 | 112 | Neon Lane | `/neon-lane` | Maze chase |
 | 113 | Jong | `/jong` | Rhythm lion dance |
+| 114 | Squall | `/squall` | Climbing rescue |
 
 ## Run
 
@@ -1808,6 +1809,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:jong` (21 checks of the rules, and a check that every main bone of the painted models carries skin) and `npm run bot:jong` (perfect, human-delay and casual bots on every stage, in one and two players, with wide and strict timing). `npm run test:e2e:jong` (with `npm run dev` and Playwright) plays every stage in a muted browser with real keys and checks the fixed camera, that nothing covers the lion, and that the cue and verdict are readable and never on the lion.
 
 **Docs:** [`docs/jong.md`](docs/jong.md).
+
+### 114 · Squall (`/squall`)
+
+**Play:** rain is sweeping along an HDB block from the left, and the washing is still out. Dora climbs the outside in 3D (Three.js, painted models); pulling level with washing takes it, four pieces at most, and reaching Enzo's lit window hands it to him. Only washing handed in counts, for up to three stars. The green marker shows the hold the next key reaches. Four stages, each opened by a star on the one before and each with one new thing: climb, grab and hand in (Block 314, Ang Mo Kio); the long jump between two blocks; gusts that shake washing loose, to be caught or picked up off the ground; and crows that steal washing unless Dora comes near (Block 28, Toa Payoh). A mark shows where a crow will land.
+
+**Controls:** arrow keys or WASD go to the next hold that way (a key tapped in the middle of a move is kept), Space makes the long jump when the marker says so (stages 2 and 4), P or Esc pauses (R again, Q stages), M is sound. On the start card, T turns the assist on or off: slower rain, and handing in from any hold next to Enzo.
+
+**Tests:** `npm run test:squall` (the engine checks: every key from every hold, Space, reach, grabbing, handing in, the rain, gusts, crows, scoring, seeds, a fuzz, the clips and the save, and that every main bone of the painted models carries skin) and `npm run bot:squall` (human-delay bots on every stage: a casual player earns a star on every seed, steadier hands save at least as much, and the assist helps). `npm run test:e2e:squall` (with `npm run dev` and Playwright) plays it in a muted browser with real keys.
+
+**Docs:** [`docs/squall.md`](docs/squall.md).
 
 ## Validation
 
