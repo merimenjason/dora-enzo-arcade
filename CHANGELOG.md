@@ -10,6 +10,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **The arcade menu** is redesigned as a cosy pixel arcade: a lit marquee with Dora and Enzo either side of the sign, a brick wall under hanging lights, and a wooden floor. Games sit on a genre shelf down the side (a row of chips on a phone) with a count on every shelf, and each game is a compact cabinet card led by its picture. The first sixteen games have new pixel-art icons; the rest show a little arcade cabinet in the game's colour until theirs are drawn. Search the arcade by title, genre or description from the box at the top (press `/` to jump to it); your search and shelf stay in the address, so a filtered list can be shared. Continue playing now sits beside a Recently played shelf of your last few games, and cards you've played, and the six newest games, are marked. Each card's **i** button opens the game's description, which on a desktop also shows beside the shelf as you point at or tab to a card.
 - **Squall**: a key tapped in the middle of a move is kept, a mark shows where a crow will land, and a crow's message comes before "Arms full", since she can shoo it with full arms. The first gust waits until Dora has a free arm.
 
 ### Added

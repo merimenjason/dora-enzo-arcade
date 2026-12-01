@@ -1,0 +1,633 @@
+# Builds the arcade menu's game icons: public/arcade/icons/<slug>.png, 64x64 with a hard alpha edge.
+#
+# Source: art/arcade-icons/sheet.webp, a 4x4 sheet of the first sixteen cabinets in arcade order. Its pixel grid is
+# about 5.4 sheet pixels per art pixel, so 64x64 is close to the art's own resolution. Each icon is cut out along the
+# sheet's transparent gutters, centred on a square canvas, scaled to 64x64, cut to a hard alpha edge and reduced to
+# a small palette so no soft, antialiased colours are left.
+#
+# Some sheet pictures did not match their game, so they are corrected here at 64x64, pixel by pixel:
+#  - Night Survivors: predators' eyes glow in the dark around Enzo.
+#  - Paw Buster X: Dora has the buster and Enzo the saber, so the blaster becomes a whisker saber.
+#  - Dusty Hollow: a cosy seaside village, not a cave: Dora fishing off a jetty below the cottages.
+#  - Fluff Forge: a course maker, not a smithy: Dora's hammer builds bricks, a spring and a cloud.
+#
+# Also draws public/arcade/dora.png and enzo.png, the two mascots peeking over the menu's marquee.
+#
+# Run: python3 scripts/arcade-icons.py            (writes the icons and mascots)
+#      python3 scripts/arcade-icons.py --preview  (also writes an 8x contact sheet to .checks/arcade-icons.png)
+import sys
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+SHEET = ROOT / 'art/arcade-icons/sheet.webp'
+OUT = ROOT / 'public/arcade/icons'
+N = 64
+
+# Sheet rows (y ranges) and the x ranges of the four icons in each, found from the transparent gutters.
+ROWS = [(13, 268), (274, 539), (543, 807), (817, 1077)]
+COLS = [
+ [(6, 359), (369, 704), (760, 1046), (1089, 1446)],
+ [(7, 348), (382, 694), (732, 1057), (1079, 1439)],
+ [(7, 339), (364, 680), (703, 1060), (1079, 1446)],
+ [(7, 347), (354, 707), (721, 1065), (1089, 1435)],
+]
+# Arcade order; the file name is the game's route without the slash.
+SLUGS = ['fighter', 'checkpoint-remake', 'checkpoint', 'escape', 'adventure', 'chin-x-pit', 'survival', 'kart',
+ 'soccer', 'hop', 'dust-bath', 'mountain-retreat', 'paw-buster', 'burrow-town', 'dusty-hollow', 'fluff-forge']
+
+# Shared palette for hand-drawn pixels, picked from the sheet.
+OUTLINE = (38, 26, 34, 255)
+P = {
+ 'ink': OUTLINE, 'cream': (246, 214, 176, 255), 'cream2': (226, 184, 146, 255), 'pink': (240, 150, 160, 255),
+ 'ruby': (120, 22, 36, 255), 'grey': (172, 164, 170, 255), 'grey2': (130, 122, 132, 255),
+ 'steel': (222, 230, 238, 255), 'steel2': (150, 164, 182, 255), 'gold': (250, 206, 74, 255), 'gold2': (214, 146, 40, 255),
+ 'brown': (150, 92, 52, 255), 'brown2': (104, 62, 38, 255), 'wood': (196, 132, 76, 255),
+ 'red': (220, 72, 60, 255), 'red2': (160, 44, 44, 255), 'brick': (204, 96, 64, 255), 'brick2': (150, 62, 46, 255),
+ 'mortar': (236, 196, 160, 255), 'green': (122, 186, 84, 255), 'green2': (72, 132, 64, 255), 'green3': (44, 92, 52, 255),
+ 'sea': (72, 150, 206, 255), 'sea2': (44, 104, 168, 255), 'foam': (206, 236, 246, 255), 'sky': (150, 206, 236, 255),
+ 'white': (255, 250, 240, 255), 'cloud2': (206, 214, 236, 255), 'yellowglow': (255, 236, 120, 255),
+ 'cyan': (140, 236, 255, 255), 'cyan2': (60, 180, 236, 255), 'seed': (170, 236, 96, 255), 'seed2': (96, 190, 70, 255),
+ 'roof': (214, 98, 78, 255), 'roof2': (164, 64, 58, 255), 'roofb': (98, 132, 196, 255), 'roofb2': (66, 92, 150, 255),
+ 'wall': (246, 230, 196, 255), 'wall2': (214, 190, 150, 255), 'win': (255, 214, 110, 255),
+}
+
+
+def cut(i):
+  """Icon i from the sheet, trimmed, on a square transparent canvas with a little air, at N x N."""
+  r, c = divmod(i, 4)
+  (y0, y1), (x0, x1) = ROWS[r], COLS[r][c]
+  crop = Image.open(SHEET).convert('RGBA').crop((x0, y0, x1, y1))
+  crop = crop.crop(crop.getbbox())
+  w, h = crop.size
+  s = round(max(w, h) * 1.06)
+  sq = Image.new('RGBA', (s, s), (0, 0, 0, 0))
+  sq.paste(crop, ((s - w) // 2, (s - h) // 2))
+  # Premultiply before scaling so transparent pixels don't bleed dark fringes into the edge.
+  return sq.resize((N, N), Image.BOX, reducing_gap=None)
+
+
+def harden(img, colours=48):
+  """Hard alpha edge and a reduced palette: no antialiasing left."""
+  a = np.array(img)
+  alpha = a[:, :, 3]
+  solid = alpha >= 110
+  rgb = Image.fromarray(a[:, :, :3])
+  q = np.array(rgb.quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB'))
+  out = np.zeros_like(a)
+  out[:, :, :3] = q
+  out[:, :, 3] = np.where(solid, 255, 0)
+  out[~solid] = 0
+  return out
+
+
+class Canvas:
+  """A 64x64 RGBA array with a few pixel-art drawing helpers. (x, y) from the top left."""
+  def __init__(self, a=None, w=N, h=N):
+    self.a = np.zeros((h, w, 4), np.uint8) if a is None else a.copy()
+    self.h, self.w = self.a.shape[:2]
+
+  def px(self, x, y, c):
+    if 0 <= x < self.w and 0 <= y < self.h:
+      self.a[y, x] = P[c] if isinstance(c, str) else c
+
+  def rect(self, x0, y0, x1, y1, c):  # inclusive
+    for y in range(y0, y1 + 1):
+      for x in range(x0, x1 + 1):
+        self.px(x, y, c)
+
+  def clear(self, x0, y0, x1, y1):
+    self.a[max(y0, 0):y1 + 1, max(x0, 0):x1 + 1] = 0
+
+  def line(self, x0, y0, x1, y1, c):
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err = dx + dy
+    while True:
+      self.px(x0, y0, c)
+      if x0 == x1 and y0 == y1:
+        break
+      e2 = 2 * err
+      if e2 >= dy:
+        err += dy; x0 += sx
+      if e2 <= dx:
+        err += dx; y0 += sy
+
+  def disc(self, cx, cy, r, c, ry=None):
+    ry = r if ry is None else ry
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+      for x in range(int(cx - r) - 1, int(cx + r) + 2):
+        if ((x - cx) / (r + .01)) ** 2 + ((y - cy) / (ry + .01)) ** 2 <= 1:
+          self.px(x, y, c)
+
+  def rows(self, x0, y0, art, key):
+    """Stamp a little sprite written as strings; '.' is skipped, other characters map through key."""
+    for j, row in enumerate(art):
+      for i, ch in enumerate(row):
+        if ch != '.':
+          self.px(x0 + i, y0 + j, key[ch])
+
+  def paste(self, other, dx=0, dy=0, region=None):
+    """Draw the solid pixels of another canvas (optionally only region x0,y0,x1,y1 of it) shifted by dx, dy."""
+    x0, y0, x1, y1 = region or (0, 0, other.w - 1, other.h - 1)
+    for y in range(y0, y1 + 1):
+      for x in range(x0, x1 + 1):
+        if other.a[y, x, 3]:
+          self.px(x + dx, y + dy, tuple(int(v) for v in other.a[y, x]))
+
+  def outline(self, mask=None):
+    """Put the dark outline round every solid shape: transparent pixels touching a solid one go dark."""
+    solid = self.a[:, :, 3] > 0
+    pad = np.pad(solid, 1)
+    grow = pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
+    edge = grow & ~solid
+    if mask is not None:
+      edge &= mask
+    self.a[edge] = OUTLINE
+
+  def image(self):
+    return Image.fromarray(self.a, 'RGBA')
+
+
+# ---------------------------------------------------------------------------------------------- corrections
+
+def sat(px):
+  r, g, b = (int(v) for v in px[:3])
+  return max(r, g, b) - min(r, g, b)
+
+
+def fix_survival(c):
+  # Glowing predator eyes in the dark round Enzo: only drawn where the night is already dark.
+  for x, y in ((3, 24), (46, 46), (54, 41), (58, 33)):
+    if all(c.a[y, x + k, 3] and sum(int(v) for v in c.a[y, x + k, :3]) < 300 for k in (0, 2)):
+      c.px(x, y, 'yellowglow'); c.px(x + 2, y, 'yellowglow')
+
+
+def fix_paw_buster(c):
+  # The sheet gave Enzo a blaster, but in the game Dora has the buster and Enzo the whisker saber. The blaster's
+  # blue (below the visor) is painted over with Dora's fur and Enzo holds a saber across the front instead.
+  a = c.a
+  for y in range(33, 46):
+    for x in range(26, 56):
+      px = a[y, x]
+      if px[3] and px[2] > 150 and int(px[2]) > int(px[0]) + 40:
+        a[y, x] = P['cream']
+      elif px[3] and sum(int(v) for v in px[:3]) < 140 and x > 33 and y < 43:
+        a[y, x] = P['cream2']  # the barrel's outline
+  saber = Canvas()
+  saber.line(33, 42, 61, 36, 'cyan')
+  saber.line(33, 41, 61, 35, 'white')
+  saber.line(34, 43, 61, 37, 'cyan2')
+  saber.rows(27, 41, ['rrrrrr', 'RRRRRR', '.r..r.'], {'r': 'red', 'R': 'red2'})
+  saber.outline()
+  c.paste(saber)
+
+
+def chinchilla(cv, cx, cy, dora=True):
+  """A sitting chinchilla in the sheet's chibi style, head centred on (cx, cy): big round ears with pink insides, a
+  round head, a plump body. Dora is cream with ruby eyes and a pink bow; Enzo is grey with dark eyes."""
+  f, f2 = ('cream', 'cream2') if dora else ('grey', 'grey2')
+  cv.disc(cx + 1, cy + 9, 7, f2, ry=5)  # body
+  cv.disc(cx, cy + 8, 6.5, f, ry=4.5)
+  for ex in (-5, 5):  # ears
+    cv.disc(cx + ex, cy - 6, 3.4, f2)
+    cv.disc(cx + ex, cy - 6, 2.2, 'pink')
+  cv.disc(cx, cy, 7, f, ry=5.6)  # head
+  cv.rect(cx - 6, cy + 4, cx + 6, cy + 4, f2)
+  eye = 'ruby' if dora else 'ink'
+  for ex in (-4, 2):
+    cv.rect(cx + ex, cy - 1, cx + ex + 1, cy + 1, eye)
+    cv.px(cx + ex + 1, cy - 1, 'white')
+  cv.px(cx - 6, cy + 2, 'pink'); cv.px(cx + 5, cy + 2, 'pink')  # cheeks
+  cv.px(cx - 1, cy + 2, (214, 120, 130, 255))  # nose
+  if dora:  # the pink bow between her ears
+    cv.rows(cx + 1, cy - 8, ['bb.bb', 'bBbBb', 'bb.bb'], {'b': 'pink', 'B': 'red2'})
+
+
+def part(draw, size=None):
+  """Draw one object on its own layer and give it its own dark outline, the way the sheet's art is inked."""
+  layer = Canvas(w=size[0], h=size[1]) if size else Canvas()
+  draw(layer)
+  layer.outline()
+  return layer
+
+
+def make_dusty_hollow():
+  c = Canvas()
+  # A round vignette of the hollow: sky, a green hill of cottages, the sea.
+  c.disc(32, 31, 30, 'sky', ry=27)
+  c.disc(49, 13, 4, 'yellowglow')
+  c.disc(49, 13, 3, (255, 246, 176, 255))
+  c.disc(30, 38, 32, 'green', ry=13)
+  c.disc(14, 33, 10, 'green', ry=6)
+  c.disc(30, 40, 32, 'green2', ry=4)
+  for x, y in ((6, 34), (54, 30), (58, 33)):
+    c.disc(x, y, 2.5, 'green3')
+  def cottage(x, y, roof, roof2):
+    def d(l):
+      l.rect(x, y + 5, x + 9, y + 12, 'wall')
+      l.rect(x, y + 11, x + 9, y + 12, 'wall2')
+      for k in range(6):
+        l.rect(x - 1 + k, y + 5 - k, x + 10 - k, y + 5 - k, roof)
+      l.rect(x - 1, y + 5, x + 10, y + 5, roof2)
+      l.rect(x + 2, y + 7, x + 3, y + 8, 'win')
+      l.rect(x + 6, y + 8, x + 7, y + 12, 'brown')
+    c.paste(part(d))
+  cottage(8, 19, 'roof', 'roof2')
+  cottage(25, 15, 'roofb', 'roofb2')
+  cottage(42, 21, 'roof', 'roof2')
+  # The sea along the bottom, with foam and a darker swell.
+  c.rect(0, 42, 63, 63, 'sea')
+  c.rect(0, 42, 63, 42, 'foam')
+  for x0, y0 in ((6, 47), (40, 46), (52, 52), (28, 55)):
+    c.rect(x0, y0, x0 + 3, y0, 'foam')
+  for x0, y0 in ((10, 56), (22, 50), (44, 58)):
+    c.rect(x0, y0, x0 + 4, y0, 'sea2')
+  # Cut everything to the vignette.
+  for y in range(N):
+    for x in range(N):
+      if ((x - 32) / 31.5) ** 2 + ((y - 33) / 24.5) ** 2 > 1:
+        c.a[y, x] = 0
+  c.outline()
+  # The jetty, from the left into the water.
+  def jetty(l):
+    l.rect(1, 45, 26, 47, 'wood')
+    l.rect(1, 48, 26, 48, 'brown')
+    for x in (4, 13, 22):
+      l.rect(x, 49, x + 1, 55, 'brown2')
+  c.paste(part(jetty))
+  # The rod and line first, so Dora's paw sits over the rod.
+  def rod(l):
+    l.line(22, 42, 43, 22, 'brown')
+    l.line(23, 42, 44, 22, 'wood')
+  c.paste(part(rod))
+  c.line(44, 22, 47, 46, (236, 236, 236, 255))
+  c.rows(46, 45, ['.w.', 'rrr', 'rrr'], {'w': 'white', 'r': 'red'})
+  # Dora sitting on the end of the jetty.
+  def dora(l):
+    chinchilla(l, 14, 33, dora=True)
+    l.disc(21, 41, 1.8, 'cream')
+  c.paste(part(dora))
+  return c
+
+
+def fix_fluff_forge(c):
+  # Fluff Forge is a course maker, not a smithy. Keep Dora, her goggles and her raised hammer; drop the forge behind
+  # her and the anvil in front, and let the hammer build a course of bricks, a spring, a cloud and a coin.
+  a = c.a
+  keep = np.zeros((N, N), bool)
+  for y in range(N):
+    for x in range(N):
+      px = a[y, x]
+      if not px[3]:
+        continue
+      bright = sum(int(v) for v in px[:3]) > 450
+      orange = px[0] > 140 and px[2] < 90 and sat(px) > 80
+      if x <= 21:
+        keep[y, x] = True  # her tail and the left of her
+      elif y <= 18:
+        keep[y, x] = x <= 31 and bright  # her fur, not the forge's dark stone behind her head
+      elif x <= 30 and y <= 39:
+        keep[y, x] = x <= 28 or bright or orange  # goggles, face and body
+      elif 31 <= x <= 41 and 25 <= y <= 31:
+        keep[y, x] = min(px[:3]) > 100 and sat(px) < 40  # the hammer head's grey steel
+      elif 31 <= x <= 37 and 32 <= y <= 36:
+        keep[y, x] = orange or (px[0] > 120 and sat(px) > 50 and px[2] < 110)  # the wooden handle
+      elif 28 <= x <= 35 and 36 <= y <= 40:
+        keep[y, x] = bright  # the paw on the handle
+      elif x <= 24:
+        keep[y, x] = True
+  a[~keep] = 0
+  c.outline()
+  def course(l):
+    def brick(x, y):
+      l.rect(x, y, x + 8, y + 7, 'brick')
+      l.rect(x, y + 3, x + 8, y + 3, 'brick2')
+      l.rect(x, y + 7, x + 8, y + 7, 'brick2')
+      l.rect(x + 4, y, x + 4, y + 2, 'brick2')
+      l.rect(x + 2, y + 4, x + 2, y + 6, 'brick2')
+      l.rect(x + 6, y + 4, x + 6, y + 6, 'brick2')
+      l.rect(x, y, x + 3, y, (236, 140, 100, 255))
+    for i in range(4):
+      brick(23 + i * 10, 45)
+    brick(53, 36)
+  c.paste(part(course))
+  def spring(l):
+    l.rows(43, 37, ['ggggggg', '.r...r.', '..rrr..', '.r...r.', '..rrr..', '.r...r.', 'sssssss'],
+     {'g': 'gold', 'r': 'red', 's': 'steel2'})
+  c.paste(part(spring))
+  def sky(l):
+    l.disc(47, 14, 4, 'white'); l.disc(53, 12, 5, 'white'); l.disc(58, 15, 3.4, 'white')
+    l.rect(44, 15, 60, 18, 'white'); l.rect(45, 18, 59, 18, 'cloud2')
+    l.disc(47, 27, 3, 'gold'); l.rect(47, 25, 47, 29, 'gold2'); l.px(46, 25, 'white')
+  c.paste(part(sky))
+  for x, y in ((25, 41), (28, 39), (22, 39)):  # a spark where the hammer lands
+    c.px(x, y, 'yellowglow')
+
+
+def mascot(dora):
+  """Dora or Enzo peeking over the marquee: one shared drawing so their proportions always match. Dora is cream
+  with ruby eyes and a pink bow; Enzo is cool grey with dark eyes. Both have big round chinchilla ears with pink
+  insides and soft, fluffy cheeks."""
+  c = Canvas()
+  if dora:
+    fur, shade, light = (250, 232, 212, 255), (226, 196, 172, 255), (255, 242, 228, 255)
+    eye = (122, 18, 34, 255)
+  else:
+    fur, shade, light = (178, 174, 186, 255), (136, 132, 148, 255), (196, 194, 206, 255)
+    eye = (30, 24, 32, 255)
+  cx, cy = 20, 24
+  for ex in (-10, 10):  # ears: big and round, set wide
+    c.disc(cx + ex, cy - 11, 7.2, shade)
+    c.disc(cx + ex - (1 if ex < 0 else -1), cy - 12, 6.2, fur)
+    c.disc(cx + ex, cy - 11, 4.4, (238, 150, 162, 255))
+    c.disc(cx + ex - (1 if ex < 0 else -1), cy - 12, 2.4, (250, 186, 192, 255))
+  c.disc(cx, cy + 1, 15.5, shade, ry=12)  # head, darker rim at the bottom
+  c.disc(cx, cy, 15, fur, ry=11)
+  c.disc(cx - 5, cy - 6, 5, light, ry=2.6)  # light from the upper left
+  for ex in (-15, 15):  # fluffy cheek tufts
+    c.disc(cx + ex, cy + 5, 2.6, fur)
+  for ex in (-7, 5):  # eyes: tall ovals with two shine pixels
+    c.rect(cx + ex, cy - 1, cx + ex + 2, cy + 3, eye)
+    c.rect(cx + ex + 1, cy - 2, cx + ex + 1, cy + 4, eye)
+    c.px(cx + ex + 1, cy - 1, 'white'); c.px(cx + ex + 2, cy, (255, 236, 236, 255))
+  c.rect(cx - 11, cy + 5, cx - 9, cy + 6, (246, 168, 172, 255))  # blush
+  c.rect(cx + 9, cy + 5, cx + 11, cy + 6, (246, 168, 172, 255))
+  c.rect(cx - 1, cy + 4, cx + 1, cy + 4, (214, 112, 128, 255))  # nose
+  c.px(cx, cy + 5, (214, 112, 128, 255))
+  c.px(cx - 1, cy + 6, OUTLINE); c.px(cx + 1, cy + 6, OUTLINE)  # little w mouth
+  c.px(cx - 2, cy + 5, OUTLINE); c.px(cx + 2, cy + 5, OUTLINE)
+  for ex in (-8, 8):  # paws resting on the marquee
+    c.disc(cx + ex, cy + 12, 3.4, fur, ry=2.4)
+    c.px(cx + ex - 1, cy + 13, shade); c.px(cx + ex + 1, cy + 13, shade)
+  if dora:
+    bow = lambda l: l.rows(cx + 3, cy - 15, [
+     'bb.....bb', 'bbbb.bbbb', 'bBbbkbbBb', 'bbbb.bbbb', 'bb.....bb'],
+     {'b': (238, 116, 140, 255), 'B': (194, 70, 100, 255), 'k': (176, 56, 86, 255)})
+    c.outline()
+    c.paste(part(bow))
+  c.outline()
+  return c
+
+
+def mascots():
+  out = ROOT / 'public/arcade'
+  for name, cv in (('dora', mascot(True)), ('enzo', mascot(False))):
+    img = cv.image()
+    img = img.crop(img.getbbox())
+    img.save(out / f'{name}.png', optimize=True)
+    print(name, img.size)
+
+
+# ---------------------------------------------------------------------------------------------- menu art
+# The rest of the menu's pixel art: the marquee logo, the genre icons, the cabinet that frames a game without its own
+# icon yet, and a potted plant. Same outline and palette as the icons.
+
+BIG = {  # 7x9 capitals for ARCADE, drawn at two art pixels per font pixel
+ 'A': ['.#####.', '##...##', '##...##', '##...##', '#######', '##...##', '##...##', '##...##', '##...##'],
+ 'R': ['######.', '##...##', '##...##', '##...##', '######.', '##.##..', '##..##.', '##...##', '##...##'],
+ 'C': ['.######', '##.....', '##.....', '##.....', '##.....', '##.....', '##.....', '##.....', '.######'],
+ 'D': ['######.', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '######.'],
+ 'E': ['#######', '##.....', '##.....', '##.....', '######.', '##.....', '##.....', '##.....', '#######'],
+}
+SMALL = {  # 5x7 for DORA & ENZO'S
+ 'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+ 'O': ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+ 'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+ 'A': ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+ '&': ['.##..', '#..#.', '#.#..', '.#...', '#.#.#', '#..#.', '.##.#'],
+ 'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+ 'N': ['#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'],
+ 'Z': ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+ "'": ['#', '#', '.', '.', '.', '.', '.'],
+ 'S': ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+ ' ': ['..', '..', '..', '..', '..', '..', '..'],
+}
+PAW = ['.#.#.', '#.#.#', '.....', '.###.', '#####', '.###.']
+
+
+def logo():
+  """The marquee: DORA & ENZO'S over a big amber ARCADE, with a paw print either side, inked and shadowed."""
+  w, h = 112, 34
+  c = Canvas(w=w, h=h)
+  # Small line, cream with a coral shadow line.
+  text = "DORA & ENZO'S"
+  tw = sum(len(SMALL[ch][0]) + 1 for ch in text) - 1
+  x = (w - tw) // 2
+  for ch in text:
+    g = SMALL[ch]
+    for j, row in enumerate(g):
+      for i, v in enumerate(row):
+        if v == '#':
+          c.px(x + i, 2 + j, (255, 240, 222, 255) if j < 5 else (246, 192, 170, 255))
+    x += len(g[0]) + 1
+  # ARCADE at double pixels, with a 1-pixel vertical gradient and an inner highlight.
+  grad = [(255, 244, 178), (255, 236, 150), (255, 226, 120), (252, 210, 96), (250, 196, 80), (248, 184, 70),
+   (246, 170, 62), (242, 156, 54), (236, 140, 48), (230, 126, 44), (222, 112, 40), (212, 98, 36)]
+  word = 'ARCADE'
+  ww = len(word) * 16 - 2
+  x0, y0 = (w - ww) // 2, 12
+  for k, ch in enumerate(word):
+    for j, row in enumerate(BIG[ch]):
+      for i, v in enumerate(row):
+        if v == '#':
+          for dy in (0, 1):
+            for dx in (0, 1):
+              y = y0 + j * 2 + dy
+              t = (y - y0) * (len(grad) - 1) // 17
+              c.px(x0 + k * 16 + i * 2 + dx, y, grad[t] + (255,))
+  # Paws either side of ARCADE.
+  for px0 in (x0 - 10, x0 + ww + 4):
+    c.rows(px0, y0 + 6, PAW, {'#': (250, 196, 80, 255)})
+  c.outline()
+  # A second, plum outline outside the ink, then a drop shadow, like a lit sign's backing board.
+  solid = c.a[:, :, 3] > 0
+  pad = np.pad(solid, 1)
+  ring = (pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]) & ~solid
+  c.a[ring] = (92, 40, 70, 255)
+  shadow = np.zeros_like(c.a)
+  solid = c.a[:, :, 3] > 0
+  shadow[2:, 1:][solid[:-2, :-1]] = (20, 10, 24, 200)
+  out = shadow.copy()
+  out[solid] = c.a[solid]
+  img = Image.fromarray(out, 'RGBA')
+  return img.crop(img.getbbox())
+
+
+GENRE_ART = {
+ 'all': (['.PPPPPPPPPP.', 'PPkPPPPPPrPP', 'PkkkPPPPyPrP', 'PPkPPPPPPyPP', 'PPPPPPPPPPPP', 'PPPP....PPPP', '.PP......PP.'],
+  {'P': (176, 150, 214, 255), 'k': (60, 44, 80, 255), 'r': (236, 92, 84, 255), 'y': (250, 206, 74, 255)}),
+ 'action': None, 'puzzle': None, 'roguelite': None, 'strategy': None, 'sports': None, 'adventure': None,
+ 'cozy': None, 'arcade': None, 'search': None,
+}
+
+
+def genre_icon(key):
+  c = Canvas(w=16, h=16)
+  if key == 'all':
+    art, pal = GENRE_ART['all']
+    c.rows(2, 5, art, pal)
+  elif key == 'action':  # crossed swords
+    for (ax, ay), (bx, by) in (((2, 1), (11, 10)), ((13, 1), (4, 10))):
+      c.line(ax, ay, bx, by, 'steel')
+      c.line(ax + (1 if ax < bx else -1), ay, bx, by - 1, 'steel2')
+    for x0 in (1, 10):
+      c.rect(x0, 10, x0 + 4, 10, 'gold')
+    c.rect(2, 11, 3, 13, 'brown'); c.rect(12, 11, 13, 13, 'brown')
+    c.px(2, 14, 'gold'); c.px(13, 14, 'gold')
+  elif key == 'puzzle':  # a jigsaw piece
+    c.rect(2, 5, 11, 14, (122, 200, 110, 255))
+    c.disc(6.5, 3.5, 2, (122, 200, 110, 255))
+    c.disc(12.5, 9.5, 2, (122, 200, 110, 255))
+    c.rect(3, 6, 4, 7, (176, 236, 150, 255))
+    c.rect(3, 13, 11, 14, (80, 156, 84, 255))
+  elif key == 'roguelite':  # a die
+    c.rect(2, 3, 13, 14, (250, 244, 232, 255))
+    c.rect(2, 12, 13, 14, (214, 200, 196, 255)); c.rect(12, 3, 13, 14, (214, 200, 196, 255))
+    for x, y in ((4, 5), (7, 8), (10, 11), (10, 5), (4, 11)):
+      c.rect(x, y, x + 1, y + 1, (200, 56, 70, 255))
+  elif key == 'strategy':  # a tower with a flag
+    c.rect(4, 6, 11, 14, (168, 160, 176, 255))
+    for x in (4, 7, 10):
+      c.rect(x, 4, x + 1, 5, (168, 160, 176, 255))
+    c.rect(10, 7, 11, 14, (128, 120, 140, 255))
+    c.rect(7, 11, 8, 14, (80, 52, 46, 255))
+    c.rect(7, 0, 7, 3, (104, 62, 38, 255)); c.rect(8, 0, 10, 1, (236, 92, 84, 255))
+  elif key == 'sports':  # a trophy
+    gold, gold2, hi = (250, 206, 74, 255), (214, 146, 40, 255), (255, 244, 178, 255)
+    c.rect(4, 2, 11, 6, gold); c.rect(5, 7, 10, 7, gold); c.rect(6, 8, 9, 8, gold)
+    c.rect(10, 2, 11, 6, gold2); c.rect(5, 2, 5, 5, hi)
+    c.px(2, 3, gold); c.px(2, 4, gold); c.px(3, 5, gold); c.px(13, 3, gold2); c.px(13, 4, gold2); c.px(12, 5, gold2)
+    c.rect(7, 9, 8, 10, gold2)
+    c.rect(5, 11, 10, 13, (150, 92, 52, 255)); c.rect(6, 12, 9, 12, gold)
+  elif key == 'adventure':  # a map with a dotted path to an X
+    c.rect(2, 3, 13, 13, (234, 206, 150, 255))
+    c.rect(2, 3, 2, 13, (200, 164, 110, 255)); c.rect(13, 3, 13, 13, (200, 164, 110, 255))
+    for x, y in ((4, 11), (5, 10), (7, 10), (8, 8), (8, 6)):
+      c.px(x, y, (150, 92, 52, 255))
+    c.px(10, 5, (220, 60, 60, 255)); c.px(12, 5, (220, 60, 60, 255)); c.px(11, 6, (220, 60, 60, 255))
+    c.px(10, 7, (220, 60, 60, 255)); c.px(12, 7, (220, 60, 60, 255))
+  elif key == 'cozy':  # a warm mug with steam
+    c.rect(3, 7, 10, 14, (230, 120, 96, 255))
+    c.rect(3, 13, 10, 14, (186, 84, 72, 255))
+    c.rect(11, 9, 12, 12, (230, 120, 96, 255)); c.px(11, 10, (0, 0, 0, 0)); c.px(11, 11, (0, 0, 0, 0))
+    c.rect(6, 9, 7, 10, (255, 214, 200, 255))
+    for x, y in ((5, 4), (6, 3), (5, 2), (8, 5), (9, 4), (8, 3)):
+      c.px(x, y, (230, 224, 240, 255))
+  elif key == 'arcade':  # a joystick
+    c.rect(2, 11, 13, 14, (96, 74, 120, 255)); c.rect(2, 14, 13, 14, (66, 48, 86, 255))
+    c.rect(7, 6, 8, 10, (190, 186, 196, 255))
+    c.disc(7.5, 4, 2.6, (236, 84, 84, 255)); c.px(6, 3, (255, 190, 180, 255))
+    c.rect(11, 12, 12, 12, (250, 206, 74, 255))
+  elif key == 'search':  # a magnifying glass
+    c.disc(6, 6, 4.2, (150, 206, 236, 255))
+    c.px(4, 4, 'white'); c.px(5, 4, 'white'); c.px(4, 5, 'white')
+    c.line(9, 9, 13, 13, (150, 92, 52, 255)); c.line(10, 9, 14, 13, (150, 92, 52, 255))
+  c.outline()
+  return c.image()
+
+
+def cabinet():
+  """A small arcade cabinet for games without their own icon yet. The marquee strip and the screen are left
+  transparent: the menu shows the game's colour through the marquee and its emoji on the screen."""
+  c = Canvas()
+  body, body2, side = (110, 72, 128, 255), (82, 50, 100, 255), (148, 104, 164, 255)
+  c.rect(17, 6, 46, 60, body)
+  c.rect(17, 6, 19, 60, side); c.rect(44, 6, 46, 60, body2)
+  c.rect(15, 58, 48, 61, body2)
+  c.clear(20, 8, 43, 13)  # marquee window
+  c.rect(20, 15, 43, 16, body2)
+  c.clear(22, 18, 41, 36)  # screen window
+  c.rect(20, 38, 43, 39, body2)
+  c.rect(18, 40, 45, 46, (64, 40, 78, 255))  # control panel
+  c.rect(18, 40, 45, 40, side)
+  c.rect(23, 42, 24, 43, (190, 186, 196, 255)); c.disc(23.5, 41, 1.4, (236, 84, 84, 255))
+  c.rect(34, 43, 35, 44, (250, 206, 74, 255)); c.rect(38, 43, 39, 44, (96, 200, 236, 255))
+  c.rect(26, 50, 37, 54, body2); c.rect(30, 51, 33, 53, (250, 206, 74, 255))  # coin door
+  c.outline()
+  # Ink frames inside the two windows.
+  for x0, y0, x1, y1 in ((20, 8, 43, 13), (22, 18, 41, 36)):
+    for x in range(x0, x1 + 1):
+      c.px(x, y0, OUTLINE); c.px(x, y1, OUTLINE)
+    for y in range(y0, y1 + 1):
+      c.px(x0, y, OUTLINE); c.px(x1, y, OUTLINE)
+  return c.image()
+
+
+def plant():
+  c = Canvas(w=32, h=40)
+  leaf, leaf2, leaf3 = (122, 186, 84, 255), (72, 132, 64, 255), (164, 214, 120, 255)
+  for (x, y, rx, ry) in ((9, 14, 5, 3), (22, 12, 6, 3), (15, 7, 4, 6), (7, 22, 5, 3), (25, 21, 5, 3), (16, 18, 6, 5)):
+    c.disc(x, y, rx, leaf2, ry=ry)
+    c.disc(x - 1, y - 1, rx - 1.5, leaf, ry=max(ry - 1.2, 1))
+  for x, y in ((14, 5), (21, 11), (8, 13), (16, 16)):
+    c.px(x, y, leaf3)
+  c.rect(8, 27, 23, 38, (204, 110, 74, 255))
+  c.rect(6, 25, 25, 28, (224, 134, 92, 255))
+  c.rect(20, 29, 23, 38, (166, 82, 58, 255))
+  c.outline()
+  return c.image()
+
+
+def menu_art():
+  out = ROOT / 'public/arcade'
+  logo().save(out / 'logo.png', optimize=True)
+  (out / 'genres').mkdir(exist_ok=True)
+  for key in GENRE_ART:
+    genre_icon(key).save(out / 'genres' / f'{key}.png', optimize=True)
+  cabinet().save(out / 'cabinet.png', optimize=True)
+  plant().save(out / 'plant.png', optimize=True)
+  print('wrote the logo, genre icons, cabinet and plant')
+
+
+def build():
+  OUT.mkdir(parents=True, exist_ok=True)
+  icons = {}
+  for i, slug in enumerate(SLUGS):
+    if slug == 'dusty-hollow':
+      c = make_dusty_hollow()
+    else:
+      c = Canvas(harden(cut(i)))
+      if slug == 'survival': fix_survival(c)
+      if slug == 'paw-buster': fix_paw_buster(c)
+      if slug == 'fluff-forge': fix_fluff_forge(c)
+    img = c.image()
+    img.save(OUT / f'{slug}.png', optimize=True)
+    icons[slug] = img
+  print(f'wrote {len(icons)} icons to {OUT.relative_to(ROOT)}')
+  return icons
+
+
+def preview(icons, only=None):
+  names = only or list(icons)
+  z = 8 if only else 4
+  cols = 4
+  rows = (len(names) + cols - 1) // cols
+  sheet = Image.new('RGBA', (cols * (N * z + 16) + 16, rows * (N * z + 16) + 16), (42, 30, 52, 255))
+  for k, n in enumerate(names):
+    big = icons[n].resize((N * z, N * z), Image.NEAREST)
+    x, y = 16 + (k % cols) * (N * z + 16), 16 + (k // cols) * (N * z + 16)
+    if only:  # an 8-pixel grid to place edits by
+      g = Image.new('RGBA', big.size, (0, 0, 0, 0))
+      ga = np.array(g)
+      for t in range(0, N, 8):
+        ga[:, t * z] = (90, 200, 255, 120); ga[t * z, :] = (90, 200, 255, 120)
+      g = Image.fromarray(ga)
+      sheet.paste(big, (x, y), big); sheet.paste(g, (x, y), g)
+    else:
+      sheet.paste(big, (x, y), big)
+  dest = ROOT / '.checks' / ('arcade-icons-zoom.png' if only else 'arcade-icons.png')
+  dest.parent.mkdir(exist_ok=True)
+  sheet.save(dest)
+  print('preview', dest.relative_to(ROOT))
+
+
+if __name__ == '__main__':
+  icons = build()
+  mascots()
+  menu_art()
+  if '--preview' in sys.argv:
+    preview(icons)
+  if '--zoom' in sys.argv:
+    preview(icons, sys.argv[sys.argv.index('--zoom') + 1].split(','))
