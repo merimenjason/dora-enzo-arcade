@@ -90,10 +90,19 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.arcade-grid .arcade-icon')].every((i) => i.complete && i.naturalWidth === 64 && i.naturalHeight === 64));
   assert.equal(await page.locator('.arcade-grid .arcade-cabinet').count(), GAME_COUNT - ICON_COUNT);
   assert.equal(await page.locator('.arcade-card[href="/dusty-hollow"] img').getAttribute('src'), '/arcade/icons/dusty-hollow.png');
-  assert.match(await page.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').textContent(), /🌰/);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(wide, 'no sideways scroll on a desktop screen');
   console.log(`PASS ${ICON_COUNT} pixel-art icons load at 64x64 and the other ${GAME_COUNT - ICON_COUNT} games show the cabinet fallback`);
+  // A game whose icon fails to load falls back to the cabinet with its emoji on the screen.
+  const blocked = await browser.newPage();
+  await blocked.route('**/arcade/icons/durian-runtuh.png', (route) => route.abort());
+  await blocked.goto(page.url());
+  await blocked.waitForLoadState('networkidle');
+  await blocked.locator('.arcade-card[href="/durian-runtuh"]').scrollIntoViewIfNeeded();
+  await blocked.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').waitFor();
+  assert.match(await blocked.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').textContent(), /🌰/);
+  await blocked.close();
+  console.log('PASS a game whose icon fails to load shows the cabinet fallback');
   // The About button tells a game's story without leaving the menu.
   await page.locator('button[aria-label="About Fluff Forge"]').click();
   const about = page.locator('dialog.arcade-about');
