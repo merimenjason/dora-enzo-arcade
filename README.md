@@ -1892,7 +1892,7 @@ The arcade is live at **https://chinchillas.jason.engineering**. It runs on Clou
 
 ### Automatic deploys
 
-Every push to `main` deploys automatically. The `deploy` job in `.github/workflows/ci.yml` runs after the typecheck, tests and build pass, then rebuilds and runs `npm run deploy`. Pull requests are checked but never deployed; pushes to other branches run nothing. Deploys run one at a time, in push order, and each replaces the live version.
+Every push to `main` deploys automatically. The `deploy` job in `.github/workflows/ci.yml` runs after the typecheck, tests and build pass, then rebuilds and, if its commit is still the newest on `main`, runs `npm run deploy`; an older run that finishes late skips it, so it can't overwrite a newer deploy. Pull requests are checked but never deployed; pushes to other branches run nothing. Deploys run one at a time, in push order, and each replaces the live version.
 
 The job needs two repository secrets, under **Settings → Secrets and variables → Actions**:
 
