@@ -18,7 +18,7 @@ export function makeBot(m: Mind, seed: number) {
   const drop = (p: Print | null) => { if (!p) return; const line = [p]; done.add(p); while (line.length) { const q = line.pop()!; for (const o of bad.keys()) if (!done.has(o) && dist(o, q) < 40 && q.v - o.v > -0.02 && q.v - o.v < 0.09 && ahead(o, q) > 0.1) { done.add(o); line.push(o); } } };
   return (g: StillWarmGame): Input => {
     const n = g.home + g.following.length; if (n !== team) { team = n; if (cur && g.spots.some((q) => q.spent && dist(q, cur!) < 70 && dist(q, g) < 80)) drop(cur); cur = null; beyond = null; searching = null; feet.stop(); look = g.t + m.delay + 10; }
-    if (g.pose) return {}; if (act && g.running) { act.at = Math.max(act.at, g.t + 4); return {}; } if (act && g.t >= act.at) { const s = act.s; act = null; if (g.near() === s) { tried.set(s, g.t); feet.stop(); if (!s.who) { drop(cur); cur = null; } return { act: true }; } } if (act) return {};
+    if (g.pose) return {}; if (act && (g.running || (g.near() && !g.aim))) { act.at = Math.max(act.at, g.t + 4); return {}; } if (act && g.t >= act.at) { const s = act.s; act = null; if (g.near() === s) { tried.set(s, g.t); feet.stop(); if (!s.who) { drop(cur); cur = null; } return { act: true }; } } if (act) return {};
     if (g.t >= think) {
       think = g.t + m.delay + Math.floor(r() * 10); if (r() < m.pause * 0.3) look = g.t + Math.floor(r() * 80 * m.pause) + m.delay;
       seenAt.set(Math.floor(g.x / 60) * 100 + Math.floor(g.y / 60), g.t);
@@ -54,7 +54,7 @@ else {
 export function nearestHole(m: Mind, seed: number, far = false) {
   const r = rng(seed * 977 + 5), feet = walker(), seen = new Set<Spot>(); let think = 0, look = 0, goal: Spot | null = null, act = 0, team = 0, home: Pt | null = null;
   return (g: StillWarmGame): Input => {
-    home ??= { x: g.x, y: g.y }; const from = home, n = g.home + g.following.length; if (n !== team) { team = n; goal = null; look = g.t + m.delay + 10; } if (g.pose) return {}; if (act && g.running) { act = Math.max(act, g.t + 4); return {}; } if (act && g.t >= act) { act = 0; if (goal && g.near() === goal) { seen.add(goal); goal = null; return { act: true }; } goal = null; } if (act) return {};
+    home ??= { x: g.x, y: g.y }; const from = home, n = g.home + g.following.length; if (n !== team) { team = n; goal = null; look = g.t + m.delay + 10; } if (g.pose) return {}; if (act && (g.running || (g.near() && !g.aim))) { act = Math.max(act, g.t + 4); return {}; } if (act && g.t >= act) { act = 0; if (goal && g.near() === goal) { seen.add(goal); goal = null; return { act: true }; } goal = null; } if (act) return {};
     if (g.t >= think) {
       think = g.t + m.delay + Math.floor(r() * 10); if (r() < m.pause * 0.3) look = g.t + Math.floor(r() * 80 * m.pause) + m.delay;
       if (n === g.animals.length) feet.to(g, { x: g.gate.x, y: g.gateY });
