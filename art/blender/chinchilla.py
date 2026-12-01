@@ -13,6 +13,7 @@ ap.add_argument('--who', default='dora')
 ap.add_argument('--outfit', default='plain')
 ap.add_argument('--out', required=True)
 ap.add_argument('--preview', default='')
+ap.add_argument('--fluff', action='store_true', help='bigger glossy eyes, fluffier cheeks and tail (Jong round 2); off by default so other games keep their look')
 args = ap.parse_args(argv)
 
 FUR = {'dora': ((0.95, 0.91, 0.84), (0.99, 0.97, 0.93)), 'enzo': ((0.56, 0.57, 0.60), (0.80, 0.80, 0.82))}[args.who]
@@ -164,6 +165,21 @@ elif args.outfit == 'jong':
         attach(ball(f'trouser.{n}', (s * 0.09, -0.02, 0.11), (0.068, 0.068, 0.075), trou), f'leg.{n}')
     for k, z in enumerate((0.36, 0.3)):
         attach(ball(f'frog{k}', (0, -0.19, z), (0.03, 0.008, 0.008), gold, 10, 6), 'body')
+    # jong: long sleeves reaching up to hold the lion head (the paw at the end of each sleeve; the short arm's own paw is
+    # the elbow, under the sleeve), gold cuffs and trouser hems, a mandarin collar, and the sash's knotted tails
+    for s, n in ((1, 'L'), (-1, 'R')):
+        sh = Vector((s * 0.15, -0.04, 0.36)); d = (Vector((s * 0.2, -0.08, 0.22)) - sh).normalized()
+        attach(ball(f'elbow.{n}', tuple(sh + d * 0.15), (0.05, 0.05, 0.05), red), f'arm.{n}')
+        attach(ball(f'forearm.{n}', tuple(sh + d * 0.24), (0.042, 0.042, 0.075), red), f'arm.{n}')
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.04, minor_radius=0.011, location=tuple(sh + d * 0.3))
+        c = bpy.context.object; c.name = f'cuff.{n}'; c.data.materials.append(gold); c.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); smooth(c, 1); attach(c, f'arm.{n}')
+        attach(ball(f'longpaw.{n}', tuple(sh + d * 0.34), (0.04, 0.04, 0.038), belly), f'arm.{n}')
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.06, minor_radius=0.012, location=(s * 0.09, -0.025, 0.045))
+        h = bpy.context.object; h.name = f'hem.{n}'; h.data.materials.append(gold); smooth(h, 1); attach(h, f'leg.{n}')
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.1, minor_radius=0.018, location=(0, -0.01, 0.43))
+    cl = bpy.context.object; cl.name = 'collar'; cl.scale = (1, 0.9, 0.7); cl.data.materials.append(red); smooth(cl, 1); attach(cl, 'body')
+    for k, (x, z) in enumerate(((0.12, 0.15), (0.14, 0.1))):
+        attach(ball(f'sashtail{k}', (x, -0.15, z), (0.025, 0.012, 0.05), gold, 10, 6), 'body')
 
 # ---- clips ----
 pb = arm.pose.bones
@@ -212,6 +228,183 @@ clip('land', [
     (8, P(root=((0, 0, 0), (0, 0, 0.0)), body=((r(-3), 0, 0),), ear_L=((r(-8), 0, 0),), ear_R=((r(-8), 0, 0),))),
     (14, P()),
 ])
+
+# ---- jong clips: one per action of the lion dance, never a reused pose. Dora (the head) holds the lion head up with both
+# paws in every clip but the bow; Enzo (the tail) crouches behind her, paws forward on her waist. A beat is 20 frames.
+if args.outfit == 'jong':
+    def J(base, **kw):
+        out = dict(base); out.update(P(**kw)); return out
+    # the arm bones swing out on +Z (left) and -Z (right) when raised overhead: for a raised arm, mirror the authored
+    # outward angle and add 26 degrees, so the paws reach up beside the head instead of into it
+    def fixarms(p):
+        q = dict(p)
+        for n, sg in (('arm.L', 1), ('arm.R', -1)):
+            if n in q and q[n][0][0] < r(-130):
+                (x, y, z), l = q[n]; q[n] = ((x, y, -z + sg * r(26)), l)
+        return q
+    def clipD(name, frames): clip(name, [(f, fixarms(p)) for f, p in frames])
+    if args.who == 'dora':
+        UP = P(arm_L=((r(-168), 0, r(-14)),), arm_R=((r(-168), 0, r(14)),))
+        clipD('jong-ready', [
+            (1, J(UP, root=((0, 0, 0), (0, -0.02, 0)), body=((r(6), 0, 0),), leg_L=((r(-12), 0, r(4)),), leg_R=((r(-12), 0, r(-4)),), tail=((r(-10), 0, 0),))),
+            (11, J(UP, root=((0, 0, 0), (0, 0.01, 0)), body=((r(2), 0, 0),), head=((r(-4), 0, 0),), leg_L=((r(-4), 0, r(4)),), leg_R=((r(-4), 0, r(-4)),), tail=((r(6), 0, 0),))),
+            (21, J(UP, root=((0, 0, 0), (0, -0.02, 0)), body=((r(6), 0, 0),), leg_L=((r(-12), 0, r(4)),), leg_R=((r(-12), 0, r(-4)),), tail=((r(-10), 0, 0),))),
+        ])
+        clipD('jong-hop', [
+            (1, J(UP, root=((0, 0, 0), (0, -0.05, 0)), body=((r(14), 0, 0),), leg_L=((r(-35), 0, 0),), leg_R=((r(-35), 0, 0),))),
+            (6, J(UP, root=((0, 0, 0), (0, 0.03, 0)), body=((r(-6), 0, 0),), leg_L=((r(30), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-25), 0, 0),), ear_L=((r(30), 0, 0),), ear_R=((r(30), 0, 0),))),
+            (14, J(UP, body=((r(4), 0, 0),), leg_L=((r(-25), 0, 0),), leg_R=((r(15), 0, 0),), tail=((r(15), 0, 0),), ear_L=((r(-10), 0, 0),), ear_R=((r(-10), 0, 0),))),
+            (20, J(UP, root=((0, 0, 0), (0, -0.02, 0)), body=((r(8), 0, 0),), leg_L=((r(-15), 0, 0),), leg_R=((r(-15), 0, 0),))),
+        ])
+        clipD('jong-leap', [
+            (1, J(UP, root=((0, 0, 0), (0, -0.07, 0)), body=((r(20), 0, 0),), leg_L=((r(-45), 0, 0),), leg_R=((r(-45), 0, 0),), tail=((r(20), 0, 0),))),
+            (8, P(root=((0, 0, 0), (0, 0.12, 0)), body=((r(-14), 0, 0),), head=((r(-10), 0, 0),), arm_L=((r(-180), 0, r(-24)),), arm_R=((r(-180), 0, r(24)),), leg_L=((r(70), 0, 0),), leg_R=((r(-60), 0, 0),), tail=((r(-40), 0, 0),), ear_L=((r(40), 0, 0),), ear_R=((r(40), 0, 0),))),
+            (22, P(root=((0, 0, 0), (0, 0.16, 0)), body=((r(-8), 0, 0),), arm_L=((r(-175), 0, r(-20)),), arm_R=((r(-175), 0, r(20)),), leg_L=((r(60), 0, r(12)),), leg_R=((r(-70), 0, r(-12)),), tail=((r(-30), 0, 0),), ear_L=((r(30), 0, 0),), ear_R=((r(30), 0, 0),))),
+            (34, J(UP, root=((0, 0, 0), (0, 0.04, 0)), body=((r(10), 0, 0),), leg_L=((r(-30), 0, 0),), leg_R=((r(-10), 0, 0),), tail=((r(20), 0, 0),), ear_L=((r(-15), 0, 0),), ear_R=((r(-15), 0, 0),))),
+            (40, J(UP, root=((0, 0, 0), (0, -0.02, 0)), body=((r(12), 0, 0),), leg_L=((r(-25), 0, 0),), leg_R=((r(-25), 0, 0),))),
+        ])
+        clipD('jong-land', [
+            (1, J(UP, root=((0, 0, 0), (0, -0.08, 0)), body=((r(24), 0, 0),), head=((r(8), 0, 0),), leg_L=((r(-50), 0, r(10)),), leg_R=((r(-50), 0, r(-10)),), ear_L=((r(35), 0, 0),), ear_R=((r(35), 0, 0),), tail=((r(30), 0, 0),))),
+            (7, J(UP, root=((0, 0, 0), (0, 0.01, 0)), body=((r(-4), 0, 0),), ear_L=((r(-10), 0, 0),), ear_R=((r(-10), 0, 0),))),
+            (14, J(UP, body=((r(4), 0, 0),))),
+        ])
+        clipD('jong-stumble', [
+            (1, J(UP, body=((r(5), r(-14), r(10)),), head=((r(10), 0, r(-12)),), leg_L=((r(-30), 0, r(20)),), leg_R=((r(10), 0, r(-5)),), tail=((0, 0, r(30)),))),
+            (6, P(body=((r(-10), r(16), r(-14)),), head=((r(-12), 0, r(16)),), arm_L=((r(-120), 0, r(-50)),), arm_R=((r(-175), 0, r(10)),), leg_L=((r(15), 0, r(5)),), leg_R=((r(-35), 0, r(-25)),), ear_L=((0, r(-30), 0),), ear_R=((0, r(30), 0),), tail=((0, 0, r(-35)),))),
+            (12, P(body=((r(8), r(-10), r(12)),), head=((r(8), 0, r(-10)),), arm_L=((r(-175), 0, r(-10)),), arm_R=((r(-125), 0, r(50)),), leg_L=((r(-25), 0, r(15)),), leg_R=((r(5), 0, 0),), tail=((0, 0, r(25)),))),
+            (20, J(UP, body=((r(4), 0, 0),))),
+        ])
+        clipD('jong-balance', [
+            (1, P(body=((r(3), r(-8), r(-6)),), head=((0, 0, r(6)),), arm_L=((r(-150), 0, r(-30)),), arm_R=((r(-175), 0, r(8)),), leg_L=((r(-8), 0, r(10)),), leg_R=((r(-8), 0, r(-2)),), tail=((0, 0, r(25)),))),
+            (20, P(body=((r(3), r(8), r(6)),), head=((0, 0, r(-6)),), arm_L=((r(-175), 0, r(-8)),), arm_R=((r(-150), 0, r(30)),), leg_L=((r(-8), 0, r(2)),), leg_R=((r(-8), 0, r(-10)),), tail=((0, 0, r(-25)),))),
+            (40, P(body=((r(3), r(-8), r(-6)),), head=((0, 0, r(6)),), arm_L=((r(-150), 0, r(-30)),), arm_R=((r(-175), 0, r(8)),), leg_L=((r(-8), 0, r(10)),), leg_R=((r(-8), 0, r(-2)),), tail=((0, 0, r(25)),))),
+        ])
+        clipD('jong-bow', [
+            (1, J(UP, body=((r(4), 0, 0),))),
+            (12, P(root=((0, 0, 0), (0, -0.03, 0)), body=((r(24), 0, 0),), head=((r(10), 0, 0),), arm_L=((r(-95), 0, r(-10)),), arm_R=((r(-95), 0, r(10)),), leg_L=((r(-10), 0, 0),), leg_R=((r(-10), 0, 0),), tail=((r(-30), 0, 0),), ear_L=((r(25), 0, 0),), ear_R=((r(25), 0, 0),))),
+            (30, P(root=((0, 0, 0), (0, -0.03, 0)), body=((r(26), 0, 0),), head=((r(12), 0, 0),), arm_L=((r(-92), 0, r(-10)),), arm_R=((r(-92), 0, r(10)),), leg_L=((r(-10), 0, 0),), leg_R=((r(-10), 0, 0),), tail=((r(-35), 0, 0),), ear_L=((r(28), 0, 0),), ear_R=((r(28), 0, 0),))),
+        ])
+        clipD('jong-pluck', [
+            (1, J(UP, root=((0, 0, 0), (0, -0.04, 0)), body=((r(10), 0, 0),), leg_L=((r(-25), 0, 0),), leg_R=((r(-25), 0, 0),))),
+            (10, P(root=((0, 0, 0), (0, 0.2, 0)), body=((r(-18), 0, 0),), head=((r(-18), 0, 0),), arm_L=((r(-185), 0, r(-6)),), arm_R=((r(-185), 0, r(6)),), leg_L=((r(10), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-30), 0, 0),), ear_L=((r(-25), 0, 0),), ear_R=((r(-25), 0, 0),))),
+            (22, P(root=((0, 0, 0), (0, 0.22, 0)), body=((r(-14), r(10), 0),), head=((r(-14), 0, r(8)),), arm_L=((r(-178), 0, r(-18)),), arm_R=((r(-178), 0, r(18)),), leg_L=((r(10), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-20), 0, r(20)),))),
+            (40, P(root=((0, 0, 0), (0, 0.18, 0)), body=((r(-10), r(-10), 0),), head=((r(-10), 0, r(-8)),), arm_L=((r(-172), 0, r(-14)),), arm_R=((r(-172), 0, r(14)),), leg_L=((r(8), 0, 0),), leg_R=((r(8), 0, 0),), tail=((r(-20), 0, r(-20)),))),
+        ])
+        clipD('jong-celebrate', [
+            (1, P(root=((0, 0, 0), (0, 0.0, 0)), body=((r(-6), r(12), 0),), head=((r(-10), 0, r(10)),), arm_L=((r(-160), 0, r(-35)),), arm_R=((r(-175), 0, r(5)),), leg_L=((r(-20), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-20), 0, r(25)),), ear_L=((0, r(-12), 0),), ear_R=((0, r(12), 0),))),
+            (10, P(root=((0, 0, 0), (0, 0.05, 0)), body=((r(-6), r(-12), 0),), head=((r(-10), 0, r(-10)),), arm_L=((r(-175), 0, r(-5)),), arm_R=((r(-160), 0, r(35)),), leg_L=((r(10), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-25)),), ear_L=((0, r(12), 0),), ear_R=((0, r(-12), 0),))),
+            (20, P(root=((0, 0, 0), (0, 0.0, 0)), body=((r(-6), r(12), 0),), head=((r(-10), 0, r(10)),), arm_L=((r(-160), 0, r(-35)),), arm_R=((r(-175), 0, r(5)),), leg_L=((r(-20), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-20), 0, r(25)),), ear_L=((0, r(-12), 0),), ear_R=((0, r(12), 0),))),
+        ])
+        # the lion-head moves: Dora's paws work the cords and tip the head
+        clipD('jong-blink', [
+            (1, J(UP, body=((r(4), 0, 0),))),
+            (4, P(body=((r(6), 0, 0),), head=((r(6), 0, 0),), arm_L=((r(-150), 0, r(-8)),), arm_R=((r(-150), 0, r(8)),), ear_L=((r(15), 0, 0),), ear_R=((r(15), 0, 0),))),
+            (8, J(UP, body=((r(3), 0, 0),), head=((r(-4), 0, 0),))),
+            (14, J(UP, body=((r(4), 0, 0),))),
+        ])
+        clipD('jong-jaw', [
+            (1, J(UP, body=((r(4), 0, 0),))),
+            (5, P(root=((0, 0, 0), (0, -0.03, 0)), body=((r(16), 0, 0),), head=((r(10), 0, 0),), arm_L=((r(-130), 0, r(-4)),), arm_R=((r(-130), 0, r(4)),), leg_L=((r(-18), 0, 0),), leg_R=((r(-18), 0, 0),), tail=((r(25), 0, 0),))),
+            (9, P(root=((0, 0, 0), (0, 0.02, 0)), body=((r(-8), 0, 0),), head=((r(-10), 0, 0),), arm_L=((r(-178), 0, r(-18)),), arm_R=((r(-178), 0, r(18)),), tail=((r(-15), 0, 0),))),
+            (16, J(UP, body=((r(4), 0, 0),))),
+        ])
+        clipD('jong-shake', [
+            (1, J(UP, body=((r(4), 0, 0),))),
+            (4, P(body=((r(4), r(-18), r(-8)),), head=((0, 0, r(14)),), arm_L=((r(-150), 0, r(-40)),), arm_R=((r(-175), 0, r(-6)),), tail=((0, 0, r(30)),), ear_L=((0, r(-25), 0),), ear_R=((0, r(-25), 0),))),
+            (8, P(body=((r(4), r(18), r(8)),), head=((0, 0, r(-14)),), arm_L=((r(-175), 0, r(6)),), arm_R=((r(-150), 0, r(40)),), tail=((0, 0, r(-30)),), ear_L=((0, r(25), 0),), ear_R=((0, r(25), 0),))),
+            (12, P(body=((r(4), r(-12), r(-5)),), head=((0, 0, r(9)),), arm_L=((r(-155), 0, r(-32)),), arm_R=((r(-175), 0, r(-2)),), tail=((0, 0, r(20)),))),
+            (18, J(UP, body=((r(4), 0, 0),))),
+        ])
+    else:
+        # Enzo bends forward under the cloth, paws out to Dora's waist
+        HOLD = P(body=((r(34), 0, 0),), head=((r(-26), 0, 0),), arm_L=((r(-78), 0, r(-6)),), arm_R=((r(-78), 0, r(6)),))
+        clipD('jong-ready', [
+            (1, J(HOLD, root=((0, 0, 0), (0, -0.03, 0)), leg_L=((r(-16), 0, r(4)),), leg_R=((r(-16), 0, r(-4)),), tail=((r(-12), 0, 0),))),
+            (11, J(HOLD, root=((0, 0, 0), (0, 0.0, 0)), body=((r(30), 0, 0),), leg_L=((r(-6), 0, r(4)),), leg_R=((r(-6), 0, r(-4)),), tail=((r(8), 0, 0),))),
+            (21, J(HOLD, root=((0, 0, 0), (0, -0.03, 0)), leg_L=((r(-16), 0, r(4)),), leg_R=((r(-16), 0, r(-4)),), tail=((r(-12), 0, 0),))),
+        ])
+        clipD('jong-hop', [
+            (1, J(HOLD, root=((0, 0, 0), (0, -0.05, 0)), body=((r(40), 0, 0),), leg_L=((r(-40), 0, 0),), leg_R=((r(-40), 0, 0),))),
+            (7, J(HOLD, root=((0, 0, 0), (0, 0.02, 0)), body=((r(26), 0, 0),), leg_L=((r(35), 0, 0),), leg_R=((r(-15), 0, 0),), tail=((r(-30), 0, 0),), ear_L=((r(30), 0, 0),), ear_R=((r(30), 0, 0),))),
+            (14, J(HOLD, body=((r(30), 0, 0),), leg_L=((r(-25), 0, 0),), leg_R=((r(20), 0, 0),), tail=((r(15), 0, 0),))),
+            (20, J(HOLD, root=((0, 0, 0), (0, -0.03, 0)), leg_L=((r(-18), 0, 0),), leg_R=((r(-18), 0, 0),))),
+        ])
+        clipD('jong-lift', [
+            (1, P(root=((0, 0, 0), (0, -0.08, 0)), body=((r(30), 0, 0),), head=((r(-30), 0, 0),), arm_L=((r(-100), 0, r(-8)),), arm_R=((r(-100), 0, r(8)),), leg_L=((r(-50), 0, r(8)),), leg_R=((r(-50), 0, r(-8)),), tail=((r(25), 0, 0),))),
+            (8, P(root=((0, 0, 0), (0, 0.04, 0)), body=((r(-6), 0, 0),), head=((r(-20), 0, 0),), arm_L=((r(-170), 0, r(-12)),), arm_R=((r(-170), 0, r(12)),), leg_L=((r(4), 0, 0),), leg_R=((r(4), 0, 0),), tail=((r(-25), 0, 0),), ear_L=((r(25), 0, 0),), ear_R=((r(25), 0, 0),))),
+            (20, P(root=((0, 0, 0), (0, 0.05, 0)), body=((r(-8), 0, 0),), head=((r(-24), 0, 0),), arm_L=((r(-176), 0, r(-8)),), arm_R=((r(-176), 0, r(8)),), leg_L=((r(2), 0, 0),), leg_R=((r(2), 0, 0),), tail=((r(-20), 0, 0),), ear_L=((r(20), 0, 0),), ear_R=((r(20), 0, 0),))),
+        ])
+        clipD('jong-leap', [
+            (1, P(root=((0, 0, 0), (0, 0.04, 0)), body=((r(10), 0, 0),), head=((r(-20), 0, 0),), arm_L=((r(-140), 0, r(-10)),), arm_R=((r(-140), 0, r(10)),), leg_L=((r(40), 0, 0),), leg_R=((r(-30), 0, 0),), tail=((r(-35), 0, 0),), ear_L=((r(35), 0, 0),), ear_R=((r(35), 0, 0),))),
+            (14, P(root=((0, 0, 0), (0, 0.06, 0)), body=((r(20), 0, 0),), head=((r(-24), 0, 0),), arm_L=((r(-110), 0, r(-10)),), arm_R=((r(-110), 0, r(10)),), leg_L=((r(70), 0, r(10)),), leg_R=((r(-50), 0, r(-10)),), tail=((r(-45), 0, 0),), ear_L=((r(40), 0, 0),), ear_R=((r(40), 0, 0),))),
+            (26, J(HOLD, root=((0, 0, 0), (0, 0.02, 0)), leg_L=((r(-35), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(20), 0, 0),), ear_L=((r(-15), 0, 0),), ear_R=((r(-15), 0, 0),))),
+        ])
+        clipD('jong-land', [
+            (1, J(HOLD, root=((0, 0, 0), (0, -0.09, 0)), body=((r(46), 0, 0),), leg_L=((r(-55), 0, r(10)),), leg_R=((r(-55), 0, r(-10)),), ear_L=((r(35), 0, 0),), ear_R=((r(35), 0, 0),), tail=((r(35), 0, 0),))),
+            (7, J(HOLD, root=((0, 0, 0), (0, 0.0, 0)), body=((r(28), 0, 0),), ear_L=((r(-10), 0, 0),), ear_R=((r(-10), 0, 0),))),
+            (14, J(HOLD)),
+        ])
+        clipD('jong-stumble', [
+            (1, J(HOLD, body=((r(34), r(12), r(-10)),), leg_L=((r(10), 0, r(15)),), leg_R=((r(-35), 0, r(-10)),), tail=((0, 0, r(-30)),))),
+            (6, P(body=((r(20), r(-16), r(14)),), head=((r(-10), 0, r(-18)),), arm_L=((r(-60), 0, r(-50)),), arm_R=((r(-120), 0, r(40)),), leg_L=((r(-40), 0, r(20)),), leg_R=((r(20), 0, r(-5)),), ear_L=((0, r(30), 0),), ear_R=((0, r(-30), 0),), tail=((0, 0, r(35)),))),
+            (12, J(HOLD, body=((r(38), r(10), r(-8)),), leg_L=((r(5), 0, r(10)),), leg_R=((r(-25), 0, 0),), tail=((0, 0, r(-20)),))),
+            (20, J(HOLD)),
+        ])
+        clipD('jong-balance', [
+            (1, J(HOLD, body=((r(30), r(8), r(8)),), arm_L=((r(-60), 0, r(-35)),), leg_L=((r(-10), 0, r(12)),), leg_R=((r(-10), 0, 0),), tail=((0, 0, r(-30)),))),
+            (20, J(HOLD, body=((r(30), r(-8), r(-8)),), arm_R=((r(-60), 0, r(35)),), leg_L=((r(-10), 0, 0),), leg_R=((r(-10), 0, r(-12)),), tail=((0, 0, r(30)),))),
+            (40, J(HOLD, body=((r(30), r(8), r(8)),), arm_L=((r(-60), 0, r(-35)),), leg_L=((r(-10), 0, r(12)),), leg_R=((r(-10), 0, 0),), tail=((0, 0, r(-30)),))),
+        ])
+        clipD('jong-bow', [
+            (1, J(HOLD)),
+            (12, P(root=((0, 0, 0), (0, -0.04, 0)), body=((r(40), 0, 0),), head=((r(10), 0, 0),), arm_L=((r(-40), 0, r(-10)),), arm_R=((r(-40), 0, r(10)),), leg_L=((r(-12), 0, 0),), leg_R=((r(-12), 0, 0),), tail=((r(-35), 0, 0),), ear_L=((r(25), 0, 0),), ear_R=((r(25), 0, 0),))),
+            (30, P(root=((0, 0, 0), (0, -0.04, 0)), body=((r(42), 0, 0),), head=((r(12), 0, 0),), arm_L=((r(-38), 0, r(-10)),), arm_R=((r(-38), 0, r(10)),), leg_L=((r(-12), 0, 0),), leg_R=((r(-12), 0, 0),), tail=((r(-40), 0, 0),), ear_L=((r(28), 0, 0),), ear_R=((r(28), 0, 0),))),
+        ])
+        clipD('jong-celebrate', [
+            (1, P(body=((r(10), r(-14), 0),), head=((r(-16), 0, r(-10)),), arm_L=((r(-170), 0, r(-30)),), arm_R=((r(-80), 0, r(10)),), leg_L=((r(10), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-30)),), ear_L=((0, r(14), 0),), ear_R=((0, r(-14), 0),))),
+            (10, P(root=((0, 0, 0), (0, 0.06, 0)), body=((r(10), r(14), 0),), head=((r(-16), 0, r(10)),), arm_L=((r(-80), 0, r(-10)),), arm_R=((r(-170), 0, r(30)),), leg_L=((r(-20), 0, 0),), leg_R=((r(10), 0, 0),), tail=((r(-20), 0, r(30)),), ear_L=((0, r(-14), 0),), ear_R=((0, r(14), 0),))),
+            (20, P(body=((r(10), r(-14), 0),), head=((r(-16), 0, r(-10)),), arm_L=((r(-170), 0, r(-30)),), arm_R=((r(-80), 0, r(10)),), leg_L=((r(10), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-30)),), ear_L=((0, r(14), 0),), ear_R=((0, r(-14), 0),))),
+        ])
+
+# ---- optional extra fluff (--fluff). Each pass finds parts by name and only grows or adds, so the base rig is untouched.
+def _part(name):
+    for o, bn in PARTS:
+        if o.name == name: return o, bn
+    return None, None
+
+def fluff_eyes():
+    """bigger, glossier eyes: each eye a fifth larger and a little forward, a big soft highlight and a small sharp one"""
+    for s, n in ((1, 'L'), (-1, 'R')):
+        ey, _ = _part(f'eye.{n}')
+        if ey: ey.scale = (ey.scale[0] * 1.22, ey.scale[1] * 1.1, ey.scale[2] * 1.22); ey.location.y -= 0.004
+        sh, _ = _part(f'shine.{n}')
+        if sh: sh.scale = (sh.scale[0] * 1.35, sh.scale[1], sh.scale[2] * 1.35); sh.location = (s * 0.082, -0.203, 0.625)
+        sh2, _ = _part(f'shine2.{n}')
+        if sh2: sh2.scale = (sh2.scale[0] * 1.5, sh2.scale[1], sh2.scale[2] * 1.5); sh2.location = (s * 0.118, -0.213, 0.552)  # just proud of the bigger eye
+
+def fluff_cheeks():
+    """puffier cheeks: a ring of small fur tufts round each cheek so the face reads round and soft"""
+    for s, n in ((1, 'L'), (-1, 'R')):
+        ck, bn = _part(f'cheek.{n}')
+        if not ck: continue
+        ck.scale = (ck.scale[0] * 1.08, ck.scale[1] * 1.05, ck.scale[2] * 1.1)
+        for k in range(5):
+            a = math.radians(-70 + k * 35)
+            attach(ball(f'cheekfluff.{n}{k}', (s * (0.17 + 0.06 * math.cos(a)), -0.08, 0.49 + 0.05 * math.sin(a)), (0.032, 0.028, 0.03), ck.data.materials[0], 12, 8), bn)
+
+def fluff_tail():
+    """a fuller plume: the tail balls a little bigger, with side puffs and a soft tip"""
+    for k in range(4):
+        tb, _ = _part(f'tail{k}')
+        if tb: tb.scale = (tb.scale[0] * 1.15, tb.scale[1] * 1.1, tb.scale[2] * 1.12)
+    t0, bn = _part('tail1')
+    if not t0: return
+    m = t0.data.materials[0]
+    for k, (x, y, z, rr) in enumerate(((0.07, 0.25, 0.32, 0.07), (-0.07, 0.25, 0.32, 0.07), (0.06, 0.29, 0.43, 0.065), (-0.06, 0.29, 0.43, 0.065), (0, 0.24, 0.55, 0.07))):
+        attach(ball(f'tailfluff{k}', (x, y, z), (rr, rr * 0.9, rr), m, 14, 9), bn)
+
+if args.fluff:
+    fluff_eyes(); fluff_cheeks(); fluff_tail()
 
 # bake each part (subsurf applied), give it one full-weight vertex group, and join into one skinned mesh
 bpy.ops.object.select_all(action='DESELECT')
