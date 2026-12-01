@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Fixed
 
+- **The arcade menu**: a game whose icon fails to load while the page is still starting up now shows its little cabinet instead of an empty picture.
 - **Squall**: Enzo's cheer no longer throws his head back until it folds, the pointer to him no longer covers the message, and the rain message no longer shows with nothing left out.
 
 ### Changed

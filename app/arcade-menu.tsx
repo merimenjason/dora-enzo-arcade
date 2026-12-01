@@ -44,7 +44,9 @@ function remember(href: string, games: Game[]) {
 export function GameArt({ game, size = 128 }: { game: Game; size?: number }) {
  const icon = iconFor(game.href);
  const [broken, setBroken] = useState(false);
- if (icon && !broken) return <img className="arcade-icon" src={icon} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)}/>;
+ // An icon that failed before the page hydrated never fires onError, so look at it once when it mounts.
+ const checkFailed = useCallback((img: HTMLImageElement | null) => { if (img?.complete && !img.naturalWidth) setBroken(true); }, []);
+ if (icon && !broken) return <img ref={checkFailed} className="arcade-icon" src={icon} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)}/>;
  return <span className="arcade-cabinet" style={{ width: size, height: size }}>
   <span className="arcade-cabinet-marquee"/>
   <span className="arcade-cabinet-screen"><span>{game.art}</span></span>

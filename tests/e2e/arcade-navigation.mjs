@@ -94,14 +94,18 @@ try {
   assert.ok(wide, 'no sideways scroll on a desktop screen');
   console.log(`PASS ${ICON_COUNT} pixel-art icons load at 64x64 and the other ${GAME_COUNT - ICON_COUNT} games show the cabinet fallback`);
   // A game whose icon fails to load falls back to the cabinet with its emoji on the screen.
-  const blocked = await browser.newPage();
-  await blocked.route('**/arcade/icons/durian-runtuh.png', (route) => route.abort());
-  await blocked.goto(page.url());
-  await blocked.waitForLoadState('networkidle');
-  await blocked.locator('.arcade-card[href="/durian-runtuh"]').scrollIntoViewIfNeeded();
-  await blocked.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').waitFor();
-  assert.match(await blocked.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').textContent(), /🌰/);
-  await blocked.close();
+  // Fighter's icon fails before the page hydrates, Durian Runtuh's only when it is scrolled into view.
+  for (const [slug, emoji] of [['fighter', null], ['durian-runtuh', /🌰/]]) {
+    const blocked = await browser.newPage();
+    await blocked.route(`**/arcade/icons/${slug}.png`, (route) => route.abort());
+    await blocked.goto(page.url());
+    await blocked.waitForLoadState('networkidle');
+    const card = blocked.locator(`.arcade-grid .arcade-card[href="/${slug}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await card.locator('.arcade-cabinet-screen').waitFor();
+    if (emoji) assert.match(await card.locator('.arcade-cabinet-screen').textContent(), emoji);
+    await blocked.close();
+  }
   console.log('PASS a game whose icon fails to load shows the cabinet fallback');
   // The About button tells a game's story without leaving the menu.
   await page.locator('button[aria-label="About Fluff Forge"]').click();
