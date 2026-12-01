@@ -99,7 +99,7 @@ export const STAGES: Stage[] = [
     '#....@............##',
     '=======_=========_==',
   ], walks: [{ from: 'Y7', via: ['Y4'], to: ['Y0', 'Y1'] }, { from: 'Y5', via: [], to: ['Y2'] }, { from: 'Y3', via: ['Y8'], to: ['Y6'] }], ghosts: [] }),
-  MIRROR({ id: 6, place: 'Stilt Stream', animal: 'fishingcat', one: 'fishing cat', many: 'fishing cats', news: 'The stream washes prints away. Where a cat climbs out it drips: the big drop leads, the little ones trail behind it.', stay: 50, stars: [33, 55], dawn: 260, map: [
+  MIRROR({ id: 6, place: 'Stilt Stream', animal: 'fishingcat', one: 'fishing cat', many: 'fishing cats', news: 'The stream washes prints away. Where a cat climbs out it drips: the big drop leads, the little ones trail behind it.', stay: 50, stars: [28, 55], dawn: 260, map: [
     '####################',
     '##.L....##...U..B.##',
     '#.......##.........#',
