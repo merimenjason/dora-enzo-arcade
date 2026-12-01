@@ -63,7 +63,7 @@ export const STAGES: Stage[] = [
     '#..........2....C..#',
     '#..P..1...##.......#',
     '#.........##...E...#',
-    '#...@.....##.......#',
+    '#..@......##.......#',
     '===_============_===',
   ], walks: [{ from: '1', via: ['2'], to: ['C1', 'D0'] }, { from: '1', via: ['3', '4'], to: ['C0', 'B0'] }], ghosts: [{ pts: ['2', '3'], age: 40 }] }),
   S({ id: 4, place: 'Otter Bank', animal: 'otter', one: 'otter', many: 'otters', news: 'Three otters set off together, then split. Bring the whole family.', stay: 55, stars: [65, 110], dawn: 270, map: [
@@ -89,7 +89,7 @@ export const STAGES: Stage[] = [
     '##...##.####..o....#',
     '#........##......Y.#',
     '#...Y.......Y......#',
-    '#.....@...........##',
+    '#....@............##',
     '=====_========_=====',
   ], walks: [{ from: 'Y7', via: ['Y4', 'Y3'], to: ['Y0', 'Y1'] }, { from: 'Y8', via: ['Y5'], to: ['Y2', 'Y6'] }], ghosts: [] }),
   S({ id: 6, place: 'Stilt Stream', animal: 'fishingcat', one: 'fishing cat', many: 'fishing cats', news: 'The stream washes prints away. Find where the cat climbed out: it drips warm water.', slips: 1, stay: 50, stars: [72, 120], dawn: 260, map: [
