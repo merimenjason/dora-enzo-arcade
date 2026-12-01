@@ -1,7 +1,7 @@
 // Durian Runtuh: drawing only. Three.js on the WebGPU renderer (WebGL 2 by itself where there is none). Dora and Enzo are
 // the painted 3D models in their orchard clothes, one clip per action; the durians, the trees, the lorry, the macaques and
-// the boars are built here and wear textures Codex painted. The camera never turns: it looks down the clearing and only
-// leans a little after Dora, so a direction key always means the same way on screen. Rules in lib/durian-game.ts.
+// the boars are built here and wear textures Codex painted. The camera never moves: one wide
+// shot holds the whole clearing and a full pile, so a direction key always means the same way on screen. Rules in lib/durian-game.ts.
 import * as T from 'three/webgpu';
 import { toonOutlinePass, normalView, positionViewDirection, dot, pow, float, vec3, max as tmax } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -26,7 +26,7 @@ export class DurianScene {
   private drops = new Map<number, { o: T.Object3D; ring: T.Mesh; ghost: T.Mesh; disc: T.Mesh }>(); private boars = new Map<number, Beast & { lane: T.Mesh }>(); private macs = new Map<number, Beast>(); private shots = new Map<number, T.Object3D>();
   private pile: T.Object3D[] = []; private basket!: T.Object3D; private heap: T.Object3D[] = []; private heapN = 0; private bed!: T.Group;
   private sway = { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0 }; private fx: Fx[] = []; private fxTex: Record<string, T.Texture> = {}; private now = 0; private shake = 0; private face = 0; private efa = 0.9;
-  private ringGeo = new T.RingGeometry(0.9, 1.05, 48).rotateX(-PI / 2); private discGeo = new T.CircleGeometry(1, 40).rotateX(-PI / 2); private camX = 0; private fireflies: T.Mesh[] = []; private lamp!: T.PointLight; private tmp = new T.Vector3();
+  private ringGeo = new T.RingGeometry(0.9, 1.05, 48).rotateX(-PI / 2); private discGeo = new T.CircleGeometry(1, 40).rotateX(-PI / 2); private camZ = 18.4; private fireflies: T.Mesh[] = []; private lamp!: T.PointLight; private tmp = new T.Vector3();
   private furB!: T.Material; private furM!: T.Material; private faceB!: T.Material; private faceM!: T.Material; private bob = 0; private pop = 0;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new DurianScene(r); await s.load(); s.resize(); return s; }
@@ -40,7 +40,7 @@ export class DurianScene {
     this.lamp = new T.PointLight(0xffb45a, 7, 9, 1.4); this.lamp.position.set(LORRY.x + 0.6, 4.6, LORRY.z + 2); this.scene.add(this.lamp);
     this.pipe = new T.RenderPipeline(r); this.pipe.outputNode = toonOutlinePass(this.scene, this.cam, new T.Color(0x14100c), 0.0026); this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
-  resize() { const c = this.r.domElement, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < 1.6 ? 47 : 40; this.cam.updateProjectionMatrix(); }
+  resize() { const c = this.r.domElement, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < 1.6 ? 47 : 40; this.camZ = Math.max(18.4, HALF_Z + (HALF_X + 1.4) / (Math.tan(this.cam.fov * PI / 360) * this.cam.aspect)); this.cam.updateProjectionMatrix(); }
   dispose() { this.r.dispose(); }
   private t(n: string, u = 0, v = u) { const t = this.tex.load(art(n)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (u) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(u, v); } return t; }
   private toon(map: T.Texture | null, color = 0xffffff, rim = 0.25) {
@@ -102,7 +102,7 @@ export class DurianScene {
     this.bed = new T.Group(); this.bed.position.set(0, 1.1, -0.25); L.add(this.bed); this.scene.add(L); const r = rng(5);
     for (let k = 0; k < 60; k++) { const f = this.fruit('durian'), lay = Math.floor(k / 12), i = k % 12; f.position.set(-0.66 + (i % 4) * 0.44 + (r() - 0.5) * 0.08, lay * 0.36, -0.8 + Math.floor(i / 4) * 0.62 + (r() - 0.5) * 0.1); f.rotation.set(r() * 6, r() * 6, 0); f.visible = false; this.bed.add(f); this.heap.push(f); }
   }
-  private lorryRing!: T.Mesh; private foot!: T.Mesh; private back!: T.MeshBasicNodeMaterial; private hemi!: T.HemisphereLight; private moon!: T.DirectionalLight; private pull = 0;
+  private lorryRing!: T.Mesh; private foot!: T.Mesh; private back!: T.MeshBasicNodeMaterial; private hemi!: T.HemisphereLight; private moon!: T.DirectionalLight;
   private ring() { this.lorryRing = new T.Mesh(new T.RingGeometry(LORRY.r - 0.12, LORRY.r, 56).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.7, depthWrite: false })); this.lorryRing.position.set(LORRY.x, 0.03, LORRY.z); this.scene.add(this.lorryRing); this.foot = new T.Mesh(new T.RingGeometry(0.34, 0.44, 40).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.55, depthWrite: false })); this.foot.renderOrder = 4; this.scene.add(this.foot); }
   private beast(kind: 'boar' | 'mac'): Beast {
     const root = new T.Group(), body = new T.Group(), b = kind === 'boar', m = b ? this.furB : this.furM, sp = new T.SphereGeometry(1, 22, 16), legs: T.Object3D[] = []; root.add(body);
@@ -175,7 +175,7 @@ export class DurianScene {
     this.fx = this.fx.filter((f) => { if (f.life <= 0) this.scene.remove(f.s); return f.life > 0; });
     this.fireflies.forEach((f, k) => { f.position.y += Math.sin(t * 1.4 + k) * 0.004; f.position.x += Math.cos(t * 0.9 + k * 2) * 0.005; f.visible = Math.sin(t * 2.2 + k * 1.7) > -0.4; });
     const rm = this.lorryRing.material as T.MeshBasicNodeMaterial; rm.opacity = g.pile.length ? 0.65 + 0.35 * Math.sin(t * 5) : 0.3; this.lamp.intensity = 10 + Math.sin(t * 9);
-    this.pull = damp(this.pull, Math.max(0, g.pile.length - 5) * 0.5, 2, dt); this.camX = damp(this.camX, g.x * 0.3, 3, dt); this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(this.camX + Math.sin(t * 60) * j, 7.9 + this.pull * 0.12 + Math.cos(t * 53) * j, 14.9 + this.pull); this.cam.lookAt(this.camX, 2.55 + this.pull * 0.28, -0.8); this.cam.updateMatrixWorld();
+    /* fixed for the whole night: wide enough for both sides of the clearing and a full pile */ this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.25; this.cam.position.set(Math.sin(t * 60) * j, 8.3 + Math.cos(t * 53) * j, this.camZ); this.cam.lookAt(0, 3.5, -0.8); this.cam.updateMatrixWorld();
     this.pipe.render();
   }
   private moodOf = -1;

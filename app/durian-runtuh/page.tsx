@@ -115,7 +115,7 @@ export default function DurianPage() {
       {screen === 'play' && hud && !intro && <div className="dr-hud">
         <div className="dr-top"><div className={`dr-time ${hud.left <= 10 ? 'low' : ''}`}>{hud.left}</div>
           <div className="dr-score"><b>{hud.score}</b><div className="dr-bar"><i style={{ width: pct(hud.score) }} />{gn.stars.map((s) => <img key={s} src={art('fx-star.webp')} alt="" className={hud.score >= s ? 'on' : ''} style={{ left: pct(s) }} />)}</div></div></div>
-        {hud.pile > 0 && !paused && !hud.giving && !pops.some((q) => Math.abs(q.x - hud.tags.dora[0]) < 0.16) && <div className="dr-worth" style={{ left: `${Math.min(92, Math.max(8, hud.tags.dora[0] * 100))}%`, top: `${Math.max(24, hud.tags.dora[1] * 100)}%` }}><b>Worth {hud.worth}</b><small>{hud.pile}/{MAX_PILE}</small></div>}
+        {hud.pile > 0 && !paused && !hud.giving && !pops.some((q) => Math.abs(q.x - hud.tags.dora[0]) < 0.16) && <div className="dr-worth" style={{ left: `${Math.min(89, Math.max(11, hud.tags.dora[0] * 100))}%`, top: `${Math.max(24, hud.tags.dora[1] * 100)}%` }}><b>Worth {hud.worth}</b><small>{hud.pile}/{MAX_PILE}</small></div>}
         {hud.ready && !paused && !hud.giving && <div className="dr-bring" style={{ left: `${Math.max(9, hud.tags.lorry[0] * 100)}%`, top: `${Math.max(16, hud.tags.lorry[1] * 100)}%` }}>Bring it here ▼</div>}
         {hud.tags.target && hud.pile > 0 && !paused && <div className="dr-aim" style={{ left: `${Math.min(95, Math.max(5, hud.tags.target[0] * 100))}%`, top: `${hud.tags.target[1] * 100}%` }}><kbd>Space</kbd></div>}
         {hud.tip && !paused && <div className={`dr-tip ${hud.warn ? 'warn' : ''}`}><p>{hud.tip}</p></div>}
