@@ -7,7 +7,7 @@ export const TPS = 60, TILE = 30, COLS = 20, ROWS = 11, W = COLS * TILE, H = ROW
 /** heat cells are 2 world pixels; the field steps every 8 ticks */
 export const CELL = 2, FW = W / CELL, FH = H / CELL, HEAT_EVERY = 8, TC = TILE / CELL;
 /** REACH: how far Dora's feet may be from the side of a hiding place. A place shows its own warmth at exactly this distance, so a glow always means Space works. BODY: the radius of Dora's feet */
-export const REACH = 30, BODY = 5, KNOCK_COST = 5, SPEED = 1.2, LEAD = 1.75, LAMP_COST = 8, RANGE = 135, NIGHT_C = 20, DAWN_C = 33, SKIN_C = 34, BODY_C = 36.5, SAVE_KEY = 'still-warm-v1';
+export const REACH = 44, BODY = 5, KNOCK_COST = 5, SPEED = 1.2, LEAD = 1.75, SCARE = 140, TOP = 46, RANGE = 135, NIGHT_C = 20, DAWN_C = 33, SKIN_C = 34, BODY_C = 36.5, SAVE_KEY = 'still-warm-v1';
 const COOL = 36, RAIN_COOL = 9, WATER_COOL = 0.5, NAV = 10, NW = W / NAV, NH = H / NAV;
 export interface Pt { x: number; y: number }
 export type SpotKind = 'log' | 'bush' | 'drain' | 'crate' | 'burrow' | 'hut' | 'mound' | 'tree' | 'stone' | 'engine' | 'lamp' | 'compost' | 'generator';
@@ -18,14 +18,13 @@ export type AState = 'walk' | 'bolt' | 'glide' | 'hide' | 'out' | 'follow' | 'ho
 export interface Animal { id: number; x: number; y: number; face: number; state: AState; t: number; path: Pt[]; spot: Spot | null; to: Spot | null; stay: number; stride: number; side: number; wet: number; slips: number; moving: boolean; from: Pt; glideLen: number; scared: boolean }
 /** one paw print: where, which way its toes point, and how warm it still is. k: its own foot, or a drip of water */
 export interface Print { x: number; y: number; a: number; v: number; s: number; k: 'paw' | 'drip' }
-export interface Input { x?: number; y?: number; act?: boolean; hint?: boolean }
+export interface Input { x?: number; y?: number; act?: boolean }
 export type Ev =
   | { k: 'found'; a: number; x: number; y: number } | { k: 'slip'; a: number; x: number; y: number } | { k: 'follow'; a: number }
-  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'gathered' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
+  | { k: 'empty'; why: 'cold' | 'left' | 'decoy' | 'nothing'; cost: number; kind?: SpotKind; x: number; y: number } | { k: 'nospot' } | { k: 'almost'; kind: SpotKind } | { k: 'gathered' } | { k: 'spent' } | { k: 'scare'; a: number; x: number; y: number }
   | { k: 'move'; a: number; x: number; y: number; bolt: boolean } | { k: 'hid'; a: number; x: number; y: number } | { k: 'step' }
-  | { k: 'hint'; x: number; y: number; cost: number } | { k: 'nohint'; secs: number; why: 'rest' | 'running' } | { k: 'home'; a: number; n: number } | { k: 'drive' } | { k: 'win' } | { k: 'dawn' };
+  | { k: 'home'; a: number; n: number } | { k: 'drive' } | { k: 'win' } | { k: 'dawn' };
 interface Rect { x0: number; y0: number; x1: number; y1: number }
-export interface Hint { x: number; y: number; t: number }
 type Dir = 'down' | 'up' | 'left' | 'right';
 export function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hyp = Math.hypot;
@@ -36,11 +35,11 @@ export class StillWarmGame {
   x = 0; y = 0; dir: Dir = 'down'; moving = false; pose: '' | 'coax' | 'empty' = ''; poseT = 0; walked = 0;
   spots: Spot[] = []; animals: Animal[] = []; solids: Rect[] = []; gates: Pt[] = []; roadY = 0; buggy = { x: 0, face: 1, moving: false, t: 0 }; gate: Pt = { x: 0, y: 0 };
   /** warmth of the ground, 0 to 1: what a print left; below 0 is a chill */
-  heat = new Float32Array(FW * FH); prints: Print[] = []; hint: Hint | null = null; hintAt = 0; home = 0; stats = { wrong: 0, hints: 0, moved: 0 };
+  heat = new Float32Array(FW * FH); prints: Print[] = []; home = 0; stats = { wrong: 0, moved: 0 };
   private act = new Uint8Array(COLS * ROWS); private cool = new Float32Array(COLS * ROWS); private nav: Uint8Array; private way: Record<string, Pt> = {};
-  private rnd: () => number; private tick = 0; private trail: Pt[] = []; private dStride = 0; private slide = 0; private buggyTo: number; readonly assist: boolean;
-  constructor(o: { stage?: number; seed?: number; assist?: boolean } = {}) {
-    this.stage = STAGES[o.stage ?? 0]; this.assist = o.assist ?? true; this.map = this.stage.map; this.rnd = rng((o.seed ?? 1) * 7919 + this.stage.id * 131);
+  private rnd: () => number; private tick = 0; private trail: Pt[] = []; private dStride = 0; private slide = 0; private buggyTo: number;
+  constructor(o: { stage?: number; seed?: number } = {}) {
+    this.stage = STAGES[o.stage ?? 0]; this.map = this.stage.map; this.rnd = rng((o.seed ?? 1) * 7919 + this.stage.id * 131);
     const counts: Record<string, number> = {};
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const ch = this.map[r][c], x = c * TILE + 15, y = r * TILE + 15;
@@ -62,9 +61,11 @@ export class StillWarmGame {
     this.before();
   }
   // ---- places and paths ----
-  hits(x: number, y: number, r: number) { if (x < r || y < r || x > W - r || y > H - r) return true; for (const s of this.solids) { const dx = x - Math.max(s.x0, Math.min(s.x1, x)), dy = y - Math.max(s.y0, Math.min(s.y1, y)); if (dx * dx + dy * dy < r * r) return true; } return false; }
+  hits(x: number, y: number, r: number) { if (x < r || y < TOP || x > W - r || y > H - r) return true; for (const s of this.solids) { const dx = x - Math.max(s.x0, Math.min(s.x1, x)), dy = y - Math.max(s.y0, Math.min(s.y1, y)); if (dx * dx + dy * dy < r * r) return true; } return false; }
   tileAt(x: number, y: number) { return this.map[Math.max(0, Math.min(ROWS - 1, Math.floor(y / TILE)))][Math.max(0, Math.min(COLS - 1, Math.floor(x / TILE)))]; }
   point(n: string): Pt { const m = n.match(/(\d+),(\d+)$/); if (m) return { x: +m[1] * TILE + 15, y: +m[2] * TILE + 15 }; const s = this.spots.find((q) => q.id === n); if (s) return this.door(s); const w = this.way[n]; if (!w) throw new Error(`stage ${this.stage.id + 1}: no point ${n}`); return w; }
+  /** the mouth of a hiding place, where an animal comes out and goes in */
+  hole(s: Spot): Pt { return { x: s.x + (s.kind === 'log' ? -19 : 0), y: s.y + (s.kind === 'crate' ? -2 : 8) }; }
   /** the open ground in front of a hiding place: below it, or beside or above it when that is blocked */
   door(s: Spot): Pt { for (const [dx, dy] of [[0, 31], [0, 26], [0, 22], [0, -18], [-24, 2], [24, 2]]) if (!this.hits(s.x + dx, s.y + dy, 7)) return { x: s.x + dx, y: s.y + dy }; return { x: s.x, y: s.y + 22 }; }
   private cell(p: Pt) {
@@ -122,11 +123,6 @@ export class StillWarmGame {
   /** the ground's own temperature in degrees, which climbs to a print's as the sun comes up: that is what hides the trails */
   groundAt(x: number, y: number) { return this.ambient(this.tileAt(x, y)); }
   ambient(ch: string) { const g = NIGHT_C + (DAWN_C - NIGHT_C) * this.dawn ** 1.8; return ch === '~' ? g - 5 : 'wSZ'.includes(ch) ? Math.max(g, 29.5) : g; }
-  tempAt(x: number, y: number) {
-    for (const a of this.animals) if (a.state !== 'hide' && a.state !== 'home' && hyp(a.x - x, a.y - 6 - y) < 9) return this.stage.cold ? 24 : BODY_C;
-    for (const s of this.spots) if (Math.abs(s.x - x) < 15 && Math.abs(s.y - y) < 14) return 18 + this.glow(s) * 16;
-    const g = this.groundAt(x, y), v = this.heat[Math.max(0, Math.min(FH - 1, (y / CELL) | 0)) * FW + Math.max(0, Math.min(FW - 1, (x / CELL) | 0))]; return g + v * (v < 0 ? 12 : Math.max(0, SKIN_C - g));
-  }
   /** how warm the picture shows a hiding place right now: the bracket's reading, the line and the bots all use this one number */
   glow(s: Spot) { if (this.over || s.decoy || (s.kind === 'tree' && this.stage.warmTrees)) return s.heat; return this.close(s) ? s.heat : s.base; }
   /** can the camera see into a place? Only when Space would reach it. */
@@ -134,17 +130,28 @@ export class StillWarmGame {
   /** does it look as if somebody is in there: a glow, bark that has been climbed, or a stone gone cold. A place something slept in and left looks the same: only the prints tell. */
   shows(s: Spot) { return !s.spent && this.close(s) === 1 && (this.stage.cold && s.kind === 'stone' ? s.heat < 0.6 : !!s.who || s.nap); }
   /** has Dora an animal in tow and is she (or it) inside Enzo's box? */
-  get box() { const a = Math.min(this.gate.x, this.buggyTo), b = Math.max(this.gate.x, this.buggyTo); return { x0: a - 24, x1: b + 40, y0: this.roadY - 50, y1: this.roadY + 14 }; }
-  inBox(p: Pt) { const b = this.box; return p.x > b.x0 && p.x < b.x1 && p.y > b.y0; }
+/** the buggy as it is painted, wherever it stands */
+  get box() { const b = this.buggy, f = b.face; return { x0: b.x - (f > 0 ? 39 : 41), x1: b.x + (f > 0 ? 41 : 39), y0: this.roadY - 52, y1: this.roadY + 13 }; }
+  /** does any part of something standing here touch the buggy? */
+  touches(p: Pt, w = 13) { const b = this.box; return p.x + w > b.x0 && p.x - w < b.x1 && p.y + 8 > b.y0; }
   gap(s: Spot) { const w = s.kind === 'engine' ? 36 : 17, dx = Math.max(0, Math.abs(s.x - this.x) - w), y0 = s.y - 10, y1 = s.y + 15, dy = this.y < y0 ? y0 - this.y : this.y > y1 ? this.y - y1 : 0; return hyp(dx, dy); }
   /** what Space acts on: a place that shows somebody first, then the nearest place in reach with those ahead of her before the rest, and a warm machine only when there is nothing else */
   near(spent = false): Spot | null {
     if (!spent && this.gathered) return null;
-    if (this.following.length && (this.inBox(this) || this.following.some((a) => this.inBox(a)))) return null; let b: Spot | null = null, bd = 1e9;
-    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy && s.kind !== 'stone' ? 500 : this.shows(s) ? -1000 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) <= REACH) ? null : b;
+    if (this.following.length && (this.touches(this) || this.following.some((a) => this.touches(a, 8)))) return null; let b: Spot | null = null, bd = 1e9;
+    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy && s.kind !== 'stone' ? 500 : this.shows(s) ? -1000 : 0) - (s === this.aim ? 14 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) <= REACH) ? null : b;
   }
   /** nobody is left to find: everyone is at her heels or home, so there is nothing to coax and no bed to mistake for one */
   get gathered() { return this.animals.every((a) => a.state === 'follow' || a.state === 'home'); }
+  /** the place in the white brackets. It keeps hold of it until Dora leaves it or turns clearly to another, and Space opens this one and no other. */
+  aim: Spot | null = null;
+  private took = { x: -1e9, y: 0, t: -1e9 };
+  private aimNow() {
+    const fresh = this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22;
+    this.aim = this.over || fresh || this.animals.some((a) => a.state === 'out') ? null : this.near();
+  }
+  /** the place she just misses: not in reach, but nearly */
+  almost(): Spot | null { let b: Spot | null = null, bd = REACH + 46; for (const s of this.spots) { const d = this.gap(s); if (!s.spent && d > REACH && d < bd) { b = s; bd = d; } } return b; }
   get following() { return this.animals.filter((a) => a.state === 'follow'); }
   get stars() { return this.over !== 'win' ? 0 : this.seconds <= this.stage.stars[0] ? 3 : this.seconds <= this.stage.stars[1] ? 2 : 1; }
   // ---- before the night starts: the trails are walked ----
@@ -184,13 +191,13 @@ export class StillWarmGame {
   private stroll(a: Pt & { face: number; stride: number; side: number; wet: number; moving: boolean }, pts: Pt[], v: number, strength: number): boolean {
     const p = pts[0]; a.moving = !!p; if (!p) return true; const dx = p.x - a.x, dy = p.y - a.y, d = hyp(dx, dy); if (d <= v) { a.x = p.x; a.y = p.y; pts.shift(); } else { a.x += dx / d * v; a.y += dy / d * v; }
     if (Math.abs(dx) > 0.4) a.face = dx > 0 ? 1 : -1; a.stride += Math.min(v, d); const ux = d ? dx / d : 0, uy = d ? dy / d : 1, water = this.tileAt(a.x, a.y) === '~'; if (water) a.wet = 170; else if (a.wet > 0) a.wet -= Math.min(v, d);
-    if (a.stride >= (a.wet > 0 ? 17 : 14)) { a.stride = 0; a.side = -a.side; if (!water) { if (a.wet > 0) { this.prints.push({ x: a.x, y: a.y, a: 0, v: strength, s: 0.8, k: 'drip' }); this.stamp(a.x + a.side * 2 * uy, a.y - a.side * 2 * ux, 2.5, strength); } else this.print(a.x - uy * a.side * 4.4, a.y + ux * a.side * 4.4, ux, uy, this.size, strength); } }
+    if (a.stride >= (a.wet > 0 ? 17 : 14)) { a.stride = 0; a.side = -a.side; if (!water) { if (a.wet > 0) { this.prints.push({ x: a.x, y: a.y, a: Math.atan2(ux, -uy), v: strength, s: 0.8, k: 'drip' }); this.stamp(a.x + a.side * 2 * uy, a.y - a.side * 2 * ux, 2.5, strength); } else this.print(a.x - uy * a.side * 4.4, a.y + ux * a.side * 4.4, ux, uy, this.size, strength); } }
     return !pts.length;
   }
   get size() { return { loris: 0.85, civet: 0.9, mousedeer: 0.75, porcupine: 0.95, otter: 0.85, colugo: 0.95, fishingcat: 1, pangolin: 0.95, binturong: 1.1, cub: 1.05 }[this.stage.animal as Species]; }
   private moveOn(a: Animal, ev: Ev[], bolt: boolean) {
     const from = a.spot!, len = (p: Pt, q: Pt[]) => length(p, q), here = this.door(from); if (!this.hits(a.x, a.y, 5)) { here.x = a.x; here.y = a.y; }
-    const all = this.spots.filter((s) => s !== from && !s.decoy && !s.who && !this.animals.some((o) => o.to === s)).map((s) => ({ s, path: this.stage.glide ? [] : this.path(here, this.door(s)), d: hyp(s.x - this.x, s.y - this.y), far: hyp(s.x - from.x, s.y - from.y) })).filter((o) => this.stage.glide || o.path.length), away = all.filter((o) => this.stage.cold || this.stage.glide || len(here, o.path) > 100), opts = away.length ? away : all;
+    const all = this.spots.filter((s) => s !== from && !s.decoy && !s.who && !s.spent && !this.animals.some((o) => o.to === s)).map((s) => ({ s, path: this.stage.glide ? [] : this.path(here, this.door(s)), d: hyp(s.x - this.x, s.y - this.y), far: hyp(s.x - from.x, s.y - from.y) })).filter((o) => this.stage.glide || o.path.length), away = all.filter((o) => this.stage.cold || this.stage.glide || len(here, o.path) > 100), opts = away.length ? away : all;
     if (!opts.length) { a.stay = a.t + 600; a.scared = false; return; } const run = this.stage.runs && a.slips < (this.stage.slips ?? 0) ? opts.filter((o) => this.stage.runs![this.stage.slips! - a.slips - 1]?.includes(o.s.id)) : [], good = opts.filter((o) => o.d > 110 && o.far > 90 && !o.s.spent), list = run.length ? run : good.length ? good : opts, o = list[Math.floor(this.rnd() * list.length)];
     if (from.who === a) { from.who = null; from.leftT = this.t; if (!this.stage.cold) from.nap = true; } if (this.stage.glide) this.leap(from, o.s); a.to = o.s; a.from = here; a.spot = null; a.x = here.x; a.y = here.y; a.t = 0; a.stride = 12; this.stats.moved++;
     if (this.stage.glide) { a.state = 'glide'; a.from = { x: from.x, y: from.y - 20 }; a.x = a.from.x; a.y = a.from.y; a.glideLen = hyp(o.s.x - a.x, o.s.y - a.y); a.face = o.s.x > a.x ? 1 : -1; } else { a.state = bolt ? 'bolt' : 'walk'; a.path = o.path; }
@@ -199,9 +206,9 @@ export class StillWarmGame {
   // ---- one tick ----
   step(i: Input = {}): Ev[] {
     const ev: Ev[] = []; this.tick++; if (this.over) { this.overT++; this.animals.forEach((a) => { a.t++; }); this.buggy.t++; return ev; } this.t++;
-    this.walk(i, ev); if (i.act) this.coax(ev); if (i.hint) this.ask(ev); if (this.hint && this.t - this.hint.t > 5 * TPS) this.hint = null;
+    this.walk(i, ev); if (i.act) this.coax(ev);
     for (const a of this.animals) this.animal(a, ev);
-    this.drive(ev); if (this.tick % HEAT_EVERY === 0) this.cooling();
+    this.drive(ev); if (this.tick % HEAT_EVERY === 0) this.cooling(); this.aimNow();
     if (!this.over && this.t >= this.stage.dawn * TPS) { this.over = 'dawn'; ev.push({ k: 'dawn' }); }
     return ev;
   }
@@ -216,22 +223,14 @@ export class StillWarmGame {
     this.dStride += m; if (this.dStride > 15) { this.dStride = 0; ev.push({ k: 'step' }); }
   }
   /** move, then be pushed out of anything solid: that slides her round corners and bases */
-  private shift(dx: number, dy: number) { let x = this.x + dx, y = this.y + dy; for (let k = 0; k < 4; k++) { let hit = false; for (const s of this.solids) { const qx = Math.max(s.x0, Math.min(s.x1, x)), qy = Math.max(s.y0, Math.min(s.y1, y)), ax = x - qx, ay = y - qy, d = hyp(ax, ay); if (d >= BODY - 0.01) continue; if (d < 0.001) return; x = qx + ax / d * BODY; y = qy + ay / d * BODY; hit = true; } if (!hit) break; } x = Math.max(BODY, Math.min(W - BODY, x)); y = Math.max(BODY, Math.min(H - BODY, y)); if (this.hits(x, y, BODY - 0.15)) return; this.x = x; this.y = y; }
+  private shift(dx: number, dy: number) { let x = this.x + dx, y = this.y + dy; for (let k = 0; k < 4; k++) { let hit = false; for (const s of this.solids) { const qx = Math.max(s.x0, Math.min(s.x1, x)), qy = Math.max(s.y0, Math.min(s.y1, y)), ax = x - qx, ay = y - qy, d = hyp(ax, ay); if (d >= BODY - 0.01) continue; if (d < 0.001) return; x = qx + ax / d * BODY; y = qy + ay / d * BODY; hit = true; } if (!hit) break; } x = Math.max(BODY, Math.min(W - BODY, x)); y = Math.max(TOP, Math.min(H - BODY, y)); if (this.hits(x, y, BODY - 0.15)) return; this.x = x; this.y = y; }
   private coax(ev: Ev[]) {
-    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const s = this.near(); if (!s) { if (!this.following.length || !this.inBox(this)) ev.push({ k: this.gathered ? 'gathered' : this.near(true) ? 'spent' : 'nospot' }); return; }
+    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const q0 = this.aim, s = q0 && !q0.spent && this.gap(q0) <= REACH && this.near() ? q0 : this.near(); if (!s || (s !== this.aim && this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22)) { const q = this.almost(); if (!this.following.length || !this.touches(this)) ev.push(this.gathered ? { k: 'gathered' } : q && !this.near(true) ? { k: 'almost', kind: q.kind } : { k: this.near(true) ? 'spent' : 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
-    if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const side = this.x > s.x ? -1 : 1, d = [44, 36, 30].flatMap((k) => [{ x: s.x + side * k, y: s.y + 14 }, { x: s.x - side * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6)) ?? this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
-    this.pose = 'empty'; this.stats.wrong++; const cost = this.stage.id ? KNOCK_COST : 0, nap = s.nap; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
-    if (this.stage.id > 1 && !this.stage.glide) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < 110) { o.scared = true; o.stay = o.t + 66 + (this.tick % 20); ev.push({ k: 'scare', a: o.id, x: o.spot.x, y: o.spot.y }); }
+    if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const h = this.hole(s), away = this.x > h.x + 6 ? -1 : this.x < h.x - 6 ? 1 : this.x > s.x ? -1 : 1, d = [26, 34, 18, 42].flatMap((k) => [{ x: h.x + away * k, y: s.y + 24 }, { x: h.x - away * k, y: s.y + 24 }, { x: h.x + away * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6) && hyp(q.x - this.x, q.y - this.y) > 18) ?? this.door(s); a.from = h; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; this.took = { x: this.x, y: this.y, t: this.t }; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
+    this.pose = 'empty'; this.stats.wrong++; const cost = KNOCK_COST, nap = s.nap; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
+    if (!this.stage.glide) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < (this.stage.id ? SCARE : 999)) { o.scared = true; o.stay = o.t + 66 + (this.tick % 20); ev.push({ k: 'scare', a: o.id, x: o.spot.x, y: o.spot.y }); }
   }
-  /** Enzo's lamp: a ring round the nearest hiding place that has somebody in it. It waits while an animal is running, needs a rest between, and from stage 2 it costs a little of the night. */
-  private ask(ev: Ev[]) {
-    if (this.t < this.hintAt) { ev.push({ k: 'nohint', secs: Math.ceil((this.hintAt - this.t) / TPS), why: 'rest' }); return; }
-    const free = this.animals.filter((a) => a.state !== 'follow' && a.state !== 'home'), hid = free.filter((a) => a.state === 'hide' && !a.scared); if (free.length && !hid.length) { ev.push({ k: 'nohint', secs: 0, why: 'running' }); return; }
-    let p: Pt, cost = 0; if (hid.length) { const a = [...hid].sort((m, n) => hyp(m.x - this.x, m.y - this.y) - hyp(n.x - this.x, n.y - this.y))[0]; p = a.spot!; a.stay = Math.max(a.stay, a.t + 25 * TPS); cost = this.stage.id ? LAMP_COST : 0; } else p = { x: this.buggy.x, y: this.gateY };
-    if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); this.hintAt = this.t + (this.assist ? 12 : 25) * TPS; this.stats.hints++; this.hint = { x: p.x, y: p.y, t: this.t }; ev.push({ k: 'hint', x: p.x, y: p.y, cost });
-  }
-  get hintWait() { return Math.max(0, Math.ceil((this.hintAt - this.t) / TPS)); }
   /** where Dora stands to hand an animal up */
   get gateY() { return this.roadY < H / 2 ? this.roadY + 28 : this.roadY - 28; }
   private animal(a: Animal, ev: Ev[]) {
@@ -254,11 +253,11 @@ export class StillWarmGame {
   /** the buggy stands a step to the side of the gate, so Dora is never hidden behind it */
   private parkAt(g: Pt) { return g.x + (g.x < W / 2 ? 38 : -38); }
   /** while anyone is following, Enzo waits at the gate nearer to Dora */
-  private callBuggy(ev: Ev[]) { if (!this.following.length || this.inBox(this)) return; const far = (g: Pt) => hyp(g.x - this.x, this.gateY - this.y), g = [...this.gates].sort((m, n) => far(m) - far(n))[0]; if (this.gate === g || far(this.gate) - far(g) < 12) return; this.gate = g; this.buggyTo = this.parkAt(g); ev.push({ k: 'drive' }); }
+  private callBuggy(ev: Ev[]) { if (!this.following.length || this.touches(this)) return; const far = (g: Pt) => hyp(g.x - this.x, this.gateY - this.y), g = [...this.gates].sort((m, n) => far(m) - far(n))[0]; if (this.gate !== g && far(this.gate) - far(g) < 12 ? this.buggyTo === this.parkAt(this.gate) : this.gate === g && this.buggyTo === this.parkAt(g)) return; if (far(this.gate) - far(g) >= 12) this.gate = g; this.buggyTo = this.parkAt(this.gate); ev.push({ k: 'drive' }); }
   private drive(ev: Ev[]) {
-    const b = this.buggy, f = this.following; b.t++; this.callBuggy(ev); const d = this.buggyTo - b.x; b.moving = Math.abs(d) > 0.1; if (b.moving) { b.x += Math.sign(d) * Math.min(Math.abs(d), 4.5); b.face = Math.sign(d); return; }
-    if (!f.length || !(this.inBox(this) || f.some((a) => this.inBox(a)))) return;
-    for (const a of f) { a.state = 'home'; a.t = 0; this.home++; ev.push({ k: 'home', a: a.id, n: this.home }); }
+    const b = this.buggy, f = this.following; b.t++; this.callBuggy(ev); const d = this.buggyTo - b.x; b.moving = Math.abs(d) > 0.1; if (b.moving) { b.x += Math.sign(d) * Math.min(Math.abs(d), 4.5); b.face = Math.sign(d); }
+    if (!f.length || !(this.touches(this) || f.some((a) => this.touches(a, 8)))) return;
+    this.buggyTo = b.x; b.moving = false; for (const a of f) { a.state = 'home'; a.t = 0; this.home++; ev.push({ k: 'home', a: a.id, n: this.home }); }
     if (this.home === this.animals.length) { this.over = 'win'; ev.push({ k: 'win' }); }
   }
   /** how warm the freshest thing on the ground near a point looks, 0 to 1 (what a player sees, not what the animal knows) */
@@ -276,8 +275,8 @@ export class StillWarmGame {
       if (st.warmTrees && n.kind === 'tree') return sh ? 'Paw prints on the bark! If none lead away, Space to coax' : 'No paw prints on this bark'; if (n.decoy) return `A warm ${n.kind === 'compost' ? 'compost heap' : n.kind}. Do fresh prints end here? Space to try`;
       return sh ? (st.id ? 'Still warm! If no prints lead away, press Space' : 'Still warm! Press Space to coax') : v > 0.3 ? 'Still a little warm, but it has gone. Find newer prints' : 'This one is cold';
     }
-    if (st.id === 0 && !this.following.length) { if (this.walked < 40) return 'Dora, paw prints! Walk along them (arrows or WASD)'; if (this.walked < 170) return 'Toes point the way it went. Brighter is newer'; if (s < 30) return 'Dora’s camera only reads the ground inside the lit circle'; return 'Lost? Press H and Enzo’s lamp marks where it hides'; }
-    if (st.id === 1 && !this.following.length && !this.home) { if (s < 5) return 'Several can follow Dora at once'; if (s > 18 && !this.stats.hints) return 'Stuck? Press H: Enzo’s lamp marks a hiding place'; }
+    if (st.id === 0 && !this.following.length) { if (this.walked < 40) return 'Dora, paw prints! Walk along them (arrows or WASD)'; if (this.walked < 170) return 'Toes point the way it went. Brighter is newer'; return 'Dora’s camera only reads the ground inside the lit circle'; }
+    if (st.id === 1 && !this.following.length && !this.home) { if (s < 5) return 'Several can follow Dora at once'; }
     if (st.id === 2 && s < 6 && this.walked < 60) return 'The top bar is dawn. When it fills, the prints are gone'; const d = this.dawn; if (d > 0.8) return 'Nearly dawn! When the bar is full, the night is over'; if (d > 0.5 && d < 0.54) return 'Dawn is warming the ground: the prints are fading'; return '';
   }
 }
@@ -286,16 +285,15 @@ const n0 = (p: Pt[]) => p.length === 0;
 const walker = (p: Pt) => ({ x: p.x, y: p.y, face: 1, stride: 0, side: 1, wet: 0, moving: false });
 
 // ---- the save ----
-export type Palette = 'iron' | 'white' | 'sea';
-export interface Save { v: 1; open: number; stage: number; best: { stars: number; secs: number }[]; muted: boolean; assist: boolean; palette: Palette; told: boolean }
-const fresh = (): Save => ({ v: 1, open: 1, stage: 0, best: STAGES.map(() => ({ stars: 0, secs: 0 })), muted: false, assist: true, palette: 'iron', told: false });
+export interface Save { v: 1; open: number; stage: number; best: { stars: number; secs: number }[]; muted: boolean; told: boolean }
+const fresh = (): Save => ({ v: 1, open: 1, stage: 0, best: STAGES.map(() => ({ stars: 0, secs: 0 })), muted: false, told: false });
 export function parseSave(raw: string | null): Save {
   const d = fresh(); if (!raw) return d;
   try {
     const s = JSON.parse(raw) as Partial<Save>; if (!s || s.v !== 1 || !Array.isArray(s.best)) return d;
     const best = d.best.map((b, i) => { const q = s.best![i]; return q && Number.isFinite(q.stars) && Number.isFinite(q.secs) ? { stars: Math.max(0, Math.min(3, Math.floor(q.stars))), secs: Math.max(0, q.secs) } : b; });
     let open = 1; while (open < STAGES.length && best[open - 1].stars > 0) open++; const stage = Number.isInteger(s.stage) ? Math.max(0, Math.min(open - 1, s.stage!)) : 0;
-    return { v: 1, open, stage, best, muted: s.muted === true, assist: s.assist !== false, palette: s.palette === 'white' || s.palette === 'sea' ? s.palette : 'iron', told: s.told === true };
+    return { v: 1, open, stage, best, muted: s.muted === true, told: s.told === true };
   } catch { return d; }
 }
 export function record(s: Save, g: StillWarmGame): { save: Save; best: boolean; opened: boolean; newAnimal: boolean } {

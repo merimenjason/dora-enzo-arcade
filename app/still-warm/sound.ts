@@ -27,10 +27,9 @@ export class StillWarmSound {
       case 'follow': [0, 4, 7, 12].forEach((k, i) => this.tone(392 * 2 ** (k / 12), 0.35, 'triangle', 0.11, undefined, i * 0.09)); break;
       case 'slip': [12, 9, 5, 2].forEach((k, i) => this.tone(520 * 2 ** (k / 12), 0.09, 'triangle', 0.1, undefined, i * 0.06)); break;
       case 'empty': this.hiss(0.4, 1800, 0.12); this.tone(170, 0.3, 'sine', 0.14, 110); break;
-      case 'nospot': case 'nohint': this.tone(220, 0.1, 'triangle', 0.1, 180); break;
+      case 'nospot': case 'almost': this.tone(220, 0.1, 'triangle', 0.1, 180); break;
       case 'move': this.hiss(0.25, 2400, 0.12); this.tone(640, 0.08, 'sine', 0.07, 500); break;
       case 'hid': this.hiss(0.2, 900, 0.08); break;
-      case 'hint': this.tone(1200, 0.08, 'square', 0.03); this.tone(1600, 0.25, 'sine', 0.08, undefined, 0.1); break;
       case 'drive': this.tone(70, 0.9, 'sawtooth', 0.05, 110); break;
       case 'home': [0, 7, 12].forEach((k, i) => this.tone(330 * 2 ** ((k + n * 2) / 12), 0.4, 'triangle', 0.13, undefined, i * 0.1)); break;
       case 'win': [0, 4, 7, 11, 12, 16].forEach((k, i) => this.tone(262 * 2 ** (k / 12), 0.7, 'triangle', 0.12, undefined, 0.2 + i * 0.13)); break;
