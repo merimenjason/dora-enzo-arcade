@@ -140,9 +140,9 @@ export default function ArcadeMenu({ games }: { games: Game[] }) {
     <img src="/arcade/plant.png" alt="" width={64} height={80} draggable={false}/>
    </div>
    <div className="arcade-sign">
-    <img className="arcade-mascot arcade-mascot-dora" src="/arcade/dora.png" alt="" width={78} height={74} draggable={false}/>
+    <img className="arcade-mascot arcade-mascot-dora" src="/arcade/dora.png" alt="" width={62} height={84} draggable={false}/>
     <h1 className="arcade-logo"><img src="/arcade/logo.png" alt="Dora & Enzo's Arcade" width={336} height={102} draggable={false}/></h1>
-    <img className="arcade-mascot arcade-mascot-enzo" src="/arcade/enzo.png" alt="" width={74} height={70} draggable={false}/>
+    <img className="arcade-mascot arcade-mascot-enzo" src="/arcade/enzo.png" alt="" width={62} height={84} draggable={false}/>
    </div>
    <p className="arcade-hero">{total[0].toUpperCase() + total.slice(1)} ways to play. <span>Original browser games starring Dora, a white chinchilla, and Enzo, a grey one. No install, no sign-in.</span></p>
    <div className="arcade-search" role="search">
@@ -167,7 +167,7 @@ export default function ArcadeMenu({ games }: { games: Game[] }) {
       <small>No. {String(index.get(peek.href)! + 1).padStart(2, '0')} · {label(peek.tag)}</small>
       <p>{peek.blurb}</p>
      </> : <>
-      <div className="arcade-peek-art arcade-peek-pair"><img src="/arcade/dora.png" alt="" width={78} height={74}/><img src="/arcade/enzo.png" alt="" width={74} height={70}/></div>
+      <div className="arcade-peek-art arcade-peek-pair"><img src="/arcade/dora.png" alt="" width={62} height={84}/><img src="/arcade/enzo.png" alt="" width={62} height={84}/></div>
       <strong>Pick a cabinet</strong>
       <p>Point at a game, or move to it with Tab, to read about it here. Every card opens its game.</p>
      </>}
@@ -195,7 +195,7 @@ export default function ArcadeMenu({ games }: { games: Game[] }) {
     </div>
 
     {shown.length === 0 && <div className="arcade-empty">
-     <div aria-hidden="true"><img src="/arcade/dora.png" alt="" width={78} height={74}/><img src="/arcade/enzo.png" alt="" width={74} height={70}/></div>
+     <div aria-hidden="true"><img src="/arcade/dora.png" alt="" width={62} height={84}/><img src="/arcade/enzo.png" alt="" width={62} height={84}/></div>
      <strong>No cabinets match{words.length ? <> “{query.trim()}”</> : ''}{pick !== 'all' ? <> in {pickLabel}</> : ''}.</strong>
      <p>Dora and Enzo looked behind every machine. Try another word, or see the whole arcade.</p>
      <button type="button" className="arcade-reset" onClick={reset}>Show all {games.length} games</button>

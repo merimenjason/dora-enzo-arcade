@@ -327,47 +327,71 @@ def fix_fluff_forge(c):
 
 
 def mascot(dora):
-  """Dora or Enzo peeking over the marquee: one shared drawing so their proportions always match. Dora is cream
-  with ruby eyes and a pink bow; Enzo is cool grey with dark eyes. Both have big round chinchilla ears with pink
-  insides and soft, fluffy cheeks."""
-  c = Canvas()
+  """Dora or Enzo for the marquee, in the sheet's chibi style and three-quarter view, facing right; Enzo is mirrored
+  so the two face each other across the sign. One shared drawing, so their proportions always match. Dora is
+  white with ruby eyes and a pink bow; Enzo is cool grey with dark eyes. Both have big round ears with pink
+  insides, fluffy cheeks, paws held together and a bushy tail."""
   if dora:
-    fur, shade, light = (250, 232, 212, 255), (226, 196, 172, 255), (255, 242, 228, 255)
-    eye = (122, 18, 34, 255)
+    fur, shade, deep, light = (252, 238, 222, 255), (232, 206, 184, 255), (204, 172, 150, 255), (255, 250, 242, 255)
+    eye = (128, 20, 38, 255)
   else:
-    fur, shade, light = (178, 174, 186, 255), (136, 132, 148, 255), (196, 194, 206, 255)
-    eye = (30, 24, 32, 255)
-  cx, cy = 20, 24
-  for ex in (-10, 10):  # ears: big and round, set wide
-    c.disc(cx + ex, cy - 11, 7.2, shade)
-    c.disc(cx + ex - (1 if ex < 0 else -1), cy - 12, 6.2, fur)
-    c.disc(cx + ex, cy - 11, 4.4, (238, 150, 162, 255))
-    c.disc(cx + ex - (1 if ex < 0 else -1), cy - 12, 2.4, (250, 186, 192, 255))
-  c.disc(cx, cy + 1, 15.5, shade, ry=12)  # head, darker rim at the bottom
-  c.disc(cx, cy, 15, fur, ry=11)
-  c.disc(cx - 5, cy - 6, 5, light, ry=2.6)  # light from the upper left
-  for ex in (-15, 15):  # fluffy cheek tufts
-    c.disc(cx + ex, cy + 5, 2.6, fur)
-  for ex in (-7, 5):  # eyes: tall ovals with two shine pixels
-    c.rect(cx + ex, cy - 1, cx + ex + 2, cy + 3, eye)
-    c.rect(cx + ex + 1, cy - 2, cx + ex + 1, cy + 4, eye)
-    c.px(cx + ex + 1, cy - 1, 'white'); c.px(cx + ex + 2, cy, (255, 236, 236, 255))
-  c.rect(cx - 11, cy + 5, cx - 9, cy + 6, (246, 168, 172, 255))  # blush
-  c.rect(cx + 9, cy + 5, cx + 11, cy + 6, (246, 168, 172, 255))
-  c.rect(cx - 1, cy + 4, cx + 1, cy + 4, (214, 112, 128, 255))  # nose
-  c.px(cx, cy + 5, (214, 112, 128, 255))
-  c.px(cx - 1, cy + 6, OUTLINE); c.px(cx + 1, cy + 6, OUTLINE)  # little w mouth
-  c.px(cx - 2, cy + 5, OUTLINE); c.px(cx + 2, cy + 5, OUTLINE)
-  for ex in (-8, 8):  # paws resting on the marquee
-    c.disc(cx + ex, cy + 12, 3.4, fur, ry=2.4)
-    c.px(cx + ex - 1, cy + 13, shade); c.px(cx + ex + 1, cy + 13, shade)
-  if dora:
-    bow = lambda l: l.rows(cx + 3, cy - 15, [
-     'bb.....bb', 'bbbb.bbbb', 'bBbbkbbBb', 'bbbb.bbbb', 'bb.....bb'],
-     {'b': (238, 116, 140, 255), 'B': (194, 70, 100, 255), 'k': (176, 56, 86, 255)})
-    c.outline()
-    c.paste(part(bow))
-  c.outline()
+    fur, shade, deep, light = (182, 178, 192, 255), (148, 144, 162, 255), (118, 112, 134, 255), (206, 204, 216, 255)
+    eye = (34, 26, 36, 255)
+  pink, pink2 = (240, 152, 166, 255), (252, 196, 202, 255)
+  W, H = 48, 46
+  cx, cy = 23, 21  # centre of the head
+  c = Canvas(w=W, h=H)
+  def tail(l):  # a bushy tail curling up behind the body
+    l.disc(cx - 12, cy + 15, 4.4, shade)
+    l.disc(cx - 13, cy + 11, 3.6, fur)
+    l.disc(cx - 12, cy + 8, 2.6, fur)
+    l.px(cx - 14, cy + 10, light); l.px(cx - 13, cy + 7, light)
+  c.paste(part(tail, (W, H)))
+  def body(l):  # a plump, pear-shaped body
+    l.disc(cx - 1, cy + 15, 10, shade, ry=7)
+    l.disc(cx - 2, cy + 14, 9, fur, ry=6)
+    l.disc(cx + 1, cy + 16, 5, light, ry=3)  # pale belly
+  c.paste(part(body, (W, H)))
+  def ear(x, y, r, ry):
+    def d(l):
+      l.disc(x, y, r, shade, ry=ry)
+      l.disc(x - .5, y - .5, r - 1, fur, ry=ry - 1)
+      l.disc(x, y + .5, r - 2.4, pink, ry=ry - 2.4)
+      l.disc(x - .6, y - .4, max(r - 3.8, .8), pink2, ry=max(ry - 4, 1))
+    return d
+  c.paste(part(ear(cx + 7, cy - 11, 5.4, 5.8), (W, H)))  # the far ear, a little smaller
+  c.paste(part(ear(cx - 6, cy - 11, 6.4, 6.8), (W, H)))  # the near ear
+  def head(l):
+    l.disc(cx, cy + 1, 11.6, shade, ry=10)
+    l.disc(cx - 8, cy + 5, 4.6, shade)  # fluffy jowls
+    l.disc(cx + 8, cy + 6, 4.2, shade)
+    l.disc(cx - .5, cy, 11, fur, ry=9.2)
+    l.disc(cx - 8, cy + 4, 4, fur)
+    l.disc(cx + 8, cy + 5, 3.6, fur)
+    l.disc(cx - 4, cy - 5, 4.5, light, ry=2.4)  # light from the upper left
+    for x, y in ((cx - 12, cy + 6), (cx - 11, cy + 8), (cx + 11, cy + 8)):  # tufts
+      l.px(x, y, fur)
+  c.paste(part(head, (W, H)))
+  # The face, turned a little to the right: eyes and nose sit right of centre.
+  for ex, tall in ((cx - 2, 5), (cx + 5, 5)):
+    c.rect(ex, cy, ex + 2, cy + tall - 1, eye)
+    c.rect(ex + 1, cy - 1, ex + 1, cy + tall, eye)
+    c.px(ex, cy, 'white'); c.px(ex + 1, cy, 'white'); c.px(ex, cy + 1, 'white')
+    c.px(ex + 2, cy + tall - 1, tuple(min(255, v + 60) for v in eye[:3]) + (255,))
+  c.rect(cx - 6, cy + 5, cx - 4, cy + 5, (246, 168, 176, 255))  # blush
+  c.rect(cx + 8, cy + 5, cx + 9, cy + 5, (246, 168, 176, 255))
+  c.rect(cx + 2, cy + 5, cx + 3, cy + 5, (214, 108, 126, 255))  # nose
+  c.px(cx + 2, cy + 6, OUTLINE); c.px(cx + 3, cy + 7, OUTLINE); c.px(cx + 4, cy + 6, OUTLINE)  # mouth
+  # Paws held together in front of the chest: two soft ovals with a little ink between them.
+  for x in (cx - 2, cx + 3):
+    c.disc(x, cy + 12, 2.3, light, ry=1.8)
+    c.px(x - 1, cy + 14, shade); c.px(x, cy + 14, shade); c.px(x + 1, cy + 14, shade)
+  c.px(cx, cy + 12, shade); c.px(cx + 1, cy + 12, shade); c.px(cx + 1, cy + 13, deep)
+  if dora:  # a pink bow at the base of her near ear
+    def bow(l):
+      l.rows(cx - 2, cy - 11, ['bb...bb', 'bbb.bbb', 'bBbkbBb', 'bbb.bbb', 'bb...bb'],
+       {'b': (238, 116, 140, 255), 'B': (194, 70, 100, 255), 'k': (176, 56, 86, 255)})
+    c.paste(part(bow, (W, H)))
   return c
 
 
@@ -375,6 +399,8 @@ def mascots():
   out = ROOT / 'public/arcade'
   for name, cv in (('dora', mascot(True)), ('enzo', mascot(False))):
     img = cv.image()
+    if name == 'enzo':  # he sits on the right of the sign, facing Dora
+      img = img.transpose(Image.FLIP_LEFT_RIGHT)
     img = img.crop(img.getbbox())
     img.save(out / f'{name}.png', optimize=True)
     print(name, img.size)
