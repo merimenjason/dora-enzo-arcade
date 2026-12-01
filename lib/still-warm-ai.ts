@@ -25,7 +25,9 @@ export function makeBot(m: Mind, seed: number) {
     while (path.length && Math.hypot(path[0].x - g.x, path[0].y - g.y) < 3) path.shift(); if (!path.length) { if (goal && g.near() !== goal) { tried.set(goal, g.t); goal = null; } return { hint }; } return { x: path[0].x - g.x, y: path[0].y - g.y, hint };
   };
 }
-function evidence(g: StillWarmGame, s: Spot) { const d = g.door(s), v = Math.max(g.seen(d.x, d.y, 12), g.seen(s.x - 24, s.y, 5), g.seen(s.x + 24, s.y, 5)); if (g.stage.cold && s.kind === 'stone') { const c = Math.max(0, -g.seen(s.x, s.y + 12, 16)); return c * 2 + (c ? 0.3 : 0) + (s.heat < 0.3 ? 0.2 : 0); } return v; }
+function evidence(g: StillWarmGame, s: Spot) { const d = g.door(s), v = Math.max(g.seen(d.x, d.y, 12), g.seen(s.x - 24, s.y, 5), g.seen(s.x + 24, s.y, 5)); if (g.stage.cold && s.kind === 'stone') { const c = Math.max(0, -g.seen(s.x, s.y + 12, 16)); return c * 2 + (c ? 0.3 : 0) + (s.heat < 0.3 ? 0.2 : 0); }
+  // a place that is stone cold shows dark, and the line beside Dora says so
+  return !g.stage.warmTrees && !g.stage.cold && s.heat < 0.12 ? 0 : v; }
 /** knows where everything is: used only to prove a stage can be won */
 export function solver() { let path: Pt[] = []; return (g: StillWarmGame): Input => { const a = g.animals.find((q) => q.state !== 'follow' && q.state !== 'home'); if (g.pose) return {}; if (a?.spot && a.state === 'hide') { if (g.near() === a.spot) return { act: true }; if (g.t % 20 === 0 || !path.length) path = g.path(g, g.door(a.spot)); } else if (!a) { if (g.t % 20 === 0 || !path.length) path = g.path(g, { x: g.gate.x, y: g.gateY }); } else path = []; while (path.length && Math.hypot(path[0].x - g.x, path[0].y - g.y) < 3) path.shift(); return path.length ? { x: path[0].x - g.x, y: path[0].y - g.y } : {}; }; }
 export function play(g: StillWarmGame, bot: (g: StillWarmGame) => Input) { while (!g.over) { const i = bot(g), d = Math.hypot(i.x ?? 0, i.y ?? 0) || 1; g.step({ ...i, x: (i.x ?? 0) / d, y: (i.y ?? 0) / d }); } return g; }

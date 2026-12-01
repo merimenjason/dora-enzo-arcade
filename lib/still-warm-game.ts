@@ -196,7 +196,7 @@ export class StillWarmGame {
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
     if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const side = this.x > s.x ? -1 : 1, d = [{ x: s.x + side * 30, y: s.y + 16 }, { x: s.x - side * 30, y: s.y + 16 }].find((q) => !this.hits(q.x, q.y, 6)) ?? this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; a.spot = s; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
     this.pose = 'empty'; this.stats.wrong++; ev.push({ k: 'empty', why: s.decoy ? 'decoy' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
-    if (this.stage.id) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < 110) o.stay = Math.min(o.stay, o.t + 40 + (this.tick % 20));
+    if (this.stage.id && !this.stage.glide) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < 110) o.stay = Math.min(o.stay, o.t + 40 + (this.tick % 20));
   }
   /** Enzo's lamp: a ring round the freshest track (or, if every print is gone, the hiding place itself). It needs a rest between. */
   private ask(ev: Ev[]) {
