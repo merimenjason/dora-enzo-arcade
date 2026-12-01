@@ -878,7 +878,7 @@ npm run bot:hay-bale
 
 Browser tests need `npm run dev` running and Playwright. Playwright is **not** in `devDependencies`. Install it with `npm i -D playwright`, or link a global copy (`ln -s "$(npm root -g)/playwright" node_modules/playwright`). Then run one suite, such as `node tests/e2e/scribble.mjs`, or the whole `npm run test:e2e`. The browser tests write screenshots to `.checks/<game>/`, which git ignores.
 
-CI (`.github/workflows/ci.yml`) runs typecheck, `npm test` and the build on every push and pull request. Every push to `main` then deploys to https://chinchillas.jason.engineering on Cloudflare Workers. So merging to `main` means going live. The pull requests so far were all rebase-merged to keep `main` linear.
+CI (`.github/workflows/ci.yml`) runs typecheck, `npm test` (shared between eight machines) and the build on every pull request and every push to `main`. Every push to `main` then deploys to https://chinchillas.jason.engineering on Cloudflare Workers. So merging to `main` means going live. The pull requests so far were all rebase-merged to keep `main` linear.
 
 ## Things to know
 

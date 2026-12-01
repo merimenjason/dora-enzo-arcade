@@ -10,6 +10,7 @@
 // The empire (tenth pass): every empire job at a property that offers it, and every kind of raid each gang brings, played
 // the same way (`empireCases`); a raid starts as an alert across town, so the bot has to get there before the clock.
 // The eleventh pass: generated contracts (`contractCase`), a few hundred of them in the full run.
+// `--part=i/n` (with --quick, for tests/ci-shard.mjs) runs every nth job, gig and empire case; part 1 has the contracts.
 // `--quick` (npm test) runs fewer seeds; `--diff` runs only the Normal and Hard players. Exports `playMission` and `missionSave` for tests/jade.mjs.
 import assert from 'node:assert/strict';
 import { World, DT, NO_INPUT } from '../.checks/jade-game.js';
@@ -860,7 +861,11 @@ if (MAIN) {
   const only = process.argv.find(a => /^[mk]\d+$/.test(a));
   // --gigs: only the side gigs past Chinatown (the twentieth pass's), for a quick look at them
   const GIGS_ONLY = process.argv.includes('--gigs');
-  const ids = only ? [only] : GIGS_ONLY ? [] : [...MISSIONS, ...SIDE].map(m => m.id);
+  const [part, parts] = (process.argv.find(a => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number);
+  assert.ok(part >= 1 && part <= parts, '--part=i/n, with i from 1 to n');
+  assert.ok(parts === 1 || (QUICK && !only && !GIGS_ONLY), '--part needs --quick: the full run holds totals over every job');
+  const mine = (_, i) => i % parts === part - 1;
+  const ids = only ? [only] : GIGS_ONLY ? [] : [...MISSIONS, ...SIDE].map(m => m.id).filter(mine);
   // the casual bot plays the same 10 seeds in --quick (npm test) as in the full run: with fewer, one unlucky run could
   // sink a job below 90% by itself; --quick only trims the Normal and Hard runs and the perfect bot
   const seeds = 10;
@@ -881,7 +886,7 @@ if (MAIN) {
     console.log(rows[rows.length - 1]);
   }
   // the twentieth pass: every side gig past Chinatown, casual on every seed, Normal and Hard first tries reported
-  if (!only) for (const [label, id, opts] of gigCases()) {
+  if (!only) for (const [label, id, opts] of gigCases().filter(mine)) {
     let cw = 0, ct = 0, first = 0, nw = 0, nf = 0, hw = 0; const cs = QUICK ? 3 : seeds, ns = QUICK ? 2 : 6;
     for (let k = 0; k < cs; k++) { const r = playMission(label, 'casual', k, opts(contractSave(k, 1))); if (r.won) { cw++; ct += r.time; if (!r.fails) first++; } else if (process.argv.includes('-v')) console.log('  casual lost', label, k, r); }
     for (let k = 0; k < ns; k++) { const r = playMission(label, 'normal', 50 + k, { ...opts(contractSave(50 + k, 1)), assist: false, diff: 'normal' }); if (r.won) { nw++; if (!r.fails) nf++; } else if (process.argv.includes('-v')) console.log('  normal lost', label, k, r); }
@@ -891,7 +896,7 @@ if (MAIN) {
     console.log(rows[rows.length - 1]);
   }
   // the empire: each empire job and raid kind, casual on every seed, Normal and Hard reported
-  if (!only && !process.argv.includes('--gigs')) for (const [label, id, opts] of empireCases()) {
+  if (!only && !process.argv.includes('--gigs')) for (const [label, id, opts] of empireCases().filter(mine)) {
     let cw = 0, ct = 0, first = 0, nw = 0, hw = 0; const cs = QUICK ? 3 : seeds, ns = QUICK ? 1 : 4;
     for (let k = 0; k < cs; k++) { const s = empireSave(id, k); const r = playMission(label, 'casual', k, opts(s)); if (r.won) { cw++; ct += r.time; if (!r.fails) first++; } else if (process.argv.includes('-v')) console.log('  casual lost', label, k, r); }
     for (let k = 0; k < ns; k++) { const s = empireSave(id, 50 + k); if (playMission(label, 'normal', 50 + k, { ...opts(s), assist: false, diff: 'normal' }).won) nw++; }
@@ -903,7 +908,7 @@ if (MAIN) {
   // the eleventh pass: generated contracts, each a new seed (a different job every time), across the three saves
   // (just past chapter six, the whole story, a small empire at a higher tier): casual must finish at least 90%, Normal
   // fails a fair share of first tries without walling anyone, Hard finishes at least 80%
-  if (!only && !GIGS_ONLY) {
+  if (!only && !GIGS_ONLY && part === 1) {
     const cn = QUICK ? 24 : 300, nn = QUICK ? 8 : 150; const kinds = {};
     let cw = 0, cf = 0, nw = 0, nf = 0, hw = 0, hf = 0;
     for (let k = 0; k < cn; k++) { const { c, opts } = contractCase(k); const r = playMission('con' + k, 'casual', k, opts); const kd = kinds[c.kind] ??= { n: 0, w: 0 }; kd.n++; if (r.won) { cw++; kd.w++; if (!r.fails) cf++; } else if (process.argv.includes('-v')) console.log('  casual lost contract', k, c.kind, c.mods.join(), r.at); }

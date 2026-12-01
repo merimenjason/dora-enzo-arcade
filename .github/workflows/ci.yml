@@ -1,14 +1,20 @@
 name: CI
 
+# a pull request checks a branch, and main is checked again before it deploys: a push to a branch alone runs nothing
 on:
   push:
+    branches: [main]
   pull_request:
+  # every test, Jade Street's included, at 02:17 in Singapore; never deploys
+  schedule:
+    - cron: '17 18 * * *'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -18,8 +24,47 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
+
+  # `npm test`, shared between machines (tests/ci-shard.mjs)
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Jade Street is skipped when it is unchanged since this commit: a pull request's base, or on main the last push
+      # that passed (not the last push: a broken Jade must not be skipped by the next merge). Empty runs everything.
+      - name: Find the commit to compare with
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=
+          if [ "$EVENT" = pull_request ]; then base=$PR_BASE
+          elif [ "$EVENT" = push ]; then
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""') || base=
+          fi
+          if [ -n "$base" ]; then git fetch -q --depth=1 origin "$base" || base=; fi
+          echo "CI_BASE=$base" >> "$GITHUB_ENV"
+      - run: node tests/ci-shard.mjs ${{ matrix.shard }} 8
+
+  # passes only when the build and every shard passed (a skipped or cancelled one counts as failed)
+  verify:
+    needs: [build, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.build.result }}" = success && test "${{ needs.test.result }}" = success
 
   deploy:
     needs: verify
