@@ -88,6 +88,8 @@ CAST_SHEETS = {
 }
 # Icons redrawn on their own because their sheet cell came out wrong: slug -> picture in art/arcade-icons.
 SINGLES = {
+ 'pebble': 'single-pebble.webp',
+ 'bridges': 'single-bridges.webp',
  'cosmic-odyssey': 'single-cosmic-odyssey.webp',
  'coin': 'single-coin.webp',
  'durian-runtuh': 'single-durian-runtuh.webp',
