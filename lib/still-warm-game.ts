@@ -145,6 +145,7 @@ export class StillWarmGame {
   get gathered() { return this.animals.every((a) => a.state === 'follow' || a.state === 'home'); }
   /** the place in the white brackets. It keeps hold of it until Dora leaves it or turns clearly to another, and Space opens this one and no other. */
   aim: Spot | null = null;
+  private boarded = -1e9;
   private took = { x: -1e9, y: 0, t: -1e9 };
   private aimNow() {
     const fresh = this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22;
@@ -225,7 +226,7 @@ export class StillWarmGame {
   /** move, then be pushed out of anything solid: that slides her round corners and bases */
   private shift(dx: number, dy: number) { let x = this.x + dx, y = this.y + dy; for (let k = 0; k < 4; k++) { let hit = false; for (const s of this.solids) { const qx = Math.max(s.x0, Math.min(s.x1, x)), qy = Math.max(s.y0, Math.min(s.y1, y)), ax = x - qx, ay = y - qy, d = hyp(ax, ay); if (d >= BODY - 0.01) continue; if (d < 0.001) return; x = qx + ax / d * BODY; y = qy + ay / d * BODY; hit = true; } if (!hit) break; } x = Math.max(BODY, Math.min(W - BODY, x)); y = Math.max(TOP, Math.min(H - BODY, y)); if (this.hits(x, y, BODY - 0.15)) return; this.x = x; this.y = y; }
   private coax(ev: Ev[]) {
-    if ((this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const q0 = this.aim, s = q0 && !q0.spent && this.gap(q0) <= REACH && this.near() ? q0 : this.near(); if (!s || (s !== this.aim && this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22)) { const q = this.almost(); if (!this.following.length || !this.touches(this)) ev.push(this.gathered ? { k: 'gathered' } : q && !this.near(true) ? { k: 'almost', kind: q.kind } : { k: this.near(true) ? 'spent' : 'nospot' }); return; }
+    if (this.t - this.boarded < 50 || (this.pose && this.poseT < 34) || this.animals.some((a) => a.state === 'out')) return; const q0 = this.aim, s = q0 && !q0.spent && this.gap(q0) <= REACH && this.near() ? q0 : this.near(); if (!s || (s !== this.aim && this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22)) { const q = this.almost(); if (!this.following.length || !this.touches(this)) ev.push(this.gathered ? { k: 'gathered' } : q && !this.near(true) ? { k: 'almost', kind: q.kind } : { k: this.near(true) ? 'spent' : 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
     if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const h = this.hole(s), away = this.x > h.x + 6 ? -1 : this.x < h.x - 6 ? 1 : this.x > s.x ? -1 : 1, d = [26, 34, 18, 42].flatMap((k) => [{ x: h.x + away * k, y: s.y + 24 }, { x: h.x - away * k, y: s.y + 24 }, { x: h.x + away * k, y: s.y + 14 }]).find((q) => !this.hits(q.x, q.y, 6) && hyp(q.x - this.x, q.y - this.y) > 18) ?? this.door(s); a.from = h; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; s.spent = true; a.spot = s; a.scared = false; this.took = { x: this.x, y: this.y, t: this.t }; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
     this.pose = 'empty'; this.stats.wrong++; const cost = KNOCK_COST, nap = s.nap; if (cost) this.t = Math.min(this.stage.dawn * TPS - 2, this.t + cost * TPS); if (nap) { s.nap = false; s.spent = true; s.heat = Math.min(s.heat, 0.5); } ev.push({ k: 'empty', cost, why: s.decoy ? 'decoy' : nap ? 'left' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
@@ -257,7 +258,7 @@ export class StillWarmGame {
   private drive(ev: Ev[]) {
     const b = this.buggy, f = this.following; b.t++; this.callBuggy(ev); const d = this.buggyTo - b.x; b.moving = Math.abs(d) > 0.1; if (b.moving) { b.x += Math.sign(d) * Math.min(Math.abs(d), 4.5); b.face = Math.sign(d); }
     if (!f.length || !(this.touches(this) || f.some((a) => this.touches(a, 8)))) return;
-    this.buggyTo = b.x; b.moving = false; for (const a of f) { a.state = 'home'; a.t = 0; this.home++; ev.push({ k: 'home', a: a.id, n: this.home }); }
+    this.buggyTo = b.x; b.moving = false; this.took = { x: this.x, y: this.y, t: this.t }; this.boarded = this.t; for (const a of f) { a.state = 'home'; a.t = 0; this.home++; ev.push({ k: 'home', a: a.id, n: this.home }); }
     if (this.home === this.animals.length) { this.over = 'win'; ev.push({ k: 'win' }); }
   }
   /** how warm the freshest thing on the ground near a point looks, 0 to 1 (what a player sees, not what the animal knows) */

@@ -98,7 +98,7 @@ export default function StillWarmPage() {
   const size = (b: Box) => ({ ...pos(b), width: `${b.w / W * 100}%`, height: `${b.h / H * 100}%` });
   const at = (e: React.PointerEvent): Pt => { const r = cv.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
   const pDown = (e: React.PointerEvent) => { const g = game.current; sound.current?.unlock(); if (!g || scr.current !== 'play' || pausedR.current || introR.current || howR.current) return; const p = at(e), n = g.aim; if (n && Math.hypot(n.x - p.x, n.y - 6 - p.y) < 26) { act.current = true; return; } mouse.current = p; route.current = g.path(g, p); try { (e.target as Element).setPointerCapture(e.pointerId); } catch { /* synthetic */ } };
-  const pMove = (e: React.PointerEvent) => { if (mouse.current) mouse.current = at(e); }, pUp = () => { mouse.current = null; };
+  const pMove = (e: React.PointerEvent) => { if (mouse.current) mouse.current = at(e); }, pUp = () => { mouse.current = null; route.current = []; };
 
   const st = STAGES[save.stage], gs = game.current?.stage ?? st, total = game.current?.animals.length ?? 1;
   const grad = `linear-gradient(to top, ${IRON.map(([p, c]) => `rgb(${c.join(',')}) ${Math.round(p * 100)}%`).join(', ')})`;
