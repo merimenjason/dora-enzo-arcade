@@ -90,7 +90,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.arcade-grid .arcade-icon')].every((i) => i.complete && i.naturalWidth === 64 && i.naturalHeight === 64));
   assert.equal(await page.locator('.arcade-grid .arcade-cabinet').count(), GAME_COUNT - ICON_COUNT);
   assert.equal(await page.locator('.arcade-card[href="/dusty-hollow"] img').getAttribute('src'), '/arcade/icons/dusty-hollow.png');
-  assert.match(await page.locator('.arcade-card[href="/neon-lane"] .arcade-cabinet-screen').textContent(), /💡/);
+  assert.match(await page.locator('.arcade-card[href="/durian-runtuh"] .arcade-cabinet-screen').textContent(), /🌰/);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(wide, 'no sideways scroll on a desktop screen');
   console.log(`PASS ${ICON_COUNT} pixel-art icons load at 64x64 and the other ${GAME_COUNT - ICON_COUNT} games show the cabinet fallback`);

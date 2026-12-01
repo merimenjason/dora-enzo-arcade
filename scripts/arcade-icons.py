@@ -11,6 +11,9 @@
 #  - Dusty Hollow: a cosy seaside village, not a cave: Dora fishing off a jetty below the cottages.
 #  - Fluff Forge: a course maker, not a smithy: Dora's hammer builds bricks, a spring and a cloud.
 #
+# Games 17 to 114 come from sheet-02.png to sheet-08.png in the same folder (see SHEETS), whose cells are found
+# automatically; an icon listed in SINGLES is cut from its own picture instead.
+#
 # Also draws public/arcade/dora.png and enzo.png, the two mascots peeking over the menu's marquee.
 #
 # Run: python3 scripts/arcade-icons.py            (writes the icons and mascots)
@@ -37,6 +40,54 @@ COLS = [
 SLUGS = ['fighter', 'checkpoint-remake', 'checkpoint', 'escape', 'adventure', 'chin-x-pit', 'survival', 'kart',
  'soccer', 'hop', 'dust-bath', 'mountain-retreat', 'paw-buster', 'burrow-town', 'dusty-hollow', 'fluff-forge']
 
+# Arcade order, like SLUGS: the games on each extra sheet, left to right and top to bottom, four to a row.
+SHEETS = {
+ 'sheet-02.png': [
+  'fluffstevania', 'clash', 'hay-maze', 'chinchillas-vs-zombies', 'scribble', 'tactics', 'barrage', 'summit',
+  'poof', 'express', 'moonlight', 'pinball', 'detectives', 'frontier', 'moonpond', 'saga',
+ ],
+ 'sheet-03.png': [
+  'kitchen', 'acorn-hand', 'whisker-ware', 'brawl', 'trek', 'cave', 'hunt', 'putt',
+  'roll', 'pawhaven', 'disco', 'pebble', 'safari', 'dungeon', 'command', 'hayloft',
+ ],
+ 'sheet-04.png': [
+  'parade', 'prism', 'seedstorm', 'driftwood', 'ropeclimb', 'echo', 'snowdrift', 'meadow',
+  'bridges', 'pottery', 'stars', 'orbit', 'pips', 'fold', 'fort', 'curl',
+ ],
+ 'sheet-05.png': [
+  'honey', 'powder', 'cubby', 'kite', 'shadow', 'clatter', 'market', 'band',
+  'tide', 'rally', 'pass', 'smash', 'deep', 'skate', 'balloon', 'glider',
+ ],
+ 'sheet-06.png': [
+  'clocktower', 'tether', 'frame', 'order', 'coin', 'smith', 'combo', 'space',
+  'rulebook', 'snowball', 'league', 'misprint', 'clinic', 'bellspire', 'overclock', 'cloudsteel',
+ ],
+ 'sheet-07.png': [
+  'salt-dust', 'brinelight', 'above-and-below', 'every-creature', 'after-dark', 'highburrow', 'cloudpop', 'straits',
+  'jade-street', 'tembusu', 'lookout-ridge', 'kopi', 'dragon-playground', 'moth-hoop', 'tambak', 'neon-lane',
+ ],
+ 'sheet-08.png': [
+  'jong', 'squall',
+ ],
+}
+# Icons redrawn on their own because their sheet cell came out wrong: slug -> picture in art/arcade-icons.
+SINGLES = {
+ 'poof': 'single-poof.webp',
+ 'whisker-ware': 'single-whisker-ware.webp',
+ 'pebble': 'single-pebble.webp',
+ 'ropeclimb': 'single-ropeclimb.webp',
+ 'bridges': 'single-bridges.webp',
+ 'rally': 'single-rally.webp',
+ 'snowball': 'single-snowball.webp',
+ 'clinic': 'single-clinic.webp',
+ 'salt-dust': 'single-salt-dust.webp',
+ 'every-creature': 'single-every-creature.webp',
+ 'jong': 'single-jong.webp',
+ 'squall': 'single-squall.webp',
+}
+# Icons that never came out right. Their games keep the menu's cabinet.
+LEFT_OUT = set()
+
 # Shared palette for hand-drawn pixels, picked from the sheet.
 OUTLINE = (38, 26, 34, 255)
 P = {
@@ -59,13 +110,106 @@ def cut(i):
   r, c = divmod(i, 4)
   (y0, y1), (x0, x1) = ROWS[r], COLS[r][c]
   crop = Image.open(SHEET).convert('RGBA').crop((x0, y0, x1, y1))
-  crop = crop.crop(crop.getbbox())
+  return square(crop.crop(crop.getbbox()))
+
+
+def square(crop):
+  """A trimmed picture on a square transparent canvas with a little air, at N x N."""
   w, h = crop.size
   s = round(max(w, h) * 1.06)
   sq = Image.new('RGBA', (s, s), (0, 0, 0, 0))
   sq.paste(crop, ((s - w) // 2, (s - h) // 2))
   # Premultiply before scaling so transparent pixels don't bleed dark fringes into the edge.
   return sq.resize((N, N), Image.BOX, reducing_gap=None)
+
+
+# The sheets' gutters carry an invisible haze (alpha under 16, the first sheet's too), so that counts as clear.
+CLEAR, SPECK = 16, 20
+
+
+def runs(v):
+  """The (start, end) runs of True in a row of booleans."""
+  d = np.flatnonzero(np.diff(np.concatenate(([0], v.astype(np.int8), [0]))))
+  return list(zip(d[::2].tolist(), d[1::2].tolist()))
+
+
+def solid_mask(img):
+  """Where a picture has anything in it, without stray specks of under SPECK connected pixels."""
+  m = np.array(img)[:, :, 3] >= CLEAR
+  parent, size, found, prev = [], [], [], []
+  def root(k):
+    while parent[k] != k:
+      parent[k] = parent[parent[k]]; k = parent[k]
+    return k
+  for y in range(m.shape[0]):
+    row = []
+    for x0, x1 in runs(m[y]):
+      k = len(parent)
+      parent.append(k); size.append(x1 - x0)
+      for p0, p1, pk in prev:
+        if p0 < x1 and x0 < p1 and root(k) != root(pk):
+          size[root(pk)] += size[root(k)]; parent[root(k)] = root(pk)
+      row.append((x0, x1, k)); found.append((y, x0, x1, k))
+    prev = row
+  out = np.zeros_like(m)
+  for y, x0, x1, k in found:
+    out[y, x0:x1] = size[root(k)] >= SPECK
+  return out
+
+
+def bands(filled, n, what):
+  """Split a row of booleans into n bands at the clear gap nearest each of the n - 1 grid lines, since a band may have
+  gaps of its own (a flying ball, falling snow). A gap over a quarter of a cell from its grid line isn't a gutter."""
+  r, size = runs(filled), len(filled)
+  cuts = []
+  for k in range(1, n):
+    line = size * k / n
+    gaps = [(0 if a[1] <= line <= b[0] else min(abs(a[1] - line), abs(b[0] - line)), a[1]) for a, b in zip(r, r[1:])]
+    off, at = min(gaps, default=(size, 0))
+    if off > size / n / 4 or at in cuts:
+      raise SystemExit(f'{what}: no clear gutter {k} of {n - 1}; filled runs are {r}')
+    cuts.append(at)
+  out = []
+  for lo, hi in zip([0] + cuts, cuts + [size]):
+    inside = [a for a in r if a[0] >= lo and a[1] <= hi]
+    if not inside:
+      raise SystemExit(f'{what}: an empty cell between {lo} and {hi}')
+    out.append((inside[0][0], inside[-1][1]))
+  return out
+
+
+def cut_cell(img, mask, x0, y0, x1, y1):
+  """One cell of a picture, specks removed, trimmed, squared and scaled."""
+  a = np.array(img)[y0:y1, x0:x1]
+  m = mask[y0:y1, x0:x1]
+  a[~m] = 0
+  ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
+  return square(Image.fromarray(a[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]))
+
+
+def open_art(name):
+  img = Image.open(SHEET.parent / name)
+  if img.mode != 'RGBA' or img.getchannel('A').getextrema()[0] != 0:
+    raise SystemExit(f'{name}: no transparent background')
+  return img
+
+
+def cut_sheet(name, slugs):
+  """Every icon on an extra sheet, found by its gutters, as {slug: N x N image}."""
+  img = open_art(name)
+  mask = solid_mask(img)
+  cols = min(4, len(slugs))
+  boxes = []
+  for y0, y1 in bands(mask.any(1), -(-len(slugs) // cols), f'{name} rows'):
+    boxes += [(x0, y0, x1, y1) for x0, x1 in bands(mask[y0:y1].any(0), cols, f'{name} row at y {y0}')]
+  if len(boxes) != len(slugs):
+    raise SystemExit(f'{name}: {len(boxes)} cells for {len(slugs)} games')
+  return {slug: cut_cell(img, mask, *box) for slug, box in zip(slugs, boxes)}
+
+
+def cut_single(name):
+  img = open_art(name)
+  return cut_cell(img, solid_mask(img), 0, 0, *img.size)
 
 
 def harden(img, colours=48):
@@ -621,6 +765,15 @@ def build():
     img = c.image()
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
+  for name, slugs in SHEETS.items():
+    cells = cut_sheet(name, slugs)
+    for slug in slugs:
+      if slug in LEFT_OUT:
+        (OUT / f'{slug}.png').unlink(missing_ok=True)
+        continue
+      img = Canvas(harden(cut_single(SINGLES[slug]) if slug in SINGLES else cells[slug])).image()
+      img.save(OUT / f'{slug}.png', optimize=True)
+      icons[slug] = img
   print(f'wrote {len(icons)} icons to {OUT.relative_to(ROOT)}')
   return icons
 
