@@ -12,14 +12,20 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **The arcade menu** is redesigned as a cosy pixel arcade: a lit marquee with Dora and Enzo either side of the sign, a brick wall under hanging lights, and a wooden floor. Games sit on a genre shelf down the side (a row of chips on a phone) with a count on every shelf, and each game is a compact cabinet card led by its picture. The first sixteen games have new pixel-art icons; the rest show a little arcade cabinet in the game's colour until theirs are drawn. Search the arcade by title, genre or description from the box at the top (press `/` to jump to it); your search and shelf stay in the address, so a filtered list can be shared. Continue playing now sits beside a Recently played shelf of your last few games, and cards you've played, and the six newest games, are marked. Each card's **i** button opens the game's description, which on a desktop also shows beside the shelf as you point at or tab to a card.
 - **Deployment**: the checks before each deploy now run on eight machines at once and once per pull request, not twice. Jade Street's tests run only when something they depend on has changed, and every night.
+- **Durian Runtuh**: the camera now holds one wide shot of the whole clearing instead of following Dora and pulling back, so a full pile always fits.
 - **Squall**: a key tapped in the middle of a move is kept, a mark shows where a crow will land, and a crow's message comes before "Arms full", since she can shoo it with full arms. The first gust waits until Dora has a free arm.
 
 ### Added
 
+- **Durian Runtuh** joins the arcade menu as game 115: catch falling durians on Dora's head in a Pulau Ubin orchard and take the pile to Enzo's lorry.
 - **Squall** joins the arcade menu as game 114: climb an HDB block and bring the washing in before the rain, in four stages.
 - **Jong** joins the arcade menu as game 113: a 3D lion dance on the high poles, three stages from a Joo Chiat shop opening to an evening finale.
 
 ## 30-11-2026
+
+### Added
+
+- **Durian Runtuh** (preview, at `/durian-runtuh` only, not yet in the arcade menu): durians fall in a Pulau Ubin orchard at night; Dora catches them in the basket on her head and carries the wobbling pile to Enzo's lorry, where a taller pile pays much more per fruit. Five nights, each with one new thing: macaques that steal (throw a durian at them), a boar on a red path, coconuts to keep out from under, and the golden Musang King. Dora and Enzo are the painted 3D models in new orchard clothes, with a clip for every action.
 
 ### Documentation
 

@@ -95,3 +95,7 @@ blender -b -P art/blender/painted_rig.py -- shape.glb old-dora.glb views.json pu
 ```
 
 `views.json` maps `front`, `back`, `left`, `right` to `[prepared image, prep output, weight]`, plus `_fur: {"rgb": [r, g, b]}` for the tail (Dora cream `[0.93, 0.86, 0.76]`, Enzo grey `[0.72, 0.73, 0.78]`). `_fur.mirror` (`POSITIVE_X` or `NEGATIVE_X`, with `mirror_above` as a share of the height) copies one half onto the other when the mesh comes back lopsided. `painted_prep.py` cuts the figure out of a background within 10 levels of the corners' grey, so pale grey fur next to it is kept. The scene uses the texture as is for a `painted` material.
+
+## Durian Runtuh
+
+The four Jong paintings of each chinchilla were repainted by Codex into orchard clothes, edge for edge, so the same image-to-3D shape is reused: `painted_rig.py` bakes the new paintings onto it and takes its clips from `chinchilla.py --outfit ubin`. One clip per action; `tests/durian-models.mjs` fails if a bone carries no skin.
