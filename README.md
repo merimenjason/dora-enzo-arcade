@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twelve original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -122,6 +122,7 @@ Listed in arcade-menu order.
 | 110 | Moth Hoop | `/moth-hoop` | Cross-stitch shooter |
 | 111 | Tambak | `/tambak` | Area capture |
 | 112 | Neon Lane | `/neon-lane` | Maze chase |
+| 113 | Jong | `/jong` | Rhythm lion dance |
 
 ## Run
 
@@ -1797,6 +1798,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:neon` (30 engine tests: the six nights and their mazes, determinism, running and turning, circuits going dark, cicak sight on lit and dark tubes, every speed, the fuse and its catches and tails, the fuse wearing off, being caught in one and two players, running out of lives, the moth, lights out and the win, extra lives, how many cicaks come out, and saves) and `npm run bot:neon` (human-delay bots, 12 seeds a night: with gentle cicaks a careful player and a first-timer clear nearly every night, without them the careful one still clears most and the first-timer clearly fewer, and standing still never clears). `npm run test:e2e:neon` (with `npm run dev` and Playwright) plays it in a muted browser with real keys: the title (key and click), the nights (a locked night stays shut, every option), the brief (key and click), Q from pause ending the run, every solo key, the newest held key winning, a swipe, the swap, eating sparks and putting a circuit out, pause and its options, a fuse blown and a panicked cicak caught, the lights-out card (key and click) and the save opening the next night, the run won, caught on the last life and R to run again, R from pause, and two players each on their own keys, with a 4.5:1 contrast check on every card and the HUD.
 
 **Docs:** [`docs/neon-lane.md`](docs/neon-lane.md).
+
+### 113 · Jong (`/jong`)
+
+**Play:** a 3D lion dance on the high poles, drawn with Three.js and painted models. Dora is the lion's head and Enzo is the tail. They dance along one line of poles, left to right, and a ring closes on the next pole on each drum beat: jump as it closes, and grab the lettuce on the last pole. Three stages open one by one: the shop opening on Joo Chiat Road (8 poles, jumps only), a lunchtime show at a Tampines void deck (9 poles, adds the crowd's calls) and the evening finale (10 poles, adds firecrackers). A call or a string of firecrackers stays until it is answered. A press off the beat is a stumble on the same pole, never a fall. Presses score 3 (perfect) or 2 (good), with +1 from the third good press in a row, and three lanterns light at 35%, 60% and 85% of the stage's best possible score.
+
+**Controls:** Space jumps on the beat and grabs the lettuce, E answers a call or the firecrackers (stages 2 and 3), Enter is Enzo's lift in two players, pressed together with Space on a big leap. Esc or P pauses, R restarts, M is sound. On the start card, A/D or the arrows pick a stage, T sets wide or strict timing and 1/2 one or two players.
+
+**Tests:** `npm run test:jong` (21 checks of the rules, and a check that every main bone of the painted models carries skin) and `npm run bot:jong` (perfect, human-delay and casual bots on every stage, in one and two players, with wide and strict timing). `npm run test:e2e:jong` (with `npm run dev` and Playwright) plays every stage in a muted browser with real keys and checks the fixed camera, that nothing covers the lion, and that the cue and verdict are readable and never on the lion.
+
+**Docs:** [`docs/jong.md`](docs/jong.md).
 
 ## Validation
 

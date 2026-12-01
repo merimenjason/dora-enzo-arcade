@@ -1,0 +1,105 @@
+@import url('https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap');
+
+/* Jong: Chinese New Year red and gold. Lacquer-red panels with a gold rule, cream text, a round display face for the
+   big words. Every panel paragraph sets its own colour (the arcade's global `p` is grey). */
+.jg-shell{--red:#8e1414;--red2:#5d0b0b;--panel:rgba(74,10,10,.9);--gold:#ffcf4a;--gold2:#c9922a;--cream:#fff4dc;--ink:#2a0d06;--jade:#7fe0b0;--hurt:#ffb0a0;
+  position:fixed;inset:0;overflow:hidden;background:#4a0a0a;color:var(--cream);font-family:'Nunito',system-ui,sans-serif;font-weight:600;font-size:clamp(14px,1.35vw,18px);line-height:1.4;user-select:none;-webkit-user-select:none}
+.jg-shell *{box-sizing:border-box}
+.jg-shell p{color:var(--cream);margin:.35em 0;font-size:inherit;line-height:inherit}
+.jg-shell h1,.jg-shell h2{margin:0;font-family:'Lilita One',system-ui,sans-serif;font-weight:400;color:var(--gold);letter-spacing:.02em;line-height:1;text-shadow:0 3px 0 var(--red2)}
+.jg-shell h1{font-size:clamp(48px,7vw,92px)} .jg-shell h2{font-size:clamp(34px,4.6vw,60px)}
+.jg-shell button{font:inherit;font-weight:800;cursor:pointer;color:var(--cream);background:rgba(40,6,6,.85);border:2px solid var(--gold2);border-radius:12px;padding:.5em 1.1em;min-height:44px}
+.jg-shell button:hover:not(:disabled){border-color:var(--gold);background:rgba(70,12,12,.95)}
+.jg-shell button:focus-visible,.jg-shell a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.jg-shell button:disabled{opacity:.7;cursor:default}
+.jg-shell button small{display:block;font-weight:600;font-size:.78em;color:#ffe6b0}
+.jg-shell button.on{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.jg-shell button.on:hover:not(:disabled){background:#ffe07a;color:var(--ink)}
+.jg-shell button.on small{color:#4a2a08}
+.jg-shell .jg-go{background:var(--gold);color:var(--ink);border-color:var(--gold);font-size:1.08em}
+.jg-shell .jg-go:hover:not(:disabled){background:#ffe07a;color:var(--ink)}
+.jg-shell .jg-small{color:#ffe6b0;font-size:.9em}
+.jg-shell .jg-red{color:var(--hurt)}
+.jg-row{display:flex;flex-wrap:wrap;gap:.7em;align-items:center;margin-top:.9em}
+
+.jg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.jg-home{position:absolute;top:12px;left:14px;z-index:30;color:var(--cream);background:rgba(40,6,6,.8);border:1px solid var(--gold2);border-radius:10px;padding:.3em .8em;text-decoration:none;font-weight:800}
+.jg-mute{position:absolute;top:10px;right:14px;z-index:30;font-size:.85em !important;min-height:36px !important;padding:.25em .8em !important}
+
+/* cards */
+.jg-card{position:absolute;inset:0;z-index:20}
+.jg-cardart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.jg-panel{position:relative;background:var(--panel);border:2px solid var(--gold2);border-radius:18px;padding:1.1em 1.4em 1.2em;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.jg-startcard{background:radial-gradient(circle at 20% 30%,#9a1a14,#4a0a0a 70%)}
+/* the painting fills the right of the screen so the panel never covers Enzo */
+.jg-startcard .jg-cardart{left:36%;width:64%}
+.jg-panel-start{position:absolute;left:2%;top:calc(50% + 24px);transform:translateY(-50%);width:33%;min-width:330px;max-height:calc(100vh - 66px);overflow:auto;font-size:.88em;padding-block:.7em .8em}
+.jg-panel-results{position:absolute;left:3.5%;top:10%;width:min(470px,38%)}
+.jg-lede{color:var(--cream) !important}
+.jg-keys{list-style:none;margin:.7em 0;padding:0;display:grid;gap:.32em}
+.jg-keys li{display:flex;flex-wrap:wrap;align-items:center;gap:.3em}
+.jg-keys span{color:var(--cream);margin-right:.5em}
+.jg-shell kbd{display:inline-block;min-width:1.9em;text-align:center;font-family:'Nunito',sans-serif;font-weight:800;color:var(--ink);background:var(--cream);border-radius:6px;border-bottom:3px solid #c9a46a;padding:.02em .4em;font-size:.92em}
+.jg-opts{display:flex;flex-wrap:wrap;gap:.5em;margin-top:.6em}
+.jg-opts button{flex:1 1 9em;text-align:left}
+.jg-stars{display:flex;gap:.4em;margin:.5em 0}
+.jg-stars img{height:3.2em}
+.jg-stars img.off{filter:grayscale(.75) brightness(1.15)}
+.jg-big{font-family:'Lilita One',sans-serif;font-size:1.8em;color:var(--gold) !important}
+/* the new best and the opened stage: full-size, bold, on a dark chip so they read on the panel */
+.jg-shell .jg-best{display:inline-block;color:#0e2a1c !important;background:var(--jade);font-weight:800;font-size:1.05em;border-radius:10px;padding:.15em .7em;margin:.1em 0 .3em}
+.jg-shell .jg-opened{color:var(--gold) !important;font-weight:800;font-size:1.02em}
+.jg-shell .jg-stagename{color:#ffe6b0 !important;font-weight:800;font-size:1.05em;margin:.2em 0 0}
+.jg-stages{display:grid;gap:.35em;margin:.6em 0 .2em}
+.jg-stages button{text-align:left;padding:.35em .9em;min-height:40px}
+.jg-stages button.locked{opacity:.75;border-style:dashed}
+.jg-grades{display:grid;grid-template-columns:1fr 1fr;gap:.25em 1.4em;margin:.5em 0}
+.jg-grades div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,207,74,.25)}
+.jg-grades dt{color:var(--cream)} .jg-grades dd{margin:0;color:var(--gold);font-weight:800}
+.jg-pause{position:absolute;inset:0;z-index:25;display:grid;place-items:center;background:rgba(30,4,4,.55)}
+.jg-pause .jg-panel{max-width:560px;text-align:center}
+.jg-pause .jg-row{justify-content:center}
+
+/* HUD */
+.jg-hud{position:absolute;inset:0;z-index:10;pointer-events:none}
+.jg-top{position:absolute;top:56px;left:14px;right:14px;display:flex;align-items:flex-start;gap:1em}
+.jg-lanterns{display:flex;align-items:center;gap:.25em;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.35em .8em}
+/* each lantern fills from the bottom up and glows once it is full */
+.jg-lantern{position:relative;display:block;height:56px;width:40px}
+.jg-lantern img{position:absolute;inset:0;height:100%;width:100%;object-fit:contain}
+.jg-lantern img:first-child{filter:grayscale(.75) brightness(1.15)}
+.jg-lantern:not(.on) img.lit{filter:brightness(.55) saturate(.55)}
+.jg-lantern.on{filter:drop-shadow(0 0 8px rgba(255,190,60,.9))}
+.jg-score{display:flex;flex-direction:column;margin-left:.5em;line-height:1.05;min-width:5.4em}
+.jg-score b{font-family:'Lilita One',sans-serif;font-weight:400;font-size:1.7em;color:var(--gold)}
+.jg-score small{color:var(--cream);font-weight:800;font-size:max(13px,.82em)}
+/* the way there: the stage's poles at their heights, a chevron over the one the lion is on, and the lettuce at the end */
+.jg-route{position:absolute;right:0;display:flex;align-items:flex-end;gap:14px;height:92px;background:rgba(40,6,6,.86);border:1px solid var(--gold2);border-radius:14px;padding:.4em 1em}
+.jg-route i{position:relative;display:block;width:9px;border-radius:5px 5px 2px 2px;background:#a98f86}
+.jg-route i.done{background:var(--gold2)}
+.jg-route i.here{background:var(--gold);box-shadow:0 0 8px rgba(255,207,74,.9)}
+.jg-route i img{position:absolute;left:50%;bottom:calc(100% + 1px);width:30px;max-width:none;transform:translateX(-50%)}
+.jg-goal{height:44px;align-self:center;margin-left:2px}
+/* the cue: the one place to look. Its middle sits on the next pole's cap (or the lettuce) and a ring closes on it on every beat */
+.jg-cue{position:absolute;width:0;height:0}
+.jg-target,.jg-closing{position:absolute;left:-37px;top:-37px;width:74px;height:74px;border-radius:50%}
+.jg-target{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:5px solid var(--gold);background:rgba(40,6,6,.86);box-shadow:0 0 0 3px rgba(40,6,6,.9)}
+.jg-target b{color:var(--cream);font-weight:800;font-size:18px;line-height:1.15} .jg-target b.big{font-family:'Lilita One',sans-serif;font-weight:400;font-size:40px;line-height:1}
+.jg-closing{border:6px solid #fff3c4;box-shadow:0 0 0 2px rgba(40,6,6,.75),inset 0 0 0 2px rgba(40,6,6,.75)}
+/* green while a press counts, gold-white right on the beat */
+.jg-cue.now .jg-target{border-color:var(--jade)} .jg-cue.hit .jg-target{border-color:#fff;background:#1f6b48}
+.jg-cue.order .jg-target{background:#a3330c} .jg-cue.order.hit .jg-target{background:#1f6b48}
+.jg-cue.wait .jg-target,.jg-cue.wait .jg-closing{visibility:hidden}
+.jg-cue.off .jg-target,.jg-cue.off .jg-closing{display:none}
+.jg-say{position:absolute;left:-37px;top:48px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:max-content;max-width:420px}
+.jg-cue.side .jg-say{left:56px;top:-34px}
+.jg-shell .jg-prompt{font-weight:800;font-size:20px;line-height:1.2;padding:.25em .8em;border-radius:12px;background:rgba(40,6,6,.93);border:1px solid var(--gold2);margin:0}
+.jg-shell .jg-cue.order .jg-prompt{background:var(--gold);color:var(--ink);border-color:#fff3c4}
+.jg-shell .jg-verdict{font-family:'Lilita One',sans-serif;font-size:24px;line-height:1.2;padding:.15em .7em .3em;border-radius:14px;background:rgba(30,4,4,.95);border:2px solid rgba(255,200,80,.55);margin:0}
+.jg-shell .jg-verdict.gold{color:var(--gold)} .jg-shell .jg-verdict.good{color:var(--jade)} .jg-shell .jg-verdict.bad{color:var(--hurt)} .jg-shell .jg-verdict.info{color:var(--cream)}
+.jg-prompt img{display:inline-block;height:38px;margin:-8px .4em -8px 0;vertical-align:middle}
+/* a small line under the verdict: the beat in the middle, the press left of it (early) or right (late) */
+.jg-lean{position:relative;display:block;height:8px;margin-top:5px;min-width:130px;border-radius:4px;background:#6d4a44}
+.jg-lean i{position:absolute;left:calc(50% - 2px);top:-2px;width:4px;height:12px;background:#fff3c4}
+.jg-lean b{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:currentColor;border:2px solid #1e0404}
+@media (max-width:900px){.jg-panel-start,.jg-panel-results{width:auto;right:3.5%}.jg-startcard .jg-cardart{left:0;width:100%}}
