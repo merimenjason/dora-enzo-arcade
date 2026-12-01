@@ -60,17 +60,20 @@ def sheet(name, cols, rows, ref, height, pts, baseline='row'):
     at.save(OUT / f'{name}.webp', quality=88, method=6); manifest[name] = out; print(name, at.size)
 
 WARM = [(0, 0.02), (0.1, 0.06), (0.3, 0.4), (0.5, 0.66), (0.7, 0.83), (0.85, 0.94), (1, 1)]
-sheet('dora1', 6, 4, 18, 42, [(0, 0.0), (0.17, 0.04), (0.28, 0.22), (0.42, 0.38), (0.6, 0.82), (0.8, 0.95), (1, 1)])
-sheet('dora2', 6, 4, 11, 42, [(0, 0.0), (0.17, 0.04), (0.28, 0.22), (0.42, 0.38), (0.6, 0.82), (0.8, 0.95), (1, 1)])
-sheet('enzo', 4, 4, 4, 62, [(0, 0.02), (0.15, 0.14), (0.3, 0.36), (0.5, 0.6), (0.7, 0.72), (0.9, 0.84), (1, 0.97)])
+FUR = [(0, 0.0), (0.2, 0.1), (0.4, 0.4), (0.6, 0.62), (0.75, 0.76), (0.9, 0.93), (1, 1)]
+sheet('dora1', 6, 4, 18, 41, FUR)
+sheet('dora2', 6, 4, 11, 41, FUR)
+sheet('enzo', 4, 4, 4, 62, [(0, 0.02), (0.08, 0.1), (0.16, 0.3), (0.24, 0.44), (0.35, 0.52), (0.5, 0.64), (0.7, 0.76), (0.9, 0.92), (1, 1)])
 for k, h in dict(loris=27, civet=30, mousedeer=31, porcupine=28, otter=29, colugo=30, fishingcat=32, pangolin=26, binturong=33, cub=31).items():
     sheet(k, 4, 3, 4 if k != 'pangolin' else 4, h, WARM if k != 'pangolin' else [(0, 0.02), (0.3, 0.14), (0.6, 0.5), (0.8, 0.8), (1, 0.97)])
 def props(name, dims, pts):
     """props of one sheet have their own heights, so each row of dims is a world height"""
     global manifest
     sheet(name, 4, 3, 0, 60, pts, baseline='own')
-props('props1', None, [(0, 0.0), (0.15, 0.02), (0.3, 0.1), (0.45, 0.25), (0.6, 0.38), (1, 0.6)])
+props('props1', None, [(0, 0.0), (0.15, 0.04), (0.3, 0.17), (0.45, 0.34), (0.6, 0.46), (1, 0.6)])
 props('props2', None, [(0, 0.0), (0.15, 0.03), (0.3, 0.12), (0.45, 0.27), (0.65, 0.6), (0.8, 0.8), (1, 1)])
+sheet('props3', 4, 3, 0, 60, [(0, 0.0), (0.2, 0.06), (0.4, 0.27), (0.6, 0.44), (0.8, 0.54), (1, 0.6)], baseline='own')
+sheet('paws', 4, 3, 1, 30, [(0, 0), (1, 1)], baseline='own')
 sheet('fx', 4, 3, 1, 40, [(0, 0), (1, 1)], baseline='own')
 def grey(name, size, pts, q=80):
     p = SRC / f'{name}.png'
@@ -81,14 +84,21 @@ for i in range(1, 11):
     p = SRC / f'ground{i}.png'
     if not p.exists(): print('missing ground', i); continue
     # every ground is stretched to the same cool range, so prints read the same on all of them
-    a = np.asarray(Image.open(p).convert('L').resize((1200, 800), Image.LANCZOS).crop((0, 70, 1200, 730))).astype(np.float32); lo, hi = np.percentile(a, 2), np.percentile(a, 98); a = np.clip(0.185 + (a - lo) / (hi - lo) * 0.115, 0.14, 0.32) * 255
+    a = np.asarray(Image.open(p).convert('L').resize((1200, 800), Image.LANCZOS).crop((0, 70, 1200, 730))).astype(np.float32); lo, hi = np.percentile(a, 2), np.percentile(a, 98); a = np.clip(0.11 + (a - lo) / (hi - lo) * 0.14, 0.08, 0.27) * 255
     Image.fromarray(a.astype(np.uint8)).save(OUT / f'ground{i}.webp', quality=80, method=6)
 p = SRC / 'tiles.png'
 if p.exists():
     im = Image.open(p).convert('L'); w, h = im.width // 2, im.height // 2
-    for n, (x, y, lo, hi) in dict(water=(0, 0, 0.05, 0.3), boards=(w, 0, 0.2, 0.4), hot=(0, h, 0.56, 0.72), road=(w, h, 0.05, 0.16)).items():
+    for n, (x, y, lo, hi) in dict(water=(0, 0, 0.05, 0.3), boards=(w, 0, 0.2, 0.36), hot=(0, h, 0.5, 0.64), road=(w, h, 0.05, 0.16)).items():
         a = np.asarray(im.crop((x + 4, y + 4, x + w - 4, y + h - 4)).resize((600, 400), Image.LANCZOS)).astype(np.float32); l, u = np.percentile(a, 2), np.percentile(a, 98); Image.fromarray((np.clip(lo + (a - l) / (u - l) * (hi - lo), 0, 1) * 255).astype(np.uint8)).save(OUT / f'tile-{n}.webp', quality=82, method=6)
 for n in ('title', 'win', 'lose', 'howto'): grey(n, (1320, 726), [(0, 0.02), (1, 1)])
+# the passengers of the win picture: each animal's happy frame, large
+P_ = []
+for k in ('loris', 'civet', 'mousedeer', 'porcupine', 'otter', 'colugo', 'fishingcat', 'pangolin', 'binturong', 'cub'):
+    g, al = key(SRC / f'{k}.png'); H, W = al.shape; lab, n = ndimage.label(al > 0.25); best = max((i for i in range(1, n + 1) if (lambda c: c[0] > H * 2 / 3 and c[1] > W * 0.75)(ndimage.center_of_mass(lab == i))), key=lambda i: (lab == i).sum()); m = ndimage.binary_dilation(lab == best, iterations=3); a = np.where(m, al, 0); ys, xs = np.where(a > 0.05); G = curve(g, WARM if k != 'pangolin' else [(0, 0.02), (0.3, 0.14), (0.6, 0.5), (0.8, 0.8), (1, 0.97)]); P_.append(Image.merge('LA', (Image.fromarray(np.clip(G, 0, 255).astype(np.uint8)), Image.fromarray((a * 255).astype(np.uint8)))).convert('RGBA').crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)))
+at = Image.new('RGBA', (sum(q.width + 4 for q in P_), max(q.height for q in P_))); x = 0; out = []
+for q in P_: at.paste(q, (x, 0)); out.append([x, 0, q.width, q.height, q.width / 2, q.height]); x += q.width + 4
+at.save(OUT / 'riders.webp', quality=88, method=6); manifest['riders'] = out
 for p in sorted(SRC.glob('album-*.png')): Image.open(p).convert('RGB').resize((960, 640), Image.LANCZOS).save(OUT / f'{p.stem}.webp', quality=82, method=6)
 p = SRC / 'icon.png'
 if p.exists():  # the menu emblem, through the iron palette, for public/arcade/icons/still-warm.png

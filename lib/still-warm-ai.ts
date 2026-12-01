@@ -1,8 +1,8 @@
-// Still Warm: bots for tuning. They see only the heat field (what the picture shows), through a reaction delay and noise.
+// Still Warm: bots for tuning. They see only what the picture shows (prints inside the circle, and a hiding place's own warmth when close), through a reaction delay and noise.
 import { H, RANGE, TPS, W, rng, type Input, type Pt, type Spot, type StillWarmGame } from './still-warm-game.js';
 /** delay: ticks before it acts on what it sees; noise: how badly it judges a colour; pause: share of the time it stands and looks; lamp: seconds without progress before it asks Enzo */
 export interface Mind { delay: number; noise: number; pause: number; lamp: number }
-export const MINDS: Record<'casual' | 'steady' | 'sharp', Mind> = { casual: { delay: 15, noise: 0.22, pause: 0.5, lamp: 30 }, steady: { delay: 13, noise: 0.12, pause: 0.22, lamp: 60 }, sharp: { delay: 12, noise: 0.04, pause: 0.03, lamp: 999 } };
+export const MINDS: Record<'fumbler' | 'casual' | 'steady' | 'sharp', Mind> = { fumbler: { delay: 20, noise: 0.5, pause: 0.9, lamp: 40 }, casual: { delay: 15, noise: 0.22, pause: 0.5, lamp: 30 }, steady: { delay: 13, noise: 0.12, pause: 0.22, lamp: 60 }, sharp: { delay: 12, noise: 0.04, pause: 0.03, lamp: 999 } };
 export function makeBot(m: Mind, seed: number) {
   const r = rng(seed * 977 + 5); let think = 0, look = 0, path: Pt[] = [], goal: Spot | null = null, act = 0, since = 0, team = 0; const tried = new Map<Spot, number>(), been: { x: number; y: number; t: number }[] = [];
   return (g: StillWarmGame): Input => {
@@ -21,13 +21,13 @@ export function makeBot(m: Mind, seed: number) {
       }
       been.push({ x: g.x, y: g.y, t: g.t }); if (been.length > 60) been.shift();
     }
-    if (g.t < look) return { hint }; if (goal && g.near() === goal && Math.hypot(goal.x - g.x, goal.y - g.y) < 36) { act = g.t + m.delay; return {}; }
+    if (g.t < look) return { hint }; if (goal && g.near() === goal && m.noise < 0.4 && !goal.decoy && (g.stage.cold ? g.glow(goal) > 0.6 : g.stage.warmTrees ? !goal.who : g.glow(goal) < 0.3)) { tried.set(goal, g.t); goal = null; path = []; think = g.t + m.delay; return {}; } if (goal && g.near() === goal) { act = g.t + m.delay; return {}; }
     while (path.length && Math.hypot(path[0].x - g.x, path[0].y - g.y) < 3) path.shift(); if (!path.length) { if (goal && g.near() !== goal) { tried.set(goal, g.t); goal = null; } return { hint }; } return { x: path[0].x - g.x, y: path[0].y - g.y, hint };
   };
 }
-function evidence(g: StillWarmGame, s: Spot) { const d = g.door(s), v = Math.max(g.seen(d.x, d.y, 12), g.seen(s.x - 24, s.y, 5), g.seen(s.x + 24, s.y, 5)); if (g.stage.cold && s.kind === 'stone') { const c = Math.max(0, -g.seen(s.x, s.y + 12, 16)); return c * 2 + (c ? 0.3 : 0) + (s.heat < 0.3 ? 0.2 : 0); }
+function evidence(g: StillWarmGame, s: Spot) { const d = g.door(s), v = Math.max(g.seen(d.x, d.y, 12), g.seen(s.x - 24, s.y, 5), g.seen(s.x + 24, s.y, 5)); if (s.spent) return 0; if (g.stage.cold && s.kind === 'stone') { if (Math.hypot(s.x - g.x, s.y - g.y) > 96) return v; const c = Math.max(0, -g.seen(s.x, s.y + 12, 16)); return c * 2 + (c ? 0.3 : 0) + (s.heat < 0.3 ? 0.2 : 0); }
   // a place that is stone cold shows dark, and the line beside Dora says so
-  return !g.stage.warmTrees && !g.stage.cold && s.heat < 0.12 ? 0 : v; }
+  return !g.stage.warmTrees && !g.stage.cold && g.close(s) > 0.8 && g.glow(s) < 0.12 && !s.decoy ? 0 : g.close(s) > 0.8 && g.stage.warmTrees && s.kind === 'tree' ? (s.who ? 1.2 : v * 0.3) : v + (s.decoy ? 0 : g.glow(s) * 0.6); }
 /** knows where everything is: used only to prove a stage can be won */
 export function solver() { let path: Pt[] = []; return (g: StillWarmGame): Input => { const a = g.animals.find((q) => q.state !== 'follow' && q.state !== 'home'); if (g.pose) return {}; if (a?.spot && a.state === 'hide') { if (g.near() === a.spot) return { act: true }; if (g.t % 20 === 0 || !path.length) path = g.path(g, g.door(a.spot)); } else if (!a) { if (g.t % 20 === 0 || !path.length) path = g.path(g, { x: g.gate.x, y: g.gateY }); } else path = []; while (path.length && Math.hypot(path[0].x - g.x, path[0].y - g.y) < 3) path.shift(); return path.length ? { x: path[0].x - g.x, y: path[0].y - g.y } : {}; }; }
 export function play(g: StillWarmGame, bot: (g: StillWarmGame) => Input) { while (!g.over) { const i = bot(g), d = Math.hypot(i.x ?? 0, i.y ?? 0) || 1; g.step({ ...i, x: (i.x ?? 0) / d, y: (i.y ?? 0) / d }); } return g; }

@@ -14,33 +14,33 @@ export interface Stage {
 }
 const S = (s: Stage) => s;
 export const STAGES: Stage[] = [
-  S({ id: 0, place: 'Fishing Cat Trail', animal: 'loris', one: 'slow loris', many: 'slow lorises', news: 'A slow loris has slipped out. Its paw prints are still warm: follow them.', stay: 75, stars: [25, 50], dawn: 240, map: [
+  S({ id: 0, place: 'Keeper’s Path', animal: 'loris', one: 'slow loris', many: 'slow lorises', news: 'A slow loris has slipped out. Its paw prints are still warm: follow them.', stay: 75, stars: [15, 30], dawn: 240, map: [
     '####################',
     '##....####......B.##',
     '#..D........##.....#',
     '#......##..####....#',
-    '#.....####..##..L..#',
+    '#.3...####..##..L..#',
     '#......##.......2..#',
     '##.......T..1......#',
     '#...a.........oo...#',
     '#.@....##.....###..#',
     '#.....####.....##..#',
     '===_==========_=====',
-  ], walks: [{ from: 'a', via: ['1', '2'], to: ['L0'] }], ghosts: [] }),
-  S({ id: 1, place: 'East Lodge Crossing', animal: 'civet', one: 'palm civet', many: 'palm civets', news: 'Old trails cross the new one. White and yellow is just now. Purple is long ago.', stay: 50, stars: [32, 60], dawn: 240, map: [
+  ], walks: [{ from: 'a', via: ['3', '1', '2'], to: ['L0'] }], ghosts: [] }),
+  S({ id: 1, place: 'East Lodge Crossing', animal: 'civet', one: 'palm civet', many: 'palm civets', news: 'Old trails cross the new one. White and yellow is just now. Purple is long ago.', stay: 50, stars: [26, 45], dawn: 240, map: [
     '####################',
     '##....C..##..6..B.##',
     '#..3.......2.......#',
     '#....##..T.....##..#',
-    '#...####......####.#',
+    '#...####.D....####.#',
     '#....##...1....##..#',
     '#B.4............o..#',
     '##.......##.....L..#',
     '#......a.##...5....#',
     '#..@.....##........#',
     '===_============_===',
-  ], walks: [{ from: 'a', via: ['1', '2'], to: ['B0', 'L0'] }], ghosts: [{ pts: ['a', '3', '4'], age: 30 }, { pts: ['4', '1', '5'], age: 42 }] }),
-  S({ id: 2, place: 'Rain Boardwalk', animal: 'mousedeer', one: 'mousedeer', many: 'mousedeer', news: 'Rain cools prints fast. Under the covered boardwalk they last.', rain: true, stay: 45, stars: [45, 80], dawn: 240, map: [
+  ], walks: [{ from: 'a', via: ['1', '4'], to: ['C0', 'B0'] }, { from: 'a', via: ['1', '2'], to: ['B1', 'L0'] }, { from: '3', via: ['2', '1', '5'], to: ['L0', 'B1', 'C0'] }], ghosts: [{ pts: ['a', '3', '6'], age: 26 }, { pts: ['4', '2', '5'], age: 34 }] }),
+  S({ id: 2, place: 'Rain Boardwalk', animal: 'mousedeer', one: 'mousedeer', many: 'mousedeer', news: 'Rain cools prints fast. Under the covered boardwalk they last.', rain: true, stay: 45, stars: [52, 85], dawn: 240, map: [
     '####################',
     '##.B....##......D.##',
     '#....3..##..4......#',
@@ -52,25 +52,25 @@ export const STAGES: Stage[] = [
     '#....a..##..5......#',
     '##@.....##......B.##',
     '====_=========_=====',
-  ], walks: [{ from: 'a', via: ['1', '5'], to: ['B1', 'L0'] }, { from: 'a', via: ['3'], to: ['B0', 'D0'] }], ghosts: [] }),
-  S({ id: 3, place: 'Tram Depot', animal: 'porcupine', one: 'porcupine', many: 'porcupines', news: 'Engines, lamps and compost stay warm too. Only an animal leaves prints.', slips: 1, stay: 45, stars: [65, 115], dawn: 240, map: [
+  ], walks: [{ from: 'a', via: ['1', '5'], to: ['B1', 'L0'] }, { from: 'a', via: ['3'], to: ['B0', 'D0'] }, { from: '3', via: ['4', '5'], to: ['L0', 'B1', 'C0', 'D0'] }], ghosts: [{ pts: ['5', '4', '3'], age: 20 }] }),
+  S({ id: 3, place: 'Tram Depot', animal: 'porcupine', one: 'porcupine', many: 'porcupines', news: 'Engines, lamps and compost stay warm too. Only an animal leaves prints.', stay: 45, stars: [34, 75], dawn: 240, map: [
     '####################',
     '##.....K.##....B..##',
     '#...4......P.....D.#',
     '#.C...##.......G...#',
     '#....####..3.......#',
-    '###...##.......###.#',
+    '###...##..L....###.#',
     '#..........2....C..#',
     '#..P..1...##.......#',
     '#.........##...E...#',
     '#..@......##.......#',
     '===_============_===',
-  ], walks: [{ from: '1', via: ['2'], to: ['C1', 'D0'] }, { from: '1', via: ['3', '4'], to: ['C0', 'B0'] }], ghosts: [{ pts: ['2', '3'], age: 40 }] }),
-  S({ id: 4, place: 'Otter Bank', animal: 'otter', one: 'otter', many: 'otters', news: 'Three otters set off together, then split. Bring the whole family.', stay: 55, stars: [65, 110], dawn: 270, map: [
+  ], walks: [{ from: '1', via: ['2'], to: ['C1', 'D0'] }, { from: '1', via: ['3', '4'], to: ['C0', 'B0'] }, { from: '4', via: ['1', '2', '3'], to: ['D0', 'C1', 'B0'] }], ghosts: [{ pts: ['4', '3', '2'], age: 26 }] }),
+  S({ id: 4, place: 'River Bank', animal: 'otter', one: 'otter', many: 'otters', news: 'Three otters set off together, then split. Bring the whole family.', stay: 55, stars: [45, 75], dawn: 270, map: [
     '####################',
     '##..B...~~~...L...##',
     '#.......~~~........#',
-    '#..o....~~~~...4...#',
+    '#..o....~~~~.C.4...#',
     '#....2..~~~~....o..#',
     '#D.......~~~~......#',
     '#....##..1~~~...##.#',
@@ -78,8 +78,8 @@ export const STAGES: Stage[] = [
     '#....##....~~~..##.#',
     '##.@...a...~~~..U.##',
     '=====_==========_===',
-  ], walks: [{ from: 'a', via: ['1', '2'], to: ['B0'] }, { from: 'a', via: ['1', '2'], to: ['D0'] }, { from: 'a', via: ['1', '4'], to: ['L0', 'U0'] }], ghosts: [] }),
-  S({ id: 5, place: 'Tall Trees', animal: 'colugo', one: 'colugo', many: 'colugos', news: 'A colugo glides from tree to tree. It only leaves warmth where it lands.', glide: true, slips: 1, stay: 40, stars: [80, 135], dawn: 240, map: [
+  ], walks: [{ from: 'a', via: ['1', '2'], to: ['B0'] }, { from: 'a', via: ['1', '2'], to: ['D0'] }, { from: 'a', via: ['1', '4'], to: ['L0', 'U0'] }], ghosts: [{ pts: ['a', '3', '4'], age: 32 }] }),
+  S({ id: 5, place: 'Tall Trees', animal: 'colugo', one: 'colugo', many: 'colugos', news: 'A colugo glides from tree to tree. It only leaves warmth where it lands.', glide: true, stay: 40, stars: [46, 75], dawn: 240, map: [
     '####################',
     '##....Y....Y..###Y##',
     '##.o..........##...#',
@@ -91,21 +91,21 @@ export const STAGES: Stage[] = [
     '#...Y.......Y......#',
     '#....@............##',
     '=====_========_=====',
-  ], walks: [{ from: 'Y7', via: ['Y4', 'Y3'], to: ['Y0', 'Y1'] }, { from: 'Y8', via: ['Y5'], to: ['Y2', 'Y6'] }], ghosts: [] }),
-  S({ id: 6, place: 'Stilt Stream', animal: 'fishingcat', one: 'fishing cat', many: 'fishing cats', news: 'The stream washes prints away. Find where the cat climbed out: it drips warm water.', slips: 1, stay: 50, stars: [72, 120], dawn: 260, map: [
+  ], walks: [{ from: 'Y7', via: ['Y4', 'Y3'], to: ['Y0', 'Y1'] }, { from: 'Y8', via: ['Y5'], to: ['Y2', 'Y6'] }, { from: 'Y2', via: ['Y4', 'Y8'], to: ['Y7', 'Y3', 'Y0'] }], ghosts: [] }),
+  S({ id: 6, place: 'Stilt Stream', animal: 'fishingcat', one: 'fishing cat', many: 'fishing cats', news: 'The stream washes prints away. Find where the cat climbed out: it drips warm water.', stay: 50, stars: [42, 75], dawn: 260, map: [
     '####################',
     '#..L....##......B.##',
     '#.......##..5......#',
     '##.3..~~~~~~~~~....#',
     '#..~~~~~~~~~~~~~~..#',
-    '#.~~~~.o##o...~~~~~~',
+    '#.~~~~.o##o.U.~~~~~~',
     '#.~~~...##.....~~~~~',
     '#.~~.1......4...o..#',
     '#.~~...##........D.#',
     '##.a.@...##.C....###',
     '======_=======_=====',
-  ], walks: [{ from: 'a', via: ['2~3,6', '3'], to: ['L0'] }, { from: 'a', via: ['2~3,6', '2~9,4', '5'], to: ['B0', 'D0'] }], ghosts: [{ pts: ['1', '4'], age: 34 }] }),
-  S({ id: 7, place: 'Pangolin Slope', animal: 'pangolin', one: 'pangolin', many: 'pangolins', news: 'The slope kept the day’s heat. A curled pangolin is the COLD spot, colder by the minute.', cold: true, slips: 1, stay: 60, stars: [60, 110], dawn: 240, map: [
+  ], walks: [{ from: 'a', via: ['2~3,6', '3'], to: ['L0'] }, { from: 'a', via: ['2~3,6', '2~9,4', '5'], to: ['B0', 'D0'] }, { from: '1', via: ['4'], to: ['C0', 'D0'] }], ghosts: [{ pts: ['1', '4'], age: 34 }] }),
+  S({ id: 7, place: 'Sunbaked Slope', animal: 'pangolin', one: 'pangolin', many: 'pangolins', news: 'Here the stones are warm. A curled pangolin is COLD, and chills the ground round it.', cold: true, stay: 60, stars: [22, 40], dawn: 240, map: [
     '####################',
     '##.o......2......o##',
     '##wwwwwww.....wwww.#',
@@ -117,8 +117,8 @@ export const STAGES: Stage[] = [
     '#.....a....##..3...#',
     '#..@.......##......#',
     '====_==========_====',
-  ], walks: [{ from: 'a', via: [], to: ['S0', 'S2'] }, { from: 'a', via: ['1'], to: ['S1', 'S5'] }], ghosts: [] }),
-  S({ id: 8, place: 'Bearcat Terrace', animal: 'binturong', one: 'binturong', many: 'binturongs', news: 'These trees hold the day’s heat and look alike. Only the prints tell you which one is climbed.', warmTrees: true, slips: 1, stay: 50, stars: [65, 120], dawn: 250, map: [
+  ], walks: [{ from: 'a', via: [], to: ['S0', 'S2'] }, { from: 'a', via: ['1'], to: ['S1', 'S5'] }, { from: '3', via: ['2'], to: ['S3', 'S4', 'S2'] }], ghosts: [] }),
+  S({ id: 8, place: 'Fig Terrace', animal: 'binturong', one: 'binturong', many: 'binturongs', news: 'Every tree here is warm. A climbed one has paw prints on its bark: look when you are close.', warmTrees: true, stay: 50, stars: [40, 65], dawn: 250, map: [
     '####################',
     '#...Y....Y....Y...##',
     '#..................#',
@@ -130,8 +130,8 @@ export const STAGES: Stage[] = [
     '#.....a.........4..#',
     '##.@....Y...Y......#',
     '===_===========_====',
-  ], walks: [{ from: 'a', via: ['1', '3'], to: ['Y1', 'Y2'] }, { from: 'a', via: ['1', '2'], to: ['Y4', 'Y7'] }], ghosts: [{ pts: ['a', '4', '2'], age: 32 }] }),
-  S({ id: 9, place: 'Leopard Hill', animal: 'cub', one: 'clouded leopard cub', many: 'cubs', news: 'Rain, engines, old trails and a stream. The cub wants to play: coax it three times.', rain: true, slips: 2, stay: 40, stars: [75, 130], dawn: 280, map: [
+  ], walks: [{ from: 'a', via: ['1', '3'], to: ['Y1', 'Y2'] }, { from: 'a', via: ['1', '2'], to: ['Y4', 'Y7'] }, { from: '2', via: ['3', '1'], to: ['Y0', 'Y6', 'Y5'] }], ghosts: [{ pts: ['a', '4', '2'], age: 26 }, { pts: ['2', '3'], age: 34 }] }),
+  S({ id: 9, place: 'Mandai Hill', animal: 'cub', one: 'clouded leopard cub', many: 'cubs', news: 'The cub wants to play: it runs off twice before it follows. Coax it three times.', rain: true, slips: 2, stay: 40, stars: [40, 75], dawn: 280, map: [
     '####################',
     '##~~~~~~.1..C..s.B##',
     '~~~~~~~~~~.###.s...#',

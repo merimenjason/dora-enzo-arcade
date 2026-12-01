@@ -8,7 +8,9 @@ import { StillWarmSound } from './sound';
 import './still-warm.css';
 
 type Screen = 'title' | 'play' | 'win' | 'lose' | 'album';
-interface Hud { x: number; y: number; tip: string; aim: Pt; temp: number; near: { x: number; y: number; big: boolean } | null; buggy: Pt | null; hint: { x: number; y: number } | null; hintWait: number; home: number; follow: number; dawn: number; secs: number; say: { text: string; x: number; y: number } | null }
+interface Box { x: number; y: number; w: number; h: number }
+interface Hud { line: string; loud: boolean; temp: number; near: Box | null; below: boolean; box: Box | null; hint: Pt | null; hintWait: number; home: number; dawn: number; secs: number; jump: boolean }
+const HALF: Record<string, [number, number]> = { tree: [30, 36], engine: [52, 26], lamp: [14, 30], log: [32, 21], stone: [23, 17] };
 const KEYS: Record<string, [number, number]> = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const FACTS = ['Her big eyes drink in the dark. She will not hurry for anyone.', 'Climbs like a cat, loves fruit, and leaves the seeds wherever it goes.', 'No taller than a rabbit. When it is nervous it drums its feet.', 'Rattles its quills before it would ever use them.', 'They hunt, nap and argue as one family.', 'The best glider of any mammal: a hundred metres from one leap.', 'Dives for its dinner, and does not mind getting its ears wet.', 'Its scales hold no heat at all. It sleeps in its own armour.', 'Smells of warm popcorn, so the keepers always know it has been by.', 'Can walk down a tree head first. Thinks everything is a game.'];
 const NAMES = ['Sunda slow loris', 'Common palm civet', 'Lesser mousedeer', 'Malayan porcupine', 'Small-clawed otters', 'Colugo', 'Fishing cat', 'Sunda pangolin', 'Binturong', 'Clouded leopard cub'];
@@ -23,7 +25,7 @@ export default function StillWarmPage() {
   const [ready, setReady] = useState(false), [failed, setFailed] = useState('');
   const [screen, setScreenS] = useState<Screen>('title'), scr = useRef<Screen>('title'), [paused, setPausedS] = useState(false), pausedR = useRef(false), [how, setHowS] = useState(false), howR = useRef(false), [intro, setIntroS] = useState(false), introR = useRef(false), [zoom, setZoom] = useState(-1);
   const [save, setSaveS] = useState<Save>(() => parseSave(null)), saveR = useRef(save), [hud, setHud] = useState<Hud | null>(null), [res, setRes] = useState<{ stars: number; secs: number; best: boolean; opened: boolean; fresh: boolean; wrong: number; hints: number; home: number; of: number } | null>(null);
-  const held = useRef(new Set<string>()), act = useRef(false), ask = useRef(false), mouse = useRef<Pt | null>(null), route = useRef<Pt[]>([]), say = useRef<{ text: string; until: number; x: number; y: number } | null>(null), plays = useRef(0), log = useRef<string[]>([]), manual = useRef(false), overAt = useRef(-1);
+  const held = useRef(new Set<string>()), act = useRef(false), ask = useRef(false), mouse = useRef<Pt | null>(null), route = useRef<Pt[]>([]), say = useRef<{ text: string; until: number } | null>(null), jumpAt = useRef(-1e9), plays = useRef(0), log = useRef<string[]>([]), manual = useRef(false), overAt = useRef(-1);
   const setScreen = (s: Screen) => { scr.current = s; setScreenS(s); };
   const still = () => { held.current.clear(); act.current = ask.current = false; mouse.current = null; route.current = []; };
   const setPaused = (p: boolean) => { pausedR.current = p; setPausedS(p); still(); if (p) sound.current?.suspend(); else sound.current?.resume(); };
@@ -33,16 +35,17 @@ export default function StillWarmPage() {
   const mute = () => { const m = !saveR.current.muted; sound.current?.setMuted(m); setSave({ ...saveR.current, muted: m }); };
   const nextPal = () => setSave({ ...saveR.current, palette: PALS[(PALS.indexOf(saveR.current.palette) + 1) % 3] });
   const start = useCallback((n?: number) => {
-    const s = saveR.current, i = n !== undefined && n < s.open ? n : s.stage; if (i !== s.stage) setSave({ ...s, stage: i }); game.current = new StillWarmGame({ stage: i, seed: 5 + plays.current++ * 3, assist: s.assist }); scene.current?.newNight(); say.current = null; log.current = []; overAt.current = -1; setHud(null); setRes(null); setHow(false); setPaused(false); setIntro(i > 0); setScreen('play'); sound.current?.unlock(); (document.activeElement as HTMLElement | null)?.blur?.();
+    const s = saveR.current, i = n !== undefined && n < s.open ? n : s.stage; if (i !== s.stage) setSave({ ...s, stage: i }); game.current = new StillWarmGame({ stage: i, seed: 5 + plays.current++ * 3, assist: s.assist }); scene.current?.newNight(); say.current = null; log.current = []; overAt.current = -1; jumpAt.current = -1e9; setHud(null); setRes(null); setHow(false); setPaused(false); setIntro(i > 0); setScreen('play'); sound.current?.unlock(); (document.activeElement as HTMLElement | null)?.blur?.();
   }, []);
   const toTitle = useCallback(() => { game.current = null; setPaused(false); setIntro(false); setHow(false); setZoom(-1); setScreen('title'); }, []);
 
   const onEvent = useCallback((e: Ev, g: StillWarmGame) => {
     sound.current?.event(e, g.home); scene.current?.event(e, g); log.current.push(e.k === 'empty' ? `empty:${e.why}` : e.k); if (log.current.length > 300) log.current.shift();
-    const tell = (text: string, secs = 1.8, at?: Pt) => { say.current = { text, until: g.t + secs * TPS, x: at?.x ?? -1, y: at?.y ?? -1 }; }, one = g.stage.one;
-    if (e.k === 'empty') { if (e.why === 'decoy') tell({ engine: 'Only a warm engine: no prints lead here', lamp: 'Only a lamp', compost: 'Only warm compost', generator: 'Only a generator', stone: 'Only a cold stone: nothing curled here' }[e.kind as string] ?? 'Nothing here'); else tell(e.why === 'left' ? 'It just left! Look for brighter prints' : e.why === 'nothing' ? (e.kind === 'tree' ? 'Only a warm tree' : 'Only a warm stone') : 'Stone cold. Nothing here'); }
-    else if (e.k === 'nospot') tell('Stand beside a hiding place first'); else if (e.k === 'nohint') tell(`Enzo’s lamp needs ${e.secs} more seconds`); else if (e.k === 'hint') tell(g.animals.every((a) => a.state === 'follow' || a.state === 'home') ? 'Enzo: over here!' : 'Enzo’s lamp: the freshest track ends there', 2.4);
-    else if (e.k === 'slip') tell(g.stage.id === 9 ? 'It wants to play! After it' : 'Too shy! It ran. Follow the fresh prints', 2); else if (e.k === 'follow') tell(one === 'otter' ? 'An otter follows you!' : `The ${one} follows you!`, 1.4); else if (e.k === 'move' && log.current[log.current.length - 2] !== 'slip') tell(g.stage.glide ? 'It glides! Look where it lands' : e.bolt ? 'It bolted! Fresh prints' : 'Something moved: new prints', 2, { x: e.x, y: e.y });
+    const tell = (text: string, secs = 2) => { say.current = { text, until: g.t + secs * TPS }; }, one = g.stage.one, kind = (k?: string) => (g.stage.warmTrees && k === 'tree' ? 'No paw prints on this bark: nobody climbed it' : g.stage.cold && k === 'stone' ? 'Only a stone: the ground round it is not chilled' : '');
+    if (e.k === 'empty') tell(e.why === 'decoy' ? { engine: 'Only a warm engine: no prints end here', lamp: 'Only a lamp', compost: 'Only warm compost', generator: 'Only a warm generator', stone: 'Only a cold stone: the ground round it is not chilled' }[e.kind as string] ?? 'Nothing here' : e.why === 'left' ? 'It has left this one. Find its newer prints' : kind(e.kind) || 'Stone cold. Nothing here');
+    else if (e.k === 'scare') tell(g.stage.one === 'clouded leopard cub' ? 'Your knock scared the cub! It will run' : 'Your knock scared one! It is going to run', 2); else if (e.k === 'nospot') tell('Walk up to a hiding place, then press Space'); else if (e.k === 'spent') tell('You have already emptied this one');
+    else if (e.k === 'nohint') tell(e.why === 'running' ? 'Enzo: wait, it is still on the move' : `Enzo’s lamp needs ${e.secs} more seconds`); else if (e.k === 'hint') { if (e.cost) jumpAt.current = performance.now(); tell(g.following.length + g.home === g.animals.length ? 'Enzo: over here!' : `Enzo’s lamp: one is hiding here${e.cost ? `. Dawn came ${e.cost} seconds nearer` : ''}`, 3); }
+    else if (e.k === 'slip') tell(`It wants to play! Coax it ${g.animals[0].slips > 1 ? 'twice' : 'once'} more`, 2.4); else if (e.k === 'follow') tell(one === 'otter' ? 'An otter follows you!' : `The ${one} follows you!`, 1.4); else if (e.k === 'move') tell(g.stage.glide ? 'One glides to another tree. Look where it lands' : g.animals[e.a].slips < (g.stage.slips ?? 0) && e.bolt ? 'Off it goes! Follow the new prints' : e.bolt ? 'It ran! Follow the new prints' : 'One has moved on and left new prints', 2);
     else if (e.k === 'home' && g.home < g.animals.length) tell(`${g.animals.length - g.home} more to find`, 2);
   }, []);
 
@@ -54,15 +57,15 @@ export default function StillWarmPage() {
       const m = mouse.current; if (m && Math.hypot(m.x - g.x, m.y - g.y) > 10) { if (g.t % 12 === 0 || !route.current.length) route.current = g.path(g, m); }
       while (route.current.length && Math.hypot(route.current[0].x - g.x, route.current[0].y - g.y) < 3) route.current.shift(); const p = route.current[0]; if (!p) return { x: 0, y: 0 }; return { x: p.x - g.x, y: p.y - g.y };
     };
-    const tick = (g: StillWarmGame) => { const d = steer(g), q = Math.hypot(d.x, d.y) || 1, a = act.current, h = ask.current; act.current = ask.current = false; for (const e of g.step({ x: d.x / q, y: d.y / q, act: a, hint: h })) onEvent(e, g); const s = g.near(); sound.current?.tick(s ? s.heat : g.seen(g.x, g.y + 4, 10), g.dawn, !!g.stage.rain); };
+    const tick = (g: StillWarmGame) => { const d = steer(g), q = Math.hypot(d.x, d.y) || 1, a = act.current, h = ask.current; act.current = ask.current = false; for (const e of g.step({ x: d.x / q, y: d.y / q, act: a, hint: h })) onEvent(e, g); const s = g.near(); sound.current?.tick(s ? g.glow(s) : g.seen(g.x, g.y + 4, 10), g.dawn, !!g.stage.rain); };
     const frame = (now: number) => {
       if (!alive) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; const g = game.current, sc = scene.current, playing = g && scr.current === 'play' && !pausedR.current && !introR.current && !howR.current;
       if (playing && !manual.current) { acc += dt; let n = 0; while (acc >= 1 / TPS && n++ < 8) { acc -= 1 / TPS; tick(g); } if (g.over && overAt.current < 0) overAt.current = now; } else acc = 0;
       if (g && scr.current === 'play' && g.over && overAt.current >= 0 && now - overAt.current > 2300) { const r = record(saveR.current, g); if (g.over === 'win') setSave(r.save); setRes({ stars: g.stars, secs: g.seconds, best: r.best, opened: r.opened, fresh: r.newAnimal, wrong: g.stats.wrong, hints: g.stats.hints, home: g.home, of: g.animals.length }); setScreen(g.over === 'win' ? 'win' : 'lose'); }
-      if (sc) { const s = scr.current; if (g && s === 'play') sc.render(g, playing ? dt : 0); else sc.picture(howR.current || s === 'album' ? 'howto' : s === 'win' ? 'win' : s === 'lose' ? 'lose' : 'title', now / 1000); }
+      if (sc) { const s = scr.current; if (g && s === 'play') sc.render(g, playing ? dt : 0); else sc.picture(howR.current || s === 'album' ? 'howto' : s === 'win' ? 'win' : s === 'lose' ? 'lose' : 'title', now / 1000, g && s === 'win' ? { who: g.stage.id, n: g.animals.length } : undefined); }
       if (g && scr.current === 'play' && now - hudAt > 30) {
-        hudAt = now; const n = g.near(), sy = say.current && say.current.until > g.t ? say.current : null, f = g.following.length, a = g.aim;
-        setHud({ x: g.x, y: g.y, tip: sy ? (sy.x < 0 ? sy.text : '') : g.tip(), say: sy && sy.x >= 0 ? sy : null, aim: a, temp: g.tempAt(a.x, a.y), near: n && !g.over ? { x: n.x, y: n.y - (n.kind === 'tree' ? 14 : 3), big: n.kind === 'tree' || n.kind === 'engine' } : null, buggy: f ? { x: g.buggy.x, y: g.roadY - 14 } : null, hint: g.hint, hintWait: g.hintWait, home: g.home, follow: f, dawn: g.dawn, secs: g.seconds });
+        hudAt = now; const n = g.near(), sy = say.current && say.current.until > g.t ? say.current.text : '', b = g.box, [w, h] = n ? HALF[n.kind] ?? [29, 22] : [0, 0], box = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
+        setHud({ line: g.over === 'win' ? 'All aboard!' : g.over ? 'The sun is up' : sy || g.tip() || g.goal(), loud: !!sy || !!g.tip(), temp: n ? g.tempAt(n.x, n.y) : 0, near: n && !g.over ? { x: n.x, y: n.y + 15 - h, w: w * 2, h: h * 2 } : null, below: n ? g.y < n.y : false, box: g.following.length && !g.over ? box : null, hint: g.hint, hintWait: g.hintWait, home: g.home, dawn: g.dawn, secs: g.seconds, jump: now - jumpAt.current < 1200 });
       }
       raf = requestAnimationFrame(frame);
     };
@@ -89,33 +92,30 @@ export default function StillWarmPage() {
   }, [start, toTitle, advance]);
   useEffect(() => { (window as unknown as { __stillwarm: () => unknown }).__stillwarm = () => ({ screen: scr.current, paused: pausedR.current, how: howR.current, intro: introR.current, game: game.current, save: saveR.current, log: log.current, backend: scene.current?.backend, playing: scene.current?.playing, drawn: scene.current?.drawn, manual: (on: boolean) => { manual.current = on; }, step: (i: { x?: number; y?: number; act?: boolean; hint?: boolean }) => { const g = game.current!; for (const e of g.step(i)) onEvent(e, g); if (g.over && overAt.current < 0) overAt.current = performance.now(); } }); }, [onEvent]);
 
+  const size = (b: Box) => ({ ...pos(b), width: `${b.w / W * 100}%`, height: `${b.h / H * 100}%` });
   const at = (e: React.PointerEvent): Pt => { const r = cv.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
   const pDown = (e: React.PointerEvent) => { const g = game.current; sound.current?.unlock(); if (!g || scr.current !== 'play' || pausedR.current || introR.current || howR.current) return; const p = at(e), n = g.near(); if (n && Math.hypot(n.x - p.x, n.y - 6 - p.y) < 26) { act.current = true; return; } mouse.current = p; route.current = g.path(g, p); try { (e.target as Element).setPointerCapture(e.pointerId); } catch { /* synthetic */ } };
   const pMove = (e: React.PointerEvent) => { if (mouse.current) mouse.current = at(e); }, pUp = () => { mouse.current = null; };
 
   const st = STAGES[save.stage], gs = game.current?.stage ?? st, [lo, hi] = scaleOf(hud && screen === 'play' ? hud.dawn : 0), total = game.current?.animals.length ?? 1;
   const grad = `linear-gradient(to top, ${PALETTES[save.palette].stops.map(([p, c]) => `rgb(${c.join(',')}) ${Math.round(p * 100)}%`).join(', ')})`;
-  const tipLow = hud ? hud.y < 70 || (hud.near !== null && hud.near.y < hud.y - 4 && hud.y < 270) : false, ended = game.current?.over;
-  const goal = !hud ? '' : hud.follow && hud.home + hud.follow >= total ? 'Lead it to the buggy' : `Find the ${total > 1 ? gs.many : gs.one}`;
+  const ended = game.current?.over;
   return (
     <main className="sw-shell" data-ready={ready ? 'true' : 'false'}>
       <div className="sw-unit">
         <div className="sw-top"><a className="sw-btn" href="/">‹ Arcade</a>
-          {screen === 'play' && hud ? <><b className="sw-clock">{clock(hud.dawn)}</b><div className="sw-dawn" title="The ground warms until dawn"><i style={{ width: `${hud.dawn * 100}%` }} />{gs.stars.map((s, i) => <span key={s} className={hud.secs > s ? 'off' : ''} style={{ left: `${s / gs.dawn * 100}%` }}>{i ? '★★' : '★★★'}</span>)}<em>dawn</em></div>
-            <span className="sw-goal">{goal} <b>{hud.home}/{total}</b></span>
-            <button className="sw-btn sw-lamp" onClick={() => { ask.current = true; }}>{hud.hintWait ? `Lamp ${hud.hintWait}s` : 'Lamp (H)'}</button><button className="sw-btn" onClick={() => setPaused(true)}>Pause (Esc)</button></>
-            : <span className="sw-goal sw-grow">NIGHT SAFARI · MANDAI · THERMAL UNIT 2</span>}
+          {screen === 'play' && hud ? <><b className="sw-clock">{clock(hud.dawn)}</b><div className={`sw-dawn ${hud.jump || (gs.id === 1 && hud.secs < 7) ? 'jump' : ''}`} title="The ground warms until dawn"><i style={{ width: `${hud.dawn * 100}%` }} />{gs.stars.map((s, i) => <span key={s} className={hud.secs > s ? 'off' : ''} style={{ left: `${s / gs.dawn * 100}%` }}>{i ? '★★' : '★★★'}</span>)}<em>dawn</em></div>
+            <span className="sw-goal">Home <b>{hud.home}/{total}</b></span>
+            <button className="sw-btn sw-lamp" onClick={() => { ask.current = true; }}>{hud.hintWait ? `Lamp ${hud.hintWait}s` : gs.id ? 'Lamp (H), costs 8s' : 'Lamp (H)'}</button><button className="sw-btn" onClick={() => setPaused(true)}>Pause (Esc)</button></>
+            : <span className="sw-goal sw-grow" />}
           <button className="sw-btn sw-mute" onClick={mute}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button></div>
+        <p className={`sw-line ${hud?.loud && screen === 'play' ? 'loud' : ''}`}>{screen === 'play' && hud && !intro && !paused && !how ? hud.line : 'NIGHT SAFARI · MANDAI · THERMAL UNIT 2'}</p>
         <div className="sw-view" onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={pUp}>
           <canvas ref={cv} className="sw-canvas" />
           {screen === 'play' && hud && !intro && !paused && !how && <div className="sw-hud">
-            {!ended && <div className="sw-range" style={{ ...pos(hud), width: `${RANGE * 2 / W * 100}%` }} />}
-            {hud.buggy && !ended && <div className="sw-box go" style={pos({ x: hud.buggy.x, y: hud.buggy.y })}><span>Enzo</span></div>}
-            {hud.near && <div className={`sw-box ${hud.near.big ? 'big' : ''}`} style={pos(hud.near)} />}
-            {hud.hint && <div className="sw-box ring" style={pos(hud.hint)} />}
-            {!ended && <div className="sw-cross" style={pos(hud.aim)}><b>{hud.temp.toFixed(1)}°</b></div>}
-            {hud.say && !ended && <p className="sw-say" style={{ ...pos({ x: Math.max(96, Math.min(W - 96, hud.say.x)), y: Math.max(26, Math.min(H - 20, hud.say.y - 22)) }) }}>{hud.say.text}</p>}
-            {hud.tip && !ended && <p className="sw-tip" style={pos({ x: Math.max(hud.tip.length * 2.35 + 12, Math.min(W - hud.tip.length * 2.35 - 12, hud.x)), y: tipLow ? hud.y + 26 : hud.y - 58 })}>{hud.tip}</p>}
+            {hud.box && !ended && <div className="sw-box go" style={size(hud.box)}><span>Enzo</span></div>}
+            {hud.near && <div className={`sw-box ${hud.below ? 'below' : ''}`} style={size(hud.near)}><b>{hud.temp.toFixed(0)}°</b></div>}
+            {hud.hint && <div className="sw-box ring" style={pos({ x: hud.hint.x, y: hud.hint.y - 2 })} />}
           </div>}
           {screen === 'title' && !how && <section className="sw-title"><div className="sw-panel sw-menu"><p className="sw-lead">4 a.m. at the Night Safari. <b>Follow the paw prints while they are still warm.</b></p>
             <div className="sw-stages" role="group" aria-label="Stage">{STAGES.map((s) => <button key={s.id} className={s.id === save.stage ? 'on' : ''} disabled={s.id >= save.open} title={s.id >= save.open ? `Finish stage ${s.id} to open` : s.place} onClick={() => setSave({ ...save, stage: s.id })}><b>{s.id + 1}</b><span>{s.id >= save.open ? `Opens after ${s.id}` : s.place}</span>{s.id < save.open && <Stars n={save.best[s.id].stars} />}</button>)}</div>
