@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fourteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fifteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -124,6 +124,7 @@ Listed in arcade-menu order.
 | 112 | Neon Lane | `/neon-lane` | Maze chase |
 | 113 | Jong | `/jong` | Rhythm lion dance |
 | 114 | Squall | `/squall` | Climbing rescue |
+| 115 | Durian Runtuh | `/durian-runtuh` | Catch and stack |
 
 ## Run
 
@@ -1819,6 +1820,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:squall` (the engine checks: every key from every hold, Space, reach, grabbing, handing in, the rain, gusts, crows, scoring, seeds, a fuzz, the clips and the save, and that every main bone of the painted models carries skin) and `npm run bot:squall` (human-delay bots on every stage: a casual player earns a star on every seed, steadier hands save at least as much, and the assist helps). `npm run test:e2e:squall` (with `npm run dev` and Playwright) plays it in a muted browser with real keys.
 
 **Docs:** [`docs/squall.md`](docs/squall.md).
+
+### 115 · Durian Runtuh (`/durian-runtuh`)
+
+**Play:** a windfall in a Pulau Ubin orchard at night, drawn in 3D with Three.js and painted models. A ring shows where each durian will land: stand on it to catch it on the pile on Dora's head (12 at most), and take the pile to the blue ring by Enzo's lorry. A pile of n pays 5 x n x (n + 1), so 10, 30, 60 and up to 780, and a golden one counts as three. Dora stands still while the pile is handed up, so it is always paid whole. Throwing the top durian at the nearest macaque or charging boar always lands and pays 30 plus what that durian was worth. A macaque steals one, a coconut knocks off three and a boar scatters the lot. Five nights, each with one new thing (durians, macaques, boars, coconuts, the Musang King); one star opens the next.
+
+**Controls:** WASD or the arrows run (no momentum), Space throws the top durian, Esc or P pauses, R restarts, M mutes, and T on the start card turns help on or off (a wider catch and more warning; on by default).
+
+**Tests:** `npm run test:durian` (the engine checks, and that every main bone of the painted models carries skin) and `npm run bot:durian` (bots acting 30, 18 and 10 ticks late: the casual one earns a star on every night, the steady one two, the sharp one usually three). `npm run test:e2e:durian` (with `npm run dev` and Playwright) plays it in a muted browser with real keys, and checks that the camera holds still and a full pile stays on screen.
+
+**Docs:** [`docs/durian-runtuh.md`](docs/durian-runtuh.md).
 
 ## Validation
 

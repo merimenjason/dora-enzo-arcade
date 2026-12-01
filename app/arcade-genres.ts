@@ -128,4 +128,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/neon-lane': ['arcade'],
  '/jong': ['arcade'],
  '/squall': ['action', 'arcade'],
+ '/durian-runtuh': ['arcade'],
 };
