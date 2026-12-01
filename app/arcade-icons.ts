@@ -1,0 +1,23 @@
+// The arcade menu's pixel-art game icons. Each lives at public/arcade/icons/<slug>.png, 64x64, where <slug> is the
+// game's route without the slash; scripts/arcade-icons.py draws them from art/arcade-icons/sheet.webp. A game not
+// listed here (or whose file fails to load) shows the shared cabinet frame with its emoji instead, so a new game
+// needs nothing here until its icon exists. To add one: draw public/arcade/icons/<slug>.png and add the slug below.
+export const ICONS = new Set([
+ 'fighter', 'checkpoint-remake', 'checkpoint', 'escape', 'adventure', 'chin-x-pit', 'survival', 'kart',
+ 'soccer', 'hop', 'dust-bath', 'mountain-retreat', 'paw-buster', 'burrow-town', 'dusty-hollow', 'fluff-forge',
+]);
+
+export const slugOf = (href: string) => href.replace(/^\//, '');
+export const iconFor = (href: string) => (ICONS.has(slugOf(href)) ? `/arcade/icons/${slugOf(href)}.png` : null);
+
+// The menu's subtitle names the collection's size in words ("One hundred and twelve ways to play."), worked out from
+// GAMES so adding a game never means editing it.
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+ 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+export function inWords(n: number): string {
+ if (n < 20) return ONES[n];
+ if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
+ if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' and ' + inWords(n % 100) : '');
+ return String(n);
+}

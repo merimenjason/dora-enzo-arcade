@@ -1,6 +1,5 @@
 // The arcade front door: every game Dora and Enzo star in, in one place.
-import ContinuePlaying from './continue-playing';
-import ArcadeGrid from './arcade-grid';
+import ArcadeMenu from './arcade-menu';
 const GAMES=[
  {href:'/fighter',title:'Paw Fighter II',tag:'FIGHTING',blurb:'Seven fighters, six rivals, one champion. Arcade, story and training modes with fireballs, risers and supers.',color:'#e0a35c',art:'🥊'},
  {href:'/checkpoint-remake',title:'Dust & Documents: Remake',tag:'NEW · INSPECTION',blurb:'A reimagined mountain crossing. Compare documents, justify denials, choose supper and keep Dora and Enzo’s booth open.',color:'#c2cda2',art:'📜'},
@@ -117,15 +116,9 @@ const GAMES=[
  {href:'/jong',title:'Jong',tag:'NEW · LION DANCE',blurb:'A 3D lion dance on the high poles for Chinese New Year. Dora is the lion\'s head and Enzo is the tail. A ring closes on the next pole on each drum beat: jump as it closes, and grab the lettuce on the last one. Answer the crowd\'s calls at a Tampines void deck, then the firecrackers in Joo Chiat after dark. A missed beat is a stumble, never a fall.',color:'#d8342c',art:'🦁'},
  {href:'/squall',title:'Squall',tag:'NEW · RESCUE CLIMB',blurb:'Rain is sweeping along an HDB block and the washing is still out. Dora climbs the outside, pole to pole and ledge to ledge, taking four pieces at a time to Enzo\'s lit window before the rain gets them. Jump the gap between two blocks in Ang Mo Kio, get under washing a gust shakes loose, and shoo the crows off the poles in Toa Payoh. Four stages, each with one new thing.',color:'#4f7fa8',art:'🌧️'},];
 export default function Arcade(){
- return <main className="arcade-shell">
-  <header className="arcade-header"><span>DORA <em>&amp;</em> ENZO&rsquo;S ARCADE</span></header>
-  <section className="arcade-hero">
-   <p className="arcade-eyebrow">ONE HUNDRED AND FOURTEEN ORIGINAL BROWSER GAMES · THE ANDES AND EVERYTHING AFTER</p>
-   <h1>Small paws.<br/><em>One hundred and fourteen ways to play.</em></h1>
-   <p className="arcade-lede">One roster of chinchillas, one hundred and fourteen cabinets. Pick a machine and play; every game runs in your browser, no install and no sign-in.</p>
-  </section>
-  <ContinuePlaying games={GAMES.map(({href,title,color,art})=>({href,title,color,art}))}/>
-  <ArcadeGrid games={GAMES}/>
+ return <div className="arcade-shell">
+  <a className="arcade-skip" href="#games">Skip to the games</a>
+  <ArcadeMenu games={GAMES}/>
   <footer className="arcade-foot"><p>Keyboard and touch controls are listed inside each game. Everything here is original work starring Dora, a white chinchilla, and Enzo, a grey one.</p></footer>
- </main>;
+ </div>;
 }
