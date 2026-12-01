@@ -108,10 +108,10 @@ export const STAGES: Stage[] = [
     '#.~~~..o##o....~~~~#',
     '#.~~..........D.~~~#',
     '#.~~..H..........o.#',
-    '#.~~@...L##C.......#',
-    '##a......##......M##',
+    '#.~~....L##C.......#',
+    '##a..@...##......M##',
     '====_==========_====',
-  ], walks: [{ from: 'a', via: ['4,7', '4,4', '6,4', '6,2'], to: ['L0'] }, { from: '6,9', via: ['L1', '8,7', '12,7'], to: ['M0', 'C0'] }, { from: '9,6', via: ['11,5'], to: ['D0'] }], ghosts: [{ pts: ['11,2', 'U0', '15,2'], age: 30 }, { pts: ['17,3', 'B0', '18,2'], age: 28 }] }),
+  ], walks: [{ from: 'a', via: ['4,7', '4,4', '6,4', '6,2'], to: ['L0'] }, { from: '7,9', via: ['L1', '8,7', '12,7'], to: ['M0', 'C0'] }, { from: '9,6', via: ['11,5'], to: ['D0'] }], ghosts: [{ pts: ['11,2', 'U0', '15,2'], age: 30 }, { pts: ['17,3', 'B0', '18,2'], age: 28 }] }),
   S({ id: 7, place: 'Sunbaked Slope', animal: 'pangolin', one: 'pangolin', many: 'pangolins', news: 'Here the stones are warm. A curled pangolin is COLD, and chills the ground round it.', cold: true, stay: 60, stars: [21, 50], dawn: 240, map: [
     '####################',
     '##................##',

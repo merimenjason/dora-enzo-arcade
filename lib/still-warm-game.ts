@@ -56,7 +56,7 @@ export class StillWarmGame {
       const wet = ch === '~', dry = ch === 's';
       this.cool[r * COLS + c] = Math.exp(-HEAT_EVERY / TPS / (wet ? WATER_COOL : this.stage.rain && !dry ? RAIN_COOL : COOL));
     }
-    this.gate = [...this.gates].sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0]; this.buggy.x = this.buggyTo = this.parkAt(this.gate);
+    this.gate = [...this.gates].sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[this.stage.id ? 1 : 0]; /* Enzo waits at the far gate, so nothing covers the trails round the start; he drives over as soon as somebody follows */ this.buggy.x = this.buggyTo = this.parkAt(this.gate);
     this.nav = new Uint8Array(NW * NH); for (let r = 0; r < NH; r++) for (let c = 0; c < NW; c++) this.nav[r * NW + c] = this.hits(c * NAV + 5, r * NAV + 5, BODY + 1) ? 1 : 0;
     this.before();
   }
