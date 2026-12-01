@@ -254,3 +254,4 @@ test('corrupt and odd saves are ignored or cleaned, never misread', () => {
 });
 
 console.log(`kite: ${n} tests passed`);
+throw new Error('broken on purpose: checks that verify fails');
