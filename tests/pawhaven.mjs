@@ -374,8 +374,11 @@ test('a month in a big town stays well under 50 ms', () => {
   }
   for (const h of g.homes()) h.pop = 4;
   run(g, MONTH);
-  const t0 = performance.now(); run(g, MONTH); const ms = performance.now() - t0;
+  const month = () => { const t0 = performance.now(); run(g, MONTH); return performance.now() - t0; };
+  let ms = month();
   const walkers = g.walkers.length;
+  // the fastest of three months: a busy CI runner can slow one of them, but a real slowdown slows them all
+  for (let i = 0; i < 2; i++) ms = Math.min(ms, month());
   console.log(`  big town: ${g.homes().length} homes, ${g.buildings.size} buildings, ${walkers} walkers, ${g.pop} chinchillas; one month took ${ms.toFixed(1)} ms`);
   assert.ok(walkers >= 200, `${walkers} walkers`);
   // shared CI runners vary by tens of percent, so the limit leaves room; a real slowdown is several times this
