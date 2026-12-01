@@ -42,7 +42,7 @@ export default function StillWarmPage() {
     const tell = (text: string, secs = 1.8, at?: Pt) => { say.current = { text, until: g.t + secs * TPS, x: at?.x ?? -1, y: at?.y ?? -1 }; }, one = g.stage.one;
     if (e.k === 'empty') { if (e.why === 'decoy') tell({ engine: 'Only a warm engine: no prints lead here', lamp: 'Only a lamp', compost: 'Only warm compost', generator: 'Only a generator', stone: 'Only a cold stone: nothing curled here' }[e.kind as string] ?? 'Nothing here'); else tell(e.why === 'left' ? 'It just left! Look for brighter prints' : e.why === 'nothing' ? (e.kind === 'tree' ? 'Only a warm tree' : 'Only a warm stone') : 'Stone cold. Nothing here'); }
     else if (e.k === 'nospot') tell('Stand beside a hiding place first'); else if (e.k === 'nohint') tell(`Enzo’s lamp needs ${e.secs} more seconds`); else if (e.k === 'hint') tell(g.animals.every((a) => a.state === 'follow' || a.state === 'home') ? 'Enzo: over here!' : 'Enzo’s lamp: the freshest track ends there', 2.4);
-    else if (e.k === 'slip') tell(g.stage.id === 9 ? 'It wants to play! After it' : 'Too shy! It ran. Follow the fresh prints', 2); else if (e.k === 'follow') tell(one === 'otter' ? 'An otter follows you!' : `The ${one} follows you!`, 1.4); else if (e.k === 'move') tell(e.bolt ? 'It bolted! Fresh prints' : 'Something moved: new prints', 2, { x: e.x, y: e.y });
+    else if (e.k === 'slip') tell(g.stage.id === 9 ? 'It wants to play! After it' : 'Too shy! It ran. Follow the fresh prints', 2); else if (e.k === 'follow') tell(one === 'otter' ? 'An otter follows you!' : `The ${one} follows you!`, 1.4); else if (e.k === 'move') tell(g.stage.glide ? 'It glides! Look where it lands' : e.bolt ? 'It bolted! Fresh prints' : 'Something moved: new prints', 2, { x: e.x, y: e.y });
     else if (e.k === 'home' && g.home < g.animals.length) tell(`${g.animals.length - g.home} more to find`, 2);
   }, []);
 
@@ -62,7 +62,7 @@ export default function StillWarmPage() {
       if (sc) { const s = scr.current; if (g && s === 'play') sc.render(g, playing ? dt : 0); else sc.picture(howR.current || s === 'album' ? 'howto' : s === 'win' ? 'win' : s === 'lose' ? 'lose' : 'title', now / 1000); }
       if (g && scr.current === 'play' && now - hudAt > 30) {
         hudAt = now; const n = g.near(), sy = say.current && say.current.until > g.t ? say.current : null, f = g.following.length, a = g.aim;
-        setHud({ x: g.x, y: g.y, tip: sy && sy.x < 0 ? sy.text : g.tip(), say: sy && sy.x >= 0 ? sy : null, aim: a, temp: g.tempAt(a.x, a.y), near: n && !g.over ? { x: n.x, y: n.y - (n.kind === 'tree' ? 14 : 3), big: n.kind === 'tree' || n.kind === 'engine' } : null, buggy: f ? { x: g.buggy.x, y: g.roadY - 14 } : null, hint: g.hint, hintWait: g.hintWait, home: g.home, follow: f, dawn: g.dawn, secs: g.seconds });
+        setHud({ x: g.x, y: g.y, tip: sy ? (sy.x < 0 ? sy.text : '') : g.tip(), say: sy && sy.x >= 0 ? sy : null, aim: a, temp: g.tempAt(a.x, a.y), near: n && !g.over ? { x: n.x, y: n.y - (n.kind === 'tree' ? 14 : 3), big: n.kind === 'tree' || n.kind === 'engine' } : null, buggy: f ? { x: g.buggy.x, y: g.roadY - 14 } : null, hint: g.hint, hintWait: g.hintWait, home: g.home, follow: f, dawn: g.dawn, secs: g.seconds });
       }
       raf = requestAnimationFrame(frame);
     };
@@ -75,7 +75,7 @@ export default function StillWarmPage() {
   const advance = useCallback(() => { const g = game.current!; if (scr.current === 'win' && g.stage.id + 1 < STAGES.length) start(g.stage.id + 1); else if (scr.current === 'win') { game.current = null; setScreen('album'); } else start(g.stage.id); }, [start]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      const c = e.code, s = scr.current, el = e.target as HTMLElement; if ((c === 'Space' || c === 'Enter') && el.tagName === 'A') return; if (c === 'Space' || c.startsWith('Arrow') || c === 'Enter') e.preventDefault(); sound.current?.unlock(); if (e.repeat) return;
+      const c = e.code, s = scr.current, el = e.target as HTMLElement; if (((c === 'Space' || c === 'Enter') && el.tagName === 'A') || (c === 'Enter' && el.tagName === 'BUTTON')) return; if (c === 'Space' || c.startsWith('Arrow') || c === 'Enter') e.preventDefault(); sound.current?.unlock(); if (e.repeat) return;
       if (c === 'KeyM') { mute(); return; } if (c === 'KeyC') { nextPal(); return; }
       if (howR.current) { if (c === 'Space' || c === 'Enter' || c === 'Escape') setHow(false); return; }
       if (s === 'title') { const v = saveR.current, d = KEYS[c]; if (c === 'Space' || c === 'Enter') { if (scene.current) start(); } else if (c === 'KeyT') setSave({ ...v, assist: !v.assist }); else if (d) setSave({ ...v, stage: Math.max(0, Math.min(v.open - 1, v.stage + d[0] + d[1] * 5)) }); return; }
@@ -103,7 +103,7 @@ export default function StillWarmPage() {
         <div className="sw-top"><a className="sw-btn" href="/">‹ Arcade</a>
           {screen === 'play' && hud ? <><b className="sw-clock">{clock(hud.dawn)}</b><div className="sw-dawn" title="The ground warms until dawn"><i style={{ width: `${hud.dawn * 100}%` }} />{gs.stars.map((s, i) => <span key={s} className={hud.secs > s ? 'off' : ''} style={{ left: `${s / gs.dawn * 100}%` }}>{i ? '★★' : '★★★'}</span>)}<em>dawn</em></div>
             <span className="sw-goal">{goal} <b>{hud.home}/{total}</b></span>
-            <button className="sw-btn" disabled={false} onClick={() => { ask.current = true; }}>{hud.hintWait ? `Lamp ${hud.hintWait}s` : 'Lamp (H)'}</button><button className="sw-btn" onClick={() => setPaused(true)}>Pause (Esc)</button></>
+            <button className="sw-btn sw-lamp" onClick={() => { ask.current = true; }}>{hud.hintWait ? `Lamp ${hud.hintWait}s` : 'Lamp (H)'}</button><button className="sw-btn" onClick={() => setPaused(true)}>Pause (Esc)</button></>
             : <span className="sw-goal sw-grow">NIGHT SAFARI · MANDAI · THERMAL UNIT 2</span>}
           <button className="sw-btn sw-mute" onClick={mute}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button></div>
         <div className="sw-view" onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={pUp}>

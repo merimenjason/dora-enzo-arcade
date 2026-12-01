@@ -96,7 +96,7 @@ void main(){
   }
   private heatMap(g: StillWarmGame) {
     const step = Math.floor(g.t / 8); if (step === this.heatAt && this.heatOf === g) return; this.heatAt = step; this.heatOf = g; const d = this.fc.createImageData(FW, FH), n = this.nc.createImageData(FW, FH), p = d.data, m = n.data, h = g.heat, hotG = new Uint8Array(COLS * ROWS); for (let i = 0; i < hotG.length; i++) hotG[i] = 'wSZ'.includes(g.map[(i / COLS) | 0][i % COLS]) ? 1 : 0;
-    for (let i = 0; i < h.length; i++) { const v = h[i]; if (v > 0) { const warm = hotG[(((i / FW) | 0) / 15 | 0) * COLS + ((i % FW) / 15 | 0)]; const q = v ** 0.72 * (warm ? 40 : 180); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = q; p[i * 4 + 3] = 255; } else if (v < 0) m[i * 4 + 3] = Math.min(235, -v * 400); }
+    for (let i = 0; i < h.length; i++) { const v = h[i]; if (v > 0) { const warm = hotG[(((i / FW) | 0) / 15 | 0) * COLS + ((i % FW) / 15 | 0)]; const q = (v ** 0.72 * 0.82 + v ** 4 * 0.28) * (warm ? 46 : 225); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = q; p[i * 4 + 3] = 255; } else if (v < 0) m[i * 4 + 3] = Math.min(235, -v * 400); }
     this.fc.putImageData(d, 0, 0); this.nc.putImageData(n, 0, 0);
   }
   /** the hand-held camera only resolves ground heat near Dora: the field, faded out past its range */

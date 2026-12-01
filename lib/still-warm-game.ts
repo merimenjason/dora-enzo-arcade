@@ -62,7 +62,7 @@ export class StillWarmGame {
   tileAt(x: number, y: number) { return this.map[Math.max(0, Math.min(ROWS - 1, Math.floor(y / TILE)))][Math.max(0, Math.min(COLS - 1, Math.floor(x / TILE)))]; }
   point(n: string): Pt { const m = n.match(/(\d+),(\d+)$/); if (m) return { x: +m[1] * TILE + 15, y: +m[2] * TILE + 15 }; const s = this.spots.find((q) => q.id === n); if (s) return this.door(s); const w = this.way[n]; if (!w) throw new Error(`stage ${this.stage.id + 1}: no point ${n}`); return w; }
   /** the open ground in front of a hiding place: below it, or beside or above it when that is blocked */
-  door(s: Spot): Pt { for (const [dx, dy] of [[0, 22], [0, -18], [-24, 2], [24, 2]]) if (!this.hits(s.x + dx, s.y + dy, 7)) return { x: s.x + dx, y: s.y + dy }; return { x: s.x, y: s.y + 22 }; }
+  door(s: Spot): Pt { for (const [dx, dy] of [[0, 27], [0, 22], [0, -18], [-24, 2], [24, 2]]) if (!this.hits(s.x + dx, s.y + dy, 7)) return { x: s.x + dx, y: s.y + dy }; return { x: s.x, y: s.y + 22 }; }
   private cell(p: Pt) {
     const c = Math.max(0, Math.min(NW - 1, Math.floor(p.x / NAV))), r = Math.max(0, Math.min(NH - 1, Math.floor(p.y / NAV))); if (!this.nav[r * NW + c]) return r * NW + c;
     let best = -1, bd = 1e9; for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) { const q = (r + dr) * NW + c + dc; if (r + dr < 0 || r + dr >= NH || c + dc < 0 || c + dc >= NW || this.nav[q]) continue; const d = hyp((c + dc) * NAV + 5 - p.x, (r + dr) * NAV + 5 - p.y); if (d < bd) { bd = d; best = q; } } return best;
@@ -194,7 +194,7 @@ export class StillWarmGame {
   private coax(ev: Ev[]) {
     if (this.pose && this.poseT < 34) return; const s = this.near(); if (!s) { ev.push({ k: 'nospot' }); return; }
     this.dir = Math.abs(s.x - this.x) > Math.abs(s.y - this.y) ? (s.x > this.x ? 'right' : 'left') : s.y > this.y ? 'down' : 'up'; this.poseT = 0; const a = s.who;
-    if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const d = this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; a.spot = s; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
+    if (a) { this.pose = 'coax'; a.state = 'out'; a.t = 0; const side = this.x > s.x ? -1 : 1, d = [{ x: s.x + side * 30, y: s.y + 16 }, { x: s.x - side * 30, y: s.y + 16 }].find((q) => !this.hits(q.x, q.y, 6)) ?? this.door(s); a.from = { x: s.x, y: s.y }; a.path = [d]; a.face = this.x > s.x ? 1 : -1; s.who = null; s.leftT = this.t; a.spot = s; ev.push({ k: 'found', a: a.id, x: s.x, y: s.y }); return; }
     this.pose = 'empty'; this.stats.wrong++; ev.push({ k: 'empty', why: s.decoy ? 'decoy' : this.t - s.leftT < 25 * TPS ? 'left' : s.heat > 0.3 && s.base === 0 ? 'left' : s.base ? 'nothing' : 'cold', kind: s.kind, x: s.x, y: s.y });
     if (this.stage.id) for (const o of this.animals) if (o.state === 'hide' && o.spot && hyp(o.spot.x - this.x, o.spot.y - this.y) < 110) o.stay = Math.min(o.stay, o.t + 40 + (this.tick % 20));
   }
@@ -243,6 +243,8 @@ export class StillWarmGame {
     if (this.over) return ''; const st = this.stage, f = this.following, n = this.near(), left = this.animals.length - this.home - f.length, first = st.id === 0;
     if (this.pose === 'empty') return ''; if (this.animals.some((a) => a.state === 'out')) return '';
     if (f.length) { if (this.home === 0 && left === 0) return 'It follows you. Lead it to Enzo’s buggy'; return left ? `${left} more. Or take this one to Enzo` : 'Lead them to Enzo’s buggy'; }
+    if (n && st.cold && n.kind === 'stone') return 'Is this one too cold for a stone? Space to try';
+    if (n && st.id >= 3) return n.base || n.heat > 0.25 ? 'Warm. Do fresh prints end here? Space to try' : 'This one is cold';
     if (n && !n.decoy && n.who && (first || !st.warmTrees)) return st.cold ? 'Cold for a stone… Space to coax' : 'Still warm! Press Space to coax';
     if (n) return n.base || n.heat > 0.25 ? 'Warm. But do prints lead here? Space to try' : 'This one is cold';
     if (!first) return '';
