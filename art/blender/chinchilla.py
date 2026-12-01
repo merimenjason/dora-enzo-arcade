@@ -366,6 +366,46 @@ if args.outfit == 'jong':
             (20, P(body=((r(10), r(-14), 0),), head=((r(-16), 0, r(-10)),), arm_L=((r(-170), 0, r(-30)),), arm_R=((r(-80), 0, r(10)),), leg_L=((r(10), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-30)),), ear_L=((0, r(14), 0),), ear_R=((0, r(-14), 0),))),
         ])
 
+# ---- ubin clips (Durian Runtuh): one per thing she or he does, never a reused pose. Dora carries a basket on her head and
+# holds it with both paws whenever there is fruit in it; Enzo stands by the lorry.
+if args.outfit == 'ubin':
+    def U(*parts, **kw):
+        out = {}
+        for b in parts: out.update(b)
+        out.update(P(**kw)); return out
+    CARRY = P(arm_L=((r(-168), 0, r(40)),), arm_R=((r(-168), 0, r(-40)),))
+    def loop(name, frames, last): clip(name, frames + [(last, frames[0][1])])
+    if args.who == 'dora':
+        loop('hold', [(1, U(CARRY, body=((r(4), r(-5), r(-3)),), leg_L=((r(-6), 0, r(6)),), leg_R=((r(-6), 0, r(-6)),), tail=((0, 0, r(14)),))),
+                      (14, U(CARRY, body=((r(4), r(5), r(3)),), leg_L=((r(-6), 0, r(6)),), leg_R=((r(-6), 0, r(-6)),), tail=((0, 0, r(-14)),)))], 28)
+        def stride(s, up): return U(CARRY, root=((0, 0, 0), (0, up, 0)), body=((r(12), r(6 * s), 0),), head=((r(-8), 0, 0),), leg_L=((r(-52 * s), 0, 0),), leg_R=((r(52 * s), 0, 0),), tail=((r(-20), 0, r(18 * s)),), ear_L=((r(24), 0, 0),), ear_R=((r(24), 0, 0),))
+        loop('holdrun', [(1, stride(1, 0)), (5, stride(0, 0.05)), (9, stride(-1, 0)), (13, stride(0, 0.05))], 17)
+        clip('ub-catch', [(1, U(CARRY, root=((0, 0, 0), (0, 0.03, 0)), body=((r(-8), 0, 0),), head=((r(-14), 0, 0),))),
+                          (4, U(CARRY, root=((0, 0, 0), (0, -0.09, 0)), body=((r(16), 0, 0),), head=((r(6), 0, 0),), leg_L=((r(-40), 0, r(14)),), leg_R=((r(-40), 0, r(-14)),), ear_L=((0, r(34), 0),), ear_R=((0, r(-34), 0),), tail=((r(30), 0, 0),))),
+                          (12, U(CARRY, body=((r(2), 0, 0),)))])
+        clip('throw', [(1, P(body=((r(-16), r(24), 0),), head=((r(-6), 0, 0),), arm_L=((r(-168), 0, r(40)),), arm_R=((r(-200), 0, r(-50)),), leg_R=((r(25), 0, 0),), leg_L=((r(-25), 0, 0),), tail=((r(20), 0, r(-20)),))),
+                       (5, P(body=((r(26), r(-30), 0),), head=((r(-18), 0, 0),), arm_L=((r(-150), 0, r(50)),), arm_R=((r(-60), 0, r(20)),), leg_R=((r(-30), 0, 0),), leg_L=((r(25), 0, 0),), tail=((r(-25), 0, r(25)),), ear_L=((r(30), 0, 0),), ear_R=((r(30), 0, 0),))),
+                       (11, U(CARRY, body=((r(4), 0, 0),)))])
+        loop('bonk', [(1, P(root=((0, 0, 0), (0, -0.08, 0)), body=((r(-14), r(12), r(10)),), head=((r(14), 0, r(16)),), arm_L=((r(-70), 0, r(60)),), arm_R=((r(-70), 0, r(-60)),), leg_L=((r(-70), 0, r(20)),), leg_R=((r(-70), 0, r(-20)),), ear_L=((0, r(40), 0),), ear_R=((0, r(-40), 0),), tail=((r(30), 0, 0),))),
+                      (12, P(root=((0, 0, 0), (0, -0.08, 0)), body=((r(-14), r(-12), r(-10)),), head=((r(14), 0, r(-16)),), arm_L=((r(-60), 0, r(50)),), arm_R=((r(-60), 0, r(-50)),), leg_L=((r(-70), 0, r(20)),), leg_R=((r(-70), 0, r(-20)),), ear_L=((0, r(40), 0),), ear_R=((0, r(-40), 0),), tail=((r(30), 0, 0),)))], 24)
+        loop('hand', [(1, U(CARRY, body=((r(-4), 0, 0),), tail=((r(10), 0, 0),))),
+                      (5, P(body=((r(24), 0, 0),), head=((r(-14), 0, 0),), arm_L=((r(-100), 0, r(8)),), arm_R=((r(-100), 0, r(-8)),), leg_L=((r(-14), 0, 0),), leg_R=((r(14), 0, 0),), tail=((r(-25), 0, 0),)))], 9)
+        loop('ub-cheer', [(1, P(root=((0, 0, 0), (0, 0, 0)), body=((r(-6), r(16), 0),), head=((r(-12), 0, r(12)),), arm_L=((r(-168), 0, r(60)),), arm_R=((r(-100), 0, r(-30)),), leg_L=((r(-14), 0, 0),), leg_R=((r(14), 0, 0),), tail=((r(-20), 0, r(25)),))),
+                          (8, P(root=((0, 0, 0), (0, 0.16, 0)), body=((r(-6), r(-16), 0),), head=((r(-12), 0, r(-12)),), arm_L=((r(-100), 0, r(30)),), arm_R=((r(-168), 0, r(-60)),), leg_L=((r(20), 0, 0),), leg_R=((r(-20), 0, 0),), tail=((r(-20), 0, r(-25)),), ear_L=((r(25), 0, 0),), ear_R=((r(25), 0, 0),)))], 16)
+        loop('sad', [(1, P(body=((r(20), 0, 0),), head=((r(18), 0, r(6)),), ear_L=((0, r(45), 0),), ear_R=((0, r(-45), 0),), tail=((r(40), 0, 0),))),
+                     (20, P(body=((r(24), 0, 0),), head=((r(22), 0, r(-6)),), ear_L=((0, r(52), 0),), ear_R=((0, r(-52), 0),), tail=((r(44), 0, 0),)))], 40)
+    else:
+        loop('beckon', [(1, P(body=((r(6), r(-8), 0),), head=((r(-10), 0, 0),), arm_L=((r(-20), 0, r(10)),), arm_R=((r(-160), 0, r(-50)),), tail=((0, 0, r(18)),))),
+                        (8, P(body=((r(12), r(8), 0),), head=((r(-14), 0, 0),), arm_L=((r(-20), 0, r(10)),), arm_R=((r(-90), 0, r(-10)),), tail=((0, 0, r(-18)),), ear_L=((r(14), 0, 0),), ear_R=((r(14), 0, 0),)))], 16)
+        loop('receive', [(1, P(body=((r(22), 0, 0),), head=((r(-16), 0, 0),), arm_L=((r(-95), 0, r(6)),), arm_R=((r(-95), 0, r(-6)),), leg_L=((r(-16), 0, 0),), leg_R=((r(-16), 0, 0),))),
+                         (5, P(body=((r(4), r(40), 0),), head=((r(-4), 0, 0),), arm_L=((r(-130), 0, r(24)),), arm_R=((r(-110), 0, r(10)),), tail=((0, 0, r(-25)),)))], 9)
+        loop('worry', [(1, P(body=((r(8), 0, 0),), head=((r(-6), 0, r(10)),), arm_L=((r(-150), 0, r(70)),), arm_R=((r(-150), 0, r(-70)),), ear_L=((0, r(35), 0),), ear_R=((0, r(-35), 0),))),
+                       (8, P(body=((r(8), 0, 0),), head=((r(-6), 0, r(-10)),), arm_L=((r(-140), 0, r(60)),), arm_R=((r(-140), 0, r(-60)),), ear_L=((0, r(45), 0),), ear_R=((0, r(-45), 0),)))], 16)
+        loop('ub-cheer', [(1, P(root=((0, 0, 0), (0, 0.14, 0)), body=((r(-10), 0, 0),), head=((r(-16), 0, 0),), arm_L=((r(-168), 0, r(60)),), arm_R=((r(-168), 0, r(-60)),), leg_L=((r(16), 0, r(14)),), leg_R=((r(16), 0, r(-14)),), tail=((r(-30), 0, 0),))),
+                          (8, P(root=((0, 0, 0), (0, -0.05, 0)), body=((r(14), 0, 0),), head=((r(-6), 0, 0),), arm_L=((r(-120), 0, r(40)),), arm_R=((r(-120), 0, r(-40)),), leg_L=((r(-30), 0, r(10)),), leg_R=((r(-30), 0, r(-10)),), tail=((r(20), 0, 0),)))], 16)
+        loop('sad', [(1, P(body=((r(12), r(10), 0),), head=((r(24), 0, 0),), arm_L=((r(-30), 0, r(-10)),), arm_R=((r(-30), 0, r(10)),), ear_L=((0, r(40), 0),), ear_R=((0, r(-40), 0),), tail=((r(36), 0, 0),))),
+                     (24, P(body=((r(16), r(-10), 0),), head=((r(28), 0, 0),), arm_L=((r(-24), 0, r(-10)),), arm_R=((r(-24), 0, r(10)),), ear_L=((0, r(48), 0),), ear_R=((0, r(-48), 0),), tail=((r(40), 0, 0),)))], 48)
+
 # ---- optional extra fluff (--fluff). Each pass finds parts by name and only grows or adds, so the base rig is untouched.
 def _part(name):
     for o, bn in PARTS:

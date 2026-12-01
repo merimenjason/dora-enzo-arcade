@@ -10,14 +10,20 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Durian Runtuh**: the camera now holds one wide shot of the whole clearing instead of following Dora and pulling back, so a full pile always fits.
 - **Squall**: a key tapped in the middle of a move is kept, a mark shows where a crow will land, and a crow's message comes before "Arms full", since she can shoo it with full arms. The first gust waits until Dora has a free arm.
 
 ### Added
 
+- **Durian Runtuh** joins the arcade menu as game 115: catch falling durians on Dora's head in a Pulau Ubin orchard and take the pile to Enzo's lorry.
 - **Squall** joins the arcade menu as game 114: climb an HDB block and bring the washing in before the rain, in four stages.
 - **Jong** joins the arcade menu as game 113: a 3D lion dance on the high poles, three stages from a Joo Chiat shop opening to an evening finale.
 
 ## 30-11-2026
+
+### Added
+
+- **Durian Runtuh** (preview, at `/durian-runtuh` only, not yet in the arcade menu): durians fall in a Pulau Ubin orchard at night; Dora catches them in the basket on her head and carries the wobbling pile to Enzo's lorry, where a taller pile pays much more per fruit. Five nights, each with one new thing: macaques that steal (throw a durian at them), a boar on a red path, coconuts to keep out from under, and the golden Musang King. Dora and Enzo are the painted 3D models in new orchard clothes, with a clip for every action.
 
 ### Documentation
 
