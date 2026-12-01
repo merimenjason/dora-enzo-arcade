@@ -12,7 +12,8 @@
 #  - Fluff Forge: a course maker, not a smithy: Dora's hammer builds bricks, a spring and a cloud.
 #
 # Games 17 to 114 come from sheet-02.png to sheet-08.png in the same folder (see SHEETS), whose cells are found
-# automatically; an icon listed in SINGLES is cut from its own picture instead.
+# automatically. CAST_SHEETS replace the cells of icons that had neither Dora nor Enzo, and an icon listed in SINGLES
+# is cut from its own picture instead.
 #
 # Also draws public/arcade/dora.png and enzo.png, the two mascots peeking over the menu's marquee.
 #
@@ -70,20 +71,32 @@ SHEETS = {
   'jong', 'squall',
  ],
 }
+# Redrawn sheets that put Dora or Enzo into icons that had neither, or too small. They replace the cells above.
+CAST_SHEETS = {
+ 'cast-01.png': [
+  'hay-maze', 'scribble', 'tactics', 'summit', 'poof', 'pinball', 'frontier', 'acorn-hand',
+  'brawl', 'putt', 'pawhaven', 'pebble', 'command', 'hayloft', 'parade', 'prism',
+ ],
+ 'cast-02.png': [
+  'meadow', 'bridges', 'stars', 'pips', 'fold', 'honey', 'cubby', 'shadow',
+  'clatter', 'band', 'tide', 'pass', 'deep', 'clocktower', 'order', 'combo',
+ ],
+ 'cast-03.png': [
+  'rulebook', 'league', 'bellspire', 'salt-dust', 'highburrow', 'cloudpop', 'straits', 'tembusu',
+  'moth-hoop', 'jong', 'ropeclimb', 'squall',
+ ],
+}
 # Icons redrawn on their own because their sheet cell came out wrong: slug -> picture in art/arcade-icons.
 SINGLES = {
+ 'coin': 'single-coin.webp',
+ 'durian-runtuh': 'single-durian-runtuh.webp',
+ 'clocktower': 'single-clocktower.webp',
  'poof': 'single-poof.webp',
  'whisker-ware': 'single-whisker-ware.webp',
- 'pebble': 'single-pebble.webp',
- 'ropeclimb': 'single-ropeclimb.webp',
- 'bridges': 'single-bridges.webp',
  'rally': 'single-rally.webp',
  'snowball': 'single-snowball.webp',
  'clinic': 'single-clinic.webp',
- 'salt-dust': 'single-salt-dust.webp',
  'every-creature': 'single-every-creature.webp',
- 'jong': 'single-jong.webp',
- 'squall': 'single-squall.webp',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
@@ -765,15 +778,17 @@ def build():
     img = c.image()
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
-  for name, slugs in SHEETS.items():
-    cells = cut_sheet(name, slugs)
-    for slug in slugs:
-      if slug in LEFT_OUT:
-        (OUT / f'{slug}.png').unlink(missing_ok=True)
-        continue
-      img = Canvas(harden(cut_single(SINGLES[slug]) if slug in SINGLES else cells[slug])).image()
-      img.save(OUT / f'{slug}.png', optimize=True)
-      icons[slug] = img
+  cells = {}
+  for name, slugs in [*SHEETS.items(), *CAST_SHEETS.items()]:
+    cells |= cut_sheet(name, slugs)
+  cells |= {slug: cut_single(name) for slug, name in SINGLES.items()}
+  for slug, cell in cells.items():
+    if slug in LEFT_OUT:
+      (OUT / f'{slug}.png').unlink(missing_ok=True)
+      continue
+    img = Canvas(harden(cell)).image()
+    img.save(OUT / f'{slug}.png', optimize=True)
+    icons[slug] = img
   print(f'wrote {len(icons)} icons to {OUT.relative_to(ROOT)}')
   return icons
 
