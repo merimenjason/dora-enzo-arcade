@@ -137,10 +137,11 @@ export class StillWarmGame {
   touches(p: Pt, w = 13) { const b = this.box; return p.x + w > b.x0 && p.x - w < b.x1 && p.y + 8 > b.y0; }
   gap(s: Spot) { const w = s.kind === 'engine' ? 36 : 17, dx = Math.max(0, Math.abs(s.x - this.x) - w), y0 = s.y - 10, y1 = s.y + 15, dy = this.y < y0 ? y0 - this.y : this.y > y1 ? this.y - y1 : 0; return hyp(dx, dy); }
   /** what Space acts on: a place that shows somebody first, then the nearest place in reach with those ahead of her before the rest, and a warm machine only when there is nothing else */
+  /** what is in front of her first, then the nearer; machines last; never which one is warm */
   near(spent = false): Spot | null {
     if (!spent && this.gathered) return null;
     if (this.following.length && (this.touches(this) || this.following.some((a) => this.touches(a, 8)))) return null; let b: Spot | null = null, bd = 1e9;
-    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 32) + hyp(dx, dy) * 0.2 + (s.decoy && s.kind !== 'stone' ? 500 : this.shows(s) ? -1000 : 0) - (s === this.aim ? 14 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) <= REACH) ? null : b;
+    for (const s of this.spots) { if (s.spent !== spent) continue; const r = this.gap(s); if (r > REACH) continue; const dx = s.x - this.x, dy = s.y + 2 - this.y, f = this.dir, ahead = f === 'up' ? dy < -6 : f === 'down' ? dy > 6 : f === 'left' ? dx < -6 : dx > 6, d = r + (ahead ? 0 : 200) + hyp(dx, dy) * 0.2 + (s.decoy && s.kind !== 'stone' ? 500 : 0) - (s === this.aim ? 14 : 0); if (d < bd) { bd = d; b = s; } } return !spent && b && b.decoy && this.spots.some((s) => s.spent && this.gap(s) <= REACH) ? null : b;
   }
   /** nobody is left to find: everyone is at her heels or home, so there is nothing to coax and no bed to mistake for one */
   get gathered() { return this.animals.every((a) => a.state === 'follow' || a.state === 'home'); }
@@ -154,6 +155,8 @@ export class StillWarmGame {
   /** one is running, gliding or walking where she can see it: nothing is knocked on until it has hidden */
   get running() { return this.animals.some((a) => a.state === 'bolt' || ((a.state === 'glide' || a.state === 'walk') && hyp(a.x - this.x, a.y - this.y) < RANGE)); }
   private took = { x: -1e9, y: 0, t: -1e9 };
+  /** one is coming out, or she has just handed them up: a press is kept until that is over, then acts on what is in reach */
+  private get held() { return this.locked || this.animals.some((a) => a.state === 'out') || (this.t - this.boarded < 50 && !this.aim); }
   private aimNow() {
     const fresh = this.t - this.took.t < 50 && hyp(this.x - this.took.x, this.y - this.took.y) < 22;
     const n = this.over || fresh || this.running || this.animals.some((a) => a.state === 'out') ? null : this.near(); this.aim = this.locked && n === this.last ? null : n;
@@ -214,7 +217,7 @@ export class StillWarmGame {
   // ---- one tick ----
   step(i: Input = {}): Ev[] {
     const ev: Ev[] = []; this.tick++; if (this.over) { this.overT++; this.animals.forEach((a) => { a.t++; }); this.buggy.t++; return ev; } this.t++;
-    this.walk(i, ev); const w = this.want; if (i.act && this.locked) this.want = this.aim ?? w; else if (i.act) { this.want = null; this.coax(ev); } else if (w && !this.locked) { this.want = null; if (!w.spent && this.gap(w) <= REACH) { this.aim = w; this.coax(ev); } }
+    this.walk(i, ev); const w = this.want; if (i.act && (this.locked || (this.held && !this.running && this.near()))) this.want = this.aim ?? (this.pose === 'empty' ? null : this.near()) ?? w; else if (i.act) { this.want = null; this.coax(ev); } else if (w && !this.held) { this.want = null; if (!w.spent && !this.running && this.gap(w) <= REACH) { this.aim = w; this.coax(ev); } }
     for (const a of this.animals) this.animal(a, ev);
     this.drive(ev); if (this.tick % HEAT_EVERY === 0) this.cooling(); this.aimNow();
     if (!this.over && this.t >= this.stage.dawn * TPS) { this.over = 'dawn'; ev.push({ k: 'dawn' }); }

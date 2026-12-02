@@ -18,7 +18,7 @@ const mmss = (s: number) => `${Math.floor(s)}s`;
 /** where to hang the word "empty": above an emptied place in reach, never as anyone is coming out or going past, and never over Dora */
 function empty(g: StillWarmGame, n: unknown): Pt | null {
   const s = n || g.over || g.pose || g.following.length || g.animals.some((a) => a.state === 'out' || a.state === 'bolt' || a.state === 'walk') ? null : g.near(true); if (!s) return null;
-  for (const p of [{ x: s.x, y: s.y - 26 }, { x: s.x - 36, y: s.y }, { x: s.x + 36, y: s.y }, { x: s.x, y: s.y + 20 }]) if (p.y > 12 && (Math.abs(p.x - g.x) > 36 || p.y < g.y - 48 || p.y > g.y + 18)) return p; return null;
+  return s.y - 30 > 12 ? { x: s.x, y: s.y - 30 } : { x: s.x, y: s.y + 22 }; // right over the place that was opened, never beside it
 }
 const Stars = ({ n }: { n: number }) => <span className="sw-stars" aria-label={`${n} of 3 stars`}>{[0, 1, 2].map((i) => <i key={i} className={i < n ? 'on' : ''}>★</i>)}</span>;
 const pos = (p: Pt) => ({ left: `${p.x / W * 100}%`, top: `${p.y / H * 100}%` });
@@ -67,7 +67,7 @@ export default function StillWarmPage() {
       if (sc) { const s = scr.current; if (g && s === 'play') sc.render(g, playing ? dt : 0); else sc.picture(howR.current || s === 'album' ? 'howto' : s === 'win' ? 'win' : s === 'lose' ? 'lose' : 'title', now / 1000, g && s === 'win' ? { who: g.stage.id, n: g.animals.length } : undefined); }
       if (g && scr.current === 'play' && (now - hudAt > 30 || g.aim !== aimed)) {
         hudAt = now; aimed = g.aim; const n = g.aim, sy = say.current && say.current.until > g.t && !(say.current.at && Math.hypot(say.current.at.x - g.x, say.current.at.y - g.y) > 55) ? say.current.text : '', b = g.box, [w, h] = n ? HALF[n.kind] ?? [29, 22] : [0, 0], box = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
-        setHud({ line: g.over === 'win' ? 'All aboard!' : g.over ? 'The sun is up' : g.aim && (sy ?? '').endsWith('more to find') ? g.tip() : sy || g.tip() || g.goal(), loud: !!sy || !!g.tip(), near: n && !g.over ? { x: n.x, y: n.y + 15 - h, w: w * 2, h: h * 2 } : null, gone: empty(g, n), box: g.following.length && !g.over && !g.buggy.moving ? box : null, home: g.home, dawn: g.dawn, secs: g.seconds, jump: now - jumpAt.current < 1200 });
+        setHud({ line: g.over === 'win' ? (g.animals.every((a) => a.t >= 24) ? 'All aboard!' : 'Climbing aboard…') : g.over ? 'The sun is up' : g.aim && (sy ?? '').endsWith('more to find') ? g.tip() : sy || g.tip() || g.goal(), loud: !!sy || !!g.tip(), near: n && !g.over ? { x: n.x, y: n.y + 15 - h, w: w * 2, h: h * 2 } : null, gone: empty(g, n), box: g.following.length && !g.over && !g.buggy.moving ? box : null, home: g.animals.filter((a) => a.state === 'home' && a.t >= 24).length, dawn: g.dawn, secs: g.seconds, jump: now - jumpAt.current < 1200 });
       }
       raf = requestAnimationFrame(frame);
     };
