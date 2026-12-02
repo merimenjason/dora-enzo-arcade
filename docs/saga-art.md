@@ -20,27 +20,27 @@ Run `npm run test:saga`, `npm run bot:saga`, `npm run test:e2e:saga`, typecheck 
 
 ## Selected generated sources
 
-- `land-0.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-35a0ac17-d866-44d8-a9ba-083053fece49.png`
-- `land-1.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-29e35850-f4e6-49ee-a3d5-7497e8cf011d.png`
-- `land-2.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a4b17d03-f41b-4492-ae98-da053d70c120.png`
-- `land-3.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-dc8492ea-a611-4657-90a5-5bcb209e7fe7.png`
-- `land-4.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-f2161096-6913-4d92-bbcb-98303f9112f0.png`
-- `land-5.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-e8709890-c96a-4679-b111-5c7f8b37a392.png`
-- `land-6.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-fa06c172-ea8e-4efe-ab9b-d8801a727769.png`
-- `land-7.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8053814a-32e1-4ed2-9408-439d60413b1e.png`
-- `portraits-0.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-06ed3735-4742-4972-bd18-be77b374c94c.png`
-- `portraits-1.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8e772314-1abe-497b-b4ef-69900ae10df6.png`
-- `portraits-2.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-45e27884-de60-4038-a6f2-77374840c54b.png`
-- `heroes-0.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ac2bf499-71f4-45c2-912a-10dd008d6e79.png`
-- `heroes-1.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ca438eb7-c35a-4688-b750-1b4260b6bd79.png`
-- `heroes-2.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ab5f5431-6577-4dc2-8888-34550f41531a.png`
-- `enemies.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-d7b575c9-5757-4108-b2af-d108d98ae0a3.png`
-- `bosses-0.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-6c000829-0624-49f0-9da3-c7cabb3919aa.png`
-- `boss-4.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a3b58e98-837a-4820-9ebf-285464e8c8d1.png`
-- `boss-5.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8ce02a96-25a2-400a-8d84-3ce55cb8f705.png`
-- `boss-6.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-55ddd52c-4f55-43a5-905f-229a52d756cd.png`
-- `boss-7.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-385bdab5-8203-4305-b841-71cca18ede1b.png`
-- `hero-dora.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8b990625-2fa4-4792-b932-2af599c09390.png`
+- `land-0.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-35a0ac17-d866-44d8-a9ba-083053fece49.png`
+- `land-1.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-29e35850-f4e6-49ee-a3d5-7497e8cf011d.png`
+- `land-2.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a4b17d03-f41b-4492-ae98-da053d70c120.png`
+- `land-3.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-dc8492ea-a611-4657-90a5-5bcb209e7fe7.png`
+- `land-4.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-f2161096-6913-4d92-bbcb-98303f9112f0.png`
+- `land-5.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-e8709890-c96a-4679-b111-5c7f8b37a392.png`
+- `land-6.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-fa06c172-ea8e-4efe-ab9b-d8801a727769.png`
+- `land-7.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8053814a-32e1-4ed2-9408-439d60413b1e.png`
+- `portraits-0.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-06ed3735-4742-4972-bd18-be77b374c94c.png`
+- `portraits-1.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8e772314-1abe-497b-b4ef-69900ae10df6.png`
+- `portraits-2.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-45e27884-de60-4038-a6f2-77374840c54b.png`
+- `heroes-0.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ac2bf499-71f4-45c2-912a-10dd008d6e79.png`
+- `heroes-1.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ca438eb7-c35a-4688-b750-1b4260b6bd79.png`
+- `heroes-2.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-ab5f5431-6577-4dc2-8888-34550f41531a.png`
+- `enemies.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-d7b575c9-5757-4108-b2af-d108d98ae0a3.png`
+- `bosses-0.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-6c000829-0624-49f0-9da3-c7cabb3919aa.png`
+- `boss-4.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a3b58e98-837a-4820-9ebf-285464e8c8d1.png`
+- `boss-5.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8ce02a96-25a2-400a-8d84-3ce55cb8f705.png`
+- `boss-6.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-55ddd52c-4f55-43a5-905f-229a52d756cd.png`
+- `boss-7.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-385bdab5-8203-4305-b841-71cca18ede1b.png`
+- `hero-dora.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-8b990625-2fa4-4792-b932-2af599c09390.png`
 
 ## Exact generation and edit prompts
 
@@ -174,8 +174,8 @@ Mode: built-in imagegen edits using the approved Saga reference. `effects.png` i
 
 Selected sources:
 
-- `public/art/saga/effects.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-12ed8fa3-9061-4fe5-a36e-f565a0d2a9b3.png`
-- `public/art/saga/rewards.png`: `/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-feb42351-e664-443f-a2c3-7768dbf08017.png`
+- `public/art/saga/effects.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-12ed8fa3-9061-4fe5-a36e-f565a0d2a9b3.png`
+- `public/art/saga/rewards.png`: `~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-feb42351-e664-443f-a2c3-7768dbf08017.png`
 
 Exact creation and spacing prompts:
 

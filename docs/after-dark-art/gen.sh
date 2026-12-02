@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Paints one job with Codex: zsh gen.sh <id> [reference images in raw/ ...]
 # jobs.txt lines are <id>|<size>|<prompt>; {PRE}, {HERO}, {SHEET}, {GSHEET} expand from the lines starting with @.
-D=/Users/jasonchua/arcade-protos/arcade-art/raw
-J=/Users/jasonchua/arcade-protos/arcade-tools/jobs.txt
+D=$HOME/arcade-protos/arcade-art/raw
+J=$HOME/arcade-protos/arcade-tools/jobs.txt
 cd $D
 line="$(grep "^$1|" $J)"
 [[ -z $line ]] && { echo "no job $1"; exit 1; }

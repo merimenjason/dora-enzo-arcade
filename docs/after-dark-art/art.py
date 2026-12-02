@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path('/Users/jasonchua/arcade-protos')
+ROOT = Path.home() / 'arcade-protos'
 RAW = ROOT / 'arcade-art/raw'
 IMG = ROOT / 'arcade/img'
 ARTJS = IMG / 'art.js'

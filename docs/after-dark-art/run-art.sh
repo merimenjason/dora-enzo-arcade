@@ -1,9 +1,9 @@
 #!/bin/zsh
 # Paints every After Dark job that is still missing (4 at a time), then keys and packs them into arcade/img.
-# Run after the Codex usage limit resets:  zsh /Users/jasonchua/arcade-protos/arcade-tools/run-art.sh
+# Run after the Codex usage limit resets:  zsh ~/arcade-protos/arcade-tools/run-art.sh
 # Review: python3 sheet.py ../arcade-art/packed.jpg <atlas names>  (one downscaled contact sheet per batch)
-T=/Users/jasonchua/arcade-protos/arcade-tools
-R=/Users/jasonchua/arcade-protos/arcade-art/raw
+T=$HOME/arcade-protos/arcade-tools
+R=$HOME/arcade-protos/arcade-art/raw
 HR="ref-pair.png ref-hub.png ref-castle.png ref-sea.png"
 typeset -A REFS
 REFS=(

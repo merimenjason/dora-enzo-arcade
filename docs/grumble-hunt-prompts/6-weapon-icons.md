@@ -1,4 +1,4 @@
-Work only inside `/home/jason/repos/dora-enzo-arcade/.worktrees/gh-icons`, a git worktree already on branch `codex/grumble-hunt-weapon-icons`. Don't touch any other checkout or branch, never push to `main`, and don't open a pull request. Art only: don't write game code, and don't edit any file outside `public/art/hunt/` and `docs/grumble-hunt-weapon-icons.md`. Don't change or delete any existing file in `public/art/hunt/`.
+Work only inside `~/repos/dora-enzo-arcade/.worktrees/gh-icons`, a git worktree already on branch `codex/grumble-hunt-weapon-icons`. Don't touch any other checkout or branch, never push to `main`, and don't open a pull request. Art only: don't write game code, and don't edit any file outside `public/art/hunt/` and `docs/grumble-hunt-weapon-icons.md`. Don't change or delete any existing file in `public/art/hunt/`.
 
 Context:
 - Read `docs/grumble-hunt/expansion-design.md`, section 2 **Weapons**, and look at `docs/grumble-hunt/screenshots/` and `docs/grumble-hunt-art.md`.

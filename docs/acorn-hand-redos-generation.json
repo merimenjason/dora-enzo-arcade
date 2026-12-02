@@ -39,21 +39,21 @@
   "selected": [
     {
       "file": "voucher-hoard.png",
-      "source": "/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-483086b7-1be4-42d3-8f7b-26c38399e40a.png",
+      "source": "~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-483086b7-1be4-42d3-8f7b-26c38399e40a.png",
       "promptIds": [
         "hoard"
       ]
     },
     {
       "file": "nuts.png",
-      "source": "/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-50202c50-0778-49d9-b401-747ee2afabd4.png",
+      "source": "~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-50202c50-0778-49d9-b401-747ee2afabd4.png",
       "promptIds": [
         "nuts"
       ]
     },
     {
       "file": "counters.png",
-      "source": "/Users/jasonchua/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a1003ed8-1d44-4c27-94a5-9cd7d6626aa2.png",
+      "source": "~/.codex/generated_images/01a11b2e-5086-7442-85fb-ba7476ca25b4/exec-a1003ed8-1d44-4c27-94a5-9cd7d6626aa2.png",
       "promptIds": [
         "counters-compact",
         "counters-chips-fix"

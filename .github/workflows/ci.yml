@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # the repo is public: no one's home folder (/Users/<name>/, /home/<name>/, or a -Users-<name>- temp folder) may be committed; write ~/ or $HOME instead
+      - name: No home-folder paths
+        run: "! git grep -nIE '(/Users|/home)/[A-Za-z0-9._-]+/|-Users-[A-Za-z0-9._]+-' -- ':!package-lock.json'"
       - uses: actions/setup-node@v5
         with:
           node-version: 22

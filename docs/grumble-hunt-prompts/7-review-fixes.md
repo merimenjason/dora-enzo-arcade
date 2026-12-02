@@ -1,4 +1,4 @@
-Work only inside `/home/jason/repos/dora-enzo-arcade/.worktrees/gh-fixes`, a git worktree on branch `codex/grumble-hunt-fixes`, made from `codex/grumble-hunt` (28c31b4) with `node_modules` linked. Your sandbox can't write git metadata or reach github.com, so don't commit or push: leave the changes in the worktree and Claude will review, commit and push them.
+Work only inside `~/repos/dora-enzo-arcade/.worktrees/gh-fixes`, a git worktree on branch `codex/grumble-hunt-fixes`, made from `codex/grumble-hunt` (28c31b4) with `node_modules` linked. Your sandbox can't write git metadata or reach github.com, so don't commit or push: leave the changes in the worktree and Claude will review, commit and push them.
 
 A review of the first Grumble Hunt build found these bugs, each confirmed in the code. Fix all of them, keeping the engine deterministic and the style of each file (hand-formatted; don't run oxfmt). For each one, add a test where an engine test can show it: in `tests/grumble-hunt.mjs` for the engine, or `tests/e2e/grumble-hunt.mjs` for page input.
 

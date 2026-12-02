@@ -1,7 +1,7 @@
 #!/bin/zsh
 # zsh gen.sh <id> [extra refs] -> paints <id>.png from prompts/<id>.txt ({SHEET} expands) + prompts/_style.txt
 # size comes from the first line of the prompt file: portrait or landscape
-D=/Users/jasonchua/arcade-protos/cloudpop/art-src
+D=$HOME/arcade-protos/cloudpop/art-src
 cd $D; id=$1; shift
 [[ -f $D/$id.png ]] && { echo "$id exists"; exit 0; }
 size=$(head -1 prompts/$id.txt); p=$(tail -n +2 prompts/$id.txt)

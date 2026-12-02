@@ -128,7 +128,7 @@ a dd-mm-yyyy heading; a `HANDOFF.md` section. Open the pull request and stop.
 ## The prompt to paste into Codex
 
 ```
-Read docs/codex-magnum-opus.md in /Users/jasonchua/repos/dora-enzo-arcade and follow it exactly. Build ONE game, the
+Read docs/codex-magnum-opus.md in ~/repos/dora-enzo-arcade and follow it exactly. Build ONE game, the
 arcade's magnum opus. Start with Phase 1: three pitches with two painted mock-ups each, then STOP and wait for me to
 choose. Never push to main and never merge a pull request.
 ```
