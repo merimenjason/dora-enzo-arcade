@@ -1,0 +1,7 @@
+Use the built-in image generation tool to make ONE image, then copy the generated file unmodified to pair2.png in the current directory. Do not edit, crop or draw anything with code.
+
+pair.png is attached: two marzipan chinchilla figurines. Repaint the same image with the same poses, clothes, style and plain grey studio background, with THREE changes that make them unmistakably chinchillas and never mice:
+1. EARS: 25% smaller, oval and a little narrower, wide set, tilted slightly back so their furry OUTER side and thick fluffy fur rim show. The whole ear is covered in the SAME colour fur as the head; only a SMALL slim dusky shadow in the middle of the inner ear, with long fur tufts growing across it. No large bare or taupe inner area.
+2. HEAD: even wider and flatter on top, cheeks very fat and softly tufted with ragged fur, muzzle short and blunt; no neck; dense plush chinchilla fur with soft clumps, visible even at thumbnail size.
+3. Dora (left) is CREAM-WHITE: pure bright white fur with only the faintest cream in the shadows, lit by neutral white light; NOT beige, grey, peach or tan. Her tail is white too. Ruby-red eyes, small pink frangipani beside her right ear as her only headwear. Enzo (right) stays mid grey, nothing on his head.
+No text.

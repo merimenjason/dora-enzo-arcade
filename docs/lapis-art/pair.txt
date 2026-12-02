@@ -1,0 +1,14 @@
+Use the built-in image generation tool to make ONE image, then copy the generated file unmodified to pair.png in the current directory. Do not edit, crop or draw anything with code.
+
+The attached reference shows two chinchillas. Use it for FACE SHAPE, FUR and EARS only; ignore every accessory in it (NO cap, goggles, scarf, bandana, jacket, headphones, sweater, belt, bag).
+
+Image: wide 3:2, plain dark neutral grey studio background, two full figures side by side from ears to feet, both in three-quarter view facing right, with clear space round each. No text.
+They are CHINCHILLAS and must never be mistaken for mice, rats or hamsters:
+- Dense, deep, plush FUR everywhere, sculpted tuft by tuft like a needle-felted or finely combed marzipan confection: fur on cheeks, belly, arms and the outside of the ears. No smooth, shiny or bare skin anywhere except the small nose.
+- Head very WIDE, short and blunt, with fat softly tufted cheeks wider than the skull, and a broad, flat, furry muzzle. No pointed snout. Small nose. Fine whiskers that stay close to the cheeks.
+- Body a round BALL of fur with no neck: the head sinks straight into it. Very short arms and feet.
+- Ears oval, medium (shorter than the head is high), covered in the SAME COLOUR FUR as the body, with only a narrow muted dusky taupe-grey inner patch. NOT pink, NOT shiny, NOT translucent, NOT perfectly round discs.
+- A huge bushy brush tail, as big as the head, curled UP behind the back with long ragged guard hairs, clearly visible beside the body.
+LEFT, Dora: snow CREAM-WHITE fur like whipped coconut cream (never peach, beige, tan or orange; neutral-white light), ruby-red eyes, small pink nose; she wears an apron of deep indigo batik sarong cloth with small gold flowers and one small pink frangipani beside her right ear (viewer's left), her only headwear.
+RIGHT, Enzo: MID GREY fur, cool neutral, paler grey belly and muzzle, dark brown eyes, small grey-pink nose; he wears a plain white cotton kopitiam singlet and nothing at all on his head.
+Style: macro food photograph of hand-made marzipan sweet figurines with sculpted combed fur, a little sugar sheen, one large neutral white softbox above left. Sculpted 3D, no outlines, no cartoon drawing.
