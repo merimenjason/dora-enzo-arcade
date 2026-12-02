@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Chope!** (game 119, `/chope`): a seating puzzle at Singapore hawker centres in tilt-shift miniature. Chope stools with tissue packets so the strangers sit elsewhere and the whole group eats together. Sixteen stages in four hawker centres.
 - **Still Warm** (game 118, `/still-warm`): a tracking game at the Night Safari, seen only through a thermal camera. Follow the paw prints while they are still warm, knock where they end and lead each runaway animal to Enzo's buggy before sunrise. Ten stages and a keeper's album.
 - **Lapis** (game 117, `/lapis`): a turn-based peeling duel over a 3D slab of rainbow kueh lapis. Peel a sheet of one colour for a point a piece, look at what you uncover, and let Enzo lift a corner first. Eight rivals with habits you can read, a daily slab and two players on one screen.
 
