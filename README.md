@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and eighteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and nineteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -128,6 +128,7 @@ Listed in arcade-menu order.
 | 116 | Chinchilla Cosmic Odyssey | `/cosmic-odyssey` | 3D space adventure |
 | 117 | Lapis | `/lapis` | Peeling duel |
 | 118 | Still Warm | `/still-warm` | Thermal tracking |
+| 119 | Chope! | `/chope` | Seat puzzle |
 
 ## Run
 
@@ -1870,6 +1871,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 
 **Docs:** [`docs/still-warm.md`](docs/still-warm.md).
 
+### 119 · Chope! (`/chope`)
+
+**Play:** a turn-based seating puzzle in four Singapore hawker centres, painted as tilt-shift miniatures. Click a stool to chope it with a tissue packet; after each packet the next stranger in the queue sits down at once, on the stool marked "sits next", and each stranger's ghost shows where they want to go. Get Dora, Enzo and their group seated together before the packets run out. Each of the sixteen stages adds one new thing: pushing, lizards who like a breeze, the fan stamp, a chatty pangolin, the drain, crowding mynas, roosters who eat and run, a tray-clearing robot, a wobbly taped stool, otters who face each other, a turning fan and shopping bags. Three stars a stage: everyone seated, in the fewest packets, and one of us by the ice kacang.
+
+**Controls:** mouse: click a stool, hover to see who would sit where. Keys: arrows pick a stool, Enter or Space chopes it, Z or U undo, H hint (with a reason), R restart, P or Esc pause, M sound.
+
+**Tests:** `npm run test:chope` (also in `npm test`) runs `tests/chope.mjs` (the rules, all sixteen stages, that the stage's rule is used by every win where the docs say so, and that each stage's three stars can be had in one run) and `tests/chope-bot.mjs --quick` (the emptiest-table recipe loses from the third stage on, a reader with a little lookahead wins, random play does not). `npm run test:e2e:chope` (with `npm run dev` and Playwright) plays it in a muted browser.
+
+**Docs:** [`docs/chope.md`](docs/chope.md).
+
 ## Validation
 
 ```sh
@@ -1892,7 +1903,7 @@ The menu at `/` is `app/page.tsx` (the `GAMES` list) and `app/arcade-menu.tsx` (
 
 **Game icons.** Each icon is a 64×64 PNG with a hard transparent edge at `public/arcade/icons/<slug>.png`, where `<slug>` is the game's route without the slash (`/dusty-hollow` → `dusty-hollow.png`), drawn on the cards at 2× with nearest-neighbour scaling. `app/arcade-icons.ts` lists which games have one. A game without one, or whose file fails to load, shows `public/arcade/cabinet.png`: a small arcade cabinet with the game's colour in its marquee and its emoji on the screen.
 
-Games 17 to 114 come from `sheet-02.png` to `sheet-08.png` in the same folder as the first sheet, drawn by Codex in its style: six 4×4 sheets and a row of two, in arcade order. The script lists each sheet's slugs in `SHEETS`, finds the cells by their gutters (alpha under 16 counts as clear, and specks under 20 pixels are ignored) and stops with an error if a sheet doesn't split into exactly its number of games. `cast-01.png` to `cast-03.png` (`CAST_SHEETS`) are redrawn sheets that put Dora, Enzo or both into 44 icons, replacing their earlier cells. Fourteen icons, Durian Runtuh (115) and every game after it among them, were drawn on their own as `single-<slug>.webp` and are listed in `SINGLES`, which win over both; a slug in `LEFT_OUT` is skipped.
+Games 17 to 114 come from `sheet-02.png` to `sheet-08.png` in the same folder as the first sheet, drawn by Codex in its style: six 4×4 sheets and a row of two, in arcade order. The script lists each sheet's slugs in `SHEETS`, finds the cells by their gutters (alpha under 16 counts as clear, and specks under 20 pixels are ignored) and stops with an error if a sheet doesn't split into exactly its number of games. `cast-01.png` to `cast-03.png` (`CAST_SHEETS`) are redrawn sheets that put Dora, Enzo or both into 44 icons, replacing their earlier cells. Fifteen icons, Durian Runtuh (115) and every game after it among them, were drawn on their own as `single-<slug>.webp` and are listed in `SINGLES`, which win over both; a slug in `LEFT_OUT` is skipped.
 
 The first sixteen icons come from `art/arcade-icons/sheet.webp`, a 4×4 sheet in arcade order. `python3 scripts/arcade-icons.py` (Pillow and NumPy) cuts them out along the sheet's transparent gutters, scales them to 64×64, hardens the alpha edge, reduces the palette and writes them out. Pictures that didn't match their game are corrected in the script at 64×64: Night Survivors gets predators' eyes in the dark, Paw Buster X's blaster becomes Enzo's whisker saber, Dusty Hollow is redrawn as Dora fishing off a jetty below the seaside cottages, and Fluff Forge's smithy becomes a course of bricks, a spring, a coin and a cloud. The same script draws the rest of the menu's pixel art: the logo, the genre icons, the cabinet, the potted plant and the two mascots (Dora: white with ruby eyes and a pink bow; Enzo: grey with dark eyes). `--preview` also writes a contact sheet of every icon to `.checks/arcade-icons.png`, and `--zoom fighter,kart` an 8× view with a pixel grid.
 

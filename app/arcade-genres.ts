@@ -132,4 +132,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/cosmic-odyssey': ['adventure', 'action'],
  '/lapis': ['strategy', 'puzzle'],
  '/still-warm': ['adventure', 'puzzle'],
+ '/chope': ['puzzle'],
 };
