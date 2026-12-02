@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ChopeGame, KINDS, breezy, canDrop, check, choose, faces, rank, fanAt, forecast, freshSave, groupA, hint, isPacket, kindOf, parseSave, record, resolve, rng, seatsOf, smelly, solve, start, tied, starsFor, turnsOf, unlocked } from '../.checks/chope-game.js';
 import { CENTRES, LEVELS } from '../.checks/chope-levels.js';
-import { STEAL_OK, USE, firstMoves, greedyStars, lines, recipe, replay, shapes, unused, without } from '../scripts/chope-bots.mjs';
+import { STEAL_OK, USE, allLines, firstMoves, greedyStars, lines, recipe, replay, shapes, unused, without } from '../scripts/chope-bots.mjs';
 import { ART } from '../.checks/chope-art.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const base = (o = {}) => ({ id: 0, name: 't', centre: 0, isNew: 'otter', tables: [{ x: 200, y: 400, n: 2 }, { x: 500, y: 400, n: 2 }], doors: [[20, 300]], fan: [[350, 400]], drains: [], wobbly: [], early: [], queue: Array.from({ length: 4 }, () => ({ k: 'otter', d: 0 })), per: 1, group: ['dora', 'enzo'], needs: ['together'], treat: -1, par: 2, best: [], ...o });
@@ -49,7 +49,7 @@ for (const l of LEVELS) { // every stage: the recorded line, the solver, the pre
   for (const d of l.doors) eq(new Set(seatsOf(l).map((s) => (s.x - d[0]) ** 2 + (s.y - d[1]) ** 2)).size, seatsOf(l).length, 'no two stools are as near the door, so every tie is settled by the one rule on screen');
   if (l.id >= 2) {
     { let w = 0; for (let k = 1; k <= 80; k++) w += recipe(l, rng(k)).won; ok(w <= 2, `stage ${l.id + 1} beats the recipe: ${w} of 80`); }
-    const off = without(l, l.isNew); if (off && l.isNew !== 'robot') { let o = lines(off, done, rng(1), 60, 40000); if (!o.length) o = lines(off, N, rng(1), 40, 30000); const same = o.filter((x) => replay(l, x)).length; ok(!o.length || same / o.length <= ([5, 10].includes(l.id) ? 0.5 : 0.34), `stage ${l.id + 1}: without its new rule the answers are different (${same} of ${o.length} still work)`); const a = firstMoves(l, solve).join(), b = firstMoves(off, solve).join(); ok(a !== b, `stage ${l.id + 1}: and so are the first packets that work`); }
+    const off = without(l, l.isNew); if (off) { let o = lines(off, done, rng(1), 60, 40000); if (!o.length) o = lines(off, N, rng(1), 40, 30000); const same = o.filter((x) => replay(l, x)).length; ok(!o.length || same / o.length <= ([5, 10].includes(l.id) ? 0.5 : 0.34), `stage ${l.id + 1}: without its new rule the answers are different (${same} of ${o.length} still work)`); const a = firstMoves(l, solve).join(), b = firstMoves(off, solve).join(); ok(a !== b, `stage ${l.id + 1}: and so are the first packets that work`); }
   }
   const R = rng(l.id + 5); for (let t = 0; t < 6; t++) { let s = start(l); for (;;) { const free = s.occ.map((_, i) => i).filter((i) => s.occ[i] === 0); if (!free.length) break; const now = forecast(l, s, null).later; for (const i of free.slice(0, 6)) { const f = forecast(l, s, i).step, q = resolve(l, s, i); assert.deepEqual(f, q); n++; if (i !== now[0]?.seat && l.per === 1 && s.occ[now[0].seat] === 0) assert.equal(q.arrivals[0].seat, choose(l, q.state.occ.map((c, k) => (k === q.arrivals[0].seat ? 0 : k === i ? 1 : s.occ[k])), l.queue[s.turn], s.turn)); } const step = resolve(l, s, free[Math.floor(R() * free.length)]); s = step.state; if (step.over) { const again = resolve(l, { turn: s.turn - 1, occ: s.occ }, step.seat); ok(again); break; } } }
   { let s = start(l); const line = l.best, A = line.map((x) => { const q = resolve(l, s, x); s = q.state; return JSON.stringify(q); }); s = start(l); eq(line.map((x) => { const q = resolve(l, s, x); s = q.state; return JSON.stringify(q); }), A, 'the same packets always play out the same'); }
@@ -58,6 +58,13 @@ for (const l of LEVELS) { // every stage: the recorded line, the solver, the pre
   ok(!l.needs.includes('fan') || l.fan.length, 'a need for the fan has a fan'); ok(!l.needs.includes('dry') || l.drains.length);
   ok(seatsOf(l).some((s) => breezy(l, s, 0)) || !l.fan.length || l.fan.length > 1, 'the fan reaches a stool');
 }
+// the robot matters: solve its stage with the robot on and off. Every shortest win needs a packet it clears (the stool comes free
+// for a later stranger who would otherwise take one of ours), so switched off the shortest win is longer, or there is none.
+{ const l = LEVELS.find((q) => q.isNew === 'robot'), off = without(l, 'robot'), fewest = (q) => { for (let k = q.group.length; k <= turnsOf(q); k++) if (solve({ ...q, queue: q.queue.slice(0, k * q.per) }, start(q), 1).line) return k; return Infinity; };
+  const on = fewest(l), without_ = fewest(off); eq(on, l.par, 'robot stage: par is its shortest win'); ok(without_ > on, `robot stage: with the robot switched off the shortest win is longer or gone (${without_} against ${on})`);
+  const won = allLines(l, l.par, 400, 1e6), clears = (x) => { let s = start(l), c = 0; for (const i of x) { const r = resolve(l, s, i); c += r.cleared.length; s = r.state; } return c; };
+  ok(won.length && won.length < 400 && won.every((x) => clears(x) > 0), `robot stage: every one of its ${won.length} shortest wins has the robot clear a packet`);
+  ok(won.every((x) => { let s = start(l), at = -1; for (const [k, i] of x.entries()) { const r = resolve(l, s, i); if (r.cleared.length) at = r.cleared[0]; else if (at >= 0 && r.arrivals.some((a) => a.seat === at)) return k < x.length; s = r.state; } return false; }), 'and a stranger then sits on the stool it cleared'); }
 const M = LEVELS.length; eq(M, 16); eq(new Set(LEVELS.map((l) => l.isNew)).size, M, 'every stage brings one new thing'); eq(LEVELS.map((l) => l.centre), [0, 1, 2, 3].flatMap((c) => Array(4).fill(c)));
 { // a new thing never comes early: strangers, needs and props appear only from their own stage
   const first = (f) => LEVELS.findIndex(f), at = Object.fromEntries(LEVELS.map((l, i) => [l.isNew, i])); for (const k of KINDS) eq(first((l) => l.queue.some((q) => q.k === k)), at[k], `${k} first comes at its stage`);

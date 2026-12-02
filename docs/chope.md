@@ -50,7 +50,7 @@ Kinds: steal (take the ghost's stool first, fill beside it), late (a push, but n
 | 6 Mind the drain | late | 4 of 6 | late 4 | never | 95% | yes, it is on the list | 7% |
 | 7 Mynas love a crowd | late | 3 of 6 | late 4, steal 2 | 33% | 46% | yes, searched to the end | 25% |
 | 8 Eat and run | reuse | 5 of 7 | reuse 189, shove 43 | never | 64% | yes, searched to the end | none |
-| 9 Robot on duty | late | 3 of 5 | late 4, steal 2 | 33% | 49% | only loosely: every win sits at its table and beats the clearing; none needs a packet taken away | 100% |
+| 9 Robot on duty | shove | 5 of 6 | shove 12 | never | 89% | yes, searched to the end: every shortest win has the robot clear a packet | none: switched off, the room cannot be won |
 | 10 The wobbly stool | late | 4 of 7 | late 22 | never | 78% | yes, searched to the end | 5% |
 | 11 Face to face | late | 4 of 6 | late 6, steal 2 | 25% | 11% | yes, it is on the list | 25% |
 | 12 The fan goes round | late | 3 of 5 | late 8 | never | 0% | yes, searched to the end | none |
@@ -59,14 +59,14 @@ Kinds: steal (take the ghost's stool first, fill beside it), late (a push, but n
 | 15 A quiet corner | shove | 4 of 5 | shove 6 | never | 0% | yes, it is on the list | 5% |
 | 16 Lunch rush | late | 4 of 6 | late 32 | never | 20% | yes, searched to the end | 0% |
 
-Steal wins some shortest lines only on odd stages (STEAL_OK), never on two in a row. Not met: the robot's stage passes the every-win test (all wins sit at its table and finish before it clears), but every shortest win would also win with the robot switched off; it only punishes longer, slower lines. Stages 4, 6, 9 and 11 allow 95% three-star wins and 6 and 11 allow half the twin's wins, because the search found nothing under the usual limits. The stages were kept from several runs of the search with slightly different limits, so one fresh run finds other rooms; tests/chope.mjs holds whatever is in the file to these limits.
+Steal wins some shortest lines only on odd stages (STEAL_OK), never on two in a row. The robot's stage now needs the robot: every one of its 12 shortest wins (five packets) starts on the robot stool where the first otter's ghost stands, which pushes him off it; the robot clears that packet at the end of the third turn, just in time for the second otter (number 4) to take the stool nearest the door instead of one at our table. Switched off, the packet stays put and no line of any length wins (tests/chope.mjs solves both and compares). A room like that needs a decoy packet plus a stranger three turns later, so the shortest win is at least five packets; the stage brings the kid along so that the five are four of us and the decoy. It was found by a targeted search that put this gate first and then `judge` (scripts/chope-levels.mjs still carries the old robot card and its let-off from the rule-off gate). Stages 4, 6, 9 and 11 allow 95% three-star wins and 6 and 11 allow half the twin's wins, because the search found nothing under the usual limits. The stages were kept from several runs of the search with slightly different limits, so one fresh run finds other rooms; tests/chope.mjs holds whatever is in the file to these limits.
 
 Round one's rules that could not pass were dropped: early birds, the long table, two doors, the finale, and the comfort star.
 
 ## Files
 
 - `lib/chope-game.ts` rules, solver, hint, save. No DOM. `lib/chope-levels.ts` stages, generated; `best` is a three-star line.
-- `lib/chope-scene.ts` drawing only. `lib/chope-art.ts` frame boxes, written by the art script.
+- `lib/chope-scene.ts` drawing only. The group's seated paintings sit flat (bottom and feet on the frame's edge) where the strangers perch with their legs hanging, so at a stool the group is drawn at `SIT_K` with its base on the cushion (`SIT_Y`); the e2e test holds each of us to a seated frame, our own stool and no taller than the strangers. `lib/chope-art.ts` frame boxes, written by the art script.
 - `scripts/chope-bots.mjs` the bots, shared by the generator and the tests.
 - `app/chope/` page, style, sound.
 - `docs/chope-art/` the Codex prompts and the runner. `scripts/chope-art.py <folder of paintings>` keys, cuts and packs them into `public/art/chope/`. A repaint in the folder (doraC, enzoC, kidC, room1...) takes over from the first painting.

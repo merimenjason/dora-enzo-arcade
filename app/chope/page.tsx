@@ -32,7 +32,7 @@ const NEWS: Record<string, { t: string; p: string; art: [string, string][] }> = 
   pangolin: { t: 'New: pangolin auntie', p: 'She sits straight across from a stranger; if no such stool is free, nearest the door.', art: [['pangolin', 'stand'], ['otter', 'sit']] },
   wobbly: { t: 'New: wobbly stools', p: 'Only the light little kid can sit on a taped stool; strangers won’t.', art: [['props', 'wobbly'], ['kid', 'sit']] },
   face: { t: 'New: face to face', p: 'Ah Gong must sit straight across from Ah Ma.', art: [['ama', 'sit'], ['gong', 'sit']] },
-  robot: { t: 'New: a cleaning robot', p: 'It clears its orange-lined table: a packet there is gone after two more, unless lunch is done by then.', art: [['robot', 'stand'], ['robot', 'grab']] },
+  robot: { t: 'New: a cleaning robot', p: 'It clears its orange-lined table: a packet there is gone two packets later, and the stool is free again for whoever walks in next.', art: [['robot', 'stand'], ['robot', 'grab']] },
   myna: { t: 'New: the myna', p: 'She sits at the table with the most strangers.', art: [['myna', 'stand']] },
   fanmove: { t: 'New: the fan rolls', p: 'It rolls on after every packet, so a packet spent elsewhere buys the breeze you want.', art: [['props', 'fan1'], ['ama', 'sit']] },
   rooster: { t: 'New: the rooster', p: 'He leaves two turns later: a packet put elsewhere can wait him out.', art: [['rooster', 'stand'], ['rooster', 'leave']] },
@@ -53,8 +53,10 @@ const andJoin = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).
 /** Enzo's reason for a hinted stool, in a few words */
 function why(g: ChopeGame, seat: number, line: number[]): string {
   const l = g.level, base = forecast(l, g.state, null).later.slice(0, l.per), hit = base.find((a) => a.seat === seat);
+  let st = g.state, last: Step | null = null, back: Arrival | undefined; for (const s of line) { last = resolve(l, st, s); st = last.state; back ??= last.arrivals.find((a) => a.seat === seat); }
+  // a packet the robot will clear: it holds the stool now and hands it back in time for someone who would otherwise take ours
+  if (back && seatsOf(l)[seat].robot) return `${hit ? `so the ${TITLES[hit.kind].toLowerCase()} sits elsewhere; ` : ''}the robot clears it in time for number ${back.n + 1}`;
   if (hit) return `so the ${TITLES[hit.kind].toLowerCase()} has to sit somewhere else`;
-  let st = g.state, last: Step | null = null; for (const s of line) { last = resolve(l, st, s); st = last.state; }
   return last?.check.seats.some((q) => q.seat === seat) ? 'one of us sits there at the end' : 'a spare packet, so the room moves on first';
 }
 export default function ChopePage() {
