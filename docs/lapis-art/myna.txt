@@ -1,0 +1,10 @@
+Use the built-in image generation tool to make ONE image, then copy the generated file unmodified to myna.png in the current directory. Do not edit, crop or draw anything with code.
+
+Image: a sprite sheet, exactly 4 columns by 3 rows of equal square cells, on a perfectly flat pure green #00FF00 background with no grid lines, no shadows on the background, no text. Nothing in the figure may be green.
+Subject: a JAVAN MYNA: charcoal-black bird, bright yellow beak, yellow legs and yellow eye patch, short crest over the beak, white wing patch; cheeky. He wears a tiny folded red checked coffee-shop cloth over one shoulder. Clearly that animal, with its real markings.
+Style: GLOSSY MACRO PHOTOGRAPH of a small hand-made marzipan and agar-jelly sweet figurine, the kind sold as a fancy Singapore kueh: smooth moulded marzipan body, softly glowing translucent sugar-jelly accents, wet sugar-glaze highlights from one large softbox above left, shallow-focus food photography, true sculpted 3D look. Not a cartoon drawing, no outlines.
+Every cell: the same full figure, same size, same three-quarter view facing LEFT, feet on the same line near the bottom of the cell, centred, with a clear green margin on all sides; ears, wings, tail and props never touch or leave the cell. All limbs complete in every cell.
+Cells in reading order:
+1 idle, confident. 2 the same pose breathing in slightly. 3 the same pose as 1 with eyes closed (blink). 4 thinking, looking down to the left, head tilted.
+5 reaching forward and down to the left, gripping a small pink jelly corner (wind-up). 6 leaning back, pulling a stretched pink jelly sheet up. 7 a curled pink jelly sheet snapped free, held high (inside the cell). 8 eating: mouth or beak wide open with a piece of pink jelly.
+9 chewing with full cheeks, delighted, eyes closed. 10 winning: triumphant, limbs or wings raised. 11 winning: laughing happily, a different pose. 12 losing: slumped and sad, looking down.

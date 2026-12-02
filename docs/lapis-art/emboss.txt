@@ -1,0 +1,5 @@
+Use the built-in image generation tool to make ONE image, then copy the generated file unmodified to emboss.png in the current directory. Do not edit, crop or draw anything with code.
+
+Image: a greyscale height map sheet, exactly 3 columns by 2 rows of equal square cells filling the whole image edge to edge, no gaps, no borders, no text. Mid-grey (50%) means flat, white raised, black pressed in. Soft smooth bevelled relief like patterns pressed into jelly by a wooden kueh mould. Flat even lighting (it is a height map, not a photo). Each cell is a pattern that repeats cleanly, about 2 repeats across the cell:
+1 (top left) simple five-petal flowers, one in the middle and quarter flowers at the corners. 2 (top middle) pandan leaf chevrons, bold V shapes stacked in columns. 3 (top right) round raised dots in a diagonal grid.
+4 (bottom left) bold horizontal sea waves. 5 (bottom middle) concentric rings. 6 (bottom right) bold diamond lattice of crossing diagonal ridges.

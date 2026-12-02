@@ -100,6 +100,7 @@ SINGLES = {
  'snowball': 'single-snowball.webp',
  'clinic': 'single-clinic.webp',
  'every-creature': 'single-every-creature.webp',
+ 'lapis': 'single-lapis.webp',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

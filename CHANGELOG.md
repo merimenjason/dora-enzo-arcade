@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 02-12-2026
+
+### Added
+
+- **Lapis** (game 117, `/lapis`): a turn-based peeling duel over a 3D slab of rainbow kueh lapis. Peel a sheet of one colour for a point a piece, look at what you uncover, and let Enzo lift a corner first. Eight rivals with habits you can read, a daily slab and two players on one screen.
+
 ## 01-12-2026
 
 ### Fixed

@@ -1,0 +1,7 @@
+Use the built-in image generation tool to make ONE image, then copy the generated file unmodified to props.png in the current directory. Do not edit, crop or draw anything with code.
+
+Image: a sheet of exactly 4 columns by 2 rows of equal square cells on a perfectly flat pure blue #0000FF background, no grid lines, no shadows on the background, no text. Nothing in the objects may be blue or violet.
+Style: GLOSSY MACRO PHOTOGRAPH of a small hand-made marzipan and agar-jelly sweet prop, the kind sold as a fancy Singapore kueh: smooth moulded marzipan body, softly glowing translucent sugar-jelly accents, wet sugar-glaze highlights from one large softbox above left, shallow-focus food photography, true sculpted 3D look. Not a cartoon drawing, no outlines.
+Each object large, centred, complete, with a clear margin. Cells in reading order:
+1 a wooden cocktail toothpick with a little red cellophane frill, standing at a slight angle, point down. 2 one shiny green pandan jelly bead like a glowing seed. 3 two small bamboo kueh peelers crossed. 4 half a coconut, white flesh showing, with a splash of coconut milk.
+5 a glossy red jelly cap shaped like a low square top hat made of red steamed kueh. 6 a yellow jelly sheet with one corner curled up high, showing green jelly beneath. 7 a small square piece of rainbow kueh lapis with layers pink, green, yellow, white and red on top. 8 a small round gold sugar medal with an embossed frangipani flower.
