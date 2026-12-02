@@ -5,13 +5,12 @@ import { ART } from '@/lib/chope-art';
 import { BREEZE, SEAT_DY, SMELL, fanAt, isPacket, isStranger, kindOf, rank, seatsOf, breezy, smelly, turnsOf, type Arrival, type Check, type Level, type Role, type Seat, type State, type Step } from '@/lib/chope-game';
 
 export const W = 1600, H = 900, FIG = 0.56;
-/** Enzo's group are painted sitting flat, bottom and feet on the frame's lower edge, where the strangers are painted perched
- *  with their legs hanging. So at a stool the group is drawn smaller, in line with the strangers, and set down on the cushion
- *  (whose middle is SIT_Y below the seat point) instead of on the floor in front of it. */
-export const SIT_K = 0.44, SIT_Y = 12;
+/** The chinchillas are painted sitting flat, bottom and feet on the frame's lower edge, where the strangers (and the civets) are
+ *  painted perched with their legs hanging. So at a stool a chinchilla is drawn smaller, in line with the strangers, and set down
+ *  on the cushion (whose middle is SIT_Y below the seat point) instead of on the floor in front of it. */
+export const SIT_K = 0.44, SIT_Y = 12, FLAT = new Set(['dora2', 'enzo2', 'ama', 'gong', 'kid']);
 export const sheetOf = (r: Role) => (r === 'civet2' ? 'civet' : r);
 type P = [number, number];
-const KINDS_SET = new Set(['otter', 'lizard', 'pangolin', 'myna', 'rooster']);
 interface Walker { sheet: string; path: P[]; t0: number; t1: number; sit: number; flipEnd: boolean; tray?: boolean; then?: 'huff' | 'gone'; pre?: boolean }
 interface Cue { at: number; fn: () => void; soft?: boolean }
 export interface View { level: Level; state: State; hover: number | null; preview: { step: Step | null; later: Arrival[] } | null; hint: number | null; check: Check; faces: { role: Role; seat: number }[]; measure?: number | null; teach?: boolean }
@@ -157,7 +156,7 @@ export class ChopeScene {
       const ghosts = gp?.step ? gp.step.arrivals : gp ? gp.later.slice(0, l.per) : [], g = ghosts.find((a) => a.seat === q.id), who = faces.get(q.id), rest = gp ? (gp.step ? gp.later : gp.later.slice(l.per)).filter((a) => a.seat === q.id) : [];
       items.push({ y: q.y + 14, f: () => {
         this.prop(stool, x, q.y + 94, q.wobbly ? 138 : 88);
-        if (this.group[q.id]) { const m = this.group[q.id], a = now - m.t, f = this.cheering && a < 8 && (a * 3) % 2 < 1 ? 'cheer' : this.eat(now, q.id), two = m.sheet === 'dora' || m.sheet === 'enzo', sh = two ? m.sheet + '2' : m.sheet; const fr = two && f === 'cheer' ? (Math.floor(now * 6) % 2 ? 'cheer1' : 'cheer2') : f; this.spr(sh, fr, x, q.y + SIT_Y, SIT_K, { flip }); this.drawn[q.id] = this.rect(sh, fr, x, q.y + SIT_Y, SIT_K, flip, [x, q.y]); return; }
+        if (this.group[q.id]) { const m = this.group[q.id], a = now - m.t, f = this.cheering && a < 8 && (a * 3) % 2 < 1 ? 'cheer' : this.eat(now, q.id), two = m.sheet === 'dora' || m.sheet === 'enzo', sh = two ? m.sheet + '2' : m.sheet; const fr = two && f === 'cheer' ? (Math.floor(now * 6) % 2 ? 'cheer1' : 'cheer2') : f, flat = FLAT.has(sh), sy = flat ? q.y + SIT_Y : q.y + 79, k = flat ? SIT_K : FIG; this.spr(sh, fr, x, sy, k, { flip }); this.drawn[q.id] = this.rect(sh, fr, x, sy, k, flip, [x, q.y]); return; }
         if (this.ended === 'won' && isPacket(o) && l.needs.includes('bag') && q.near.some((m) => this.group[m])) { this.prop('bag', x, q.y + 30, 92); return; }
         if (isPacket(o)) { const k = this.packs[q.id] ? Math.min(1, (now - this.packs[q.id]) / 0.12) : 1; this.prop(['packB', 'packP', 'packG'][q.id % 3], x, q.y + 22 - (1 - k) * 50, 82, { shadow: k < 1 }); if (o > 1 && !this.ended) label(`robot in ${o - 1}`, x, q.y - 20, '#9a2c06'); }
         else if (isStranger(o)) { const fr = this.eat(now - this.sat[q.id] + 1, q.id); this.spr(kindOf(o), fr, x, q.y + 79, FIG, { flip }); this.drawn[q.id] = this.rect(kindOf(o), fr, x, q.y + 79, FIG, flip, [x, q.y]); if (o >= 20 && !this.ended) label(`leaves in ${o - 20}`, x, q.y + 6, '#0b5a4d'); }
@@ -174,7 +173,7 @@ export class ChopeScene {
       } });
       items.push({ y: 5000 + q.y, f: () => {
         if (this.group[q.id]) return;
-        if (who && (isPacket(o) || (hover && o === 0))) this.face(who, x, q.y - 34, 24, !isPacket(o));
+        if (who && !q.robot && (isPacket(o) || (hover && o === 0))) this.face(who, x, q.y - 34, 24, !isPacket(o)); // a robot stool's packet is cleared away, so no face promises one of us sits there
         if (g && !(hover && o === 0)) label(`${g.n + 1} sits next`, x, q.y - 8, '#d21f1f');
         rest.slice(0, 2).forEach((a, k, A) => { const rb = o > 1 && isPacket(o), up = !!g || isStranger(o) || (hover && o === 0) || rb; /* clear of a robot packet's label */ this.tag(a.n + 1, up ? x + out * ((rb ? 84 : 52) + k * 36) : x + (k - (A.length - 1) / 2) * 38, up ? q.y - 30 : q.y - 2, 17, false); });
       } });
@@ -200,7 +199,7 @@ export class ChopeScene {
       let len = 0; const ls = w.path.slice(1).map((p, i) => { const d = Math.hypot(p[0] - w.path[i][0], p[1] - w.path[i][1]); len += d; return d; }); let at = a * len, i = 0; while (i < ls.length - 1 && at > ls[i]) at -= ls[i++]; const u = ls[i] ? at / ls[i] : 0, p0 = w.path[i], p1 = w.path[i + 1] ?? p0, x = p0[0] + (p1[0] - p0[0]) * u, y = p0[1] + (p1[1] - p0[1]) * u;
       const dir = p1[0] - p0[0], flip = a >= 1 ? w.flipEnd : Math.abs(dir) > 2 ? dir < 0 : w.flipEnd, two = w.sheet === 'dora' || w.sheet === 'enzo', sitting = a >= 1 && w.sit, f = now < w.t0 ? 'leave' : sitting ? 'down' : ['walk1', 'walk2', 'walk3', 'walk2'][Math.floor(now * 13) % 4];
       const sh = sitting && two ? w.sheet + '2' : w.sheet, fr = sitting && w.sheet === 'enzo' ? 'set' : f;
-      const perch = sitting && fr === 'down' && !KINDS_SET.has(w.sheet); // one of us dropping onto the stool: already at the seat's size and height
+      const perch = sitting && fr === 'down' && FLAT.has(sh); // a chinchilla dropping onto the stool: already at the seat's size and height
       items.push({ y: y + 4, f: () => this.spr(sitting && w.sheet === 'enzo' ? 'enzo' : sh, fr, x, perch ? y - 76 + SIT_Y : y, perch ? SIT_K : FIG, { flip }) });
     }
     const dw = this.walkers.some((w) => w.sheet === 'dora'), D = this.dora;
