@@ -1,4 +1,4 @@
-Work only inside `/home/jason/repos/dora-enzo-arcade/.worktrees/gh-weapons`, a git worktree already on branch `codex/grumble-hunt-weapons`, with `node_modules` linked. Don't touch any other checkout or branch, never push to `main`, and don't open a pull request.
+Work only inside `~/repos/dora-enzo-arcade/.worktrees/gh-weapons`, a git worktree already on branch `codex/grumble-hunt-weapons`, with `node_modules` linked. Don't touch any other checkout or branch, never push to `main`, and don't open a pull request.
 
 Task: in the Grumble Hunt look test, model every weapon type Dora can't hold yet, add a weapon-select overlay, and check each weapon visually.
 

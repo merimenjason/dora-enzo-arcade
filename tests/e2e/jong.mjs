@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch {
-  try { ({ chromium } = createRequire(process.cwd() + '/')('playwright')); } catch { ({ chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? '/Users/jasonchua/repos/dora-enzo-arcade-ci/')('playwright')); }
+  try { ({ chromium } = createRequire(process.cwd() + '/')('playwright')); } catch { ({ chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? process.cwd() + '/')('playwright')); }
 }
 
 const base = process.env.BASE_URL ?? 'http://localhost:3000';

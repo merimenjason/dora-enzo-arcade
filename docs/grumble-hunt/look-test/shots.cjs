@@ -1,4 +1,4 @@
-const { chromium } = require('/home/jason/repos/dora-enzo-arcade/node_modules/playwright');
+const { chromium } = require(require('os').homedir() + '/repos/dora-enzo-arcade/node_modules/playwright');
 // A fresh page per shot keeps headless Chrome from stalling on long shot lists, and puts the beast back at
 // its start; a stalled screenshot is retried up to twice.
 (async () => {

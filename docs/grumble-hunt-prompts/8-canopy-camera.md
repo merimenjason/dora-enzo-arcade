@@ -1,4 +1,4 @@
-Work only inside `/home/jason/repos/dora-enzo-arcade/.worktrees/gh-fixes`, a git worktree on branch `codex/grumble-hunt-fixes` (head 5ac3848). Your sandbox can't write git metadata or reach github.com, so don't commit or push: Claude will review, commit and push.
+Work only inside `~/repos/dora-enzo-arcade/.worktrees/gh-fixes`, a git worktree on branch `codex/grumble-hunt-fixes` (head 5ac3848). Your sandbox can't write git metadata or reach github.com, so don't commit or push: Claude will review, commit and push.
 
 Bug: the hunt camera can end up inside a tree's leaves, so the whole screen is foliage and you can't see Dora, Enzo or the beast. It shows in the browser suite's `puffwart-nap` screenshot.
 

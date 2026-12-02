@@ -686,7 +686,7 @@ These exact prompts are retained for reproducibility and continuation. Timeout r
 
 Timed out; later retried successfully.
 
-Reference inputs: `/home/jason/repos/dora-wt/command/public/art/disco/dancer-dora-idle.webp`, `/home/jason/repos/dora-wt/command/public/art/disco/dancer-enzo-idle.webp`, `/home/jason/repos/dora-wt/command/public/art/disco/venue-burrow.webp`
+Reference inputs: `~/repos/dora-wt/command/public/art/disco/dancer-dora-idle.webp`, `~/repos/dora-wt/command/public/art/disco/dancer-enzo-idle.webp`, `~/repos/dora-wt/command/public/art/disco/venue-burrow.webp`
 
 ```text
 Use case: illustration-story. Create ONE standalone Burrow Command RTS unit sprite, not a sheet. Subject exactly: **Pebble Slinger**: a light-grey chinchilla with a leather sling whirling a smooth round pebble above its head, a pouch of pebbles on a belt, a green leaf headband.

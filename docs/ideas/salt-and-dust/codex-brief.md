@@ -1,6 +1,6 @@
 Paint four game mock-ups with your image tool for a NEW, ORIGINAL game pitch for "Dora & Enzo's Arcade".
 Save PNGs, landscape 16:9 (at least 1536x864), in
-/private/tmp/claude-501/-Users-jasonchua-repos/44f03d7d-9a14-4a8b-8a8e-579ad618ed8b/scratchpad/salt-dust/out/
+<scratch folder>/salt-dust/out/
 named 1-explore.png, 2-combat.png, 3-dialogue.png, 4-keyart.png. Do not touch any repo. Do not commit or push anything.
 
 The game: "Salt & Dust" (working title). An isometric, turn-based exploration RPG: a classic top-down-isometric

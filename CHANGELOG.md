@@ -12,6 +12,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **No home-folder paths in the repo.** Art logs, art scripts, prompts and two browser tests named the owner's home folder; they now use `~/`, `$HOME` or the working folder, and CI fails on any new `/Users/<name>/`, `/home/<name>/` or `-Users-<name>-` path. Older commits still hold them.
+
 - **Chope!**: Dora, Enzo and their group now sit on their own stools at the strangers' size instead of perching beside them, and stage 9 has a new room where every shortest win needs the tray-clearing robot to free a stool in time.
 
 ## 01-12-2026
