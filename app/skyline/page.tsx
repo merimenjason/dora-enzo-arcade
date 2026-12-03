@@ -10,7 +10,7 @@ import './skyline.css';
 
 type Screen = 'start' | 'play' | 'results';
 type Pop = { id: number; text: string; tone: 'good' | 'bad' | 'info' };
-interface Hud { label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean }
+interface Hud { label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean }
 const art = (n: string) => `/art/skyline/${n}`;
 const MOVE: Record<string, [number, number]> = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] };
 const TURN: Record<string, number> = { KeyQ: -1, ArrowLeft: -1, KeyE: 1, ArrowRight: 1 };
@@ -22,7 +22,7 @@ export default function SkylinePage() {
   const canvasRef = useRef<HTMLCanvasElement>(null), sceneRef = useRef<SkylineScene | null>(null), soundRef = useRef<SkylineSound | null>(null), gameRef = useRef<SkylineGame | null>(null), demoRef = useRef(new SkylineGame({ seed: 5 }));
   const [ready, setReady] = useState(false), [failed, setFailed] = useState('');
   const [screen, setScreenS] = useState<Screen>('start'), screenRef = useRef<Screen>('start'), [intro, setIntroS] = useState(-1), introRef = useRef(-1), [paused, setPausedS] = useState(false), pausedRef = useRef(false);
-  const [save, setSaveS] = useState<Save>(() => parseSave(null)), saveRef = useRef(save), [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [fail, setFailS] = useState(''), failRef = useRef(''), [result, setResult] = useState<SkylineGame['stats'] | null>(null);
+  const [save, setSaveS] = useState<Save>(() => parseSave(null)), saveRef = useRef(save), [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [fail, setFailS] = useState(''), failRef = useRef(''), [result, setResult] = useState<(SkylineGame['stats'] & { full: boolean }) | null>(null);
   const held = useRef(new Set<string>()), fireRef = useRef(false), tapRef = useRef(false), mouseFire = useRef(false), swapRef = useRef(false), look = useRef(0), drag = useRef(false), ids = useRef(0), winT = useRef(-1), log = useRef<string[]>([]), manual = useRef(false), plays = useRef(0), unlockedAt = useRef(-1e9);
   const fpsRef = useRef({ frames: 0, since: 0, avg: 0, samples: [] as number[] });
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
@@ -32,11 +32,11 @@ export default function SkylinePage() {
   const setPaused = (p: boolean) => { pausedRef.current = p; setPausedS(p); clearKeys(); if (p) { soundRef.current?.suspend(); if (document.pointerLockElement) document.exitPointerLock(); } else soundRef.current?.resume(); };
   const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
   const mute = () => { const m = !saveRef.current.muted; soundRef.current?.setMuted(m); setSave({ ...saveRef.current, muted: m }); };
-  const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.slice(-2), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
+  const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.filter((x) => x.text !== text).slice(-2), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
 
   const start = useCallback((stage = 0) => {
-    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who }); sceneRef.current?.reset();
+    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who, run: stage > 0 ? s.run : null }); sceneRef.current?.reset();
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(stage === 0 ? 0 : -1);
     if (stage > 0) pop(`Fly into the golden beacon to start Stage ${stage + 1}`, 'info', 3200); blur();
   }, []);
@@ -75,14 +75,16 @@ export default function SkylinePage() {
         acc += dt; let n = 0;
         while (acc >= 1 / TPS && n++ < 8) { acc -= 1 / TPS; const inp = input(); for (const e of g.step(inp)) onEvent(e, g); inp.look = 0; }
         if (g.failed && g.failT > 60 && !failRef.current) { setFail(g.failed); soundRef.current?.event({ k: 'fail', why: g.failed }); if (document.pointerLockElement) document.exitPointerLock(); }
-        if (g.won && winT.current > 0 && now - winT.current > 3200 && screenRef.current === 'play') { setSave(record(saveRef.current, g)); setResult({ ...g.stats }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
+        if (g.won && winT.current > 0 && now - winT.current > 3200 && screenRef.current === 'play') { setSave(record(saveRef.current, g)); setResult({ ...g.stats, full: g.full }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
       } else acc = 0;
       if (g) soundRef.current?.fan(screenRef.current === 'play' && !pausedRef.current && g.hero.state !== 'stand', g.pose === 'boost' ? 1 : g.pose === 'hover' ? 0.1 : 0.5); else soundRef.current?.fan(false, 0);
       if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
-        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: goal.label.startsWith('Red') || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand' });
+        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand', near: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14 });
+        // once the cab opens, a 'cab is shut' note from a blast a moment ago would contradict the line above it
+        if (g.bossOpen) setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
       raf = requestAnimationFrame(frame);
     };
@@ -97,7 +99,7 @@ export default function SkylinePage() {
       const c = e.code, scr = screenRef.current; if (c === 'Space' || c === 'Tab' || c.startsWith('Arrow') || c === 'Enter' || c.startsWith('Shift') || c.startsWith('Control')) e.preventDefault(); soundRef.current?.unlock(); if (e.repeat) return;
       if (c === 'KeyM') { mute(); return; }
       if (scr === 'start') {
-        const s = saveRef.current; if (c === 'Space' || c === 'Enter') { if (sceneRef.current) start(0); } else if (c === 'KeyC' && s.stage > 0) { if (sceneRef.current) start(s.stage); } else if (c === 'KeyT') setSave({ ...s, assist: !s.assist }); else if (c === 'Tab') setSave({ ...s, who: s.who === 'dora' ? 'enzo' : 'dora' }); return;
+        const s = saveRef.current; if (c === 'Space' || c === 'Enter' || c === 'KeyC') { if (sceneRef.current) start(s.stage); } else if (c === 'KeyN') { if (sceneRef.current) start(0); } else if (c === 'KeyT') setSave({ ...s, assist: !s.assist }); else if (c === 'Tab') setSave({ ...s, who: s.who === 'dora' ? 'enzo' : 'dora' }); return;
       }
       if (scr === 'results') { if (c === 'Space' || c === 'Enter') start(0); else if (c === 'Escape') toStart(); return; }
       if (introRef.current >= 0) { if (c === 'Space' || c === 'Enter') setIntro(-1); else if (c === 'Escape') toStart(); return; }
@@ -134,7 +136,7 @@ export default function SkylinePage() {
   }, [onEvent]);
 
   const g = gameRef.current, st = intro >= 0 ? STAGES[intro] : null, m = hud?.mark, ang = m ? Math.atan2(m.y - 0.5, m.x - 0.5) : 0;
-  const edge = m && !m.on ? { x: Math.min(0.93, Math.max(0.07, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.2, 0.5 + Math.sin(ang) * 0.6)) } : null;
+  const edge = m && !m.on ? { x: Math.min(0.93, Math.max(0.07, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null;
   const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
   return (
     <main className="sg-shell" data-ready={ready ? 'true' : 'false'}>
@@ -147,22 +149,22 @@ export default function SkylinePage() {
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
         {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}><i /><span>{Math.round(m.dist)} m</span></div>}
         {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} /><span>{m!.behind ? 'Behind you: turn round (Q/E)' : 'This way'}</span></div>}
-        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : '▼ Lower: hold C'}</div>}
+        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && !m?.behind && (above > 0 || hud.near || hud.kind === 'pad') && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(m?.dist ?? 0)} m to go`}</div>}
         <div className="sg-pops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
-        <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span><span><kbd>P</kbd> pause</span></div>
+        <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span><span><kbd>P</kbd> pause</span></div>
       </div>}
       {screen === 'start' && <section className="sg-card"><img className="sg-cardart" src={art('start.webp')} alt="" />
         <div className="sg-panel sg-panel-start"><h1>Skyline Guardians</h1><p>Dora and Enzo built hover-suits in their Toa Payoh void-deck workshop. Now SwarmCo&rsquo;s rogue delivery drones are loose over <b>Marina Bay</b>. Fly, land on rooftops, save the satay, rescue a crane worker and stop the crane-mech.</p>
           <div className="sg-keys"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd> up</span><span><kbd>C</kbd> down / land</span><span><kbd>Q</kbd> <kbd>E</kbd> or mouse: turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd> or click: blast (hold to charge)</span><span><kbd>Tab</kbd> swap hero</span><span><kbd>P</kbd> pause</span></div>
           <div className="sg-heroes" role="group" aria-label="Hero">{(['dora', 'enzo'] as Who[]).map((w) => <button key={w} className={save.who === w ? 'on' : ''} onClick={() => { setSave({ ...save, who: w }); blur(); }}><img src={art(`hud-${w}.webp`)} alt="" /><span>{w === 'dora' ? 'Dora' : 'Enzo'}</span><small>{HERO_NOTE[w]}</small></button>)}</div>
-          <div className="sg-row"><button className="sg-go" disabled={!ready} onClick={() => start(0)}>{ready ? 'Play from Stage 1 (Space)' : failed ? 'Could not start 3D' : 'Loading…'}</button>
-            {save.stage > 0 && <button disabled={!ready} onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (C)</button>}
+          <div className="sg-row">{save.stage > 0 && ready && <button className="sg-go" onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (Space)</button>}
+            <button className={save.stage > 0 && ready ? '' : 'sg-go'} disabled={!ready} onClick={() => start(0)}>{!ready ? (failed ? 'Could not start 3D' : 'Loading…') : save.stage > 0 ? 'New run from Stage 1 (N)' : 'Play from Stage 1 (Space)'}</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
       {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>
-          <p className="sg-big">{fmt(Math.round(result.time / TPS))}</p>{save.best === Math.round(result.time / TPS) && <p className="sg-best">Best time!</p>}
-          <p>Rings {result.rings} · drones downed {result.drones} · hits taken {result.hits} · knock-outs {result.kos}</p>
+          <p className="sg-big">{fmt(Math.round(result.time / TPS))}</p>{result.full ? save.best === Math.round(result.time / TPS) && <p className="sg-best">Best time!</p> : <p className="sg-small">Continued from a save: only a run from Stage 1 sets a best time</p>}
+          <ul className="sg-stats"><li><b>{result.rings}</b> rings</li><li><b>{result.drones}</b> drones downed</li><li><b>{result.hits}</b> hits taken</li><li><b>{result.kos}</b> knock-outs</li></ul>
           <div className="sg-row"><button className="sg-go" onClick={() => start(0)}>Fly again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
       {screen === 'play' && st && <section className="sg-pause sg-intro"><div className="sg-panel"><p className="sg-kicker">Stage {st.id + 1} of {STAGES.length} · {st.verb}</p><h2>{st.name}</h2><div className="sg-news"><img src={art(ICON[st.id])} alt="" /><p>{st.news}</p></div><p className="sg-keyline">{st.keys}</p>
         <div className="sg-row"><button className="sg-go" onClick={() => { setIntro(-1); blur(); }}>Go! (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
