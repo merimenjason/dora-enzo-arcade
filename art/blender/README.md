@@ -99,3 +99,9 @@ blender -b -P art/blender/painted_rig.py -- shape.glb old-dora.glb views.json pu
 ## Durian Runtuh
 
 The four Jong paintings of each chinchilla were repainted by Codex into orchard clothes, edge for edge, so the same image-to-3D shape is reused: `painted_rig.py` bakes the new paintings onto it and takes its clips from `chinchilla.py --outfit ubin`. One clip per action; `tests/durian-models.mjs` fails if a bone carries no skin.
+
+## Skyline Guardians
+
+Every picture in `/skyline` is a Codex painting. Hover-suit turnarounds of each chinchilla (`<who>-sk-front/back/left/right.png`: hawker-teal and white panels, orange trim for Dora and lime for Enzo, a two-fan pack on the back, nothing on the head) are baked by `painted_rig.py` onto the Jong image-to-3D shape, and the bones and clips come from `chinchilla.py --outfit skyline`, which runs `skyline_clips.py`: one clip per state (`sk-hover`, `sk-fly`, `sk-boost`, `sk-back`, `sk-strafe-l/r`, `sk-up`, `sk-down`, `sk-takeoff`, `sk-land`, `sk-blast`, `sk-charge`, `sk-beam`, `sk-carry`, `sk-hurt`, `sk-ko`, `sk-recover`, `sk-switch`, `sk-cheer`, `sk-stand`). `zsh art/blender/skyline_heroes.sh <src>` builds both into `public/art/skyline/`.
+
+The drone and the crane-mech are built from boxes, cylinders and painted panels by `skyline_swarm.py` (one rigid part per bone, one skinned mesh per machine, textures at 512 px as webp inside the glb), with idle, move, windup, attack, hurt and defeat clips (the mech has one windup and one strike clip per attack, and a rise). `painted_sheet.py` (now with a size and a centre height, so it frames a 34 m mech) renders every clip for a look. `python3 art/skyline_tex.py <src>` turns the rest (tiles, sprites, HUD icons, the cards, and the SkyPark deck cut from its painting) into webp. `tests/skyline-models.mjs` fails if a bone carries no skin, a clip is missing, two hero clips are the same motion, or the arms sit still in the arm clips.

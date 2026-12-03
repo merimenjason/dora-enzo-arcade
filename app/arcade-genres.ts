@@ -133,4 +133,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/lapis': ['strategy', 'puzzle'],
  '/still-warm': ['adventure', 'puzzle'],
  '/chope': ['puzzle'],
+ '/skyline': ['action', 'adventure'],
 };
