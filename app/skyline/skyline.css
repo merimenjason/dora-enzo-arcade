@@ -54,3 +54,4 @@
 .sg-stats{list-style:none;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:.2em 1.1em;margin:.4em 0 .8em;padding:0}.sg-shell .sg-stats li{color:#e8f6fa;font-size:.92em;white-space:nowrap}.sg-stats b{display:block;color:#ffd166;font-size:1.4em}
 @media (max-width:760px){.sg-stats{grid-template-columns:repeat(2,auto)}}
 .sg-shell .sg-cells em{font-style:normal;color:#bff4ec;font-size:.72em;margin-right:.35em;align-self:center}
+@media (max-width:760px){.sg-who>img{width:44px;height:44px}.sg-stage{top:auto;bottom:14px;right:auto;left:14px;max-width:70vw}.sg-stage img{width:36px;height:28px}.sg-goal{top:128px}}

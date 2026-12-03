@@ -30,7 +30,7 @@ export class SkylineScene {
   private heroes!: Record<Who, Fig>; private shown: Who = 'dora'; private droneG!: GLTF; private mech!: Bot; private shutter!: T.Mesh; private cabGlow!: T.Sprite;
   private drones = new Map<number, Bot>(); private shots = new Map<number, T.Sprite>(); private fx: Fx[] = []; private now = 0; private shake = 0;
   private rings: T.Mesh[] = []; private padGlow = new Map<string, T.Mesh>(); private beacon!: T.Group; private worker!: T.Sprite; private hookLine!: T.Mesh; private held!: T.Sprite;
-  private slam!: T.Group; private sweep!: T.Mesh; private beam!: T.Group; private charge!: T.Sprite; private sun!: T.DirectionalLight; private tmp = new T.Vector3();
+  private slam!: T.Group; private sweep!: T.Mesh; private sweepEdges: T.Mesh[] = []; private beam!: T.Group; private charge!: T.Sprite; private sun!: T.DirectionalLight; private tmp = new T.Vector3();
   private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
@@ -202,6 +202,8 @@ export class SkylineScene {
     for (let k = 0; k < 16; k++) { const hp = new T.Mesh(new T.TorusGeometry(1, 0.025, 6, 48).rotateX(PI / 2), hoopM); hp.name = 'hoop'; hp.position.y = 1 + k * 5; this.slam.add(hp); }
     this.slam.add(pillar, disc); this.slam.visible = false; S.add(this.slam);
     this.sweep = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 64, 1, true), red(0.32)); this.sweep.visible = false; S.add(this.sweep);
+    // and bright hoops on the band's top and bottom edges, so its height reads from inside it as well as from outside
+    for (let k = 0; k < 2; k++) { const e = new T.Mesh(new T.TorusGeometry(1, 0.012, 6, 96).rotateX(PI / 2), hoopM); e.visible = false; S.add(e); this.sweepEdges.push(e); }
     // the beam: two crossed strips, so it reads as a beam from straight behind as well as from the side
     const beamM = new T.MeshBasicNodeMaterial({ map: this.t('fx-beam.webp', 0), transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false });
     this.beam = new T.Group(); for (const r of [0, PI / 2]) { const m = new T.Mesh(new T.PlaneGeometry(1, 1), beamM); m.rotation.x = r; this.beam.add(m); } this.beam.visible = false; S.add(this.beam);
@@ -289,7 +291,7 @@ export class SkylineScene {
     for (const [id, o] of this.drones) if (!seen.has(id)) { this.scene.remove(o.root); this.drones.delete(id); }
   }
   private drawBoss(g: SkylineGame, dt: number) {
-    const b = g.boss, M = this.mech; M.root.visible = !!b && g.stage === 4 || (!!b && b.state === 'defeat'); this.slam.visible = false; this.sweep.visible = false;
+    const b = g.boss, M = this.mech; M.root.visible = !!b && g.stage === 4 || (!!b && b.state === 'defeat'); this.slam.visible = false; this.sweep.visible = false; for (const e of this.sweepEdges) e.visible = false;
     if (!b) { this.mech.cur = ''; return; }
     M.root.position.set(BOSS.x, 0, BOSS.z); M.root.rotation.y = b.face;
     const name = b.state === 'windup' ? `windup-${b.attack}` : b.state === 'attack' ? `attack-${b.attack}` : b.state;
@@ -298,7 +300,7 @@ export class SkylineScene {
     const open = g.bossOpen && b.state !== 'defeat'; this.shutter.visible = !open && b.state !== 'defeat'; this.cabGlow.visible = open; this.cabGlow.scale.setScalar(11 + Math.sin(this.now * 8) * 1.5);
     const pulse = 0.22 + 0.18 * Math.abs(Math.sin(this.now * (6 + b.t * 0.06)));
     if (b.state === 'windup' && b.attack === 'slam') { this.slam.visible = true; this.slam.position.set(b.tx, 0, b.tz); const pl = this.slam.getObjectByName('pillar') as T.Mesh; pl.scale.set(g.slamR, 90, g.slamR); pl.position.y = 45; (pl.material as T.MeshBasicNodeMaterial).opacity = pulse; this.slam.getObjectByName('disc')!.scale.setScalar(g.slamR); for (const o of this.slam.children) if (o.name === 'hoop') o.scale.set(g.slamR, 1, g.slamR); }
-    if (b.state === 'windup' && b.attack === 'sweep') { this.sweep.visible = true; this.sweep.position.set(BOSS.x, b.ty, BOSS.z); this.sweep.scale.set(70, g.sweepH * 2, 70); (this.sweep.material as T.MeshBasicNodeMaterial).opacity = pulse; }
+    if (b.state === 'windup' && b.attack === 'sweep') { this.sweep.visible = true; this.sweep.position.set(BOSS.x, b.ty, BOSS.z); this.sweep.scale.set(70, g.sweepH * 2, 70); (this.sweep.material as T.MeshBasicNodeMaterial).opacity = pulse; this.sweepEdges.forEach((e, k) => { e.visible = true; e.position.set(BOSS.x, b.ty + (k ? g.sweepH : -g.sweepH), BOSS.z); e.scale.setScalar(70); }); }
   }
   private drawShots(g: SkylineGame, t: number) {
     const seen = new Set<number>();
