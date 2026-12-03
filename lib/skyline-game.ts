@@ -1,0 +1,498 @@
+// Skyline Guardians: the rules. Dora and Enzo fly home-made hover-suits over Marina Bay. Flight is direct: velocity is
+// set from the keys each tick, so letting go means hovering in place (no inertia, no gravity in the air). Forward is
+// where the camera looks, and only the player turns it. Buildings push the hero aside, never hurt. Five stages, one new
+// thing each: fly through rings, land on rooftop pads, blast satay-stealing drones, catch a falling worker, beat the
+// crane-mech. Deterministic, no DOM: a seed replays a run exactly, and the Node tests and the bots drive it directly.
+export const TPS = 60;
+export const DT = 1 / TPS;
+export const SAVE_KEY = 'skyline-run-v1';
+
+/** the world, in metres-ish: x east, y up, z south. The bay is an ellipse round the origin. */
+export const BAY = { rx: 90, rz: 70 };
+export const BOUND = 190, CEIL = 120, FLOOR = 0.6;
+/** the hero's body for collisions: a ball this far above the feet, this big */
+export const BODY_Y = 1.0, BODY_R = 1.1;
+export const SPEED = 15, CLIMB = 11, TURN = 2.1;
+/** boost multiplies speed only; Dora's suit boosts harder, Enzo's blast is wider (the one difference between them) */
+export const BOOST = { dora: 2.0, enzo: 1.7 } as const;
+export const TAKEOFF_T = 24, LAND_T = 20, SWITCH_T = 22, SWITCH_CD = 30, HURT_T = 30, INVULN_T = 100, KO_T = 120;
+export const BLAST_CD = 9, BLAST_SPEED = 70, BLAST_LIFE = 90, CHARGE_FROM = 14, CHARGE_T = 50, BEAM_T = 22, BEAM_RANGE = 90, BEAM_R = 3.2;
+/** aim assist: half-angle of the cone in front (radians) that a blast will home in on, and how far it looks */
+export const AIM = { assist: 0.85, strict: 0.6 } as const, AIM_ENZO = 0.25, AIM_RANGE = 95, SPLASH_ENZO = 5;
+export const HP = { assist: 7, strict: 5 } as const;
+
+export type Who = 'dora' | 'enzo';
+export type Shape =
+  | { k: 'box'; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+  | { k: 'cyl'; x: number; z: number; r: number; y0: number; y1: number }
+  | { k: 'dome'; x: number; z: number; rx: number; ry: number; rz: number }
+  | { k: 'cap'; a: [number, number, number]; b: [number, number, number]; r: number };
+export interface Pad { id: string; name: string; x: number; y: number; z: number; r: number }
+
+/** every pad a hero can land on; y is the top of the surface */
+export const PADS: Pad[] = [
+  { id: 'merlion', name: 'Merlion Park', x: -86, y: 1.2, z: 12, r: 6 },
+  { id: 'skypark', name: 'Marina Bay Sands SkyPark', x: 106, y: 60, z: 30, r: 6 },
+  { id: 'artscience', name: 'ArtScience Museum', x: 62, y: 19, z: 60, r: 6 },
+  { id: 'esplanade', name: 'Esplanade roof terrace', x: -23, y: 10, z: -85, r: 5.5 },
+  { id: 'site', name: 'Marina South site office', x: 30, y: 6, z: 86, r: 5.5 },
+];
+export const padById = (id: string) => PADS.find((p) => p.id === id)!;
+
+/** the landmarks, as plain numbers the scene builds its models round */
+export const MERLION = { x: -80, z: 12, face: Math.PI / 2 };
+export const MBS = { x0: 100, x1: 112, towers: [10, 30, 50], depth: 10, h: 56, park: { x0: 100, x1: 112, z0: -14, z1: 66, y0: 56, y1: 60 } };
+export const ARTSCIENCE = { x: 62, z: 60, r: 13, h: 18 };
+export const ESPLANADE = { domes: [{ x: -2, z: -88, rx: 15, ry: 13, rz: 13 }, { x: 24, z: -94, rx: 12, ry: 10, rz: 11 }], terrace: { x0: -28, x1: -18, z0: -90, z1: -80, h: 9 } };
+export const GLUTTONS = { x0: -60, x1: -34, z0: -72, z1: -64, h: 4, name: 'Makansutra Gluttons Bay' };
+export const HELIX = { a: [86, 7, -14] as [number, number, number], b: [62, 7, -64] as [number, number, number], r: 3.4 };
+export const CRANE = { x: 10, z: 94, h: 54, tip: [10, 54, 52] as [number, number, number] };
+export const SITE = { x0: 24, x1: 36, z0: 80, z1: 92, h: 5 };
+export const SUPERTREES: [number, number, number][] = [[140, 30, 26], [152, 50, 34], [166, 24, 22], [158, 78, 40], [176, 56, 28], [138, 70, 24]];
+/** the CBD behind Merlion Park: [x, z, width, depth, height] */
+export const CBD: [number, number, number, number, number][] = [
+  [-120, -40, 14, 14, 78], [-122, -12, 12, 16, 96], [-124, 18, 16, 12, 70], [-120, 46, 14, 14, 58], [-142, -56, 16, 14, 64], [-146, -26, 14, 14, 104],
+  [-144, 6, 18, 16, 88], [-140, 36, 14, 18, 72], [-162, -40, 16, 16, 84], [-166, -6, 14, 14, 66], [-164, 26, 16, 14, 92], [-160, 58, 14, 14, 54],
+];
+export const BOSS = { x: 0, z: 14, cab: 28, r: 8 };
+
+const solidsOf = (): Shape[] => {
+  const S: Shape[] = [];
+  for (const [x, z, w, d, h] of CBD) S.push({ k: 'box', x0: x - w / 2, x1: x + w / 2, y0: 0, y1: h, z0: z - d / 2, z1: z + d / 2 });
+  for (const z of MBS.towers) S.push({ k: 'box', x0: MBS.x0, x1: MBS.x1, y0: 0, y1: MBS.h, z0: z - MBS.depth / 2, z1: z + MBS.depth / 2 });
+  const p = MBS.park; S.push({ k: 'box', ...p });
+  S.push({ k: 'cyl', x: ARTSCIENCE.x, z: ARTSCIENCE.z, r: ARTSCIENCE.r, y0: 0, y1: ARTSCIENCE.h });
+  for (const d of ESPLANADE.domes) S.push({ k: 'dome', ...d });
+  const t = ESPLANADE.terrace; S.push({ k: 'box', x0: t.x0, x1: t.x1, y0: 0, y1: t.h, z0: t.z0, z1: t.z1 });
+  S.push({ k: 'box', x0: GLUTTONS.x0, x1: GLUTTONS.x1, y0: 0, y1: GLUTTONS.h, z0: GLUTTONS.z0, z1: GLUTTONS.z1 });
+  S.push({ k: 'cap', a: HELIX.a, b: HELIX.b, r: HELIX.r });
+  S.push({ k: 'cyl', x: CRANE.x, z: CRANE.z, r: 2.2, y0: 0, y1: CRANE.h + 3 });
+  S.push({ k: 'cap', a: [CRANE.x, CRANE.h + 1, CRANE.z + 12], b: CRANE.tip, r: 1.4 });
+  S.push({ k: 'box', x0: SITE.x0, x1: SITE.x1, y0: 0, y1: SITE.h, z0: SITE.z0, z1: SITE.z1 });
+  S.push({ k: 'cyl', x: MERLION.x, z: MERLION.z, r: 3, y0: 0, y1: 10 });
+  for (const [x, z, h] of SUPERTREES) { S.push({ k: 'cyl', x, z, r: 2, y0: 0, y1: h }); S.push({ k: 'cyl', x, z, r: 8, y0: h - 3, y1: h + 1 }); }
+  return S;
+};
+export const SOLIDS: Shape[] = solidsOf();
+
+/** stage 1's rings, in order, over the bay from Merlion Park towards Marina Bay Sands */
+export const RINGS: [number, number, number][] = [[-62, 9, 8], [-34, 15, -8], [-4, 21, -4], [26, 16, 10], [54, 12, 22]];
+export const RING_R = { assist: 7.5, strict: 5.5 } as const;
+/** stage 2's pads, in order */
+export const LAND_ORDER = ['skypark', 'artscience', 'esplanade'];
+
+export interface StageDef { id: number; name: string; verb: string; news: string; keys: string; beacon: [number, number, number]; start: [number, number, number, number] }
+/** beacon: where the marker that starts the stage floats; start: where a retry puts the hero (x, y, z, yaw) */
+export const STAGES: StageDef[] = [
+  { id: 0, name: 'Take off', verb: 'Fly', news: 'Take off from Merlion Park and fly through the five rings over the bay.', keys: 'WASD fly · Space up · C down · Q/E or ←/→ turn · Shift boost', beacon: [-86, 4, 12], start: [-86, 1.2, 12, -Math.PI / 2] },
+  { id: 1, name: 'Rooftops', verb: 'Hover & land', news: 'Land on three rooftop pads: Marina Bay Sands SkyPark, ArtScience Museum and the Esplanade. Over a pad, hold C to land. Space takes off again.', keys: 'Over a pad: C lands · Space takes off', beacon: [78, 22, 22], start: [78, 22, 22, -Math.PI / 2] },
+  { id: 2, name: 'Satay raid', verb: 'Blast', news: 'SwarmCo drones are stealing satay from Makansutra Gluttons Bay. Blast them before they get away!', keys: 'J or left click: blast (aims for you) · hold: charge a beam', beacon: [-30, 14, -46], start: [-30, 14, -46, 0] },
+  { id: 3, name: 'Crane rescue', verb: 'Rescue', news: 'A worker is slipping off the crane at the Marina South site. Catch them, then land on a pad.', keys: 'Fly into the worker to catch · land on a pad to drop them off', beacon: [6, 24, 20], start: [6, 24, 20, Math.PI] },
+  { id: 4, name: 'Crane-mech', verb: 'Boss', news: 'SwarmCo\'s crane-mech has waded into the bay. Blast its glowing cab. Red means move!', keys: 'Blast the cab · a red column: fly sideways · a red band: go up or down', beacon: [-24, 18, -28], start: [-24, 18, -28, Math.PI * 0.85] },
+];
+
+export type HeroState = 'stand' | 'takeoff' | 'fly' | 'land' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer';
+/** what the hero is doing this tick, for the animation; every one has its own clip */
+export type Pose = 'hover' | 'stand' | 'fly' | 'boost' | 'back' | 'strafeL' | 'strafeR' | 'up' | 'down' | 'takeoff' | 'land' | 'blast' | 'charge' | 'beam' | 'carry' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer';
+export const HERO_CLIPS: Record<Pose, string> = {
+  hover: 'sk-hover', stand: 'sk-stand', fly: 'sk-fly', boost: 'sk-boost', back: 'sk-back', strafeL: 'sk-strafe-l', strafeR: 'sk-strafe-r', up: 'sk-up', down: 'sk-down',
+  takeoff: 'sk-takeoff', land: 'sk-land', blast: 'sk-blast', charge: 'sk-charge', beam: 'sk-beam', carry: 'sk-carry', hurt: 'sk-hurt', ko: 'sk-ko', recover: 'sk-recover', switch: 'sk-switch', cheer: 'sk-cheer',
+};
+export type DroneState = 'idle' | 'move' | 'windup' | 'attack' | 'hurt' | 'defeat';
+export const DRONE_CLIPS: Record<DroneState, string> = { idle: 'idle', move: 'move', windup: 'windup', attack: 'attack', hurt: 'hurt', defeat: 'defeat' };
+export type BossAttack = 'slam' | 'launch' | 'sweep';
+export type BossState = 'rise' | 'idle' | 'move' | 'windup' | 'attack' | 'hurt' | 'defeat';
+export const BOSS_CLIPS: Record<string, string> = {
+  rise: 'rise', idle: 'idle', move: 'move', hurt: 'hurt', defeat: 'defeat',
+  'windup-slam': 'windup-slam', 'attack-slam': 'slam', 'windup-launch': 'windup-launch', 'attack-launch': 'launch', 'windup-sweep': 'windup-sweep', 'attack-sweep': 'sweep',
+};
+
+export interface Hero { x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number; state: HeroState; t: number; pad: string | null; padFrom: [number, number] | null; left: string | null }
+export interface Drone { id: number; x: number; y: number; z: number; hp: number; state: DroneState; t: number; satay: boolean; ex: number; ez: number; ey: number; boss: boolean; face: number; prev: DroneState }
+export interface Shot { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; to: number | null; t: number }
+export interface Worker { x: number; y: number; z: number; state: 'hang' | 'fall' | 'held' | 'splash' | 'safe'; t: number }
+export interface Boss { hp: number; max: number; phase: number; state: BossState; t: number; attack: BossAttack; tx: number; tz: number; ty: number; face: number; cd: number; n: number; hurtT: number; safeT: number; open: number }
+export interface Input { mx: number; sx: number; up: boolean; down: boolean; boost: boolean; turn: number; look: number; fire: boolean; swap: boolean }
+export const NONE: Input = { mx: 0, sx: 0, up: false, down: false, boost: false, turn: 0, look: 0, fire: false, swap: false };
+export type Ev =
+  | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'charged' } | { k: 'beam'; hits: number }
+  | { k: 'hit'; x: number; y: number; z: number; kill: boolean; boss: boolean } | { k: 'drone' } | { k: 'stolen'; left: number } | { k: 'slip' } | { k: 'catch' } | { k: 'splash' }
+  | { k: 'deliver'; pad: string } | { k: 'hurt'; hp: number } | { k: 'ko' } | { k: 'switch'; who: Who } | { k: 'stage'; n: number } | { k: 'clear'; n: number }
+  | { k: 'phase'; n: number } | { k: 'windup'; a: BossAttack } | { k: 'strike'; a: BossAttack } | { k: 'win' } | { k: 'fail'; why: string } | { k: 'armor' };
+
+export function rng(seed: number) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** forward and right on the ground for a yaw: yaw 0 looks north (-z), positive yaw turns left */
+export const fwdOf = (yaw: number): [number, number] => [-Math.sin(yaw), -Math.cos(yaw)];
+export const rightOf = (yaw: number): [number, number] => [Math.cos(yaw), -Math.sin(yaw)];
+export const inBay = (x: number, z: number) => (x / BAY.rx) ** 2 + (z / BAY.rz) ** 2 < 1;
+
+/** push a ball at p (radius R) out of one solid; returns true if it moved */
+export function pushOut(p: { x: number; y: number; z: number }, s: Shape, R: number): boolean {
+  if (s.k === 'box') {
+    const cx = clamp(p.x, s.x0, s.x1), cy = clamp(p.y, s.y0, s.y1), cz = clamp(p.z, s.z0, s.z1), dx = p.x - cx, dy = p.y - cy, dz = p.z - cz, d = Math.hypot(dx, dy, dz);
+    if (d >= R) return false;
+    if (d > 1e-6) { const k = (R - d) / d; p.x += dx * k; p.y += dy * k; p.z += dz * k; return true; }
+    const pen = [p.x - s.x0 + R, s.x1 - p.x + R, p.y - s.y0 + R, s.y1 - p.y + R, p.z - s.z0 + R, s.z1 - p.z + R], m = pen.indexOf(Math.min(...pen));
+    if (m === 0) p.x -= pen[0]; else if (m === 1) p.x += pen[1]; else if (m === 2) p.y -= pen[2]; else if (m === 3) p.y += pen[3]; else if (m === 4) p.z -= pen[4]; else p.z += pen[5];
+    return true;
+  }
+  if (s.k === 'cyl') {
+    if (p.y < s.y0 - R || p.y > s.y1 + R) return false;
+    const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz);
+    if (p.y > s.y1) { // over the top: round the edge
+      const e = Math.max(0, d - s.r), dy = p.y - s.y1, q = Math.hypot(e, dy); if (q >= R) return false;
+      if (e < 1e-6) { p.y = s.y1 + R; return true; } const k = (R - q) / q; p.y += dy * k; p.x += (dx / d) * e * k; p.z += (dz / d) * e * k; return true;
+    }
+    if (d >= s.r + R) return false;
+    const side = s.r + R - d, top = s.y1 + R - p.y, bot = p.y - (s.y0 - R);
+    if (top < side && top < bot) { p.y += top; return true; }
+    if (bot < side && s.y0 > 0) { p.y -= bot; return true; }
+    if (d < 1e-6) { p.x += side; return true; } p.x += (dx / d) * side; p.z += (dz / d) * side; return true;
+  }
+  if (s.k === 'dome') {
+    const ux = (p.x - s.x) / (s.rx + R), uy = p.y / (s.ry + R), uz = (p.z - s.z) / (s.rz + R), d = Math.hypot(ux, uy, uz);
+    if (d >= 1 || p.y < 0) return false;
+    const k = d < 1e-6 ? 1 : 1 / d; p.x = s.x + ux * k * (s.rx + R); p.y = Math.max(p.y, uy * k * (s.ry + R)); p.z = s.z + uz * k * (s.rz + R); return true;
+  }
+  const [ax, ay, az] = s.a, [bx, by, bz] = s.b, ex = bx - ax, ey = by - ay, ez = bz - az, L = ex * ex + ey * ey + ez * ez;
+  const t = clamp(((p.x - ax) * ex + (p.y - ay) * ey + (p.z - az) * ez) / L, 0, 1), cx = ax + ex * t, cy = ay + ey * t, cz = az + ez * t, dx = p.x - cx, dy = p.y - cy, dz = p.z - cz, d = Math.hypot(dx, dy, dz);
+  if (d >= s.r + R) return false; if (d < 1e-6) { p.y += s.r + R; return true; } const k = (s.r + R - d) / d; p.x += dx * k; p.y += dy * k; p.z += dz * k; return true;
+}
+/** is a point inside any solid (for tests and for placing things) */
+export const insideSolid = (x: number, y: number, z: number, R = 0.01) => SOLIDS.some((s) => { const p = { x, y, z }; return pushOut(p, s, R); });
+
+export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who }
+
+export class SkylineGame {
+  readonly seed: number; readonly assist: boolean; private r: () => number;
+  t = 0; who: Who = 'dora'; hp: number; maxHp: number; stage = 0; active = true; won = false; failed = ''; failT = 0;
+  hero: Hero; rings = 0; landed: string[] = []; drones: Drone[] = []; shots: Shot[] = []; worker: Worker | null = null; carrying = false; boss: Boss | null = null;
+  stolen = 0; spawned = 0; downed = 0; beam = 0; beamHits: number[] = []; hold = 0; cd = 0; swapCd = 0; invuln = 0; blastT = 0; charged = false;
+  pose: Pose = 'stand'; stageT = 0; stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 };
+  private ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
+
+  constructor(o: Opts = {}) {
+    this.seed = o.seed ?? 1; this.assist = o.assist !== false; this.r = rng(this.seed * 7919 + 13); this.who = o.who ?? 'dora';
+    this.maxHp = this.assist ? HP.assist : HP.strict; this.hp = this.maxHp;
+    const m = padById('merlion'); this.hero = { x: m.x, y: m.y, z: m.z, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, state: 'stand', t: 0, pad: 'merlion', padFrom: null, left: null };
+    const s = clamp(Math.floor(o.stage ?? 0), 0, STAGES.length - 1); this.stage = s;
+    if (s > 0) { this.active = false; const [x, y, z, yaw] = STAGES[s].start; Object.assign(this.hero, { x: x - 18 * Math.sin(yaw + Math.PI), y, z: z - 18 * Math.cos(yaw + Math.PI), yaw, state: 'fly', pad: null }); }
+    else this.begin(0, false);
+  }
+  get ringR() { return this.assist ? RING_R.assist : RING_R.strict; }
+  get catchR() { return this.assist ? 6.5 : 4.5; }
+  get stageDef() { return STAGES[this.stage]; }
+  get over() { return this.won; }
+
+  /** start stage n where the hero is (from its beacon), or put the hero at its start (a retry) */
+  begin(n: number, place: boolean) {
+    this.stage = n; this.active = true; this.failed = ''; this.failT = 0; this.stageT = 0; this.drones = []; this.shots = []; this.worker = null; this.carrying = false; this.boss = null; this.beam = 0; this.hold = 0; this.charged = false;
+    this.hp = this.maxHp; this.invuln = 0;
+    if (place) { const [x, y, z, yaw] = STAGES[n].start; Object.assign(this.hero, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, state: n === 0 ? 'stand' : 'fly', t: 0, pad: n === 0 ? 'merlion' : null, padFrom: null, left: null }); }
+    if (n === 0) this.rings = 0;
+    if (n === 1) this.landed = [];
+    if (n === 2) { this.stolen = 0; this.spawned = 0; this.downed = 0; }
+    if (n === 3) this.worker = { x: CRANE.tip[0], y: CRANE.tip[1] - 6, z: CRANE.tip[2], state: 'hang', t: 0 };
+    if (n === 4) { const max = this.assist ? 24 : 32; this.boss = { hp: max, max, phase: 0, state: 'rise', t: 0, attack: 'slam', tx: 0, tz: 0, ty: 0, face: 0, cd: 120, n: 0, hurtT: 0, safeT: 0, open: 0 }; }
+  }
+  /** a retry puts the hero back at the stage's start; after a knock-out they shake it off first */
+  retry() { const ko = this.hero.state === 'ko'; this.begin(this.stage, true); if (ko) { this.hero.state = 'recover'; this.hero.t = 0; } }
+  /** the stolen-satay limit in stage 3 */
+  get satayLimit() { return this.assist ? 5 : 4; }
+  get droneCount() { return this.assist ? 7 : 9; }
+
+  /** the one thing to do next: where it is and what to say */
+  goal(): { x: number; y: number; z: number; label: string; kind: 'beacon' | 'ring' | 'pad' | 'drone' | 'worker' | 'boss' | 'none' } {
+    const h = this.hero;
+    if (this.won) return { x: h.x, y: h.y, z: h.z, label: 'Marina Bay is safe!', kind: 'none' };
+    if (!this.active) { const [x, y, z] = this.stageDef.beacon; return { x, y, z, label: `Fly into the beacon to start Stage ${this.stage + 1}: ${this.stageDef.name}`, kind: 'beacon' }; }
+    if (this.stage === 0) { if (h.state === 'stand') { const [x, y, z] = RINGS[0]; return { x, y, z, label: 'Press Space to take off', kind: 'ring' }; } const [x, y, z] = RINGS[this.rings]; return { x, y, z, label: `Fly through ring ${this.rings + 1} of ${RINGS.length}`, kind: 'ring' }; }
+    if (this.stage === 1) {
+      const p = padById(LAND_ORDER[this.landed.length]);
+      if (h.state === 'stand' && h.pad === p.id) return { x: p.x, y: p.y, z: p.z, label: 'Landed!', kind: 'pad' };
+      const over = this.padUnder(); if (over && over.id === p.id) return { x: p.x, y: p.y, z: p.z, label: `Hold C to land on the ${p.name} pad`, kind: 'pad' };
+      if (h.state === 'stand') { const q = padById(LAND_ORDER[this.landed.length]); return { x: q.x, y: q.y, z: q.z, label: `Space to take off, then fly to the ${q.name} pad`, kind: 'pad' }; }
+      return { x: p.x, y: p.y, z: p.z, label: `Fly over the ${p.name} pad (${this.landed.length + 1} of 3)`, kind: 'pad' };
+    }
+    if (this.stage === 2) {
+      const d = this.nearestDrone(); const left = this.droneCount - this.downed - this.stolen;
+      if (d) return { x: d.x, y: d.y, z: d.z, label: `Blast the drones: J or click (${left} left)`, kind: 'drone' };
+      return { x: (GLUTTONS.x0 + GLUTTONS.x1) / 2, y: 10, z: (GLUTTONS.z0 + GLUTTONS.z1) / 2, label: 'Guard Gluttons Bay: more drones coming', kind: 'drone' };
+    }
+    if (this.stage === 3) {
+      const w = this.worker!;
+      if (this.carrying) { const p = this.nearestPad(); const over = this.padUnder(); return { x: p.x, y: p.y, z: p.z, label: over ? 'Hold C to land and drop the worker off' : `Carry the worker to a pad: ${p.name} is nearest`, kind: 'pad' }; }
+      if (w.state === 'hang') return { x: w.x, y: w.y, z: w.z, label: 'A worker is slipping! Fly under the crane hook', kind: 'worker' };
+      if (w.state === 'splash') return { x: w.x, y: w.y, z: w.z, label: 'Missed! The crane is lifting them back up: try again', kind: 'worker' };
+      return { x: w.x, y: w.y, z: w.z, label: 'Catch the falling worker: fly into them!', kind: 'worker' };
+    }
+    const b = this.boss!;
+    if (b.state === 'windup' && b.attack !== 'launch') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.attack === 'slam' ? 'Red column! Fly sideways out of it' : 'Red band! Fly up or down out of it', kind: 'boss' };
+    const dr = this.nearestDrone(); if (dr && b.phase > 0) return { x: dr.x, y: dr.y, z: dr.z, label: 'Drones! Blast them before they hit you', kind: 'drone' };
+    if (b.state === 'rise' || b.state === 'hurt') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.state === 'rise' ? 'The crane-mech is rising out of the bay!' : 'It\'s angry! Get ready to dodge', kind: 'boss' };
+    if (!this.bossOpen) return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: 'Its cab is shut: dodge its attack, then it opens', kind: 'boss' };
+    return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: `The cab is open! Blast it: J, or hold J for a beam (phase ${b.phase + 1} of 3)`, kind: 'boss' };
+  }
+  nearestPad(): Pad { const h = this.hero; let best = PADS[0], bd = Infinity; for (const p of PADS) { const d = Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z); if (d < bd) { bd = d; best = p; } } return best; }
+  /** the pad under the hero that pressing down would land on */
+  padUnder(): Pad | null { const h = this.hero; for (const p of PADS) { const up = h.y - p.y; if (p.id !== h.left && Math.hypot(p.x - h.x, p.z - h.z) <= this.padReach(p) && up >= -0.5 && up <= 14) return p; } return null; }
+  padReach(p: Pad) { return p.r + (this.assist ? 2 : 0); }
+  nearestDrone(): Drone | null { const h = this.hero; let best: Drone | null = null, bd = Infinity; for (const d of this.drones) { if (d.state === 'defeat') continue; const q = Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z); if (q < bd) { bd = q; best = d; } } return best; }
+
+  step(inp: Input): Ev[] {
+    const ev: Ev[] = []; this.t++; this.stats.time++; this.last = inp; const h = this.hero;
+    if (this.won) { this.pose = 'cheer'; h.t++; this.tickShots(ev); return ev; }
+    if (this.failed) { this.failT++; this.pose = 'ko'; return ev; }
+    this.stageT++; if (this.cd > 0) this.cd--; if (this.swapCd > 0) this.swapCd--; if (this.invuln > 0) this.invuln--; if (this.blastT > 0) this.blastT--;
+    // switching heroes: Tab, any time the hero is not knocked out
+    const swap = inp.swap && !this.prevSwap; this.prevSwap = inp.swap;
+    if (swap && this.swapCd === 0 && h.state !== 'ko' && h.state !== 'land' && h.state !== 'takeoff') { this.who = this.who === 'dora' ? 'enzo' : 'dora'; this.swapCd = SWITCH_CD; ev.push({ k: 'switch', who: this.who }); if (h.state !== 'stand') { h.state = 'switch'; h.t = 0; } }
+    this.moveHero(inp, ev);
+    this.fire(inp, ev);
+    this.tickShots(ev);
+    if (!this.active) { const [x, y, z] = this.stageDef.beacon; if (Math.hypot(h.x - x, h.y + BODY_Y - y, h.z - z) < 8) { this.begin(this.stage, false); ev.push({ k: 'stage', n: this.stage }); } }
+    else if (this.stage === 0) this.tickRings(ev);
+    else if (this.stage === 2) this.tickRaid(ev);
+    else if (this.stage === 3) this.tickRescue(ev);
+    else if (this.stage === 4) this.tickBoss(ev);
+    this.pose = this.poseOf(inp);
+    return ev;
+  }
+
+  private moveHero(inp: Input, ev: Ev[]) {
+    const h = this.hero; h.t++;
+    // turning is always the player's: keys or mouse, never anything else
+    if (h.state !== 'ko') h.yaw = wrap(h.yaw - inp.turn * TURN * DT - inp.look);
+    h.vx = h.vy = h.vz = 0;
+    if (h.state === 'ko') { if (h.t >= KO_T) { this.failed = this.stage === 4 ? 'The crane-mech knocked you out of the sky.' : 'Knocked out.'; ev.push({ k: 'fail', why: this.failed }); } return; }
+    if (h.state === 'hurt') { const [fx, fz] = fwdOf(h.yaw); h.x -= fx * 8 * DT; h.z -= fz * 8 * DT; this.collide(ev); if (h.t >= HURT_T) { h.state = 'fly'; h.t = 0; } return; }
+    if (h.state === 'recover') { if (h.t >= 26) { h.state = 'fly'; h.t = 0; } return; }
+    if (h.state === 'switch' && h.t >= SWITCH_T) { h.state = 'fly'; h.t = 0; }
+    if (h.state === 'stand') {
+      const pad = h.pad ? padById(h.pad) : null; if (pad) { h.x = clamp(h.x, pad.x - pad.r, pad.x + pad.r); h.y = pad.y; }
+      if (inp.up || inp.mx || inp.sx) { h.state = 'takeoff'; h.t = 0; h.left = h.pad; h.pad = null; ev.push({ k: 'takeoff' }); }
+      return;
+    }
+    if (h.state === 'takeoff') { h.vy = 7; h.y += h.vy * DT; if (h.t >= TAKEOFF_T) { h.state = 'fly'; h.t = 0; } return; }
+    if (h.state === 'land') {
+      // settle onto the pad: drift to its middle (within reach) and down, then a squash
+      const p = padById(h.pad!), [sx, sz] = h.padFrom!, k = Math.min(1, h.t / LAND_T), tx = p.x + (sx - p.x) * 0.4, tz = p.z + (sz - p.z) * 0.4;
+      if (h.y > p.y + 0.01) { const dy = Math.min(h.y - p.y, 16 * DT); h.vy = -dy / DT; h.y -= dy; h.x += (tx - h.x) * 0.12; h.z += (tz - h.z) * 0.12; h.t = 0; return; }
+      h.y = p.y; if (k >= 1) { h.state = 'stand'; h.t = 0; this.onLanded(p, ev); } return;
+    }
+    // flying: velocity straight from the keys
+    const [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw); let mx = inp.mx, sx = inp.sx; const n = Math.hypot(mx, sx); if (n > 1) { mx /= n; sx /= n; }
+    const boost = inp.boost && (n > 0 || inp.up || inp.down) ? BOOST[this.who] : 1, sp = SPEED * boost * (this.carrying ? 0.85 : 1);
+    h.vx = (fx * mx + rx * sx) * sp; h.vz = (fz * mx + rz * sx) * sp; h.vy = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * CLIMB * (boost > 1 ? 1.4 : 1);
+    // the pad just left can't catch the hero again until they have flown off it (pressing C to head down to the next one must not re-land)
+    if (h.left) { const q = padById(h.left); if (Math.hypot(q.x - h.x, q.z - h.z) > this.padReach(q) + 0.5) h.left = null; }
+    // pressing down over a pad lands on it
+    if (inp.down && !inp.up) { const p = this.padUnder(); if (p) { h.state = 'land'; h.t = 0; h.pad = p.id; h.padFrom = [h.x, h.z]; h.vx = h.vz = 0; return; } }
+    h.x += h.vx * DT; h.y += h.vy * DT; h.z += h.vz * DT;
+    this.collide(ev);
+  }
+  private collide(ev: Ev[]) {
+    const h = this.hero, c = { x: h.x, y: h.y + BODY_Y, z: h.z }; let hit = false;
+    for (let pass = 0; pass < 2; pass++) for (const s of SOLIDS) if (pushOut(c, s, BODY_R)) hit = true;
+    if (this.boss && this.boss.state !== 'defeat') { const s: Shape = { k: 'cap', a: [BOSS.x, 0, BOSS.z], b: [BOSS.x, BOSS.cab + 4, BOSS.z], r: BOSS.r }; if (pushOut(c, s, BODY_R)) hit = true; }
+    h.x = clamp(c.x, -BOUND, BOUND); h.z = clamp(c.z, -BOUND, BOUND); h.y = clamp(c.y - BODY_Y, FLOOR, CEIL);
+    if (hit && this.t % 20 === 0) ev.push({ k: 'bump' });
+  }
+  private onLanded(p: Pad, ev: Ev[]) {
+    ev.push({ k: 'land', pad: p.id });
+    if (!this.active) return;
+    if (this.stage === 1 && LAND_ORDER[this.landed.length] === p.id) { this.landed.push(p.id); if (this.landed.length === LAND_ORDER.length) this.clear(ev); }
+    if (this.stage === 3 && this.carrying) { this.carrying = false; this.worker!.state = 'safe'; ev.push({ k: 'deliver', pad: p.id }); this.clear(ev); }
+  }
+  private clear(ev: Ev[]) {
+    ev.push({ k: 'clear', n: this.stage });
+    if (this.stage === STAGES.length - 1) { this.won = true; this.hero.state = 'cheer'; this.hero.t = 0; ev.push({ k: 'win' }); return; }
+    this.stage++; this.active = false; this.drones = this.drones.filter((d) => d.state === 'defeat');
+  }
+
+  /** the blast: a tap fires a homing palm blast at once; holding charges, and letting go when charged fires a beam */
+  private fire(inp: Input, ev: Ev[]) {
+    const h = this.hero, can = h.state === 'fly' || h.state === 'switch', press = inp.fire && !this.prevFire; this.prevFire = inp.fire;
+    if (this.beam > 0) { this.beam--; return; }
+    if (!can || this.carrying) { this.hold = 0; this.charged = false; return; }
+    if (press && this.cd === 0) this.blast(ev);
+    if (inp.fire) { this.hold++; if (this.hold === CHARGE_T) { this.charged = true; ev.push({ k: 'charged' }); } }
+    else { if (this.charged) this.fireBeam(ev); this.hold = 0; this.charged = false; }
+  }
+  /** targets the aim assist can lock on to, nearest the middle of the view first */
+  target(): number | null {
+    const h = this.hero, [fx, fz] = fwdOf(h.yaw), cone = (this.assist ? AIM.assist : AIM.strict) + (this.who === 'enzo' ? AIM_ENZO : 0); let best: number | null = null, bs = Infinity;
+    const cand: [number, number, number, number][] = this.drones.filter((d) => d.state !== 'defeat').map((d) => [d.id, d.x, d.y, d.z]);
+    if (this.boss && this.boss.state !== 'defeat' && this.boss.state !== 'rise') cand.push([0, BOSS.x, BOSS.cab, BOSS.z]);
+    for (const [id, x, y, z] of cand) {
+      const dx = x - h.x, dy = y - (h.y + BODY_Y), dz = z - h.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy); if (d > AIM_RANGE + (id === 0 ? 30 : 0) || d < 0.5) continue;
+      const yaw = Math.acos(clamp((dx * fx + dz * fz) / Math.max(flat, 1e-6), -1, 1)); if (flat > 3 && yaw > cone) continue; if (Math.atan2(Math.abs(dy), flat) > 1.25) continue;
+      const s = yaw * 40 + d; if (s < bs) { bs = s; best = id; }
+    }
+    return best;
+  }
+  private blast(ev: Ev[]) {
+    const h = this.hero, [fx, fz] = fwdOf(h.yaw), to = this.target(); this.cd = BLAST_CD; this.blastT = 14;
+    this.shots.push({ id: this.ids++, x: h.x + fx * 1.2, y: h.y + BODY_Y + 0.2, z: h.z + fz * 1.2, vx: fx * BLAST_SPEED, vy: 0, vz: fz * BLAST_SPEED, to, t: 0 }); ev.push({ k: 'blast', to });
+  }
+  private fireBeam(ev: Ev[]) {
+    const h = this.hero; this.beam = BEAM_T; this.cd = BLAST_CD; const to = this.target(); let dx: number, dy: number, dz: number;
+    const tp = to === null ? null : to === 0 ? [BOSS.x, BOSS.cab, BOSS.z] : (() => { const d = this.drones.find((q) => q.id === to)!; return [d.x, d.y, d.z]; })();
+    if (tp) { dx = tp[0] - h.x; dy = tp[1] - h.y - BODY_Y; dz = tp[2] - h.z; } else { [dx, dz] = fwdOf(h.yaw); dy = 0; }
+    const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L; this.beamDir = [dx, dy, dz]; let hits = 0; this.beamHits = [];
+    const along = (x: number, y: number, z: number, r: number) => { const px = x - h.x, py = y - h.y - BODY_Y, pz = z - h.z, t = px * dx + py * dy + pz * dz; if (t < 0 || t > BEAM_RANGE) return false; return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) < BEAM_R + r; };
+    for (const d of this.drones) if (d.state !== 'defeat' && along(d.x, d.y, d.z, 1.5)) { this.damageDrone(d, 5, ev); hits++; this.beamHits.push(d.id); }
+    if (this.boss && along(BOSS.x, BOSS.cab, BOSS.z, BOSS.r - 2)) { this.damageBoss(5, ev); hits++; this.beamHits.push(0); }
+    ev.push({ k: 'beam', hits });
+  }
+  beamDir: [number, number, number] = [0, 0, -1];
+  private tickShots(ev: Ev[]) {
+    for (const s of this.shots) {
+      s.t++; const tg = s.to === null ? null : s.to === 0 ? (this.boss && this.boss.state !== 'defeat' ? { x: BOSS.x, y: BOSS.cab, z: BOSS.z, r: BOSS.r - 2.5 } : null) : (() => { const d = this.drones.find((q) => q.id === s.to && q.state !== 'defeat'); return d ? { x: d.x, y: d.y, z: d.z, r: 1.6 } : null; })();
+      if (tg) { const dx = tg.x - s.x, dy = tg.y - s.y, dz = tg.z - s.z, d = Math.hypot(dx, dy, dz); if (d < tg.r + BLAST_SPEED * DT) { s.t = BLAST_LIFE; this.hitTarget(s.to!, s, ev); continue; } s.vx = dx / d * BLAST_SPEED; s.vy = dy / d * BLAST_SPEED; s.vz = dz / d * BLAST_SPEED; }
+      s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT;
+      if (!tg) { for (const d of this.drones) if (d.state !== 'defeat' && Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) < 2) { s.t = BLAST_LIFE; this.hitTarget(d.id, s, ev); break; } if (s.t < BLAST_LIFE && insideSolid(s.x, s.y, s.z)) s.t = BLAST_LIFE; }
+    }
+    this.shots = this.shots.filter((s) => s.t < BLAST_LIFE);
+  }
+  private hitTarget(id: number, s: Shot, ev: Ev[]) {
+    if (id === 0) { this.damageBoss(1, ev); return; }
+    const d = this.drones.find((q) => q.id === id); if (!d) return; this.damageDrone(d, 1, ev);
+    if (this.who === 'enzo') for (const o of this.drones) if (o !== d && o.state !== 'defeat' && Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) < SPLASH_ENZO) this.damageDrone(o, 1, ev);
+  }
+  private damageDrone(d: Drone, n: number, ev: Ev[]) {
+    if (d.state === 'defeat') return; d.hp -= n;
+    if (d.hp <= 0) { d.prev = d.state; d.state = 'defeat'; d.t = 0; this.stats.drones++; if (!d.boss) this.downed++; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: true, boss: false }); }
+    else { d.prev = d.state === 'hurt' ? d.prev : d.state; d.state = 'hurt'; d.t = 0; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: false, boss: false }); }
+  }
+  private damageBoss(n: number, ev: Ev[]) {
+    const b = this.boss; if (!b || b.state === 'defeat' || b.state === 'rise' || b.safeT > 0) return;
+    if (!this.bossOpen) { ev.push({ k: 'armor' }); return; }
+    b.hp = Math.max(0, b.hp - n); b.hurtT = 16; ev.push({ k: 'hit', x: BOSS.x, y: BOSS.cab, z: BOSS.z, kill: b.hp === 0, boss: true });
+    if (b.hp === 0) { b.state = 'defeat'; b.t = 0; for (const d of this.drones) if (d.state !== 'defeat') { d.state = 'defeat'; d.t = 0; } return; }
+    const ph = b.hp <= b.max / 3 ? 2 : b.hp <= (b.max * 2) / 3 ? 1 : 0;
+    if (ph > b.phase) { b.phase = ph; b.state = 'hurt'; b.t = 0; b.safeT = 80; b.cd = 140; b.open = 0; b.n = 0; ev.push({ k: 'phase', n: ph }); }
+  }
+  hurtHero(ev: Ev[]) {
+    const h = this.hero; if (this.invuln > 0 || h.state === 'ko' || h.state === 'stand' || h.state === 'land') return;
+    this.hp--; this.stats.hits++; this.invuln = INVULN_T; this.hold = 0; this.charged = false; ev.push({ k: 'hurt', hp: this.hp });
+    if (this.hp <= 0) { h.state = 'ko'; h.t = 0; this.stats.kos++; ev.push({ k: 'ko' }); if (this.carrying) { this.carrying = false; } } else { h.state = 'hurt'; h.t = 0; }
+  }
+
+  private tickRings(ev: Ev[]) {
+    const h = this.hero; if (this.rings >= RINGS.length) return; const [x, y, z] = RINGS[this.rings];
+    if (Math.hypot(h.x - x, h.y + BODY_Y - y, h.z - z) < this.ringR) { this.rings++; this.stats.rings++; ev.push({ k: 'ring', n: this.rings }); if (this.rings === RINGS.length) this.clear(ev); }
+  }
+  private spawnDrone(boss: boolean): Drone {
+    const r = this.r;
+    if (boss) { const a = r() * Math.PI * 2; return { id: this.ids++, x: BOSS.x + Math.cos(a) * 6, y: BOSS.cab + 4, z: BOSS.z + Math.sin(a) * 6, hp: 2, state: 'windup', t: 0, satay: false, ex: 0, ey: 0, ez: 0, boss: true, face: 0, prev: 'windup' }; }
+    const gx = GLUTTONS.x0 + r() * (GLUTTONS.x1 - GLUTTONS.x0), gz = (GLUTTONS.z0 + GLUTTONS.z1) / 2, a = Math.PI * (1.1 + r() * 0.8), far = 95;
+    return { id: this.ids++, x: gx, y: GLUTTONS.h + 3 + r() * 2, z: gz, hp: 2, state: 'idle', t: 0, satay: true, ex: gx + Math.cos(a) * far, ey: 26 + r() * 14, ez: gz + Math.sin(a) * far * 0.8, boss: false, face: 0, prev: 'idle' };
+  }
+  private tickDrone(d: Drone, ev: Ev[]) {
+    d.t++;
+    if (d.state === 'defeat') return;
+    if (d.state === 'hurt') { if (d.t >= 14) { d.state = d.prev === 'hurt' ? 'move' : d.prev; d.t = 0; } return; }
+    const h = this.hero;
+    if (!d.boss) {
+      if (d.state === 'idle') { if (d.t >= (this.assist ? 110 : 80)) { d.state = 'move'; d.t = 0; } return; }
+      const dx = d.ex - d.x, dy = d.ey - d.y, dz = d.ez - d.z, L = Math.hypot(dx, dy, dz), sp = (this.assist ? 4.2 : 5.5) * DT; d.face = Math.atan2(dx, dz);
+      if (L < sp) { d.state = 'defeat'; d.t = 999; this.stolen++; ev.push({ k: 'stolen', left: this.satayLimit - this.stolen }); return; }
+      d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp; return;
+    }
+    // the crane-mech's drones: wind up (a shake and a glow), then dash at where the hero was, then drift and go again
+    const wind = this.assist ? 70 : 50;
+    if (d.state === 'windup') { if (d.t === 1) { d.ex = h.x; d.ey = h.y + BODY_Y; d.ez = h.z; } if (d.t >= wind) { d.state = 'attack'; d.t = 0; } return; }
+    if (d.state === 'attack') {
+      const dx = d.ex - d.x, dy = d.ey - d.y, dz = d.ez - d.z, L = Math.hypot(dx, dy, dz), sp = (this.assist ? 15 : 19) * DT; d.face = Math.atan2(dx, dz);
+      if (Math.hypot(h.x - d.x, h.y + BODY_Y - d.y, h.z - d.z) < (this.assist ? 2.2 : 2.6)) { this.hurtHero(ev); d.state = 'move'; d.t = 0; return; }
+      if (L < sp || d.t > 150) { d.state = 'move'; d.t = 0; return; } d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp; return;
+    }
+    if (d.state === 'move' || d.state === 'idle') { const a = d.id * 1.7 + d.t * 0.02, tx = h.x + Math.cos(a) * 14, tz = h.z + Math.sin(a) * 14, ty = h.y + 4; d.x += (tx - d.x) * 0.012; d.y += (ty - d.y) * 0.012; d.z += (tz - d.z) * 0.012; d.face = Math.atan2(h.x - d.x, h.z - d.z); if (d.t >= (this.assist ? 150 : 110)) { d.state = 'windup'; d.t = 0; } }
+  }
+  private tickRaid(ev: Ev[]) {
+    const live = this.drones.filter((d) => d.state !== 'defeat').length, wave = this.assist ? 2 : 3;
+    if (this.spawned < this.droneCount && (live === 0 || (this.stageT % 300 === 0 && live < wave + 1)) && this.stageT > 40) {
+      for (let k = 0; k < wave && this.spawned < this.droneCount; k++) { this.drones.push(this.spawnDrone(false)); this.spawned++; } ev.push({ k: 'drone' });
+    }
+    for (const d of this.drones) this.tickDrone(d, ev);
+    this.drones = this.drones.filter((d) => d.state !== 'defeat' || d.t < 50);
+    if (this.stolen >= this.satayLimit) { this.failed = `The drones got away with ${this.stolen} lots of satay. Gluttons Bay is closed for the night!`; ev.push({ k: 'fail', why: this.failed }); return; }
+    if (this.spawned >= this.droneCount && this.drones.every((d) => d.state === 'defeat')) this.clear(ev);
+  }
+  private tickRescue(ev: Ev[]) {
+    const w = this.worker!, h = this.hero; w.t++;
+    if (w.state === 'hang') { const near = Math.hypot(h.x - w.x, h.z - w.z) < 26; if ((near && w.t > 60) || w.t > (this.assist ? 900 : 600)) { w.state = 'fall'; w.t = 0; ev.push({ k: 'slip' }); } return; }
+    if (w.state === 'fall') {
+      w.y -= (this.assist ? 4.2 : 5.5) * DT;
+      if (Math.hypot(h.x - w.x, h.y + BODY_Y - w.y, h.z - w.z) < this.catchR && h.state !== 'ko') { w.state = 'held'; w.t = 0; this.carrying = true; ev.push({ k: 'catch' }); return; }
+      if (w.y <= 0.4) { w.y = 0.4; w.state = 'splash'; w.t = 0; this.stats.misses++; ev.push({ k: 'splash' }); }
+      return;
+    }
+    if (w.state === 'splash') { if (w.t > 90) { w.y = Math.min(CRANE.tip[1] - 6, w.y + 14 * DT); if (w.y >= CRANE.tip[1] - 6) { w.state = 'hang'; w.t = 0; } } return; }
+    if (w.state === 'held') { w.x = h.x; w.y = h.y + 0.6; w.z = h.z; if (!this.carrying) { w.state = 'fall'; w.t = 0; } }
+  }
+  private tickBoss(ev: Ev[]) {
+    const b = this.boss!, h = this.hero; b.t++; if (b.hurtT > 0) b.hurtT--; if (b.safeT > 0) b.safeT--; if (b.open > 0 && b.state !== 'attack') b.open--;
+    for (const d of this.drones) this.tickDrone(d, ev); this.drones = this.drones.filter((d) => d.state !== 'defeat' || d.t < 50);
+    const want = Math.atan2(h.x - BOSS.x, h.z - BOSS.z); b.face += wrap(want - b.face) * (b.state === 'windup' || b.state === 'attack' ? 0.01 : 0.03);
+    if (b.state === 'defeat') { if (b.t >= 150) this.clear(ev); return; }
+    if (b.state === 'rise') { if (b.t >= 120) { b.state = 'idle'; b.t = 0; } return; }
+    if (b.state === 'hurt') { if (b.t >= 50) { b.state = 'idle'; b.t = 0; } return; }
+    const wind = (this.assist ? 120 : 84), gap = this.assist ? 150 : 110;
+    if (b.state === 'idle' || b.state === 'move') {
+      b.cd--; if (b.t % 200 === 100) { b.state = b.state === 'idle' ? 'move' : 'idle'; }
+      if (b.cd <= 0) {
+        const menu: BossAttack[] = b.phase === 0 ? ['slam'] : b.phase === 1 ? ['launch', 'slam'] : ['sweep', 'launch', 'slam'];
+        b.attack = menu[b.n++ % menu.length]; b.state = 'windup'; b.t = 0; b.tx = h.x; b.tz = h.z; b.ty = clamp(h.y + BODY_Y, 4, 70); ev.push({ k: 'windup', a: b.attack });
+      }
+      return;
+    }
+    if (b.state === 'windup') { if (b.t >= (b.attack === 'launch' ? 60 : wind)) { b.state = 'attack'; b.t = 0; ev.push({ k: 'strike', a: b.attack }); this.strike(b, ev); } return; }
+    if (b.state === 'attack') { if (b.t >= 40) { b.state = 'idle'; b.t = 0; b.cd = gap; b.open = this.assist ? 160 : 120; } }
+  }
+  /** an attack lands now: the hero is hit if still inside the red shape */
+  private strike(b: Boss, ev: Ev[]) {
+    const h = this.hero, cy = h.y + BODY_Y;
+    if (b.attack === 'slam') { if (Math.hypot(h.x - b.tx, h.z - b.tz) < this.slamR + BODY_R * 0.5) this.hurtHero(ev); }
+    else if (b.attack === 'sweep') { if (Math.abs(cy - b.ty) < this.sweepH && Math.hypot(h.x - BOSS.x, h.z - BOSS.z) < 80) this.hurtHero(ev); }
+    else { const n = this.assist ? 2 : 3; for (let k = 0; k < n; k++) this.drones.push(this.spawnDrone(true)); }
+  }
+  get slamR() { return 7; }
+  /** the cab opens (glows) while it attacks and for a while after: that is when blasts hurt it */
+  get bossOpen() { const b = this.boss; return !!b && (b.state === 'attack' || b.open > 0); }
+  get sweepH() { return 3.6; }
+
+  private poseOf(inp: Input): Pose {
+    const h = this.hero;
+    if (h.state === 'ko') return 'ko'; if (h.state === 'hurt') return 'hurt'; if (h.state === 'recover') return 'recover'; if (h.state === 'switch') return 'switch'; if (h.state === 'cheer') return 'cheer';
+    if (h.state === 'land') return 'land'; if (h.state === 'takeoff') return 'takeoff'; if (h.state === 'stand') return 'stand';
+    if (this.beam > 0) return 'beam'; if (this.hold >= CHARGE_FROM) return 'charge'; if (this.blastT > 0) return 'blast'; if (this.carrying) return 'carry';
+    const moving = inp.mx || inp.sx;
+    if (inp.boost && (moving || inp.up || inp.down)) return 'boost';
+    if (inp.up && !inp.down) return 'up'; if (inp.down && !inp.up) return 'down';
+    if (inp.mx > 0) return 'fly'; if (inp.mx < 0) return 'back'; if (inp.sx < 0) return 'strafeL'; if (inp.sx > 0) return 'strafeR';
+    return 'hover';
+  }
+  /** the last input, for the scene's tilt */
+  get input() { return this.last; }
+}
+
+// ---- the save: which stage is open, the assist, the hero, sound, and the best clear time ----
+export interface Save { v: 1; stage: number; assist: boolean; who: Who; muted: boolean; best: number; clears: number }
+export const freshSave = (): Save => ({ v: 1, stage: 0, assist: true, who: 'dora', muted: false, best: 0, clears: 0 });
+export function parseSave(raw: string | null): Save {
+  const f = freshSave(); let s: Partial<Save> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
+  if (!s || typeof s !== 'object' || s.v !== 1) return f;
+  f.stage = clamp(Math.round(Number(s.stage)) || 0, 0, STAGES.length - 1); f.assist = s.assist !== false; f.who = s.who === 'enzo' ? 'enzo' : 'dora'; f.muted = !!s.muted;
+  f.best = Math.max(0, Math.round(Number(s.best)) || 0); f.clears = Math.max(0, Math.round(Number(s.clears)) || 0); return f;
+}
+/** what to save after a stage clears or the run ends */
+export function record(s: Save, g: SkylineGame): Save {
+  const out = { ...s, who: g.who };
+  if (g.won) { out.stage = 0; out.clears = s.clears + 1; const secs = Math.round(g.stats.time / TPS); out.best = s.best ? Math.min(s.best, secs) : secs; }
+  else out.stage = Math.max(0, Math.min(STAGES.length - 1, g.stage));
+  return out;
+}
