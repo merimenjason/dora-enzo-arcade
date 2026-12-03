@@ -448,6 +448,8 @@ if args.fluff:
 
 if args.outfit == 'squall':  # Squall's own clips live in art/blender/squall_clips.py
     import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'squall_clips.py')).read())
+if args.outfit == 'skyline':  # Skyline Guardians' own clips live in art/blender/skyline_clips.py
+    import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skyline_clips.py')).read())
 
 # bake each part (subsurf applied), give it one full-weight vertex group, and join into one skinned mesh
 bpy.ops.object.select_all(action='DESELECT')
