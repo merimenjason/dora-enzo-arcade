@@ -31,7 +31,7 @@ export interface Pad { id: string; name: string; x: number; y: number; z: number
 
 /** every pad a hero can land on; y is the top of the surface */
 export const PADS: Pad[] = [
-  { id: 'merlion', name: 'Merlion Park', x: -86, y: 1.2, z: 12, r: 6 },
+  { id: 'merlion', name: 'Merlion Park', x: -85, y: 1.2, z: 24, r: 6 },
   { id: 'skypark', name: 'Marina Bay Sands SkyPark', x: 106, y: 60, z: 30, r: 6 },
   { id: 'artscience', name: 'ArtScience Museum', x: 62, y: 19, z: 60, r: 6 },
   { id: 'esplanade', name: 'Esplanade roof terrace', x: -23, y: 10, z: -85, r: 5.5 },
@@ -84,11 +84,11 @@ export const LAND_ORDER = ['skypark', 'artscience', 'esplanade'];
 export interface StageDef { id: number; name: string; verb: string; news: string; keys: string; beacon: [number, number, number]; start: [number, number, number, number] }
 /** beacon: where the marker that starts the stage floats; start: where a retry puts the hero (x, y, z, yaw) */
 export const STAGES: StageDef[] = [
-  { id: 0, name: 'Take off', verb: 'Fly', news: 'Take off from Merlion Park and fly through the five rings over the bay.', keys: 'WASD fly · Space up · C down · Q/E or ←/→ turn · Shift boost', beacon: [-86, 4, 12], start: [-86, 1.2, 12, -Math.PI / 2] },
+  { id: 0, name: 'Take off', verb: 'Fly', news: 'Take off from Merlion Park and fly through the five rings over the bay.', keys: 'WASD fly · Space up · C down · Q/E or ←/→ turn · Shift boost', beacon: [-85, 4, 24], start: [-85, 1.2, 24, -Math.PI / 2] },
   { id: 1, name: 'Rooftops', verb: 'Hover & land', news: 'Land on three rooftop pads: Marina Bay Sands SkyPark, ArtScience Museum and the Esplanade. Over a pad, hold C to land. Space takes off again.', keys: 'Over a pad: C lands · Space takes off', beacon: [78, 22, 22], start: [78, 22, 22, -Math.PI / 2] },
-  { id: 2, name: 'Satay raid', verb: 'Blast', news: 'SwarmCo drones are stealing satay from Makansutra Gluttons Bay. Blast them before they get away!', keys: 'J or left click: blast (aims for you) · hold: charge a beam', beacon: [-30, 14, -46], start: [-30, 14, -46, 0] },
+  { id: 2, name: 'Satay raid', verb: 'Blast', news: 'SwarmCo drones are stealing satay from Makansutra Gluttons Bay. Blast them before they get away!', keys: 'J or left click: blast (aims for you) · hold: charge a beam', beacon: [-30, 14, -46], start: [-30, 14, -46, 0.45] },
   { id: 3, name: 'Crane rescue', verb: 'Rescue', news: 'A worker is slipping off the crane at the Marina South site. Catch them, then land on a pad.', keys: 'Fly into the worker to catch · land on a pad to drop them off', beacon: [6, 24, 20], start: [6, 24, 20, Math.PI] },
-  { id: 4, name: 'Crane-mech', verb: 'Boss', news: 'SwarmCo\'s crane-mech has waded into the bay. Blast its glowing cab. Red means move!', keys: 'Blast the cab · a red column: fly sideways · a red band: go up or down', beacon: [-24, 18, -28], start: [-24, 18, -28, Math.PI * 0.85] },
+  { id: 4, name: 'Crane-mech', verb: 'Boss', news: 'SwarmCo\'s crane-mech has waded into the bay. Blast its glowing cab. Red means move!', keys: 'Blast the cab · a red column: fly sideways · a red band: go up or down', beacon: [-24, 18, -28], start: [-24, 18, -28, -Math.PI * 0.84] },
 ];
 
 export type HeroState = 'stand' | 'takeoff' | 'fly' | 'land' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer';

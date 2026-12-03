@@ -1,0 +1,173 @@
+'use client';
+// Skyline Guardians: the page. Keys and mouse, the fixed 60 Hz loop, the HUD (one line saying what to do next and one
+// marker or edge arrow pointing at it), the stage cards, pause, the fail and results cards and the save. Rules in
+// lib/skyline-game.ts, drawing in lib/skyline-scene.ts.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LAND_ORDER, NONE, RINGS, SAVE_KEY, STAGES, SkylineGame, TPS, padById, parseSave, record, type Ev, type Input, type Save, type Who } from '@/lib/skyline-game';
+import type { Mark, SkylineScene } from '@/lib/skyline-scene';
+import { SkylineSound } from './sound';
+import './skyline.css';
+
+type Screen = 'start' | 'play' | 'results';
+type Pop = { id: number; text: string; tone: 'good' | 'bad' | 'info' };
+interface Hud { label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean }
+const art = (n: string) => `/art/skyline/${n}`;
+const MOVE: Record<string, [number, number]> = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] };
+const TURN: Record<string, number> = { KeyQ: -1, ArrowLeft: -1, KeyE: 1, ArrowRight: 1 };
+const ICON = ['hud-ring.webp', 'hud-pad.webp', 'hud-drone.webp', 'hud-worker.webp', 'hud-boss.webp'];
+const HERO_NOTE: Record<Who, string> = { dora: 'Dora: the faster boost', enzo: 'Enzo: the wider blast' };
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+export default function SkylinePage() {
+  const canvasRef = useRef<HTMLCanvasElement>(null), sceneRef = useRef<SkylineScene | null>(null), soundRef = useRef<SkylineSound | null>(null), gameRef = useRef<SkylineGame | null>(null), demoRef = useRef(new SkylineGame({ seed: 5 }));
+  const [ready, setReady] = useState(false), [failed, setFailed] = useState('');
+  const [screen, setScreenS] = useState<Screen>('start'), screenRef = useRef<Screen>('start'), [intro, setIntroS] = useState(-1), introRef = useRef(-1), [paused, setPausedS] = useState(false), pausedRef = useRef(false);
+  const [save, setSaveS] = useState<Save>(() => parseSave(null)), saveRef = useRef(save), [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [fail, setFailS] = useState(''), failRef = useRef(''), [result, setResult] = useState<SkylineGame['stats'] | null>(null);
+  const held = useRef(new Set<string>()), fireRef = useRef(false), tapRef = useRef(false), mouseFire = useRef(false), swapRef = useRef(false), look = useRef(0), drag = useRef(false), ids = useRef(0), winT = useRef(-1), log = useRef<string[]>([]), manual = useRef(false), plays = useRef(0), unlockedAt = useRef(-1e9);
+  const fpsRef = useRef({ frames: 0, since: 0, avg: 0, samples: [] as number[] });
+  const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
+  const setFail = (f: string) => { failRef.current = f; setFailS(f); };
+  const clearKeys = () => { held.current.clear(); fireRef.current = false; tapRef.current = false; mouseFire.current = false; look.current = 0; drag.current = false; };
+  const setIntro = (v: number) => { introRef.current = v; setIntroS(v); clearKeys(); };
+  const setPaused = (p: boolean) => { pausedRef.current = p; setPausedS(p); clearKeys(); if (p) { soundRef.current?.suspend(); if (document.pointerLockElement) document.exitPointerLock(); } else soundRef.current?.resume(); };
+  const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
+  const mute = () => { const m = !saveRef.current.muted; soundRef.current?.setMuted(m); setSave({ ...saveRef.current, muted: m }); };
+  const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.slice(-2), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
+  const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
+
+  const start = useCallback((stage = 0) => {
+    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who }); sceneRef.current?.reset();
+    winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(stage === 0 ? 0 : -1);
+    if (stage > 0) pop(`Fly into the golden beacon to start Stage ${stage + 1}`, 'info', 3200); blur();
+  }, []);
+  const toStart = useCallback(() => { setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
+  const retry = useCallback(() => { const g = gameRef.current; if (!g) return; g.retry(); sceneRef.current?.reset(); setFail(''); clearKeys(); blur(); }, []);
+
+  const onEvent = useCallback((e: Ev, g: SkylineGame) => {
+    soundRef.current?.event(e); sceneRef.current?.event(e, g); log.current.push(e.k); if (log.current.length > 300) log.current.shift();
+    if (e.k === 'stage') setIntro(e.n);
+    else if (e.k === 'clear') { pop(e.n === STAGES.length - 1 ? 'The crane-mech is down!' : `Stage ${e.n + 1} clear!`, 'good', 2600); if (!g.won) setSave(record({ ...saveRef.current }, g)); }
+    else if (e.k === 'ring') pop(`Ring ${e.n} of ${RINGS.length}`, 'good', 900);
+    else if (e.k === 'land' && g.stage === 1 && g.active) pop(`Landed on ${padById(e.pad).name}`, 'good');
+    else if (e.k === 'stolen') pop(e.left > 0 ? `A drone got away with satay! ${e.left} more and the stalls close` : 'Too much satay stolen!', 'bad', 2200);
+    else if (e.k === 'catch') pop('Caught! Now land on a pad', 'good', 2000);
+    else if (e.k === 'splash') pop('Splash! The crane will lift them back up', 'bad', 2200);
+    else if (e.k === 'deliver') pop('The worker is safe!', 'good');
+    else if (e.k === 'hurt') pop(e.hp > 0 ? 'Ouch!' : 'Knocked out!', 'bad', 900);
+    else if (e.k === 'phase') pop(e.n === 1 ? 'It is launching drones now!' : 'Watch for the red band: its boom sweeps!', 'bad', 2600);
+    else if (e.k === 'armor') pop('Clang! Its cab is shut: wait for it to open', 'info', 1200);
+    else if (e.k === 'switch') pop(e.who === 'dora' ? 'Dora: faster boost' : 'Enzo: wider blast', 'info', 1100);
+    else if (e.k === 'win') winT.current = performance.now();
+  }, []);
+
+  useEffect(() => {
+    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); } catch { /* no storage */ }
+    soundRef.current = new SkylineSound(saveRef.current.muted); let raf = 0, last = performance.now(), acc = 0, alive = true, hudAt = 0;
+    const input = (): Input => {
+      let mx = 0, sx = 0, turn = 0; for (const k of held.current) { if (MOVE[k]) { mx += MOVE[k][0]; sx += MOVE[k][1]; } if (TURN[k]) turn += TURN[k]; }
+      const H = held.current, l = look.current; look.current = 0; const sw = swapRef.current; swapRef.current = false; const tap = tapRef.current; tapRef.current = false; // a tap shorter than a frame still fires
+      return { mx: Math.sign(mx), sx: Math.sign(sx), up: H.has('Space'), down: H.has('KeyC') || H.has('ControlLeft'), boost: H.has('ShiftLeft') || H.has('ShiftRight'), turn: Math.sign(turn), look: l, fire: fireRef.current || mouseFire.current || tap, swap: sw };
+    };
+    const frame = (now: number) => {
+      if (!alive) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; const g = gameRef.current, sc = sceneRef.current, F = fpsRef.current;
+      F.frames++; if (now - F.since >= 1000) { if (F.since) { F.samples.push(F.frames * 1000 / (now - F.since)); if (F.samples.length > 120) F.samples.shift(); F.avg = F.samples.reduce((a, b) => a + b, 0) / F.samples.length; } F.frames = 0; F.since = now; }
+      if (g && screenRef.current === 'play' && !pausedRef.current && introRef.current < 0 && !manual.current && !failRef.current) {
+        acc += dt; let n = 0;
+        while (acc >= 1 / TPS && n++ < 8) { acc -= 1 / TPS; const inp = input(); for (const e of g.step(inp)) onEvent(e, g); inp.look = 0; }
+        if (g.failed && g.failT > 60 && !failRef.current) { setFail(g.failed); soundRef.current?.event({ k: 'fail', why: g.failed }); if (document.pointerLockElement) document.exitPointerLock(); }
+        if (g.won && winT.current > 0 && now - winT.current > 3200 && screenRef.current === 'play') { setSave(record(saveRef.current, g)); setResult({ ...g.stats }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
+      } else acc = 0;
+      if (g) soundRef.current?.fan(screenRef.current === 'play' && !pausedRef.current && g.hero.state !== 'stand', g.pose === 'boost' ? 1 : g.pose === 'hover' ? 0.1 : 0.5); else soundRef.current?.fan(false, 0);
+      if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
+      if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
+        hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage;
+        const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
+        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: goal.label.startsWith('Red') || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand' });
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    void import('@/lib/skyline-scene').then((m) => m.SkylineScene.create(canvasRef.current!)).then((sc) => { if (!alive) { sc.dispose(); return; } sceneRef.current = sc; setReady(true); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
+    raf = requestAnimationFrame(frame); const rs = () => sceneRef.current?.resize(), bl = () => { clearKeys(); if (screenRef.current === 'play' && introRef.current < 0 && gameRef.current && !gameRef.current.won) setPaused(true); };
+    window.addEventListener('resize', rs); window.addEventListener('blur', bl);
+    return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', rs); window.removeEventListener('blur', bl); sceneRef.current?.dispose(); soundRef.current?.dispose(); };
+  }, [onEvent]);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const c = e.code, scr = screenRef.current; if (c === 'Space' || c === 'Tab' || c.startsWith('Arrow') || c === 'Enter' || c.startsWith('Shift') || c.startsWith('Control')) e.preventDefault(); soundRef.current?.unlock(); if (e.repeat) return;
+      if (c === 'KeyM') { mute(); return; }
+      if (scr === 'start') {
+        const s = saveRef.current; if (c === 'Space' || c === 'Enter') { if (sceneRef.current) start(0); } else if (c === 'KeyC' && s.stage > 0) { if (sceneRef.current) start(s.stage); } else if (c === 'KeyT') setSave({ ...s, assist: !s.assist }); else if (c === 'Tab') setSave({ ...s, who: s.who === 'dora' ? 'enzo' : 'dora' }); return;
+      }
+      if (scr === 'results') { if (c === 'Space' || c === 'Enter') start(0); else if (c === 'Escape') toStart(); return; }
+      if (introRef.current >= 0) { if (c === 'Space' || c === 'Enter') setIntro(-1); else if (c === 'Escape') toStart(); return; }
+      if (failRef.current) { if (c === 'Space' || c === 'Enter' || c === 'KeyR') retry(); else if (c === 'Escape') toStart(); return; }
+      if (c === 'Escape' || c === 'KeyP') { if (c === 'Escape' && performance.now() - unlockedAt.current < 400) return; if (!gameRef.current?.won) setPaused(!pausedRef.current); return; }
+      if (pausedRef.current) { if (c === 'KeyR') { setPaused(false); retry(); } return; }
+      if (c === 'Tab') swapRef.current = true; else if (c === 'KeyJ') { fireRef.current = true; tapRef.current = true; } else held.current.add(c);
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === 'KeyJ') fireRef.current = false; held.current.delete(e.code); };
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+  }, [start, toStart, retry]);
+
+  // the mouse: move it to turn (with the pointer locked, or while holding the right button), left button blasts
+  useEffect(() => {
+    const cv = canvasRef.current; if (!cv) return;
+    const playing = () => screenRef.current === 'play' && !pausedRef.current && introRef.current < 0 && !failRef.current;
+    const md = (e: MouseEvent) => { if (!playing()) return; soundRef.current?.unlock(); if (e.button === 0) { mouseFire.current = true; tapRef.current = true; if (!document.pointerLockElement && cv.requestPointerLock) { try { void (cv.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ } } } else if (e.button === 2) drag.current = true; };
+    const mu = (e: MouseEvent) => { if (e.button === 0) mouseFire.current = false; else if (e.button === 2) drag.current = false; };
+    const mm = (e: MouseEvent) => { if (!playing()) return; if (document.pointerLockElement === cv || drag.current) look.current += e.movementX * 0.0035; };
+    // Esc while the pointer is locked frees the mouse (the browser does that) and pauses here; the same Esc must not unpause again
+    const lock = () => { if (!document.pointerLockElement) unlockedAt.current = performance.now(); if (!document.pointerLockElement && screenRef.current === 'play' && introRef.current < 0 && gameRef.current && !gameRef.current.won && !pausedRef.current && !failRef.current) setPaused(true); };
+    const ctx = (e: Event) => e.preventDefault();
+    cv.addEventListener('mousedown', md); window.addEventListener('mouseup', mu); window.addEventListener('mousemove', mm); document.addEventListener('pointerlockchange', lock); cv.addEventListener('contextmenu', ctx);
+    return () => { cv.removeEventListener('mousedown', md); window.removeEventListener('mouseup', mu); window.removeEventListener('mousemove', mm); document.removeEventListener('pointerlockchange', lock); cv.removeEventListener('contextmenu', ctx); };
+  }, []);
+
+  useEffect(() => {
+    (window as unknown as { __skyline: () => unknown }).__skyline = () => ({
+      screen: screenRef.current, paused: pausedRef.current, intro: introRef.current, fail: !!gameRef.current?.failed, game: gameRef.current, save: saveRef.current, log: log.current, backend: sceneRef.current?.backend,
+      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
+      goal: gameRef.current && sceneRef.current ? { ...gameRef.current.goal(), mark: sceneRef.current.screen(gameRef.current.goal().x, gameRef.current.goal().y, gameRef.current.goal().z) } : null,
+      manual: (on: boolean) => { manual.current = on; }, step: (i: Partial<Input> = {}, n = 1) => { const g = gameRef.current!; for (let k = 0; k < n; k++) for (const e of g.step({ ...NONE, ...i })) onEvent(e, g); },
+    });
+  }, [onEvent]);
+
+  const g = gameRef.current, st = intro >= 0 ? STAGES[intro] : null, m = hud?.mark, ang = m ? Math.atan2(m.y - 0.5, m.x - 0.5) : 0;
+  const edge = m && !m.on ? { x: Math.min(0.93, Math.max(0.07, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.2, 0.5 + Math.sin(ang) * 0.6)) } : null;
+  const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
+  return (
+    <main className="sg-shell" data-ready={ready ? 'true' : 'false'}>
+      <canvas ref={canvasRef} className="sg-canvas" /><a className="sg-home" href="/">‹ Arcade</a><button className="sg-mute" onClick={() => { mute(); blur(); }}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
+      {screen === 'play' && hud && intro < 0 && !paused && !fail && <div className="sg-hud">
+        <div className="sg-who"><img src={art(`hud-${hud.who}.webp`)} alt="" /><div><b>{hud.who === 'dora' ? 'Dora' : 'Enzo'}</b><small>{HERO_NOTE[hud.who]} · <kbd>Tab</kbd> swap</small>
+          <span className="sg-cells" aria-label={`Energy ${hud.hp} of ${hud.max}`}>{Array.from({ length: hud.max }, (_, i) => <img key={i} src={art('hud-cell.webp')} alt="" className={i < hud.hp ? 'on' : ''} />)}</span></div></div>
+        <div className="sg-stage"><img src={art(hud.icon)} alt="" /><div><b>Stage {hud.stage + 1} of {STAGES.length}: {STAGES[hud.stage].name}</b>{hud.count && <small>{hud.count}</small>}</div></div>
+        {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
+        <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
+        {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}><i /><span>{Math.round(m.dist)} m</span></div>}
+        {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} /><span>{m!.behind ? 'Behind you: turn round (Q/E)' : 'This way'}</span></div>}
+        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : '▼ Lower: hold C'}</div>}
+        <div className="sg-pops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
+        <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span><span><kbd>P</kbd> pause</span></div>
+      </div>}
+      {screen === 'start' && <section className="sg-card"><img className="sg-cardart" src={art('start.webp')} alt="" />
+        <div className="sg-panel sg-panel-start"><h1>Skyline Guardians</h1><p>Dora and Enzo built hover-suits in their Toa Payoh void-deck workshop. Now SwarmCo&rsquo;s rogue delivery drones are loose over <b>Marina Bay</b>. Fly, land on rooftops, save the satay, rescue a crane worker and stop the crane-mech.</p>
+          <div className="sg-keys"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd> up</span><span><kbd>C</kbd> down / land</span><span><kbd>Q</kbd> <kbd>E</kbd> or mouse: turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd> or click: blast (hold to charge)</span><span><kbd>Tab</kbd> swap hero</span><span><kbd>P</kbd> pause</span></div>
+          <div className="sg-heroes" role="group" aria-label="Hero">{(['dora', 'enzo'] as Who[]).map((w) => <button key={w} className={save.who === w ? 'on' : ''} onClick={() => { setSave({ ...save, who: w }); blur(); }}><img src={art(`hud-${w}.webp`)} alt="" /><span>{w === 'dora' ? 'Dora' : 'Enzo'}</span><small>{HERO_NOTE[w]}</small></button>)}</div>
+          <div className="sg-row"><button className="sg-go" disabled={!ready} onClick={() => start(0)}>{ready ? 'Play from Stage 1 (Space)' : failed ? 'Could not start 3D' : 'Loading…'}</button>
+            {save.stage > 0 && <button disabled={!ready} onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (C)</button>}
+            <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
+          {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
+      {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
+        <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>
+          <p className="sg-big">{fmt(Math.round(result.time / TPS))}</p>{save.best === Math.round(result.time / TPS) && <p className="sg-best">Best time!</p>}
+          <p>Rings {result.rings} · drones downed {result.drones} · hits taken {result.hits} · knock-outs {result.kos}</p>
+          <div className="sg-row"><button className="sg-go" onClick={() => start(0)}>Fly again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
+      {screen === 'play' && st && <section className="sg-pause sg-intro"><div className="sg-panel"><p className="sg-kicker">Stage {st.id + 1} of {STAGES.length} · {st.verb}</p><h2>{st.name}</h2><div className="sg-news"><img src={art(ICON[st.id])} alt="" /><p>{st.news}</p></div><p className="sg-keyline">{st.keys}</p>
+        <div className="sg-row"><button className="sg-go" onClick={() => { setIntro(-1); blur(); }}>Go! (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
+      {screen === 'play' && paused && <section className="sg-pause"><div className="sg-panel"><h2>Paused</h2><p>Marina Bay will wait.</p><div className="sg-row"><button className="sg-go" onClick={() => { setPaused(false); blur(); }}>Carry on (P)</button><button onClick={() => { setPaused(false); retry(); }}>Restart stage (R)</button><button onClick={toStart}>Menu</button></div></div></section>}
+      {screen === 'play' && fail && <section className="sg-card sg-fail"><img className="sg-cardart" src={art('fail.webp')} alt="" /><div className="sg-panel"><h2>Not this time</h2><p>{fail}</p><p>Try the stage again: you start where it began.</p><div className="sg-row"><button className="sg-go" onClick={retry}>Try again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
+    </main>
+  );
+}

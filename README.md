@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and nineteen original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -129,6 +129,7 @@ Listed in arcade-menu order.
 | 117 | Lapis | `/lapis` | Peeling duel |
 | 118 | Still Warm | `/still-warm` | Thermal tracking |
 | 119 | Chope! | `/chope` | Seat puzzle |
+| 120 | Skyline Guardians | `/skyline` | 3D superhero flying |
 
 ## Run
 
@@ -1880,6 +1881,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:chope` (also in `npm test`) runs `tests/chope.mjs` (the rules, all sixteen stages, that the stage's rule is used by every win where the docs say so, and that each stage's three stars can be had in one run) and `tests/chope-bot.mjs --quick` (the emptiest-table recipe loses from the third stage on, a reader with a little lookahead wins, random play does not). `npm run test:e2e:chope` (with `npm run dev` and Playwright) plays it in a muted browser.
 
 **Docs:** [`docs/chope.md`](docs/chope.md).
+
+### 120 · Skyline Guardians (`/skyline`)
+
+**Play:** a 3D superhero flying game over Marina Bay, drawn with Three.js and painted, rigged models. Dora and Enzo fly home-made hover-suits (hawker-teal and white, a fan pack on the back) against SwarmCo's rogue delivery drones, in five stages with one new thing each: fly through five rings from Merlion Park; land on three rooftop pads in order (Marina Bay Sands SkyPark, ArtScience Museum, the Esplanade); blast the drones stealing satay at Makansutra Gluttons Bay before five lots get away (four with help off); catch a worker slipping off a tower crane and carry them to any pad (a miss is a splash, and the crane lifts them back up); and beat SwarmCo's crane-mech in the bay. Its cab is armoured except while it attacks and for a little after; it slams (a red column: fly sideways), launches drones from two thirds of its armour, and sweeps its boom (a red band: go up or down) from one third. Buildings block you but never hurt. Energy is 7 cells (5 with help off); running out fails the stage, and a retry starts it again. Dora boosts faster (2x), Enzo's blast is wider (a wider lock-on and a splash). One line at the top always says what to do next, and a marker or edge arrow points at it.
+
+**Controls:** WASD fly (no momentum: let go and you hover), Space up, C down (over a pad, C lands), Shift boost, Q/E or the left and right arrows turn, and the mouse turns too (click to lock the pointer, or hold the right button and drag). J or left click blasts (it locks on to the drone or cab nearest your aim); hold it to charge, and let go for a beam. Tab swaps hero, P or Esc pauses, M mutes. On the start card T turns help on or off (on by default: bigger rings, more energy, slower drones, a longer open cab) and C continues from the saved stage.
+
+**Tests:** `npm run test:skyline` runs `tests/skyline-models.mjs` (every bone of both heroes, the drone and the crane-mech carries skin; every clip the game plays is there; no two hero clips are the same motion; the arms move in the blast, charge, beam, carry and climb clips) and `tests/skyline.mjs` (every key, no drift, buildings that block but never hurt, each stage's rules, the crane-mech's phases and telegraphs, knock-outs, retry and the save). `npm run bot:skyline` has a casual bot (a quarter of a second late, shaky aim) and a steady one clear all five stages with help on and off, and shows that never dodging loses to the crane-mech with help off. `npm run test:e2e:skyline` (with `npm run dev` and Playwright) plays it in a muted browser with real keys and the mouse.
+
+**Docs:** [`docs/skyline.md`](docs/skyline.md).
 
 ## Validation
 

@@ -1,0 +1,60 @@
+// Skyline Guardians sounds, all made with WebAudio: a fan-pack hum that rises with speed, a chime per ring that climbs the
+// scale, a zap per blast, a deep thrum while a beam charges, buzzing drones and the crane-mech's clanks and warning horn.
+// Silent until the first key or click; M mutes.
+import { type Ev } from '@/lib/skyline-game';
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
+export class SkylineSound {
+  private ctx: AudioContext | null = null; private out: GainNode | null = null; private noise: AudioBuffer | null = null; private hum: OscillatorNode | null = null; private humG: GainNode | null = null;
+  constructor(private muted: boolean) {}
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return;
+      const c = this.ctx = new AC(); this.out = c.createGain(); this.out.connect(c.destination); this.out.gain.value = this.muted ? 0 : 0.45;
+      const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 70; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
+      this.humG = c.createGain(); this.humG.gain.value = 0; this.hum.connect(f); f.connect(this.humG); this.humG.connect(this.out); this.hum.start();
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+  setMuted(m: boolean) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 0.45; }
+  suspend() { void this.ctx?.suspend(); } resume() { if (this.ctx?.state === 'suspended') void this.ctx.resume(); } dispose() { void this.ctx?.close(); this.ctx = null; }
+  /** the fan pack: quiet on a pad, a hum in the air, louder and higher with boost */
+  fan(air: boolean, speed: number) { if (!this.ctx || !this.hum || !this.humG) return; const t = this.ctx.currentTime; this.humG.gain.setTargetAtTime(air ? 0.04 + speed * 0.05 : 0, t, 0.08); this.hum.frequency.setTargetAtTime(70 + speed * 60, t, 0.1); }
+  private tone(f: number, dur: number, type: OscillatorType, vol: number, to?: number, at = 0) {
+    const c = this.ctx, o = this.out; if (!c || !o) return; const t = c.currentTime + at, s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); if (to) s.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(g); g.connect(o); s.start(t); s.stop(t + dur + 0.02);
+  }
+  private hiss(dur: number, f: number, vol: number, at = 0) {
+    const c = this.ctx, o = this.out; if (!c || !o || !this.noise) return; const t = c.currentTime + at, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; fl.type = 'bandpass'; fl.frequency.value = f;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(fl); fl.connect(g); g.connect(o); s.start(t); s.stop(t + dur + 0.02);
+  }
+  private note(n: number) { return 523 * 2 ** (SCALE[Math.min(n, SCALE.length - 1)] / 12); }
+  event(e: Ev) {
+    switch (e.k) {
+      case 'ring': this.tone(this.note(e.n), 0.4, 'triangle', 0.22); this.tone(this.note(e.n + 2), 0.4, 'sine', 0.12, undefined, 0.06); break;
+      case 'takeoff': this.hiss(0.4, 900, 0.25); this.tone(200, 0.3, 'sine', 0.15, 420); break;
+      case 'land': this.tone(120, 0.18, 'sine', 0.35, 60); this.hiss(0.2, 500, 0.2); break;
+      case 'bump': this.tone(140, 0.08, 'square', 0.08, 90); break;
+      case 'blast': this.tone(1300, 0.16, 'square', 0.07, 400); this.hiss(0.12, 3000, 0.12); break;
+      case 'charged': this.tone(300, 0.3, 'sawtooth', 0.08, 900); break;
+      case 'beam': this.tone(160, 0.5, 'sawtooth', 0.16, 60); this.hiss(0.5, 1800, 0.3); break;
+      case 'hit': if (e.kill) { this.hiss(0.4, 700, 0.4); this.tone(220, 0.3, 'square', 0.12, 50); } else this.tone(e.boss ? 260 : 900, 0.12, 'square', 0.1, e.boss ? 180 : 600); break;
+      case 'armor': this.tone(1800, 0.08, 'triangle', 0.1, 1500); this.tone(2200, 0.08, 'triangle', 0.06, undefined, 0.04); break;
+      case 'drone': for (let k = 0; k < 3; k++) this.tone(600, 0.15, 'sawtooth', 0.04, 640, k * 0.1); break;
+      case 'stolen': for (let k = 0; k < 3; k++) this.tone(700 - k * 120, 0.14, 'square', 0.08, undefined, k * 0.1); break;
+      case 'slip': for (let k = 0; k < 2; k++) this.tone(900, 0.12, 'triangle', 0.12, 700, k * 0.18); break;
+      case 'catch': case 'deliver': for (let k = 0; k < 4; k++) this.tone(this.note(k * 2), 0.25, 'triangle', 0.14, undefined, k * 0.07); break;
+      case 'splash': this.hiss(0.6, 400, 0.4); break;
+      case 'hurt': this.tone(300, 0.3, 'square', 0.2, 80); this.hiss(0.3, 600, 0.3); break;
+      case 'ko': for (let k = 0; k < 4; k++) this.tone(400 - k * 70, 0.22, 'triangle', 0.16, undefined, k * 0.14); break;
+      case 'switch': this.tone(700, 0.12, 'sine', 0.14, 1100); this.tone(1100, 0.15, 'sine', 0.1, 1500, 0.08); break;
+      case 'stage': for (let k = 0; k < 3; k++) this.tone(this.note(k * 2), 0.3, 'triangle', 0.14, undefined, k * 0.1); break;
+      case 'clear': for (let k = 0; k < 5; k++) this.tone(this.note(k + 2), 0.35, 'triangle', 0.15, undefined, k * 0.09); break;
+      case 'windup': if (e.a === 'launch') this.tone(500, 0.6, 'sawtooth', 0.08, 900); else for (let k = 0; k < 3; k++) this.tone(440, 0.25, 'square', 0.1, 330, k * 0.35); break;
+      case 'strike': if (e.a === 'slam') { this.tone(70, 0.6, 'sine', 0.5, 35); this.hiss(0.7, 300, 0.5); } else if (e.a === 'sweep') this.hiss(0.6, 1200, 0.4); break;
+      case 'phase': this.tone(90, 0.8, 'sawtooth', 0.25, 45); break;
+      case 'win': for (let k = 0; k < 6; k++) this.tone(this.note(k + 1), 0.5, 'triangle', 0.16, undefined, k * 0.12); break;
+      case 'fail': for (let k = 0; k < 3; k++) this.tone(330 - k * 60, 0.4, 'triangle', 0.16, undefined, k * 0.2); break;
+    }
+  }
+}

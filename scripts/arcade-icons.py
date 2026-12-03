@@ -103,6 +103,7 @@ SINGLES = {
  'lapis': 'single-lapis.webp',
  'still-warm': 'single-still-warm.webp',
  'chope': 'single-chope.webp',
+ 'skyline': 'single-skyline.webp',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
