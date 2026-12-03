@@ -130,5 +130,22 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   const g = fly(1); g.stage = 3; const s = record(freshSave(), g); ok(s.stage === 3, 'clearing a stage saves the next one');
   const w = fly(4); w.won = true; w.stats.time = 100 * TPS; const s2 = record({ ...freshSave(), best: 150, clears: 1, stage: 4 }, w); ok(s2.best === 100 && s2.clears === 2 && s2.stage === 0, 'a clear keeps the best time and starts over');
   const c = new SkylineGame({ stage: 3 }); ok(!c.active && c.goal().kind === 'beacon', 'continuing starts by the stage\'s beacon');
+  // a continued run keeps its totals, and only a run from stage 1 sets a best time
+  const part = fly(2); part.stats.rings = 5; part.stats.kos = 1; part.stats.time = 90 * TPS; part.stage = 3; const sp = record(freshSave(), part);
+  ok(sp.run && sp.run.rings === 5 && sp.run.kos === 1 && sp.run.full, 'a stage clear saves the run so far');
+  const back = parseSave(JSON.stringify(sp)); ok(back.run.rings === 5 && back.run.time === 90 * TPS && back.run.full, 'and it loads back');
+  const cont = new SkylineGame({ stage: 3, run: back.run }); ok(cont.stats.rings === 5 && cont.stats.kos === 1 && cont.full, 'continuing carries the totals on');
+  const late = new SkylineGame({ stage: 4, run: null }); ok(!late.full, 'a save with no run is not a whole run');
+  late.won = true; late.stats.time = 30 * TPS; const sl = record({ ...freshSave(), best: 150, stage: 4 }, late); ok(sl.best === 150 && sl.run === null, 'so its time is not a best');
+  ok(parseSave(JSON.stringify({ v: 1, stage: 0, run: { rings: 3 } })).run === null, 'no run is kept at stage 1');
+}
+// ---- the red warnings say whether you are in them; a stage begun from its beacon faces its goal ----
+{
+  const g = fly(4); g.boss.state = 'idle'; g.boss.cd = 1; at(g, 0, 20, 60); run(g, {}, 2); ok(g.boss.state === 'windup' && g.inDanger, 'the slam winds up on the hero');
+  ok(g.goal().label.includes('You are in it'), `and the line says so: ${g.goal().label}`); at(g, 20, 20, 60); ok(!g.inDanger && g.goal().label.includes('you are clear'), 'out of the column it says you are clear');
+  const b = fly(4); b.boss.phase = 2; b.boss.n = 0; b.boss.state = 'idle'; b.boss.cd = 1; at(b, 0, 20, 60); run(b, {}, 2); ok(b.boss.attack === 'sweep' && b.inDanger, 'the sweep band too');
+  b.hero.y += 10; ok(!b.inDanger && b.goal().label.includes('you are clear'), 'and above it you are clear');
+  const e = new SkylineGame({ stage: 4 }); e.hero.yaw = 0; const [bx, by, bz] = STAGES[4].beacon; at(e, bx, by - BODY_Y, bz, 0.3); run(e, {}, 1);
+  const [fx, fz] = fwdOf(e.hero.yaw), dx = BOSS.x - e.hero.x, dz = BOSS.z - e.hero.z; ok(e.active && (fx * dx + fz * dz) / Math.hypot(dx, dz) > 0.99, 'flying into the boss beacon turns the hero to face the crane-mech');
 }
 console.log(`skyline: ${n} checks passed`);

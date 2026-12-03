@@ -163,14 +163,17 @@ export function pushOut(p: { x: number; y: number; z: number }, s: Shape, R: num
 /** is a point inside any solid (for tests and for placing things) */
 export const insideSolid = (x: number, y: number, z: number, R = 0.01) => SOLIDS.some((s) => { const p = { x, y, z }; return pushOut(p, s, R); });
 
-export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who }
+export interface Stats { rings: number; drones: number; hits: number; kos: number; misses: number; time: number }
+/** a run carried over from the save: its totals so far, and whether it began at stage 1 (only those set a best time) */
+export interface Run extends Stats { full: boolean }
+export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who; run?: Run | null }
 
 export class SkylineGame {
   readonly seed: number; readonly assist: boolean; private r: () => number;
   t = 0; who: Who = 'dora'; hp: number; maxHp: number; stage = 0; active = true; won = false; failed = ''; failT = 0;
   hero: Hero; rings = 0; landed: string[] = []; drones: Drone[] = []; shots: Shot[] = []; worker: Worker | null = null; carrying = false; boss: Boss | null = null;
   stolen = 0; spawned = 0; downed = 0; beam = 0; beamHits: number[] = []; hold = 0; cd = 0; swapCd = 0; invuln = 0; blastT = 0; charged = false;
-  pose: Pose = 'stand'; stageT = 0; stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 };
+  pose: Pose = 'stand'; stageT = 0; stats: Stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 }; full = true;
   private ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
 
   constructor(o: Opts = {}) {
@@ -178,6 +181,7 @@ export class SkylineGame {
     this.maxHp = this.assist ? HP.assist : HP.strict; this.hp = this.maxHp;
     const m = padById('merlion'); this.hero = { x: m.x, y: m.y, z: m.z, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, state: 'stand', t: 0, pad: 'merlion', padFrom: null, left: null };
     const s = clamp(Math.floor(o.stage ?? 0), 0, STAGES.length - 1); this.stage = s;
+    if (s > 0) { const r = o.run; this.full = !!r?.full; if (r) this.stats = { rings: r.rings, drones: r.drones, hits: r.hits, kos: r.kos, misses: r.misses, time: r.time }; }
     if (s > 0) { this.active = false; const [x, y, z, yaw] = STAGES[s].start; Object.assign(this.hero, { x: x - 18 * Math.sin(yaw + Math.PI), y, z: z - 18 * Math.cos(yaw + Math.PI), yaw, state: 'fly', pad: null }); }
     else this.begin(0, false);
   }
@@ -196,6 +200,8 @@ export class SkylineGame {
     if (n === 2) { this.stolen = 0; this.spawned = 0; this.downed = 0; }
     if (n === 3) this.worker = { x: CRANE.tip[0], y: CRANE.tip[1] - 6, z: CRANE.tip[2], state: 'hang', t: 0 };
     if (n === 4) { const max = this.assist ? 24 : 32; this.boss = { hp: max, max, phase: 0, state: 'rise', t: 0, attack: 'slam', tx: 0, tz: 0, ty: 0, face: 0, cd: 120, n: 0, hurtT: 0, safeT: 0, open: 0 }; }
+    // flying into a beacon opens the stage card; behind it the hero turns to face the stage's first goal, so no stage starts looking away
+    if (!place && n > 0) { const q = this.goal(), dx = q.x - this.hero.x, dz = q.z - this.hero.z; if (Math.hypot(dx, dz) > 1) this.hero.yaw = Math.atan2(-dx, -dz); }
   }
   /** a retry puts the hero back at the stage's start; after a knock-out they shake it off first */
   retry() { const ko = this.hero.state === 'ko'; this.begin(this.stage, true); if (ko) { this.hero.state = 'recover'; this.hero.t = 0; } }
@@ -229,7 +235,7 @@ export class SkylineGame {
       return { x: w.x, y: w.y, z: w.z, label: 'Catch the falling worker: fly into them!', kind: 'worker' };
     }
     const b = this.boss!;
-    if (b.state === 'windup' && b.attack !== 'launch') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.attack === 'slam' ? 'Red column! Fly sideways out of it' : 'Red band! Fly up or down out of it', kind: 'boss' };
+    if (b.state === 'windup' && b.attack !== 'launch') { const inside = this.inDanger; return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.attack === 'slam' ? (inside ? 'Red column! You are in it: fly sideways (A or D)' : 'Red column: you are clear, stay out of it') : (inside ? 'Red band! You are in it: go up (Space) or down (C)' : 'Red band: you are clear, stay out of it'), kind: 'boss' }; }
     const dr = this.nearestDrone(); if (dr && b.phase > 0) return { x: dr.x, y: dr.y, z: dr.z, label: 'Drones! Blast them before they hit you', kind: 'drone' };
     if (b.state === 'rise' || b.state === 'hurt') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.state === 'rise' ? 'The crane-mech is rising out of the bay!' : 'It\'s angry! Get ready to dodge', kind: 'boss' };
     if (!this.bossOpen) return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: 'Its cab is shut: dodge its attack, then it opens', kind: 'boss' };
@@ -455,12 +461,18 @@ export class SkylineGame {
   }
   /** an attack lands now: the hero is hit if still inside the red shape */
   private strike(b: Boss, ev: Ev[]) {
-    const h = this.hero, cy = h.y + BODY_Y;
-    if (b.attack === 'slam') { if (Math.hypot(h.x - b.tx, h.z - b.tz) < this.slamR + BODY_R * 0.5) this.hurtHero(ev); }
-    else if (b.attack === 'sweep') { if (Math.abs(cy - b.ty) < this.sweepH && Math.hypot(h.x - BOSS.x, h.z - BOSS.z) < 80) this.hurtHero(ev); }
+    if (b.attack === 'slam' || b.attack === 'sweep') { if (this.inRed(b)) this.hurtHero(ev); }
     else { const n = this.assist ? 2 : 3; for (let k = 0; k < n; k++) this.drones.push(this.spawnDrone(true)); }
   }
   get slamR() { return 7; }
+  /** whether the hero is inside the red column or band the crane-mech is winding up (where its strike would hit) */
+  get inDanger() { const b = this.boss; return !!b && b.state === 'windup' && this.inRed(b); }
+  private inRed(b: Boss) {
+    const h = this.hero;
+    if (b.attack === 'slam') return Math.hypot(h.x - b.tx, h.z - b.tz) < this.slamR + BODY_R * 0.5;
+    if (b.attack === 'sweep') return Math.abs(h.y + BODY_Y - b.ty) < this.sweepH && Math.hypot(h.x - BOSS.x, h.z - BOSS.z) < 80;
+    return false;
+  }
   /** the cab opens (glows) while it attacks and for a while after: that is when blasts hurt it */
   get bossOpen() { const b = this.boss; return !!b && (b.state === 'attack' || b.open > 0); }
   get sweepH() { return 3.6; }
@@ -481,18 +493,21 @@ export class SkylineGame {
 }
 
 // ---- the save: which stage is open, the assist, the hero, sound, and the best clear time ----
-export interface Save { v: 1; stage: number; assist: boolean; who: Who; muted: boolean; best: number; clears: number }
-export const freshSave = (): Save => ({ v: 1, stage: 0, assist: true, who: 'dora', muted: false, best: 0, clears: 0 });
+export interface Save { v: 1; stage: number; assist: boolean; who: Who; muted: boolean; best: number; clears: number; run: Run | null }
+export const freshSave = (): Save => ({ v: 1, stage: 0, assist: true, who: 'dora', muted: false, best: 0, clears: 0, run: null });
 export function parseSave(raw: string | null): Save {
   const f = freshSave(); let s: Partial<Save> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || s.v !== 1) return f;
   f.stage = clamp(Math.round(Number(s.stage)) || 0, 0, STAGES.length - 1); f.assist = s.assist !== false; f.who = s.who === 'enzo' ? 'enzo' : 'dora'; f.muted = !!s.muted;
-  f.best = Math.max(0, Math.round(Number(s.best)) || 0); f.clears = Math.max(0, Math.round(Number(s.clears)) || 0); return f;
+  f.best = Math.max(0, Math.round(Number(s.best)) || 0); f.clears = Math.max(0, Math.round(Number(s.clears)) || 0);
+  const r = s.run as Partial<Run> | null | undefined, n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0);
+  if (f.stage > 0 && r && typeof r === 'object') f.run = { rings: n(r.rings), drones: n(r.drones), hits: n(r.hits), kos: n(r.kos), misses: n(r.misses), time: n(r.time), full: r.full === true };
+  return f;
 }
 /** what to save after a stage clears or the run ends */
 export function record(s: Save, g: SkylineGame): Save {
   const out = { ...s, who: g.who };
-  if (g.won) { out.stage = 0; out.clears = s.clears + 1; const secs = Math.round(g.stats.time / TPS); out.best = s.best ? Math.min(s.best, secs) : secs; }
-  else out.stage = Math.max(0, Math.min(STAGES.length - 1, g.stage));
+  if (g.won) { out.stage = 0; out.clears = s.clears + 1; out.run = null; if (g.full) { const secs = Math.round(g.stats.time / TPS); out.best = s.best ? Math.min(s.best, secs) : secs; } }
+  else { out.stage = Math.max(0, Math.min(STAGES.length - 1, g.stage)); out.run = out.stage > 0 ? { ...g.stats, full: g.full } : null; }
   return out;
 }

@@ -116,7 +116,11 @@ export class SkylineScene {
   /** Marina Bay: water, the promenade, the landmarks round the bay and the CBD behind the Merlion */
   private city() {
     const S = this.scene;
-    const sky = new T.Mesh(new T.CylinderGeometry(900, 900, 520, 48, 1, true), new T.MeshBasicNodeMaterial({ map: this.mirror(this.t('sky.webp', 3, 1)), side: T.BackSide, fog: false })); sky.position.y = 170; S.add(sky);
+    // the painted sky round a cylinder: mirrored an even number of times, so its two ends meet without a seam
+    const sky = new T.Mesh(new T.CylinderGeometry(900, 900, 520, 48, 1, true), new T.MeshBasicNodeMaterial({ map: this.mirror(this.t('sky.webp', 4, 1)), side: T.BackSide, fog: false })); sky.position.y = 170; S.add(sky);
+    // and a cone over the top in the colour of its top edge, so looking up never shows the cylinder's rim
+    const capT = this.tex.load(art('sky.webp')); capT.colorSpace = T.SRGBColorSpace; capT.wrapS = T.MirroredRepeatWrapping; capT.repeat.set(4, 0.01); capT.offset.set(0, 0.985);
+    const cap = new T.Mesh(new T.CylinderGeometry(0, 900, 420, 48, 1, true), new T.MeshBasicNodeMaterial({ map: capT, side: T.BackSide, fog: false })); cap.position.y = 430 + 210; S.add(cap);
     // the island: the city's ground stops at the shore and the sea runs to the horizon all round
     this.add(new T.PlaneGeometry(580, 510).rotateX(-PI / 2), this.toon(this.t('plaza.webp', 72, 64), 0xd8d8cc, 0), -30, -0.05, -65, true);
     const water = new T.MeshStandardNodeMaterial({ map: this.t('water.webp', 24), roughness: 0.25, metalness: 0.1, color: 0xd8f4ff });
@@ -193,6 +197,9 @@ export class SkylineScene {
     // the crane-mech's warnings: a red column where the fist will land, a red band at the height the boom will sweep
     this.slam = new T.Group(); const red = (op: number) => new T.MeshBasicNodeMaterial({ color: 0xff2a1a, transparent: true, opacity: op, side: T.DoubleSide, depthWrite: false, fog: false });
     const pillar = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 40, 1, true), red(0.3)); pillar.name = 'pillar'; const disc = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ map: this.t('fx-warn.webp', 0), transparent: true, depthWrite: false })); disc.name = 'disc'; disc.position.y = 0.12;
+    (pillar.material as T.MeshBasicNodeMaterial).side = T.FrontSide;
+    const hoopM = new T.MeshBasicNodeMaterial({ color: 0xff3020, transparent: true, opacity: 0.9, fog: false });
+    for (let k = 0; k < 16; k++) { const hp = new T.Mesh(new T.TorusGeometry(1, 0.025, 6, 48).rotateX(PI / 2), hoopM); hp.name = 'hoop'; hp.position.y = 1 + k * 5; this.slam.add(hp); }
     this.slam.add(pillar, disc); this.slam.visible = false; S.add(this.slam);
     this.sweep = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 64, 1, true), red(0.32)); this.sweep.visible = false; S.add(this.sweep);
     // the beam: two crossed strips, so it reads as a beam from straight behind as well as from the side
@@ -207,7 +214,7 @@ export class SkylineScene {
   event(e: Ev, g: SkylineGame) {
     const h = g.hero;
     if (e.k === 'ring') { const [x, y, z] = RINGS[e.n - 1]; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), this.rings[e.n - 1].rotation.y)); }
-    else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 4, 0.6); this.shake = e.boss ? 0.5 : 0.15; } else this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 5 : 2.4, 0.3); }
+    else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 6, 0.7); this.shake = e.boss ? 0.5 : 0.2; } else { this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 6 : 4, 0.45); this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 3 : 2, 0.25); this.shake = Math.max(this.shake, 0.08); } }
     else if (e.k === 'armor') this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25);
     else if (e.k === 'hurt' || e.k === 'ko') { this.shake = 0.5; this.puff('fx-boom.webp', h.x, h.y + 1.2, h.z, 2.5, 0.4); }
     else if (e.k === 'land' || e.k === 'takeoff') for (let k = 0; k < 6; k++) this.puff('fx-thrust.webp', h.x, h.y + 0.2, h.z, 1.2, 0.5, new T.Vector3(Math.cos(k) * 4, 0.5, Math.sin(k) * 4));
@@ -257,11 +264,12 @@ export class SkylineScene {
     this.fx = this.fx.filter((f) => { if (f.life > 0) return true; this.scene.remove(f.s); return false; });
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
-    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; if (insideSolid(cx - fx * d, cy + (CAM_UP * k) / 12, cz - fz * d, 0.5)) { want = Math.max(2.2, d - 0.8); break; } }
+    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.5) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
     this.cam.position.set(cx - fx * this.camPull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * kk + Math.cos(t * 53) * j), cz - fz * this.camPull);
     this.cam.lookAt(cx + fx * 8, cy + 1.2, cz + fz * 8); this.cam.updateMatrixWorld();
+    for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 3.2;
     this.sun.position.set(h.x + 40, h.y + 70, h.z + 25); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.pipe.render();
   }
@@ -284,7 +292,7 @@ export class SkylineScene {
     this.play(M, BOSS_CLIPS[name], once, 0.2); M.mixer.update(dt);
     const open = g.bossOpen && b.state !== 'defeat'; this.shutter.visible = !open && b.state !== 'defeat'; this.cabGlow.visible = open; this.cabGlow.scale.setScalar(11 + Math.sin(this.now * 8) * 1.5);
     const pulse = 0.22 + 0.18 * Math.abs(Math.sin(this.now * (6 + b.t * 0.06)));
-    if (b.state === 'windup' && b.attack === 'slam') { this.slam.visible = true; this.slam.position.set(b.tx, 0, b.tz); const pl = this.slam.getObjectByName('pillar') as T.Mesh; pl.scale.set(g.slamR, 90, g.slamR); pl.position.y = 45; (pl.material as T.MeshBasicNodeMaterial).opacity = pulse; this.slam.getObjectByName('disc')!.scale.setScalar(g.slamR); }
+    if (b.state === 'windup' && b.attack === 'slam') { this.slam.visible = true; this.slam.position.set(b.tx, 0, b.tz); const pl = this.slam.getObjectByName('pillar') as T.Mesh; pl.scale.set(g.slamR, 90, g.slamR); pl.position.y = 45; (pl.material as T.MeshBasicNodeMaterial).opacity = pulse; this.slam.getObjectByName('disc')!.scale.setScalar(g.slamR); for (const o of this.slam.children) if (o.name === 'hoop') o.scale.set(g.slamR, 1, g.slamR); }
     if (b.state === 'windup' && b.attack === 'sweep') { this.sweep.visible = true; this.sweep.position.set(BOSS.x, b.ty, BOSS.z); this.sweep.scale.set(70, g.sweepH * 2, 70); (this.sweep.material as T.MeshBasicNodeMaterial).opacity = pulse; }
   }
   private drawShots(g: SkylineGame, t: number) {
