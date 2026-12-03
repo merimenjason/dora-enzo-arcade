@@ -199,7 +199,7 @@ export class SkylineGame {
     if (n === 1) this.landed = [];
     if (n === 2) { this.stolen = 0; this.spawned = 0; this.downed = 0; }
     if (n === 3) this.worker = { x: CRANE.tip[0], y: CRANE.tip[1] - 6, z: CRANE.tip[2], state: 'hang', t: 0 };
-    if (n === 4) { const max = this.assist ? 24 : 32; this.boss = { hp: max, max, phase: 0, state: 'rise', t: 0, attack: 'slam', tx: 0, tz: 0, ty: 0, face: 0, cd: 120, n: 0, hurtT: 0, safeT: 0, open: 0 }; }
+    if (n === 4) { const max = this.assist ? 18 : 32; this.boss = { hp: max, max, phase: 0, state: 'rise', t: 0, attack: 'slam', tx: 0, tz: 0, ty: 0, face: 0, cd: 120, n: 0, hurtT: 0, safeT: 0, open: 0 }; }
     // flying into a beacon opens the stage card; behind it the hero turns to face the stage's first goal, so no stage starts looking away
     if (!place && n > 0) { const q = this.goal(), dx = q.x - this.hero.x, dz = q.z - this.hero.z; if (Math.hypot(dx, dz) > 1) this.hero.yaw = Math.atan2(-dx, -dz); }
   }
@@ -447,7 +447,7 @@ export class SkylineGame {
     if (b.state === 'defeat') { if (b.t >= 150) this.clear(ev); return; }
     if (b.state === 'rise') { if (b.t >= 120) { b.state = 'idle'; b.t = 0; } return; }
     if (b.state === 'hurt') { if (b.t >= 50) { b.state = 'idle'; b.t = 0; } return; }
-    const wind = (this.assist ? 120 : 84), gap = this.assist ? 150 : 110;
+    const wind = this.windT, gap = this.assist ? 150 : 110;
     if (b.state === 'idle' || b.state === 'move') {
       b.cd--; if (b.t % 200 === 100) { b.state = b.state === 'idle' ? 'move' : 'idle'; }
       if (b.cd <= 0) {
@@ -457,7 +457,7 @@ export class SkylineGame {
       return;
     }
     if (b.state === 'windup') { if (b.t >= (b.attack === 'launch' ? 60 : wind)) { b.state = 'attack'; b.t = 0; ev.push({ k: 'strike', a: b.attack }); this.strike(b, ev); } return; }
-    if (b.state === 'attack') { if (b.t >= 40) { b.state = 'idle'; b.t = 0; b.cd = gap; b.open = this.assist ? 160 : 120; } }
+    if (b.state === 'attack') { if (b.t >= 40) { b.state = 'idle'; b.t = 0; b.cd = gap; b.open = this.assist ? 220 : 120; } }
   }
   /** an attack lands now: the hero is hit if still inside the red shape */
   private strike(b: Boss, ev: Ev[]) {
@@ -465,6 +465,8 @@ export class SkylineGame {
     else { const n = this.assist ? 2 : 3; for (let k = 0; k < n; k++) this.drones.push(this.spawnDrone(true)); }
   }
   get slamR() { return 7; }
+  /** how long the slam and the sweep wind up (the red warning shows): 2.5 s with help on, 1.4 s off */
+  get windT() { return this.assist ? 150 : 84; }
   /** whether the hero is inside the red column or band the crane-mech is winding up (where its strike would hit) */
   get inDanger() { const b = this.boss; return !!b && b.state === 'windup' && this.inRed(b); }
   private inRed(b: Boss) {

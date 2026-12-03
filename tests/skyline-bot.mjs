@@ -19,6 +19,11 @@ const on = playRun(RECKLESS, 1, { assist: true, stage: 4 }, 400), off = playRun(
 console.log(`never dodging the crane-mech: help on won ${on.won} (hit ${on.hits}), help off won ${off.won} (hit ${off.hits}, ${off.fails} knock-outs)`);
 assert.ok(on.won && on.hits > 0, 'with help on, a player who never dodges still wins, bruised');
 assert.ok(!off.won && off.fails > 0, 'with help off, never dodging gets you knocked out');
+// a first-timer who sees each red warning most of a second late (45 to 50 ticks) still beats the crane-mech with help on
+const SLOW = { name: 'slow', delay: [45, 50], noise: 0.3, tap: 30, beam: false, boost: false };
+const slow = Array.from({ length: N }, (_, i) => playRun(SLOW, i + 1, { assist: true, stage: 4 }, 400));
+console.log(`a slow first-timer against the crane-mech (help on): won ${slow.filter((r) => r.won).length}/${N}, knock-outs ${slow.map((r) => r.fails).join(',')}, hits ${slow.map((r) => r.hits).join(',')}`);
+assert.ok(slow.every((r) => r.won && r.fails === 0), 'a slow first-timer beats the crane-mech with help on, first try');
 const missing = Object.keys(HERO_CLIPS).filter((p) => !poses.has(p) && !['back', 'strafeL', 'strafeR', 'switch', 'ko', 'recover', 'hurt'].includes(p));
 assert.deepEqual(missing, [], 'the bots use every flying pose');
 console.log('skyline bot: casual and steady clear every stage');

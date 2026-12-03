@@ -51,7 +51,7 @@ export default function SkylinePage() {
     else if (e.k === 'land' && g.stage === 1 && g.active) pop(`Landed on ${padById(e.pad).name}`, 'good');
     else if (e.k === 'stolen') pop(e.left > 0 ? `A drone got away with satay! ${e.left} more and the stalls close` : 'Too much satay stolen!', 'bad', 2200);
     else if (e.k === 'catch') pop('Caught! Now land on a pad', 'good', 2000);
-    else if (e.k === 'splash') pop('Splash! The crane will lift them back up', 'bad', 2200);
+    else if (e.k === 'splash') pop('Missed! The crane will lift them back up', 'bad', 2200);
     else if (e.k === 'deliver') pop('The worker is safe!', 'good');
     else if (e.k === 'hurt') pop(e.hp > 0 ? 'Ouch!' : 'Knocked out!', 'bad', 900);
     else if (e.k === 'phase') pop(e.n === 1 ? 'It is launching drones now!' : 'Watch for the red band: its boom sweeps!', 'bad', 2600);
@@ -82,7 +82,7 @@ export default function SkylinePage() {
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
-        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand', near: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14 });
+        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14 });
         // once the cab opens, a 'cab is shut' note from a blast a moment ago would contradict the line above it
         if (g.bossOpen) setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
@@ -136,20 +136,20 @@ export default function SkylinePage() {
   }, [onEvent]);
 
   const g = gameRef.current, st = intro >= 0 ? STAGES[intro] : null, m = hud?.mark, ang = m ? Math.atan2(m.y - 0.5, m.x - 0.5) : 0;
-  const edge = m && !m.on ? { x: Math.min(0.93, Math.max(0.07, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null;
+  const edge = m && !m.on ? { x: Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null;
   const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
   return (
     <main className="sg-shell" data-ready={ready ? 'true' : 'false'}>
       <canvas ref={canvasRef} className="sg-canvas" /><a className="sg-home" href="/">‹ Arcade</a><button className="sg-mute" onClick={() => { mute(); blur(); }}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
       {screen === 'play' && hud && intro < 0 && !paused && !fail && <div className="sg-hud">
         <div className="sg-who"><img src={art(`hud-${hud.who}.webp`)} alt="" /><div><b>{hud.who === 'dora' ? 'Dora' : 'Enzo'}</b><small>{HERO_NOTE[hud.who]} · <kbd>Tab</kbd> swap</small>
-          <span className="sg-cells" aria-label={`Energy ${hud.hp} of ${hud.max}`}>{Array.from({ length: hud.max }, (_, i) => <img key={i} src={art('hud-cell.webp')} alt="" className={i < hud.hp ? 'on' : ''} />)}</span></div></div>
+          <span className="sg-cells" aria-label={`Energy ${hud.hp} of ${hud.max}`}><em>Energy</em>{Array.from({ length: hud.max }, (_, i) => <img key={i} src={art('hud-cell.webp')} alt="" className={i < hud.hp ? 'on' : ''} />)}</span></div></div>
         <div className="sg-stage"><img src={art(hud.icon)} alt="" /><div><b>Stage {hud.stage + 1} of {STAGES.length}: {STAGES[hud.stage].name}</b>{hud.count && <small>{hud.count}</small>}</div></div>
         {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
         {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}><i /><span>{Math.round(m.dist)} m</span></div>}
         {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} /><span>{m!.behind ? 'Behind you: turn round (Q/E)' : 'This way'}</span></div>}
-        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && !m?.behind && (above > 0 || hud.near || hud.kind === 'pad') && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(m?.dist ?? 0)} m to go`}</div>}
+        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && m?.on && (above > 0 || hud.near || hud.kind === 'pad') && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(m?.dist ?? 0)} m to go`}</div>}
         <div className="sg-pops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
         <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span><span><kbd>P</kbd> pause</span></div>
       </div>}
