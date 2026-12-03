@@ -110,7 +110,7 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   const p = fly(4); const pb = p.boss; pb.state = 'idle'; pb.open = 999; at(p, BOSS.x, 26, BOSS.z + 30, 0); const phases = [];
   for (let k = 0; k < 2000 && pb.hp > 0; k++) { pb.open = 999; if (pb.state === 'windup' || pb.state === 'attack') { pb.state = 'idle'; pb.cd = 999; } for (const e of p.step(I({ fire: k % 12 === 0 }))) if (e.k === 'phase') phases.push([e.n, pb.hp]); }
   ok(phases.length === 2 && phases[0][0] === 1 && phases[0][1] === 12 && phases[1][0] === 2 && phases[1][1] === 6, `the phases come at 12 and 6 (${JSON.stringify(phases)})`);
-  ok(pb.state === 'defeat', 'the last hit knocks it down'); run(p, {}, 200); ok(p.won && p.pose === 'cheer', 'and Marina Bay is safe');
+  ok(pb.state === 'defeat', 'the last hit knocks it down'); ok(p.goal().kind === 'none' && p.goal().label.includes('going down'), 'and the line stops talking about its cab'); run(p, {}, 200); ok(p.won && p.pose === 'cheer', 'and Marina Bay is safe');
   const m = fly(4); m.boss.state = 'idle'; m.boss.phase = 1; m.boss.cd = 1; m.boss.n = 0; at(m, BOSS.x, 26, BOSS.z + 40, 0); const e4 = run(m, {}, 80); ok(e4.some((e) => e.k === 'windup' && e.a === 'launch') && m.drones.length > 0, 'phase 2 opens with a drone launch');
   const sw = fly(4); sw.boss.state = 'idle'; sw.boss.phase = 2; sw.boss.cd = 1; sw.boss.n = 0; at(sw, BOSS.x, 26, BOSS.z + 40, 0); const e5 = run(sw, {}, 10); ok(e5.some((e) => e.k === 'windup' && e.a === 'sweep'), 'phase 3 opens with a boom sweep');
   ok(sw.goal().label.startsWith('Red band'), 'which says to go up or down'); const hp2 = sw.hp; run(sw, { up: true }, 60); run(sw, {}, 120); ok(sw.hp === hp2, 'climbing out of the band dodges it');

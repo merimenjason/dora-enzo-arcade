@@ -55,7 +55,7 @@ export default function SkylinePage() {
     else if (e.k === 'deliver') pop('The worker is safe!', 'good');
     else if (e.k === 'hurt') pop(e.hp > 0 ? 'Ouch!' : 'Knocked out!', 'bad', 900);
     else if (e.k === 'phase') pop(e.n === 1 ? 'It is launching drones now!' : 'Watch for the red band: its boom sweeps!', 'bad', 2600);
-    else if (e.k === 'armor') pop('Clang! Its cab is shut: wait for it to open', 'info', 1200);
+    else if (e.k === 'armor' && g.boss?.state !== 'windup') pop('Clang! Its cab is shut: wait for it to open', 'info', 1200);
     else if (e.k === 'switch') pop(e.who === 'dora' ? 'Dora: faster boost' : 'Enzo: wider blast', 'info', 1100);
     else if (e.k === 'win') winT.current = performance.now();
   }, []);
@@ -83,8 +83,8 @@ export default function SkylinePage() {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14 });
-        // once the cab opens, a 'cab is shut' note from a blast a moment ago would contradict the line above it
-        if (g.bossOpen) setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
+        // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
+        if (g.bossOpen || g.boss?.state === 'windup') setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
       raf = requestAnimationFrame(frame);
     };
