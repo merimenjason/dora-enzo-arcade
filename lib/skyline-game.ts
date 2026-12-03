@@ -235,6 +235,7 @@ export class SkylineGame {
       return { x: w.x, y: w.y, z: w.z, label: 'Catch the falling worker: fly into them!', kind: 'worker' };
     }
     const b = this.boss!;
+    if (b.state === 'defeat') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: 'The crane-mech is going down!', kind: 'none' };
     if (b.state === 'windup' && b.attack !== 'launch') { const inside = this.inDanger; return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.attack === 'slam' ? (inside ? 'Red column! You are in it: fly sideways (A or D)' : 'Red column: you are clear, stay out of it') : (inside ? 'Red band! You are in it: go up (Space) or down (C)' : 'Red band: you are clear, stay out of it'), kind: 'boss' }; }
     const dr = this.nearestDrone(); if (dr && b.phase > 0) return { x: dr.x, y: dr.y, z: dr.z, label: 'Drones! Blast them before they hit you', kind: 'drone' };
     if (b.state === 'rise' || b.state === 'hurt') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: b.state === 'rise' ? 'The crane-mech is rising out of the bay!' : 'It\'s angry! Get ready to dodge', kind: 'boss' };
