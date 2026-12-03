@@ -98,18 +98,18 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
 }
 // ---- stage 5: the crane-mech ----
 {
-  const g = fly(4); const b = g.boss; ok(b.state === 'rise' && b.hp === 24, 'the crane-mech rises with 24 hits of armour (assist)');
+  const g = fly(4); const b = g.boss; ok(b.state === 'rise' && b.hp === 18, 'the crane-mech rises with 18 hits of armour (assist)');
   ok(fly(4, { assist: false }).boss.hp === 32, 'and 32 with help off');
   at(g, BOSS.x, 26, BOSS.z + 30, 0); run(g, {}, 121); ok(b.state === 'idle', 'it stands up');
-  const ev = g.step(I({ fire: true })); run(g, {}, 30); ok(ev.some((e) => e.k === 'blast') && !g.bossOpen && b.hp === 24, 'blasting the shut cab does nothing');
+  const ev = g.step(I({ fire: true })); run(g, {}, 30); ok(ev.some((e) => e.k === 'blast') && !g.bossOpen && b.hp === 18, 'blasting the shut cab does nothing');
   const ev2 = []; for (let k = 0; k < 400 && !ev2.some((e) => e.k === 'windup'); k++) ev2.push(...g.step(NONE)); const w = ev2.find((e) => e.k === 'windup'); ok(w && w.a === 'slam', 'phase 1 winds up a slam'); ok(g.goal().label.startsWith('Red column'), 'and the line says to get out of the red');
   const hp = g.hp; const tx = b.tx; run(g, { sx: 1 }, 60); ok(Math.abs(g.hero.x - tx) > 8, 'flying sideways leaves the column'); const ev3 = run(g, {}, 120); ok(ev3.some((e) => e.k === 'strike') && g.hp === hp, 'the slam misses');
-  ok(g.bossOpen, 'after it strikes the cab is open'); g.step(I({ fire: true })); run(g, {}, 30); ok(b.hp === 23, 'and a blast hurts it');
+  ok(g.bossOpen, 'after it strikes the cab is open'); g.step(I({ fire: true })); run(g, {}, 30); ok(b.hp === 17, 'and a blast hurts it');
   const s = fly(4); s.boss.state = 'idle'; s.boss.cd = 1; at(s, BOSS.x, 20, BOSS.z + 30, 0); run(s, {}, 200); ok(s.hp < s.maxHp, 'staying in the red column gets you hit');
   // phases: two thirds and one third
   const p = fly(4); const pb = p.boss; pb.state = 'idle'; pb.open = 999; at(p, BOSS.x, 26, BOSS.z + 30, 0); const phases = [];
   for (let k = 0; k < 2000 && pb.hp > 0; k++) { pb.open = 999; if (pb.state === 'windup' || pb.state === 'attack') { pb.state = 'idle'; pb.cd = 999; } for (const e of p.step(I({ fire: k % 12 === 0 }))) if (e.k === 'phase') phases.push([e.n, pb.hp]); }
-  ok(phases.length === 2 && phases[0][0] === 1 && phases[0][1] === 16 && phases[1][0] === 2 && phases[1][1] === 8, `the phases come at 16 and 8 (${JSON.stringify(phases)})`);
+  ok(phases.length === 2 && phases[0][0] === 1 && phases[0][1] === 12 && phases[1][0] === 2 && phases[1][1] === 6, `the phases come at 12 and 6 (${JSON.stringify(phases)})`);
   ok(pb.state === 'defeat', 'the last hit knocks it down'); run(p, {}, 200); ok(p.won && p.pose === 'cheer', 'and Marina Bay is safe');
   const m = fly(4); m.boss.state = 'idle'; m.boss.phase = 1; m.boss.cd = 1; m.boss.n = 0; at(m, BOSS.x, 26, BOSS.z + 40, 0); const e4 = run(m, {}, 80); ok(e4.some((e) => e.k === 'windup' && e.a === 'launch') && m.drones.length > 0, 'phase 2 opens with a drone launch');
   const sw = fly(4); sw.boss.state = 'idle'; sw.boss.phase = 2; sw.boss.cd = 1; sw.boss.n = 0; at(sw, BOSS.x, 26, BOSS.z + 40, 0); const e5 = run(sw, {}, 10); ok(e5.some((e) => e.k === 'windup' && e.a === 'sweep'), 'phase 3 opens with a boom sweep');

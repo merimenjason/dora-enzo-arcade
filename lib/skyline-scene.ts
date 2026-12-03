@@ -31,7 +31,7 @@ export class SkylineScene {
   private drones = new Map<number, Bot>(); private shots = new Map<number, T.Sprite>(); private fx: Fx[] = []; private now = 0; private shake = 0;
   private rings: T.Mesh[] = []; private padGlow = new Map<string, T.Mesh>(); private beacon!: T.Group; private worker!: T.Sprite; private hookLine!: T.Mesh; private held!: T.Sprite;
   private slam!: T.Group; private sweep!: T.Mesh; private beam!: T.Group; private charge!: T.Sprite; private sun!: T.DirectionalLight; private tmp = new T.Vector3();
-  private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private bobT = 0; private mats: Record<string, T.Material> = {};
+  private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
   private constructor(r: T.WebGPURenderer) {
@@ -192,7 +192,7 @@ export class SkylineScene {
     }
     // the beacon that starts the next stage: a tall column of light with a spinning ring
     this.beacon = new T.Group(); const col = new T.Mesh(new T.CylinderGeometry(4, 4, 200, 24, 1, true), new T.MeshBasicNodeMaterial({ color: 0xffd040, transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
-    const halo = new T.Mesh(new T.PlaneGeometry(13, 13), ringM.clone()); this.beacon.add(col, halo); halo.name = 'halo'; S.add(this.beacon);
+    const halo = new T.Mesh(new T.TorusGeometry(5.5, 0.45, 10, 48), new T.MeshBasicNodeMaterial({ color: 0xffc83a, fog: false })); this.beacon.add(col, halo); halo.name = 'halo'; S.add(this.beacon);
     this.worker = this.sprite('worker-fall.webp', 3.2); S.add(this.worker); this.held = this.sprite('worker-held.webp', 1.7); S.add(this.held);
     // the crane-mech's warnings: a red column where the fist will land, a red band at the height the boom will sweep
     this.slam = new T.Group(); const red = (op: number) => new T.MeshBasicNodeMaterial({ color: 0xff2a1a, transparent: true, opacity: op, side: T.DoubleSide, depthWrite: false, fog: false });
@@ -267,8 +267,13 @@ export class SkylineScene {
     for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.5) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
-    this.cam.position.set(cx - fx * this.camPull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * kk + Math.cos(t * 53) * j), cz - fz * this.camPull);
-    this.cam.lookAt(cx + fx * 8, cy + 1.2, cz + fz * 8); this.cam.updateMatrixWorld();
+    // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
+    const q = g.goal(), below = (q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && Math.hypot(q.x - h.x, q.z - h.z) < 30;
+    this.look = damp(this.look, g.input?.down || below ? 1 : 0, 2.5, dt);
+    this.cam.position.set(cx - fx * this.camPull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * kk + this.look * 3 + Math.cos(t * 53) * j), cz - fz * this.camPull);
+    this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8); this.cam.updateMatrixWorld();
+    // a camera squeezed right up against the hero (a wall behind) would see only the back of the head: hide the hero instead
+    this.heroes[this.shown].root.visible = this.camPull > 2.8;
     for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 3.2;
     this.sun.position.set(h.x + 40, h.y + 70, h.z + 25); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.pipe.render();
@@ -288,7 +293,7 @@ export class SkylineScene {
     if (!b) { this.mech.cur = ''; return; }
     M.root.position.set(BOSS.x, 0, BOSS.z); M.root.rotation.y = b.face;
     const name = b.state === 'windup' ? `windup-${b.attack}` : b.state === 'attack' ? `attack-${b.attack}` : b.state;
-    const once = b.state === 'rise' ? 120 : b.state === 'defeat' ? 150 : b.state === 'hurt' ? 50 : b.state === 'attack' ? 40 : b.state === 'windup' ? (b.attack === 'launch' ? 60 : g.assist ? 120 : 84) : 0;
+    const once = b.state === 'rise' ? 120 : b.state === 'defeat' ? 150 : b.state === 'hurt' ? 50 : b.state === 'attack' ? 40 : b.state === 'windup' ? (b.attack === 'launch' ? 60 : g.windT) : 0;
     this.play(M, BOSS_CLIPS[name], once, 0.2); M.mixer.update(dt);
     const open = g.bossOpen && b.state !== 'defeat'; this.shutter.visible = !open && b.state !== 'defeat'; this.cabGlow.visible = open; this.cabGlow.scale.setScalar(11 + Math.sin(this.now * 8) * 1.5);
     const pulse = 0.22 + 0.18 * Math.abs(Math.sin(this.now * (6 + b.t * 0.06)));

@@ -15,6 +15,8 @@ const G = (js) => p.evaluate(`(() => { const d = window.__skyline(), g = d.game;
 const until = (js, m, timeout = 8000) => p.waitForFunction(`(() => { const d = window.__skyline(), g = d.game; ${js} })()`, null, { timeout, polling: 30 }).then(() => ok(true, m), () => { throw new Error(`timed out: ${m}`); });
 const hold = async (k, ms) => { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); };
 const text = (sel) => p.textContent(sel);
+/** the goal line at the top comes to say this (the HUD redraws every 50 ms) */
+const line = (sub, m) => until(`return document.querySelector('.sg-goal')?.textContent.includes(${JSON.stringify(sub)})`, m);
 /** put the hero somewhere in open air, flying, with no warnings or timers left over */
 const place = (x, y, z, yaw = -Math.PI / 2) => G(`Object.assign(g.hero, { x: ${x}, y: ${y}, z: ${z}, yaw: ${yaw}, vx: 0, vy: 0, vz: 0, state: 'fly', t: 0, pad: null, left: null }); g.invuln = 0; g.hold = 0; g.beam = 0; g.charged = false`);
 /** a stage started where it begins, with nothing chasing the hero */
@@ -53,14 +55,14 @@ ok((await p.getAttribute('.sg-home', 'href')) === '/', 'the Arcade link goes bac
 await p.click('.sg-heroes button:has-text("Enzo")'); ok((await G('return d.save.who')) === 'enzo', 'the Enzo button picks Enzo'); ok(await p.locator('.sg-heroes button.on:has-text("Enzo")').isVisible(), 'and shows it');
 await p.keyboard.press('Tab'); ok((await G('return d.save.who')) === 'dora', 'Tab on the start card swaps back'); await p.click('.sg-heroes button:has-text("Dora")'); ok((await G('return d.save.who')) === 'dora', 'the Dora button picks Dora');
 await p.keyboard.press('t'); ok(!(await G('return d.save.assist')), 'T turns help off'); await p.click('text=Help: off'); ok(await G('return d.save.assist'), 'the Help button turns it on');
-await p.keyboard.press('m'); ok(await G('return d.save.muted'), 'M mutes'); ok((await text('.sg-mute')).includes('Sound off'), 'and the button says so'); await p.click('.sg-mute'); ok(!(await G('return d.save.muted')), 'the sound button unmutes');
+await p.keyboard.press('m'); ok(await G('return d.save.muted'), 'M mutes'); await until("return document.querySelector('.sg-mute')?.textContent.includes('Sound off')", 'and the button says so'); await p.click('.sg-mute'); ok(!(await G('return d.save.muted')), 'the sound button unmutes');
 ok(!(await p.locator('text=Continue').count()), 'no Continue before anything is saved');
 
 // ---- stage 1: the intro card, take-off, every key ----
 await p.click('text=Play from Stage 1'); await until("return d.screen === 'play' && d.intro === 0", 'Play opens stage 1 with its card'); await readable('stage card'); await shot('2-intro');
 ok((await text('.sg-intro')).includes('Take off') && (await text('.sg-intro')).includes('WASD'), 'the card names the stage and its keys');
 const t0 = await G('return g.t'); await wait(300); ok((await G('return g.t')) === t0, 'nothing moves behind the card'); await p.click('text=Go!'); await until('return d.intro === -1', 'Go! starts it');
-await until("return g.hero.state === 'stand' && d.playing.hero === 'sk-stand'", 'she stands on the Merlion pad with the stand clip'); ok((await text('.sg-goal')).includes('Press Space to take off'), 'the line says how to take off');
+await until("return g.hero.state === 'stand' && d.playing.hero === 'sk-stand'", 'she stands on the Merlion pad with the stand clip'); await line('Press Space to take off', 'the line says how to take off');
 await readable('flying HUD'); await shot('3-stand');
 const y0 = await G('return g.hero.y'); await hold('Space', 700); ok((await G('return g.hero.y')) > y0 + 3, 'Space takes off and climbs'); ok(await seen('hero', 'dora:sk-takeoff'), 'with the take-off clip');
 const flat = ([fx, fz], [dx, dz]) => [dx * fx + dz * fz, dx * fz - dz * fx];
@@ -81,17 +83,17 @@ for (const [k, dir] of [['q', 1], ['ArrowLeft', 1], ['e', -1], ['ArrowRight', -1
   const d = await G('return g.hero.yaw') - a; ok(d < -0.3, `dragging the mouse right with the right button held turns her right (${d.toFixed(2)})`); ok(!(await G('return d.paused')), 'and does not pause'); }
 { const a = await G('return g.hero.yaw'); await p.mouse.move(800, 400); await wait(100); ok((await G('return g.hero.yaw')) === a || (await G('return !!document.pointerLockElement')), 'without the button (and no pointer lock) the mouse leaves her alone'); }
 await place(-72, 8, 8); const r0 = await G('return g.rings'); await hold('w', 1500); ok((await G('return g.rings')) === r0 + 1, 'flying through the first ring counts it'); ok((await G('return d.log')).includes('ring'), 'with a chime');
-ok((await text('.sg-goal')).includes('ring 2 of 5'), 'and the line moves on to ring 2'); await shot('4-flying');
+await line('ring 2 of 5', 'and the line moves on to ring 2'); await shot('4-flying');
 
 // ---- stage 2: landing with C ----
-await stage(1); const pad = await G("const q = { x: 106, y: 60, z: 30 }; return q"); await place(pad.x, pad.y + 5, pad.z); await wait(100); ok((await text('.sg-goal')).includes('Hold C to land'), 'over the SkyPark pad the line says C lands');
+await stage(1); const pad = await G("const q = { x: 106, y: 60, z: 30 }; return q"); await place(pad.x, pad.y + 5, pad.z); await wait(100); await line('Hold C to land', 'over the SkyPark pad the line says C lands');
 await p.keyboard.down('c'); await until("return g.hero.state === 'land'", 'C over the pad starts the landing'); await until("return d.playing.hero === 'sk-land' || d.playing.hero === 'sk-down'", 'with the landing clip'); await until("return g.hero.state === 'stand'", 'and she lands'); await p.keyboard.up('c');
 ok((await G('return g.landed')).includes('skypark'), 'the SkyPark counts'); await until("return d.playing.hero === 'sk-stand'", 'she stands on the roof'); await readable('landed'); await shot('5-landed');
 await hold('Space', 300); ok((await G('return g.hero.state')) !== 'stand', 'Space takes off again'); await p.keyboard.down('c'); await wait(500); await p.keyboard.up('c'); ok((await G('return g.hero.state')) === 'fly', 'C straight after take-off sinks, it does not land back');
 
 // ---- stage 3: blasting by key and by click, the charged beam, the hero swap ----
 await stage(2); await place(-47, 14, -40, 0); const drone = (id, x, y, z, hp = 2) => G(`g.drones.push({ id: ${id}, x: ${x}, y: ${y}, z: ${z}, hp: ${hp}, state: 'idle', t: -9999, satay: true, ex: ${x}, ey: ${y}, ez: -400, boss: false, face: 0, prev: 'idle' }); g.spawned = g.droneCount`);
-await drone(901, -47, 15, -62); await until('return d.counts.drones >= 1', 'a drone is drawn'); ok((await text('.sg-goal')).includes('Blast the drones'), 'the line says to blast'); await until("return document.querySelector('.sg-mark.drone') !== null", 'and the drone is marked');
+await drone(901, -47, 15, -62); await until('return d.counts.drones >= 1', 'a drone is drawn'); await line('Blast the drones', 'the line says to blast'); await until("return document.querySelector('.sg-mark.drone') !== null", 'and the drone is marked');
 await readable('raid'); await shot('6-raid');
 await p.keyboard.press('j'); await until("return d.log.includes('blast')", 'J blasts'); await until("return d.playing.hero === 'sk-blast'", 'with the blast clip'); await until('return g.drones.find((q) => q.id === 901)?.hp === 1', 'and it homes in and hits');
 await until("return d.playing.drones.includes('hurt')", 'the drone flinches with its hurt clip');
@@ -100,19 +102,19 @@ const locked = await G('return !!document.pointerLockElement'); console.log(`a c
 if (locked) { await p.evaluate(() => document.exitPointerLock()); await until('return d.paused', 'freeing the mouse pauses'); await p.keyboard.press('p'); await until('return !d.paused', 'P carries on'); }
 await drone(902, -47, 15, -62, 9); await p.keyboard.down('j'); await until("return d.playing.hero === 'sk-charge'", 'holding J charges with its own clip'); await until("return d.log.includes('charged')", 'until it is charged'); await shot('7-charge'); await p.keyboard.up('j');
 await until("return d.log.includes('beam') && d.playing.hero === 'sk-beam'", 'letting go fires the beam with the beam clip'); await shot('8-beam'); ok((await G('return g.drones.find((q) => q.id === 902).hp')) <= 4, 'and it hits for five');
-await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && d.playing.who === 'enzo'", 'Tab swaps to Enzo'); await until("return d.playing.hero === 'sk-switch'", 'with the swap clip'); ok((await text('.sg-who')).includes('Enzo'), 'and the HUD shows him'); await shot('9-enzo');
+await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && d.playing.who === 'enzo'", 'Tab swaps to Enzo'); await until("return d.playing.hero === 'sk-switch'", 'with the swap clip'); await until("return document.querySelector('.sg-who')?.textContent.includes('Enzo')", 'and the HUD shows him'); await shot('9-enzo');
 await wait(600); await p.keyboard.press('Tab'); await until("return g.who === 'dora'", 'and back to Dora');
 
 // ---- stage 4: catch the worker, carry them, land ----
 await stage(3); await G('const w = g.worker; w.state = "fall"; w.t = 0; w.y = 30'); await place(10, 16, 52); await until('return g.carrying', 'she catches the falling worker', 12000);
-await until("return d.playing.hero === 'sk-carry'", 'and carries them with the carry clip'); ok((await text('.sg-goal')).includes('Carry the worker'), 'the line says where to take them'); await shot('10-carry');
+await until("return d.playing.hero === 'sk-carry'", 'and carries them with the carry clip'); await until("const l = document.querySelector('.sg-goal')?.textContent ?? ''; return l.includes('Carry the worker') || l.includes('drop the worker off')", 'the line says where to take them'); await shot('10-carry');
 const sp2 = await G('const p = g.nearestPad(); return p'); await place(sp2.x, sp2.y + 4, sp2.z); await p.keyboard.down('c'); await until("return d.log.includes('deliver')", 'landing on a pad drops them off'); await p.keyboard.up('c');
-ok((await G('return g.stage')) === 4 && !(await G('return g.active')), 'that clears stage 4'); ok((await text('.sg-goal')).includes('beacon'), 'and the line points at the next beacon');
+ok((await G('return g.stage')) === 4 && !(await G('return g.active')), 'that clears stage 4'); await line('beacon', 'and the line points at the next beacon');
 const bc = await G('return g.stageDef.beacon'); await place(bc[0], bc[1] - 1, bc[2]); await until('return d.intro === 4', 'flying into the beacon opens the crane-mech card'); await readable('boss card'); await p.keyboard.press('Space'); await until('return d.intro === -1', 'Space starts it');
 
 // ---- stage 5: the crane-mech's clips and warnings ----
-await until("return d.playing.mech === 'rise'", 'the crane-mech rises out of the bay'); await G('g.boss.state = "idle"; g.boss.t = 0; g.boss.cd = 1'); await until("return d.playing.mech === 'windup-slam'", 'it winds up a slam'); await until("return document.querySelector('.sg-goal.warn') !== null", 'and the line turns red'); ok((await text('.sg-goal')).includes('You are in it'), 'saying she is in the column'); await readable('red warning'); await shot('11-slam');
-await G('g.hero.x += 20'); await until("return document.querySelector('.sg-goal.warn') === null", 'flown out of it the line calms down'); ok((await text('.sg-goal')).includes('you are clear'), 'and says she is clear');
+await until("return d.playing.mech === 'rise'", 'the crane-mech rises out of the bay'); await G('g.boss.state = "idle"; g.boss.t = 0; g.boss.cd = 1'); await until("return d.playing.mech === 'windup-slam'", 'it winds up a slam'); await until("return document.querySelector('.sg-goal.warn') !== null", 'and the line turns red'); await line('You are in it', 'saying she is in the column'); await readable('red warning'); await shot('11-slam');
+await G('g.hero.x += 20'); await until("return document.querySelector('.sg-goal.warn') === null", 'flown out of it the line calms down'); await line('you are clear', 'and says she is clear');
 await until("return d.playing.mech === 'slam'", 'then slams'); await G('g.boss.phase = 1; g.boss.state = "idle"; g.boss.cd = 1; g.boss.n = 0'); await until("return d.playing.mech === 'windup-launch'", 'phase 2 launches drones'); await until("return d.playing.mech === 'launch'", '');
 await until("return d.playing.drones.includes('windup')", 'its drones wind up'); await G('g.drones = []; g.boss.phase = 2; g.boss.state = "idle"; g.boss.cd = 1; g.boss.n = 0'); await until("return d.playing.mech === 'windup-sweep'", 'phase 3 sweeps its boom'); await shot('12-sweep'); await until("return d.playing.mech === 'sweep'", '');
 ok((await p.locator('.sg-boss').isVisible()), 'the boss bar shows');
@@ -133,7 +135,7 @@ await ko(); await until("return document.querySelector('.sg-fail') !== null", 'a
 // ---- the save: Continue after a reload ----
 ok((await G('return d.save.stage')) === 4, 'the cleared stages are saved'); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
 ok((await text('.sg-panel-start')).includes('Continue: Stage 5'), 'after a reload the start card offers Continue'); await p.click('text=Continue: Stage 5'); await until("return d.screen === 'play' && g.stage === 4 && !g.active", 'Continue starts by the stage 5 beacon');
-ok((await text('.sg-goal')).includes('beacon'), 'and the line says to fly into it'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'the pause Menu button goes back');
+await line('beacon', 'and the line says to fly into it'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'the pause Menu button goes back');
 await p.keyboard.press('n'); await until("return d.screen === 'play' && g.stage === 0 && d.intro === 0", 'N on the start card starts a new run from stage 1'); await p.keyboard.press('Escape'); await until("return d.screen === 'start'", 'Esc on the stage card goes back');
 await G('localStorage.setItem("skyline-run-v1", JSON.stringify(d.save))'); ok((await G('return d.save.stage')) === 4, 'starting over does not throw the saved stage away until a stage is cleared');
 await p.keyboard.press('Space'); await until("return d.screen === 'play' && g.stage === 4", 'with a save, Space on the start card continues');
