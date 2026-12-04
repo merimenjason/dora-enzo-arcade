@@ -200,7 +200,7 @@ export class FreeFlight extends SkylineGame {
     const sites = SITES[k].filter((s) => `${k}:${s[3]}:${s[0]}` !== this.lastSite).sort((a, b) => this.far(a[0], a[1], a[2]) - this.far(b[0], b[1], b[2]));
     const pick = sites.length > 1 && this.far(sites[1][0], sites[1][1], sites[1][2]) <= FreeFlight.REACH * 0.75 && this.fr() < 0.4 ? sites[1] : sites[0];
     if (!force && this.far(pick[0], pick[1], pick[2]) > FreeFlight.REACH) return null;
-    const [x, y, z, where] = pick, e: FreeEvent = { ...base, where, limit: (k === 'fall' ? 75 : 70) * TPS, x, y, z, hx: x, hy: y, hz: z, item: 'stuck' };
+    const [x, y, z, where] = pick, e: FreeEvent = { ...base, where, limit: 60 * TPS, x, y, z, hx: x, hy: y, hz: z, item: 'stuck' };
     if (k === 'kite') { let bp = FREE_PADS[0], bd = Infinity; for (const p of FREE_PADS) { const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - y) * 0.3; if (d < bd && d > 8) { bd = d; bp = p; } } e.pad = bp.id; }
     return e;
   }
