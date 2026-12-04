@@ -49,10 +49,10 @@ tile('indoor-stadium', "the roof of the Singapore Indoor Stadium: dark grey-blue
 tile('dome-glass', "the glass gridshell of the Flower Dome at Gardens by the Bay: pale blue-green glass panes in a diagonal diamond grid of white steel, flowers and trees faintly visible through the glass.")
 tile('cloud-forest', "a vertical wall of lush cloud-forest plants as on the mountain inside the Cloud Forest dome at Gardens by the Bay: ferns, orchids, bromeliads, mosses and pitcher plants, dense green with pops of pink and orange, a little mist.")
 paint('waterfall', "A tall narrow indoor waterfall pouring down from a mountain of plants inside a glass dome, white water in long streaks with mist at the bottom, fern edges at the sides, filling the frame top to bottom, seen straight on.", REF_TILE)
-tile('bridge-iron', "white-painted cast-iron bridge girders and suspension chains of Cavenagh Bridge in Singapore: riveted plates, decorative lattice railings, warm white paint, a little weathering.")
-tile('stone', "smooth light grey-white sculpted stone like the Merlion statue, with very subtle carved fish scales in rows, soft shadows, gentle weathering streaks.")
+tile('bridge-iron', "a solid riveted cast-iron girder plate of Cavenagh Bridge in Singapore, painted warm white: rows of round rivets, flanged seams, a band of decorative cut-out quatrefoil lattice, a little weathering. Only painted iron fills the frame: no sky, no plants, no water, nothing seen through it.")
+tile('stone', "smooth light grey-white sculpted stone like the surface of the Merlion statue's lion head and pedestal: soft polished cement-stone with faint trowel marks and gentle weathering streaks, no scales, no pattern.")
 paint('merlion-face', "The face of the Merlion statue in Singapore seen from straight in front: a friendly lion head in pale white stone with a curly carved mane, round eyes and an open mouth with water about to pour out, filling a square frame." + FRONT)
-tile('scales', "pale white sculpted stone fish scales in neat overlapping rows, like the fish body of the Merlion statue, soft shadows in each scale.")
+tile('scales', "pale white sculpted stone fish scales in neat overlapping rows, like the fish body of the Merlion statue, soft shadows in each scale, a whole number of rows so the top edge meets the bottom edge.")
 # --- water, skies, ground
 top('water-bay', "calm Marina Bay water on a bright day: rich teal-turquoise with soft painted ripple bands, small white sparkle highlights and gentle darker troughs, no objects.", ['ref-water'])
 top('water-river', "calm Singapore River water: green-jade with soft ripples, a few gentle reflections of warm light, small sparkles, no objects.", ['ref-water'])

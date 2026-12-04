@@ -60,6 +60,10 @@ const block = (id: string, name: string, model: string, x0: number, x1: number, 
 export const RIVER: [number, number][] = [[-62, -48], [-92, -63], [-130, -76], [-180, -82], [-230, -86], [-268, -100], [-296, -122], [-320, -150], [-340, -176]];
 export const RIVER_W = 24;
 
+/** copies of the engine's CBD and SUPERTREES (lib/skyline-game.ts), kept here so this file needs no imports */
+const BAY_CBD: [number, number][] = [[-120, -40], [-122, -12], [-124, 18], [-120, 46], [-142, -56], [-146, -26], [-144, 6], [-140, 36], [-162, -40], [-166, -6], [-164, 26], [-160, 58]];
+const BAY_SUPERTREES: [number, number, number][] = [[140, 30, 26], [152, 50, 34], [166, 24, 22], [158, 78, 40], [176, 56, 28], [138, 70, 24]];
+
 /** Marina Bay itself: the landmarks that are already in the game, rebuilt as models that fit the engine's numbers exactly */
 const bay: District = {
   id: 'bay', name: 'Marina Bay', bounds: { x0: -178, x1: 118, z0: -112, z1: 120 }, gate: [-85, 4, 24, -PI / 2],
@@ -72,6 +76,9 @@ const bay: District = {
     { id: 'esplanade-1', name: 'Esplanade', model: 'bay.glb#esplanade-dome', x: -2, y: 0, z: -88, yaw: 0, solids: [] },
     { id: 'esplanade-2', name: 'Esplanade', model: 'bay.glb#esplanade-dome', x: 24, y: 0, z: -94, yaw: 0, solids: [] },
     { id: 'helix', name: 'Helix Bridge', model: 'bay.glb#helix', x: 74, y: 0, z: -39, yaw: Math.atan2(50, -24), solids: [] },
+    { id: 'esplanade-terrace', name: 'Esplanade roof terrace', model: 'bay.glb#esplanade-terrace', x: -23, y: 0, z: -85, yaw: 0, solids: [] },
+    // the engine's twelve CBD boxes (CBD in lib/skyline-game.ts), each with its own tower model built to its size
+    ...BAY_CBD.map(([x, z], i): Landmark => ({ id: `cbd-${i}`, name: 'Raffles Place towers', model: `bay.glb#cbd-${i}`, x, y: 0, z, yaw: 0, solids: [] })),
   ],
   rows: [], fillers: [],
   trees: [{ kind: 'palm', at: [...line([-96, -20], [-96, 40], 10), ...line([-108, 34], [-108, 64], 10)] }],
@@ -92,9 +99,9 @@ const river: District = {
       solids: [box(-115, -109, -86, -54, 3.4, 2.2), { k: 'cyl', x: -115, z: -82, r: 0.8, y0: 0, y1: 9 }, { k: 'cyl', x: -109, z: -82, r: 0.8, y0: 0, y1: 9 },
         { k: 'cyl', x: -115, z: -58, r: 0.8, y0: 0, y1: 9 }, { k: 'cyl', x: -109, z: -58, r: 0.8, y0: 0, y1: 9 }] },
     block('cq-a', 'Clarke Quay', 'river.glb#warehouse', -275, -253, -141, -127, 10, PI),
-    block('cq-b', 'Clarke Quay', 'river.glb#warehouse', -300, -280, -164, -148, 10, PI),
+    block('cq-b', 'Clarke Quay', 'river.glb#warehouse', -301, -279, -163, -149, 10, PI),
     block('cq-c', 'Clarke Quay', 'river.glb#warehouse', -310, -288, -96, -82, 10, 0),
-    block('cq-d', 'Clarke Quay', 'river.glb#warehouse', -345, -325, -126, -110, 10, 0),
+    block('cq-d', 'Clarke Quay', 'river.glb#warehouse', -346, -324, -125, -111, 10, 0),
     ...([[-252, -152], [-270, -158], [-318, -82], [-300, -72]] as [number, number][]).map(([x, z], i): Landmark => ({
       id: `cq-canopy-${i}`, name: 'Clarke Quay canopies', model: 'river.glb#canopy', x, y: 0, z, yaw: i * 0.7,
       solids: [{ k: 'cyl', x, z, r: 0.6, y0: 0, y1: 8 }, { k: 'cyl', x, z, r: 6, y0: 8, y1: 10 }],
@@ -161,7 +168,7 @@ const kallang: District = {
       solids: [...Array.from({ length: 16 }, (_, k): DShape => {
         const a = k / 16 * PI * 2, b = (k + 1) / 16 * PI * 2;
         return { k: 'cap', a: [95 + 26 * Math.cos(a), 30 + 26 * Math.sin(a), -140], b: [95 + 26 * Math.cos(b), 30 + 26 * Math.sin(b), -140], r: 2.6 };
-      }), { k: 'cap', a: [80, 0, -140], b: [95, 30, -140], r: 1 }, { k: 'cap', a: [110, 0, -140], b: [95, 30, -140], r: 1 }] },
+      }), ...[80, 110].flatMap((x): DShape[] => [-3, 3].map((dz): DShape => ({ k: 'cap', a: [x, 0, -140 + dz], b: [95, 30, -140 + dz * 0.3], r: 1 })))] },
     block('flyer-terminal', 'Singapore Flyer terminal', 'kallang.glb#flyer-terminal', 70, 120, -134, -120, 8),
     { id: 'stadium', name: 'National Stadium', model: 'kallang.glb#stadium', x: 265, y: 0, z: -215, yaw: 0, solids: [{ k: 'dome', x: 265, z: -215, rx: 40, ry: 26, rz: 40 }] },
     block('indoor-stadium', 'Singapore Indoor Stadium', 'kallang.glb#indoor-stadium', 232, 268, -166, -134, 16),
@@ -188,9 +195,12 @@ const gardens: District = {
   id: 'gardens', name: 'Gardens by the Bay', bounds: { x0: 118, x1: 292, z0: -22, z1: 130 }, gate: [150, 30, 10, PI],
   water: [], roads: [{ pts: [[118, -8], [290, -8]], w: 6 }],
   landmarks: [
-    // the six Supertrees already in the game take the new model too, at the engine's SUPERTREES numbers (no new solids)
+    // each Supertree is two nodes: gardens.glb#supertree-trunk, 1 m tall, scaled in y to the tree's height h, and
+    // gardens.glb#supertree-crown set on it at y = h - 3 (the crown is 4 m tall and 8 m round, like the engine's crown solid).
+    // `y` here is h. The six already in the game (the engine's SUPERTREES) take the model with no new solids.
+    ...BAY_SUPERTREES.map(([x, z, h], i): Landmark => ({ id: `supertree-old-${i}`, name: 'Supertree Grove', model: 'gardens.glb#supertree-trunk', x, y: h, z, yaw: i * 1.1, solids: [] })),
     ...SUPERTREES_MORE.map(([x, z, h], i): Landmark => ({
-      id: `supertree-${i}`, name: 'Supertree Grove', model: 'gardens.glb#supertree', x, y: 0, z, yaw: i * 1.3,
+      id: `supertree-${i}`, name: 'Supertree Grove', model: 'gardens.glb#supertree-trunk', x, y: h, z, yaw: i * 1.3,
       solids: [{ k: 'cyl', x, z, r: 2, y0: 0, y1: h }, { k: 'cyl', x, z, r: 8, y0: h - 3, y1: h + 1 }],
     })),
     { id: 'skyway', name: 'OCBC Skyway', model: 'gardens.glb#skyway', x: 0, y: 0, z: 0, yaw: 0,
