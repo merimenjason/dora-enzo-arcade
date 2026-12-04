@@ -1,12 +1,12 @@
 # Skyline Guardians: suit upgrades
 
-The owner asked to "add the ability to upgrade the costume with new powers etc, and make the upgrades visible". This round adds a Workshop where stars buy upgrades for the heroes' home-made hover-suits. Every upgrade is a part you can see on the suit from the chase camera. Phase 1 (this branch) holds the design, the data (`lib/skyline-suits.ts`), the part models, the textures, the effects, the Workshop art and the check renders. Nothing is wired into the engine, the scene or the page yet; the last section is the plan for that.
+The owner asked to "add the ability to upgrade the costume with new powers etc, and make the upgrades visible". This round adds a Workshop where stars buy upgrades for the heroes' home-made hover-suits. Every upgrade is a part you can see on the suit from the chase camera. The data and the Workshop's rules are in `lib/skyline-suits.ts`; the engine reads them in `lib/skyline-game.ts` and `lib/skyline-free.ts`, the scene draws the parts and effects in `lib/skyline-scene.ts`, and the page has the Workshop and the power HUD in `app/skyline/page.tsx`. The last two sections say how it is built and what changed from the first design.
 
 ## Decisions
 
 - **Shared, not per hero.** There is one Workshop and one set of upgrades, and both heroes wear it, each in their own trim (Dora orange, Enzo lime). Tab swaps heroes mid-flight, so per-hero upgrades would halve progress and make a swap feel like a downgrade. The heroes already differ in boost (2x and 1.7x) and in aim (Enzo's wider cone and splash), and that stays. Their rigs match: the bone heads are identical and the arm tails are within 1.5 cm, so one set of parts fits both.
 - **Currency: stars, spent from a wallet.** `FreeSave.stars` stays the lifetime total: the jet colours and paint jobs unlock on it, and `parseFree` re-locks a jet if the total drops. Upgrades instead add to `spent` in a new save, `skyline-suit-v1`. The wallet is lifetime minus spent, so buying never re-locks a jet.
-- **The story gives no stars today.** Only Free Flight pays. This round proposes that each story stage pay 3 stars the first time it is cleared, with 5 more for the first full clear: 20 in all, a gentle nudge rather than a second economy.
+- **The story pays a few stars.** Each story stage pays 3 stars the first time it is cleared, with 5 more for the first whole run from Stage 1: 20 in all, a gentle nudge rather than a second economy. They are kept in the suit save (`story`, `full`) and count towards the wallet and the paint jobs.
 - **Upgrades apply everywhere.** The story and Free Flight fly the same suit. The bots that guard the story's balance run with a fresh save (base suit), so their thresholds still hold. Add one bot run with the full suit to check nothing breaks.
 - **One verb at a time.** The owner is confused when many verbs arrive at once. The four new verbs come in a fixed order: shield, tractor, rockets, dash. Each needs the one before it bought *and* its training run done. Stat upgrades (thrusters, armour, cells) are one tier after another, in any order, and teach nothing new.
 - **Energy stays as hits.** Today's 7 energy cells (5 with help off) are hit points, and boost is free. That stays. Armour adds cells to it. The verbs use a new **power** bar: a battery meter that appears only once the shield is bought. Power Cells need the shield first, so they are never a dead purchase.
@@ -92,26 +92,25 @@ Each key does nothing until its verb is bought.
 
 ### HUD
 
-- **Power bar.** A battery bar sits under the energy cells, drawn with `hud-cell.webp` as the cap. It appears only once the shield is bought and turns red when the power is too low to start the selected verb.
-- **Power strip.** Bottom right. It shows only the verbs owned, so at first there is one slot. Each slot holds its Workshop icon (`icon-shield` and so on) and its key in a `<kbd>`, with a cooldown sweep over the icon. A slot greys out when there is not enough power.
-- **New verbs.** A new verb's slot pulses "NEW" until its training is done.
-- **Help line.** The bottom help line adds `K shield` and the others as they are owned.
-- **Training prompt.** The first time Free Flight starts after a verb is bought, the call line says "New power: Bubble shield. Training at the beacon", and a gold beacon marks a nearby open-air spot.
+- **Power panel.** Bottom left, shown only once a power is worn: the power bar, and under it one tile per power worn (its Workshop icon, its key in a `<kbd>` and its name). A tile glows while its power is on, and the rockets and dash tiles shade from the top while they cool down. A power with too little charge says so in a pop-up line.
+- **New powers.** A power bought but not yet trained pulses gold and says "New: train it".
+- **Help line.** The bottom help line adds `K hold: shield` and the others as they are worn, and always `G Workshop`.
+- **Training prompt.** In Free Flight, a power bought but not trained puts a gold beacon out in open air nearby, and the line says "New power: Bubble shield. Fly into the gold beacon to train".
 
 ## Training runs
 
-Each one is 20 to 40 s and teaches one verb, in open air near the hero (the same "within 80 m" rule as calls). It pays 3 stars the first time and can be replayed from the log. Calls are set aside while a training run is on, as for a course.
+Each one is 20 to 25 s, teaches one verb and nothing else, and starts when the hero flies into its gold beacon. It pays 3 stars the first time and can be flown again from the log ("Fly it again", no stars). Calls wait while a beacon is out or a run is on. The power bar stays full during a run: it teaches the key, not the bar. Running out of time puts the beacon back.
 
 | Verb | Run | Length | What you do |
 | --- | --- | --- | --- |
-| Shield | Umbrella drill | 25 s | Three practice drones fire slow foam pellets with a red flash first. Hold K to block five. |
-| Tractor | Reel them in | 30 s | Reel in three sleepy drones from 30 m, then lift a kite off a shophouse roof without landing. |
-| Rockets | Lock and launch | 25 s | Four balloon drones hang in a row: one tap of U pops them all. Then crack two armoured drones. |
-| Dash | Through the gap | 25 s | Dash through a line of three drones, which wobble, stunned, then through a closing gate of hoops. |
+| Shield | Umbrella drill | 25 s | Three practice drones take turns to flash red and fire a slow foam pellet. Hold K to block five (a pellet that hits is a harmless splat). |
+| Tractor | Reel them in | 25 s | Face one of three sleepy drones 26 m ahead and hold I to reel it in. All three. |
+| Rockets | Lock and launch | 20 s | Four balloons hang in a row; palm blasts bounce off them. One tap of U pops them all. |
+| Dash | Through the gap | 25 s | Three drones hang in a line ahead. One tap of X dashes through and stuns all three. |
 
 ## Free Flight content that needs the powers
 
-Each new call joins the bag only once its power is owned, so a base suit never meets a call it can't do.
+Four calls were built: heavy lift, armoured snatchers, drone storm and speedy snatchers. Each joins the bag only once its power is worn *and* trained, so a base suit never meets a call it can't do and a new power is practised before it is needed. The long tow, kite in the gale, tank drone and pro par below were left out to keep one new thing per power; they are ideas for a later round.
 
 - **Heavy lift (tractor).** A durian crate, a hawker's gas cylinder or a sampan's catch is too heavy to carry. Tow it on the beam to the pad named in the call. 4 stars.
 - **Long tow (tractor plus Power cells).** A crate from one district to another, past a gate. It only fits in the bar's time with Power cells I or II. 6 stars.
@@ -216,7 +215,7 @@ The files are `paint-<job>-<who>.webp` (1024, half the stock bake's 2048, so a p
   ```
 
 - **The chase sheet.** It uses the game's own camera, 62° vertical at 1280 × 720, 9 m back and 3.2 m up at hero scale, cropped to the hero at true size (about 145 px tall). Under it is a 2x row.
-  - Every tier tells apart from base and from the tier before at true size. Thruster I has fat ducts with a trim lip, II hangs nozzles under them and III adds orange hoops. Armour I shows trim-edged plates beside the tail, and II adds shoulder bumps and shin guards. Cells I puts cells on the hips, and II adds back-hip cells and a ring. The shield shows cyan cuffs, the tractor the umbrella dish over the head, the pods the pot tops beside the head, and the dash the V fins and calf fins.
+  - Every tier tells apart from base and from the tier before at true size. Thruster I has fat ducts with a trim lip, II hangs nozzles under them and III adds orange hoops. Armour I shows trim-edged plates beside the tail, and II adds shoulder bumps and shin guards. Cells I puts cells on the hips, and II adds back-hip cells and a ring. The shield shows cyan cuffs, the tractor the umbrella dish over the right shoulder (moved off the head in the integration round, so nothing sits on Dora's head), the pods the pot tops beside the head, and the dash the V fins and calf fins.
   - The weakest read is the pods behind Thruster I's ducts. The pot lids and rocket noses show above the ducts, but the pots are mostly hidden. In the full suit the dish and fins carry the silhouette.
 - **Clips.** The sheet shows the full suit on both heroes in `sk-hover`, `sk-fly`, `sk-boost`, `sk-blast`, `sk-strafe-l` and `sk-carry`, from behind, the front three-quarter and the side. The parts follow their bones through the clips; the side view shows the head and ears clear of the pods, ducts and fins in `sk-fly` and `sk-boost`, and the pauldrons clear of the pods in `sk-blast`. The pods sit at x 0.33, clear of Enzo's wider cheeks (0.255). The chase sheet's last cell is the full suit in `sk-fly` at true size. The dish sits behind the ears' range at rest; a big ear flop in `sk-hurt` may brush it.
 - **UVs.** Cylinder wraps carry the face across the seam past u 1 (the skins repeat), so the pot, cell, nozzle and cuff wraps aren't squeezed into one segment.
@@ -227,45 +226,21 @@ The files are `paint-<job>-<who>.webp` (1024, half the stock bake's 2048, so a p
 
 The sheets were checked outside the repo (`dora-` and `enzo-tiers-chase`, `-close`, `-front` and `-clips`, `paint-jobs` and `workshop-icons-fx`).
 
-## Integration plan (after the districts PR merges)
+## In the game
 
-**Engine (`lib/skyline-game.ts`, `lib/skyline-free.ts`)**
+- **Engine.** `SkylineGame` takes a `suit` option (a `SuitSave`) and `wear()` puts it on: `SPEED_MUL` scales flying, climbing and boost, `ARMOUR_HP` adds energy cells, `POWER_MAX` and `POWER_REFILL` set the bar, and the verbs are on the `Input` as `shield`, `tractor`, `pods` and `dash` (rockets and dash fire on the press). Nothing in the suit code runs unless an upgrade is worn, so with no upgrades the story is the same tick for tick: `tests/skyline-print.mjs` keeps a fingerprint of ten bot runs taken before the suit and checks it is unchanged. Free Flight draws its training spots and power calls from its own seeded generator, so a hero with no upgrades sees the same city too.
+- **Scene.** The seven part glbs and the two clip glbs load with the heroes. Each part is cloned for each hero and put on its bone at rest with `model.add(part); model.updateMatrixWorld(true); bone.attach(part)`. The part skins take the hero's fur tint (Dora cream `0xf0e4d4`, Enzo grey `0xc8c8d0`) as the heroes' own panels do, `trim` takes the hero's trim colour (Dora orange, Enzo lime) and the glows are unlit. The fan pack follows the tiers above. Effects: the bubble (`fx-shield`, 3.4 m, flaring on a block), the tractor strip from `anchor-beam` to what it holds (scrolling `fx-tractor`), each rocket a `rocket` sprite with an `fx-rocket` trail and a boom where it ends, a muzzle puff at each pod, the dash smear (`fx-dash`) along its path, stun sparks, an armoured drone's riveted shell and its crack, a speedy snatcher's streak, the drill balloons, the storm's bolts and the drill's foam, the heavy-lift crate, and the gold training beacon. Drones closer than 5 m to the camera are hidden, so one the dash went through doesn't fill the screen.
+- **Clips.** Every power has its own clip: `sk-shield` (a braced loop, forearms up), `sk-tractor` (a pulling loop), `sk-rockets` (a one-shot launch, 24 ticks) and `sk-dash` (a one-shot lunge, as long as the dash). They are in `suit/clips-<who>.glb`, made on each hero's v2 rest pose, so the hero glbs are untouched; `tests/skyline-models.mjs` checks the rest matches and that each clip moves the body, head, legs, tail and ears (and the arms in the first three).
+- **Workshop.** G on the start card or the pause card (or in flight, which pauses first) draws the Workshop in place of the city: its own little scene with the void-deck painting behind, cropped to the screen, and the hero swinging slowly on the mat in `sk-stand`, with sparks when a part is bought. The panel on the right has the wallet, one card per slot (icon, tier pips, the next tier's line, Buy with its cost or the reason it can't be bought, "Next up" on the suggested card, and Worn or Taken off for each owned upgrade), the paint jobs and Show Enzo or Dora (Tab). Every text colour is set in `skyline.css`. With no stars it says where to earn them.
+- **Save.** `skyline-suit-v1`, written on every purchase, equip, paint, training pass and story clear.
+- **Checks.** `tests/skyline-suits.mjs` (104 checks: the Workshop's rules, each tier and verb, determinism, the gated calls, the storm, armoured and speedy calls played through with their powers, each training run passed the obvious first-timer way) and the fingerprint run with `npm test`; `npm run bot:skyline` also flies a full-suit casual run. `tests/e2e/skyline-suits.mjs` plays it in muted Chromium: the Workshop from both cards, buying every upgrade by click, taking one off and on, each paint job on both heroes, each power by its key with its clip and effect, a training beacon and its drill, story stars, parts on the right bones, and the frame rate with the full suit in all five districts (60 fps; 320 to 610 draws).
 
-1. Give `SkylineGame` a `suit` option, a `SuitSave` from `lib/skyline-suits.ts`, with the base suit by default.
-2. Speed: `sp = SPEED * SPEED_MUL[tier] * boost`, with the climb scaled the same way. `maxHp = HP + ARMOUR_HP[tier]`.
-3. Add `power`, `shieldOn`, `beamOn`, `podCd` and `dash` state, and four input flags (`shield`, `tractor`, `pods`, `dash`). The hit routine returns early while the shield is up or a dash is on.
-4. Free Flight:
-   - A `training` run kind, with the four runs in `TRAINING`.
-   - The new call kinds (heavy lift, armoured snatchers, drone storm, speedy snatchers), each gated on its verb.
-   - Story stars as proposed above.
-   - `addStars` stays lifetime.
-5. Tests:
-   - Unit checks for `blocked()`, `wallet()` and the verb order.
-   - A bot run per verb's training, plus `bot:skyline` with a fresh save (thresholds unchanged) and once with the full suit.
+## Changes from the first design
 
-**Scene (`lib/skyline-scene.ts`)**
-
-1. Load the seven `suit-*.glb` once.
-2. In `fig()`, clone the parts per hero and attach each to its bone by its `bone` extra. Bind the materials by name as in the contract, with `trim` set to the hero's colour. Show each part by `partsOn(save)`.
-3. Apply the per-tier fan-pack changes.
-4. Effects at the anchors:
-   - The shield bubble sprite.
-   - The tractor strip from `anchor-beam` to the target, as the existing beam does.
-   - The rocket sprites with `fx-rocket` trails.
-   - The dash streak behind the hero.
-   - The burner sprites.
-5. Paint jobs: swap the `painted` material's map and the skins.
-
-**Page (`app/skyline/page.tsx`)**
-
-1. Keys: K and I held; U and X tapped; G for the Workshop on the start and pause cards. Add them to the help lines only once owned.
-2. The Workshop screen:
-   - `workshop.webp` behind, with the hero turning on the mat (reuse the scene with a fixed camera).
-   - One card per slot: its icon, tier pips, cost or the reason from `blocked()`, and "Next up" on the suggested card.
-   - A paint-job row.
-   - The star wallet top right.
-   - Buying plays the part's "bolt on" spark and shows the new part.
-3. The power bar and the power strip in the HUD, as above.
-4. Save `skyline-suit-v1` on every purchase and training clear.
-
-**Docs.** `docs/skyline.md`, `art/blender/README.md` (the five suit scripts), `CHANGELOG.md`, `HANDOFF.md`, and the README game guide's controls.
+- The tractor dish moved from over the head to over the right shoulder, with a short boom, so no part sits on Dora's head.
+- The training runs are trimmed to one thing each (the kite, armoured drones and gate parts are gone), and the bar stays full while one runs.
+- Free Flight's power calls are cut to four (no long tow, kite in the gale, tank drone or pro par), and a call needs its power trained as well as worn.
+- The story pays stars (3 a stage the first time, 5 for a whole run).
+- Each owned upgrade can be taken off and put back on in the Workshop (the save's `off` list).
+- The power clips live in their own glbs rather than in the hero glbs.
+- The power HUD is one panel bottom left rather than a bar under the cells and a strip bottom right.
