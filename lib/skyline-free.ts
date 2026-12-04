@@ -40,6 +40,8 @@ export const ROOF_PADS: Pad[] = [
 ROOF_PADS.push(...districtPads());
 export const FREE_PADS: Pad[] = [...PADS, ...ROOF_PADS];
 /** the rooftops that count ("landed on 7 of 25 rooftops"): every pad but the Merlion Park one at ground level */
+/** Free Flight's start heading on the Merlion pad (the story starts square to the bay, -π/2) */
+export const FREE_START_YAW = -0.95;
 export const ROOFTOPS = FREE_PADS.filter((p) => p.id !== 'merlion').map((p) => p.id);
 export const freePad = (id: string) => FREE_PADS.find((p) => p.id === id)!;
 
@@ -167,7 +169,11 @@ export interface FreeEvent {
 export interface CourseRun { id: string; n: number; t: number; since: number }
 export interface FreeOpts { seed?: number; assist?: boolean; who?: Who; save?: FreeSave | null; suit?: SuitSave | null }
 /** a bolt a storm drone (or a shield drill's practice drone, with foam) fires at the hero */
-export interface Bolt { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; foam: boolean }
+/** a storm bolt bounced off the shield: how fast it flies back (m/s) and how long it stuns the drone whose shell it breaks (ticks) */
+const BOUNCE_SPEED = 30, BOUNCE_STUN = 180;
+/** the drone storm: ticks between bolts (one drone fires at a time, in turn), the red glow before each, and the power a bounced bolt gives back */
+export const STORM = { period: { assist: 170, strict: 130 }, wind: { assist: 70, strict: 55 }, refund: 20, home: 0.08 };
+export interface Bolt { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; foam: boolean; from?: number; back?: boolean }
 /** a training run: which power, how long it has run, how many of its targets are done */
 export interface Training { verb: VerbId; t: number; n: number; need: number; seen: number[] }
 const dist = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => Math.hypot(ax - bx, ay - by, az - bz);
@@ -185,6 +191,8 @@ export class FreeFlight extends SkylineGame {
   crate: { x: number; y: number; z: number; rest: boolean } | null = null;
   constructor(o: FreeOpts = {}) {
     super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
+    // start on Merlion Park facing up the bay at an angle, so the statue stands left of the hero, clear of the power panel
+    this.hero.yaw = FREE_START_YAW;
     this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
   }
   override get pads() { return FREE_PADS; }
@@ -281,7 +289,7 @@ export class FreeFlight extends SkylineGame {
     if (e.kind === 'pack') return `SwarmCo drones are nicking satay at ${e.where}!`;
     if (e.kind === 'armoured') return `Armoured snatchers at ${e.where}! Palm blasts bounce off: crack them with rockets (U)`;
     if (e.kind === 'speedy') return `Speedy snatchers at ${e.where}! Dash through them (X) to stun them, then blast`;
-    if (e.kind === 'storm') return `A SwarmCo drone storm ${e.where}! Hold K to shield from the bolts and blast them down`;
+    if (e.kind === 'storm') return `A SwarmCo drone storm ${e.where}! Blasts glance off their charged shells: hold K as a bolt comes, so it bounces back and cracks one, then blast`;
     if (e.kind === 'lift') return `A crate of durians is too heavy to carry at ${e.where}: tow it with the tractor beam (hold I) to ${freePad(e.pad!).name}`;
     if (e.kind === 'runaway') return `A runaway delivery drone is loose ${e.where}! Blast it down`;
     if (e.kind === 'cat') return `A cat is stuck on ${e.where}!`;
@@ -440,7 +448,7 @@ export class FreeFlight extends SkylineGame {
     if (k === 'storm') {
       const [cx, cy, cz] = this.openSpot(40, 14), d0 = districtAt(cx, cz), e: FreeEvent = { ...base, where: d0 === 'bay' ? 'over the bay' : `over ${districtById(d0).name}`, limit: 60 * TPS, x: cx, y: cy, z: cz, hx: cx, hy: cy, hz: cz, cx, cy, cz };
       const n = this.assist ? 3 : 4;
-      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r(); const d: Drone = { id: this.nextId(), x: cx + Math.cos(a) * 10, y: cy + 2, z: cz + Math.sin(a) * 10, hp: 2, state: 'move', t: -i * 40, satay: false, ex: 0, ey: 0, ez: 0, boss: false, face: 0, prev: 'move', kind: 'storm' }; this.drones.push(d); e.ids.push(d.id); }
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r(); const d: Drone = { id: this.nextId(), x: cx + Math.cos(a) * 10, y: cy + 2, z: cz + Math.sin(a) * 10, hp: 2, state: 'move', t: -i * 40, satay: false, ex: 0, ey: 0, ez: 0, boss: false, face: 0, prev: 'move', kind: 'storm', shell: true }; this.drones.push(d); e.ids.push(d.id); }
       return e;
     }
     if (k === 'lift') {
@@ -471,10 +479,14 @@ export class FreeFlight extends SkylineGame {
       d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp; return;
     }
     if (d.kind === 'storm') {
-      if (d.t < 0) return; const wind = this.assist ? 70 : 50;
+      if (d.t < 0) return; const wind = this.assist ? STORM.wind.assist : STORM.wind.strict, period = this.assist ? STORM.period.assist : STORM.period.strict;
       if (d.state === 'windup') { d.face = Math.atan2(h.x - d.x, h.z - d.z); if (d.t >= wind) { this.fireBolt(d, false); d.state = 'move'; d.t = 0; } return; }
       const a = d.id * 1.7 + this.t * 0.012, tx = h.x + Math.cos(a) * 16, tz = h.z + Math.sin(a) * 16, ty = h.y + 5; d.x += (tx - d.x) * 0.02; d.y += (ty - d.y) * 0.02; d.z += (tz - d.z) * 0.02; d.face = Math.atan2(h.x - d.x, h.z - d.z);
-      if (d.t >= (this.assist ? 130 : 95)) { d.state = 'windup'; d.t = 0; } return;
+      // the storm's shelled drones fire one at a time, in turn, so each bolt can be met with the shield (and the bar refills
+      // between); a drone whose shell is broken stops firing and only flees
+      const e = this.event; if (e?.kind !== 'storm' || (e.t + (period >> 1)) % period) return;
+      const live = e.ids.filter((id) => this.drones.some((q) => q.id === id && q.state !== 'defeat' && q.shell));
+      if (live.length && !this.drones.some((q) => q.kind === 'storm' && q.state === 'windup') && live[Math.floor((e.t + (period >> 1)) / period) % live.length] === d.id) { d.state = 'windup'; d.t = 0; } return;
     }
     // a drill: hangs where it was put, bobbing; the shield drill's drones take turns to flash red and fire foam
     d.y = d.ey + Math.sin((this.t + d.id * 20) * 0.04) * 0.4; d.face = Math.atan2(h.x - d.x, h.z - d.z);
@@ -485,13 +497,25 @@ export class FreeFlight extends SkylineGame {
   }
   private fireBolt(d: Drone, foam: boolean) {
     const h = this.hero, dx = h.x - d.x, dy = h.y + BODY_Y - d.y, dz = h.z - d.z, L = Math.hypot(dx, dy, dz) || 1, sp = foam ? 12 : 16;
-    this.bolts.push({ x: d.x, y: d.y, z: d.z, vx: dx / L * sp, vy: dy / L * sp, vz: dz / L * sp, t: 0, foam });
+    this.bolts.push({ x: d.x, y: d.y, z: d.z, vx: dx / L * sp, vy: dy / L * sp, vz: dz / L * sp, t: 0, foam, from: d.id });
   }
   private tickBolts(ev: Ev[]) {
     const h = this.hero;
     for (const b of this.bolts) {
-      b.t++; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
+      b.t++;
+      // a storm bolt bounced off the shield flies home to the drone that fired it and breaks its shell
+      if (b.back) {
+        const d = this.drones.find((q) => q.id === b.from && q.state !== 'defeat'); if (!d) { b.t = 999; continue; }
+        const dx = d.x - b.x, dy = d.y - b.y, dz = d.z - b.z, L = Math.hypot(dx, dy, dz), sp = BOUNCE_SPEED * DT;
+        if (L < sp + 0.8) { b.t = 999; if (d.shell) { d.shell = false; d.stun = Math.max(d.stun ?? 0, BOUNCE_STUN); ev.push({ k: 'shellbreak', x: d.x, y: d.y, z: d.z }); } continue; }
+        b.vx = dx / L * BOUNCE_SPEED; b.vy = dy / L * BOUNCE_SPEED; b.vz = dz / L * BOUNCE_SPEED; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; b.t = Math.min(b.t, 200); continue;
+      }
+      // a storm bolt bends after the hero (gently, so it still flies past a sharp dodge): the shield, not a dodge, is the answer
+      if (!b.foam) { const dx = h.x - b.x, dy = h.y + BODY_Y - b.y, dz = h.z - b.z, L = Math.hypot(dx, dy, dz) || 1, sp = Math.hypot(b.vx, b.vy, b.vz), k = STORM.home;
+        b.vx += (dx / L * sp - b.vx) * k; b.vy += (dy / L * sp - b.vy) * k; b.vz += (dz / L * sp - b.vz) * k; }
+      b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
       if (Math.hypot(h.x - b.x, h.y + BODY_Y - b.y, h.z - b.z) < (this.shieldOn ? VERBS.shield.radius : 1.3)) {
+        if (!b.foam && this.shieldOn) { b.back = true; this.power = Math.min(this.powerMax, this.power + STORM.refund); ev.push({ k: 'block' }); ev.push({ k: 'bounce' }); continue; }
         b.t = 999; if (!b.foam) { this.hurtHero(ev); continue; }
         const tr = this.training; if (this.shieldOn) { ev.push({ k: 'block' }); if (tr?.verb === 'shield') { tr.n++; ev.push({ k: 'drill', n: tr.n, of: tr.need }); } } else ev.push({ k: 'splat' });
         continue;
@@ -564,8 +588,8 @@ export class FreeFlight extends SkylineGame {
     const tr = this.training; if (tr) return this.trainGoal(tr);
     if (e?.kind === 'lift') return this.liftGoal(e);
     if (e && (e.kind === 'storm' || e.kind === 'armoured' || e.kind === 'speedy')) {
-      const ds = this.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat'); let d = ds[0], bd = Infinity; for (const q of ds) { const k = dist(q.x, q.y, q.z, h.x, h.y, h.z); if (k < bd) { bd = k; d = q; } }
-      if (d) return { x: d.x, y: d.y, z: d.z, label: e.kind === 'storm' ? `Drone storm: hold K to shield from the bolts, blast the drones (${ds.length} left)` : e.kind === 'armoured' ? `Armoured snatchers: tap U for rockets to crack them (${ds.length} left)` : `Speedy snatchers: tap X to dash through them, then blast (${ds.length} left)`, kind: 'drone' };
+      const ds = this.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat'), pool = e.kind === 'storm' && ds.some((q) => !q.shell) ? ds.filter((q) => !q.shell) : ds; let d = pool[0], bd = Infinity; for (const q of pool) { const k = dist(q.x, q.y, q.z, h.x, h.y, h.z); if (k < bd) { bd = k; d = q; } }
+      if (d) return { x: d.x, y: d.y, z: d.z, label: e.kind === 'storm' ? (d.shell ? `Drone storm: hold K when a drone glows red, to bounce its bolt back (${ds.length} left)` : `Shell cracked: blast it now! J or click (${ds.length} left)`) : e.kind === 'armoured' ? `Armoured snatchers: tap U for rockets to crack them (${ds.length} left)` : `Speedy snatchers: tap X to dash through them, then blast (${ds.length} left)`, kind: 'drone' };
     }
     if (!e && !c && this.trainAt) { const [x, y, z] = this.trainAt, v = untrained(this.suit)!; return { x, y, z, label: `New power: ${TRAINING_NAME[v]}. Fly into the gold beacon to train`, kind: 'beacon' }; }
     if (e) {

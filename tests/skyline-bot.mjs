@@ -33,6 +33,15 @@ assert.deepEqual(missing, [], 'the bots use every flying pose');
   const FULL = { ...freshSuit(), owned: { thrusters: 3, armour: 2, cells: 2, shield: 1, tractor: 1, pods: 1, dash: 1 }, trained: ['shield', 'tractor', 'pods', 'dash'] };
   for (const assist of [true, false]) { const rs = Array.from({ length: N }, (_, i) => playRun(MINDS.casual, i + 1, { assist, suit: FULL })); const w = rs.filter((r) => r.won).length; console.log(`help ${assist ? 'on ' : 'off'} casual, full suit: wins ${w}/${N}, avg ${Math.round(rs.reduce((a, r) => a + r.ticks, 0) / N / 60)}s`); assert.equal(w, N, 'a full suit never stops the casual bot clearing the story'); }
 }
+// the page eases Q/E and the arrow keys in over 7 ticks (TurnEase): the casual bot through that easing still clears every
+// stage, no slower than a few seconds a run on average, with help on and off
+for (const assist of [true, false]) {
+  const raw = Array.from({ length: N }, (_, i) => playRun(MINDS.casual, i + 1, { assist })), ez = Array.from({ length: N }, (_, i) => playRun(MINDS.casual, i + 1, { assist }, 1500, true));
+  const avg = (rs) => rs.reduce((a, r) => a + r.ticks, 0) / rs.length / 60, w = ez.filter((r) => r.won).length;
+  console.log(`help ${assist ? 'on ' : 'off'} casual, eased turning: wins ${w}/${N}, avg ${Math.round(avg(ez))}s (unbuffered ${Math.round(avg(raw))}s), fails ${ez.reduce((a, r) => a + r.fails, 0)}`);
+  assert.equal(w, N, 'eased turning: the casual bot clears all five stages every time');
+  assert.ok(avg(ez) <= avg(raw) + 10, 'eased turning costs at most ten seconds a run');
+}
 console.log('skyline bot: casual and steady clear every stage');
 
 // Free Flight: the same human-delay bots (12 to 15 ticks late, shaky aim) clear every kind of event from wherever it is
