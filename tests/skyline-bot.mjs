@@ -3,7 +3,7 @@
 // but is knocked out with help off, so the red warnings matter. --quick runs fewer seeds (npm test).
 import assert from 'node:assert/strict';
 import { MINDS, RECKLESS, playRun } from '../.checks/skyline-ai.js';
-import { STAGES, HERO_CLIPS } from '../.checks/skyline-game.js';
+import { STAGES, HERO_CLIPS, SUIT_POSES } from '../.checks/skyline-game.js';
 const N = process.argv.includes('--quick') ? 5 : 20;
 const poses = new Set();
 for (const assist of [true, false]) for (const [k, m] of Object.entries(MINDS)) {
@@ -24,8 +24,15 @@ const SLOW = { name: 'slow', delay: [45, 50], noise: 0.3, tap: 30, beam: false, 
 const slow = Array.from({ length: N }, (_, i) => playRun(SLOW, i + 1, { assist: true, stage: 4 }, 400));
 console.log(`a slow first-timer against the crane-mech (help on): won ${slow.filter((r) => r.won).length}/${N}, knock-outs ${slow.map((r) => r.fails).join(',')}, hits ${slow.map((r) => r.hits).join(',')}`);
 assert.ok(slow.every((r) => r.won && r.fails === 0), 'a slow first-timer beats the crane-mech with help on, first try');
-const missing = Object.keys(HERO_CLIPS).filter((p) => !poses.has(p) && !['back', 'strafeL', 'strafeR', 'switch', 'ko', 'recover', 'hurt'].includes(p));
+// the four suit powers have their poses checked in tests/skyline-suits.mjs; these bots fly without a suit
+const missing = Object.keys(HERO_CLIPS).filter((p) => !poses.has(p) && !SUIT_POSES.includes(p) && !['back', 'strafeL', 'strafeR', 'switch', 'ko', 'recover', 'hurt'].includes(p));
 assert.deepEqual(missing, [], 'the bots use every flying pose');
+// a fully upgraded suit (faster thrusters, more cells, every power worn but never used) still clears the story every time
+{
+  const { freshSuit } = await import('../.checks/skyline-suits.js');
+  const FULL = { ...freshSuit(), owned: { thrusters: 3, armour: 2, cells: 2, shield: 1, tractor: 1, pods: 1, dash: 1 }, trained: ['shield', 'tractor', 'pods', 'dash'] };
+  for (const assist of [true, false]) { const rs = Array.from({ length: N }, (_, i) => playRun(MINDS.casual, i + 1, { assist, suit: FULL })); const w = rs.filter((r) => r.won).length; console.log(`help ${assist ? 'on ' : 'off'} casual, full suit: wins ${w}/${N}, avg ${Math.round(rs.reduce((a, r) => a + r.ticks, 0) / N / 60)}s`); assert.equal(w, N, 'a full suit never stops the casual bot clearing the story'); }
+}
 console.log('skyline bot: casual and steady clear every stage');
 
 // Free Flight: the same human-delay bots (12 to 15 ticks late, shaky aim) clear every kind of event from wherever it is

@@ -1,4 +1,5 @@
-// Skyline Guardians: the suit upgrades, as data only (no imports, not wired in yet). The design is in docs/skyline-suits.md.
+// Skyline Guardians: the suit upgrades, as data and the Workshop's rules (no imports). The engine reads it in lib/skyline-game.ts and
+// lib/skyline-free.ts; the design is in docs/skyline-suits.md.
 // Upgrades are bought with stars in the Workshop and shared by both heroes (one suit design, each in their own trim).
 // Stat tiers can be bought in any order (each tier after the one before); the four new verbs come one at a time, in
 // VERB_ORDER, and each needs the one before it bought and its training run done.
@@ -90,12 +91,13 @@ export const VERBS = {
 /** the Workshop: from the start card and the pause card */
 export const WORKSHOP_KEY = { key: 'KeyG', label: 'G' } as const;
 
-/** the training run each verb unlocks in Free Flight (20 to 40 s; 3 stars the first time; it must be done before the next verb) */
-export const TRAINING: Record<VerbId, { name: string; seconds: number; text: string }> = {
-  shield: { name: 'Umbrella drill', seconds: 25, text: 'Three practice drones fire slow foam pellets. Hold K when the red flash shows. Block five.' },
-  tractor: { name: 'Reel them in', seconds: 30, text: 'Reel in three sleepy drones from 30 m, then lift a kite off a shophouse roof without landing.' },
-  pods: { name: 'Lock and launch', seconds: 25, text: 'Four balloon drones hang in a row: tap U once to pop them all, then crack two armoured drones.' },
-  dash: { name: 'Through the gap', seconds: 25, text: 'Dash through a line of three drones (they wobble, stunned), then dash through a closing gate of hoops.' },
+/** the training run each verb unlocks in Free Flight: one new thing each, 20 to 25 s, 3 stars the first time. It must be
+ *  done before the next verb can be bought. `need` is how many of the drill's targets it takes. */
+export const TRAINING: Record<VerbId, { name: string; seconds: number; need: number; text: string }> = {
+  shield: { name: 'Umbrella drill', seconds: 25, need: 5, text: 'Three practice drones fire slow foam pellets. When one flashes red, hold K. Block five.' },
+  tractor: { name: 'Reel them in', seconds: 25, need: 3, text: 'Three sleepy drones hover ahead. Face one and hold I to reel it in. Reel in all three.' },
+  pods: { name: 'Lock and launch', seconds: 20, need: 4, text: 'Four practice balloons hang in a row: palm blasts bounce off them. Face them and tap U.' },
+  dash: { name: 'Through the gap', seconds: 25, need: 3, text: 'Three drones hang in a line ahead. Face them and tap X to dash through: stun all three.' },
 };
 
 // ---- paint jobs ---------------------------------------------------------------------------------------------------------
@@ -114,23 +116,65 @@ export const paintFiles = (p: PaintId, who: 'dora' | 'enzo') => p === 'stock' ? 
 
 // ---- the save ---------------------------------------------------------------------------------------------------------
 export const SUIT_KEY = 'skyline-suit-v1';
-export interface SuitSave { v: 1; spent: number; owned: Partial<Record<SlotId, number>>; trained: VerbId[]; paint: PaintId }
-export const freshSuit = (): SuitSave => ({ v: 1, spent: 0, owned: {}, trained: [], paint: 'stock' });
-/** stars left to spend: lifetime stars (FreeSave.stars, which jets and paints read) minus what the Workshop has taken */
-export const wallet = (lifetimeStars: number, s: SuitSave) => Math.max(0, lifetimeStars - s.spent);
+/** stars the story pays: this many for each stage the first time it is cleared, and a bonus for the first whole run */
+export const STORY_STARS = 3, FULL_STARS = 5;
+export interface SuitSave {
+  v: 1; spent: number; owned: Partial<Record<SlotId, number>>; trained: VerbId[]; paint: PaintId;
+  /** owned upgrades taken off in the Workshop (hidden, and their stat or verb off) */
+  off: SlotId[];
+  /** story stages cleared at least once, and whether a whole run has been */
+  story: number[]; full: boolean;
+}
+export const freshSuit = (): SuitSave => ({ v: 1, spent: 0, owned: {}, trained: [], paint: 'stock', off: [], story: [], full: false });
+const SLOT_IDS = SLOTS.map((x) => x.id);
+export function parseSuit(raw: string | null): SuitSave {
+  const f = freshSuit(); let s: Partial<SuitSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
+  if (!s || typeof s !== 'object' || s.v !== 1) return f;
+  const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0);
+  f.spent = n(s.spent);
+  for (const x of SLOTS) { const t = Math.min(x.tiers.length, n((s.owned as Record<string, unknown> | undefined)?.[x.id])); if (t) f.owned[x.id] = t; }
+  f.trained = Array.isArray(s.trained) ? VERB_ORDER.filter((v) => (s!.trained as unknown[]).includes(v) && f.owned[v]) : [];
+  f.paint = PAINTS.some((p) => p.id === s!.paint) ? s.paint as PaintId : 'stock';
+  f.off = Array.isArray(s.off) ? SLOT_IDS.filter((id) => (s!.off as unknown[]).includes(id) && f.owned[id]) : [];
+  f.story = Array.isArray(s.story) ? [...new Set(s.story.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 5))].sort() : [];
+  f.full = s.full === true;
+  return f;
+}
+/** the stars the story has paid */
+export const storyStars = (s: SuitSave) => s.story.length * STORY_STARS + (s.full ? FULL_STARS : 0);
+/** every star ever earned: Free Flight's lifetime total (FreeSave.stars, which the jet colours read) and the story's */
+export const lifetime = (freeStars: number, s: SuitSave) => freeStars + storyStars(s);
+/** stars left to spend: every star earned minus what the Workshop has taken */
+export const wallet = (freeStars: number, s: SuitSave) => Math.max(0, lifetime(freeStars, s) - s.spent);
 export const tierOf = (s: SuitSave, id: SlotId) => s.owned[id] ?? 0;
+/** the tier in use: what is owned, unless it is taken off */
+export const worn = (s: SuitSave | null | undefined, id: SlotId) => (!s || s.off.includes(id) ? 0 : tierOf(s, id));
 
 /** why the next tier of a slot can't be bought, or null if it can */
-export function blocked(s: SuitSave, id: SlotId, lifetimeStars: number): string | null {
+export function blocked(s: SuitSave, id: SlotId, freeStars: number): string | null {
   const slot = SLOTS.find((x) => x.id === id)!, t = tierOf(s, id);
   if (t >= slot.tiers.length) return 'Fully upgraded';
   if (slot.needs && !tierOf(s, slot.needs)) return `Needs ${SLOTS.find((x) => x.id === slot.needs)!.name}`;
   if (slot.kind === 'verb') {
     const i = VERB_ORDER.indexOf(id as VerbId);
-    if (i > 0 && !s.trained.includes(VERB_ORDER[i - 1])) return `Finish the ${TRAINING[VERB_ORDER[i - 1]].name} training first`;
+    if (i > 0 && !s.trained.includes(VERB_ORDER[i - 1])) return `Do the ${TRAINING[VERB_ORDER[i - 1]].name} training in Free Flight first`;
   }
-  if (wallet(lifetimeStars, s) < slot.tiers[t].cost) return `${slot.tiers[t].cost} stars`;
+  if (wallet(freeStars, s) < slot.tiers[t].cost) return `Needs ${slot.tiers[t].cost} ★`;
   return null;
 }
-/** every part to show, given what is owned (tiers are cumulative) */
-export const partsOn = (s: SuitSave) => SLOTS.flatMap((x) => x.tiers.slice(0, tierOf(s, x.id)).flatMap((t) => t.parts));
+/** buy the next tier of a slot: the new save, or null if it can't be bought */
+export function buy(s: SuitSave, id: SlotId, freeStars: number): SuitSave | null {
+  if (blocked(s, id, freeStars)) return null; const slot = SLOTS.find((x) => x.id === id)!, t = tierOf(s, id);
+  return { ...s, spent: s.spent + slot.tiers[t].cost, owned: { ...s.owned, [id]: t + 1 }, off: s.off.filter((x) => x !== id) };
+}
+/** put an owned upgrade on or take it off */
+export const equip = (s: SuitSave, id: SlotId, on: boolean): SuitSave => ({ ...s, off: on ? s.off.filter((x) => x !== id) : tierOf(s, id) && !s.off.includes(id) ? [...s.off, id] : s.off });
+/** the paint jobs open at this many stars ever earned */
+export const paintOpen = (p: PaintId, freeStars: number, s: SuitSave) => lifetime(freeStars, s) >= PAINTS.find((x) => x.id === p)!.stars;
+/** the next verb bought but not yet trained (Free Flight puts a training beacon out for it) */
+export const untrained = (s: SuitSave | null | undefined): VerbId | null => (s ? VERB_ORDER.find((v) => worn(s, v) && !s.trained.includes(v)) ?? null : null);
+/** every part to show, given what is worn (tiers are cumulative) */
+export const partsOn = (s: SuitSave) => SLOTS.flatMap((x) => x.tiers.slice(0, worn(s, x.id)).flatMap((t) => t.parts));
+/** the order the Workshop suggests ("Next up"): the curve in docs/skyline-suits.md */
+export const PATH: [SlotId, number][] = [['thrusters', 1], ['shield', 1], ['armour', 1], ['tractor', 1], ['cells', 1], ['thrusters', 2], ['pods', 1], ['armour', 2], ['cells', 2], ['dash', 1], ['thrusters', 3]];
+export const nextUp = (s: SuitSave): SlotId | null => PATH.find(([id, t]) => tierOf(s, id) < t)?.[0] ?? null;
