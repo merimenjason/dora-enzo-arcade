@@ -94,7 +94,7 @@ export const WORKSHOP_KEY = { key: 'KeyG', label: 'G' } as const;
 /** the training run each verb unlocks in Free Flight: one new thing each, 20 to 25 s, 3 stars the first time. It must be
  *  done before the next verb can be bought. `need` is how many of the drill's targets it takes. */
 export const TRAINING: Record<VerbId, { name: string; seconds: number; need: number; text: string }> = {
-  shield: { name: 'Umbrella drill', seconds: 25, need: 5, text: 'Three practice drones fire slow foam pellets. When one flashes red, hold K. Block five.' },
+  shield: { name: 'Umbrella drill', seconds: 35, need: 5, text: 'Three practice drones fire slow foam pellets. When one flashes red, hold K. Block five.' },
   tractor: { name: 'Reel them in', seconds: 25, need: 3, text: 'Three sleepy drones hover ahead. Face one and hold I to reel it in. Reel in all three.' },
   pods: { name: 'Lock and launch', seconds: 20, need: 4, text: 'Four practice balloons hang in a row: palm blasts bounce off them. Face them and tap U.' },
   dash: { name: 'Through the gap', seconds: 25, need: 3, text: 'Three drones hang in a line ahead. Face them and tap X to dash through: stun all three.' },

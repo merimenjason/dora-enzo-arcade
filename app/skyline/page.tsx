@@ -42,7 +42,9 @@ export default function SkylinePage() {
   const setSuit = (x: SuitSave) => { suitRef.current = x; setSuitS(x); sceneRef.current?.setSuit(x); gameRef.current?.wear(x); try { localStorage.setItem(SUIT_KEY, JSON.stringify(x)); } catch { /* private window */ } };
   /** stars Free Flight has earned (the running game's count if one is on) */
   const freeStars = () => { const g = gameRef.current; return g instanceof FreeFlight ? g.save.stars : freeRef.current.stars; };
-  const setShop = (w: Who | null) => { shopRef.current = w; setShopS(w); clearKeys(); };
+  // opened with G in flight, the Workshop closes straight back to flight; from a card it goes back to that card
+  const shopResume = useRef(false);
+  const setShop = (w: Who | null) => { if (!w && shopResume.current) { shopResume.current = false; setPaused(false); } shopRef.current = w; setShopS(w); clearKeys(); };
   const setFree = (f: FreeSave) => { freeRef.current = f; setFreeS(f); try { localStorage.setItem(FREE_KEY, JSON.stringify(f)); } catch { /* private window */ } };
   const setLog = (o: boolean) => { logRef.current = o; setLogS(o); };
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
@@ -146,7 +148,7 @@ export default function SkylinePage() {
       else if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage, fg = g instanceof FreeFlight ? g : null, fe = fg?.event, fc = fg?.course, cdef = fc ? COURSES.find((q) => q.id === fc.id)! : null;
-        const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.kind === 'pack' ? `${fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length} drones to stop` : fe.item === 'held' ? 'carrying: land on a pad' : `${Math.max(0, Math.ceil((fe.limit - fe.t) / TPS))} s left` } : null;
+        const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.kind === 'pack' ? ((n: number) => `${n} ${n === 1 ? 'drone' : 'drones'} to stop`)(fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length) : fe.item === 'held' ? 'carrying: land on a pad' : `${Math.max(0, Math.ceil((fe.limit - fe.t) / TPS))} s left` } : null;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         const fresh = untrained(g.suit), power = g.verbs.length ? { now: g.power, max: g.powerMax, list: VERB_ORDER.filter((v) => g.has(v)).map((v) => ({ verb: v, key: VERBS[v].label, on: v === 'shield' ? g.shieldOn : v === 'tractor' ? !!g.tow : v === 'dash' ? g.dashT > 0 : g.podT > 0, ready: v === 'pods' ? 1 - g.podCd / VERBS.pods.cooldown : v === 'dash' ? 1 - g.dashCd / VERBS.dash.cooldown : 1, fresh: v === fresh })) } : null;
         setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 5 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh });
@@ -177,7 +179,8 @@ export default function SkylinePage() {
       if (isFree && c === 'KeyL') { if (logRef.current) setPaused(false); else { setPaused(true); setLog(true); } return; }
       if (c === 'Escape' || c === 'KeyP') { if (c === 'Escape' && performance.now() - unlockedAt.current < 400) return; if (logRef.current) { setLog(false); if (c === 'Escape') return; } if (!gameRef.current?.won) setPaused(!pausedRef.current); return; }
       if (pausedRef.current) { if (c === 'KeyR' && !isFree) { setPaused(false); retry(); } else if (c === 'KeyG' && !logRef.current) setShop(gameRef.current?.who ?? saveRef.current.who); return; }
-      if (c === 'KeyG') { if (!gameRef.current?.won) { setPaused(true); setShop(gameRef.current?.who ?? saveRef.current.who); } return; }
+      if (c === 'KeyG') { if (!gameRef.current?.won) { setPaused(true); setShop(gameRef.current?.who ?? saveRef.current.who); shopResume.current = true; } return; }
+      { const v = POWER_KEY[c], g = gameRef.current; if (v && g?.has(v) && g.hero.state === 'stand') pop(`Take off first (Space): the ${POWER_NAME[v].toLowerCase()} works in the air`, 'info', 2200); }
       if (c === 'Tab') swapRef.current = true; else if (c === 'KeyJ') { fireRef.current = true; tapRef.current = true; } else { held.current.add(c); if (c === 'KeyU') podTap.current = true; if (c === 'KeyX') dashTap.current = true; }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'KeyJ') fireRef.current = false; held.current.delete(e.code); };
@@ -242,7 +245,7 @@ export default function SkylinePage() {
             <button disabled={!ready} onClick={startFree}>Free Flight (F)</button>
             <button className="sg-shopbtn" disabled={!ready} onClick={() => { setShop(save.who); blur(); }}><img src={art('suit/icon-workshop.webp')} alt="" />Workshop (G){wallet(free.stars, suit) > 0 ? ` · ${wallet(free.stars, suit)} ★ to spend` : ''}</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
-          <p className="sg-small">Free Flight: the whole city (Marina Bay, the Singapore River, Chinatown, Kallang and Gardens by the Bay), no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have earned ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
+          <p className="sg-small">Free Flight: the whole city, five districts, no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have earned ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
       {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>
@@ -287,7 +290,7 @@ function FreeLog({ g, save, trained, train, jet, sky, show, quit, close }: { g: 
 
 /** the Workshop: the hero turns on the void-deck mat (drawn by the scene); here the wallet, a card for each upgrade, the paint jobs */
 function Workshop({ who, suit, stars, buy, wear, paint, swap, close, pops }: { who: Who; suit: SuitSave; stars: number; buy: (id: SlotId) => void; wear: (id: SlotId, on: boolean) => void; paint: (p: SuitSave['paint']) => void; swap: () => void; close: () => void; pops: Pop[] }) {
-  const w = wallet(stars, suit), life = lifetime(stars, suit), next = nextUp(suit);
+  const w = wallet(stars, suit), life = lifetime(stars, suit), nu = nextUp(suit), next = nu && !blocked(suit, nu, stars) ? nu : null; // only tag what can be bought now
   return (
     <section className="sg-shop" role="dialog" aria-label="Workshop">
       <div className="sg-shophead"><img src={art('suit/icon-workshop.webp')} alt="" /><div><h2>The Workshop</h2><p>Toa Payoh void deck, block 177. Spend stars on the suit: both heroes wear it.</p></div>

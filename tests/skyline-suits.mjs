@@ -172,6 +172,7 @@ for (const [kind, verb] of [['storm', 'shield'], ['armoured', 'pods'], ['speedy'
 // ---- training runs ----
 {
   const g = new FreeFlight({ seed: 2, suit: { ...suit({ shield: 1 }), trained: [] } }); at(g, -40, 30, -20); g.spawn('cat'); run(g, {}, 120);
+  { const f = new FreeFlight({ seed: 3, suit: { ...suit({ shield: 1 }), trained: [] } }); at(f, -40, 30, -20); run(f, {}, 60 * TPS); ok(!f.event && !!f.trainAt, 'a power waiting to be learnt comes first: its beacon is out and no call starts'); }
   ok(!g.trainAt && g.goal().kind !== 'beacon', 'no beacon while a call is on: the marker points one way'); g.cancelEvent(); g.gap = 1e9; run(g, {}, 2); ok(!!g.trainAt, 'the beacon goes out once the call is over');
 }
 {
@@ -183,11 +184,11 @@ for (const [kind, verb] of [['storm', 'shield'], ['armoured', 'pods'], ['speedy'
   ok(g.drones.filter((d) => d.kind === 'drill').length === 3, 'three practice drones');
   // a first-timer: holds K whenever a red flash shows
   let n2 = 0, splats = 0, done = null;
-  for (let t = 0; t < 30 * TPS && !done; t++) { const red = g.drones.some((d) => d.kind === 'drill' && d.state === 'windup' && d.t > 15) || g.bolts.length > 0; for (const e of g.step(I({ shield: red }))) { if (e.k === 'drill') n2++; if (e.k === 'splat') splats++; if (e.k === 'trained' || e.k === 'trainfail') done = e; } }
+  for (let t = 0; t < 40 * TPS && !done; t++) { const red = g.drones.some((d) => d.kind === 'drill' && d.state === 'windup' && d.t > 15) || g.bolts.length > 0; for (const e of g.step(I({ shield: red }))) { if (e.k === 'drill') n2++; if (e.k === 'splat') splats++; if (e.k === 'trained' || e.k === 'trainfail') done = e; } }
   ok(done?.k === 'trained' && s.trained.includes('shield') && done.stars === 3, `the umbrella drill, passed by holding K on each red flash (${n2} blocked, ${Math.round(g.t / TPS)} s)`);
   ok(!g.trainAt && !g.drones.some((d) => d.kind === 'drill' && d.state !== 'defeat'), 'the drill clears away');
   const f = new FreeFlight({ seed: 2, suit: { ...suit({ shield: 1 }), trained: [] } }); at(f, -40, 30, -20); f.step(NONE); f.startTraining('shield');
-  const e2 = run(f, {}, 26 * TPS); ok(e2.some((e) => e.k === 'trainfail') && e2.some((e) => e.k === 'splat') && !f.suit.trained.length, 'never shielding: foam splats, time runs out, try again');
+  const e2 = run(f, {}, 36 * TPS); ok(e2.some((e) => e.k === 'trainfail') && e2.some((e) => e.k === 'splat') && !f.suit.trained.length, 'never shielding: foam splats, time runs out, try again');
   ok(e2.findIndex((e) => e.k === 'trainbeacon') > e2.findIndex((e) => e.k === 'trainfail') && f.trainAt, 'and the beacon comes back');
 }
 for (const v of ['tractor', 'pods', 'dash']) {

@@ -42,7 +42,7 @@ const train = (v) => G(`d.setSuit({ ...d.suit, trained: [...d.suit.trained, '${v
 await p.goto(`${base}/skyline`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
 await p.keyboard.press('g'); await until("return d.shop === 'dora' && !!document.querySelector('.sg-shop') && d.suitInfo.shop", 'G on the start card opens the Workshop with Dora on the mat');
 ok((await p.textContent('.sg-earn')).includes('Free Flight'), 'with no stars it says where to earn them'); ok(await p.isDisabled(`${SLOT('thrusters')} .sg-slotrow button`), 'and Buy is greyed out');
-ok((await p.textContent(`${SLOT('thrusters')} .sg-slotrow button`)).includes('Needs 15'), 'saying how many stars it needs'); ok((await p.textContent(`${SLOT('thrusters')}`)).includes('Next up'), 'Thrusters is marked Next up');
+ok((await p.textContent(`${SLOT('thrusters')} .sg-slotrow button`)).includes('Needs 15'), 'saying how many stars it needs'); ok(!(await p.textContent('.sg-shop')).includes('Next up'), 'nothing is tagged Next up while nothing can be bought');
 await wait(600); await readable('empty Workshop'); await shot('01-workshop-empty');
 await p.keyboard.press('g'); await until("return !d.shop && !!document.querySelector('.sg-panel-start')", 'G again closes it, back to the start card');
 await p.click('.sg-shopbtn'); await until("return d.shop === 'dora'", 'the Workshop button opens it too'); await p.keyboard.press('Escape'); await until('return !d.shop', 'and Esc closes it');
@@ -50,7 +50,7 @@ await p.click('.sg-shopbtn'); await until("return d.shop === 'dora'", 'the Works
 // ---- stars: 700 from Free Flight (a save), then buy by click along the Next up path; a power is trained before the next is sold ----
 await p.evaluate(() => localStorage.setItem('skyline-free-v2', JSON.stringify({ v: 2, stars: 700, events: {}, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' }))); await p.reload(); await ready();
 ok((await p.textContent('.sg-shopbtn')).includes('700'), 'the start card shows the stars to spend');
-await p.keyboard.press('g'); await until("return d.shop === 'dora'", 'Workshop open'); ok((await p.textContent('.sg-wallet')).includes('700'), 'the wallet shows 700');
+await p.keyboard.press('g'); await until("return d.shop === 'dora'", 'Workshop open'); ok((await p.textContent('.sg-wallet')).includes('700'), 'the wallet shows 700'); ok((await p.textContent(`${SLOT('thrusters')}`)).includes('Next up'), 'with stars, Thrusters is marked Next up');
 await buyClick('thrusters'); await until("return d.suitInfo.dora.parts.some(([n, b]) => n === 'thruster-1' && b === 'body') && !d.suitInfo.dora.rings", 'Thruster I shows its ducts on the body bone, the old rings gone');
 await buyClick('shield'); await until("return d.suitInfo.dora.parts.filter(([n]) => n.startsWith('emitter')).map(([, b]) => b).sort().join() === 'armL,armR'", 'the shield emitters ride the forearms');
 ok((await p.textContent(`${SLOT('shield')}`)).includes('gold beacon in Free Flight'), 'a new power says where to learn it');
@@ -99,6 +99,7 @@ ok((await G('return d.suitInfo.dora.burners')), 'Thruster III lights the burners
 await p.keyboard.press('p'); await until('return d.paused', 'P pauses'); await p.click('.sg-pause button:has-text("Workshop")'); await until("return d.shop === 'dora' && d.paused", 'the pause card opens the Workshop');
 await p.click(`${SLOT('dash')} .sg-wear`); await until("return !g.has('dash')", 'taking the dash off in the Workshop takes it off the hero in flight');
 await p.click(`${SLOT('dash')} .sg-wear`); await until("return g.has('dash')", 'and back on'); await p.keyboard.press('g'); await until('return !d.shop && d.paused', 'G closes it back to the pause card'); await p.keyboard.press('p'); await until('return !d.paused', 'and P flies on');
+await p.keyboard.press('g'); await until("return d.shop === 'dora' && d.paused", 'G in flight pauses and opens the Workshop'); await p.keyboard.press('g'); await until('return !d.shop && !d.paused', 'and G again goes straight back to flight');
 
 // ---- the whole suit on Enzo in flight, and the frame rate in each district ----
 await G('g.drones = []'); await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && d.playing.who === 'enzo'", 'Tab swaps to Enzo'); await wait(600); await shot('09-enzo-flight');

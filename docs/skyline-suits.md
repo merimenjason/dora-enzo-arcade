@@ -41,7 +41,7 @@ Rates are worked out from Free Flight's payouts in `lib/skyline-free.ts`:
 - **Rate.** A casual player earns about 6 stars a minute in the first 20 minutes and about 3.5 after that.
 - **Training.** Each training run pays 3 stars the first time.
 
-Along the path the Workshop suggests ("Next up" on one card):
+Along the path the Workshop suggests ("Next up" on one card, shown only when that card can be bought now):
 
 | Buy | Cost | Running total | Rough time |
 | --- | --- | --- | --- |
@@ -95,15 +95,15 @@ Each key does nothing until its verb is bought.
 - **Power panel.** Bottom left, shown only once a power is worn: the power bar, and under it one tile per power worn (its Workshop icon, its key in a `<kbd>` and its name). A tile glows while its power is on, and the rockets and dash tiles shade from the top while they cool down. A power with too little charge says so in a pop-up line.
 - **New powers.** A power bought but not yet trained pulses gold and says "New: train it".
 - **Help line.** The bottom help line adds `K hold: shield` and the others as they are worn, and always `G Workshop`.
-- **Training prompt.** In Free Flight, a power bought but not trained puts a gold beacon out in open air nearby, and the line says "New power: Bubble shield. Fly into the gold beacon to train".
+- **Training prompt.** In Free Flight, a power bought but not trained puts a gold beacon out in open air nearby, and the line says "New power: Bubble shield. Fly into the gold beacon to train". Calls wait while a power is waiting to be learnt, and a beacon never goes out while a call is on, so the marker only ever points one way. A power key pressed while standing says to take off first.
 
 ## Training runs
 
-Each one is 20 to 25 s, teaches one verb and nothing else, and starts when the hero flies into its gold beacon. It pays 3 stars the first time and can be flown again from the log ("Fly it again", no stars). Calls wait while a beacon is out or a run is on. The power bar stays full during a run: it teaches the key, not the bar. Running out of time puts the beacon back.
+Each one is 20 to 35 s, teaches one verb and nothing else, and starts when the hero flies into its gold beacon. It pays 3 stars the first time and can be flown again from the log ("Fly it again", no stars). Calls wait while a beacon is out or a run is on. The power bar stays full during a run: it teaches the key, not the bar. Running out of time puts the beacon back.
 
 | Verb | Run | Length | What you do |
 | --- | --- | --- | --- |
-| Shield | Umbrella drill | 25 s | Three practice drones take turns to flash red and fire a slow foam pellet. Hold K to block five (a pellet that hits is a harmless splat). |
+| Shield | Umbrella drill | 35 s | Three practice drones take turns to flash red and fire a slow foam pellet. Hold K to block five (a pellet that hits is a harmless splat). |
 | Tractor | Reel them in | 25 s | Face one of three sleepy drones 26 m ahead and hold I to reel it in. All three. |
 | Rockets | Lock and launch | 20 s | Four balloons hang in a row; palm blasts bounce off them. One tap of U pops them all. |
 | Dash | Through the gap | 25 s | Three drones hang in a line ahead. One tap of X dashes through and stuns all three. |
@@ -233,7 +233,7 @@ The sheets were checked outside the repo (`dora-` and `enzo-tiers-chase`, `-clos
 - **Clips.** Every power has its own clip: `sk-shield` (a braced loop, forearms up), `sk-tractor` (a pulling loop), `sk-rockets` (a one-shot launch, 24 ticks) and `sk-dash` (a one-shot lunge, as long as the dash). They are in `suit/clips-<who>.glb`, made on each hero's v2 rest pose, so the hero glbs are untouched; `tests/skyline-models.mjs` checks the rest matches and that each clip moves the body, head, legs, tail and ears (and the arms in the first three).
 - **Workshop.** G on the start card or the pause card (or in flight, which pauses first) draws the Workshop in place of the city: its own little scene with the void-deck painting behind, cropped to the screen, and the hero swinging slowly on the mat in `sk-stand`, with sparks when a part is bought. The panel on the right has the wallet, one card per slot (icon, tier pips, the next tier's line, Buy with its cost or the reason it can't be bought, "Next up" on the suggested card, and Worn or Taken off for each owned upgrade), the paint jobs and Show Enzo or Dora (Tab). Every text colour is set in `skyline.css`. With no stars it says where to earn them.
 - **Save.** `skyline-suit-v1`, written on every purchase, equip, paint, training pass and story clear.
-- **Checks.** `tests/skyline-suits.mjs` (104 checks: the Workshop's rules, each tier and verb, determinism, the gated calls, the storm, armoured and speedy calls played through with their powers, each training run passed the obvious first-timer way) and the fingerprint run with `npm test`; `npm run bot:skyline` also flies a full-suit casual run. `tests/e2e/skyline-suits.mjs` plays it in muted Chromium: the Workshop from both cards, buying every upgrade by click, taking one off and on, each paint job on both heroes, each power by its key with its clip and effect, a training beacon and its drill, story stars, parts on the right bones, and the frame rate with the full suit in all five districts (60 fps; 320 to 610 draws).
+- **Checks.** `tests/skyline-suits.mjs` (107 checks: the Workshop's rules, each tier and verb, determinism, the gated calls, the storm, armoured and speedy calls played through with their powers, each training run passed the obvious first-timer way) and the fingerprint run with `npm test`; `npm run bot:skyline` also flies a full-suit casual run. `tests/e2e/skyline-suits.mjs` plays it in muted Chromium: the Workshop from both cards, buying every upgrade by click, taking one off and on, each paint job on both heroes, each power by its key with its clip and effect, a training beacon and its drill, story stars, parts on the right bones, and the frame rate with the full suit in all five districts (60 fps; 320 to 610 draws).
 
 ## Changes from the first design
 
@@ -244,3 +244,4 @@ The sheets were checked outside the repo (`dora-` and `enzo-tiers-chase`, `-clos
 - Each owned upgrade can be taken off and put back on in the Workshop (the save's `off` list).
 - The power clips live in their own glbs rather than in the hero glbs.
 - The power HUD is one panel bottom left rather than a bar under the cells and a strip bottom right.
+- From the blind first-timer tests: a power waiting to be learnt holds back new calls until its beacon is flown, the shield drill runs 35 s, the Buy button says "level 2" rather than "II" (the I read as the I key), the HUD star count says "earned" beside the Workshop's "to spend", and the Workshop says where a power is learnt.
