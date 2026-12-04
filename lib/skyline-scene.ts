@@ -44,7 +44,7 @@ export class SkylineScene {
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
   private constructor(r: T.WebGPURenderer) {
     this.r = r; this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false;
     this.scene.background = new T.Color(0x8fcdf0); this.scene.fog = new T.Fog(0xbfe2f2, 160, 520);
     this.ramp = new T.DataTexture(new Uint8Array([140, 140, 140, 255, 210, 210, 210, 255, 255, 255, 255, 255]), 3, 1); this.ramp.minFilter = this.ramp.magFilter = T.NearestFilter; this.ramp.generateMipmaps = false; this.ramp.needsUpdate = true;
     this.scene.add(new T.HemisphereLight(0xe4f2ff, 0x7a8a78, 2.2));
@@ -103,6 +103,8 @@ export class SkylineScene {
   clips() { return { dora: [...this.heroes.dora.actions.keys()], enzo: [...this.heroes.enzo.actions.keys()], drone: this.droneG.animations.map((a) => a.name), mech: [...this.mech.actions.keys()] }; }
   playing() { return { hero: this.heroes[this.shown].cur, who: this.shown, mech: this.mech.cur, drones: [...this.drones.values()].map((d) => d.cur) }; }
   counts() { return { drones: this.drones.size, shots: this.shots.size, fx: this.fx.length, rings: this.rings.filter((r) => r.visible).length }; }
+  /** what the last frame cost the GPU: draw calls and triangles (every pass, the outline's included) */
+  info() { const r = this.r.info.render as unknown as { drawCalls: number; calls: number; triangles: number }; return { calls: r.drawCalls || r.calls, triangles: r.triangles, geometries: this.r.info.memory.geometries, textures: this.r.info.memory.textures }; }
 
   private play(f: Fig | Bot, name: string, once = 0, fade = 0.12) {
     if (f.cur === name) return; const a = f.actions.get(name); if (!a) throw new Error(`clip ${name} missing`); const o = f.actions.get(f.cur);
@@ -344,7 +346,7 @@ export class SkylineScene {
     this.heroes[this.shown].root.visible = this.camPull > 2.8;
     for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 3.2;
     this.sun.position.set(h.x + 40, h.y + 70, h.z + 25); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
-    this.pipe.render();
+    this.r.info.reset(); this.pipe.render();
   }
   private drawDrones(g: SkylineGame, dt: number) {
     const seen = new Set<number>();

@@ -165,7 +165,7 @@ export default function SkylinePage() {
   useEffect(() => {
     (window as unknown as { __skyline: () => unknown }).__skyline = () => ({
       screen: screenRef.current, mode: gameRef.current ? (gameRef.current.free ? 'free' : 'story') : null, logOpen: logRef.current, free: freeRef.current, courses: COURSES, tokens: TOKENS, paused: pausedRef.current, intro: introRef.current, fail: !!gameRef.current?.failed, game: gameRef.current, save: saveRef.current, log: log.current, backend: sceneRef.current?.backend,
-      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
+      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
       goal: gameRef.current && sceneRef.current ? { ...gameRef.current.goal(), mark: sceneRef.current.screen(gameRef.current.goal().x, gameRef.current.goal().y, gameRef.current.goal().z) } : null,
       manual: (on: boolean) => { manual.current = on; }, step: (i: Partial<Input> = {}, n = 1) => { const g = gameRef.current!; for (let k = 0; k < n; k++) for (const e of g.step({ ...NONE, ...i })) onEvent(e, g); },
     });

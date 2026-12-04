@@ -3,13 +3,18 @@
 // where the camera looks, and only the player turns it. Buildings push the hero aside, never hurt. Five stages, one new
 // thing each: fly through rings, land on rooftop pads, blast satay-stealing drones, catch a falling worker, beat the
 // crane-mech. Deterministic, no DOM: a seed replays a run exactly, and the Node tests and the bots drive it directly.
+// The city round the bay (the Singapore River, Chinatown, Kallang and the rest of Gardens by the Bay) is data in
+// lib/skyline-districts.ts: its buildings are solid here too, so a hero can fly anywhere, but the stages stay in Marina Bay.
+import { WORLD, districtAt, districtById, districtSolids, type DistrictId } from './skyline-districts.js';
 export const TPS = 60;
 export const DT = 1 / TPS;
 export const SAVE_KEY = 'skyline-run-v1';
 
 /** the world, in metres-ish: x east, y up, z south. The bay is an ellipse round the origin. */
 export const BAY = { rx: 90, rz: 70 };
+/** the flyable world is WORLD (lib/skyline-districts.ts), every district inside it; BOUND is the old Marina Bay square, kept for the bay's own checks */
 export const BOUND = 190, CEIL = 120, FLOOR = 0.6;
+export { WORLD }; export type { DistrictId };
 /** the hero's body for collisions: a ball this far above the feet, this big */
 export const BODY_Y = 1.0, BODY_R = 1.1;
 export const SPEED = 15, CLIMB = 11, TURN = 2.1;
@@ -73,7 +78,24 @@ const solidsOf = (): Shape[] => {
   for (const [x, z, h] of SUPERTREES) { S.push({ k: 'cyl', x, z, r: 2, y0: 0, y1: h }); S.push({ k: 'cyl', x, z, r: 8, y0: h - 3, y1: h + 1 }); }
   return S;
 };
-export const SOLIDS: Shape[] = solidsOf();
+/** Marina Bay's solids first (their order is the story's), then every district's buildings */
+export const SOLIDS: Shape[] = [...solidsOf(), ...(districtSolids() as Shape[])];
+
+/** a coarse grid over a list of solids (32 m cells), so a ball only checks the few solids near it; one per list */
+const CELL = 32, grids = new WeakMap<Shape[], Map<string, number[]>>();
+const extent = (s: Shape): [number, number, number, number] => s.k === 'box' ? [s.x0, s.x1, s.z0, s.z1] : s.k === 'cyl' ? [s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r] : s.k === 'dome' ? [s.x - s.rx, s.x + s.rx, s.z - s.rz, s.z + s.rz]
+  : [Math.min(s.a[0], s.b[0]) - s.r, Math.max(s.a[0], s.b[0]) + s.r, Math.min(s.a[2], s.b[2]) - s.r, Math.max(s.a[2], s.b[2]) + s.r];
+function gridOf(S: Shape[]) {
+  let g = grids.get(S); if (g) return g; g = new Map();
+  S.forEach((s, i) => { const [x0, x1, z0, z1] = extent(s); for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) { const k = `${cx},${cz}`; const l = g!.get(k); if (l) l.push(i); else g!.set(k, [i]); } });
+  grids.set(S, g); return g;
+}
+/** the solids that might touch a ball of radius r at (x, z), in their order in the list (pushing out depends on it) */
+export function solidsNear(S: Shape[], x: number, z: number, r: number): Shape[] {
+  const g = gridOf(S), seen = new Set<number>();
+  for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) for (const i of g.get(`${cx},${cz}`) ?? []) seen.add(i);
+  return [...seen].sort((a, b) => a - b).map((i) => S[i]);
+}
 
 /** stage 1's rings, in order, over the bay from Merlion Park towards Marina Bay Sands */
 export const RINGS: [number, number, number][] = [[-62, 9, 8], [-34, 15, -8], [-4, 21, -4], [26, 16, 10], [54, 12, 22]];
@@ -122,6 +144,7 @@ export type Ev =
   // Free Flight (lib/skyline-free.ts): a pop-up event called, done or missed, a pickup, a first rooftop landing, the ring courses, a token close by, a respawn
   | { k: 'call'; kind: string; text: string } | { k: 'done'; kind: string; stars: number; text: string } | { k: 'missed'; kind: string; text: string } | { k: 'pickup'; kind: string }
   | { k: 'token'; n: number; of: number } | { k: 'roof'; pad: string; n: number; of: number } | { k: 'near' } | { k: 'respawn' } | { k: 'escaped' }
+  | { k: 'district'; id: DistrictId; name: string }
   | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
 
 export function rng(seed: number) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -165,7 +188,7 @@ export function pushOut(p: { x: number; y: number; z: number }, s: Shape, R: num
   if (d >= s.r + R) return false; if (d < 1e-6) { p.y += s.r + R; return true; } const k = (s.r + R - d) / d; p.x += dx * k; p.y += dy * k; p.z += dz * k; return true;
 }
 /** is a point inside any solid (for tests and for placing things) */
-export const insideSolid = (x: number, y: number, z: number, R = 0.01, solids: Shape[] = SOLIDS) => solids.some((s) => { const p = { x, y, z }; return pushOut(p, s, R); });
+export const insideSolid = (x: number, y: number, z: number, R = 0.01, solids: Shape[] = SOLIDS) => solidsNear(solids, x, z, R + 1).some((s) => { const p = { x, y, z }; return pushOut(p, s, R); });
 
 export type GoalKind = 'beacon' | 'ring' | 'pad' | 'drone' | 'worker' | 'boss' | 'item' | 'none';
 export interface Goal { x: number; y: number; z: number; label: string; kind: GoalKind }
@@ -181,6 +204,8 @@ export class SkylineGame {
   stolen = 0; spawned = 0; downed = 0; beam = 0; beamHits: number[] = []; hold = 0; cd = 0; swapCd = 0; invuln = 0; blastT = 0; charged = false;
   /** Free Flight (lib/skyline-free.ts) sets this; the story never does */
   readonly free: boolean = false;
+  /** the district the hero is over (lib/skyline-districts.ts): the HUD names it on the way in */
+  district: DistrictId = 'bay';
   pose: Pose = 'stand'; stageT = 0; stats: Stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 }; full = true;
   private ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
 
@@ -273,6 +298,7 @@ export class SkylineGame {
     this.fire(inp, ev);
     this.tickShots(ev);
     this.tickMode(ev);
+    const dn = districtAt(h.x, h.z); if (dn !== this.district) { this.district = dn; ev.push({ k: 'district', id: dn, name: districtById(dn).name }); }
     this.pose = this.poseOf(inp);
     return ev;
   }
@@ -322,9 +348,9 @@ export class SkylineGame {
   }
   private collide(ev: Ev[]) {
     const h = this.hero, c = { x: h.x, y: h.y + BODY_Y, z: h.z }; let hit = false;
-    const S = this.solids; for (let pass = 0; pass < 2; pass++) for (const s of S) if (pushOut(c, s, BODY_R)) hit = true;
+    const S = solidsNear(this.solids, c.x, c.z, BODY_R + 8); for (let pass = 0; pass < 2; pass++) for (const s of S) if (pushOut(c, s, BODY_R)) hit = true;
     if (this.boss && this.boss.state !== 'defeat') { const s: Shape = { k: 'cap', a: [BOSS.x, 0, BOSS.z], b: [BOSS.x, BOSS.cab + 4, BOSS.z], r: BOSS.r }; if (pushOut(c, s, BODY_R)) hit = true; }
-    h.x = clamp(c.x, -BOUND, BOUND); h.z = clamp(c.z, -BOUND, BOUND); h.y = clamp(c.y - BODY_Y, FLOOR, CEIL);
+    h.x = clamp(c.x, WORLD.x0, WORLD.x1); h.z = clamp(c.z, WORLD.z0, WORLD.z1); h.y = clamp(c.y - BODY_Y, FLOOR, CEIL);
     if (hit && this.t % 20 === 0) ev.push({ k: 'bump' });
   }
   protected onLanded(p: Pad, ev: Ev[]) {
