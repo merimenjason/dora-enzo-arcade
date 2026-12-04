@@ -6,7 +6,8 @@ import {
   SkylineGame, NONE, STAGES, RINGS, PADS, SOLIDS, LAND_ORDER, BOSS, CRANE, GLUTTONS, BOOST, SPEED, CLIMB, BODY_Y, BEAM_T, CHARGE_T, HP, TPS,
   padById, fwdOf, insideSolid, parseSave, freshSave, record, HERO_CLIPS, SAVE_KEY, rng as rngT,
 } from '../.checks/skyline-game.js';
-import { FreeFlight, FREE_KEY, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, parseFree, freshFree, freePad } from '../.checks/skyline-free.js';
+import { FreeFlight, FREE_KEY, FREE_KEY_V1, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, STALLS, FLYER, FLYER_SITE, flyerSpin, parseFree, freshFree, freePad, migrateFree } from '../.checks/skyline-free.js';
+import { DISTRICTS, WORLD, districtAt, districtPads } from '../.checks/skyline-districts.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 const I = (o = {}) => ({ ...NONE, ...o });
 const run = (g, o, ticks) => { const ev = []; for (let k = 0; k < ticks; k++) ev.push(...g.step(I(o))); return ev; };
@@ -154,10 +155,20 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   const free = (o = {}) => { const g = new FreeFlight({ seed: 4, ...o }); g.gap = 1e9; return g; };
   const air = (g, x, y, z, yaw = 0) => Object.assign(g.hero, { x, y, z, yaw, state: 'fly', t: 0, pad: null, left: null });
   const clear = (x, y, z, R) => !insideSolid(x, y, z, R, FREE_SOLIDS);
-  ok(FREE_KEY === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key, apart from the story');
+  const toward = (g, x, y, z) => { const h = g.hero, dx = x - h.x, dz = z - h.z; h.yaw = Math.atan2(-dx, -dz); const dy = y - (h.y + BODY_Y); return { mx: Math.hypot(dx, dz) > 1 ? 1 : 0, up: dy > 0.5, down: dy < -0.5 }; };
+  const landOn = (g, p) => { for (let k = 0; k < 1500 && g.hero.state !== 'stand'; k++) { const h = g.hero, d = Math.hypot(p.x - h.x, p.z - h.z); g.step(I(d > 2 ? (h.y < p.y + 5 ? { up: true } : { ...toward(g, p.x, p.y + 6, p.z), down: false }) : { down: true })); } };
+  ok(FREE_KEY === 'skyline-free-v2' && FREE_KEY_V1 === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key (v2 since the districts), apart from the story');
   const st = new SkylineGame({ seed: 1 }); ok(!st.free && st.pads === PADS && st.solids === SOLIDS, 'the story keeps its own five pads and its solids');
-  ok(ROOFTOPS.length === 12 && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13, 'twelve rooftops to land on (the Merlion Park pad is at ground level)');
-  ok(TOKENS.length === 30 && COURSES.length === 4 && EVENT_KINDS.length === 5, 'thirty tokens, four courses, five kinds of event');
+  const dp = districtPads().length; ok(dp === 13 && ROOFTOPS.length === 12 + dp && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13 + dp && new Set(FREE_PADS.map((p) => p.id)).size === FREE_PADS.length, `${ROOFTOPS.length} rooftops to land on, every id its own (the Merlion Park pad is at ground level)`);
+  ok(TOKENS.length === 70 && COURSES.length === 8 && EVENT_KINDS.length === 5, 'seventy tokens, eight courses, five kinds of event');
+  // every district has its own calls, course, tokens and rooftops
+  for (const d of DISTRICTS.filter((q) => q.id !== 'bay')) {
+    const inD = (x, z) => districtAt(x, z) === d.id;
+    for (const k of ['cat', 'kite', 'fall']) ok(SITES[k].some(([x, , z]) => inD(x, z)), `${d.name} has a ${k} call`);
+    ok(COURSES.some((c) => c.id === d.id && c.hoops.every(([x, , z]) => x >= WORLD.x0 && x <= WORLD.x1 && z >= WORLD.z0 && z <= WORLD.z1)), `${d.name} has a time trial`);
+    ok(TOKENS.filter(([x, , z]) => inD(x, z)).length >= 8, `${d.name} hides golden tokens`); ok(d.pads.length >= 2 && d.pads.every((p) => ROOFTOPS.includes(p.id)), `${d.name} has rooftops`);
+  }
+  ok(['Lau Pa Sat', 'Maxwell Food Centre', 'Clarke Quay'].every((n) => STALLS.some((s) => s.name === n)), 'satay snatchers raid Lau Pa Sat, Maxwell and Clarke Quay too');
   for (const p of FREE_PADS) ok(clear(p.x, p.y + BODY_Y, p.z, 1.0), `${p.name}: the pad is clear to stand on`);
   TOKENS.forEach(([x, y, z], i) => ok(clear(x, y, z, 1.2), `token ${i} is in open air`));
   for (const c of COURSES) c.hoops.forEach(([x, y, z], i) => ok(clear(x, y, z, 1.6), `${c.name} hoop ${i} is in open air`));
@@ -168,19 +179,28 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   for (const [x, y, z] of LOOPS) ok(clear(x, y, z, 3), `the fallback drone loop at ${x},${z} is open air`);
   // spawns land close: from a grid over the whole map at three heights, every event is a short flight away
   let worst = 0, worstIn = 0;
-  for (let x = -180; x <= 180; x += 30) for (let z = -180; z <= 180; z += 30) for (const y of [5, 40, 90]) {
+  const byD = {};
+  for (let x = WORLD.x0 + 10; x <= WORLD.x1 - 10; x += 30) for (let z = WORLD.z0 + 10; z <= WORLD.z1 - 10; z += 30) for (const y of [5, 40, 90]) {
     if (insideSolid(x, y + BODY_Y, z, 1.1, FREE_SOLIDS)) continue;
     const g = free({ seed: 1000 + x + z * 3 + y }); air(g, x, y, z, (x + z) * 0.01); const e = g.spawn(); const d = Math.hypot(e.x - x, e.z - z) + Math.abs(e.y - y) * 0.5;
-    worst = Math.max(worst, d); if (Math.abs(x) <= 150 && Math.abs(z) <= 150) worstIn = Math.max(worstIn, d);
+    worst = Math.max(worst, d); if (Math.abs(x) <= 150 && Math.abs(z) <= 150) worstIn = Math.max(worstIn, d); const di = districtAt(x, z); byD[di] = Math.max(byD[di] ?? 0, d);
   }
-  ok(worstIn <= 82, `an event always spawns a few seconds' flight away inside the bay (worst ${worstIn.toFixed(0)} m)`); ok(worst <= 100, `and within 100 m even at the map's edge (worst ${worst.toFixed(0)} m)`);
+  ok(worstIn <= 82, `an event always spawns a few seconds' flight away inside the bay (worst ${worstIn.toFixed(0)} m)`); ok(worst <= 100, `and within 100 m anywhere in the city, the corners included (worst ${worst.toFixed(0)} m; ${Object.entries(byD).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')})`);
+  // the cat on a Flyer capsule rides the wheel round, and can still be grabbed and set down
+  { const g = free(); air(g, 140, 30, -120, Math.PI / 2); g.t = 1234; const e = g.spawn('cat'); ok(e.where === FLYER_SITE, `near the Flyer, a cat is stuck on ${e.where}`);
+    const step = Math.PI * 2 / FLYER.caps, k = e.a0 / step; ok(Math.abs(k - Math.round(k)) < 1e-9 && Math.abs(Math.hypot(e.x - FLYER.x, e.y - FLYER.y) - FLYER.r) < 1e-6, 'on one of the 28 capsules');
+    const a = Math.atan2(e.y - FLYER.y, e.x - FLYER.x); run(g, {}, 600); const b = Math.atan2(e.y - FLYER.y, e.x - FLYER.x);
+    ok(Math.abs(Math.atan2(Math.sin(b - a - (flyerSpin(g.t) - flyerSpin(g.t - 600))), Math.cos(b - a))) < 1e-6 && Math.abs(b - a) > 0.4, 'and it turns with the wheel (as the scene turns the model)');
+    for (let k2 = 0; k2 < 1200 && e.item === 'stuck'; k2++) g.step(I(toward(g, e.x, e.y, e.z))); ok(e.item === 'held', 'flying into the moving capsule grabs the cat');
+    landOn(g, g.nearestPad()); run(g, {}, 30); ok(!g.event && g.save.events.cat === 1, `set down on ${g.hero.pad}`); }
+  // crossing into a district names it (for the HUD's banner)
+  { const g = free(); air(g, -60, 30, -40, Math.PI / 2); const ev = run(g, { mx: 1, boost: true }, 300); const d = ev.find((e) => e.k === 'district'); ok(d && d.id === 'river' && d.name === 'Singapore River' && g.district === 'river', 'flying west up the river: "Singapore River"');
+    air(g, 200, 40, -200); const e2 = run(g, {}, 1); ok(e2.some((e) => e.k === 'district' && e.id === 'kallang'), 'and Kallang'); }
   { const g = new FreeFlight({ seed: 9 }); const ev = run(g, {}, 120); ok(ev.some((e) => e.k === 'call') && g.event, 'the first event is called within two seconds');
     let open = 1, most = 1, ends = 0; for (let k = 0; k < 60 * 300; k++) for (const e of g.step(I())) { if (e.k === 'call') open++; if (e.k === 'done' || e.k === 'missed') { open--; ends++; } most = Math.max(most, open); }
     ok(most === 1 && ends >= 3, `one event at a time, and the next follows after a short gap (${ends} came and went in five idle minutes)`); }
   { const a = new FreeFlight({ seed: 11 }), b = new FreeFlight({ seed: 11 }); run(a, { mx: 1 }, 500); run(b, { mx: 1 }, 500); ok(JSON.stringify(a.event) === JSON.stringify(b.event) && a.drones.length === b.drones.length, 'events come from the seed: the same seed, the same events'); }
   // each kind of event, played through with the keys
-  const toward = (g, x, y, z) => { const h = g.hero, dx = x - h.x, dz = z - h.z; h.yaw = Math.atan2(-dx, -dz); const dy = y - (h.y + BODY_Y); return { mx: Math.hypot(dx, dz) > 1 ? 1 : 0, up: dy > 0.5, down: dy < -0.5 }; };
-  const landOn = (g, p) => { for (let k = 0; k < 1500 && g.hero.state !== 'stand'; k++) { const h = g.hero, d = Math.hypot(p.x - h.x, p.z - h.z); g.step(I(d > 2 ? (h.y < p.y + 5 ? { up: true } : { ...toward(g, p.x, p.y + 6, p.z), down: false }) : { down: true })); } };
   { const g = free(); air(g, -47, 14, -40, 0); const e = g.spawn('pack'); ok(e.kind === 'pack' && e.where === 'Makansutra Gluttons Bay' && g.drones.length === 3, 'the satay snatchers: three drones at the nearest hawker centre');
     const ev = []; for (let k = 0; k < 2400 && g.event; k++) { const d = g.nearestDrone(); ev.push(...g.step(I(d ? { ...toward(g, d.x, d.y, d.z), mx: 0, fire: k % 8 === 0 } : {}))); }
     const done = ev.find((x) => x.k === 'done'); ok(done && done.kind === 'pack' && done.stars >= 3 && g.save.events.pack === 1, `blasting them clears it: ${done?.text}`); }
@@ -225,24 +245,28 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   { const g = new FreeFlight({ seed: 2 }); g.guide = 'cbd'; run(g, { up: true }, 600); ok(!g.event && g.goal().label.includes('CBD tower slalom') && g.goal().kind === 'ring', 'with a course picked in the log, no event spawns and the goal is its start hoop'); }
   // tokens: picked up by flying into them, counted once, with a ping and a hint when one is near
   { const g = free(); const [x, y, z] = TOKENS[10]; air(g, x + 20, y - BODY_Y, z); const near = run(g, {}, 2); ok(near.some((e) => e.k === 'near') && g.goal().label.includes('token'), 'a ping and a hint when a token is close');
-    air(g, x + 2, y - BODY_Y, z); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'token' && e.n === 1 && e.of === 30) && g.save.tokens.includes(10) && g.save.stars === 1, 'flying into a token picks it up: 1 of 30, a star');
-    run(g, {}, 1); ok(g.save.tokens.length === 1 && g.tokensLeft === 29, 'and it counts once'); }
+    air(g, x + 2, y - BODY_Y, z); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'token' && e.n === 1 && e.of === TOKENS.length) && g.save.tokens.includes(10) && g.save.stars === 1, `flying into a token picks it up: 1 of ${TOKENS.length}, a star`);
+    run(g, {}, 1); ok(g.save.tokens.length === 1 && g.tokensLeft === TOKENS.length - 1, 'and it counts once'); }
   // rooftops: the first landing on each counts once; the Merlion Park pad is not a rooftop
-  { const g = free(); const p = freePad('guoco'); air(g, p.x, p.y + 3, p.z); const ev = run(g, { down: true }, 120); ok(g.hero.state === 'stand' && g.hero.pad === 'guoco' && ev.some((e) => e.k === 'roof' && e.n === 1 && e.of === 12), 'a first landing on a rooftop counts: 1 of 12');
+  { const g = free(); const p = freePad('guoco'); air(g, p.x, p.y + 3, p.z); const ev = run(g, { down: true }, 120); ok(g.hero.state === 'stand' && g.hero.pad === 'guoco' && ev.some((e) => e.k === 'roof' && e.n === 1 && e.of === ROOFTOPS.length), `a first landing on a rooftop counts: 1 of ${ROOFTOPS.length}`);
     run(g, { up: true }, 40); air(g, p.x + 20, p.y + 6, p.z); run(g, {}, 1); air(g, p.x, p.y + 3, p.z); const ev2 = run(g, { down: true }, 120); ok(g.hero.state === 'stand' && !ev2.some((e) => e.k === 'roof') && g.save.roofs.length === 1, 'landing there again does not');
     const m = free({ seed: 1 }), mp = freePad('merlion'); air(m, mp.x, mp.y + 3, mp.z); run(m, { down: true }, 200); ok(m.hero.pad === 'merlion' && m.save.roofs.length === 0, 'the Merlion Park pad is not a rooftop'); }
   // stars unlock jet colours; the save round-trips and drops junk
   { const g = free(); g.save.stars = 14; const t0 = TOKENS[0]; air(g, t0[0], t0[1] - BODY_Y, t0[2]); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'unlock' && e.name === 'Gold jets'), 'fifteen stars unlock gold jets');
-    const s = JSON.parse(JSON.stringify(g.save)), back = parseFree(JSON.stringify(s)); ok(back.stars === 15 && back.tokens.includes(0) && back.v === 1, 'the Free Flight save loads back');
+    const s = JSON.parse(JSON.stringify(g.save)), back = parseFree(JSON.stringify(s)); ok(back.stars === 15 && back.tokens.includes(0) && back.v === 2, 'the Free Flight save loads back');
     s.jet = 'gold'; ok(parseFree(JSON.stringify(s)).jet === 'gold', 'an unlocked jet colour is kept'); s.jet = 'violet'; ok(parseFree(JSON.stringify(s)).jet === 'teal', 'a locked one is not');
-    ok(JSON.stringify(parseFree('{nope')) === JSON.stringify(freshFree()) && parseFree(JSON.stringify({ v: 2, stars: 9 })).stars === 0, 'a broken or other-version save is a fresh one');
+    ok(JSON.stringify(parseFree('{nope')) === JSON.stringify(freshFree()) && parseFree(JSON.stringify({ v: 3, stars: 9 })).stars === 0, 'a broken or other-version save is a fresh one');
+    // a v1 save (from before the districts) carries over: every id and token index means the same thing
+    const v1 = JSON.stringify({ v: 1, stars: 20, tokens: [0, 29], roofs: ['guoco', 'tree-tall'], bests: { helix: 700 }, finished: ['helix'], par: [], events: { cat: 3, pack: 1 }, jet: 'gold' });
+    const mig = migrateFree(null, v1); ok(mig.v === 2 && mig.stars === 20 && mig.tokens.join() === '0,29' && mig.roofs.join() === 'guoco,tree-tall' && mig.bests.helix === 700 && mig.events.cat === 3 && mig.jet === 'gold', 'a v1 save carries over into v2');
+    ok(migrateFree(JSON.stringify({ ...freshFree(), stars: 2 }), v1).stars === 2 && JSON.stringify(migrateFree(null, null)) === JSON.stringify(freshFree()) && JSON.stringify(migrateFree(null, '{bad')) === JSON.stringify(freshFree()), 'a v2 save wins over v1; none or a broken one is a fresh start, never a crash');
     const junk = parseFree(JSON.stringify({ v: 1, stars: -4, tokens: [1, 1, 99, 'x'], roofs: ['skypark', 'mars'], bests: { helix: 300, nope: 5 }, finished: ['helix', 'zz'], events: { cat: 2.4, dog: 3 } }));
     ok(junk.stars === 0 && junk.tokens.join() === '1' && junk.roofs.join() === 'skypark' && junk.bests.helix === 300 && !('nope' in junk.bests) && junk.finished.join() === 'helix' && junk.events.cat === 2, 'junk in a save is dropped');
-    const g2 = new FreeFlight({ seed: 1, save: back }); ok(g2.save.tokens.includes(0) && g2.tokensLeft === 29 && g2.save !== back, 'a new Free Flight picks up the saved progress (as a copy)');
+    const g2 = new FreeFlight({ seed: 1, save: back }); ok(g2.save.tokens.includes(0) && g2.tokensLeft === TOKENS.length - 1 && g2.save !== back, 'a new Free Flight picks up the saved progress (as a copy)');
     ok(JETS[0].stars === 0 && JETS.every((j, i) => !i || j.stars > JETS[i - 1].stars), 'jet colours unlock in order'); }
   // four minutes of mashing keys: never a fail, never off the map, and events keep coming
   { const g = new FreeFlight({ seed: 21 }); const r = rngT(5); let calls = 0, inp = I();
     for (let k = 0; k < 60 * 240; k++) { if (k % 40 === 0) inp = I({ mx: Math.floor(r() * 3) - 1, sx: Math.floor(r() * 3) - 1, up: r() < 0.4, down: r() < 0.2, turn: Math.floor(r() * 3) - 1, fire: r() < 0.3, boost: r() < 0.3, swap: r() < 0.02 }); for (const e of g.step(inp)) if (e.k === 'call') calls++; }
-    ok(!g.failed && !g.won && Math.abs(g.hero.x) <= 190 && Math.abs(g.hero.z) <= 190 && calls >= 3, `four minutes of mashing keys: no fail, ${calls} events called`); }
+    ok(!g.failed && !g.won && g.hero.x >= WORLD.x0 && g.hero.x <= WORLD.x1 && g.hero.z >= WORLD.z0 && g.hero.z <= WORLD.z1 && calls >= 3, `four minutes of mashing keys: no fail, ${calls} events called`); }
 }
 console.log(`skyline: ${n} checks passed`);
