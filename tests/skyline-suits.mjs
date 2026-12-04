@@ -140,7 +140,7 @@ for (let t = 0; t <= 2; t++) for (const assist of [true, false]) { const g = new
   run(g, { tractor: false }, 1);
   const s = new FreeFlight({ seed: 7, suit: FULL }); at(s, -40, 30, -20); s.step(NONE); s.event = null; s.drones = []; s.gap = 1e9;
   const se = s.spawn('storm'); ok(se.kind === 'storm' && se.ids.length === 3, 'a drone storm: three drones with help on');
-  let hurt = 0, blocked2 = 0; for (let t = 0; t < 900; t++) for (const x of s.step(I({ shield: true }))) { if (x.k === 'hurt') hurt++; if (x.k === 'block') blocked2++; }
+  let hurt = 0, blocked2 = 0; for (let t = 0; t < 900; t++) for (const x of s.step(I({ shield: true }))) { if (x.k === 'hurt') hurt++; if (x.k === 'block' || x.k === 'bounce') blocked2++; }
   ok(blocked2 > 0, `its bolts bounce off the shield (${blocked2} blocked, ${hurt} hurt while the bar ran dry)`);
   ok(s.drones.filter((d) => se.ids.includes(d.id)).length === 3, 'the storm\'s drones are still up: a shield alone only bounces bolts back');
   // the storm's charged shells: blasts glance off, and only a drone's own bolt, bounced back off the shield, breaks its shell

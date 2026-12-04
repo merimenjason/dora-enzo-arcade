@@ -385,7 +385,7 @@ export class SkylineScene {
     else if (e.k === 'shellbreak') { this.puff('fx-shock.webp', e.x, e.y, e.z, 4, 0.45); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
     else if (e.k === 'crack') { this.puff('fx-boom.webp', e.x, e.y, e.z, 3, 0.5); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
     else if (e.k === 'stun') this.puff('fx-spark.webp', e.x, e.y + 0.6, e.z, 2.4, 0.4);
-    else if (e.k === 'block') { this.bubbleFlash = 0.3; this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2, 0.3); }
+    else if (e.k === 'block' || e.k === 'bounce') { this.bubbleFlash = 0.3; this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2, 0.3); }
     else if (e.k === 'shield' && e.pop) for (let k = 0; k < 8; k++) this.puff('suit/fx-shield.webp', h.x, h.y + BODY_Y, h.z, 0.8, 0.4, new T.Vector3(Math.cos(k * 0.8) * 5, Math.sin(k * 1.3) * 3, Math.sin(k * 0.8) * 5));
     else if (e.k === 'rockets') { const F = this.heroes[this.shown]; for (const a of ANCHORS.pods) { const p = this.anchorAt(F, a); this.puff('fx-thrust.webp', p.x, p.y, p.z, 1.4, 0.35, new T.Vector3(0, 3, 0)); this.puff('fx-blast.webp', p.x, p.y, p.z, 1, 0.2); } }
     else if (e.k === 'dash') { if (this.dashFx) this.scene.remove(this.dashFx.g); const gq = this.strip(this.dashM); gq.visible = true; for (const c of gq.children) (c as T.Mesh).material = this.dashM; this.scene.add(gq); this.dashFx = { g: gq, from: new T.Vector3(h.x, h.y + BODY_Y, h.z), life: 0.5 }; this.fovKick = 1; const [bx, bz] = fwdOf(h.yaw); this.puff('fx-shock.webp', h.x - bx * 1.5, h.y + BODY_Y, h.z - bz * 1.5, 1.4, 0.25, new T.Vector3(), 3); }
@@ -453,12 +453,15 @@ export class SkylineScene {
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
     this.camYaw = h.yaw;
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
-    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 1.3, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
+    // standing, the line starts a little higher: from the body's height its first point brushed the roof the hero stands on, which
+    // pulled the camera right in and showed only the pad floor (a first-timer saw this after every landing)
+    const lift = h.state === 'stand' ? 0.8 : 0;
+    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + lift + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 1.3, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
     // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
     const q = g.goal(), below = (q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && Math.hypot(q.x - h.x, q.z - h.z) < 30;
-    this.look = damp(this.look, g.input?.down || below ? 1 : 0, 2.5, dt);
+    this.look = damp(this.look, (g.input?.down && h.state !== 'stand') || below ? 1 : 0, 2.5, dt); // once down, C still held no longer tips the view into the pad floor
     const place = (pull: number, k: number) => this.cam.position.set(cx - fx * pull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * k + this.look * 3 * k + Math.cos(t * 53) * j), cz - fz * pull);
     place(this.camPull, kk); const inside = () => insideSolid(this.cam.position.x, this.cam.position.y, this.cam.position.z, 1.1, g.solids);
     // the line test can miss a dome's curve or the look-down rise: pull the final point in until it is in open air

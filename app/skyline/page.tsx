@@ -17,7 +17,7 @@ type Screen = 'start' | 'play' | 'results';
 type Pop = { id: number; text: string; tone: 'good' | 'bad' | 'info' };
 interface FreeHud { stars: number; tokens: number; roofs: number; course: string; clock: string; event: string; left: string; time: number; secs: number }
 interface PowerHud { verb: VerbId; key: string; on: boolean; ready: number; fresh: boolean }
-interface Hud { power: { now: number; max: number; list: PowerHud[] } | null; label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null; top: [number, number, number][]; land: string | null }
+interface Hud { power: { now: number; max: number; list: PowerHud[] } | null; label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null; top: [number, number, number][]; land: string | null; hd: number; flat: number }
 const FREE_KEYS = 'Fly anywhere in the city. Calls pop up near you: follow the marker. Gold hoops start time trials. Golden tokens and rooftops count too. L opens the log';
 const art = (n: string) => `/art/skyline/${n}`;
 const MOVE: Record<string, [number, number]> = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] };
@@ -28,6 +28,8 @@ const POWER_NAME: Record<VerbId, string> = { shield: 'Shield', tractor: 'Tractor
 const POWER_KEY: Record<string, VerbId> = { KeyK: 'shield', KeyI: 'tractor', KeyU: 'pods', KeyX: 'dash' };
 /** a call's clock for the HUD: the seconds left and the share of its time left (-1: no clock, as while carrying, when the call waits for the landing) */
 const callClock = (e: { t: number; limit: number; item: string; kind: string } | null) => (!e || e.item === 'held' ? { time: -1, secs: 0 } : { time: Math.max(0, 1 - e.t / e.limit), secs: Math.max(0, Math.ceil((e.limit - e.t) / TPS)) });
+/** the pad C would land on, for the cue; in the landing stage only the pad asked for (another pad is not offered) */
+const padCue = (g: SkylineGame) => { const p = g.padUnder(); return p && g.funnels(p) ? p.name : null; };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** each visit flies its own seed, so Free Flight's first call (and the drones' draws) differ from one session to the next;
@@ -65,7 +67,8 @@ export default function SkylinePage() {
   const setPaused = (p: boolean) => { if (!p) setLog(false); pausedRef.current = p; setPausedS(p); clearKeys(); if (p) { soundRef.current?.suspend(); if (document.pointerLockElement) document.exitPointerLock(); } else soundRef.current?.resume(); };
   const setSave = (s: Save) => { saveRef.current = s; setSaveS(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private window */ } };
   const mute = () => { const m = !saveRef.current.muted; soundRef.current?.setMuted(m); setSave({ ...saveRef.current, muted: m }); };
-  const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.filter((x) => x.text !== text).slice(-2), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
+  const loopErr = useRef(false);
+  const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.filter((x) => x.text !== text).slice(-1), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
   /** the goal line and the pops under it, as [left, right, bottom + room for the marker's top half] in shares of the screen */
   const hudTop = () => [...document.querySelectorAll('.sg-goal, .sg-pops .sg-pop')].map((el): [number, number, number] => { const r = el.getBoundingClientRect(); return [(r.left - 30) / window.innerWidth, (r.right + 30) / window.innerWidth, (r.bottom + 40) / window.innerHeight]; });
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
@@ -156,7 +159,13 @@ export default function SkylinePage() {
       return { mx: Math.sign(mx), sx: Math.sign(sx), up: H.has('Space'), down: H.has('KeyC') || H.has('ControlLeft'), boost: H.has('ShiftLeft') || H.has('ShiftRight'), turn: ease.current.step(turn), look: l, fire: fireRef.current || mouseFire.current || tap, swap: sw, shield: H.has('KeyK'), tractor: H.has('KeyI'), pods: H.has('KeyU') || pt, dash: H.has('KeyX') || dt2 };
     };
     const frame = (now: number) => {
-      if (!alive) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; const g = gameRef.current, sc = sceneRef.current, F = fpsRef.current;
+      if (!alive) return; raf = requestAnimationFrame(frame);
+      // one bad frame (a renderer error, e.g. three's WebGPU 'Texture already initialized' a first-timer hit once) must not stop
+      // the loop for good: before, the throw skipped the next requestAnimationFrame and the world froze until a reload
+      try { tick(now); } catch (e) { if (!loopErr.current) console.error(e); loopErr.current = true; }
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now; const g = gameRef.current, sc = sceneRef.current, F = fpsRef.current;
       F.frames++; if (now - F.since >= 1000) { if (F.since) { F.samples.push(F.frames * 1000 / (now - F.since)); if (F.samples.length > 120) F.samples.shift(); F.avg = F.samples.reduce((a, b) => a + b, 0) / F.samples.length; } F.frames = 0; F.since = now; }
       if (g && screenRef.current === 'play' && !pausedRef.current && introRef.current < 0 && !manual.current && !failRef.current) {
         acc += dt; let n = 0;
@@ -183,11 +192,10 @@ export default function SkylinePage() {
         const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.ids.length ? ((n: number) => `${n} ${n === 1 ? 'drone' : 'drones'} to stop`)(fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length) : fe.item === 'held' ? 'carrying: land on a pad' : '', ...callClock(fe ?? null) } : null;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         const fresh = untrained(g.suit), power = g.verbs.length ? { now: g.power, max: g.powerMax, list: VERB_ORDER.filter((v) => g.has(v)).map((v) => ({ verb: v, key: VERBS[v].label, on: v === 'shield' ? g.shieldOn : v === 'tractor' ? !!g.tow : v === 'dash' ? g.dashT > 0 : g.podT > 0, ready: v === 'pods' ? 1 - g.podCd / VERBS.pods.cooldown : v === 'dash' ? 1 - g.dashCd / VERBS.dash.cooldown : 1, fresh: v === fresh })) } : null;
-        setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 5 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh, top, land: g.hero.state === 'fly' ? (g.padUnder()?.name ?? null) : null });
+        setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 8 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh, top, land: g.hero.state === 'fly' ? padCue(g) : null, hd: Math.hypot(goal.x - g.hero.x, goal.y - g.hero.y, goal.z - g.hero.z), flat: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) });
         // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
         if (g.bossOpen || g.boss?.state === 'windup') setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
-      raf = requestAnimationFrame(frame);
     };
     void import('@/lib/skyline-scene').then((m) => m.SkylineScene.create(canvasRef.current!)).then((sc) => { if (!alive) { sc.dispose(); return; } sceneRef.current = sc; sc.setSuit(suitRef.current); setReady(true); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
     raf = requestAnimationFrame(frame); const rs = () => sceneRef.current?.resize(), bl = () => { clearKeys(); if (screenRef.current === 'play' && introRef.current < 0 && gameRef.current && !gameRef.current.won) setPaused(true); };
@@ -249,6 +257,9 @@ export default function SkylinePage() {
   const markY = m && hud ? hud.top.reduce((y, [l, r, b]) => (m.x > l && m.x < r ? Math.max(y, b) : y), m.y) : 0, pinned = !!m && markY > m.y;
   const edge = m && !m.on ? { x: Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(hud?.power ? 0.64 : 0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null; // above the power panel
   const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
+  const cueOn = !!hud && typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && (!!m?.on || hud.near) && (above > 0 || hud.near || hud.kind === 'pad');
+  // the height cue sits low in the middle; a marker right behind it drops its own distance (the cue gives it) instead of overlapping
+  const hideDist = cueOn && !!m && Math.abs(m.x - 0.5) < 0.16 && markY > 1 - 200 / (typeof window === 'undefined' ? 720 : window.innerHeight);
   return (
     <main className="sg-shell" data-ready={ready ? 'true' : 'false'}>
       <canvas ref={canvasRef} className="sg-canvas" /><a className="sg-home" href="/">‹ Arcade</a><button className="sg-mute" onClick={() => { mute(); blur(); }}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
@@ -264,9 +275,9 @@ export default function SkylinePage() {
           <div className="sg-verbs">{hud.power.list.map((v) => <span key={v.verb} className={`${v.on ? 'on' : ''}${v.fresh ? ' fresh' : ''}${v.ready < 1 ? ' cool' : ''}`}><img src={art(`suit/icon-${v.verb}.webp`)} alt="" /><kbd>{v.key}</kbd><small>{v.fresh ? 'New: train it' : POWER_NAME[v.verb]}</small>{v.ready < 1 && <i style={{ height: `${(1 - v.ready) * 100}%` }} />}</span>)}</div></div>}
         {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
-        {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}${pinned ? ' pinned' : ''}`} style={{ left: `${m.x * 100}%`, top: `${markY * 100}%` }}><i /><span>{pinned ? '▲ ' : ''}{Math.round(m.dist)} m</span></div>}
-        {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} /><span>{m!.behind ? 'Behind you: turn round (Q/E)' : 'This way'}</span></div>}
-        {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && m?.on && (above > 0 || hud.near || hud.kind === 'pad') && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(m?.dist ?? 0)} m to go`}</div>}
+        {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}${pinned ? ' pinned' : ''}`} style={{ left: `${m.x * 100}%`, top: `${markY * 100}%` }}><i />{!hideDist && <span>{pinned ? '▲ ' : ''}{Math.round(hud.hd)} m</span>}</div>}
+        {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} />{!(cueOn && edge.y > 0.7) && <span>{m!.behind ? 'Behind you: turn round (Q/E)' : m!.y > 0.9 ? 'Below you' : m!.y < 0.1 ? 'Above you' : 'This way'}</span>}</div>}
+        {cueOn && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(hud.flat)} m to go`}</div>}
         {dashN > 0 && <div key={dashN} className="sg-speed" style={{ backgroundImage: `url(${art('fx-speedlines.webp')})` }} />}
         {hud.land && <div className="sg-landcue" role="status"><kbd>C</kbd><span>Hold to land: {hud.land}</span></div>}
         {banner && <div key={banner.id} className="sg-banner" role="status"><small>Now flying over</small><b>{banner.name}</b></div>}
