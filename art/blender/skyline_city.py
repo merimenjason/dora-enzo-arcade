@@ -14,7 +14,7 @@
 # - Each model is one node, its origin the middle of its base, its front facing +z in three.js (-Y in Blender), in metres.
 # - A material named after a texture in public/art/skyline/ (hdb, shophouse-a, glass-c, ...) carries no image in the glb:
 #   the scene loads <name>.webp with RepeatWrapping and repeat (1, 1), since the UVs are already in tiles. The unique
-#   paintings (gopuram, merlion-face, waterfall, warehouse) are embedded, as webp. A material named c-<colour> is a flat
+#   paintings (gopuram, waterfall, warehouse) are embedded, as webp. A material named c-<colour> is a flat
 #   colour (its base colour). 'glass-clear' is see-through (alpha 0.35) and 'c-water' 0.7.
 # - The sizes match lib/skyline-districts.ts and, for Marina Bay, the engine's numbers in lib/skyline-game.ts.
 import bpy, bmesh, math, os, sys, json
@@ -31,16 +31,16 @@ COLOURS = {
     'c-white': (0.95, 0.94, 0.9), 'c-cream': (0.96, 0.89, 0.76), 'c-dark': (0.12, 0.14, 0.17), 'c-glass': (0.32, 0.52, 0.62), 'c-gold': (0.95, 0.7, 0.22),
     'c-red': (0.75, 0.13, 0.1), 'c-roofgreen': (0.33, 0.5, 0.42), 'c-concrete': (0.74, 0.73, 0.7), 'c-steel': (0.8, 0.83, 0.87), 'c-leaf': (0.2, 0.42, 0.16),
     'c-purple': (0.48, 0.2, 0.62), 'c-sign': (0.86, 0.24, 0.16), 'c-tyre': (0.07, 0.07, 0.08), 'c-orange': (0.98, 0.52, 0.12), 'c-water': (0.78, 0.93, 1.0),
-    'c-pink': (0.95, 0.55, 0.62), 'c-blue': (0.22, 0.42, 0.78), 'c-yellow': (0.98, 0.82, 0.25), 'c-teal': (0.12, 0.62, 0.6), 'c-granite': (0.55, 0.53, 0.5),
+    'c-light': (1.0, 0.93, 0.62), 'c-pink': (0.95, 0.55, 0.62), 'c-blue': (0.22, 0.42, 0.78), 'c-yellow': (0.98, 0.82, 0.25), 'c-teal': (0.12, 0.62, 0.6), 'c-granite': (0.55, 0.53, 0.5),
     'glass-clear': (0.7, 0.88, 0.95),
 }
-EMBED = {'gopuram', 'merlion-face', 'waterfall', 'warehouse'}
+EMBED = {'gopuram', 'waterfall', 'warehouse'}
 # tile size in metres (width, height) for textures that repeat; paintings are fitted instead (uv 'fit')
 TILE = {
     'hdb': (12, 12), 'glass-a': (12, 12), 'glass-b': (12, 12), 'glass-c': (14, 14), 'glass-d': (12, 12), 'colonial': (10, 8), 'roof-tile': (4, 4), 'canopy': (6, 6),
     'temple-red': (10, 10), 'peoples-park': (14, 14), 'pinnacle': (10, 12), 'hawker-roof': (8, 8), 'stadium': (14, 14), 'indoor-stadium': (10, 6), 'dome-glass': (10, 10),
     'cloud-forest': (10, 10), 'bridge-iron': (4, 4), 'stone': (3, 3), 'scales': (1.6, 1.6), 'bark': (2, 3), 'bumboat': (6, 2.2), 'mbs-facade': (14, 14),
-    'lotus': (8, 10), 'esplanade': (8, 8), 'steel': (6, 2), 'plaza': (6, 6), 'roof': (8, 8), 'supertree': (6, 6), 'grass': (6, 6), 'raintree': (3, 3),
+    'lotus': (8, 10), 'esplanade': (8, 8), 'steel': (6, 2), 'plaza': (6, 6), 'roof': (8, 8), 'supertree': (6, 6), 'supertree-lattice': (5, 5), 'grass': (6, 6), 'raintree': (3, 3),
 }
 MATS = {}
 def mat(name, uv='box', axis='y'):
@@ -53,10 +53,12 @@ def mat(name, uv='box', axis='y'):
         b.inputs['Base Color'].default_value = (*COLOURS[name], 1)
         if name in ('glass-clear', 'c-water'):
             b.inputs['Alpha'].default_value = 0.35 if name == 'glass-clear' else 0.7; m.surface_render_method = 'BLENDED'
+        if name == 'c-light':  # the canopy lights glow (exported as an emissive factor; the scene keeps it bright)
+            b.inputs['Emission Color'].default_value = (*COLOURS[name], 1); b.inputs['Emission Strength'].default_value = 2.5
     else:
         im = bpy.data.images.load(os.path.join(TEX, name + '.webp'), check_existing=True); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im
         nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
-        if name in ('raintree', 'palm'):
+        if name in ('raintree', 'palm', 'supertree-lattice'):
             nt.links.new(t.outputs['Alpha'], b.inputs['Alpha']); m.surface_render_method = 'DITHERED'; m.use_backface_culling = False
     MATS[name] = m; return m
 
@@ -226,13 +228,16 @@ def merlion():
     p.append(loft(tail, 10, 'scales'))
     p.append(place(ellipsoid(0.25, 1.1, 1.0, seg=10, rings=6, m='stone'), (-2.1, 1.3, 8.2), (0.5, 0, 0.4)))      # tail fin
     for s in (1, -1): p.append(place(ellipsoid(1.1, 0.2, 0.7, seg=10, rings=6, m='stone'), (0.9, s * 1.75, 5.8), (s * 0.5, -0.4, 0)))  # pectoral fins
-    head = ellipsoid(1.75, 1.65, 1.8, 0.9, 0, 10.6, 16, 10, 'stone')
-    head.data.materials.append(mat('merlion-face', uv='fit', axis='y'))
-    for f in head.data.polygons:
-        if f.normal.x > 0.35 and abs(f.center.y) < 1.35 and f.center.z > 9.4: f.material_index = 1
-    p.append(head)
+    p.append(ellipsoid(1.75, 1.65, 1.8, 0.9, 0, 10.6, 16, 10, 'stone'))
+    # the face is modelled, not painted: deep-set eyes under heavy brows, a broad nose pad, and the open mouth the spout leaves
+    for s in (1, -1):
+        p.append(ellipsoid(0.24, 0.24, 0.24, 2.22, s * 0.72, 11.45, 10, 6, 'c-dark'))
+        p.append(ellipsoid(0.07, 0.07, 0.07, 2.42, s * 0.64, 11.56, 6, 4, 'c-white'))
+        p.append(place(ellipsoid(0.3, 0.5, 0.15, seg=10, rings=5, m='stone'), (2.18, s * 0.74, 11.8), (s * -0.12, 0, 0)))
+    p.append(ellipsoid(0.26, 0.36, 0.2, 3.3, 0, 11.05, 10, 5, 'c-dark'))
     p.append(ellipsoid(1.0, 0.95, 0.65, 2.4, 0, 10.75, 12, 6, 'stone'))   # the snout
     p.append(ellipsoid(0.85, 0.8, 0.35, 2.3, 0, 9.85, 12, 6, 'stone'))    # the lower jaw, open
+    p.append(ellipsoid(0.8, 0.66, 0.3, 2.55, 0, 10.2, 12, 6, 'c-dark'))    # inside the mouth
     for k in range(13):  # the mane: stone locks fanning back from the face
         a = -PI * 0.85 + k / 12 * PI * 1.7; d = Vector((-0.35, math.cos(a), math.sin(a))).normalized()
         base = Vector((0.4, 0, 10.6)) + Vector((0, d.y, d.z)) * 1.4
@@ -267,28 +272,40 @@ def mbs():
     for s in (-1, 1): parts.append(box(0.3, 80, 0.9, s * 6.1, 4, 60, m='glass-clear'))                                       # glass balustrades
     return parts
 
-@model('bay', 'artscience')
+@model('bay', 'artscience', smooth=True)
 def artscience():
-    # a lotus: a drum rising to a flat top (the pad at 19 m) and ten fingers curving out and up round it, within the engine's
-    # r 13 (the finger tips rise past its 18 m to 25 m: thin decoration with no collision)
-    parts = [cyl(5, 6.5, 18, 20, m='lotus', cap='c-white'), cyl(7, 7, 1, 24, z=18, m='c-white', cap='plaza')]
+    # the lotus: a low rounded bowl on a lily pond, and ten broad white fingers of varied heights rising from it, curving
+    # outward and tapering to rounded tips. At the root the fingers fill the whole ring, so the building reads as one
+    # flower; their inner edges slope down to the roof pool in the middle at 18 m (the engine's cylinder top, under the
+    # pad). Everything stays inside the engine's r 13; the finger tips rise past its 18 m to 26 m as thin decoration.
+    p = [ellipsoid(7.4, 7.4, 5.0, 0, 0, 5.0, 28, 10, 'lotus'), cyl(4.2, 4.2, 0.6, 20, m='c-concrete')]
+    p.append(cyl(4.0, 4.0, 18, 20, m='lotus', cap='c-water'))                       # the core under the roof pool
+    p.append(cyl(4.3, 4.3, 0.4, 20, z=17.8, m='c-white', caps=False))                # the pool's rim
+    half = PI / 10
     for k in range(10):
-        a = k / 10 * 2 * PI; tip = 19 + (k * 7 % 5) * 1.6
-        prof = []
-        for j in range(9):
-            u = j / 8; r = 5.5 + 6.4 * u ** 1.5; z = 2 + (tip - 2) * u; w = 4.6 * (1 - 0.7 * u)
-            prof.append((r, z, w))
-        bm = bmesh.new(); vs = []
-        for r, z, w in prof:
-            row = []
-            for s, t in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
-                rr = r + t * 0.9; row.append(bm.verts.new((rr * math.cos(a) - s * w / 2 * math.sin(a), rr * math.sin(a) + s * w / 2 * math.cos(a), z - t * 0.4)))
-            vs.append(row)
-        for i in range(len(vs) - 1):
-            for j in range(4): bm.faces.new([vs[i][j], vs[i][(j + 1) % 4], vs[i + 1][(j + 1) % 4], vs[i + 1][j]])
-        bm.faces.new(vs[-1]); bm.normal_update(); o = obj_from_bm(bm, 'f', 'lotus'); fix_normals(o); parts.append(o)
-    parts.append(cyl(12, 12, 0.3, 32, m='c-water'))  # the lily pond round its foot
-    return parts
+        a = k / 10 * 2 * PI; tip = 20 + 6 * (0.5 + 0.5 * math.cos(a - 0.6)) + 0.8 * ((k * 7) % 3 - 1); tip = min(tip, 26)
+        bm = bmesh.new(); rows = []; S = 12
+        for j in range(S + 1):
+            s_ = j / S * 0.97
+            rb = 6.6 + 5.8 * s_ ** 2.0; zb = 4.6 + (tip - 4.6) * s_ ** 1.0         # the outer, lower edge
+            rt = 3.9 + (6.6 + 5.8 * 0.97 ** 2.0 - 3.9) * s_ ** 1.2; zt = 18 + (tip - 18) * s_   # the inner, upper edge
+            ph = half * 0.985 * math.sqrt(max(0.0, 1 - s_ ** 1.7))                   # tapering to a rounded tip
+            ring = []
+            for t in (-1, -0.5, 0, 0.5, 1):
+                bulge = 0.45 * (1 - t * t) * (1 - s_)
+                ring.append(bm.verts.new(((rb + bulge) * math.cos(a + t * ph), (rb + bulge) * math.sin(a + t * ph), zb)))
+            for t in (1, 0.5, 0, -0.5, -1):
+                ring.append(bm.verts.new((rt * math.cos(a + t * ph), rt * math.sin(a + t * ph), zt)))
+            rows.append(ring)
+        n = len(rows[0])
+        for i in range(S):
+            for q in range(n): bm.faces.new([rows[i][q], rows[i][(q + 1) % n], rows[i + 1][(q + 1) % n], rows[i + 1][q]])
+        bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
+        bm.normal_update(); o = obj_from_bm(bm, 'petal', 'lotus'); fix_normals(o); p.append(o)
+    p.append(cyl(12.8, 12.8, 0.25, 40, m='c-water'))                                  # the lily pond
+    for k in range(14):
+        a = k * 2.4; r = 9.5 + (k * 5 % 3); p.append(cyl(0.9, 0.9, 0.05, 8, r * math.cos(a), r * math.sin(a), 0.26, m='c-leaf'))
+    return p
 
 @model('bay', 'esplanade-dome', smooth=False)
 def esplanade_dome():
@@ -302,10 +319,32 @@ def esplanade_dome():
 
 @model('bay', 'esplanade-terrace')
 def esplanade_terrace():
-    # the roof terrace (x -28..-18, z -90..-80, 9 high): a garden deck with railings and a stair tower
-    p = [box(10, 10, 8.6, m='c-cream', top='c-concrete'), box(10, 10, 0.4, z=8.6, m='c-white', top='plaza')]
-    for s in (-1, 1): p += [box(10, 0.15, 0.9, 0, s * 4.92, 9, m='glass-clear'), box(0.15, 10, 0.9, s * 4.92, 0, 9, m='glass-clear')]
-    p += [box(0.1, 9.6, 1.2, -5.02, 0, 2.5, m='c-glass'), box(9.6, 0.1, 1.2, 0, 5.02, 5.2, m='c-glass')]
+    # the Esplanade's roof terrace block (the engine's box x -28..-18, z -90..-80, 9 high, kept exactly) and, in front of
+    # it on the waterfront, the Outdoor Theatre: seating steps down to a stage under a curved canopy. The block has the
+    # Esplanade's spiky sunshade fins on its glass, a roof garden with tree planters at the corners (the pad's middle
+    # stays clear) and glass railings. The steps and the stage (local +z, south, out to 13.5 m) are low decoration
+    # with no collision.
+    p = [box(10, 10, 8.6, m='c-glass', top='c-concrete'), box(10.2, 10.2, 0.5, z=0, m='c-granite'), box(10, 10, 0.4, z=8.6, m='c-white', top='plaza')]
+    for z0 in (2.9, 5.8): p.append(box(10.05, 10.05, 0.3, z=z0, m='c-cream'))
+    for sx, sy, ax in ((0, -5.06, 'x'), (5.06, 0, 'y'), (-5.06, 0, 'y'), (0, 5.06, 'x')):  # triangular sunshade fins
+        for k in range(-4, 5):
+            for z0 in (0.6, 3.5, 6.3):
+                x, y = (sx + k * 1.05, sy) if ax == 'x' else (sx, sy + k * 1.05)
+                out = Vector((sx, sy, 0)).normalized() * 0.5
+                p.append(poly([(x - (0.45 if ax == 'x' else 0), y - (0.45 if ax == 'y' else 0), z0), (x + (0.45 if ax == 'x' else 0), y + (0.45 if ax == 'y' else 0), z0),
+                               (x + out.x, y + out.y, z0 + 1.9)], [[0, 1, 2]], 'c-steel'))
+    for s in (-1, 1): p += [box(10, 0.12, 1.0, 0, s * 4.94, 9, m='glass-clear'), box(0.12, 10, 1.0, s * 4.94, 0, 9, m='glass-clear')]
+    for sx in (-3.6, 3.6):
+        for sy in (-3.6, 3.6):
+            p += [box(1.6, 1.6, 0.7, sx, sy, 9, m='c-concrete', top='grass'), cyl(0.15, 0.12, 1.2, 6, sx, sy, 9.7, m='bark')]
+            p.append(ellipsoid(1.3, 1.3, 1.0, sx, sy, 11.4, 10, 6, 'c-leaf'))
+    for k, (h, d) in enumerate(((3.0, 1.3), (2.25, 1.3), (1.5, 1.3), (0.75, 1.3))):        # seating steps to the stage
+        p.append(box(10, d, h, 0, -5 - d / 2 - k * d, 0, m='c-concrete', top='plaza'))
+    p.append(box(9, 3.6, 0.7, 0, -12.0, 0, m='c-dark', top='c-dark'))                       # the stage
+    for sx in (-4.2, 4.2): p.append(cyl(0.18, 0.18, 5.6, 8, sx, -10.4, 0, m='c-steel'))
+    shell = [(math.cos(t) * 2.6 - 10.9, 3.6 + math.sin(t) * 2.2) for t in [PI * 0.1 + j / 10 * PI * 0.8 for j in range(11)]]
+    prof = [(y, z) for y, z in shell] + [(y, z - 0.3) for y, z in shell[::-1]]
+    p.append(prism(prof, 10, 'x', m='c-white', caps='c-white'))                              # the curved stage canopy
     return p
 
 @model('bay', 'helix')
@@ -553,36 +592,45 @@ def viaduct():
 # ---------------------------------------------------------------------------------------------------------- Gardens by the Bay
 @model('gardens', 'supertree-trunk')
 def supertree_trunk():
-    # 30 m tall here (the texture tiles every 6 m up it): the scene scales it in y by h / 30 for each tree and sets the crown
-    # on top at h - 3; a concrete core and a planted lattice tapering up, so the tile stretches at most 1.33 times
-    H = 30; p = [cyl(1.0, 0.7, H, 10, m='c-concrete')]
-    bm = bmesh.new(); seg = 12; rings = []
-    for j in range(7):
-        u = j / 6; r = 2.6 - 1.0 * u + 0.5 * u ** 4
-        rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI + j * 0.13), r * math.sin(k / seg * 2 * PI + j * 0.13), u * H)) for k in range(seg)])
-    for j in range(6):
+    # 30 m tall here (the scene scales it in y by h / 30 and sets the crown on top at h - 3): a trunk flared at the foot and
+    # wrapped in planted panels (the painted 'supertree' texture, tiled every 6 m), with purple steel ribs spiralling up it
+    H = 30; p = []
+    bm = bmesh.new(); seg = 16; rings = []
+    for j in range(11):
+        u = j / 10; r = 1.9 + 1.6 * (1 - u) ** 5
+        rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI), r * math.sin(k / seg * 2 * PI), u * H)) for k in range(seg)])
+    for j in range(10):
         for k in range(seg): bm.faces.new([rings[j][k], rings[j][(k + 1) % seg], rings[j + 1][(k + 1) % seg], rings[j + 1][k]])
-    bm.normal_update(); o = obj_from_bm(bm, 's', mat('supertree', uv='cyl')); p.append(o)
+    bm.normal_update(); p.append(obj_from_bm(bm, 's', mat('supertree', uv='cyl')))
+    for k in range(8):
+        a0 = k / 8 * 2 * PI
+        pts = [((1.9 + 1.6 * (1 - u) ** 5 + 0.12) * math.cos(a0 + u * 1.2), (1.9 + 1.6 * (1 - u) ** 5 + 0.12) * math.sin(a0 + u * 1.2), u * H) for u in [j / 12 for j in range(13)]]
+        p.append(tube(pts, 0.14, 4, 'c-purple'))
     return p
 
 @model('gardens', 'supertree-crown')
 def supertree_crown():
-    # the crown, 4 m tall and 8 m in radius (as the engine's crown solid), the scene sets its base at the tree's height minus 3:
-    # an open funnel of purple ribs, a ring at the rim and a lattice deck across the top to land on
-    p = []
-    bm = bmesh.new(); seg = 20; inner, outer = [], []
-    for k in range(seg):
-        a = k / seg * 2 * PI; inner.append(bm.verts.new((1.6 * math.cos(a), 1.6 * math.sin(a), 0))); outer.append(bm.verts.new((8 * math.cos(a), 8 * math.sin(a), 4)))
-    for k in range(seg): bm.faces.new([inner[k], inner[(k + 1) % seg], outer[(k + 1) % seg], outer[k]])
-    # the underside, a hair below, facing down: the funnel is seen from below as often as from above
-    inner2 = [bm.verts.new(v.co + Vector((0, 0, -0.08))) for v in inner]; outer2 = [bm.verts.new(v.co + Vector((0, 0, -0.08))) for v in outer]
-    for k in range(seg): bm.faces.new([outer2[k], outer2[(k + 1) % seg], inner2[(k + 1) % seg], inner2[k]])
-    bm.normal_update(); o = obj_from_bm(bm, 'c', 'supertree'); p.append(o)
+    # the canopy, placed at the tree's height minus 3: a wide inverted cone of purple-magenta steel lattice (the alpha-cut
+    # supertree-lattice texture over radial ribs and rings) flaring from the trunk 10 m below to its 8 m rim at +4 (the
+    # engine's crown solid is r 8 from -0 to +4), a lattice deck across the rim to land on, and warm canopy lights
+    p = []; seg = 24; R0, R1, Z0, Z1 = 1.9, 8.0, -10.0, 4.0
+    prof = [(R0 + (R1 - R0) * t ** 1.7, Z0 + (Z1 - Z0) * t) for t in [j / 10 for j in range(11)]]
+    bm = bmesh.new(); rings = [[bm.verts.new((r * math.cos(k / seg * 2 * PI), r * math.sin(k / seg * 2 * PI), z)) for k in range(seg)] for r, z in prof]
+    for j in range(len(rings) - 1):
+        for k in range(seg): bm.faces.new([rings[j][k], rings[j][(k + 1) % seg], rings[j + 1][(k + 1) % seg], rings[j + 1][k]])
+    bm.normal_update(); p.append(obj_from_bm(bm, 'funnel', mat('supertree-lattice', uv='cyl')))
     for k in range(12):
-        a = k / 12 * 2 * PI; p.append(tube([(1.6 * math.cos(a), 1.6 * math.sin(a), 0), (5 * math.cos(a + 0.2), 5 * math.sin(a + 0.2), 2.6), (8.2 * math.cos(a + 0.3), 8.2 * math.sin(a + 0.3), 4)], 0.16, 4, 'c-purple'))
-    p.append(tube([(8.1 * math.cos(a), 8.1 * math.sin(a), 4) for a in [k / 32 * 2 * PI for k in range(32)]], 0.22, 4, 'c-purple', closed=True))
-    p.append(cyl(7.6, 7.6, 0.15, 24, z=3.85, m='c-purple', cap='supertree'))
-    for k in range(8): a = k / 8 * 2 * PI; p.append(ellipsoid(0.45, 0.45, 0.3, 7.6 * math.cos(a), 7.6 * math.sin(a), 4.1, 8, 4, 'c-yellow'))
+        a = k / 12 * 2 * PI; p.append(tube([(r * math.cos(a), r * math.sin(a), z) for r, z in prof], 0.2, 4, 'c-purple'))
+    for j in (4, 6, 8, 10):
+        r, z = prof[j]; p.append(tube([(r * math.cos(a), r * math.sin(a), z) for a in [k / 24 * 2 * PI for k in range(24)]], 0.28 if j == 10 else 0.16, 4, 'c-purple', closed=True))
+    for k in range(12):  # the deck across the rim: spokes and rings of steel, open to the sky like the canopy
+        a = k / 12 * 2 * PI; p.append(tube([(0, 0, 3.9), (7.9 * math.cos(a), 7.9 * math.sin(a), 3.9)], 0.12, 4, 'c-purple'))
+    for r in (2.6, 5.2): p.append(tube([(r * math.cos(a), r * math.sin(a), 3.9) for a in [k / 32 * 2 * PI for k in range(32)]], 0.12, 4, 'c-purple', closed=True))
+    p.append(cyl(2.2, 2.2, 0.5, 16, z=Z0 - 0.3, m='c-purple'))
+    for k in range(20):
+        a = k / 20 * 2 * PI + 0.13; p.append(ellipsoid(0.24, 0.24, 0.24, 8.1 * math.cos(a), 8.1 * math.sin(a), 4.25, 6, 3, 'c-light'))
+    for k in range(8):
+        a = k / 8 * 2 * PI + 0.13; r, z = prof[6]; p.append(ellipsoid(0.24, 0.24, 0.24, r * math.cos(a), r * math.sin(a), z, 6, 3, 'c-light'))
     return p
 
 @model('gardens', 'skyway')

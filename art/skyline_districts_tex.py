@@ -11,7 +11,7 @@ src = sys.argv[1]; out = os.path.join(os.path.dirname(os.path.abspath(__file__))
 TILES = ['hdb', 'glass-c', 'glass-d', 'colonial', 'roof-tile', 'canopy', 'temple-red', 'peoples-park', 'pinnacle', 'hawker-roof', 'stadium', 'indoor-stadium',
          'dome-glass', 'cloud-forest', 'bridge-iron', 'stone', 'scales', 'water-bay', 'water-river', 'grass', 'road', 'bark', 'bumboat', 'bus', 'mrt', 'car',
          'panel-dora', 'panel-enzo', 'shophouse-a', 'shophouse-b', 'shophouse-c', 'shophouse-d']
-PAINT = {'warehouse': 1024, 'gopuram': 1024, 'merlion-face': 512, 'waterfall': 512}
+PAINT = {'warehouse': 1024, 'gopuram': 1024, 'waterfall': 512}  # (merlion-face was dropped: the face is modelled)
 SKY = ['sky-golden', 'sky-dusk']
 SPRITES = ['raintree', 'palm']
 def save(name, im, q=82):
