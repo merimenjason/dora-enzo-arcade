@@ -42,7 +42,10 @@ export interface Mark { x: number; y: number; on: boolean; behind: boolean; dist
 export class SkylineScene {
   backend: 'webgpu' | 'webgl2' = 'webgl2';
   private r: T.WebGPURenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(62, 16 / 9, 0.3, 1400); private pipe!: T.RenderPipeline;
-  private tex = new T.TextureLoader(); private loader = new GLTFLoader(); private ramp: T.DataTexture; private texs: Record<string, T.Texture> = {};
+  private texLeft = 0;
+  // every painted texture goes through this manager, so the scene is ready only once they have all arrived (a texture
+  // uploaded while its image is still coming in can trip WebGPU's "Texture already initialized")
+  private texMgr = ((m: T.LoadingManager) => { const st = m.itemStart.bind(m), en = m.itemEnd.bind(m); m.itemStart = (u) => { this.texLeft++; st(u); }; m.itemEnd = (u) => { this.texLeft--; en(u); }; return m; })(new T.LoadingManager()); private tex = new T.TextureLoader(this.texMgr); private loader = new GLTFLoader(); private ramp: T.DataTexture; private texs: Record<string, T.Texture> = {};
   private heroes!: Record<Who, Fig>; private shown: Who = 'dora'; private droneG!: GLTF; private mech!: Bot; private shutter!: T.Mesh; private cabGlow!: T.Sprite;
   private drones = new Map<number, Bot>(); private shots = new Map<number, T.Sprite>(); private fx: Fx[] = []; private now = 0; private shake = 0;
   private rings: T.Mesh[] = []; private padGlow = new Map<string, T.Mesh>(); private beacon!: T.Group; private worker!: T.Sprite; private hookLine!: T.Mesh; private held!: T.Sprite;
@@ -50,9 +53,11 @@ export class SkylineScene {
   // Free Flight: the rooftop pads and new stalls (shown only there), the course hoops, the tokens, the event sprites
   private freeOnly: T.Object3D[] = []; private hoops: T.Mesh[][] = []; private tokens: T.Sprite[] = []; private items: Record<string, T.Sprite> = {}; private kid!: T.Sprite; private callMark!: T.Mesh; private shows: { s: T.Sprite; life: number }[] = [];
   private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
-  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true;
+  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh;
 
-  static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
+  static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); await s.textures(); s.resize(); return s; }
+  /** resolves once every texture asked for so far has loaded (or failed), or after 20 s at the latest */
+  private textures() { return new Promise<void>((ok) => { const t0 = performance.now(), poll = () => (this.texLeft <= 0 || performance.now() - t0 > 20000 ? ok() : setTimeout(poll, 50)); poll(); }); }
   private constructor(r: T.WebGPURenderer) {
     this.r = r; this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false;
@@ -241,6 +246,13 @@ export class SkylineScene {
   private freeMarks(ringM: T.MeshBasicNodeMaterial) {
     const S = this.scene, padM = this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true }), keep = (o: T.Object3D) => { o.visible = false; this.freeOnly.push(o); return o; };
     for (const p of ROOF_PADS) keep(this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), padM, p.x, p.y + 0.06, p.z, true));
+    // the CBD rooftop pads stand on a helideck (the engine's 1.2 m roof slab) on a mast down into the tower, so none floats
+    // over the new towers' pointed crowns
+    const deckM = this.toon(null, 0xd8dee2, 0.2), mastM = this.toon(null, 0x8a969c, 0.2);
+    for (const p of ROOF_PADS.filter((q) => ['guoco', 'raffles', 'republic', 'uob', 'fullerton'].includes(q.id))) {
+      keep(this.add(new T.CylinderGeometry(p.r + 0.4, p.r + 0.2, 1.2, 32), deckM, p.x, p.y - 0.6, p.z));
+      keep(this.add(new T.CylinderGeometry(1.1, 1.6, 24, 12), mastM, p.x, p.y - 13.2, p.z));
+    }
     // Satay by the Bay and Lau Pa Sat: stall rows the satay snatchers also raid (Maxwell and Clarke Quay are district models),
     // with the painted hawker board on the front
     for (const s of STALLS.filter((q) => q.build)) {
@@ -351,14 +363,14 @@ export class SkylineScene {
     this.fx = this.fx.filter((f) => { if (f.life > 0) return true; this.scene.remove(f.s); return false; });
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
-    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.8, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
+    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 1.3, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
     // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
     const q = g.goal(), below = (q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && Math.hypot(q.x - h.x, q.z - h.z) < 30;
     this.look = damp(this.look, g.input?.down || below ? 1 : 0, 2.5, dt);
     const place = (pull: number, k: number) => this.cam.position.set(cx - fx * pull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * k + this.look * 3 * k + Math.cos(t * 53) * j), cz - fz * pull);
-    place(this.camPull, kk); const inside = () => insideSolid(this.cam.position.x, this.cam.position.y, this.cam.position.z, 0.7, g.solids);
+    place(this.camPull, kk); const inside = () => insideSolid(this.cam.position.x, this.cam.position.y, this.cam.position.z, 1.1, g.solids);
     // the line test can miss a dome's curve or the look-down rise: pull the final point in until it is in open air
     for (let pull = this.camPull; inside() && pull > 1.2; pull -= 0.4) { this.camPull = pull; place(pull, pull / CAM_BACK); }
     this.camOk = !inside();
@@ -366,6 +378,11 @@ export class SkylineScene {
     // a camera squeezed right up against the hero (a wall behind) would see only the back of the head: hide the hero instead
     this.heroes[this.shown].root.visible = this.camPull > 2.8;
     for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 3.2;
+    // the landing spot: a dark disc straight below the hero on whatever is under them (the sun's shadow falls aside)
+    if (!this.drop) { this.drop = new T.Mesh(new T.CircleGeometry(0.9, 24).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0x0b1f2a, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); this.drop.renderOrder = 2; this.scene.add(this.drop); }
+    { let top = 0; for (let y = h.y; y > 0; y -= 0.5) if (insideSolid(h.x, y, h.z, 0.05, g.solids)) { top = y; while (insideSolid(h.x, top + 0.1, h.z, 0.05, g.solids)) top += 0.1; break; }
+      this.drop.visible = h.state !== 'stand' && h.y - top > 1.5;
+      this.drop.position.set(h.x, top + 0.08, h.z); this.drop.scale.setScalar(1 + Math.min(1, (h.y - top) / 40)); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.city3.update(g.t, t, this.cam.position);
     this.r.info.reset(); this.pipe.render();
