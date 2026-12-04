@@ -654,7 +654,7 @@ export class FreeFlight extends SkylineGame {
         const first = this.save.shows === 0; this.save.shows++;
         ev.push({ k: 'showdone', stars: s.stars, first });
         if (first) ev.push({ k: 'unlock', name: 'the Marina lights paint job (Workshop, G)' });
-        this.show = { ...freshShow(), next: SHOW.every, n: s.n + 1 }; this.gap = Math.max(this.gap, 300);
+        this.show = { ...freshShow(), next: SHOW.every, n: s.n + 1 }; this.gap = Math.max(this.gap, 20 * TPS); // a quiet spell, so the show's end and its stars land before the next call
       }
     }
   }
@@ -667,7 +667,7 @@ export class FreeFlight extends SkylineGame {
         this.drones.push(d); s.barges[i].ids.push(d.id);
       }
     });
-    this.go(s, 'barges', 'SwarmCo drones are hijacking the launch barges! Blast them off before the meters fill', ev);
+    this.go(s, 'barges', 'Hijackers on the barges! Blast them off: J', ev);
   }
   /** a hijacker: flies down to its barge, then circles low over the deck, tampering with the launch racks ('attack') */
   private tickHijacker(d: Drone) {

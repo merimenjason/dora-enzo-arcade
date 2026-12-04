@@ -66,6 +66,6 @@ for (const assist of [true, false]) for (const [name, m] of [...Object.entries(M
   const r = playFree(m, g, seed, (_, ev) => { const d = ev.find((e) => e.k === 'showdone'); if (d) res = d; return !!d; }, 240);
   const saved = r.events.filter((e) => e.k === 'barge' && e.saved).length, hoops = r.events.filter((e) => e.k === 'hoop').length;
   if (name === 'slow') ok(r.ok && saved >= 2, `a slow player (${assist ? 'help on' : 'help off'}, seed ${seed}) still finishes the show and saves ${saved} of 3 barges`);
-  else ok(r.ok && res.stars === SHOW_MAX && saved === 3 && hoops === TRAIL.length, `${name} (${assist ? 'help on' : 'help off'}, seed ${seed}) clears the show: 3 barges, ${hoops} hoops, ${res?.stars} stars in ${(r.ticks / TPS).toFixed(0)} s`);
+  else ok(r.ok && res.stars === SHOW_MAX && g.save.stars >= SHOW_MAX && saved === 3 && hoops === TRAIL.length, `${name} (${assist ? 'help on' : 'help off'}, seed ${seed}) clears the show: 3 barges, ${hoops} hoops, ${res?.stars} stars in ${(r.ticks / TPS).toFixed(0)} s`);
 }
 console.log(`skyline night: ${n} checks passed`);

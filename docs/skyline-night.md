@@ -25,7 +25,7 @@ Data and numbers are in `lib/skyline-night.ts` (`SHOW`, `BARGES`, `TRAIL`, `SHOW
 | Finale | The saved barges fire a 6 s barrage, ending on a big burst that frames the skyline. The marker says "face the bay and watch the sky". | 6 s |
 | Photo | The camera holds for 3 s in front of the hero, who waves (`sk-photo` clip), and the HUD fades. | 3 s |
 
-**Stars:** 2 for each saved barge, 1 for each hoop and 3 for saving every barge, so 16 at most (`SHOW_MAX`). The first finished show unlocks **Marina lights** (`PAINTS` in `lib/skyline-suits.ts`, `show: true`), which opens on `FreeSave.shows > 0`, not on stars. Turning the sky back to day ends a show quietly.
+**Stars:** 2 for each saved barge, 1 for each hoop and 3 for saving every barge, so 16 at most (`SHOW_MAX`). Each barge and hoop pays as it comes, so the star counter climbs through the show; the bonus comes at the end, followed by 20 s with no new call so the end lands. The first finished show unlocks **Marina lights** (`PAINTS` in `lib/skyline-suits.ts`, `show: true`), which opens on `FreeSave.shows > 0`, not on stars. Turning the sky back to day ends a show quietly.
 
 ## Art
 
@@ -48,11 +48,11 @@ Measured by `tests/e2e/skyline-night.mjs` (muted Chromium on an Apple-silicon Ma
 
 | Where | fps | Draw calls | Triangles |
 | --- | --- | --- | --- |
-| Marina Bay | 60.0 | 260 | 440,443 |
-| Singapore River | 60.0 | 397 | 380,363 |
-| Chinatown | 60.0 | 525 | 476,899 |
+| Marina Bay | 60.0 | 259 | 438,781 |
+| Singapore River | 60.0 | 343 | 374,405 |
+| Chinatown | 60.0 | 507 | 474,913 |
 | Kallang | 60.0 | 168 | 290,695 |
-| Gardens by the Bay | 60.0 | 156 | 339,487 |
+| Gardens by the Bay | 60.0 | 175 | 341,475 |
 | The finale | 60.0 | | |
 
 ## Tests
@@ -60,3 +60,18 @@ Measured by `tests/e2e/skyline-night.mjs` (muted Chromium on an Apple-silicon Ma
 - `tests/skyline-night.mjs` (in `npm test` and `npm run test:skyline`): no show by day, each step in turn for an idle hero, barges lost when left alone, skipped hoops, the finale and the photo (the hero holds still and poses), the stars and the paint unlock, the sky turned to day, the same seed giving the same show, and the human-delay bots (casual and steady, help on and off, three seeds each) clearing the whole show for 16 stars in about 61 to 66 s. A slow player with half-second reactions still saves at least two barges.
 - `tests/skyline-models.mjs` checks the `sk-photo` clips start from each hero's rest pose and move the arms.
 - `tests/e2e/skyline-night.mjs` (in `npm run test:e2e:skyline`) plays it in a muted browser: Night on the sky picker, the announcement, blasting the hijackers off the barges with J, the trail with W, the finale, the photo (the camera held, the HUD faded), the stars, the paint job unlocked and worn by both heroes in the Workshop, readable text at every step, and the frame rate above.
+
+## Blind play
+
+Two first-timer agents were given only the URL and "play this game; try the night sky", in muted Chromium with keys and screenshots only.
+
+- The first one tripped over:
+  - the Night hint, which showed only in the opening banner;
+  - a long call label that pushed the banner over the show panel;
+  - barge stars that did not appear in the counter until the show ended.
+  
+  Fixes: the start card now mentions Night, the labels are shorter, and stars pay as each barge and hoop is earned. (Its run was also cut short when the dev server hot-reloaded mid-show.)
+- The second one found Night from the start card and finished the show.
+  - It tripped over a long toast covering the barge panel, the last trail hoop saying "Finish!", and a new call arriving seconds after the photo.
+  - Fixes: a shorter toast, "Hoop 7 of 7 +1 ★", and the 20 s quiet spell.
+  - Still open: the trail's rainbow hoops can be confused with the time trials' gold start hoops, which stay on screen during the show.

@@ -129,7 +129,7 @@ export default function SkylinePage() {
       else if (e.k === 'token') { pop(`Golden token ${e.n} of ${e.of} +1 ★`, 'good', 1600); keep(); }
       else if (e.k === 'roof') { pop(`First landing on ${freePad(e.pad).name}: ${e.n} of ${e.of} rooftops +1 ★`, 'good', 2400); keep(); }
       else if (e.k === 'course') pop(`${COURSES.find((c) => c.id === e.id)!.name}: go! Fly through the hoops`, 'info', 2000);
-      else if (e.k === 'hoop') { pop(e.n === e.of ? 'Finish!' : `Hoop ${e.n} of ${e.of}${g.show?.phase === 'trail' ? ' +1 ★' : ''}`, 'good', 800); if (g.show?.phase === 'trail') keep(); }
+      else if (e.k === 'hoop') { pop(g.showOn ? `Hoop ${e.n} of ${e.of} +1 ★` : e.n === e.of ? 'Finish!' : `Hoop ${e.n} of ${e.of}`, 'good', 800); if (g.showOn) keep(); }
       else if (e.k === 'finish') { const c = COURSES.find((q) => q.id === e.id)!; pop(`${c.name}: ${fmtT(e.ticks)} s${e.best ? ' · best!' : ''}${e.stars ? ` +${e.stars} ★` : ''}`, 'good', 3200); keep(); }
       else if (e.k === 'quit') pop('Course dropped: fly through its start hoop to try again', 'bad', 2400);
       else if (e.k === 'unlock') { pop(`Unlocked: ${e.name}! Pick them in the log (L)`, 'good', 3200); keep(); }
