@@ -54,6 +54,17 @@ export class SkylineSound {
       case 'strike': if (e.a === 'slam') { this.tone(70, 0.6, 'sine', 0.5, 35); this.hiss(0.7, 300, 0.5); } else if (e.a === 'sweep') this.hiss(0.6, 1200, 0.4); break;
       case 'phase': this.tone(90, 0.8, 'sawtooth', 0.25, 45); break;
       case 'win': for (let k = 0; k < 6; k++) this.tone(this.note(k + 1), 0.5, 'triangle', 0.16, undefined, k * 0.12); break;
+      // Free Flight: a two-note call for an event, a bright chime per token and hoop (climbing the scale), a soft ping when a token is near
+      case 'call': this.tone(660, 0.18, 'triangle', 0.14); this.tone(990, 0.25, 'triangle', 0.12, undefined, 0.14); break;
+      case 'done': case 'finish': for (let k = 0; k < 5; k++) this.tone(this.note(k + 2), 0.35, 'triangle', 0.14, undefined, k * 0.08); break;
+      case 'missed': case 'escaped': case 'quit': this.tone(440, 0.25, 'triangle', 0.1, 330); break;
+      case 'pickup': this.tone(this.note(3), 0.2, 'triangle', 0.14); this.tone(this.note(5), 0.25, 'triangle', 0.1, undefined, 0.08); break;
+      case 'token': this.tone(this.note(5), 0.18, 'sine', 0.16); this.tone(this.note(7), 0.3, 'sine', 0.12, undefined, 0.07); break;
+      case 'near': this.tone(1760, 0.12, 'sine', 0.035); break;
+      case 'hoop': this.tone(this.note(e.n), 0.35, 'triangle', 0.2); break;
+      case 'course': this.tone(this.note(0), 0.2, 'square', 0.08); this.tone(this.note(4), 0.3, 'square', 0.08, undefined, 0.12); break;
+      case 'roof': case 'unlock': for (let k = 0; k < 3; k++) this.tone(this.note(k * 2 + 1), 0.25, 'sine', 0.13, undefined, k * 0.08); break;
+      case 'respawn': this.tone(300, 0.4, 'sine', 0.12, 600); break;
       case 'fail': for (let k = 0; k < 3; k++) this.tone(330 - k * 60, 0.4, 'triangle', 0.16, undefined, k * 0.2); break;
     }
   }
