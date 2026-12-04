@@ -73,7 +73,7 @@ export default function SkylinePage() {
       else if (e.k === 'escaped') pop('A drone got away with a stick of satay!', 'bad', 1600);
       else if (e.k === 'respawn') pop('Knocked out! Back on your feet on the nearest pad', 'bad', 2400);
       else if (e.k === 'land') keep();
-      else if (e.k === 'catch' || e.k === 'splash') { if (e.k === 'splash') pop('Splash! They are fine: they climb back up for another try', 'bad', 2400); }
+      else if (e.k === 'catch' || e.k === 'splash') { if (e.k === 'splash') pop('Missed! They are fine: they climb back up for another try', 'bad', 2400); }
       else if (e.k === 'hurt') pop(e.hp > 0 ? 'Ouch!' : 'Knocked out!', 'bad', 900);
       else if (e.k === 'switch') pop(e.who === 'dora' ? 'Dora: faster boost' : 'Enzo: wider blast', 'info', 1100);
       return;
@@ -114,7 +114,7 @@ export default function SkylinePage() {
       if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage, fg = g instanceof FreeFlight ? g : null, fe = fg?.event, fc = fg?.course, cdef = fc ? COURSES.find((q) => q.id === fc.id)! : null;
-        const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · hoop ${fc!.n} of ${cdef.hoops.length - 1}` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: fe ? `${Math.max(0, Math.ceil((fe.limit - fe.t) / TPS))} s` : '' } : null;
+        const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.kind === 'pack' ? `${fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length} drones to stop` : fe.item === 'held' ? 'carrying: land on a pad' : `${Math.max(0, Math.ceil((fe.limit - fe.t) / TPS))} s left` } : null;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh });
         // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
@@ -183,7 +183,7 @@ export default function SkylinePage() {
         {hud.free ? <div className="sg-free">
           <div className="sg-tally"><span title="Stars"><img src={art('hud-star.webp')} alt="Stars" /><b>{hud.free.stars}</b></span><span title="Golden tokens"><img src={art('hud-token.webp')} alt="Golden tokens" /><b>{hud.free.tokens}/{TOKENS.length}</b></span><span title="Rooftops landed on"><img src={art('hud-roof.webp')} alt="Rooftops" /><b>{hud.free.roofs}/{ROOFTOPS.length}</b></span></div>
           {hud.free.course && <div className="sg-now"><img src={art('hud-watch.webp')} alt="" /><div><b>{hud.free.course}</b><small>{hud.free.clock}</small></div></div>}
-          {!hud.free.course && hud.free.event && <div className="sg-now"><img src={art('hud-alert.webp')} alt="" /><div><b>{hud.free.event}</b><small>{hud.free.left} left</small></div></div>}
+          {!hud.free.course && hud.free.event && <div className="sg-now"><img src={art('hud-alert.webp')} alt="" /><div><b>{hud.free.event}</b><small>{hud.free.left}</small></div></div>}
         </div> : <div className="sg-stage"><img src={art(hud.icon)} alt="" /><div><b>Stage {hud.stage + 1} of {STAGES.length}: {STAGES[hud.stage].name}</b>{hud.count && <small>{hud.count}</small>}</div></div>}
         {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
@@ -201,7 +201,7 @@ export default function SkylinePage() {
             <button className={save.stage > 0 && ready ? '' : 'sg-go'} disabled={!ready} onClick={() => start(0)}>{!ready ? (failed ? 'Could not start 3D' : 'Loading…') : save.stage > 0 ? 'New run from Stage 1 (N)' : 'Play from Stage 1 (Space)'}</button>
             <button disabled={!ready} onClick={startFree}>Free Flight (F)</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
-          <p className="sg-small">Free Flight: the whole bay, no timer, no fail. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
+          <p className="sg-small">Free Flight: the whole bay, no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
       {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>

@@ -237,7 +237,7 @@ export class SkylineScene {
     }));
     for (const [x, y, z] of TOKENS) { const s = this.art('token', 2.2); s.position.set(x, y, z); s.visible = false; S.add(s); this.tokens.push(s); }
     for (const n of ['cat-stuck-a', 'cat-stuck-b', 'cat-held', 'kite-stuck-a', 'kite-stuck-b', 'kite-held', 'tourist-fall-a', 'tourist-fall-b', 'tourist-held', 'tourist-wave']) {
-      const s = this.art(n, n.endsWith('held') ? 1.6 : 3); s.visible = false; S.add(s); this.items[n] = s;
+      const s = this.art(n, n.endsWith('held') ? 1.6 : n.startsWith('tourist-fall') ? 4 : 3); s.visible = false; S.add(s); this.items[n] = s;
     }
     this.kid = this.art('tourist-wave', 2.4); this.kid.visible = false; S.add(this.kid);
     // where an event is called: a gold hoop that pulses there for its first few seconds
