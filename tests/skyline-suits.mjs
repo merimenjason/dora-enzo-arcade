@@ -44,7 +44,8 @@ ok(SLOTS.every((s) => s.tiers.every((t) => t.parts.every((p) => PART_BONE[p]))),
   const p = parseSuit(JSON.stringify({ ...c, off: ['thrusters', 'dash'], owned: { ...c.owned, dash: 9 }, paint: 'nope', story: [0, 0, 7] }));
   ok(p.owned.dash === 1 && p.paint === 'stock' && p.story.join() === '0' && p.off.join() === 'thrusters,dash', 'a bad save is tidied, not misread');
   ok(parseSuit('{').spent === 0 && parseSuit(null).v === 1, 'no save, a fresh suit');
-  ok(PAINTS.map((x) => x.stars).join() === '0,100,250,450', 'paint jobs at 100, 250 and 450 stars');
+  ok(PAINTS.filter((x) => !x.show).map((x) => x.stars).join() === '0,100,250,450', 'paint jobs at 100, 250 and 450 stars');
+  ok(!paintOpen('lights', 9999, s) && paintOpen('lights', 0, s, 1) && PAINTS.find((x) => x.id === 'lights')?.show, 'Marina lights opens with a night show finished, not with stars');
 }
 
 // ---- stat tiers ----

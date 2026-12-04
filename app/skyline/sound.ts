@@ -1,5 +1,7 @@
 // Skyline Guardians sounds, all made with WebAudio: a fan-pack hum that rises with speed, a chime per ring that climbs the
 // scale, a zap per blast, a deep thrum while a beam charges, buzzing drones and the crane-mech's clanks and warning horn.
+// Marina Bay Lights (the night sky): a night ambience (crickets over a low city hush), each firework's boom and crackle,
+// the crowd cheering the saved barges and the finale, and a camera shutter for the photo.
 // Silent until the first key or click; M mutes.
 import { type Ev } from '@/lib/skyline-game';
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
@@ -15,6 +17,27 @@ export class SkylineSound {
       this.humG = c.createGain(); this.humG.gain.value = 0; this.hum.connect(f); f.connect(this.humG); this.humG.connect(this.out); this.hum.start();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+  private amb: { src: AudioBufferSourceNode; osc: OscillatorNode; lfo: OscillatorNode; g: GainNode } | null = null;
+  /** the night's ambience: a low hush of the city and the bay (filtered noise) and crickets (a high tone pulsed in chirps) */
+  night(on: boolean) {
+    const c = this.ctx, o = this.out; if (!c || !o || !this.noise || on === !!this.amb) return;
+    if (!on) { const a = this.amb!; this.amb = null; a.g.gain.setTargetAtTime(0, c.currentTime, 0.3); setTimeout(() => { try { a.src.stop(); a.osc.stop(); a.lfo.stop(); } catch { /* stopped */ } }, 1500); return; }
+    const g = c.createGain(); g.gain.value = 0; g.connect(o); g.gain.setTargetAtTime(1, c.currentTime, 0.8);
+    const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320; const hg = c.createGain(); hg.gain.value = 0.05; src.connect(lp); lp.connect(hg); hg.connect(g); src.start();
+    const osc = c.createOscillator(); osc.frequency.value = 4400; const cg = c.createGain(); cg.gain.value = 0; const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 14; const lg = c.createGain(); lg.gain.value = 0.006;
+    lfo.connect(lg); lg.connect(cg.gain); osc.connect(cg); cg.connect(g); osc.start(); lfo.start();
+    this.amb = { src, osc, lfo, g };
+  }
+  /** the crowd on the promenade: a swell of voices (noise through a voice band, wobbling) */
+  private cheer(dur: number, vol: number, at = 0) {
+    const c = this.ctx, o = this.out; if (!c || !o || !this.noise) return; const t = c.currentTime + at;
+    for (const f of [700, 1200, 2100]) {
+      const s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(), w = c.createOscillator(), wg = c.createGain(); s.buffer = this.noise; s.loop = true; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.4;
+      w.frequency.value = 5 + f / 600; wg.gain.value = vol * 0.25; w.connect(wg); wg.connect(g.gain);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(bp); bp.connect(g); g.connect(o); s.start(t); s.stop(t + dur + 0.05); w.start(t); w.stop(t + dur + 0.05);
+    }
   }
   setMuted(m: boolean) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 0.45; }
   suspend() { void this.ctx?.suspend(); } resume() { if (this.ctx?.state === 'suspended') void this.ctx.resume(); } dispose() { void this.ctx?.close(); this.ctx = null; }
@@ -69,6 +92,17 @@ export class SkylineSound {
       case 'course': this.tone(this.note(0), 0.2, 'square', 0.08); this.tone(this.note(4), 0.3, 'square', 0.08, undefined, 0.12); break;
       case 'roof': case 'unlock': for (let k = 0; k < 3; k++) this.tone(this.note(k * 2 + 1), 0.25, 'sine', 0.13, undefined, k * 0.08); break;
       case 'respawn': this.tone(300, 0.4, 'sine', 0.12, 600); break;
+      // the night show: a shell's whistle, then the boom (bigger for a bigger burst) and its crackle, as the sprites bloom
+      case 'burst': { const big = Math.min(1, e.size / 30); this.tone(1800, 0.5, 'sine', 0.025, 900); this.tone(70 + 30 * (1 - big), 0.9, 'sine', 0.25 + big * 0.3, 32, 0.55); this.hiss(0.5, 380, 0.25 + big * 0.25, 0.55);
+        for (let k = 0; k < 6; k++) this.hiss(0.05, 4200 + k * 300, 0.08, 0.8 + k * 0.09 + (k % 2) * 0.03); break; }
+      case 'show': if (e.phase === 'call') { for (let k = 0; k < 4; k++) this.tone(this.note([0, 2, 4, 7][k]), 0.3, 'triangle', 0.14, undefined, k * 0.12); this.cheer(1.8, 0.05, 0.3); }
+        else if (e.phase === 'barges') { for (let k = 0; k < 3; k++) this.tone(620, 0.14, 'square', 0.07, 560, k * 0.16); }
+        else if (e.phase === 'trail') this.cheer(2.2, 0.08);
+        else if (e.phase === 'finale') { this.cheer(4, 0.11); this.tone(this.note(0), 0.6, 'triangle', 0.1); this.tone(this.note(4), 0.6, 'triangle', 0.08, undefined, 0.1); }
+        else if (e.phase === 'photo') { this.hiss(0.04, 3000, 0.4); this.hiss(0.06, 1800, 0.3, 0.09); this.cheer(3, 0.12); }
+        break;
+      case 'barge': if (e.saved) { for (let k = 0; k < 3; k++) this.tone(this.note(k * 2 + 2), 0.25, 'triangle', 0.14, undefined, k * 0.07); this.cheer(1.4, 0.06); } else for (let k = 0; k < 3; k++) this.tone(400 - k * 70, 0.25, 'square', 0.08, undefined, k * 0.12); break;
+      case 'showdone': for (let k = 0; k < 6; k++) this.tone(this.note(k + 1), 0.5, 'triangle', 0.14, undefined, k * 0.1); break;
       case 'fail': for (let k = 0; k < 3; k++) this.tone(330 - k * 60, 0.4, 'triangle', 0.16, undefined, k * 0.2); break;
     }
   }

@@ -16,6 +16,8 @@ import {
 } from './skyline-game';
 import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from './skyline-free';
 import { City } from './skyline-city';
+import { NightScene } from './skyline-night-scene';
+import { SHOW_AT } from './skyline-night';
 import { ANCHORS, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
@@ -32,12 +34,13 @@ type Fig = {
 };
 /** the skins a paint job swaps, by material name */
 const PAINTED_SKINS = ['suit-panel', 'suit-fin', 'suit-dish', 'suit-cell'] as const;
-/** the skies: day, golden hour (a low warm sun) and dusk (lilac fog) */
+/** the skies: day, golden hour (a low warm sun), dusk (lilac fog) and night (a pale moon, the city lit: lib/skyline-night-scene.ts) */
 export type Sky = SkyId;
 const SKIES: Record<Sky, { map: string; bg: number; fog: number; sun: number; sunI: number; hemi: number; hemiC: number; sunAt: [number, number, number] }> = {
   day: { map: 'sky.webp', bg: 0x8fcdf0, fog: 0xbfe2f2, sun: 0xfff2dc, sunI: 2.4, hemi: 2.2, hemiC: 0xe4f2ff, sunAt: [40, 70, 25] },
   golden: { map: 'sky-golden.webp', bg: 0xf2b77a, fog: 0xf0c89a, sun: 0xffcf8a, sunI: 2.6, hemi: 1.7, hemiC: 0xffe6cc, sunAt: [70, 28, 10] },
   dusk: { map: 'sky-dusk.webp', bg: 0x8e7fa8, fog: 0x8e7fa8, sun: 0xffb4a0, sunI: 1.3, hemi: 1.25, hemiC: 0xb4a4e6, sunAt: [-60, 30, 20] },
+  night: { map: 'night/sky-night.webp', bg: 0x1a1f52, fog: 0x2a2660, sun: 0xb8c8ff, sunI: 0.45, hemi: 0.42, hemiC: 0x8a98f0, sunAt: [-40, 60, -30] },
 };
 type Bot = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; satay?: T.Object3D; parcel?: T.Object3D; glow?: T.Sprite; bits?: T.Group };
 /** Free Flight's painted sprites (art/skyline_free_art.sh): width over height, so none is stretched */
@@ -71,7 +74,9 @@ export class SkylineScene {
   private suitNow: SuitSave | null = null; private paintLoader = new T.TextureLoader();
   // the Workshop: its own little scene (the void-deck painting behind, the hero turning on the mat), drawn instead of the city
   private shopS: { scene: T.Scene; cam: T.PerspectiveCamera; pipe: T.RenderPipeline; bg: T.Mesh; who: Who | null; spin: number; fx: Fx[]; shadow: T.Mesh } | null = null;
-  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private catchCol: T.Mesh | null = null; private landFlash = 0; private baseFov = 62; private fovKick = 0;
+  private city3!: City; private hemi!: T.HemisphereLight; private heroLamp!: T.PointLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private catchCol: T.Mesh | null = null; private landFlash = 0; private baseFov = 62; private fovKick = 0;
+  // the night sky's lights and the fireworks show (lib/skyline-night-scene.ts); the photo after the finale holds the camera
+  private night!: NightScene; private far: T.Material[] = []; private photo = 0; private waterM!: T.MeshStandardNodeMaterial;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); await s.textures(); s.resize(); return s; }
   /** resolves once every texture asked for so far has loaded (or failed), or after 20 s at the latest */
@@ -82,6 +87,8 @@ export class SkylineScene {
     this.scene.background = new T.Color(0x8fcdf0); this.scene.fog = new T.Fog(0xbfe2f2, 180, 560);
     this.ramp = new T.DataTexture(new Uint8Array([140, 140, 140, 255, 210, 210, 210, 255, 255, 255, 255, 255]), 3, 1); this.ramp.minFilter = this.ramp.magFilter = T.NearestFilter; this.ramp.generateMipmaps = false; this.ramp.needsUpdate = true;
     this.hemi = new T.HemisphereLight(0xe4f2ff, 0x7a8a78, 2.2); this.scene.add(this.hemi);
+    // at night a soft lamp rides between the camera and the hero, so both heroes' fur reads against the dark city
+    this.heroLamp = new T.PointLight(0xfff0dc, 0, 16, 1.2); this.scene.add(this.heroLamp);
     const sun = this.sun = new T.DirectionalLight(0xfff2dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = -26; c.right = 26; c.top = 26; c.bottom = -26; c.near = 1; c.far = 160; sun.shadow.bias = -0.0006; this.scene.add(sun, sun.target);
     this.pipe = new T.RenderPipeline(r); this.pipe.outputNode = toonOutlinePass(this.scene, this.cam, new T.Color(0x1a2430), 0.0022); this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
@@ -113,7 +120,7 @@ export class SkylineScene {
     if (this.suitTex[n]) return this.suitTex[n];
     const t = this.tex.load(art(`suit/${n}`)); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return (this.suitTex[n] = t);
   }
-  private fig(g: GLTF, tint: number, skin: string, plumeC: number, who: Who, suit: GLTF[], clipsG: GLTF): Fig {
+  private fig(g: GLTF, tint: number, skin: string, plumeC: number, who: Who, suit: GLTF[], clipsG: GLTF, nightG: GLTF): Fig {
     const model = g.scene, mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>(); let body: T.Object3D | null = null; const bones = new Map<string, T.Object3D>(), painted: T.MeshToonNodeMaterial[] = []; let stock: T.Texture | null = null;
     model.traverse((o) => {
       if ((o as T.Bone).isBone) bones.set(o.name, o); if (o.name === 'body' && (o as T.Bone).isBone) body = o;
@@ -121,8 +128,9 @@ export class SkylineScene {
       m.material = old.name === 'whisker' || old.name === 'shine' ? new T.MeshBasicNodeMaterial({ color: old.color }) : this.toon(old.map, old.map ? tint : old.color.getHex(), 0.1);
       if (old.name === 'painted') { painted.push(m.material as T.MeshToonNodeMaterial); stock = old.map; }
     });
-    // the hero's own clips, and the four power clips (suit/clips-<who>.glb, made on the same rest pose: tracks bind by bone name)
-    for (const c of [...g.animations, ...clipsG.animations]) { const a = mixer.clipAction(c); actions.set(c.name, a); }
+    // the hero's own clips, the four power clips (suit/clips-<who>.glb, made on the same rest pose: tracks bind by bone name)
+    // and the night show's photo pose (night/clips-<who>.glb)
+    for (const c of [...g.animations, ...clipsG.animations, ...nightG.animations]) { const a = mixer.clipAction(c); actions.set(c.name, a); }
     const root = new T.Group(); model.scale.setScalar(HERO); model.position.y = -BODY_Y; root.add(model); this.scene.add(root);
     // the fan pack on the back, skinned in the hero's own trim (Dora's orange zigzag, Enzo's lime chevrons), with two
     // rooftop-fan thrusters, riding the body bone
@@ -197,9 +205,9 @@ export class SkylineScene {
 
   private async load() {
     this.city3 = new City(this.scene, this.loader, (m, c, r, x) => this.toon(m, c, r, x), this.tex);
-    const [d, e, dr, me, cd, ce, ...suit] = await Promise.all(['dora-v2', 'enzo-v2', 'drone', 'mech', 'suit/clips-dora', 'suit/clips-enzo', ...SLOTS.map((x) => `suit/${x.file.replace('.glb', '')}`)].map((n) => this.loader.loadAsync(art(`${n}.glb`))));
+    const [d, e, dr, me, cd, ce, nd, ne, ...suit] = await Promise.all(['dora-v2', 'enzo-v2', 'drone', 'mech', 'suit/clips-dora', 'suit/clips-enzo', 'night/clips-dora', 'night/clips-enzo', ...SLOTS.map((x) => `suit/${x.file.replace('.glb', '')}`)].map((n) => this.loader.loadAsync(art(`${n}.glb`))));
     await this.city3.load();
-    this.heroes = { dora: this.fig(d, 0xf0e4d4, 'panel-dora.webp', 0xff9a3a, 'dora', suit, cd), enzo: this.fig(e, 0xc8c8d0, 'panel-enzo.webp', 0x9be84a, 'enzo', suit, ce) }; this.heroes.enzo.root.visible = false; this.droneG = dr;
+    this.heroes = { dora: this.fig(d, 0xf0e4d4, 'panel-dora.webp', 0xff9a3a, 'dora', suit, cd, nd), enzo: this.fig(e, 0xc8c8d0, 'panel-enzo.webp', 0x9be84a, 'enzo', suit, ce, ne) }; this.heroes.enzo.root.visible = false; this.droneG = dr;
     this.mech = this.bot(me, 1.02); this.mech.root.visible = false;
     let cab: T.Object3D | null = null; this.mech.root.traverse((o) => { if (o.name === 'cab' && (o as T.Bone).isBone) cab = o; });
     // the cab's shutter (down while it is shut and blasts bounce off) and the glow when it is open
@@ -215,7 +223,10 @@ export class SkylineScene {
     if (k === this.sky) return; this.sky = k; const q = SKIES[k];
     this.skyM.map = this.mirror(this.t(q.map, 4, 1)); this.skyM.needsUpdate = true; this.capM.map = this.capTex(q.map); this.capM.needsUpdate = true;
     (this.scene.background as T.Color).setHex(q.bg); (this.scene.fog as T.Fog).color.setHex(q.fog); this.sun.color.setHex(q.sun); this.sun.intensity = q.sunI; this.hemi.intensity = q.hemi; this.hemi.color.setHex(q.hemiC);
+    void this.night.setNight(k === 'night'); this.waterM.color.setHex(k === 'night' ? 0x5a6cb0 : 0xd8f4ff);
   }
+  /** the night show as drawn, for the checks: bursts in the air, the hoops showing, whether the photo holds the camera */
+  nightInfo() { return { on: this.night.on, photo: this.photo > 0, ...this.night.stats() }; }
   skyNow() { return this.sky; }
   /** the city: the sky, the ground and the sea, the bay's water, the district models, and the stalls and the site */
   private city() {
@@ -240,7 +251,7 @@ export class SkylineScene {
     // every open-water sheet (the sea floor-to-horizon, the bay, the Strait, the channel) shares one material and world-space
     // UVs (one ripple tile every 7.5 m wherever it is), so there is no seam where one sheet meets the next
     const worldUV = (g: T.BufferGeometry, x0 = 0, z0 = 0) => { const pos = g.attributes.position as T.BufferAttribute, uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x0) / 180, -(pos.getZ(i) + z0) / 180); return g; };
-    this.add(worldUV(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2)), water, 0, -0.2, 0);
+    this.add(worldUV(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2)), water, 0, -0.2, 0); this.waterM = water;
     // beyond the flyable world (north, west and east): two rows of far towers, so the horizon is a city. Four facades in
     // four tints (blue glass, warm stone, green glass, HDB slabs), heights from 25 to 150 m, and shapes: plain blocks,
     // stepped towers, slim towers with a mast, long slab blocks and twin towers. Merged per facade: four draw calls.
@@ -259,7 +270,9 @@ export class SkylineScene {
       const [x, z] = side === 0 ? [WORLD.x0 + u * (WORLD.x1 - WORLD.x0), WORLD.z0 - off] : side === 1 ? [WORLD.x0 - off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0)] : [WORLD.x1 + off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0) * 0.7];
       tower(x, z, row);
     }
-    fg.forEach((gs, i) => this.add(mergeGeometries(gs), far[i], 0, 0, 0));
+    fg.forEach((gs, i) => this.add(mergeGeometries(gs), far[i], 0, 0, 0)); this.far = far;
+    const farN = ['glass-a', 'glass-b', 'glass-c', 'hdb'];
+    this.night = new NightScene(S, () => [...this.city3.materials(), ...this.far.map((m, i) => ({ m, name: farN[i] }))]);
     this.add(worldUV(new T.CircleGeometry(1, 96).rotateX(-PI / 2).scale(BAY.rx, 1, BAY.rz)), water, 0, 0.02, 0, true);
     this.add(worldUV(new T.PlaneGeometry(1600, 700).rotateX(-PI / 2), 0, 540), water, 0, 0.01, 540, true); // the Singapore Strait to the south
     this.add(worldUV(new T.PlaneGeometry(70, 160).rotateX(-PI / 2), 80, 120), water, 80, 0.015, 120, true);
@@ -378,6 +391,7 @@ export class SkylineScene {
   }
   event(e: Ev, g: SkylineGame) {
     const h = g.hero;
+    if (e.k === 'burst') { this.night.burst(e.x, e.y, e.z, e.kind, e.size); return; }
     if (e.k === 'ring') { const [x, y, z] = RINGS[e.n - 1]; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), this.rings[e.n - 1].rotation.y)); }
     else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 6, 0.7); this.shake = e.boss ? 0.5 : 0.2; } else { this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 6 : 4, 0.45); this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 3 : 2, 0.25); this.shake = Math.max(this.shake, 0.08); } }
     else if (e.k === 'armor') { if (e.x !== undefined) this.puff('fx-spark.webp', e.x, e.y!, e.z!, 2, 0.25); else this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25); }
@@ -467,9 +481,20 @@ export class SkylineScene {
     // the line test can miss a dome's curve or the look-down rise: pull the final point in until it is in open air
     for (let pull = this.camPull; inside() && pull > 1.2; pull -= 0.4) { this.camPull = pull; place(pull, pull / CAM_BACK); }
     this.camOk = !inside();
-    this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8); this.cam.updateMatrixWorld();
+    this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8);
+    // the night show's photo (3 s after the finale): the one time the camera leaves its place behind the hero. It cuts round
+    // in front of them, the bay's middle and the last bursts behind, and holds; the hero turns to it and poses (sk-photo)
+    { const f = g.free ? (g as FreeFlight) : null; this.photo = 0;
+      if (f?.show?.phase === 'photo') {
+        const dx = h.x - SHOW_AT.x, dz = h.z - SHOW_AT.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, px = h.x + ux * 9, py = h.y + BODY_Y + 2.2, pz = h.z + uz * 9;
+        if (!insideSolid(px, py, pz, 1.1, g.solids)) {
+          this.photo = 1; this.cam.position.set(px, Math.max(1.2, py), pz); this.cam.lookAt(h.x - ux * 24, h.y + BODY_Y + 6.5, h.z - uz * 24);
+          F.root.rotation.set(0, Math.atan2(-ux, -uz) + PI, 0, 'YXZ'); this.heroes[this.shown].root.visible = true; this.camOk = true;
+        }
+      } }
+    this.cam.updateMatrixWorld();
     // a camera squeezed right up against the hero (a wall behind) would see only the back of the head: hide the hero instead
-    this.heroes[this.shown].root.visible = this.camPull > 2.8;
+    this.heroes[this.shown].root.visible = this.camPull > 2.8 || this.photo > 0;
     // a drone close to the camera, or between it and the hero (a dash goes through them, a drill hangs ahead), would fill the screen
     { const hp = this.heroes[this.shown].root.position, c = this.cam.position, ch = new T.Vector3().subVectors(hp, c), L = ch.length(); ch.normalize(); const v = new T.Vector3();
       for (const o of this.drones.values()) { v.subVectors(o.root.position, c); const along = v.dot(ch), off = v.addScaledVector(ch, -along).length(); o.root.visible = o.root.position.distanceTo(c) > 5 && !(along > 0 && along < L - 0.5 && off < 2.2); } }
@@ -509,6 +534,13 @@ export class SkylineScene {
     if (this.fovKick > 0 || this.cam.fov !== this.baseFov) { this.fovKick = Math.max(0, this.fovKick - dt * 2.2); this.cam.fov = this.baseFov + 14 * this.fovKick * this.fovKick; this.cam.updateProjectionMatrix(); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.city3.update(g.t, t, this.cam.position);
+    // night: the lights face the camera, the show's props and the fireworks; each burst throws its colour over the city
+    if (this.sky === 'night') {
+      this.night.update(g.free ? (g as FreeFlight) : null, this.cam, t, dt); const q = SKIES.night, k = this.night.flash;
+      this.hemi.intensity = q.hemi + k * 1.4; this.hemi.color.setHex(q.hemiC).lerp(this.night.flashC, k * 0.6);
+      this.heroLamp.intensity = 30; this.heroLamp.position.lerpVectors(this.cam.position, new T.Vector3(h.x, h.y + 1.6, h.z), 0.55); this.heroLamp.position.y += 2;
+    } else if (this.heroLamp.intensity) { this.heroLamp.intensity = 0;
+    }
     this.r.info.reset(); this.pipe.render();
   }
   // ---------------------------------------------------------------------------------------------------- the suit upgrades

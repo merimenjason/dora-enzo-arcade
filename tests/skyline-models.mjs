@@ -58,6 +58,11 @@ for (const who of ['dora', 'enzo']) {
   ok(Object.keys(scl).sort().join() === 'sk-dash,sk-rockets,sk-shield,sk-tractor', `${who}: suit/clips-${who}.glb holds the four power clips and nothing else`);
   for (const nd of sm.j.nodes) { const h = m.j.nodes.find((q) => q.name === nd.name); if (nd.name === 'clip-stub') continue; ok(h && ['rotation', 'translation'].every((k) => (nd[k] ?? [0, 0, 0, 1]).every((v, i) => Math.abs(v - (h[k] ?? [0, 0, 0, 1])[i]) < 1e-4)), `${who}: the clips' ${nd.name} rests where the hero's does`); }
   Object.assign(cl, scl);
+  // the night show's photo pose has a file of its own too (SKYLINE_CLIPS=sk-photo, the same script and rest pose)
+  const nm = load(art(`night/clips-${who}.glb`)), ncl = clips(nm);
+  ok(Object.keys(ncl).join() === 'sk-photo', `${who}: night/clips-${who}.glb holds the photo pose and nothing else`);
+  for (const nd of nm.j.nodes) { const h = m.j.nodes.find((q) => q.name === nd.name); if (nd.name === 'clip-stub') continue; ok(h && ['rotation', 'translation'].every((k) => (nd[k] ?? [0, 0, 0, 1]).every((v, i) => Math.abs(v - (h[k] ?? [0, 0, 0, 1])[i]) < 1e-4)), `${who}: night clips: ${nd.name} rests as in ${who}-v2.glb`); }
+  Object.assign(cl, ncl);
   for (const b of ['body', 'head', 'arm.L', 'arm.R', 'leg.L', 'leg.R', 'ear.L', 'ear.R', 'tail']) ok(joints.includes(b) && (sum[b] ?? 0) > total * 0.005, `${who}: ${b} carries skin (${Math.round(sum[b] ?? 0)} of ${Math.round(total)})`);
   ok((sum.neutral_bone ?? 0) < total * 0.01, `${who}: no vertices stuck on no bone`);
   const names = Object.values(HERO_CLIPS); for (const c of names) ok(cl[c], `${who}: the ${c} clip is there`);
@@ -68,7 +73,7 @@ for (const who of ['dora', 'enzo']) {
     for (const arm of ['arm.L', 'arm.R']) { const r = c[arm]?.rotation; ok(r, `${who}: ${HERO_CLIPS[p]} animates ${arm}`); best = Math.max(best, spread(r), ang(mean(r), mean(rest[arm].rotation))); }
     ok(best > 0.35, `${who}: the arms move in ${HERO_CLIPS[p]} (${deg(best)}°)`);
   }
-  for (const p of ['shield', 'tractor', 'rockets']) {
+  for (const p of ['shield', 'tractor', 'rockets', 'photo']) {
     const c = cl[HERO_CLIPS[p]]; let best = 0;
     for (const arm of ['arm.L', 'arm.R']) { const r = c[arm]?.rotation; ok(r, `${who}: ${HERO_CLIPS[p]} animates ${arm}`); best = Math.max(best, spread(r), ang(mean(r), mean(rest[arm].rotation))); }
     ok(best > 0.35, `${who}: the arms move in ${HERO_CLIPS[p]} (${deg(best)}°)`);

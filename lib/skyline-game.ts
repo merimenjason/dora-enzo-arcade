@@ -139,14 +139,18 @@ export type HeroState = 'stand' | 'takeoff' | 'fly' | 'land' | 'hurt' | 'ko' | '
 /** what the hero is doing this tick, for the animation; every one has its own clip */
 export type Pose = 'hover' | 'stand' | 'fly' | 'boost' | 'back' | 'strafeL' | 'strafeR' | 'up' | 'down' | 'takeoff' | 'land' | 'blast' | 'charge' | 'beam' | 'carry' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer'
   // the suit's four powers (lib/skyline-suits.ts): their clips are in public/art/skyline/suit/clips-<who>.glb
-  | 'shield' | 'tractor' | 'rockets' | 'dash';
+  | 'shield' | 'tractor' | 'rockets' | 'dash'
+  // Free Flight's night show (lib/skyline-night.ts): the hero's pose for the photo after the finale (its own clip file too)
+  | 'photo';
 export const HERO_CLIPS: Record<Pose, string> = {
   hover: 'sk-hover', stand: 'sk-stand', fly: 'sk-fly', boost: 'sk-boost', back: 'sk-back', strafeL: 'sk-strafe-l', strafeR: 'sk-strafe-r', up: 'sk-up', down: 'sk-down',
   takeoff: 'sk-takeoff', land: 'sk-land', blast: 'sk-blast', charge: 'sk-charge', beam: 'sk-beam', carry: 'sk-carry', hurt: 'sk-hurt', ko: 'sk-ko', recover: 'sk-recover', switch: 'sk-switch', cheer: 'sk-cheer',
-  shield: 'sk-shield', tractor: 'sk-tractor', rockets: 'sk-rockets', dash: 'sk-dash',
+  shield: 'sk-shield', tractor: 'sk-tractor', rockets: 'sk-rockets', dash: 'sk-dash', photo: 'sk-photo',
 };
 /** the poses the suit's powers add (their clips live in the suit's own clip files, not the hero glbs) */
 export const SUIT_POSES: Pose[] = ['shield', 'tractor', 'rockets', 'dash'];
+/** poses only Free Flight's night show plays (their clip is in public/art/skyline/night/clips-<who>.glb) */
+export const NIGHT_POSES: Pose[] = ['photo'];
 export type DroneState = 'idle' | 'move' | 'windup' | 'attack' | 'hurt' | 'defeat';
 export const DRONE_CLIPS: Record<DroneState, string> = { idle: 'idle', move: 'move', windup: 'windup', attack: 'attack', hurt: 'hurt', defeat: 'defeat' };
 export type BossAttack = 'slam' | 'launch' | 'sweep';
@@ -160,7 +164,7 @@ export interface Hero { x: number; y: number; z: number; yaw: number; vx: number
 export interface Drone {
   id: number; x: number; y: number; z: number; hp: number; state: DroneState; t: number; satay: boolean; ex: number; ez: number; ey: number; boss: boolean; face: number; prev: DroneState; parcel?: boolean;
   /** the suit's powers: stunned by a dash (ticks left), armoured (only rockets crack it), a Free Flight call's kind of drone, a training drill's */
-  stun?: number; armour?: boolean; kind?: 'storm' | 'speedy' | 'drill' | 'balloon';
+  stun?: number; armour?: boolean; kind?: 'storm' | 'speedy' | 'drill' | 'balloon' | 'hijack';
   /** a storm drone's charged shell: blasts and rockets glance off it; only its own bolt, bounced back off the shield, breaks it */
   shell?: boolean;
 }
@@ -194,6 +198,10 @@ export type Ev =
   | { k: 'deflect'; x: number; y: number; z: number } | { k: 'bounce' } | { k: 'shellbreak'; x: number; y: number; z: number }
   // Free Flight's training runs: a beacon put out, a run started, a target done, the run passed or run out of time
   | { k: 'trainbeacon'; verb: VerbId } | { k: 'train'; verb: VerbId } | { k: 'drill'; n: number; of: number } | { k: 'trained'; verb: VerbId; stars: number } | { k: 'trainfail'; verb: VerbId } | { k: 'splat' }
+  // the night show: a step of it (the call, the barges, the light trail, the finale, the photo, done), a firework bursting
+  // (an atlas cell and a radius in metres), a launch barge saved or lost to the hijackers
+  | { k: 'show'; phase: string; text: string } | { k: 'burst'; x: number; y: number; z: number; kind: number; size: number } | { k: 'barge'; i: number; saved: boolean }
+  | { k: 'showdone'; stars: number; first: boolean }
   | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
 
 export function rng(seed: number) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }

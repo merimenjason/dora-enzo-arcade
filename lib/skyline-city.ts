@@ -188,6 +188,8 @@ export class City {
     if (geo.attributes.normal.getY(0) < 0) { geo.setIndex(idx.map((_, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); geo.computeVertexNormals(); }
     const o = new T.Mesh(geo, m); o.receiveShadow = true; return o;
   }
+  /** every shared glb material by its name (the night sky swaps the facades' paintings: lib/skyline-night-scene.ts) */
+  materials() { return [...this.mats].map(([name, m]) => ({ name, m })); }
   /** the wheel's hub and the angle it is at, for checks */
   flyer() { return { hub: [FLYER.x, FLYER.y, FLYER.z], angle: this.wheels[0]?.rotation.z ?? null, wheels: this.wheels.map((w) => w.rotation.z) }; }
 }

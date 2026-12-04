@@ -5,9 +5,10 @@
 // rooftop pads count first landings. Every verb is one the story teaches: fly, land, blast, carry. Deterministic like the
 // story: events come from a seeded generator of their own, so the story's draws are untouched.
 import {
-  CBD, DT, GLUTTONS, PADS, SOLIDS, SUPERTREES, TPS, WORLD, SkylineGame, BODY_Y, fwdOf, rightOf, insideSolid, rng,
-  type Drone, type Ev, type Goal, type Pad, type Shape, type Tow, type Who,
+  CBD, DT, GLUTTONS, NONE, PADS, SOLIDS, SUPERTREES, TPS, WORLD, SkylineGame, BODY_Y, fwdOf, rightOf, insideSolid, rng,
+  type Drone, type Ev, type Goal, type Input, type Pad, type Shape, type Tow, type Who,
 } from './skyline-game.js';
+import { BARGES, BARGE_DECK, BURSTS, SHOW, SHOW_AT, TRAIL, freshShow, type Show } from './skyline-night.js';
 import { TRAINING, VERBS, untrained, type SuitSave, type VerbId } from './skyline-suits.js';
 import { DISTRICTS, SUPERTREES_MORE, districtAt, districtById, districtPads } from './skyline-districts.js';
 
@@ -141,10 +142,12 @@ export const JETS = [
 ];
 
 /** the sky to fly under, picked in the log */
-export const SKIES = [{ id: 'day', name: 'Day' }, { id: 'golden', name: 'Golden hour' }, { id: 'dusk', name: 'Dusk' }] as const;
+export const SKIES = [{ id: 'day', name: 'Day' }, { id: 'golden', name: 'Golden hour' }, { id: 'dusk', name: 'Dusk' }, { id: 'night', name: 'Night' }] as const;
 export type SkyId = (typeof SKIES)[number]['id'];
-export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId }
-export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' });
+export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId;
+  /** night shows finished (the first unlocks the Marina lights paint job); added on 05-12-2026, 0 in older saves */
+  shows: number }
+export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day', shows: 0 });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || ((s.v as number) !== 2 && (s.v as number) !== 1)) return f;
@@ -154,7 +157,7 @@ export function parseFree(raw: string | null): FreeSave {
   f.finished = ids(s.finished, (x) => COURSES.some((c) => c.id === x)); f.par = ids(s.par, (x) => COURSES.some((c) => c.id === x)); f.roofs = ids(s.roofs, (x) => ROOFTOPS.includes(x));
   f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < TOKENS.length))] : [];
   f.jet = JETS.some((j) => j.id === s!.jet && j.stars <= f.stars) ? String(s.jet) : 'teal';
-  f.sky = SKIES.find((k) => k.id === s!.sky)?.id ?? 'day';
+  f.sky = SKIES.find((k) => k.id === s!.sky)?.id ?? 'day'; f.shows = n(s.shows);
   return f;
 }
 /** the save to load: the v2 one, else a v1 save carried over (every v1 id and token index is still the same), else a fresh one */
@@ -189,11 +192,13 @@ export class FreeFlight extends SkylineGame {
   private sr: () => number; bolts: Bolt[] = []; training: Training | null = null; trainAt: [number, number, number] | null = null;
   /** the heavy crate a lift call is about (where it is, and whether it has come to rest) */
   crate: { x: number; y: number; z: number; rest: boolean } | null = null;
+  /** the night show over the bay (lib/skyline-night.ts): only while the sky is night, on a stream of its own */
+  show: Show | null = null; private nr: () => number;
   constructor(o: FreeOpts = {}) {
     super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
     // start on Merlion Park facing up the bay at an angle, so the statue stands left of the hero, clear of the power panel
     this.hero.yaw = FREE_START_YAW;
-    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
+    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.nr = rng((o.seed ?? 1) * 7919 + 13); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
   }
   override get pads() { return FREE_PADS; }
   override get solids() { return FREE_SOLIDS; }
@@ -204,9 +209,10 @@ export class FreeFlight extends SkylineGame {
   // ---- the tick: events, courses, tokens ----
   protected override tickMode(ev: Ev[]) {
     const h = this.hero;
+    if (this.save.sky === 'night' || this.show) this.tickShow(ev);
     if (this.suit) this.tickTraining(ev);
     if (this.event) this.tickEvent(this.event, ev);
-    else if (!this.course && !this.guide && !this.training && !this.trainAt && !untrained(this.suit) && --this.gap <= 0) this.spawn(undefined, ev); // a power waiting to be learnt comes first: its beacon, then calls
+    else if (!this.course && !this.guide && !this.training && !this.trainAt && !untrained(this.suit) && !this.showSoon && --this.gap <= 0) this.spawn(undefined, ev); // a power waiting to be learnt comes first: its beacon, then calls
     for (const d of this.drones) this.tickFreeDrone(d, ev);
     if (this.bolts.length) this.tickBolts(ev);
     this.drones = this.drones.filter((d) => d.state !== 'defeat' || d.t < 50);
@@ -301,6 +307,7 @@ export class FreeFlight extends SkylineGame {
     d.t++; if (d.state === 'defeat') return;
     if (d.state === 'hurt') { if (d.t >= 14) { d.state = d.prev === 'hurt' ? 'move' : d.prev; d.t = 0; } return; }
     if (d.stun) { d.stun--; if (this.tow?.id !== d.id) d.y += Math.sin(d.t * 0.5) * 0.02; return; }
+    if (d.kind === 'hijack') return this.tickHijacker(d);
     if (d.kind) return this.tickSuitDrone(d, ev);
     const e = this.event;
     if (d.parcel) {
@@ -388,7 +395,7 @@ export class FreeFlight extends SkylineGame {
   private tickCourse(ev: Ev[]) {
     const h = this.hero, c = this.course, R = this.ringR, at = (q: [number, number, number]) => dist(h.x, h.y + BODY_Y, h.z, q[0], q[1], q[2]) < R;
     if (!c) {
-      if (this.carrying || h.state === 'stand') return;
+      if (this.carrying || h.state === 'stand' || this.showOn) return;
       for (const k of COURSES) if (at(k.hoops[0])) { this.cancelEvent(); this.course = { id: k.id, n: 1, t: 0, since: 0 }; if (this.guide === k.id) this.guide = null; ev.push({ k: 'course', id: k.id }); return; }
       return;
     }
@@ -550,7 +557,7 @@ export class FreeFlight extends SkylineGame {
     }
     if (!v) { this.trainAt = null; return; }
     // the beacon waits for the call on now to end, so the marker and the line never point two ways
-    if (!this.trainAt) { if (h.state === 'stand' || this.carrying || this.course || this.event) return; this.trainAt = this.openSpot(30, 6); ev.push({ k: 'trainbeacon', verb: v }); return; }
+    if (!this.trainAt) { if (h.state === 'stand' || this.carrying || this.course || this.event || this.showOn) return; this.trainAt = this.openSpot(30, 6); ev.push({ k: 'trainbeacon', verb: v }); return; }
     const [x, y, z] = this.trainAt; if (!this.carrying && h.state !== 'stand' && dist(h.x, h.y + BODY_Y, h.z, x, y, z) < 8) this.startTraining(v, ev);
   }
   startTraining(v: VerbId, ev: Ev[] = []) {
@@ -583,9 +590,126 @@ export class FreeFlight extends SkylineGame {
     return { ...at, label, kind: 'drone' };
   }
 
+  // ---- the night show over the bay (lib/skyline-night.ts) ----
+  /** a show is on (past its call): calls, course starts and training beacons wait for it */
+  get showOn() { return !!this.show && this.show.phase !== 'wait'; }
+  /** a show is on, or due within 30 s: no new call starts, so the show is not kept waiting */
+  get showSoon() { return !!this.show && (this.show.phase !== 'wait' || this.show.next < 30 * TPS); }
+  /** the photo after the finale: the hero holds still, posing; the camera holds its angle (the scene) */
+  override step(inp: Input): Ev[] {
+    if (this.show?.phase !== 'photo') return super.step(inp);
+    const ev = super.step(NONE); if (this.show?.phase === 'photo') this.pose = 'photo'; return ev;
+  }
+  /** night brings the show (its first a little later); any other sky ends it with no word */
+  private tickShow(ev: Ev[]) {
+    if (this.save.sky !== 'night') { this.endShow(); return; }
+    if (!this.show) this.show = freshShow();
+    const s = this.show, h = this.hero; s.t++;
+    if (s.phase === 'wait') {
+      if (s.next > 0) { s.next--; return; }
+      // due: waits for a call, a course or a training run on now to end, and for anything carried to be set down
+      if (this.event || this.course || this.training || this.carrying) return;
+      this.guide = null; this.trainAt = null; this.go(s, 'call', 'Fireworks over Marina Bay tonight! SwarmCo is after the launch barges', ev); return;
+    }
+    if (s.phase === 'call') {
+      if ((Math.hypot(h.x - SHOW_AT.x, h.z - SHOW_AT.z) < SHOW.near && s.t > SHOW.callMin) || s.t > SHOW.callMax) this.startBarges(s, ev);
+      return;
+    }
+    if (s.phase === 'barges') {
+      const limit = this.assist ? SHOW.hijack.assist : SHOW.hijack.strict;
+      s.barges.forEach((b, i) => {
+        if (b.lost || b.saved) return;
+        const live = this.drones.filter((d) => b.ids.includes(d.id) && d.state !== 'defeat');
+        if (!live.length) { b.saved = true; s.stars += SHOW.starsBarge; this.addStars(SHOW.starsBarge, ev); ev.push({ k: 'barge', i, saved: true }); return; }
+        if (live.some((d) => d.state === 'attack')) b.held++;
+        if (b.held >= limit) { b.lost = true; for (const d of live) { d.state = 'defeat'; d.t = 999; } ev.push({ k: 'barge', i, saved: false }); }
+      });
+      if (s.barges.every((b) => b.lost || b.saved)) {
+        const n = s.barges.filter((b) => b.saved).length;
+        this.go(s, 'trail', n ? `${n} of ${BARGES.length} barges saved: the show begins! Fly the light trail through the bursts` : 'The drones took every barge, but the bay fires what it can: fly the light trail', ev);
+      }
+      return;
+    }
+    if (s.phase === 'trail') {
+      if (s.hoop >= TRAIL.length) { this.go(s, 'finale', 'The finale! Face the bay and watch the sky', ev); return; }
+      s.since++; this.barrage(s, ev, 70);
+      const [x, y, z] = TRAIL[s.hoop];
+      if (Math.hypot(h.x - x, h.y + BODY_Y - y, h.z - z) < this.ringR) {
+        s.hoops++; s.stars += SHOW.starsHoop; this.addStars(SHOW.starsHoop, ev); s.hoop++; s.since = 0; ev.push({ k: 'hoop', n: s.hoop, of: TRAIL.length });
+        this.burst(x + (this.nr() - 0.5) * 6, y + 12 + this.nr() * 6, z + (this.nr() - 0.5) * 6, 12 + this.nr() * 4, ev);
+      } else if (s.since > SHOW.hoopWait) { s.hoop++; s.since = 0; }
+      if (s.hoop >= TRAIL.length) this.go(s, 'finale', 'The finale! Face the bay and watch the sky', ev);
+      return;
+    }
+    if (s.phase === 'finale') {
+      this.barrage(s, ev, 9);
+      if (s.t >= SHOW.finale) { this.burst(SHOW_AT.x, SHOW_AT.y + 8, SHOW_AT.z, 34, ev, 4); this.go(s, 'photo', 'Say cheese! Marina Bay, lit up', ev); }
+      return;
+    }
+    if (s.phase === 'photo') {
+      if (s.t % 40 === 20) this.barrage(s, ev, 1);
+      if (s.t >= SHOW.photo) {
+        // each barge and hoop paid its stars as it came (so the HUD counts them up); the all-saved bonus comes now
+        const all = s.barges.every((b) => b.saved); if (all) { s.stars += SHOW.starsAll; this.addStars(SHOW.starsAll, ev); }
+        const first = this.save.shows === 0; this.save.shows++;
+        ev.push({ k: 'showdone', stars: s.stars, first });
+        if (first) ev.push({ k: 'unlock', name: 'the Marina lights paint job (Workshop, G)' });
+        this.show = { ...freshShow(), next: SHOW.every, n: s.n + 1 }; this.gap = Math.max(this.gap, 300);
+      }
+    }
+  }
+  private go(s: Show, phase: Show['phase'], text: string, ev: Ev[]) { s.phase = phase; s.t = 0; ev.push({ k: 'show', phase, text }); }
+  private startBarges(s: Show, ev: Ev[]) {
+    const per = this.assist ? SHOW.per.assist : SHOW.per.strict;
+    BARGES.forEach((b, i) => {
+      for (let k = 0; k < per; k++) {
+        const a = (k / per) * Math.PI * 2 + this.nr() * 0.6, d: Drone = { id: this.nextId(), x: b.x + Math.cos(a) * 30, y: 34 + this.nr() * 8, z: b.z + Math.sin(a) * 30, hp: SHOW.hp, state: 'move', t: -k * 15, satay: false, ex: i, ey: a, ez: 0, boss: false, face: 0, prev: 'move', kind: 'hijack' };
+        this.drones.push(d); s.barges[i].ids.push(d.id);
+      }
+    });
+    this.go(s, 'barges', 'SwarmCo drones are hijacking the launch barges! Blast them off before the meters fill', ev);
+  }
+  /** a hijacker: flies down to its barge, then circles low over the deck, tampering with the launch racks ('attack') */
+  private tickHijacker(d: Drone) {
+    if (d.t < 0) return;
+    const b = BARGES[d.ex], a = d.ey + d.t * 0.012, tx = b.x + Math.cos(a) * 3.2, tz = b.z + Math.sin(a) * 2.2, ty = BARGE_DECK + 2.6 + Math.sin(d.t * 0.08) * 0.4;
+    const dx = tx - d.x, dy = ty - d.y, dz = tz - d.z, L = Math.hypot(dx, dy, dz), sp = 9 * DT;
+    if (d.state !== 'attack' && L > 0.6) { d.x += (dx / L) * Math.min(L, sp); d.y += (dy / L) * Math.min(L, sp); d.z += (dz / L) * Math.min(L, sp); d.face = Math.atan2(dx, dz); d.state = 'move'; d.prev = 'move'; }
+    else { d.x = tx; d.y = ty; d.z = tz; d.face = a + Math.PI / 2; d.state = 'attack'; d.prev = 'attack'; }
+  }
+  /** each saved barge fires about once every `every` ticks: a burst high over it (over the bay's middle if none is saved) */
+  private barrage(s: Show, ev: Ev[], every: number) {
+    const live = s.barges.map((b, i) => (b.saved ? i : -1)).filter((i) => i >= 0), from = live.length ? live : [-1];
+    for (const i of from) {
+      if (this.nr() * every >= 1) continue;
+      const b = i >= 0 ? BARGES[i] : { x: SHOW_AT.x, z: SHOW_AT.z };
+      this.burst(b.x + (this.nr() - 0.5) * 24, 40 + this.nr() * 32, b.z + (this.nr() - 0.5) * 24, 13 + this.nr() * 9, ev);
+    }
+  }
+  private burst(x: number, y: number, z: number, size: number, ev: Ev[], kind = Math.floor(this.nr() * BURSTS)) { ev.push({ k: 'burst', x, y, z, kind, size }); }
+  /** the sky is no longer night: the show ends quietly, its drones gone */
+  private endShow() {
+    const s = this.show; if (!s) return; this.show = null;
+    for (const b of s.barges) for (const d of this.drones) if (b.ids.includes(d.id) && d.state !== 'defeat') { d.state = 'defeat'; d.t = 999; }
+  }
+  private showGoal(s: Show): Goal {
+    const h = this.hero;
+    if (s.phase === 'call') return { ...SHOW_AT, y: 30, label: 'Fireworks tonight! Hijackers are coming: fly to the bay', kind: 'beacon' };
+    if (s.phase === 'barges') {
+      const ids = s.barges.flatMap((b) => (b.lost || b.saved ? [] : b.ids)), ds = this.drones.filter((d) => ids.includes(d.id) && d.state !== 'defeat');
+      let d = ds[0], bd = Infinity; for (const q of ds) { const k = Math.hypot(q.x - h.x, q.y - h.y, q.z - h.z); if (k < bd) { bd = k; d = q; } }
+      const left = s.barges.filter((b) => !b.lost && !b.saved).length;
+      if (d) return { x: d.x, y: d.y, z: d.z, label: `Blast the hijackers off the barges: J (${ds.length} left)`, kind: 'drone' };
+    }
+    if (s.phase === 'trail' || s.phase === 'barges') { const [x, y, z] = TRAIL[Math.min(s.hoop, TRAIL.length - 1)]; return { x, y, z, label: `Light trail: fly through hoop ${s.hoop + 1} of ${TRAIL.length}`, kind: 'ring' }; }
+    if (s.phase === 'finale') return { ...SHOW_AT, label: 'The finale! Face the bay and watch the sky', kind: 'beacon' };
+    return { x: h.x, y: h.y, z: h.z, label: 'Say cheese! Marina Bay, lit up', kind: 'none' };
+  }
+
   override goal(): Goal {
     const h = this.hero, e = this.event, c = this.course;
     const tr = this.training; if (tr) return this.trainGoal(tr);
+    if (this.showOn) return this.showGoal(this.show!);
     if (e?.kind === 'lift') return this.liftGoal(e);
     if (e && (e.kind === 'storm' || e.kind === 'armoured' || e.kind === 'speedy')) {
       const ds = this.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat'), pool = e.kind === 'storm' && ds.some((q) => !q.shell) ? ds.filter((q) => !q.shell) : ds; let d = pool[0], bd = Infinity; for (const q of pool) { const k = dist(q.x, q.y, q.z, h.x, h.y, h.z); if (k < bd) { bd = k; d = q; } }
