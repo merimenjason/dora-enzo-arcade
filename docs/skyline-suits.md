@@ -1,0 +1,271 @@
+# Skyline Guardians: suit upgrades
+
+The owner asked to "add the ability to upgrade the costume with new powers etc, and make the upgrades visible". This round adds a Workshop where stars buy upgrades for the heroes' home-made hover-suits. Every upgrade is a part you can see on the suit from the chase camera. Phase 1 (this branch) holds the design, the data (`lib/skyline-suits.ts`), the part models, the textures, the effects, the Workshop art and the check renders. Nothing is wired into the engine, the scene or the page yet; the last section is the plan for that.
+
+## Decisions
+
+- **Shared, not per hero.** There is one Workshop and one set of upgrades, and both heroes wear it, each in their own trim (Dora orange, Enzo lime). Tab swaps heroes mid-flight, so per-hero upgrades would halve progress and make a swap feel like a downgrade. The heroes already differ in boost (2x and 1.7x) and in aim (Enzo's wider cone and splash), and that stays. Their rigs match: the bone heads are identical and the arm tails are within 1.5 cm, so one set of parts fits both.
+- **Currency: stars, spent from a wallet.** `FreeSave.stars` stays the lifetime total: the jet colours and paint jobs unlock on it, and `parseFree` re-locks a jet if the total drops. Upgrades instead add to `spent` in a new save, `skyline-suit-v1`. The wallet is lifetime minus spent, so buying never re-locks a jet.
+- **The story gives no stars today.** Only Free Flight pays. This round proposes that each story stage pay 3 stars the first time it is cleared, with 5 more for the first full clear: 20 in all, a gentle nudge rather than a second economy.
+- **Upgrades apply everywhere.** The story and Free Flight fly the same suit. The bots that guard the story's balance run with a fresh save (base suit), so their thresholds still hold. Add one bot run with the full suit to check nothing breaks.
+- **One verb at a time.** The owner is confused when many verbs arrive at once. The four new verbs come in a fixed order: shield, tractor, rockets, dash. Each needs the one before it bought *and* its training run done. Stat upgrades (thrusters, armour, cells) are one tier after another, in any order, and teach nothing new.
+- **Energy stays as hits.** Today's 7 energy cells (5 with help off) are hit points, and boost is free. That stays. Armour adds cells to it. The verbs use a new **power** bar: a battery meter that appears only once the shield is bought. Power Cells need the shield first, so they are never a dead purchase.
+- **Controls stay direct.** Nothing adds momentum. The dash is a fixed 12 m hop over a quarter of a second, and then the hero stops dead as always.
+
+## The upgrade tree
+
+Costs are in stars. Tiers are cumulative, so a tier's parts stay on when the next tier is bought.
+
+| Upgrade | Tier | Cost | Effect | Visible part |
+| --- | --- | --- | --- | --- |
+| Thrusters | I | 15 | Fly, climb and boost 8% faster | Fat ducted fans with a trim lip and a grille, on sturdier arms (`thruster-1`) |
+| | II | 45 | 16% faster | Twin jet nozzles under the ducts, glowing inside (`thruster-2`) |
+| | III | 90 | 24% faster | Two glowing afterburner hoops round each nozzle (`thruster-3`) |
+| Armour | I | 25 | +1 energy cell | A cuirass with a chest plate and a rice-cooker dial for a badge, and trim-edged shoulder-blade plates either side of the tail (`armour-chest-1`) |
+| | II | 60 | +2 energy cells | Domed pauldrons and shin guards with knee caps (`armour-shoulder-2-L/R`, `armour-shin-2-L/R`) |
+| Bubble shield | verb | 30 | Hold **K** | Chunky wrist emitters with a glowing ring and lens (`emitter-L/R`) |
+| Power cells (needs shield) | I | 35 | Power 100 → 130; refill 14 → 18 a second | A utility belt with a big glowing cell on each hip (`cells-1`) |
+| | II | 70 | Power 165; refill 24 a second | Two more cells on the back hips, a glowing charge ring round the belt (`cells-2`) |
+| Tractor beam | verb | 60 | Hold **I** | An umbrella winch dish on a mast behind the head, with a winch drum (`winch-dish`) |
+| Rocket pods | verb | 90 | Tap **U** | A rice-cooker pot on each shoulder, rockets poking up through the lid (`pod-L/R`) |
+| Sonic dash | verb | 110 | Tap **X** | A V of swept fins on the pack and a fin on each calf (`fin-back`, `fin-calf-L/R`) |
+
+The whole tree costs **630 stars**.
+
+### The curve
+
+Rates are worked out from Free Flight's payouts in `lib/skyline-free.ts`:
+
+- **Calls.** A call pays 3 stars; satay snatchers pay up to 5. The next call comes 4 to 7 s after one ends. The casual bot clears a call in 4 to 19 s, and a person with travel takes 25 to 40 s. That is about one call every 35 to 45 s, or about 4 stars a minute with some misses.
+- **One-off stars.** 70 tokens, 25 rooftops and 8 courses at up to 5 each add about 135 stars. They come thick in the first half hour (about +2 a minute) and then dry up.
+- **Rate.** A casual player earns about 6 stars a minute in the first 20 minutes and about 3.5 after that.
+- **Training.** Each training run pays 3 stars the first time.
+
+Along the path the Workshop suggests ("Next up" on one card):
+
+| Buy | Cost | Running total | Rough time |
+| --- | --- | --- | --- |
+| Thrusters I | 15 | 15 | 3 min |
+| **Bubble shield** (first new power) | 30 | 45 | **8 to 10 min** |
+| Armour I | 25 | 70 | 14 min |
+| Tractor beam | 60 | 130 | 30 min |
+| Power cells I | 35 | 165 | 40 min |
+| Thrusters II | 45 | 210 | 55 min |
+| Rocket pods | 90 | 300 | 1 h 20 |
+| Armour II | 60 | 360 | 1 h 35 |
+| Power cells II | 70 | 430 | 1 h 55 |
+| Sonic dash | 110 | 540 | 2 h 25 |
+| Thrusters III | 90 | 630 | **about 2 h 50** |
+
+Jet colours stay at 15, 40 and 75 lifetime stars. The paint jobs unlock at 100, 250 and 450 lifetime stars. Neither is spent.
+
+## The new verbs
+
+The numbers are in `VERBS` in `lib/skyline-suits.ts`. All four draw on the power bar. It refills once it has gone unused for 45 ticks, at 14, 18 or 24 a second depending on the Power cells tier.
+
+- **Bubble shield (hold K).** A bubble of radius 1.6 m blocks every hit: drone dashes, the crane-mech's slam and sweep, and bolts. It drains 30 power a second, so a base bar holds for about 3.3 s. At 0 it pops, and it needs 30 power to go up again. Flying is unchanged while it is up.
+- **Tractor beam (hold I).** A beam from the dish to the nearest target within 40 m, in a 0.5 rad cone round the view's centre, drains 16 a second.
+  - Drones are reeled in at 14 m/s and downed when they arrive.
+  - Stuck cats and kites are caught from range.
+  - Heavy crates (new, below) follow the hero at 0.6x speed while the beam holds.
+- **Rocket pods (tap U).** 40 power and a 2 s cooldown. Up to four rockets each lock on to a target within 80 m and a 1.1 rad cone, one rocket per target, spread over fewer if there are fewer. Each does 2 damage and cracks drone armour.
+- **Sonic dash (tap X).** 30 power and a 1 s cooldown.
+  - The hero goes 12 m over 15 ticks in the held move direction, forward if no key is held. Solids still push them round.
+  - No hit lands during the dash.
+  - Every drone within 3 m of the path is stunned for 3 s: it drops its satay and takes double damage.
+
+### Keys
+
+Taken in flight: WASD, the arrows, Q and E, Space, C, Ctrl, Shift, Tab, J, L, M, P, Esc, left click and right-drag. Enter, F, N, T and R are used on the start, pause and fail cards.
+
+The new keys sit round J for the right hand (U, I, J, K) plus X for the left:
+
+| Key | Does |
+| --- | --- |
+| **K** | Shield (hold) |
+| **I** | Tractor (hold) |
+| **U** | Rockets (tap) |
+| **X** | Dash (tap) |
+| **G** | Workshop, from the start card and the pause card |
+
+Each key does nothing until its verb is bought.
+
+### HUD
+
+- **Power bar.** A battery bar sits under the energy cells, drawn with `hud-cell.webp` as the cap. It appears only once the shield is bought and turns red when the power is too low to start the selected verb.
+- **Power strip.** Bottom right. It shows only the verbs owned, so at first there is one slot. Each slot holds its Workshop icon (`icon-shield` and so on) and its key in a `<kbd>`, with a cooldown sweep over the icon. A slot greys out when there is not enough power.
+- **New verbs.** A new verb's slot pulses "NEW" until its training is done.
+- **Help line.** The bottom help line adds `K shield` and the others as they are owned.
+- **Training prompt.** The first time Free Flight starts after a verb is bought, the call line says "New power: Bubble shield. Training at the beacon", and a gold beacon marks a nearby open-air spot.
+
+## Training runs
+
+Each one is 20 to 40 s and teaches one verb, in open air near the hero (the same "within 80 m" rule as calls). It pays 3 stars the first time and can be replayed from the log. Calls are set aside while a training run is on, as for a course.
+
+| Verb | Run | Length | What you do |
+| --- | --- | --- | --- |
+| Shield | Umbrella drill | 25 s | Three practice drones fire slow foam pellets with a red flash first. Hold K to block five. |
+| Tractor | Reel them in | 30 s | Reel in three sleepy drones from 30 m, then lift a kite off a shophouse roof without landing. |
+| Rockets | Lock and launch | 25 s | Four balloon drones hang in a row: one tap of U pops them all. Then crack two armoured drones. |
+| Dash | Through the gap | 25 s | Dash through a line of three drones, which wobble, stunned, then through a closing gate of hoops. |
+
+## Free Flight content that needs the powers
+
+Each new call joins the bag only once its power is owned, so a base suit never meets a call it can't do.
+
+- **Heavy lift (tractor).** A durian crate, a hawker's gas cylinder or a sampan's catch is too heavy to carry. Tow it on the beam to the pad named in the call. 4 stars.
+- **Long tow (tractor plus Power cells).** A crate from one district to another, past a gate. It only fits in the bar's time with Power cells I or II. 6 stars.
+- **Kite in the gale (tractor).** A kite snagged among the Supertree crowns, where a gust pushes anyone who flies close. Pull it free from range.
+- **Armoured snatchers (rockets).** Satay snatchers in riveted shells: palm blasts clang off until rockets crack them. 1 star a drone, +3 if none get away.
+- **Tank drone (rockets).** A slow, big SwarmCo hauler with four weak points. One volley at four locks, then blast the core.
+- **Drone storm (shield).** A SwarmCo swarm sprays bolts over the bay. Shield through it to reach the stuck cat or falling tourist at its centre.
+- **Speedy snatchers (dash).** Snatchers at 9 m/s outrun the hero. Dash through them to stun them and catch the dropped satay.
+- **Pro par (thrusters).** Each course gets a second, tighter par that is reachable only with Thrusters II or III. +2 stars.
+- **Armour.** It has no call of its own. It makes the drone storm and the crane-mech's harder rematch possible without a shield.
+
+## Art
+
+All in `public/art/skyline/suit/` (53 files, 3.0 MB).
+
+### Part models
+
+`art/blender/skyline_suit_parts.py` builds every part and exports one meshopt glb per slot:
+
+```sh
+blender -b -P art/blender/skyline_suit_parts.py -- [--out public/art/skyline/suit]
+```
+
+The parts are rigid. Each one rides a single bone, so nothing is skinned or needs weights.
+
+The v2 rig has only ten bones: `root`, `body`, `head`, `ear.L/R`, `arm.L/R`, `leg.L/R` and `tail`. There is no separate chest, spine, forearm or shin bone. So the chest, back, belt, pods, dish and back fins ride `body`; the wrist emitters and pauldrons ride `arm.*`; and the shin guards and calf fins ride `leg.*`. Three.js drops the dot, so `arm.L` is `armL` in the game.
+
+| Part | glb | Bone (three.js) | Tris | Materials |
+| --- | --- | --- | --- | --- |
+| thruster-1 | suit-thrusters.glb | body | 2688 | suit-panel, suit-metal, trim, c-dark |
+| thruster-2 | suit-thrusters.glb | body | 808 | suit-metal, trim, glow-cyan |
+| thruster-3 | suit-thrusters.glb | body | 2184 | suit-metal, c-dark, glow-burner |
+| armour-chest-1 | suit-armour.glb | body | 2978 | suit-panel, suit-metal, trim, c-dark, c-red |
+| armour-shoulder-2-L / -R | suit-armour.glb | armL / armR | 590 each | suit-panel, suit-metal, trim |
+| armour-shin-2-L / -R | suit-armour.glb | legL / legR | 650 each | suit-panel, suit-metal, trim |
+| cells-1 | suit-cells.glb | body | 900 | suit-metal, suit-cell, trim, glow-cyan |
+| cells-2 | suit-cells.glb | body | 1008 | suit-metal, suit-cell, glow-cyan |
+| emitter-L / -R | suit-shield.glb | armL / armR | 630 each | suit-metal, trim, glow-cyan |
+| winch-dish | suit-tractor.glb | body | 864 | suit-metal, suit-dish, trim, c-dark, c-red, glow-cyan |
+| pod-L / -R | suit-pods.glb | body | 856 each | suit-metal, suit-pot, trim, c-dark, c-red |
+| fin-back | suit-dash.glb | body | 304 | suit-metal, suit-fin |
+| fin-calf-L / -R | suit-dash.glb | legL / legR | 260 each | suit-metal, suit-fin, trim |
+
+The full suit is **17,706 triangles** per hero, against a budget of 20k. The seven glbs total 350 KB.
+
+### The contract with the scene
+
+- **Placement.** Every part is a node at the origin, and its vertices already sit where the part goes on the hero at rest, in model space before the scene's `HERO` scale of 2.3. Attach a part exactly as `fig()` attaches the fan pack, while the model is still at rest: `model.add(part); model.updateMatrixWorld(true); bone.attach(part)`.
+- **Extras.** Each node's glTF extras carry `bone` (Blender's name, with the dot), `slot` and `tier`.
+- **Anchors.** Empties mark where effects start. In three.js each anchor's local **+y** is the direction the effect goes (Blender's local +z before the y-up export):
+  - `anchor-jet-L/R`: the nozzle exits, pointing down and back.
+  - `anchor-beam`: the dish's feed horn, pointing up and forward.
+  - `anchor-pod-L/R`: above the pot lids, pointing up and leaning forward.
+  - `anchor-shield-L/R`: the emitter lenses, pointing out, forward and up.
+- **Materials.**
+  - `suit-panel`, `suit-metal`, `suit-fin`, `suit-dish`, `suit-pot` and `suit-cell` carry no image. Load `suit/<name>.webp` with `RepeatWrapping` and repeat (1, 1): the UVs are in tile units (0.3 for the panel, 0.12 for the metal, 0.2 for the fin) or fitted once (the dish, pot and cell).
+  - `trim` takes the hero's trim colour, the same as the plume colours in `fig()`: Dora `0xff9a3a`, Enzo `0x9be84a`.
+  - `c-dark` and `c-red` keep their base colour.
+  - `glow-cyan` and `glow-burner` should be `MeshBasicNodeMaterial` in their base colour (the names contain "glow", as in the existing convention), with no outline.
+- **Per tier in the scene.**
+  - **Thruster I and up:** hide the code-built fan rings and arms (the new ducts replace them) and scale the two fan discs by 1.35.
+  - **Thruster II and up:** move the jets and plumes to `anchor-jet-L/R`, under the nozzles.
+  - **Thruster III:** add an `fx-burner` sprite at each nozzle mouth that pulses with boost.
+  - Nothing else in the fan pack changes.
+
+### Textures, effects and the Workshop
+
+Codex painted everything with `zsh art/skyline_suit_paint.sh <src>`. The style references, built from `public/art/skyline/`, are panel, panel-dora, panel-enzo, drone-shell, the fan, the energy cell, the star, the thrust, blast and beam sprites, and the start card. `python3 art/skyline_suit_tex.py <src>` turns the paintings into webp.
+
+- **Part skins.**
+  - `suit-panel`: teal and white bolted panels.
+  - `suit-metal`: brushed steel with rivets and hazard tape.
+  - `suit-fin`: a white signboard skin with teal racing stripes.
+  - `suit-dish`: an eight-panel teal and white umbrella canopy.
+  - The first four are 512. `suit-pot` (a 1980s rice cooker's side: cream enamel, a red peony band, chrome rims) and `suit-cell` (a battery wrap with a lightning bolt) are 1024 × 512.
+- **Effects.** Painted on black and keyed by brightness, so the soft glow survives (green keying would eat it, and Enzo's lime).
+  - `fx-shield` (512): a cyan bubble with umbrella-rib lines; billboard it at 3.2 m round the hero.
+  - `fx-tractor` (1024 × 110): a beam strip with rings that tiles along its length; scroll it.
+  - `fx-rocket` (1024 × 129): a flame and puffy smoke trail.
+  - `fx-dash` (1024 × 242): a sonic streak with a shock cone.
+  - `fx-burner` (512): the afterburner hoop seen end on.
+  - Plus `rocket` (384, keyed from green): a thermos-flask mini-rocket with a red cap and tin fins.
+- **Workshop.** `workshop.webp` (1536 × 1024) is the Toa Payoh void-deck workshop: HDB pillars, a stone chess table, letterboxes, a pegboard of spare parts, a rice cooker on the bench and a kopi in a plastic bag. A round teal mat in the middle is left empty for the hero, who turns on it in 3D.
+- **Icons.** `icon-thrusters`, `-armour`, `-cells`, `-shield`, `-tractor`, `-pods`, `-dash`, `-paint` and `-workshop`, at 192 px.
+
+### Paint jobs
+
+The body suit is baked into each hero's painted texture, so a paint job is a recolour of that texture, not a new painting. `python3 art/skyline_suit_paintjobs.py` reads the baked texture out of `dora-v2.glb` and `enzo-v2.glb`. It swings only the hawker-teal pixels (hue 0.42 to 0.56, with real saturation, on a soft edge) to the job's colour and keeps their shading, so the fur, the face, the white panels, the metal and the trim are untouched. It does the same to the part skins (`suit-panel`, `suit-fin`, `suit-dish`, `suit-cell`) and the pack skins (`panel-dora`, `panel-enzo`).
+
+The jobs are **Chilli crab** (red), **Peranakan pink** and **Night Safari** (indigo), unlocked at 100, 250 and 450 lifetime stars.
+
+The files are `paint-<job>-<who>.webp` (1024, half the stock bake's 2048, so a paint job softens the face a little; repaint at 2048 if that shows; the scene swaps it in as the `painted` material's map) and `<skin>-<job>.webp`. `paintFiles()` in the data lists them.
+
+## Checks
+
+- **Renders.** `art/blender/skyline_suit_sheets.py` renders from the **exported glbs**, reloaded and attached to each hero's bones as the scene will do it. It rebuilds the code fan pack, so the base suit matches the game. `python3 art/skyline_suit_compose.py <renders> <sheets>` lays them out:
+
+  ```sh
+  blender -b -P art/blender/skyline_suit_sheets.py -- --who dora --out <dir>             # each tier: chase, close, front
+  blender -b -P art/blender/skyline_suit_sheets.py -- --who dora --clips --out <dir>     # full suit in six clips
+  blender -b -P art/blender/skyline_suit_sheets.py -- --who dora --paint --out <dir>     # full suit in each paint job
+  ```
+
+- **The chase sheet.** It uses the game's own camera, 62° vertical at 1280 × 720, 9 m back and 3.2 m up at hero scale, cropped to the hero at true size (about 145 px tall). Under it is a 2x row.
+  - Every tier tells apart from base and from the tier before at true size. Thruster I has fat ducts with a trim lip, II hangs nozzles under them and III adds orange hoops. Armour I shows trim-edged plates beside the tail, and II adds shoulder bumps and shin guards. Cells I puts cells on the hips, and II adds back-hip cells and a ring. The shield shows cyan cuffs, the tractor the umbrella dish over the head, the pods the pot tops beside the head, and the dash the V fins and calf fins.
+  - The weakest read is the pods behind Thruster I's ducts. The pot lids and rocket noses show above the ducts, but the pots are mostly hidden. In the full suit the dish and fins carry the silhouette.
+- **Clips.** The sheet shows the full suit on both heroes in `sk-hover`, `sk-fly`, `sk-boost`, `sk-blast`, `sk-strafe-l` and `sk-carry`, from behind, the front three-quarter and the side. The parts follow their bones through the clips; the side view shows the head and ears clear of the pods, ducts and fins in `sk-fly` and `sk-boost`, and the pauldrons clear of the pods in `sk-blast`. The pods sit at x 0.33, clear of Enzo's wider cheeks (0.255). The chase sheet's last cell is the full suit in `sk-fly` at true size. The dish sits behind the ears' range at rest; a big ear flop in `sk-hurt` may brush it.
+- **UVs.** Cylinder wraps carry the face across the seam past u 1 (the skins repeat), so the pot, cell, nozzle and cuff wraps aren't squeezed into one segment.
+- **Budget and load-back.**
+  - Every glb was read back. Each has its nodes with extras and its anchors, uses `EXT_meshopt_compression`, carries no images and has no `.001` names.
+  - The part triangles are under 20k per hero, and the textures are 512 to 1024 webp.
+- **Data.** `lib/skyline-suits.ts` compiles with `tsc --strict` on its own. It has no imports.
+
+The sheets were checked outside the repo (`dora-` and `enzo-tiers-chase`, `-close`, `-front` and `-clips`, `paint-jobs` and `workshop-icons-fx`).
+
+## Integration plan (after the districts PR merges)
+
+**Engine (`lib/skyline-game.ts`, `lib/skyline-free.ts`)**
+
+1. Give `SkylineGame` a `suit` option, a `SuitSave` from `lib/skyline-suits.ts`, with the base suit by default.
+2. Speed: `sp = SPEED * SPEED_MUL[tier] * boost`, with the climb scaled the same way. `maxHp = HP + ARMOUR_HP[tier]`.
+3. Add `power`, `shieldOn`, `beamOn`, `podCd` and `dash` state, and four input flags (`shield`, `tractor`, `pods`, `dash`). The hit routine returns early while the shield is up or a dash is on.
+4. Free Flight:
+   - A `training` run kind, with the four runs in `TRAINING`.
+   - The new call kinds (heavy lift, armoured snatchers, drone storm, speedy snatchers), each gated on its verb.
+   - Story stars as proposed above.
+   - `addStars` stays lifetime.
+5. Tests:
+   - Unit checks for `blocked()`, `wallet()` and the verb order.
+   - A bot run per verb's training, plus `bot:skyline` with a fresh save (thresholds unchanged) and once with the full suit.
+
+**Scene (`lib/skyline-scene.ts`)**
+
+1. Load the seven `suit-*.glb` once.
+2. In `fig()`, clone the parts per hero and attach each to its bone by its `bone` extra. Bind the materials by name as in the contract, with `trim` set to the hero's colour. Show each part by `partsOn(save)`.
+3. Apply the per-tier fan-pack changes.
+4. Effects at the anchors:
+   - The shield bubble sprite.
+   - The tractor strip from `anchor-beam` to the target, as the existing beam does.
+   - The rocket sprites with `fx-rocket` trails.
+   - The dash streak behind the hero.
+   - The burner sprites.
+5. Paint jobs: swap the `painted` material's map and the skins.
+
+**Page (`app/skyline/page.tsx`)**
+
+1. Keys: K and I held; U and X tapped; G for the Workshop on the start and pause cards. Add them to the help lines only once owned.
+2. The Workshop screen:
+   - `workshop.webp` behind, with the hero turning on the mat (reuse the scene with a fixed camera).
+   - One card per slot: its icon, tier pips, cost or the reason from `blocked()`, and "Next up" on the suggested card.
+   - A paint-job row.
+   - The star wallet top right.
+   - Buying plays the part's "bolt on" spark and shows the new part.
+3. The power bar and the power strip in the HUD, as above.
+4. Save `skyline-suit-v1` on every purchase and training clear.
+
+**Docs.** `docs/skyline.md`, `art/blender/README.md` (the five suit scripts), `CHANGELOG.md`, `HANDOFF.md`, and the README game guide's controls.
