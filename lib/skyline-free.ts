@@ -198,7 +198,7 @@ export class FreeFlight extends SkylineGame {
     const h = this.hero;
     if (this.suit) this.tickTraining(ev);
     if (this.event) this.tickEvent(this.event, ev);
-    else if (!this.course && !this.guide && !this.training && !this.trainAt && --this.gap <= 0) this.spawn(undefined, ev);
+    else if (!this.course && !this.guide && !this.training && !this.trainAt && !untrained(this.suit) && --this.gap <= 0) this.spawn(undefined, ev); // a power waiting to be learnt comes first: its beacon, then calls
     for (const d of this.drones) this.tickFreeDrone(d, ev);
     if (this.bolts.length) this.tickBolts(ev);
     this.drones = this.drones.filter((d) => d.state !== 'defeat' || d.t < 50);
