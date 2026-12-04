@@ -88,7 +88,7 @@ const bay: District = {
 
 /** Singapore River: the Fullerton and its bridges at the mouth, Boat Quay's shophouses, Clarke Quay's warehouses at the bend */
 const river: District = {
-  id: 'river', name: 'Singapore River', bounds: { x0: -345, x1: -60, z0: -185, z1: -40 }, gate: [-96, 16, -60, PI / 2 + 0.35],
+  id: 'river', name: 'Singapore River', bounds: { x0: -350, x1: -60, z0: -185, z1: -40 }, gate: [-96, 16, -60, PI / 2 + 0.35],
   water: [{ k: 'river', pts: RIVER, w: RIVER_W }],
   roads: [{ pts: [[-240, -50], [-176, -50]], w: 6 }],
   landmarks: [
@@ -123,7 +123,7 @@ const river: District = {
 
 /** Chinatown: Pagoda Street and Temple Street, the Sri Mariamman and Buddha Tooth Relic temples, Maxwell, People's Park, the Pinnacle */
 const chinatown: District = {
-  id: 'chinatown', name: 'Chinatown', bounds: { x0: -345, x1: -178, z0: -50, z1: 185 }, gate: [-225, 18, 8, -PI / 2],
+  id: 'chinatown', name: 'Chinatown', bounds: { x0: -350, x1: -178, z0: -50, z1: 185 }, gate: [-225, 18, 8, -PI / 2],
   water: [], roads: [{ pts: [[-225, -40], [-225, 150]], w: 6 }, { pts: [[-300, 8], [-228, 8]], w: 4 }, { pts: [[-300, 60], [-228, 60]], w: 4 }],
   landmarks: [
     { id: 'mariamman', name: 'Sri Mariamman Temple', model: 'chinatown.glb#mariamman', x: -209, y: 0, z: 10, yaw: PI / 2,
@@ -195,7 +195,7 @@ const gardens: District = {
   id: 'gardens', name: 'Gardens by the Bay', bounds: { x0: 118, x1: 292, z0: -22, z1: 130 }, gate: [150, 30, 10, PI],
   water: [], roads: [{ pts: [[118, -8], [290, -8]], w: 6 }],
   landmarks: [
-    // each Supertree is two nodes: gardens.glb#supertree-trunk, 1 m tall, scaled in y to the tree's height h, and
+    // each Supertree is two nodes: gardens.glb#supertree-trunk, 30 m tall, scaled in y by h / 30 for the tree's height h, and
     // gardens.glb#supertree-crown set on it at y = h - 3 (the crown is 4 m tall and 8 m round, like the engine's crown solid).
     // `y` here is h. The six already in the game (the engine's SUPERTREES) take the model with no new solids.
     ...BAY_SUPERTREES.map(([x, z, h], i): Landmark => ({ id: `supertree-old-${i}`, name: 'Supertree Grove', model: 'gardens.glb#supertree-trunk', x, y: h, z, yaw: i * 1.1, solids: [] })),

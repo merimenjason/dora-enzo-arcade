@@ -192,10 +192,12 @@ def model(file, name, smooth=False):
 CBD = [(-120, -40, 14, 14, 78), (-122, -12, 12, 16, 96), (-124, 18, 16, 12, 70), (-120, 46, 14, 14, 58), (-142, -56, 16, 14, 64), (-146, -26, 14, 14, 104),
        (-144, 6, 18, 16, 88), (-140, 36, 14, 18, 72), (-162, -40, 16, 16, 84), (-166, -6, 14, 14, 66), (-164, 26, 16, 14, 92), (-160, 58, 14, 14, 54)]
 
-def turn(parts):
-    """built facing +X, turned to face -Y (three.js +z) like every other model"""
-    for o in parts: o.location = o.location @ Matrix.Rotation(PI / 2, 3, 'Z'); o.rotation_euler.z -= PI / 2
+def turn(parts, k=1.0):
+    """built facing +X, turned to face -Y (three.js +z) like every other model, and scaled by k about the origin"""
+    for o in parts:
+        o.location = (o.location @ Matrix.Rotation(PI / 2, 3, 'Z')) * k; o.rotation_euler.z -= PI / 2; o.scale = Vector(o.scale) * k
     return parts
+MERLION_K = 0.8  # fits the engine's Merlion solid (a cylinder r 3, 10 high): the plinth r 3, the head 10.7 m up
 def loft(spine, seg=10, m='c-white', cap=True):
     """a tube along spine [(point, radius)], its rings turned to follow the curve, closed at both ends"""
     bm = bmesh.new(); rings = []; P = [Vector(q) for q, _ in spine]
@@ -211,7 +213,7 @@ def loft(spine, seg=10, m='c-white', cap=True):
 
 @model('bay', 'merlion', smooth=True)
 def merlion():
-    # 13 m to the top of the mane; built facing +X, then turned to face -Y like the rest (the yaw in the data turns it to the bay): a scaled fish body rising from
+    # 13.4 m to the top of the mane before MERLION_K scales it to 10.7; built facing +X, then turned to face -Y like the rest (the yaw in the data turns it to the bay): a scaled fish body rising from
     # the waves, its tail curling up behind, a lion head with the painted face, a spiked stone mane, and the open mouth
     # the spout (merlion-spout) leaves from
     p = [cyl(3.4, 3.7, 1.6, 20, m='c-granite', cap='stone'), cyl(2.9, 3.1, 1.4, 20, z=1.6, m='stone', cap='stone')]
@@ -236,13 +238,13 @@ def merlion():
         base = Vector((0.4, 0, 10.6)) + Vector((0, d.y, d.z)) * 1.4
         p.append(loft([(tuple(base), 0.75), (tuple(base + d * 1.0 + Vector((-0.5, 0, 0))), 0.5), (tuple(base + d * 1.7 + Vector((-1.0, 0, -0.2))), 0.12)], 8, 'stone'))
     for s in (1, -1): p.append(place(ellipsoid(0.45, 0.2, 0.5, seg=8, rings=5, m='stone'), (0.6, s * 1.25, 12.2)))  # ears
-    return turn(p)
+    return turn(p, MERLION_K)
 
 @model('bay', 'merlion-spout')
 def spout():
     # the water from the mouth, arcing 16 m out in front (built along +X, turned like the merlion); the scene can scroll or pulse it
     pts = [(2.6 + u * 16, 0, 10.4 + 2.5 * math.sin(u * PI * 0.8) - u * u * 10) for u in [k / 16 for k in range(17)]]
-    return turn([tube(pts, 0.35, 6, 'c-water')])
+    return turn([tube(pts, 0.35, 6, 'c-water')], MERLION_K)
 
 @model('bay', 'mbs')
 def mbs():
@@ -267,13 +269,14 @@ def mbs():
 
 @model('bay', 'artscience')
 def artscience():
-    # a lotus: a drum rising to a flat top (the pad at 19 m) and ten fingers curving out and up round it, within r 13
+    # a lotus: a drum rising to a flat top (the pad at 19 m) and ten fingers curving out and up round it, within the engine's
+    # r 13 (the finger tips rise past its 18 m to 25 m: thin decoration with no collision)
     parts = [cyl(5, 6.5, 18, 20, m='lotus', cap='c-white'), cyl(7, 7, 1, 24, z=18, m='c-white', cap='plaza')]
     for k in range(10):
         a = k / 10 * 2 * PI; tip = 19 + (k * 7 % 5) * 1.6
         prof = []
         for j in range(9):
-            u = j / 8; r = 5.5 + 7.0 * u ** 1.5; z = 2 + (tip - 2) * u; w = 4.6 * (1 - 0.7 * u)
+            u = j / 8; r = 5.5 + 6.4 * u ** 1.5; z = 2 + (tip - 2) * u; w = 4.6 * (1 - 0.7 * u)
             prof.append((r, z, w))
         bm = bmesh.new(); vs = []
         for r, z, w in prof:
@@ -300,9 +303,9 @@ def esplanade_dome():
 @model('bay', 'esplanade-terrace')
 def esplanade_terrace():
     # the roof terrace (x -28..-18, z -90..-80, 9 high): a garden deck with railings and a stair tower
-    p = [box(10, 10, 8.6, m='c-cream', top='c-concrete'), box(10.2, 10.2, 0.4, z=8.6, m='c-white', top='plaza')]
-    for s in (-1, 1): p += [box(10.2, 0.15, 0.9, 0, s * 5.05, 9, m='glass-clear'), box(0.15, 10.2, 0.9, s * 5.05, 0, 9, m='glass-clear')]
-    p += [box(2.5, 10.4, 1.2, -5.2, 0, 2.5, m='c-glass'), box(10.4, 2.5, 1.2, 0, 5.2, 5.2, m='c-glass')]
+    p = [box(10, 10, 8.6, m='c-cream', top='c-concrete'), box(10, 10, 0.4, z=8.6, m='c-white', top='plaza')]
+    for s in (-1, 1): p += [box(10, 0.15, 0.9, 0, s * 4.92, 9, m='glass-clear'), box(0.15, 10, 0.9, s * 4.92, 0, 9, m='glass-clear')]
+    p += [box(0.1, 9.6, 1.2, -5.02, 0, 2.5, m='c-glass'), box(9.6, 0.1, 1.2, 0, 5.02, 5.2, m='c-glass')]
     return p
 
 @model('bay', 'helix')
@@ -550,12 +553,13 @@ def viaduct():
 # ---------------------------------------------------------------------------------------------------------- Gardens by the Bay
 @model('gardens', 'supertree-trunk')
 def supertree_trunk():
-    # 1 m tall here: the scene scales it to each tree's height (y) and sets the crown on top; a core and a planted lattice flaring up
-    p = [cyl(1.0, 0.7, 1, 10, m='c-concrete')]
+    # 30 m tall here (the texture tiles every 6 m up it): the scene scales it in y by h / 30 for each tree and sets the crown
+    # on top at h - 3; a concrete core and a planted lattice tapering up, so the tile stretches at most 1.33 times
+    H = 30; p = [cyl(1.0, 0.7, H, 10, m='c-concrete')]
     bm = bmesh.new(); seg = 12; rings = []
     for j in range(7):
         u = j / 6; r = 2.6 - 1.0 * u + 0.5 * u ** 4
-        rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI + j * 0.13), r * math.sin(k / seg * 2 * PI + j * 0.13), u)) for k in range(seg)])
+        rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI + j * 0.13), r * math.sin(k / seg * 2 * PI + j * 0.13), u * H)) for k in range(seg)])
     for j in range(6):
         for k in range(seg): bm.faces.new([rings[j][k], rings[j][(k + 1) % seg], rings[j + 1][(k + 1) % seg], rings[j + 1][k]])
     bm.normal_update(); o = obj_from_bm(bm, 's', mat('supertree', uv='cyl')); p.append(o)
@@ -570,6 +574,9 @@ def supertree_crown():
     for k in range(seg):
         a = k / seg * 2 * PI; inner.append(bm.verts.new((1.6 * math.cos(a), 1.6 * math.sin(a), 0))); outer.append(bm.verts.new((8 * math.cos(a), 8 * math.sin(a), 4)))
     for k in range(seg): bm.faces.new([inner[k], inner[(k + 1) % seg], outer[(k + 1) % seg], outer[k]])
+    # the underside, a hair below, facing down: the funnel is seen from below as often as from above
+    inner2 = [bm.verts.new(v.co + Vector((0, 0, -0.08))) for v in inner]; outer2 = [bm.verts.new(v.co + Vector((0, 0, -0.08))) for v in outer]
+    for k in range(seg): bm.faces.new([outer2[k], outer2[(k + 1) % seg], inner2[(k + 1) % seg], inner2[k]])
     bm.normal_update(); o = obj_from_bm(bm, 'c', 'supertree'); p.append(o)
     for k in range(12):
         a = k / 12 * 2 * PI; p.append(tube([(1.6 * math.cos(a), 1.6 * math.sin(a), 0), (5 * math.cos(a + 0.2), 5 * math.sin(a + 0.2), 2.6), (8.2 * math.cos(a + 0.3), 8.2 * math.sin(a + 0.3), 4)], 0.16, 4, 'c-purple'))
@@ -747,7 +754,6 @@ if RENDERS:
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3.2; sun.rotation_euler = (0.75, 0.2, -0.6); SC.collection.objects.link(sun)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.lens = 45; cam.data.clip_end = 2000
     for name, (f, o) in MODELS.items():
-        if name.endswith('-lod1') and name.replace('-lod1', '') not in ('merlion', 'raintree', 'stadium', 'flyer'): continue
         for ob in SC.objects:
             if ob.type == 'MESH': ob.hide_render = not (ob == o or ob.parent == o)
         s = stats[name]; mn, mx = Vector(s['three_min']), Vector(s['three_max']); size = max((mx - mn).length, 2)
