@@ -25,10 +25,10 @@ const ONCE: Partial<Record<Pose, number>> = { takeoff: TAKEOFF_T, land: LAND_T, 
 type Fig = { root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; fans: T.Object3D[]; jets: T.Sprite[]; plumes: T.Sprite[] };
 /** the skies: day, golden hour (a low warm sun) and dusk (lilac fog) */
 export type Sky = SkyId;
-const SKIES: Record<Sky, { map: string; bg: number; fog: number; sun: number; sunI: number; hemi: number; sunAt: [number, number, number] }> = {
-  day: { map: 'sky.webp', bg: 0x8fcdf0, fog: 0xbfe2f2, sun: 0xfff2dc, sunI: 2.4, hemi: 2.2, sunAt: [40, 70, 25] },
-  golden: { map: 'sky-golden.webp', bg: 0xf2b77a, fog: 0xf0c89a, sun: 0xffcf8a, sunI: 2.6, hemi: 1.7, sunAt: [70, 28, 10] },
-  dusk: { map: 'sky-dusk.webp', bg: 0x8e7fa8, fog: 0x8e7fa8, sun: 0xffc2a8, sunI: 1.5, hemi: 1.5, sunAt: [-60, 30, 20] },
+const SKIES: Record<Sky, { map: string; bg: number; fog: number; sun: number; sunI: number; hemi: number; hemiC: number; sunAt: [number, number, number] }> = {
+  day: { map: 'sky.webp', bg: 0x8fcdf0, fog: 0xbfe2f2, sun: 0xfff2dc, sunI: 2.4, hemi: 2.2, hemiC: 0xe4f2ff, sunAt: [40, 70, 25] },
+  golden: { map: 'sky-golden.webp', bg: 0xf2b77a, fog: 0xf0c89a, sun: 0xffcf8a, sunI: 2.6, hemi: 1.7, hemiC: 0xffe6cc, sunAt: [70, 28, 10] },
+  dusk: { map: 'sky-dusk.webp', bg: 0x8e7fa8, fog: 0x8e7fa8, sun: 0xffb4a0, sunI: 1.3, hemi: 1.25, hemiC: 0xb4a4e6, sunAt: [-60, 30, 20] },
 };
 type Bot = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; satay?: T.Object3D; parcel?: T.Object3D; glow?: T.Sprite };
 /** Free Flight's painted sprites (art/skyline_free_art.sh): width over height, so none is stretched */
@@ -149,7 +149,7 @@ export class SkylineScene {
   setSky(k: Sky) {
     if (k === this.sky) return; this.sky = k; const q = SKIES[k];
     this.skyM.map = this.mirror(this.t(q.map, 4, 1)); this.skyM.needsUpdate = true; this.capM.map = this.capTex(q.map); this.capM.needsUpdate = true;
-    (this.scene.background as T.Color).setHex(q.bg); (this.scene.fog as T.Fog).color.setHex(q.fog); this.sun.color.setHex(q.sun); this.sun.intensity = q.sunI; this.hemi.intensity = q.hemi;
+    (this.scene.background as T.Color).setHex(q.bg); (this.scene.fog as T.Fog).color.setHex(q.fog); this.sun.color.setHex(q.sun); this.sun.intensity = q.sunI; this.hemi.intensity = q.hemi; this.hemi.color.setHex(q.hemiC);
   }
   skyNow() { return this.sky; }
   /** the city: the sky, the ground and the sea, the bay's water, the district models, and the stalls and the site */
