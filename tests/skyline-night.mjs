@@ -49,6 +49,8 @@ ok(SHOW_MAX === BARGES.length * SHOW.starsBarge + TRAIL.length * SHOW.starsHoop 
   ok(ev.some((e) => e.k === 'unlock' && /Marina lights/.test(e.name)), 'and the Marina lights paint job is unlocked');
   ok(paintOpen('lights', 0, freshSuit(), g.save.shows) && !paintOpen('lights', 0, freshSuit(), 0), 'the Workshop opens it once a show is finished');
   ok(g.show.phase === 'wait' && g.show.next > SHOW.every - 60, 'the next show comes about 3 minutes later');
+  { const g2 = night(1), q = []; let t0 = -1; while (t0 < 0) for (const e of g2.step(NONE)) if (e.k === 'showdone') t0 = g2.t;
+    run(g2, 20 * TPS - 2, NONE, q); ok(!q.some((e) => e.k === 'call') && !g2.event, `and no call cuts in for 20 s after it, so the show's end lands (${g2.t - t0} ticks)`); }
   ok(!g.drones.some((d) => d.kind === 'hijack' && d.state !== 'defeat'), 'no hijacker is left over'); }
 
 // ---- the sky turned to day ends the show quietly ----

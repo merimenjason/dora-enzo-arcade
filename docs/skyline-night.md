@@ -73,5 +73,5 @@ Two first-timer agents were given only the URL and "play this game; try the nigh
   Fixes: the start card now mentions Night, the labels are shorter, and stars pay as each barge and hoop is earned. (Its run was also cut short when the dev server hot-reloaded mid-show.)
 - The second one found Night from the start card and finished the show.
   - It tripped over a long toast covering the barge panel, the last trail hoop saying "Finish!", and a new call arriving seconds after the photo.
-  - Fixes: a shorter toast, "Hoop 7 of 7 +1 ★", and the 20 s quiet spell.
+  - Fixes: a shorter toast, "Hoop 7 of 7 +1 ★", the 20 s quiet spell, and a line in the log counting the night shows finished and pointing at the Marina lights paint job in the Workshop.
   - Still open: the trail's rainbow hoops can be confused with the time trials' gold start hoops, which stay on screen during the show.

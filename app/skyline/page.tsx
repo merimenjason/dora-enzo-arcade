@@ -334,7 +334,7 @@ function FreeLog({ g, save, trained, train, jet, sky, show, quit, close }: { g: 
   return (
     <section className="sg-pause"><div className="sg-panel sg-log" role="dialog" aria-label="Free Flight log">
       <h2>Free Flight log</h2>
-      <p className="sg-kicker"><img src={art('hud-star.webp')} alt="" /> {save.stars} stars · {save.tokens.length}/{TOKENS.length} golden tokens · {save.roofs.length}/{ROOFTOPS.length} rooftops</p>
+      <p className="sg-kicker"><img src={art('hud-star.webp')} alt="" /> {save.stars} stars · {save.tokens.length}/{TOKENS.length} golden tokens · {save.roofs.length}/{ROOFTOPS.length} rooftops{save.shows > 0 ? ` · ${save.shows} night ${save.shows === 1 ? 'show' : 'shows'} (Marina lights paint: Workshop, G)` : ''}</p>
       <div className="sg-logcols">
         <div><h3>Rescues</h3><ul className="sg-loglist">{ALL_KINDS.filter((k) => save.events[k] > 0 || !SUIT_KINDS.some(([q, v]) => q === k && !trained.includes(v))).map((k) => <li key={k}><span>{EVENT_NAMES[k]}</span><b>{save.events[k]}</b></li>)}</ul>
           <h3>Jet colour</h3><div className="sg-jets">{JETS.map((j) => { const open = save.stars >= j.stars; return <button key={j.id} className={save.jet === j.id ? 'on' : ''} disabled={!open} onClick={() => jet(j.id)}><i style={{ background: `#${j.color.toString(16).padStart(6, '0')}` }} />{open ? j.name : `${j.name}: ${j.stars} ★`}</button>; })}</div>
