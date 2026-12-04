@@ -29,6 +29,8 @@ export class TurnEase {
 }
 /** boost multiplies speed only; Dora's suit boosts harder, Enzo's blast is wider (the one difference between them) */
 export const BOOST = { dora: 2.0, enzo: 1.7 } as const;
+/** landing: how far past a pad's edge C still catches it (help on and off), and how fast the hero glides in (m/s) */
+export const LAND_FUNNEL = { assist: 5, strict: 3 }, LAND_GLIDE = 14;
 export const TAKEOFF_T = 24, LAND_T = 20, SWITCH_T = 22, SWITCH_CD = 30, HURT_T = 30, INVULN_T = 100, KO_T = 120;
 export const BLAST_CD = 9, BLAST_SPEED = 70, BLAST_LIFE = 90, CHARGE_FROM = 14, CHARGE_T = 50, BEAM_T = 22, BEAM_RANGE = 90, BEAM_R = 3.2;
 /** aim assist: half-angle of the cone in front (radians) that a blast will home in on, and how far it looks */
@@ -157,6 +159,8 @@ export interface Drone {
   id: number; x: number; y: number; z: number; hp: number; state: DroneState; t: number; satay: boolean; ex: number; ez: number; ey: number; boss: boolean; face: number; prev: DroneState; parcel?: boolean;
   /** the suit's powers: stunned by a dash (ticks left), armoured (only rockets crack it), a Free Flight call's kind of drone, a training drill's */
   stun?: number; armour?: boolean; kind?: 'storm' | 'speedy' | 'drill' | 'balloon';
+  /** a storm drone's charged shell: blasts and rockets glance off it; only its own bolt, bounced back off the shield, breaks it */
+  shell?: boolean;
 }
 /** a mini-rocket from the shoulder pods: homes in on its target (a drone's id, 0 the crane-mech's cab, null straight on) */
 export interface Rocket { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; to: number | null; t: number }
@@ -184,6 +188,8 @@ export type Ev =
   // drone all the way in, a rocket volley, a dash and each drone it stuns, an armoured shell cracked, a power with too little charge
   | { k: 'shield'; on: boolean; pop?: boolean } | { k: 'block' } | { k: 'tow'; what: Tow['k'] } | { k: 'reeled' } | { k: 'rockets'; n: number; locks: number }
   | { k: 'dash' } | { k: 'stun'; x: number; y: number; z: number } | { k: 'crack'; x: number; y: number; z: number } | { k: 'nopower'; verb: VerbId }
+  // the drone storm: a blast glancing off a charged shell, a bolt bounced back off the shield, a shell broken by its own bolt
+  | { k: 'deflect'; x: number; y: number; z: number } | { k: 'bounce' } | { k: 'shellbreak'; x: number; y: number; z: number }
   // Free Flight's training runs: a beacon put out, a run started, a target done, the run passed or run out of time
   | { k: 'trainbeacon'; verb: VerbId } | { k: 'train'; verb: VerbId } | { k: 'drill'; n: number; of: number } | { k: 'trained'; verb: VerbId; stars: number } | { k: 'trainfail'; verb: VerbId } | { k: 'splat' }
   | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
@@ -339,8 +345,10 @@ export class SkylineGame {
   get solids(): Shape[] { return SOLIDS; }
   nearestPad(): Pad { const h = this.hero; let best = this.pads[0], bd = Infinity; for (const p of this.pads) { const d = Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z); if (d < bd) { bd = d; best = p; } } return best; }
   /** the pad under the hero that pressing down would land on */
-  padUnder(): Pad | null { const h = this.hero; for (const p of this.pads) { const up = h.y - p.y; if (p.id !== h.left && Math.hypot(p.x - h.x, p.z - h.z) <= this.padReach(p) && up >= -0.5 && up <= 14) return p; } return null; }
+  padUnder(): Pad | null { const h = this.hero; let best: Pad | null = null, bd = Infinity; for (const p of this.pads) { const up = h.y - p.y, d = Math.hypot(p.x - h.x, p.z - h.z); if (p.id !== h.left && d <= this.landReach(p) && up >= -0.5 && up <= 14 && d < bd) { bd = d; best = p; } } return best; }
   padReach(p: Pad) { return p.r + (this.assist ? 2 : 0); }
+  /** how far from a pad's middle C still lands on it: past its edge by a few metres (5 with help on, 3 off), then the hero glides in */
+  landReach(p: Pad) { return this.padReach(p) + (this.assist ? LAND_FUNNEL.assist : LAND_FUNNEL.strict); }
   nearestDrone(): Drone | null { const h = this.hero; let best: Drone | null = null, bd = Infinity; for (const d of this.drones) { if (d.state === 'defeat') continue; const q = Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z); if (q < bd) { bd = q; best = d; } } return best; }
 
   step(inp: Input): Ev[] {
@@ -389,10 +397,16 @@ export class SkylineGame {
     }
     if (h.state === 'takeoff') { h.vy = 7; h.y += h.vy * DT; if (h.t >= TAKEOFF_T) { h.state = 'fly'; h.t = 0; } return; }
     if (h.state === 'land') {
-      // settle onto the pad: drift to its middle (within reach) and down, then a squash
-      const p = this.padOf(h.pad!), [sx, sz] = h.padFrom!, k = Math.min(1, h.t / LAND_T), tx = p.x + (sx - p.x) * 0.4, tz = p.z + (sz - p.z) * 0.4;
-      if (h.y > p.y + 0.01) { const dy = Math.min(h.y - p.y, 16 * DT); h.vy = -dy / DT; h.y -= dy; h.x += (tx - h.x) * 0.12; h.z += (tz - h.z) * 0.12; h.t = 0; return; }
-      h.y = p.y; if (k >= 1) { h.state = 'stand'; h.t = 0; this.onLanded(p, ev); } return;
+      // settle onto the pad: glide in to near where you came from (at most a third of the way out from its middle), staying
+      // above the roof until over the pad, and down; then a squash
+      const p = this.padOf(h.pad!), [sx, sz] = h.padFrom!, k = Math.min(1, h.t / LAND_T), ox = sx - p.x, oz = sz - p.z, o = Math.hypot(ox, oz), f = o > p.r * 0.3 ? (p.r * 0.3) / o : 1, tx = p.x + ox * f, tz = p.z + oz * f;
+      const dx = tx - h.x, dz = tz - h.z, L = Math.hypot(dx, dz);
+      if (L > 0.01 || h.y > p.y + 0.01) {
+        const step = Math.min(L, LAND_GLIDE * DT); if (L > 0.01) { h.x += (dx / L) * step; h.z += (dz / L) * step; }
+        const floor = L - step > p.r * 0.8 ? p.y + 0.6 : p.y, dy = h.y < floor ? Math.min(floor - h.y, 8 * DT) : -Math.min(h.y - floor, 16 * DT);
+        h.vx = (dx / (L || 1)) * step / DT; h.vz = (dz / (L || 1)) * step / DT; h.vy = dy / DT; h.y += dy; h.t = 0; return;
+      }
+      h.y = p.y; h.vx = h.vy = h.vz = 0; if (k >= 1) { h.state = 'stand'; h.t = 0; this.onLanded(p, ev); } return;
     }
     // a sonic dash: a fixed hop along its direction, then a dead stop (no momentum, as all flight)
     if (this.dashT > 0) { this.dashT--; const k = VERBS.dash.dist / VERBS.dash.ticks, [dx, dy, dz] = this.dashDir; h.vx = dx * k * TPS; h.vy = dy * k * TPS; h.vz = dz * k * TPS; h.x += dx * k; h.y += dy * k; h.z += dz * k; this.collide(ev); this.dashStun(ev); if (!this.dashT) { h.vx = h.vy = h.vz = 0; } return; }
@@ -401,7 +415,7 @@ export class SkylineGame {
     const boost = inp.boost && (n > 0 || inp.up || inp.down) ? BOOST[this.who] : 1, sp = SPEED * boost * (this.carrying ? 0.85 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1) * this.load;
     h.vx = (fx * mx + rx * sx) * sp; h.vz = (fz * mx + rz * sx) * sp; h.vy = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * CLIMB * (boost > 1 ? 1.4 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1);
     // the pad just left can't catch the hero again until they have flown off it (pressing C to head down to the next one must not re-land)
-    if (h.left) { const q = this.padOf(h.left); if (Math.hypot(q.x - h.x, q.z - h.z) > this.padReach(q) + 0.5) h.left = null; }
+    if (h.left) { const q = this.padOf(h.left); if (Math.hypot(q.x - h.x, q.z - h.z) > this.landReach(q) + 0.5) h.left = null; }
     // pressing down over a pad lands on it
     if (inp.down && !inp.up) { const p = this.padUnder(); if (p) { h.state = 'land'; h.t = 0; h.pad = p.id; h.padFrom = [h.x, h.z]; h.vx = h.vz = 0; return; } }
     h.x += h.vx * DT; h.y += h.vy * DT; h.z += h.vz * DT;
@@ -481,7 +495,7 @@ export class SkylineGame {
   /** what the tractor beam takes hold of: the drone nearest the middle of the view (Free Flight adds its items) */
   protected towTarget(): Tow | null {
     const T = VERBS.tractor, cone = T.cone + (this.assist ? 0.25 : 0); let best: Tow | null = null, bs = Infinity;
-    for (const d of this.drones) { if (d.state === 'defeat') continue; const s = this.inCone(d.x, d.y, d.z, cone, T.range); if (s >= 0 && s < bs) { bs = s; best = { k: 'drone', id: d.id }; } }
+    for (const d of this.drones) { if (d.state === 'defeat' || d.shell) continue; const s = this.inCone(d.x, d.y, d.z, cone, T.range); if (s >= 0 && s < bs) { bs = s; best = { k: 'drone', id: d.id }; } }
     return best;
   }
   /** one tick of reeling in; false when the target is gone or out of reach */
@@ -572,6 +586,7 @@ export class SkylineGame {
   }
   protected damageDrone(d: Drone, n: number, ev: Ev[], rocket = false) {
     if (d.state === 'defeat') return;
+    if (d.shell) { ev.push({ k: 'deflect', x: d.x, y: d.y, z: d.z }); return; }
     if (d.armour) { if (!rocket) { ev.push({ k: 'armor', x: d.x, y: d.y, z: d.z }); return; } d.armour = false; ev.push({ k: 'crack', x: d.x, y: d.y, z: d.z }); }
     if (d.stun) n *= 2; d.hp -= n;
     if (d.hp <= 0) { d.prev = d.state; d.state = 'defeat'; d.t = 0; this.stats.drones++; if (!d.boss) this.downed++; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: true, boss: false }); }

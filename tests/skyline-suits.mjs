@@ -142,6 +142,24 @@ for (let t = 0; t <= 2; t++) for (const assist of [true, false]) { const g = new
   const se = s.spawn('storm'); ok(se.kind === 'storm' && se.ids.length === 3, 'a drone storm: three drones with help on');
   let hurt = 0, blocked2 = 0; for (let t = 0; t < 900; t++) for (const x of s.step(I({ shield: true }))) { if (x.k === 'hurt') hurt++; if (x.k === 'block') blocked2++; }
   ok(blocked2 > 0, `its bolts bounce off the shield (${blocked2} blocked, ${hurt} hurt while the bar ran dry)`);
+  ok(s.drones.filter((d) => se.ids.includes(d.id)).length === 3, 'the storm\'s drones are still up: a shield alone only bounces bolts back');
+  // the storm's charged shells: blasts glance off, and only a drone's own bolt, bounced back off the shield, breaks its shell
+  for (const seed of [11, 12, 13]) for (const assist of [true, false]) {
+    const play = (mode, react) => {
+      const g = new FreeFlight({ seed, suit: FULL, assist }); at(g, -40, 30, -20); g.step(NONE); g.event = null; g.drones = []; g.gap = 1e9; g.trainAt = null;
+      const e = g.spawn('storm'); let end = null, hurt = 0, glanced = 0, broke = 0; const seen = [];
+      for (let t = 0; t < 70 * TPS && !end; t++) {
+        const h = g.hero, q = g.goal(), o = {}; const dx = q.x - h.x, dz = q.z - h.z, L = Math.hypot(dx, dz), up = q.y - (h.y + BODY_Y); h.yaw = Math.atan2(-dx, -dz); o.mx = L > 9 ? 1 : 0; o.up = up > 1; o.down = up < -1; o.fire = t % 8 < 4;
+        // a person: sees a red bolt fly (or a drone glow late in its wind-up) and holds K a reaction late, until it bounces
+        seen.push(g.bolts.some((b) => !b.foam && !b.back) || g.drones.some((d) => d.kind === 'storm' && d.state === 'windup' && d.t > (assist ? 55 : 40)));
+        if (mode === 'both') o.shield = seen[Math.max(0, seen.length - 1 - react)];
+        for (const x of g.step(I(o))) { if ((x.k === 'done' || x.k === 'missed') && x.kind === 'storm') end = x; if (x.k === 'hurt') hurt++; if (x.k === 'deflect') glanced++; if (x.k === 'shellbreak') broke++; }
+      }
+      return { end: end?.k ?? 'still on', hurt, glanced, broke, secs: Math.round(g.t / TPS) };
+    };
+    const b = play('blast', 0); ok(b.end !== 'done' && b.glanced > 0 && b.broke === 0, `storm, seed ${seed}, help ${assist ? 'on' : 'off'}: blasting alone glances off the shells (${b.glanced} glanced, ${b.end})`);
+    for (const react of [12, 28]) { const r = play('both', react); ok(r.end === 'done' && r.broke === (assist ? 3 : 4) && r.hurt <= 1, `storm, seed ${seed}, help ${assist ? 'on' : 'off'}: shield ${react} ticks late, then blast: cleared in ${r.secs} s, ${r.broke} shells broken, ${r.hurt} hurt`); }
+  }
   const a = new FreeFlight({ seed: 8, suit: FULL }); a.step(NONE); a.event = null; a.drones = []; a.gap = 1e9; const ae = a.spawn('armoured');
   ok(a.drones.filter((d) => ae.ids.includes(d.id)).every((d) => d.armour), 'armoured snatchers wear armour');
   const sp = new FreeFlight({ seed: 8, suit: FULL }); sp.step(NONE); sp.event = null; sp.drones = []; sp.gap = 1e9; const spe = sp.spawn('speedy');

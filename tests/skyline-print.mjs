@@ -1,5 +1,5 @@
 // Skyline Guardians fingerprint: a hash of every tick of the story bots (casual and steady, help on and off) and of a
-// long Free Flight, taken before the suit upgrades went in. With no upgrades owned (no suit, or a fresh one) every hash
+// long Free Flight (retaken in the polish round, see BASE). With no upgrades owned (no suit, or a fresh one) every hash
 // must stay the same, so the suit changes nothing for a player who hasn't bought anything.
 //   node tests/skyline-print.mjs            check
 //   node tests/skyline-print.mjs --print    print the hashes
@@ -29,11 +29,13 @@ const runs = () => {
   for (const assist of [true, false]) out[`free ${assist ? 'on' : 'off'}`] = (s) => free(3, assist, s);
   return out;
 };
-// taken on main at 71816b57, before the suits
+// retaken in the polish round (04-12-2026), after the suits: landing changed on purpose (C now catches a pad from a few metres
+// past its edge and glides the hero in), Free Flight starts turned to the Merlion and the storm's drones carry shells; with
+// help off the long free flight earns 70 stars where it earned 68. Taken before that, on main at 71816b57, before the suits.
 const BASE = {
-  'story casual on 1': '188e3c02d00c89ac', 'story casual on 2': '0b5ea93b8781095f', 'story steady on 1': 'dad57964e33a985e', 'story steady on 2': 'd538b2a7b1d0c529',
-  'story casual off 1': '6ec7fbf79e9db39e', 'story casual off 2': 'd627fe59da9745d4', 'story steady off 1': 'b64fb64fc81a943e', 'story steady off 2': '6c9b18230fb45427',
-  'free on': 'dd41d3a641c6aae4:73', 'free off': '555fa0716fceb98d:68',
+  'story casual on 1': '224df0d7e84fd501', 'story casual on 2': '99d297d1c7794426', 'story steady on 1': 'b4300a83eef351e9', 'story steady on 2': '4d2776b09501eb69',
+  'story casual off 1': '6c919f5cf40bcabd', 'story casual off 2': '64e06ee29ea06a41', 'story steady off 1': '8f66fa3420dbe734', 'story steady off 2': '181589388edf5ef3',
+  'free on': 'd568b7b0496f7031:73', 'free off': 'afa92c0d32515899:70',
 };
 if (process.argv.includes('--print')) { const o = {}; for (const [k, fn] of Object.entries(runs())) o[k] = fn(null); console.log(JSON.stringify(o, null, 1)); }
 else {
