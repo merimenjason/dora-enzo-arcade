@@ -518,7 +518,8 @@ export class FreeFlight extends SkylineGame {
   private tickTraining(ev: Ev[]) {
     const h = this.hero, v = untrained(this.suit), tr = this.training;
     if (tr) {
-      tr.t++;
+      // a drill teaches the one key, not the power bar: it stays full until the run ends
+      tr.t++; this.power = this.powerMax;
       if (tr.n >= tr.need) return this.endTraining(true, ev);
       if (tr.t > TRAINING[tr.verb].seconds * TPS) return this.endTraining(false, ev);
       return;

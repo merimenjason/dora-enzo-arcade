@@ -2,25 +2,30 @@
 // Skyline Guardians: the page. Keys and mouse, the fixed 60 Hz loop, the HUD (one line saying what to do next and one
 // marker or edge arrow pointing at it), the stage cards, pause, the fail and results cards and the save. Free Flight
 // (F on the start card) swaps in its own HUD (stars, tokens, rooftops, the course clock) and the log (L). Crossing into
-// another district shows its name in a short banner. Rules in
+// another district shows its name in a short banner. G on the start or pause card opens the Workshop (the suit upgrades,
+// bought with stars: lib/skyline-suits.ts), where the hero turns on the void-deck mat. Rules in
 // lib/skyline-game.ts and lib/skyline-free.ts, drawing in lib/skyline-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LAND_ORDER, NONE, RINGS, SAVE_KEY, STAGES, SkylineGame, TPS, padById, parseSave, record, type Ev, type Input, type Save, type Who } from '@/lib/skyline-game';
-import { COURSES, EVENT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FreeFlight, JETS, ROOFTOPS, SKIES, TOKENS, fmtT, freePad, migrateFree, parseFree, type FreeSave, type SkyId } from '@/lib/skyline-free';
+import { ALL_KINDS, COURSES, SUIT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FreeFlight, JETS, ROOFTOPS, SKIES, TOKENS, fmtT, freePad, migrateFree, parseFree, type FreeSave, type SkyId } from '@/lib/skyline-free';
 import type { Mark, SkylineScene } from '@/lib/skyline-scene';
+import { PAINTS, SLOTS, SUIT_KEY, TRAINING, VERBS, VERB_ORDER, blocked, buy, equip, freshSuit, lifetime, nextUp, paintOpen, parseSuit, storyStars, tierOf, untrained, wallet, worn, STORY_STARS, FULL_STARS, type SlotId, type SuitSave, type VerbId } from '@/lib/skyline-suits';
 import { SkylineSound } from './sound';
 import './skyline.css';
 
 type Screen = 'start' | 'play' | 'results';
 type Pop = { id: number; text: string; tone: 'good' | 'bad' | 'info' };
 interface FreeHud { stars: number; tokens: number; roofs: number; course: string; clock: string; event: string; left: string }
-interface Hud { label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null }
+interface PowerHud { verb: VerbId; key: string; on: boolean; ready: number; fresh: boolean }
+interface Hud { power: { now: number; max: number; list: PowerHud[] } | null; label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null }
 const FREE_KEYS = 'Fly anywhere in the city. Calls pop up near you: follow the marker. Gold hoops start time trials. Golden tokens and rooftops count too. L opens the log';
 const art = (n: string) => `/art/skyline/${n}`;
 const MOVE: Record<string, [number, number]> = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] };
 const TURN: Record<string, number> = { KeyQ: -1, ArrowLeft: -1, KeyE: 1, ArrowRight: 1 };
 const ICON = ['hud-ring.webp', 'hud-pad.webp', 'hud-drone.webp', 'hud-worker.webp', 'hud-boss.webp'];
 const HERO_NOTE: Record<Who, string> = { dora: 'Dora: the faster boost', enzo: 'Enzo: the wider blast' };
+const POWER_NAME: Record<VerbId, string> = { shield: 'Shield', tractor: 'Tractor', pods: 'Rockets', dash: 'Dash' };
+const POWER_KEY: Record<string, VerbId> = { KeyK: 'shield', KeyI: 'tractor', KeyU: 'pods', KeyX: 'dash' };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function SkylinePage() {
@@ -32,6 +37,12 @@ export default function SkylinePage() {
   const fpsRef = useRef({ frames: 0, since: 0, avg: 0, samples: [] as number[] });
   const [banner, setBanner] = useState<{ id: number; name: string } | null>(null), bannerRef = useRef<{ id: number; name: string } | null>(null);
   const [free, setFreeS] = useState<FreeSave>(() => parseFree(null)), freeRef = useRef(free), [logOpen, setLogS] = useState(false), logRef = useRef(false);
+  // the suit: shared by both heroes, saved under skyline-suit-v1; the Workshop is drawn instead of the city while open
+  const [suit, setSuitS] = useState<SuitSave>(() => freshSuit()), suitRef = useRef(suit), [shop, setShopS] = useState<Who | null>(null), shopRef = useRef<Who | null>(null), podTap = useRef(false), dashTap = useRef(false);
+  const setSuit = (x: SuitSave) => { suitRef.current = x; setSuitS(x); sceneRef.current?.setSuit(x); gameRef.current?.wear(x); try { localStorage.setItem(SUIT_KEY, JSON.stringify(x)); } catch { /* private window */ } };
+  /** stars Free Flight has earned (the running game's count if one is on) */
+  const freeStars = () => { const g = gameRef.current; return g instanceof FreeFlight ? g.save.stars : freeRef.current.stars; };
+  const setShop = (w: Who | null) => { shopRef.current = w; setShopS(w); clearKeys(); };
   const setFree = (f: FreeSave) => { freeRef.current = f; setFreeS(f); try { localStorage.setItem(FREE_KEY, JSON.stringify(f)); } catch { /* private window */ } };
   const setLog = (o: boolean) => { logRef.current = o; setLogS(o); };
   const setScreen = (s: Screen) => { screenRef.current = s; setScreenS(s); };
@@ -45,20 +56,33 @@ export default function SkylinePage() {
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
 
   const start = useCallback((stage = 0) => {
-    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who, run: stage > 0 ? s.run : null }); sceneRef.current?.reset(); sceneRef.current?.setSky('day');
+    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who, run: stage > 0 ? s.run : null, suit: suitRef.current }); setShop(null); sceneRef.current?.reset(); sceneRef.current?.setSky('day');
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(stage === 0 ? 0 : -1);
     if (stage > 0) pop(`Fly into the golden beacon to start Stage ${stage + 1}`, 'info', 3200); blur();
   }, []);
   /** Free Flight: all of Marina Bay, no timer, no fail; progress from FREE_KEY, apart from the story's save */
   const startFree = useCallback(() => {
-    const s = saveRef.current; gameRef.current = new FreeFlight({ seed: 7 + plays.current++ * 13, assist: s.assist, who: s.who, save: freeRef.current }); sceneRef.current?.reset(); sceneRef.current?.setSky(freeRef.current.sky);
+    const s = saveRef.current; gameRef.current = new FreeFlight({ seed: 7 + plays.current++ * 13, assist: s.assist, who: s.who, save: freeRef.current, suit: suitRef.current }); setShop(null); sceneRef.current?.reset(); sceneRef.current?.setSky(freeRef.current.sky);
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(-1); pop('Free Flight: the whole city is yours', 'info', 2400); blur();
   }, []);
-  const toStart = useCallback(() => { const g = gameRef.current; if (g instanceof FreeFlight) setFree({ ...g.save }); sceneRef.current?.setSky('day'); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
+  const toStart = useCallback(() => { const g = gameRef.current; setShop(null); if (g instanceof FreeFlight) setFree({ ...g.save }); sceneRef.current?.setSky('day'); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
   const retry = useCallback(() => { const g = gameRef.current; if (!g) return; g.retry(); sceneRef.current?.reset(); setFail(''); clearKeys(); blur(); }, []);
 
   const onEvent = useCallback((e: Ev, g: SkylineGame) => {
     soundRef.current?.event(e); sceneRef.current?.event(e, g); log.current.push(e.k); if (log.current.length > 300) log.current.shift();
+    // the suit's powers (both modes)
+    if (e.k === 'nopower') { pop(`Not enough power for the ${POWER_NAME[e.verb].toLowerCase()}: wait a moment for the bar to refill`, 'bad', 1600); return; }
+    if (e.k === 'shield' && e.pop) { pop('Shield popped: out of power', 'bad', 1400); return; }
+    if (e.k === 'block') { pop('Blocked!', 'good', 700); return; }
+    if (e.k === 'crack') { pop('Armour cracked! Now blast it', 'good', 1400); return; }
+    if (e.k === 'reeled') { pop('Reeled in!', 'good', 900); return; }
+    if (e.k === 'armor' && e.x !== undefined) { pop('Clang! That shell needs rockets (U)', 'info', 1400); return; }
+    if (e.k === 'trainbeacon') { pop(`New power to try: follow the marker to the gold beacon`, 'info', 3000); return; }
+    if (e.k === 'train') { pop(`${TRAINING[e.verb].name}: ${TRAINING[e.verb].text}`, 'info', 5200); return; }
+    if (e.k === 'drill') { pop(`${e.n} of ${e.of}`, 'good', 700); return; }
+    if (e.k === 'trained') { pop(e.stars ? `Training passed: the ${POWER_NAME[e.verb].toLowerCase()} is yours! +${e.stars} ★` : 'Training passed!', 'good', 3200); if (g instanceof FreeFlight) setFree({ ...g.save }); if (g.suit) setSuit({ ...g.suit, trained: [...g.suit.trained] }); return; }
+    if (e.k === 'trainfail') { pop('Out of time: fly back into the gold beacon to try again', 'bad', 3000); return; }
+    if (e.k === 'splat') { pop('Splat! Foam: hold K when a drone flashes red', 'bad', 1400); return; }
     if (e.k === 'district') { const b = { id: ++ids.current, name: e.name }; bannerRef.current = b; setBanner(b); setTimeout(() => { if (bannerRef.current === b) { bannerRef.current = null; setBanner(null); } }, 2600); return; }
     if (g instanceof FreeFlight) {
       const keep = () => setFree({ ...g.save });
@@ -82,7 +106,10 @@ export default function SkylinePage() {
       return;
     }
     if (e.k === 'stage') setIntro(e.n);
-    else if (e.k === 'clear') { pop(e.n === STAGES.length - 1 ? 'The crane-mech is down!' : `Stage ${e.n + 1} clear!`, 'good', 2600); if (!g.won) setSave(record({ ...saveRef.current }, g)); }
+    else if (e.k === 'clear') {
+      const su = suitRef.current, first = !su.story.includes(e.n); if (first) setSuit({ ...su, story: [...su.story, e.n] });
+      pop(`${e.n === STAGES.length - 1 ? 'The crane-mech is down!' : `Stage ${e.n + 1} clear!`}${first ? ` +${STORY_STARS} ★ for the Workshop` : ''}`, 'good', 2600); if (!g.won) setSave(record({ ...saveRef.current }, g));
+    }
     else if (e.k === 'ring') pop(`Ring ${e.n} of ${RINGS.length}`, 'good', 900);
     else if (e.k === 'land' && g.stage === 1 && g.active) pop(`Landed on ${padById(e.pad).name}`, 'good');
     else if (e.k === 'stolen') pop(e.left > 0 ? `A drone got away with satay! ${e.left} more and the stalls close` : 'Too much satay stolen!', 'bad', 2200);
@@ -93,16 +120,17 @@ export default function SkylinePage() {
     else if (e.k === 'phase') pop(e.n === 1 ? 'It is launching drones now!' : 'Watch for the red band: its boom sweeps!', 'bad', 2600);
     else if (e.k === 'armor' && g.boss?.state !== 'windup') pop('Clang! Its cab is shut: wait for it to open', 'info', 1200);
     else if (e.k === 'switch') pop(e.who === 'dora' ? 'Dora: faster boost' : 'Enzo: wider blast', 'info', 1100);
-    else if (e.k === 'win') winT.current = performance.now();
+    else if (e.k === 'win') { winT.current = performance.now(); if (g.full && !suitRef.current.full) setSuit({ ...suitRef.current, full: true }); }
   }, []);
 
   useEffect(() => {
-    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); const f = migrateFree(localStorage.getItem(FREE_KEY), localStorage.getItem(FREE_KEY_V1)); freeRef.current = f; setFreeS(f); } catch { /* no storage */ }
+    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); const f = migrateFree(localStorage.getItem(FREE_KEY), localStorage.getItem(FREE_KEY_V1)); freeRef.current = f; setFreeS(f); const su = parseSuit(localStorage.getItem(SUIT_KEY)); suitRef.current = su; setSuitS(su); } catch { /* no storage */ }
     soundRef.current = new SkylineSound(saveRef.current.muted); let raf = 0, last = performance.now(), acc = 0, alive = true, hudAt = 0;
     const input = (): Input => {
       let mx = 0, sx = 0, turn = 0; for (const k of held.current) { if (MOVE[k]) { mx += MOVE[k][0]; sx += MOVE[k][1]; } if (TURN[k]) turn += TURN[k]; }
       const H = held.current, l = look.current; look.current = 0; const sw = swapRef.current; swapRef.current = false; const tap = tapRef.current; tapRef.current = false; // a tap shorter than a frame still fires
-      return { mx: Math.sign(mx), sx: Math.sign(sx), up: H.has('Space'), down: H.has('KeyC') || H.has('ControlLeft'), boost: H.has('ShiftLeft') || H.has('ShiftRight'), turn: Math.sign(turn), look: l, fire: fireRef.current || mouseFire.current || tap, swap: sw };
+      const pt = podTap.current, dt2 = dashTap.current; podTap.current = dashTap.current = false; // rockets and dash fire on the press, so a quick tap counts too
+      return { mx: Math.sign(mx), sx: Math.sign(sx), up: H.has('Space'), down: H.has('KeyC') || H.has('ControlLeft'), boost: H.has('ShiftLeft') || H.has('ShiftRight'), turn: Math.sign(turn), look: l, fire: fireRef.current || mouseFire.current || tap, swap: sw, shield: H.has('KeyK'), tractor: H.has('KeyI'), pods: H.has('KeyU') || pt, dash: H.has('KeyX') || dt2 };
     };
     const frame = (now: number) => {
       if (!alive) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; const g = gameRef.current, sc = sceneRef.current, F = fpsRef.current;
@@ -114,18 +142,20 @@ export default function SkylinePage() {
         if (g.won && winT.current > 0 && now - winT.current > 3200 && screenRef.current === 'play') { setSave(record(saveRef.current, g)); setResult({ ...g.stats, full: g.full }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
       } else acc = 0;
       if (g) soundRef.current?.fan(screenRef.current === 'play' && !pausedRef.current && g.hero.state !== 'stand', g.pose === 'boost' ? 1 : g.pose === 'hover' ? 0.1 : 0.5); else soundRef.current?.fan(false, 0);
-      if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
+      if (sc && shopRef.current) sc.shop(shopRef.current, dt);
+      else if (sc) sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
         hudAt = now; const goal = g.goal(), b = g.boss, st = g.stage, fg = g instanceof FreeFlight ? g : null, fe = fg?.event, fc = fg?.course, cdef = fc ? COURSES.find((q) => q.id === fc.id)! : null;
         const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.kind === 'pack' ? `${fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length} drones to stop` : fe.item === 'held' ? 'carrying: land on a pad' : `${Math.max(0, Math.ceil((fe.limit - fe.t) / TPS))} s left` } : null;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
-        setHud({ label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 5 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh });
+        const fresh = untrained(g.suit), power = g.verbs.length ? { now: g.power, max: g.powerMax, list: VERB_ORDER.filter((v) => g.has(v)).map((v) => ({ verb: v, key: VERBS[v].label, on: v === 'shield' ? g.shieldOn : v === 'tractor' ? !!g.tow : v === 'dash' ? g.dashT > 0 : g.podT > 0, ready: v === 'pods' ? 1 - g.podCd / VERBS.pods.cooldown : v === 'dash' ? 1 - g.dashCd / VERBS.dash.cooldown : 1, fresh: v === fresh })) } : null;
+        setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 5 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh });
         // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
         if (g.bossOpen || g.boss?.state === 'windup') setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
       raf = requestAnimationFrame(frame);
     };
-    void import('@/lib/skyline-scene').then((m) => m.SkylineScene.create(canvasRef.current!)).then((sc) => { if (!alive) { sc.dispose(); return; } sceneRef.current = sc; setReady(true); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
+    void import('@/lib/skyline-scene').then((m) => m.SkylineScene.create(canvasRef.current!)).then((sc) => { if (!alive) { sc.dispose(); return; } sceneRef.current = sc; sc.setSuit(suitRef.current); setReady(true); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
     raf = requestAnimationFrame(frame); const rs = () => sceneRef.current?.resize(), bl = () => { clearKeys(); if (screenRef.current === 'play' && introRef.current < 0 && gameRef.current && !gameRef.current.won) setPaused(true); };
     window.addEventListener('resize', rs); window.addEventListener('blur', bl);
     return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', rs); window.removeEventListener('blur', bl); sceneRef.current?.dispose(); soundRef.current?.dispose(); };
@@ -135,8 +165,10 @@ export default function SkylinePage() {
     const down = (e: KeyboardEvent) => {
       const c = e.code, scr = screenRef.current; if (c === 'Space' || c === 'Tab' || c.startsWith('Arrow') || c === 'Enter' || c.startsWith('Shift') || c.startsWith('Control')) e.preventDefault(); soundRef.current?.unlock(); if (e.repeat) return;
       if (c === 'KeyM') { mute(); return; }
+      // the Workshop: G (or Esc) closes it, Tab shows the other hero; nothing else reaches the game behind it
+      if (shopRef.current) { if (c === 'KeyG' || c === 'Escape') setShop(null); else if (c === 'Tab') setShop(shopRef.current === 'dora' ? 'enzo' : 'dora'); return; }
       if (scr === 'start') {
-        const s = saveRef.current; if (c === 'Space' || c === 'Enter' || c === 'KeyC') { if (sceneRef.current) start(s.stage); } else if (c === 'KeyF') { if (sceneRef.current) startFree(); } else if (c === 'KeyN') { if (sceneRef.current) start(0); } else if (c === 'KeyT') setSave({ ...s, assist: !s.assist }); else if (c === 'Tab') setSave({ ...s, who: s.who === 'dora' ? 'enzo' : 'dora' }); return;
+        const s = saveRef.current; if (c === 'Space' || c === 'Enter' || c === 'KeyC') { if (sceneRef.current) start(s.stage); } else if (c === 'KeyF') { if (sceneRef.current) startFree(); } else if (c === 'KeyN') { if (sceneRef.current) start(0); } else if (c === 'KeyT') setSave({ ...s, assist: !s.assist }); else if (c === 'Tab') setSave({ ...s, who: s.who === 'dora' ? 'enzo' : 'dora' }); else if (c === 'KeyG') { if (sceneRef.current) setShop(s.who); } return;
       }
       if (scr === 'results') { if (c === 'Space' || c === 'Enter') start(0); else if (c === 'Escape') toStart(); return; }
       if (introRef.current >= 0) { if (c === 'Space' || c === 'Enter') setIntro(-1); else if (c === 'Escape') toStart(); return; }
@@ -144,8 +176,9 @@ export default function SkylinePage() {
       const isFree = gameRef.current instanceof FreeFlight;
       if (isFree && c === 'KeyL') { if (logRef.current) setPaused(false); else { setPaused(true); setLog(true); } return; }
       if (c === 'Escape' || c === 'KeyP') { if (c === 'Escape' && performance.now() - unlockedAt.current < 400) return; if (logRef.current) { setLog(false); if (c === 'Escape') return; } if (!gameRef.current?.won) setPaused(!pausedRef.current); return; }
-      if (pausedRef.current) { if (c === 'KeyR' && !isFree) { setPaused(false); retry(); } return; }
-      if (c === 'Tab') swapRef.current = true; else if (c === 'KeyJ') { fireRef.current = true; tapRef.current = true; } else held.current.add(c);
+      if (pausedRef.current) { if (c === 'KeyR' && !isFree) { setPaused(false); retry(); } else if (c === 'KeyG' && !logRef.current) setShop(gameRef.current?.who ?? saveRef.current.who); return; }
+      if (c === 'KeyG') { if (!gameRef.current?.won) { setPaused(true); setShop(gameRef.current?.who ?? saveRef.current.who); } return; }
+      if (c === 'Tab') swapRef.current = true; else if (c === 'KeyJ') { fireRef.current = true; tapRef.current = true; } else { held.current.add(c); if (c === 'KeyU') podTap.current = true; if (c === 'KeyX') dashTap.current = true; }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'KeyJ') fireRef.current = false; held.current.delete(e.code); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
@@ -170,6 +203,7 @@ export default function SkylinePage() {
       screen: screenRef.current, mode: gameRef.current ? (gameRef.current.free ? 'free' : 'story') : null, logOpen: logRef.current, free: freeRef.current, courses: COURSES, tokens: TOKENS, paused: pausedRef.current, intro: introRef.current, fail: !!gameRef.current?.failed, game: gameRef.current, save: saveRef.current, log: log.current, backend: sceneRef.current?.backend,
       clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), camera: sceneRef.current?.camera(), skyNow: sceneRef.current?.skyNow(), sky: (k: SkyId) => sceneRef.current?.setSky(k), banner: bannerRef.current?.name ?? null, fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
       goal: gameRef.current && sceneRef.current ? { ...gameRef.current.goal(), mark: sceneRef.current.screen(gameRef.current.goal().x, gameRef.current.goal().y, gameRef.current.goal().z) } : null,
+      suit: suitRef.current, shop: shopRef.current, suitInfo: sceneRef.current?.suitInfo(), wallet: wallet(freeStars(), suitRef.current), setSuit: (x: SuitSave) => setSuit(x), shopSpark: () => sceneRef.current?.shopSpark(),
       manual: (on: boolean) => { manual.current = on; }, step: (i: Partial<Input> = {}, n = 1) => { const g = gameRef.current!; for (let k = 0; k < n; k++) for (const e of g.step({ ...NONE, ...i })) onEvent(e, g); },
     });
   }, [onEvent]);
@@ -182,12 +216,14 @@ export default function SkylinePage() {
       <canvas ref={canvasRef} className="sg-canvas" /><a className="sg-home" href="/">‹ Arcade</a><button className="sg-mute" onClick={() => { mute(); blur(); }}>{save.muted ? 'Sound off (M)' : 'Sound on (M)'}</button>
       {screen === 'play' && hud && intro < 0 && !paused && !fail && <div className="sg-hud">
         <div className="sg-who"><img src={art(`hud-${hud.who}.webp`)} alt="" /><div><b>{hud.who === 'dora' ? 'Dora' : 'Enzo'}</b><small>{HERO_NOTE[hud.who]} · <kbd>Tab</kbd> swap</small>
-          <span className={`sg-cells${hud.hp <= 1 ? ' low' : ''}`} aria-label={`Energy ${hud.hp} of ${hud.max}`}><em>Energy</em>{Array.from({ length: hud.max }, (_, i) => <i key={i} className={i < hud.hp ? 'on' : ''} />)}<b>{hud.hp}/{hud.max}</b></span></div></div>
+          <span className={`sg-cells${hud.hp <= 1 ? ' low' : ''}${hud.max > 7 ? ' many' : ''}`} aria-label={`Energy ${hud.hp} of ${hud.max}`}><em>Energy</em>{Array.from({ length: hud.max }, (_, i) => <i key={i} className={i < hud.hp ? 'on' : ''} />)}<b>{hud.hp}/{hud.max}</b></span></div></div>
         {hud.free ? <div className="sg-free">
           <div className="sg-tally"><span title="Stars"><img src={art('hud-star.webp')} alt="Stars" /><b>{hud.free.stars}</b></span><span title="Golden tokens"><img src={art('hud-token.webp')} alt="Golden tokens" /><b>{hud.free.tokens}/{TOKENS.length}</b></span><span title="Rooftops landed on"><img src={art('hud-roof.webp')} alt="Rooftops" /><b>{hud.free.roofs}/{ROOFTOPS.length}</b></span></div>
           {hud.free.course && <div className="sg-now"><img src={art('hud-watch.webp')} alt="" /><div><b>{hud.free.course}</b><small>{hud.free.clock}</small></div></div>}
           {!hud.free.course && hud.free.event && <div className="sg-now"><img src={art('hud-alert.webp')} alt="" /><div><b>{hud.free.event}</b><small>{hud.free.left}</small></div></div>}
         </div> : <div className="sg-stage"><img src={art(hud.icon)} alt="" /><div><b>Stage {hud.stage + 1} of {STAGES.length}: {STAGES[hud.stage].name}</b>{hud.count && <small>{hud.count}</small>}</div></div>}
+        {hud.power && <div className="sg-power" aria-label="Suit powers"><div className="sg-pbar"><em>Power</em><div className="sg-bar"><i style={{ width: `${(hud.power.now / hud.power.max) * 100}%` }} /></div></div>
+          <div className="sg-verbs">{hud.power.list.map((v) => <span key={v.verb} className={`${v.on ? 'on' : ''}${v.fresh ? ' fresh' : ''}${v.ready < 1 ? ' cool' : ''}`}><img src={art(`suit/icon-${v.verb}.webp`)} alt="" /><kbd>{v.key}</kbd><small>{v.fresh ? 'New: train it' : POWER_NAME[v.verb]}</small>{v.ready < 1 && <i style={{ height: `${(1 - v.ready) * 100}%` }} />}</span>)}</div></div>}
         {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
         {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}><i /><span>{Math.round(m.dist)} m</span></div>}
@@ -195,15 +231,16 @@ export default function SkylinePage() {
         {typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && m?.on && (above > 0 || hud.near || hud.kind === 'pad') && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(m?.dist ?? 0)} m to go`}</div>}
         {banner && <div key={banner.id} className="sg-banner" role="status"><small>Now flying over</small><b>{banner.name}</b></div>}
         <div className="sg-pops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
-        <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span>{hud.free && <span><kbd>L</kbd> log</span>}<span><kbd>P</kbd> pause</span></div>
+        <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span>{hud.power?.list.map((v) => <span key={v.verb}><kbd>{v.key}</kbd> {v.verb === 'shield' || v.verb === 'tractor' ? `hold: ${POWER_NAME[v.verb].toLowerCase()}` : POWER_NAME[v.verb].toLowerCase()}</span>)}{hud.free && <span><kbd>L</kbd> log</span>}<span><kbd>G</kbd> Workshop</span><span><kbd>P</kbd> pause</span></div>
       </div>}
-      {screen === 'start' && <section className="sg-card"><img className="sg-cardart" src={art('start.webp')} alt="" />
+      {screen === 'start' && !shop && <section className="sg-card"><img className="sg-cardart" src={art('start.webp')} alt="" />
         <div className="sg-panel sg-panel-start"><h1>Skyline Guardians</h1><p>Dora and Enzo built hover-suits in their Toa Payoh void-deck workshop. Now SwarmCo&rsquo;s rogue delivery drones are loose over <b>Marina Bay</b>. Fly, land on rooftops, save the satay, rescue a crane worker and stop the crane-mech.</p>
           <div className="sg-keys"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd> up</span><span><kbd>C</kbd> down / land</span><span><kbd>Q</kbd> <kbd>E</kbd> or mouse: turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd> or click: blast (hold to charge)</span><span><kbd>Tab</kbd> swap hero</span><span><kbd>P</kbd> pause</span></div>
           <div className="sg-heroes" role="group" aria-label="Hero">{(['dora', 'enzo'] as Who[]).map((w) => <button key={w} className={save.who === w ? 'on' : ''} onClick={() => { setSave({ ...save, who: w }); blur(); }}><img src={art(`hud-${w}.webp`)} alt="" /><span>{w === 'dora' ? 'Dora' : 'Enzo'}</span><small>{HERO_NOTE[w]}</small></button>)}</div>
           <div className="sg-row">{save.stage > 0 && ready && <button className="sg-go" onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (Space)</button>}
             <button className={save.stage > 0 && ready ? '' : 'sg-go'} disabled={!ready} onClick={() => start(0)}>{!ready ? (failed ? 'Could not start 3D' : 'Loading…') : save.stage > 0 ? 'New run from Stage 1 (N)' : 'Play from Stage 1 (Space)'}</button>
             <button disabled={!ready} onClick={startFree}>Free Flight (F)</button>
+            <button className="sg-shopbtn" disabled={!ready} onClick={() => { setShop(save.who); blur(); }}><img src={art('suit/icon-workshop.webp')} alt="" />Workshop (G){wallet(free.stars, suit) > 0 ? ` · ${wallet(free.stars, suit)} ★` : ''}</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
           <p className="sg-small">Free Flight: the whole city (Marina Bay, the Singapore River, Chinatown, Kallang and Gardens by the Bay), no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
@@ -214,9 +251,13 @@ export default function SkylinePage() {
           <div className="sg-row"><button className="sg-go" onClick={() => start(0)}>Fly again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
       {screen === 'play' && st && <section className="sg-pause sg-intro"><div className="sg-panel"><p className="sg-kicker">Stage {st.id + 1} of {STAGES.length} · {st.verb}</p><h2>{st.name}</h2><div className="sg-news"><img src={art(ICON[st.id])} alt="" /><p>{st.news}</p></div><p className="sg-keyline">{st.keys}</p>
         <div className="sg-row"><button className="sg-go" onClick={() => { setIntro(-1); blur(); }}>Go! (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
-      {screen === 'play' && paused && !logOpen && <section className="sg-pause"><div className="sg-panel"><h2>Paused</h2><p>Marina Bay will wait.</p><div className="sg-row"><button className="sg-go" onClick={() => { setPaused(false); blur(); }}>Carry on (P)</button>
-        {g instanceof FreeFlight ? <button onClick={() => { setLog(true); blur(); }}>Free Flight log (L)</button> : <button onClick={() => { setPaused(false); retry(); }}>Restart stage (R)</button>}<button onClick={toStart}>Menu</button></div></div></section>}
-      {screen === 'play' && paused && logOpen && g instanceof FreeFlight && <FreeLog g={g} save={free} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }} sky={(id) => { g.save.sky = id; setFree({ ...g.save }); sceneRef.current?.setSky(id); }}
+      {screen === 'play' && paused && !logOpen && !shop && <section className="sg-pause"><div className="sg-panel"><h2>Paused</h2><p>Marina Bay will wait.</p><div className="sg-row"><button className="sg-go" onClick={() => { setPaused(false); blur(); }}>Carry on (P)</button>
+        {g instanceof FreeFlight ? <button onClick={() => { setLog(true); blur(); }}>Free Flight log (L)</button> : <button onClick={() => { setPaused(false); retry(); }}>Restart stage (R)</button>}<button onClick={() => { setShop(g?.who ?? save.who); blur(); }}>Workshop (G)</button><button onClick={toStart}>Menu</button></div></div></section>}
+      {shop && <Workshop who={shop} suit={suit} stars={freeStars()}
+        buy={(id) => { const n = buy(suitRef.current, id, freeStars()); if (!n) return; setSuit(n); sceneRef.current?.shopSpark(); soundRef.current?.event({ k: 'unlock', name: '' }); const sl = SLOTS.find((x) => x.id === id)!; pop(sl.kind === 'verb' ? `${sl.name} bought! Fly in Free Flight to train it` : `${sl.name} ${['I', 'II', 'III'][tierOf(n, id) - 1]} fitted!`, 'good', 2600); blur(); }}
+        wear={(id, on) => { setSuit(equip(suitRef.current, id, on)); blur(); }} paint={(p) => { setSuit({ ...suitRef.current, paint: p }); blur(); }}
+        swap={() => { setShop(shop === 'dora' ? 'enzo' : 'dora'); blur(); }} close={() => { setShop(null); blur(); }} pops={pops} />}
+      {screen === 'play' && paused && logOpen && !shop && g instanceof FreeFlight && <FreeLog g={g} save={free} trained={suit.trained.filter((v) => g.has(v))} train={(v) => { g.startTraining(v); setPaused(false); pop(`${TRAINING[v].name}: ${TRAINING[v].text}`, 'info', 5200); blur(); }} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }} sky={(id) => { g.save.sky = id; setFree({ ...g.save }); sceneRef.current?.setSky(id); }}
         show={(id) => { g.quitCourse(); g.cancelEvent(); g.guide = id; setPaused(false); pop(`${COURSES.find((c) => c.id === id)!.name}: follow the marker to its gold start hoop`, 'info', 2800); blur(); }}
         quit={() => { g.quitCourse(); g.guide = null; setFree({ ...g.save }); setPaused(false); blur(); }} close={() => { setPaused(false); blur(); }} />}
       {screen === 'play' && fail && <section className="sg-card sg-fail"><img className="sg-cardart" src={art('fail.webp')} alt="" /><div className="sg-panel"><h2>Not this time</h2><p>{fail}</p><p>Try the stage again: you start where it began.</p><div className="sg-row"><button className="sg-go" onClick={retry}>Try again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
@@ -225,20 +266,50 @@ export default function SkylinePage() {
 }
 
 /** the Free Flight log: stars and jet colours, rescues by kind, course bests against par, tokens and rooftops */
-function FreeLog({ g, save, jet, sky, show, quit, close }: { g: FreeFlight; save: FreeSave; jet: (id: string) => void; sky: (id: SkyId) => void; show: (id: string) => void; quit: () => void; close: () => void }) {
+function FreeLog({ g, save, trained, train, jet, sky, show, quit, close }: { g: FreeFlight; save: FreeSave; trained: VerbId[]; train: (v: VerbId) => void; jet: (id: string) => void; sky: (id: SkyId) => void; show: (id: string) => void; quit: () => void; close: () => void }) {
   return (
     <section className="sg-pause"><div className="sg-panel sg-log" role="dialog" aria-label="Free Flight log">
       <h2>Free Flight log</h2>
       <p className="sg-kicker"><img src={art('hud-star.webp')} alt="" /> {save.stars} stars · {save.tokens.length}/{TOKENS.length} golden tokens · {save.roofs.length}/{ROOFTOPS.length} rooftops</p>
       <div className="sg-logcols">
-        <div><h3>Rescues</h3><ul className="sg-loglist">{EVENT_KINDS.map((k) => <li key={k}><span>{EVENT_NAMES[k]}</span><b>{save.events[k]}</b></li>)}</ul>
+        <div><h3>Rescues</h3><ul className="sg-loglist">{ALL_KINDS.filter((k) => save.events[k] > 0 || !SUIT_KINDS.some(([q, v]) => q === k && !trained.includes(v))).map((k) => <li key={k}><span>{EVENT_NAMES[k]}</span><b>{save.events[k]}</b></li>)}</ul>
           <h3>Jet colour</h3><div className="sg-jets">{JETS.map((j) => { const open = save.stars >= j.stars; return <button key={j.id} className={save.jet === j.id ? 'on' : ''} disabled={!open} onClick={() => jet(j.id)}><i style={{ background: `#${j.color.toString(16).padStart(6, '0')}` }} />{open ? j.name : `${j.name}: ${j.stars} ★`}</button>; })}</div>
           <h3>Sky</h3><div className="sg-jets">{SKIES.map((k) => <button key={k.id} className={save.sky === k.id ? 'on' : ''} onClick={() => sky(k.id)}>{k.name}</button>)}</div></div>
         <div><h3>Time trials</h3><ul className="sg-loglist">{COURSES.map((c) => <li key={c.id}><span>{c.name}<small>{save.bests[c.id] ? `best ${fmtT(save.bests[c.id])} s · par ${c.par} s${save.par.includes(c.id) ? ' ✓' : ''}` : `par ${c.par} s · not flown yet`}</small></span>
           {g.course?.id === c.id ? <button onClick={quit}>Quit</button> : <button onClick={() => show(c.id)}>Show me</button>}</li>)}</ul>
+          {trained.length > 0 && <><h3>Training</h3><ul className="sg-loglist">{trained.map((v) => <li key={v}><span>{TRAINING[v].name}<small>{POWER_NAME[v]} · passed</small></span><button onClick={() => train(v)}>Fly it again</button></li>)}</ul></>}
           <h3>Rooftops</h3><p className="sg-roofs">{ROOFTOPS.map((id) => <span key={id} className={save.roofs.includes(id) ? 'on' : ''}>{save.roofs.includes(id) ? '✓ ' : ''}{freePad(id).name}</span>)}</p></div>
       </div>
       <div className="sg-row"><button className="sg-go" onClick={close}>Back to flying (L)</button></div>
     </div></section>
+  );
+}
+
+/** the Workshop: the hero turns on the void-deck mat (drawn by the scene); here the wallet, a card for each upgrade, the paint jobs */
+function Workshop({ who, suit, stars, buy, wear, paint, swap, close, pops }: { who: Who; suit: SuitSave; stars: number; buy: (id: SlotId) => void; wear: (id: SlotId, on: boolean) => void; paint: (p: SuitSave['paint']) => void; swap: () => void; close: () => void; pops: Pop[] }) {
+  const w = wallet(stars, suit), life = lifetime(stars, suit), next = nextUp(suit);
+  return (
+    <section className="sg-shop" role="dialog" aria-label="Workshop">
+      <div className="sg-shophead"><img src={art('suit/icon-workshop.webp')} alt="" /><div><h2>The Workshop</h2><p>Toa Payoh void deck, block 177. Spend stars on the suit: both heroes wear it.</p></div>
+        <p className="sg-wallet" aria-label={`${w} stars to spend`}><img src={art('hud-star.webp')} alt="" /><b>{w}</b><small>to spend</small></p></div>
+      {life === 0 && <p className="sg-earn">No stars yet. Earn them in <b>Free Flight</b> (rescues, tokens, rooftops, time trials) and the story ({STORY_STARS} ★ for each stage the first time, {FULL_STARS} more for a whole run).</p>}
+      <div className="sg-slots">{SLOTS.map((sl) => {
+        const t = tierOf(suit, sl.id), max = sl.tiers.length, why = blocked(suit, sl.id, stars), on = worn(suit, sl.id) > 0, tier = sl.tiers[Math.min(t, max - 1)], isVerb = sl.kind === 'verb';
+        const status = isVerb && t ? (suit.trained.includes(sl.id as VerbId) ? 'Trained' : 'Train it in Free Flight') : '';
+        return <div key={sl.id} className={`sg-slot${t ? ' owned' : ''}${next === sl.id ? ' next' : ''}${why && !t ? ' locked' : ''}`} data-slot={sl.id}>
+          <img src={art(`suit/${sl.icon}.webp`)} alt="" />
+          <div className="sg-slotbody"><p className="sg-slotname">{sl.name}{isVerb && <kbd>{VERBS[sl.id as VerbId].label}</kbd>}{next === sl.id && <em>Next up</em>}</p>
+            <p className="sg-pips" aria-label={`${t} of ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < t ? 'on' : ''} />)}{status && <small>{status}</small>}</p>
+            <p className="sg-slottext">{t >= max ? sl.tiers[max - 1].text : tier.text}</p>
+            <div className="sg-slotrow">{t < max && <button className={why ? '' : 'sg-go'} disabled={!!why} onClick={() => buy(sl.id)}>{why ?? `Buy${max > 1 ? ` ${['I', 'II', 'III'][t]}` : ''}: ${tier.cost} ★`}</button>}
+              {t > 0 && <button className={`sg-wear${on ? ' on' : ''}`} aria-pressed={on} onClick={() => wear(sl.id, !on)}>{on ? 'Worn ✓' : 'Taken off'}</button>}</div></div>
+        </div>;
+      })}</div>
+      <div className="sg-paints"><p className="sg-slotname"><img src={art('suit/icon-paint.webp')} alt="" />Paint job <small>opens with stars earned, never spent</small></p>
+        <div className="sg-jets">{PAINTS.map((p) => { const open = paintOpen(p.id, stars, suit); return <button key={p.id} className={suit.paint === p.id ? 'on' : ''} disabled={!open} onClick={() => paint(p.id)}>{open ? p.name : `${p.name}: ${p.stars} ★ earned`}</button>; })}</div>
+        <p className="sg-small">{life} ★ earned in all ({storyStars(suit)} from the story)</p></div>
+      <div className="sg-row"><button onClick={swap}>Show {who === 'dora' ? 'Enzo' : 'Dora'} (Tab)</button><button className="sg-go" onClick={close}>Done (G)</button></div>
+      <div className="sg-pops sg-shoppops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
+    </section>
   );
 }
