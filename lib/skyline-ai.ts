@@ -1,7 +1,7 @@
 // Skyline Guardians: test players. Each sees the game late (a human's reaction time, 12 to 15 ticks at 60 a second),
 // aims with a wobble, and uses only the keys a person has: turn, fly, up, down, boost, blast. The bots read the same
 // one-line goal and marker the page shows, so a bot that clears a stage means the marker leads somewhere clearable.
-import { BODY_Y, BOSS, NONE, PADS, STAGES, SkylineGame, TPS, fwdOf, rng, wrap, type Input, type Opts } from './skyline-game.js';
+import { BODY_Y, BOSS, NONE, PADS, STAGES, SkylineGame, TPS, fwdOf, rng, wrap, type Ev, type Input, type Opts } from './skyline-game.js';
 
 export interface Mind { name: string; delay: [number, number]; noise: number; tap: number; beam: boolean; boost: boolean; dodge?: boolean }
 export const MINDS: Record<string, Mind> = {
@@ -52,7 +52,7 @@ export function makeBot(m: Mind, seed: number) {
     if (climb > 0) { climb--; inp.up = true; inp.down = false; }
     // blasting: tap at drones or the open cab when they are roughly in front; the steady one charges a beam sometimes
     const aimAt = s.drone ?? (s.stage === 4 && s.active && s.open ? [BOSS.x, BOSS.cab, BOSS.z] : null);
-    if (aimAt && g.active && (g.stage === 2 || g.stage === 4)) {
+    if (aimAt && g.active && (g.stage === 2 || g.stage === 4 || g.free)) {
       const [fx, fz] = fwdOf(h.yaw), ax = aimAt[0] - h.x, az = aimAt[2] - h.z, L = Math.hypot(ax, az), ok = L < 80 && (ax * fx + az * fz) / Math.max(L, 1e-6) > 0.75;
       if (ok) {
         if (m.beam && s.open && !s.drone && holdT < 60) { holdT++; inp.fire = true; }
@@ -74,3 +74,10 @@ export function playRun(m: Mind, seed: number, o: Opts = {}, maxSecs = 1500): Ru
   return { won: g.won, ticks: g.t, fails, hits: g.stats.hits, misses: g.stats.misses, stageTicks, stage: g.stage, seenPoses: poses, seenDrone: ds, seenBoss: bs };
 }
 export const padNames = PADS.map((p) => p.name);
+
+/** Free Flight: the same bot plays until `done` says so (an event cleared, a course finished), or time runs out */
+export function playFree(m: Mind, g: SkylineGame, seed: number, done: (g: SkylineGame, ev: Ev[]) => boolean, maxSecs = 120): { ok: boolean; ticks: number; events: Ev[] } {
+  const bot = makeBot(m, seed), all: Ev[] = []; const t0 = g.t;
+  while (g.t - t0 < maxSecs * TPS) { const ev = g.step(bot(g)); all.push(...ev); if (g.failed) return { ok: false, ticks: g.t - t0, events: all }; if (done(g, ev)) return { ok: true, ticks: g.t - t0, events: all }; }
+  return { ok: false, ticks: g.t - t0, events: all };
+}
