@@ -21,9 +21,9 @@
 .sg-shell .sg-cells b{color:#fff;font-size:.95em;margin-left:.3em}.sg-cells.low i.on{background:linear-gradient(#ffb3a1,#ff5a3c);box-shadow:inset 0 0 0 2px #fff0ea,0 0 8px #ff6b4a;animation:sg-low .6s ease-in-out infinite alternate}
 @keyframes sg-low{to{opacity:.55}}
 /* the district banner: a short card at the top when the hero crosses into another part of the city */
-.sg-banner{position:absolute;left:50%;top:9%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;background:rgba(11,31,42,.92);border:2px solid #ffd56a;border-radius:14px;padding:.2em 1.2em .35em;animation:sg-banner 2.6s both;pointer-events:none}
-.sg-shell .sg-banner small{color:#cfe8ee;font-size:.8em;letter-spacing:.06em;text-transform:uppercase}.sg-shell .sg-banner b{font-family:'Lilita One';font-weight:400;color:#ffd56a;font-size:2em;line-height:1.1;white-space:nowrap}
-@keyframes sg-banner{0%{opacity:0;translate:0 -12px}12%{opacity:1;translate:0 0}82%{opacity:1}100%{opacity:0}}
+.sg-banner{position:absolute;left:14px;top:150px;display:flex;flex-direction:column;align-items:flex-start;background:rgba(11,31,42,.92);border:2px solid #ffd56a;border-radius:14px;padding:.2em 1em .35em;animation:sg-banner 2.6s both;pointer-events:none}
+.sg-shell .sg-banner small{color:#cfe8ee;font-size:.8em;letter-spacing:.06em;text-transform:uppercase}.sg-shell .sg-banner b{font-family:'Lilita One';font-weight:400;color:#ffd56a;font-size:1.7em;line-height:1.1;white-space:nowrap}
+@keyframes sg-banner{0%{opacity:0;translate:-12px 0}12%{opacity:1;translate:0 0}82%{opacity:1}100%{opacity:0}}
 .sg-stage{position:absolute;right:14px;top:58px;display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.35em .9em .35em .5em;max-width:40vw}
 .sg-stage img{width:54px;height:40px;object-fit:contain}.sg-stage b{display:block;color:var(--white)}.sg-stage small{display:block;color:#ffd9b0;font-size:.95em}
 .sg-boss{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:14px;padding:.25em .9em}.sg-boss span{color:#ffd0c0}

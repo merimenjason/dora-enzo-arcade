@@ -38,7 +38,7 @@ const readable = async (where) => {
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
 
-await p.goto(`${base}/skyline`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
+await p.goto(`${base}/skyline`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); localStorage.removeItem('skyline-free-v2'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
 // a recorder of every clip each model plays, sampled every frame
 const SEEN = { hero: new Set(), mech: new Set(), drone: new Set() };
 const record = () => p.evaluate(() => { const seen = (window.__seen = { hero: new Set(), mech: new Set(), drone: new Set() }); const tick = () => { const d = window.__skyline(); if (d.playing) { seen.hero.add(d.playing.who + ':' + d.playing.hero); seen.mech.add(d.playing.mech); d.playing.drones.forEach((c) => seen.drone.add(c)); } requestAnimationFrame(tick); }; tick(); });
@@ -167,7 +167,7 @@ const fps = await G('return { fps: d.fps, backend: d.backend, samples: d.fpsSamp
 // ---- Free Flight: from the start card, every kind of call played through with real keys, a course, a token, a rooftop, the log, the save ----
 ok((await G('return d.free.stars')) === 0, 'Free Flight starts with an empty log'); const story = await G('return JSON.stringify(d.save)');
 await p.keyboard.press('f'); await until("return d.screen === 'play' && d.mode === 'free' && d.intro === -1 && !d.paused", 'F on the start card starts Free Flight, straight into the air, no stage card');
-await until("return document.querySelector('.sg-tally')?.textContent.includes('0/30') && document.querySelector('.sg-tally')?.textContent.includes('0/12')", 'the HUD counts stars, tokens and rooftops');
+await until("return document.querySelector('.sg-tally')?.textContent.includes('0/70') && document.querySelector('.sg-tally')?.textContent.includes('0/25')", 'the HUD counts stars, tokens and rooftops');
 ok(!(await p.locator('.sg-stage').count()), 'and has no stage box'); await line('Fly anywhere', 'the line says what Free Flight is');
 await until('return !!g.event', 'a call pops up within a few seconds', 10000); await until("return d.log.includes('call')", 'with a sound and a call line'); await readable('Free Flight HUD'); await shot('16-free-hud');
 // fps in free play, flying about
@@ -177,7 +177,7 @@ const ffps = await G(`const s = d.fpsSamples.slice(${fs0} - d.fpsSamples.length 
 const call = async (kind, x, y, z, yaw = 0) => { await G('g.cancelEvent(); g.drones = []; g.gap = 1e9; g.quitCourse()'); await place(x, y, z, yaw); await G(`const e = g.spawn('${kind}'); d.log.push('call'); g.hero.yaw = Math.atan2(-(e.x - g.hero.x), -(e.z - g.hero.z))`); await wait(120); };
 /** turn to face a point (as the player would with Q/E or the mouse) */
 const face = (x, z) => G(`g.hero.yaw = Math.atan2(-(${x} - g.hero.x), -(${z} - g.hero.z))`);
-const doneOf = async (kind, m) => { await until(`return d.log.includes('done') && (d.save, true) && g.save.events.${kind} >= 1 && !g.event`, m, 30000); await until(`return d.free.events.${kind} >= 1`, 'and the log saves it'); ok(JSON.parse(await G("return localStorage.getItem('skyline-free-v1')")).events[kind] >= 1, 'to its own save key'); };
+const doneOf = async (kind, m) => { await until(`return d.log.includes('done') && (d.save, true) && g.save.events.${kind} >= 1 && !g.event`, m, 30000); await until(`return d.free.events.${kind} >= 1`, 'and the log saves it'); ok(JSON.parse(await G("return localStorage.getItem('skyline-free-v2')")).events[kind] >= 1, 'to its own save key (v2)'); };
 // satay snatchers: blast them with J (they flee once they wake)
 await call('pack', -47, 14, -40, 0); await line('satay snatchers', 'the satay snatchers: the line says to blast them'); await until("return document.querySelector('.sg-now')?.textContent.includes('Satay snatchers')", 'the HUD names the call and its time left');
 await until("return d.counts.drones >= 3", 'three drones are drawn at the hawker centre'); await readable('satay snatchers'); await shot('17-pack');
@@ -207,24 +207,81 @@ await doneOf('fall', 'every kind of call is in the log');
 for (const k of ['pack', 'runaway', 'cat', 'kite', 'fall']) ok((await G(`return d.free.events.${k}`)) === 1, `the ${k} call counts once`);
 await G('g.cancelEvent(); g.gap = 1e9');
 // a time trial: fly through its start hoop, then each hoop in turn, with W
-{ const c = await G("return d.courses.find((q) => q.id === 'cbd').hoops"); const thru = async (i) => { const [x, y, z] = c[i], [px, , pz] = i ? c[i - 1] : [2 * x - c[1][0], y, 2 * z - c[1][2]], L = Math.hypot(x - px, z - pz); await place(x - (x - px) / L * 7, y - 1, z - (z - pz) / L * 7); await face(x, z); await p.keyboard.down('w'); await until(i === 0 ? "return g.course?.id === 'cbd'" : `return !g.course || g.course.n > ${i}`, i ? `hoop ${i}` : 'the start hoop starts the CBD tower slalom'); await p.keyboard.up('w'); };
-  await thru(0); await until("return document.querySelector('.sg-now')?.textContent.includes('CBD tower slalom')", 'the HUD shows the course and its clock'); await readable('time trial'); await shot('22-course');
+const runCourse = async (id, name, f) => {
+  const c = await G(`return d.courses.find((q) => q.id === '${id}').hoops`); await G('g.cancelEvent(); g.gap = 1e9; g.quitCourse()'); const l0 = await G("return d.log.filter((x) => x === 'finish').length");
+  const thru = async (i) => { const [x, y, z] = c[i], [px, , pz] = i ? c[i - 1] : [2 * x - c[1][0], y, 2 * z - c[1][2]], L = Math.hypot(x - px, z - pz); await place(x - (x - px) / L * 7, y - 1, z - (z - pz) / L * 7); await face(x, z); await p.keyboard.down('w'); await until(i === 0 ? `return g.course?.id === '${id}'` : `return !g.course || g.course.n > ${i}`, i ? `${name}: hoop ${i}` : `the start hoop starts the ${name}`); await p.keyboard.up('w'); };
+  await thru(0); await until(`return document.querySelector('.sg-now')?.textContent.includes(${JSON.stringify(name)})`, `the HUD shows the ${name} and its clock`); if (f) { await readable('time trial'); await shot(f); }
   for (let i = 1; i < c.length; i++) await thru(i);
-  await until("return d.log.includes('finish') && !g.course", 'the last hoop stops the clock'); await until('return d.free.bests.cbd > 0 && d.free.finished.includes("cbd")', 'and the best time is saved'); }
+  await until(`return d.log.filter((x) => x === 'finish').length > ${l0} && !g.course`, `the last hoop of the ${name} stops the clock`); await until(`return d.free.bests['${id}'] > 0 && d.free.finished.includes('${id}')`, `and the ${name} best time is saved`);
+};
+await runCourse('cbd', 'CBD tower slalom', '22-course');
 // a golden token: fly into it
 { const t = await G('return d.tokens[0]'); await place(t[0] + 8, t[1] - 1, t[2]); await face(t[0], t[2]); await p.keyboard.down('w'); await until('return d.free.tokens.includes(0)', 'flying into a golden token picks it up'); await p.keyboard.up('w');
-  await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/30`) && d.free.tokens.length >= 1", 'and the HUD counts it'); }
+  await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/70`) && d.free.tokens.length >= 1", 'and the HUD counts it'); }
 // a first rooftop landing: Guoco Tower
 { const r0 = await G('return d.free.roofs.length'), pd = await G("const p = g.padOf('guoco'); return [p.x, p.y, p.z]"); await place(pd[0], pd[1] + 4, pd[2]); await p.keyboard.down('c'); await until("return g.hero.state === 'stand' && g.hero.pad === 'guoco'", 'C lands on the Guoco Tower roof'); await p.keyboard.up('c');
-  await until(`return d.free.roofs.length === ${r0} + 1 && d.free.roofs.includes('guoco')`, 'a first landing there counts'); await until(`return document.querySelector('.sg-tally')?.textContent.includes('${r0 + 1}/12')`, 'and the HUD shows it'); await shot('23-roof'); await hold('Space', 400); }
+  await until(`return d.free.roofs.length === ${r0} + 1 && d.free.roofs.includes('guoco')`, 'a first landing there counts'); await until(`return document.querySelector('.sg-tally')?.textContent.includes('${r0 + 1}/25')`, 'and the HUD shows it'); await shot('23-roof'); await hold('Space', 400); }
 // the log: L opens it, every section filled in; pick a jet colour; Show me a course; L closes it
 await p.keyboard.press('l'); await until('return d.logOpen && d.paused', 'L opens the Free Flight log and pauses'); await readable('Free Flight log'); await shot('24-log');
-{ const lt = await text('.sg-log'), tk = await G('return d.free.tokens.length'); for (const s of ['Satay snatchers', 'Runaway drone', 'Stuck cat', 'Stuck kite', 'Falling tourist', 'CBD tower slalom', 'best', '✓ Guoco Tower roof', `${tk}/30`]) ok(lt.includes(s), `the log lists ${s}`); }
+{ const lt = await text('.sg-log'), tk = await G('return d.free.tokens.length'); for (const s of ['Satay snatchers', 'Runaway drone', 'Stuck cat', 'Stuck kite', 'Falling tourist', 'CBD tower slalom', 'best', '✓ Guoco Tower roof', `${tk}/70`, 'Sky', 'Golden hour']) ok(lt.includes(s), `the log lists ${s}`); }
 if ((await G('return d.free.stars')) >= 15) { await p.click('.sg-jets button:has-text("Gold jets")'); await until("return d.free.jet === 'gold' && g.jetColor === 0xffd45a", 'an unlocked jet colour can be picked'); }
 ok(await p.locator('.sg-jets button:has-text("Violet jets")').isDisabled(), 'a locked one cannot');
+await p.click('.sg-jets button:has-text("Golden hour")'); await until("return d.free.sky === 'golden' && d.skyNow === 'golden'", 'the log picks a golden hour sky'); await readable('Free Flight log, golden hour'); await shot('24-log-golden');
 let ft = await G('return g.t'); await wait(250); ok((await G('return g.t')) === ft, 'nothing moves while the log is open'); await p.keyboard.press('l'); await until('return !d.logOpen && !d.paused', 'L closes it and flying carries on');
 await p.keyboard.press('l'); await p.click('.sg-loglist li:has-text("Helix") >> text=Show me'); await until("return !d.paused && g.guide === 'helix'", 'Show me on a course closes the log and picks it'); await line('Helix Bridge zig-zag', 'the line points at its start hoop');
 await G('g.guide = null');
+// ---- the districts: a banner on the way in, each district's calls (their own sites), a call played through in each, the
+// satay drones at Maxwell and Clarke Quay, each district's course, a token and a rooftop ----
+await G('g.cancelEvent(); g.gap = 1e9; g.quitCourse()'); await place(-66, 22, -50, Math.PI / 2); await wait(300);
+await p.keyboard.down('w'); await until("return d.banner === 'Singapore River' && document.querySelector('.sg-banner')?.textContent.includes('Singapore River')", 'flying west off the bay shows a Singapore River banner'); await p.keyboard.up('w');
+await readable('district banner'); await shot('25-banner'); await until('return !document.querySelector(".sg-banner")', 'and the banner goes after a moment', 6000);
+await place(-200, 30, -75, Math.PI); await p.keyboard.down('w'); await until("return d.banner === 'Chinatown'", 'flying south into Chinatown names it', 15000); await p.keyboard.up('w');
+const DIST = {
+  river: { at: [-250, 25, -110], name: 'Singapore River', sites: ['Cavenagh Bridge', 'Fullerton Hotel', 'Clarke Quay', 'Anderson Bridge', 'Boat Quay'] },
+  chinatown: { at: [-240, 25, 60], name: 'Chinatown', sites: ['Sri Mariamman', 'Buddha Tooth', "People's Park", 'Pagoda Street', 'Temple Street', 'Pinnacle', 'Chinatown HDB'] },
+  kallang: { at: [100, 30, -210], name: 'Kallang', sites: ['Singapore Flyer', 'Kallang HDB', 'National Stadium', 'Indoor Stadium'] },
+  gardens: { at: [200, 30, 50], name: 'Gardens by the Bay', sites: ['Supertree', 'Flower Dome', 'Cloud Forest', 'OCBC Skyway'] },
+};
+for (const [id, D] of Object.entries(DIST)) for (const kind of ['cat', 'kite', 'fall']) {
+  await call(kind, ...D.at); const w = await G('const e = g.event; return [e.kind, e.where, Math.hypot(e.x - g.hero.x, e.z - g.hero.z)]');
+  ok(w[0] === kind && D.sites.some((q) => w[1].includes(q)) && w[2] < 90, `a ${kind} call in ${D.name} uses one of its own sites, close by (${w[1]}, ${w[2].toFixed(0)} m)`);
+  await line(w[1], `and the line names ${w[1]}`);
+}
+const blastPack = async (where) => {
+  for (let k = 0; k < 60 && (await G('return !!g.event')); k++) { const q = await G('const q = g.nearestDrone(); return q && [q.x, q.y, q.z]'); if (q) { await face(q[0], q[2]); await G(`g.hero.y = ${q[1]} - 1.2; if (Math.hypot(${q[0]} - g.hero.x, ${q[2]} - g.hero.z) > 22) { g.hero.x += (${q[0]} - g.hero.x) * 0.5; g.hero.z += (${q[2]} - g.hero.z) * 0.5; }`); } await p.keyboard.press('j'); await wait(220); }
+  await until('return !g.event', `blasting the satay snatchers at ${where} clears the call`);
+};
+for (const [where, at, f] of [['Maxwell Food Centre', [-206, 16, 70], '26-maxwell'], ['Clarke Quay', [-264, 20, -100], '27-clarke-quay']]) {
+  const p0 = await G('return g.save.events.pack'); await call('pack', ...at); await line(`satay snatchers at ${where}`, `satay snatchers at ${where}: the line names it`);
+  await until('return d.counts.drones >= 3', `and the drones are drawn at ${where}`); await shot(f); await blastPack(where); await until(`return g.save.events.pack === ${p0 + 1}`, `the ${where} call counts`);
+}
+// a stuck kite back to a Boat Quay kid, a tourist off the Pinnacle@Duxton, the cat riding a Flyer capsule, a cat up a Supertree
+await call('kite', -186, 18, -40); ok((await G('return g.event.where')).includes('Boat Quay'), 'a Boat Quay kite'); await grabAndLand('kite', 'kite'); await until('return g.save.events.kite === 2', 'goes back to its kid');
+await call('fall', -215, 50, 150); { const e = await G('const e = g.event; return [e.x, e.y, e.z, e.where]'); ok(e[3].includes('Pinnacle'), 'a tourist slipping off the Pinnacle@Duxton');
+  await place(e[0] + 8, e[1] - 6, e[2]); await face(e[0], e[2]); await until("return g.event.item === 'fall'", 'coming close makes them slip');
+  const f = await G('const e = g.event; return [e.x, e.y, e.z]'); await place(f[0] + 2, f[1] - 10, f[2]); await face(f[0], f[2]); await until('return g.carrying', 'hovering under them catches them'); await shot('28-pinnacle-caught');
+  const pad = await G('const p = g.nearestPad(); return [p.x, p.y, p.z]'); await place(pad[0], pad[1] + 4, pad[2]); await p.keyboard.down('c'); await until("return !g.carrying && !g.event && g.hero.state === 'stand'", 'and a Chinatown pad takes them', 12000); await p.keyboard.up('c'); await until('return g.save.events.fall === 2', 'the tourist is safe'); }
+await call('cat', 120, 30, -180); ok((await G('return g.event.where')) === 'a Singapore Flyer capsule', 'the Kallang cat is on a Singapore Flyer capsule');
+{ const a = await G('return [g.event.x, g.event.y]'); await wait(1500); const b = await G('return [g.event.x, g.event.y]'); ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.5, 'and rides the wheel round'); }
+await shot('29-flyer-cat'); await grabAndLand('cat', 'cat'); await until('return g.save.events.cat === 2', 'the Flyer cat is safe');
+await call('cat', 205, 30, 40); ok(/Supertree|Flower Dome/.test(await G('return g.event.where')), 'a Gardens cat'); await grabAndLand('cat', 'cat'); await until('return g.save.events.cat === 3', 'the Gardens cat is safe');
+await G('g.cancelEvent(); g.gap = 1e9');
+// each district's course, start to finish
+for (const [cid, name, f] of [['river', 'Singapore River run', '30-river-course'], ['chinatown', 'Chinatown rooftops', '31-chinatown-course'], ['kallang', 'Kallang Flyer loop', '32-kallang-course'], ['gardens', 'Gardens glide', '33-gardens-course']]) await runCourse(cid, name, f);
+// a golden token in each district: come down onto it with C (or fly into it from the side)
+for (let k = 0; k < 4; k++) { const i = 30 + k * 10, t = await G(`return d.tokens[${i}]`);
+  await place(t[0], t[1] + 4, t[2]); await p.keyboard.down('c'); const got = await p.waitForFunction(`window.__skyline().free.tokens.includes(${i})`, null, { timeout: 3000, polling: 30 }).then(() => true, () => false); await p.keyboard.up('c');
+  if (!got) { await place(t[0] + 8, t[1] - 1, t[2]); await face(t[0], t[2]); await p.keyboard.down('w'); await until(`return d.free.tokens.includes(${i})`, `token ${i}`); await p.keyboard.up('w'); } else ok(true, `token ${i}`);
+}
+await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/70`) && d.free.tokens.length >= 5", 'the district tokens count on the HUD');
+// a rooftop in each district: C lands on it
+for (const rid of ['clarke-quay', 'pinnacle', 'flyer', 'tree-east']) { const pd = await G(`const p = g.padOf('${rid}'); return [p.x, p.y, p.z, p.name]`); await place(pd[0], pd[1] + 4, pd[2]); await p.keyboard.down('c'); await until(`return g.hero.state === 'stand' && g.hero.pad === '${rid}'`, `C lands on ${pd[3]}`); await p.keyboard.up('c');
+  await until(`return d.free.roofs.includes('${rid}')`, `and ${pd[3]} counts as a rooftop`); await hold('Space', 400); }
+await shot('34-roof-tree');
+// the chase camera never ends up inside a landmark: back the hero up against each big shape and look
+for (const [x, y, z, yaw, what] of [[-2, 6, -66, Math.PI, 'an Esplanade dome'], [24, 6, -72, Math.PI, 'the other Esplanade dome'], [106, 20, 10, Math.PI / 2, 'Marina Bay Sands'], [238, 12, 46, Math.PI, 'the Flower Dome'], [-250, 30, 140, Math.PI, 'the Pinnacle@Duxton'], [265, 20, -185, Math.PI, 'the National Stadium']]) {
+  await place(x, y, z, yaw); await wait(700); ok(await G('return d.camera.clear'), `the camera stays in open air beside ${what}`);
+}
 // hero swap, pause and its log button, no fail on a knock-out, then back to the menu
 await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && document.querySelector('.sg-who')?.textContent.includes('Enzo')", 'Tab swaps hero in Free Flight'); await wait(600);
 await p.keyboard.press('p'); await until('return d.paused && !d.logOpen', 'P pauses'); await readable('Free Flight pause'); ok(!(await p.locator('text=Restart stage').count()), 'with no Restart stage in Free Flight');
@@ -238,7 +295,16 @@ ok((await text('.sg-panel-start')).includes('★'), 'the start card shows the Fr
 await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
 const after = await G('return d.free'); ok(JSON.stringify(after) === before && after.stars > 0 && after.tokens.includes(0) && after.roofs.includes('guoco') && after.bests.cbd > 0, `after a reload the Free Flight log is all still there (${after.stars} stars)`);
 ok((await G("return JSON.parse(localStorage.getItem('skyline-run-v1')).clears")) === 2, 'and the story save is untouched');
+ok((await G("return JSON.parse(localStorage.getItem('skyline-free-v2')).v")) === 2 && (await G("return localStorage.getItem('skyline-free-v1')")) === null, 'Free Flight saves under skyline-free-v2 only');
 await p.click('text=Free Flight (F)'); await until("return d.mode === 'free' && g.save.stars === " + after.stars + ' && g.save.tokens.includes(0)', 'the Free Flight button carries on with it');
-await until(`return document.querySelector('.sg-tally')?.textContent.includes('${after.stars}')`, 'and the HUD shows the stars'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'and back to the menu');
+await until(`return document.querySelector('.sg-tally')?.textContent.includes('${after.stars}')`, 'and the HUD shows the stars'); await until("return d.skyNow === 'golden'", 'under the golden hour sky it was left in');
+await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start' && d.skyNow === 'day'", 'and back to the menu, where the sky is day again');
+// an old v1 save carries over; a broken v2 save starts afresh, without a crash
+await G(`localStorage.removeItem('skyline-free-v2'); localStorage.setItem('skyline-free-v1', JSON.stringify({ v: 1, stars: 7, events: { pack: 1, cat: 1, kite: 0, fall: 0, runaway: 0 }, bests: { cbd: 300 }, finished: ['cbd'], par: [], tokens: [0, 3], roofs: ['guoco'], jet: 'teal' }))`);
+await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
+{ const f = await G('return d.free'); ok(f.v === 2 && f.stars === 7 && f.tokens.join() === '0,3' && f.roofs.includes('guoco') && f.sky === 'day', 'a v1 save carries over into v2'); }
+await p.keyboard.press('f'); await until("return d.mode === 'free' && g.save.stars === 7", 'and Free Flight plays on from it'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the menu');
+await G(`localStorage.setItem('skyline-free-v2', '{not json')`); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
+ok((await G('return d.free.stars')) === 0 && (await G('return d.free.v')) === 2, 'a broken v2 save starts a fresh log');
 
 ok(!errors.length, errors.join('\n')); console.log(`skyline e2e: ${n} checks passed`); await b.close();
