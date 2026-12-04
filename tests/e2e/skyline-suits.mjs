@@ -39,7 +39,7 @@ const buyClick = async (id) => { const t0 = await G(`return d.suit.owned['${id}'
 const train = (v) => G(`d.setSuit({ ...d.suit, trained: [...d.suit.trained, '${v}'] })`);
 
 // ---- a fresh save: the Workshop from the start card with no stars ----
-await p.goto(`${base}/skyline`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
+await p.goto(`${base}/skyline?seed=7`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
 await p.keyboard.press('g'); await until("return d.shop === 'dora' && !!document.querySelector('.sg-shop') && d.suitInfo.shop", 'G on the start card opens the Workshop with Dora on the mat');
 ok((await p.textContent('.sg-earn')).includes('Free Flight'), 'with no stars it says where to earn them'); ok(await p.isDisabled(`${SLOT('thrusters')} .sg-slotrow button`), 'and Buy is greyed out');
 ok((await p.textContent(`${SLOT('thrusters')} .sg-slotrow button`)).includes('Needs 15'), 'saying how many stars it needs'); ok(!(await p.textContent('.sg-shop')).includes('Next up'), 'nothing is tagged Next up while nothing can be bought');

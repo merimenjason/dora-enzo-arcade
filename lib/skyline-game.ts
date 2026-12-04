@@ -19,6 +19,14 @@ export { WORLD }; export type { DistrictId };
 /** the hero's body for collisions: a ball this far above the feet, this big */
 export const BODY_Y = 1.0, BODY_R = 1.1;
 export const SPEED = 15, CLIMB = 11, TURN = 2.1;
+/** the turn keys ease in over the first TURN_EASE ticks of a hold (about 120 ms, a smoothstep) and stop dead on release, so a
+ *  tap nudges the view a degree or two and a hold turns at the full TURN; the page (and the eased bots) feed `Input.turn`
+ *  through it, and the engine turns by whatever it is given, as before */
+export const TURN_EASE = 7;
+export class TurnEase {
+  private dir = 0; private n = 0;
+  step(dir: number) { const d = Math.sign(dir); if (d !== this.dir) { this.dir = d; this.n = 0; } if (!d) return 0; this.n++; const k = Math.min(1, this.n / TURN_EASE); return d * k * k * (3 - 2 * k); }
+}
 /** boost multiplies speed only; Dora's suit boosts harder, Enzo's blast is wider (the one difference between them) */
 export const BOOST = { dora: 2.0, enzo: 1.7 } as const;
 export const TAKEOFF_T = 24, LAND_T = 20, SWITCH_T = 22, SWITCH_CD = 30, HURT_T = 30, INVULN_T = 100, KO_T = 120;
