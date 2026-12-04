@@ -132,7 +132,7 @@ export class FreeFlight extends SkylineGame {
   }
   override get pads() { return FREE_PADS; }
   override get solids() { return FREE_SOLIDS; }
-  get pickR() { return this.assist ? 4.5 : 3.5; }
+  get pickR() { return this.assist ? 6 : 4.5; }
   get tokensLeft() { return TOKENS.length - this.save.tokens.length; }
   get jetColor() { return (JETS.find((j) => j.id === this.save.jet) ?? JETS[0]).color; }
 
@@ -197,9 +197,9 @@ export class FreeFlight extends SkylineGame {
       const [lx, ly, lz] = [...LOOPS].sort((p, q) => this.far(p[0], p[1], p[2]) - this.far(q[0], q[1], q[2]))[0]; return this.runaway(base, lx, ly, lz);
     }
     // cat, kite, tourist: the nearest site (or the second nearest, for variety), never the last one again straight away
-    const sites = SITES[k].filter((s) => `${k}:${s[3]}:${s[0]}` !== this.lastSite).sort((a, b) => this.far(a[0], a[1], a[2]) - this.far(b[0], b[1], b[2]));
+    const sites = SITES[k].filter((s) => `${k}:${s[3]}:${s[0]}` !== this.lastSite && this.far(s[0], s[1], s[2]) > 16).sort((a, b) => this.far(a[0], a[1], a[2]) - this.far(b[0], b[1], b[2]));
     const pick = sites.length > 1 && this.far(sites[1][0], sites[1][1], sites[1][2]) <= FreeFlight.REACH * 0.75 && this.fr() < 0.4 ? sites[1] : sites[0];
-    if (!force && this.far(pick[0], pick[1], pick[2]) > FreeFlight.REACH) return null;
+    if (!pick || (!force && this.far(pick[0], pick[1], pick[2]) > FreeFlight.REACH)) return null;
     const [x, y, z, where] = pick, e: FreeEvent = { ...base, where, limit: 60 * TPS, x, y, z, hx: x, hy: y, hz: z, item: 'stuck' };
     if (k === 'kite') { let bp = FREE_PADS[0], bd = Infinity; for (const p of FREE_PADS) { const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - y) * 0.3; if (d < bd && d > 8) { bd = d; bp = p; } } e.pad = bp.id; }
     return e;
@@ -227,7 +227,7 @@ export class FreeFlight extends SkylineGame {
       if (!e) return; const sp = (this.assist ? 10 : 12) / RUN_R, a = e.a0 + e.t * sp * DT;
       const nx = e.cx + Math.cos(a) * RUN_R, nz = e.cz + Math.sin(a) * RUN_R; d.face = Math.atan2(nx - d.x, nz - d.z); d.x = nx; d.z = nz; d.y = e.cy + Math.sin(e.t * 0.02) * 3; d.state = 'move'; return;
     }
-    if (d.state === 'idle') { if (d.t >= (this.assist ? 100 : 70)) { d.state = 'move'; d.t = 0; } return; }
+    if (d.state === 'idle') { if (d.t >= (this.assist ? 180 : 120)) { d.state = 'move'; d.t = 0; } return; }
     const dx = d.ex - d.x, dy = d.ey - d.y, dz = d.ez - d.z, L = Math.hypot(dx, dy, dz), sp = (this.assist ? 4.2 : 5.5) * DT; d.face = Math.atan2(dx, dz);
     if (L < sp) { d.state = 'defeat'; d.t = 999; if (e) e.escaped++; ev.push({ k: 'escaped' }); return; }
     d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp;
@@ -257,14 +257,14 @@ export class FreeFlight extends SkylineGame {
     const grab = h.state !== 'ko' && h.state !== 'stand' && h.state !== 'land' && dist(h.x, h.y + BODY_Y, h.z, e.x, e.y, e.z) < this.catchR;
     // a pickup frees the pad just left, so the hero can set the cat or kite straight down on the roof they took off from
     if (e.kind !== 'fall') { if (grab) { e.item = 'held'; this.carrying = true; h.left = null; ev.push({ k: 'pickup', kind: e.kind }); } return; }
-    if (e.item === 'stuck') { const near = Math.hypot(h.x - e.x, h.z - e.z) < 26; if ((near && e.t > 60) || e.t > 600) { e.item = 'fall'; ev.push({ k: 'slip' }); } return; }
+    if (e.item === 'stuck') { const [fx, fz] = fwdOf(h.yaw), dx = e.x - h.x, dz = e.z - h.z, dd = Math.hypot(dx, dz), seen = dd < 6 || (dx * fx + dz * fz) / dd > 0.5; if ((dd < 26 && seen && e.t > 60) || e.t > 25 * TPS) { e.item = 'fall'; ev.push({ k: 'slip' }); } return; }
     if (e.item === 'fall') {
       e.y -= (this.assist ? 4.2 : 5.5) * DT;
       if (grab) { e.item = 'held'; this.carrying = true; h.left = null; ev.push({ k: 'pickup', kind: e.kind }); ev.push({ k: 'catch' }); return; }
       if (e.y <= 0.4) { e.y = 0.4; e.item = 'splash'; e.misses++; if (e.misses === 1) e.limit = Math.max(e.limit, e.t + 25 * TPS); ev.push({ k: 'splash' }); }
       return;
     }
-    if (e.item === 'splash') { e.wait++; if (e.wait > 90) { e.y = Math.min(e.hy, e.y + 14 * DT); if (e.y >= e.hy) { e.item = 'stuck'; e.wait = 0; e.t = Math.max(e.t, 600 - 120); } } }
+    if (e.item === 'splash') { e.wait++; if (e.wait > 90) { e.y = Math.min(e.hy, e.y + 14 * DT); if (e.y >= e.hy) { e.item = 'stuck'; e.wait = 0; e.t = Math.max(e.t, 25 * TPS - 120); } } }
   }
   private finish(e: FreeEvent, stars: number, text: string, ev: Ev[]) {
     this.event = null; this.done++; this.save.events[e.kind]++; this.addStars(stars, ev); this.gap = 240 + Math.floor(this.fr() * 180); ev.push({ k: 'done', kind: e.kind, stars, text });
