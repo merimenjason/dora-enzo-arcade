@@ -9,8 +9,8 @@ Everything is in the game's frame: metres, x east, z south (north is -z), y up, 
 | District | Bounds (x, z) | What is there |
 | --- | --- | --- |
 | Marina Bay | -178..118, -112..120 | The existing game area. The Merlion, Marina Bay Sands, ArtScience, the Esplanade, the Helix and the twelve CBD towers get new models at the engine's exact numbers, with no new solids. |
-| Singapore River | -345..-60, -185..-40 | The river leaves the bay west past the Fullerton Hotel, Anderson and Cavenagh bridges and the Boat Quay shophouse row, to Clarke Quay's four warehouse terraces and canopies at the bend. |
-| Chinatown | -345..-178, -50..185 | South-west, behind the CBD. Pagoda Street and Temple Street shophouse rows, the Sri Mariamman Temple with its gopuram, the Buddha Tooth Relic Temple, Maxwell Food Centre, People's Park Complex, the Pinnacle@Duxton, HDB blocks and two towers. |
+| Singapore River | -350..-60, -185..-40 | The river leaves the bay west past the Fullerton Hotel, Anderson and Cavenagh bridges and the Boat Quay shophouse row, to Clarke Quay's four warehouse terraces and canopies at the bend. |
+| Chinatown | -350..-178, -50..185 | South-west, behind the CBD. Pagoda Street and Temple Street shophouse rows, the Sri Mariamman Temple with its gopuram, the Buddha Tooth Relic Temple, Maxwell Food Centre, People's Park Complex, the Pinnacle@Duxton, HDB blocks and two towers. |
 | Kallang | 55..318, -318..-105 | North-east. The Singapore Flyer and its terminal, Kallang Basin, the National Stadium dome, the Singapore Indoor Stadium, an MRT viaduct and HDB blocks. |
 | Gardens by the Bay | 118..292, -22..130 | East of MBS. The engine's six Supertrees plus six more, the OCBC Skyway, the Flower Dome and the Cloud Forest. |
 
@@ -54,7 +54,8 @@ Models over 1,500 triangles also get a `<name>-lod1` node at about a third of th
 - **Embedded paintings.** The four unique paintings, `gopuram`, `merlion-face`, `waterfall` and `warehouse`, are embedded as webp and fitted once across their faces.
 - **Flat colours.** A material named `c-<colour>` is a flat colour and keeps its base colour.
 - **See-through materials.** `glass-clear` is see-through (alpha 0.35) and `c-water` has alpha 0.7. The scene's toon swap must keep their `transparent` flag and opacity, which it doesn't do today.
-- **Supertrees.** Each Supertree is `supertree-trunk` (1 m tall, scaled in y to the tree's height h) plus `supertree-crown` placed at y = h - 3. The crown is 4 m tall and 8 m in radius, like the engine's crown solid. In the data, `y` holds h.
+- **Leaf sprites.** `raintree` and `palm` are alpha-cut sprites. In the toon swap they need the webp's alpha with `alphaTest` about 0.5 and `side: DoubleSide`.
+- **Supertrees.** Each Supertree is `supertree-trunk` plus `supertree-crown` placed at y = h - 3. The trunk is built 30 m tall and scaled in y by h / 30 for a tree of height h (22 to 40 m), so its texture stretches at most 1.33 times. The crown is 4 m tall and 8 m in radius, like the engine's crown solid. In the data, `y` holds h.
 - **The Flyer.** The scene turns `flyer-wheel` about its own z axis (three.js), about one turn every two minutes. The wheel's origin is the hub, 30 m up.
 - **Spout and bumboat.** `merlion-spout` is a separate node so it can pulse. The `bob` clip on the bumboat loops every 4 s.
 
@@ -79,11 +80,22 @@ The models also reuse round 1's textures (glass-a, glass-b, mbs-facade, lotus, e
 
 ### Renders
 
-Every model was rendered and checked on contact sheets. Three were redone after the first pass:
+Every model and every LOD was rendered and checked on contact sheets. The six exported GLBs were also loaded back into Blender. They all decode (meshopt included), every mesh keeps its UVs, the four embedded paintings are present, `bob` is on the bumboat, and `flyer-wheel` is a child of the Flyer at the hub. An assembled 34 m Supertree was rendered from the reloaded GLB with every stripped material bound to its webp at repeat 1, as the scene will do, to check the tile-unit UV contract from the side and from below.
+
+Fit against the engine's solids for the bay:
+
+- **Exact fits:** the CBD towers, MBS, the Helix, the Esplanade domes and the terrace footprint.
+- **Merlion:** scaled to sit in the engine's r 3 × 10 m cylinder. Only the top of the head and mane rises to 10.7 m.
+- **ArtScience:** the fingers stay inside r 13, but their thin tips rise past the 18 m cylinder to about 25 m. They are decoration with no collision.
+- **Warehouses and shophouses:** awnings and eaves overhang their solids by up to 1.6 m. These are decorative as well.
+
+Several models were redone after the first pass:
 
 - The first Merlion was built from metaballs and broke into floating lumps. It was rebuilt from lofted tubes.
 - The car and taxi had oversized wheels.
 - The ArtScience petals were too thin.
+- The Supertree trunk was first built 1 m tall, which would have smeared its texture once scaled.
+- The crown funnel was one-sided.
 
 The join step also had a bug that put every face in its object's first material; it is fixed.
 
@@ -91,7 +103,7 @@ The join step also had a bug that put every face in its object's first material;
 
 The target is about 60 fps with every district loaded, on the laptop-class GPUs the game already runs on.
 
-**Triangles.** Each model's count is in the table below. With every district loaded, the new models add about **71,000 triangles**: bay 12.0k, props 26.3k, gardens 17.8k, kallang 8.8k, river 4.9k and chinatown 1.5k. That is before LODs. Each v2 hero is about 76k (the same as today's) and each drone or mech under 1k, so with two heroes the frame stays under about 230k triangles. That is cheap even with the outline pass, which draws the scene again.
+**Triangles.** Each model's count is in the table below. With every district loaded, the new models add about **72,000 triangles**: bay 12.0k, props 26.3k, gardens 18.3k, kallang 8.8k, river 4.9k and chinatown 1.5k. That is before LODs. Each v2 hero is about 76k (the same as today's) and each drone or mech under 1k, so with two heroes the frame stays under about 230k triangles. That is cheap even with the outline pass, which draws the scene again.
 
 | Model | Tris | Materials | Placed | | Model | Tris | Materials | Placed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -100,8 +112,8 @@ The target is about 60 fps with every district loaded, on the laptop-class GPUs 
 | mbs | 350 | 7 | 1 | | stadium (lod1) | 2496 (823) | 4 | 1 |
 | artscience | 952 | 4 | 1 | | indoor-stadium | 90 | 5 | 1 |
 | esplanade-dome | 1116 | 2 | 2 | | viaduct | 504 | 3 | 1 |
-| esplanade-terrace | 96 | 6 | 1 | | supertree-trunk | 180 | 2 | 12 |
-| helix (lod1) | 4672 (1540) | 5 | 1 | | supertree-crown | 1012 | 3 | 12 |
+| esplanade-terrace | 94 | 6 | 1 | | supertree-trunk | 180 | 2 | 12 |
+| helix (lod1) | 4672 (1540) | 5 | 1 | | supertree-crown | 1052 | 3 | 12 |
 | cbd-0 … 11 | 70–106 | 5–6 | 12 | | skyway | 144 | 2 | 1 |
 | fullerton | 1068 | 5 | 1 | | flower-dome (lod1) | 1796 (592) | 3 | 1 |
 | anderson (lod1) | 1900 (626) | 7 | 1 | | cloud-forest (lod1) | 1578 (520) | 7 | 1 |
@@ -141,7 +153,7 @@ The fixes are in `dora-v2.glb` and `enzo-v2.glb`, which are new files. The live 
 zsh art/blender/skyline_heroes_v2.sh <src> <old-src>
 ```
 
-- **Trim.** The back paintings were repainted with wide, vivid trim: orange for Dora and lime for Enzo, on the back and the thruster harness. The prompts name Dora's headwear ("nothing on her head"). From the chase camera the two now tell apart at a glance. `panel-dora.webp` (an orange zigzag) and `panel-enzo.webp` (lime chevrons) are new skins for the fan pack, which the scene builds from `panel.webp` today.
+- **Trim.** The back paintings were repainted with wide, vivid trim: orange for Dora and lime for Enzo, on the back and the thruster harness. The prompts name Dora's headwear ("nothing on her head"). From the chase camera, without the fan pack, the two now tell apart at a glance. The scene's fan pack covers part of the back, so with it on, the trim has to come from the new pack skins. That can only be checked in phase 2. `panel-dora.webp` (an orange zigzag) and `panel-enzo.webp` (lime chevrons) are new skins for the fan pack, which the scene builds from `panel.webp` today.
 - **Strafe.** `art/blender/skyline_clips_v2.py` replaces only `sk-strafe-l` and `sk-strafe-r`. The body rolls 12 to 15° with a small sway, the head stays level, the lead arm reaches and the other tucks. The old clip rolled 32 to 36° and the scene banks another 22° on top (0.38 rad), which is what made it tumble. With the bank, the new clip reads as a lean.
 - **Checks.** `art/blender/skyline_hero_v2.py` runs `chinchilla.py` with that clip file swapped in, so every other clip is unchanged. Skinning WEIGHTS:
   - Dora: body 10284, head 7324, tail 6569, leg.L 3305, leg.R 2619, ear.L 2959, ear.R 2912, arm.L 910, arm.R 940, root 133; loose 0.
