@@ -71,7 +71,7 @@ export class SkylineScene {
   private suitNow: SuitSave | null = null; private paintLoader = new T.TextureLoader();
   // the Workshop: its own little scene (the void-deck painting behind, the hero turning on the mat), drawn instead of the city
   private shopS: { scene: T.Scene; cam: T.PerspectiveCamera; pipe: T.RenderPipeline; bg: T.Mesh; who: Who | null; spin: number; fx: Fx[]; shadow: T.Mesh } | null = null;
-  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private landFlash = 0; private baseFov = 62; private fovKick = 0;
+  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private catchCol: T.Mesh | null = null; private landFlash = 0; private baseFov = 62; private fovKick = 0;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); await s.textures(); s.resize(); return s; }
   /** resolves once every texture asked for so far has loaded (or failed), or after 20 s at the latest */
@@ -485,6 +485,26 @@ export class SkylineScene {
       this.landFlash = Math.max(0, this.landFlash - dt); R.visible = !!p || this.landFlash > 0;
       if (p) { const k = h.state === 'land' ? 0.75 : 1; R.position.set(p.x, p.y + 0.07, p.z); R.scale.setScalar(p.r * 2.3 * k * (1 + Math.sin(t * 6) * 0.03)); R.rotation.y = t * 0.6; (R.material as T.Material).opacity = 0.95; }
       else if (this.landFlash > 0) { R.scale.multiplyScalar(1 + dt * 2); (R.material as T.Material).opacity = this.landFlash / 0.35; } }
+    // stage 4: the worker's catch column (SkylineGame.underWorker), a soft shaft of light hanging under them with the landing
+    // ring at its foot, so "get under them" can be seen from the chase camera; it turns gold while the hero is right under
+    { const w = g.free ? null : g.worker, on = !!w && g.stage === 3 && g.active && (w.state === 'fall' || w.state === 'hang');
+      if (on && !this.catchCol) {
+        const m = new T.MeshBasicNodeMaterial({ map: this.t('fx-beam.webp', 0), color: 0x7fffe8, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false });
+        const col = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, -0.5, 0), m); col.renderOrder = 3;
+        const rm = new T.MeshBasicNodeMaterial({ map: this.t('fx-landring.webp', 0), color: 0xffffff, transparent: true, depthWrite: false, fog: false });
+        const ring = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), rm); ring.renderOrder = 3; col.add(ring); ring.name = 'foot'; this.catchCol = col; this.scene.add(col);
+      }
+      if (this.catchCol) {
+        const C = this.catchCol; C.visible = on;
+        if (on && w) {
+          // the shaft runs right down to the ground, so it shows from any height; the ring marks how far under them still catches
+          const c = g.workerCol, under = Math.hypot(h.x - w.x, h.z - w.z) < c.r, len = Math.max(0.5, w.y - 0.2), reach = Math.min(c.below, len);
+          C.position.set(w.x, w.y, w.z); C.scale.set(c.r, len, c.r); C.rotation.y = t * 0.8;
+          const foot = C.getObjectByName('foot')!; foot.position.y = -reach / len; foot.scale.set(2.3, 1 / len, 2.3);
+          (C.material as T.MeshBasicNodeMaterial).color.setHex(under ? 0xffd84a : 0x7fffe8); (C.material as T.Material).opacity = (w.state === 'fall' ? 0.42 : 0.22) * (1 + Math.sin(t * 7) * 0.12);
+          ((foot as T.Mesh).material as T.MeshBasicNodeMaterial).color.setHex(under ? 0xffd84a : 0xffffff);
+        }
+      } }
     // a dash kicks the view wider for a moment (with the page's speed lines), so the burst reads as speed
     if (this.fovKick > 0 || this.cam.fov !== this.baseFov) { this.fovKick = Math.max(0, this.fovKick - dt * 2.2); this.cam.fov = this.baseFov + 14 * this.fovKick * this.fovKick; this.cam.updateProjectionMatrix(); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();

@@ -69,6 +69,8 @@ export const ESPLANADE = {
 export const GLUTTONS = { x0: -60, x1: -34, z0: -72, z1: -64, h: 4, name: 'Makansutra Gluttons Bay' };
 // the HD bridge bows 0.9 m in plan at mid-span (away from its viewing pods), so its solid is four capsules along that bow
 export const HELIX = { a: [86, 7, -14] as [number, number, number], b: [62, 7, -64] as [number, number, number], r: 3.5, bow: 0.9 };
+/** the worker's catch column (see SkylineGame.underWorker): across, how far under them and how far over them */
+export const WORKER_COL = { on: { r: 9, below: 14, above: 6 }, off: { r: 6, below: 9, above: 4 } };
 export const CRANE = { x: 10, z: 94, h: 54, tip: [10, 54, 52] as [number, number, number] };
 export const SITE = { x0: 24, x1: 36, z0: 80, z1: 92, h: 5 };
 export const SUPERTREES: [number, number, number][] = [[140, 30, 26], [152, 50, 34], [166, 24, 22], [158, 78, 40], [176, 56, 28], [138, 70, 24]];
@@ -129,7 +131,7 @@ export const STAGES: StageDef[] = [
   { id: 0, name: 'Take off', verb: 'Fly', news: 'Take off from Merlion Park and fly through the five rings over the bay.', keys: 'WASD fly · Space up · C down · Q/E or ←/→ turn · Shift boost', beacon: [-85, 4, 24], start: [-85, 1.2, 24, -Math.PI / 2] },
   { id: 1, name: 'Rooftops', verb: 'Hover & land', news: 'Land on three rooftop pads: Marina Bay Sands SkyPark, ArtScience Museum and the Esplanade. Over a pad, hold C to land. Space takes off again.', keys: 'Over a pad: C lands · Space takes off', beacon: [78, 22, 22], start: [78, 22, 22, -Math.PI / 2] },
   { id: 2, name: 'Satay raid', verb: 'Blast', news: 'SwarmCo drones are stealing satay from Makansutra Gluttons Bay. Blast them before they get away!', keys: 'J or left click: blast (aims for you) · hold: charge a beam', beacon: [-30, 14, -46], start: [-30, 14, -46, 0.45] },
-  { id: 3, name: 'Crane rescue', verb: 'Rescue', news: 'A worker is slipping off the crane at the Marina South site. Catch them, then land on a pad.', keys: 'Fly into the worker to catch · land on a pad to drop them off', beacon: [6, 24, 20], start: [6, 24, 20, Math.PI] },
+  { id: 3, name: 'Crane rescue', verb: 'Rescue', news: 'A worker is slipping off the crane at the Marina South site. Get under them in the column of light to catch them, then land on a pad.', keys: 'Fly into the worker, or under them in the light, to catch · land on a pad to drop them off', beacon: [6, 24, 20], start: [6, 24, 20, Math.PI] },
   { id: 4, name: 'Crane-mech', verb: 'Boss', news: 'SwarmCo\'s crane-mech has waded into the bay. Blast its glowing cab. Red means move!', keys: 'Blast the cab · a red column: fly sideways · a red band: go up or down', beacon: [-24, 18, -28], start: [-24, 18, -28, -Math.PI * 0.84] },
 ];
 
@@ -328,7 +330,7 @@ export class SkylineGame {
       if (this.carrying) { const p = this.nearestPad(); const over = this.padUnder(); return { x: p.x, y: p.y, z: p.z, label: over ? 'Hold C to land and drop the worker off' : `Carry the worker to a pad: ${p.name} is nearest`, kind: 'pad' }; }
       if (w.state === 'hang') return { x: w.x, y: w.y, z: w.z, label: 'A worker is slipping! Fly under the crane hook', kind: 'worker' };
       if (w.state === 'splash') return { x: w.x, y: w.y, z: w.z, label: 'Missed! The crane is lifting them back up: try again', kind: 'worker' };
-      return { x: w.x, y: w.y, z: w.z, label: 'Catch the falling worker: fly into them!', kind: 'worker' };
+      return { x: w.x, y: w.y, z: w.z, label: 'Catch the falling worker: get into their column of light!', kind: 'worker' };
     }
     const b = this.boss!;
     if (b.state === 'defeat') return { x: BOSS.x, y: BOSS.cab, z: BOSS.z, label: 'The crane-mech is going down!', kind: 'none' };
@@ -652,12 +654,23 @@ export class SkylineGame {
     if (this.stolen >= this.satayLimit) { this.failed = `The drones got away with ${this.stolen} lots of satay. Gluttons Bay is closed for the night!`; ev.push({ k: 'fail', why: this.failed }); return; }
     if (this.spawned >= this.droneCount && this.drones.every((d) => d.state === 'defeat')) this.clear(ev);
   }
+  // The worker's catch (stage 4). First-timers lost the worker out of the picture as they came close and overshot, so it
+  // is kinder than the shared catch radius: the worker falls slower (3 m/s with help on, was 4.2; 4.5 off, was 5.5), and
+  // being under them counts: a column WORKER_COL.r across, from WORKER_COL.below under them to WORKER_COL.above over them,
+  // as well as the usual catch sphere. The scene draws that column as a ring of light under the worker.
+  get workerFall() { return this.assist ? 3 : 4.5; }
+  get workerCol() { return this.assist ? WORKER_COL.on : WORKER_COL.off; }
+  underWorker(): boolean {
+    const w = this.worker, h = this.hero; if (!w) return false;
+    const c = this.workerCol, up = w.y - (h.y + BODY_Y);
+    return Math.hypot(h.x - w.x, h.y + BODY_Y - w.y, h.z - w.z) < this.catchR || (Math.hypot(h.x - w.x, h.z - w.z) < c.r && up < c.below && up > -c.above);
+  }
   private tickRescue(ev: Ev[]) {
     const w = this.worker!, h = this.hero; w.t++;
     if (w.state === 'hang') { const near = Math.hypot(h.x - w.x, h.z - w.z) < 26; if ((near && w.t > 60) || w.t > (this.assist ? 900 : 600)) { w.state = 'fall'; w.t = 0; ev.push({ k: 'slip' }); } return; }
     if (w.state === 'fall') {
-      w.y -= (this.assist ? 4.2 : 5.5) * DT;
-      if (Math.hypot(h.x - w.x, h.y + BODY_Y - w.y, h.z - w.z) < this.catchR && h.state !== 'ko') { w.state = 'held'; w.t = 0; this.carrying = true; ev.push({ k: 'catch' }); return; }
+      w.y -= this.workerFall * DT;
+      if (this.underWorker() && h.state !== 'ko') { w.state = 'held'; w.t = 0; this.carrying = true; ev.push({ k: 'catch' }); return; }
       if (w.y <= 0.4) { w.y = 0.4; w.state = 'splash'; w.t = 0; this.stats.misses++; ev.push({ k: 'splash' }); }
       return;
     }
