@@ -15,7 +15,15 @@
 .sg-hud{position:absolute;inset:0;pointer-events:none}
 .sg-who{position:absolute;left:14px;top:58px;display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.35em .8em .35em .35em}
 .sg-who img{width:64px;height:64px;border-radius:50%}.sg-who b{display:block;font-family:'Lilita One';font-weight:400;font-size:1.4em;line-height:1;color:var(--white)}.sg-who small{display:block;font-size:.82em;color:#d8eef2}
-.sg-cells{display:flex;gap:2px;margin-top:.2em}.sg-cells img{width:20px;height:auto;filter:grayscale(1) brightness(.4)}.sg-cells img.on{filter:none}
+/* energy: bright cells against empty dark slots with a light rim, and the count in figures; red and pulsing at one cell */
+.sg-cells{display:flex;align-items:center;gap:4px;margin-top:.3em;background:rgba(6,18,26,.92);border-radius:10px;padding:.2em .45em}
+.sg-cells i{width:18px;height:14px;border-radius:4px;background:#14303d;box-shadow:inset 0 0 0 2px #4d7480}.sg-cells i.on{background:linear-gradient(#8ff7d8,#25c99a);box-shadow:inset 0 0 0 2px #e6fff7,0 0 6px #3fe0b0}
+.sg-shell .sg-cells b{color:#fff;font-size:.95em;margin-left:.3em}.sg-cells.low i.on{background:linear-gradient(#ffb3a1,#ff5a3c);box-shadow:inset 0 0 0 2px #fff0ea,0 0 8px #ff6b4a;animation:sg-low .6s ease-in-out infinite alternate}
+@keyframes sg-low{to{opacity:.55}}
+/* the district banner: a short card at the top when the hero crosses into another part of the city */
+.sg-banner{position:absolute;left:50%;top:9%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;background:rgba(11,31,42,.92);border:2px solid #ffd56a;border-radius:14px;padding:.2em 1.2em .35em;animation:sg-banner 2.6s both;pointer-events:none}
+.sg-shell .sg-banner small{color:#cfe8ee;font-size:.8em;letter-spacing:.06em;text-transform:uppercase}.sg-shell .sg-banner b{font-family:'Lilita One';font-weight:400;color:#ffd56a;font-size:2em;line-height:1.1;white-space:nowrap}
+@keyframes sg-banner{0%{opacity:0;translate:0 -12px}12%{opacity:1;translate:0 0}82%{opacity:1}100%{opacity:0}}
 .sg-stage{position:absolute;right:14px;top:58px;display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.35em .9em .35em .5em;max-width:40vw}
 .sg-stage img{width:54px;height:40px;object-fit:contain}.sg-stage b{display:block;color:var(--white)}.sg-stage small{display:block;color:#ffd9b0;font-size:.95em}
 .sg-boss{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:14px;padding:.25em .9em}.sg-boss span{color:#ffd0c0}
@@ -53,7 +61,7 @@
 @media (max-width:760px){.sg-panel-start,.sg-panel-results,.sg-fail .sg-panel{left:3%;right:3%;width:auto;top:auto;bottom:3%;transform:none}.sg-help{display:none}.sg-who small{display:none}.sg-goal{max-width:92vw;top:130px}}
 .sg-stats{list-style:none;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:.2em 1.1em;margin:.4em 0 .8em;padding:0}.sg-shell .sg-stats li{color:#e8f6fa;font-size:.92em;white-space:nowrap}.sg-stats b{display:block;color:#ffd166;font-size:1.4em}
 @media (max-width:760px){.sg-stats{grid-template-columns:repeat(2,auto)}}
-.sg-shell .sg-cells em{font-style:normal;color:#bff4ec;font-size:.72em;margin-right:.35em;align-self:center}
+.sg-shell .sg-cells em{font-style:normal;color:#e6fff7;font-size:.8em;margin-right:.35em;align-self:center}
 /* Free Flight: the tally (stars, tokens, rooftops), the course clock or the current call, and the log */
 .sg-free{position:absolute;right:14px;top:58px;display:flex;flex-direction:column;align-items:flex-end;gap:.4em}
 .sg-tally{display:flex;gap:.8em;background:rgba(11,31,42,.88);border-radius:16px;padding:.3em .9em}.sg-tally span{display:flex;align-items:center;gap:.3em}.sg-tally img{width:34px;height:34px;object-fit:contain}.sg-tally b{color:#ffe08a;font-size:1.15em}

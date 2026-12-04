@@ -29,20 +29,24 @@ assert.deepEqual(missing, [], 'the bots use every flying pose');
 console.log('skyline bot: casual and steady clear every stage');
 
 // Free Flight: the same human-delay bots (12 to 15 ticks late, shaky aim) clear every kind of event from wherever it is
-// called, and every ring course from a run-up, with help on and off; and a long free flight never fails.
+// called (anywhere in each of the five districts in turn), and every ring course from a run-up, with help on and off; and a
+// long free flight never fails.
 const { FreeFlight, EVENT_KINDS, COURSES } = await import('../.checks/skyline-free.js');
+const { DISTRICTS } = await import('../.checks/skyline-districts.js');
+const { insideSolid } = await import('../.checks/skyline-game.js');
 const { playFree } = await import('../.checks/skyline-ai.js');
 const { rng, NONE } = await import('../.checks/skyline-game.js');
-const M = process.argv.includes('--quick') ? 4 : 12;
+const M = process.argv.includes('--quick') ? 5 : 15;
 for (const assist of [true, false]) for (const [k, m] of Object.entries(MINDS)) {
   const row = [];
   for (const kind of EVENT_KINDS) {
     const secs = [];
     for (let s = 1; s <= M; s++) {
-      const r = rng(s * 17 + 3), g = new FreeFlight({ seed: s, assist }); g.step(NONE);
-      Object.assign(g.hero, { x: -150 + r() * 300, y: 10 + r() * 50, z: -120 + r() * 240, yaw: r() * 6.28, state: 'fly', pad: null, left: null }); g.drones = []; g.event = null; g.gap = 1e9;
+      const r = rng(s * 17 + 3), g = new FreeFlight({ seed: s, assist }), B = DISTRICTS[s % DISTRICTS.length].bounds; g.step(NONE);
+      let x, y, z; do { x = B.x0 + 10 + r() * (B.x1 - B.x0 - 20); y = 10 + r() * 50; z = B.z0 + 10 + r() * (B.z1 - B.z0 - 20); } while (insideSolid(x, y + 1, z, 1.5, g.solids));
+      Object.assign(g.hero, { x, y, z, yaw: r() * 6.28, state: 'fly', pad: null, left: null }); g.drones = []; g.event = null; g.gap = 1e9;
       const e = g.spawn(kind), out = playFree(m, g, s, (_, ev) => ev.some((x) => x.k === 'done' || x.k === 'missed'), 120);
-      assert.ok(out.ok && out.events.some((x) => x.k === 'done' && x.kind === kind), `${k} (help ${assist ? 'on' : 'off'}) clears the ${kind} event at ${e.where} (seed ${s})`);
+      assert.ok(out.ok && out.events.some((x) => x.k === 'done' && x.kind === kind), `${k} (help ${assist ? 'on' : 'off'}) clears the ${kind} event at ${e.where} (seed ${s}, from ${x.toFixed(0)},${y.toFixed(0)},${z.toFixed(0)})`);
       secs.push(out.ticks / 60);
     }
     assert.ok(Math.max(...secs) <= 60, `${kind}: every one takes under a minute`);

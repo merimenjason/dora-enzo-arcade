@@ -1,14 +1,17 @@
-// Skyline Guardians, Free Flight: the whole of Marina Bay with no timer and no fail screen. Pop-up events spawn close to
-// the hero (a SwarmCo pack at a hawker centre, a cat or a kid's kite stuck up high, a tourist slipping off a ledge, a
-// runaway delivery drone), four ring courses race round the landmarks, thirty golden Merlion tokens hide on rooftops and
-// under the Helix, and twelve rooftop pads count first landings. Every verb is one the story teaches: fly, land, blast,
-// carry. Deterministic like the story: events come from a seeded generator of their own, so the story's draws are untouched.
+// Skyline Guardians, Free Flight: the whole city with no timer and no fail screen: Marina Bay, the Singapore River,
+// Chinatown, Kallang and Gardens by the Bay. Pop-up events spawn close to the hero, in whichever district they are in (a
+// SwarmCo pack at a hawker centre, a cat or a kid's kite stuck up high, a tourist slipping off a ledge, a runaway delivery
+// drone); eight ring courses race round the landmarks, golden Merlion tokens hide on rooftops and under bridges, and
+// rooftop pads count first landings. Every verb is one the story teaches: fly, land, blast, carry. Deterministic like the
+// story: events come from a seeded generator of their own, so the story's draws are untouched.
 import {
-  CBD, DT, GLUTTONS, PADS, SOLIDS, SUPERTREES, TPS, SkylineGame, BODY_Y, fwdOf, insideSolid, rng,
+  CBD, DT, GLUTTONS, PADS, SOLIDS, SUPERTREES, TPS, WORLD, SkylineGame, BODY_Y, fwdOf, insideSolid, rng,
   type Drone, type Ev, type Goal, type Pad, type Shape, type Who,
 } from './skyline-game.js';
+import { DISTRICTS, SUPERTREES_MORE, districtAt, districtById, districtPads } from './skyline-districts.js';
 
-export const FREE_KEY = 'skyline-free-v1';
+/** v2 (the districts) keeps every v1 id and token index, so a v1 save carries over as it is (migrateFree) */
+export const FREE_KEY = 'skyline-free-v2', FREE_KEY_V1 = 'skyline-free-v1';
 export type EventKind = 'pack' | 'cat' | 'kite' | 'fall' | 'runaway';
 export const EVENT_KINDS: EventKind[] = ['pack', 'cat', 'kite', 'fall', 'runaway'];
 export const EVENT_NAMES: Record<EventKind, string> = { pack: 'Satay snatchers', cat: 'Stuck cat', kite: 'Stuck kite', fall: 'Falling tourist', runaway: 'Runaway drone' };
@@ -25,26 +28,35 @@ export const ROOF_PADS: Pad[] = [
   { id: 'tree-skyway', name: 'the Skyway Supertree', x: SUPERTREES[1][0], y: SUPERTREES[1][2] + 1, z: SUPERTREES[1][1], r: 5.5 },
   { id: 'gluttons', name: 'Gluttons Bay roof', x: (GLUTTONS.x0 + GLUTTONS.x1) / 2, y: GLUTTONS.h + 0.05, z: (GLUTTONS.z0 + GLUTTONS.z1) / 2, r: 5 },
 ];
+/** and the districts' rooftops: the Fullerton Hotel, Clarke Quay, Boat Quay, the Pinnacle@Duxton, Maxwell, the Flyer terminal and more */
+ROOF_PADS.push(...districtPads());
 export const FREE_PADS: Pad[] = [...PADS, ...ROOF_PADS];
-/** the twelve rooftops that count ("landed on 7 of 12 rooftops"): every pad but the Merlion Park one at ground level */
+/** the rooftops that count ("landed on 7 of 25 rooftops"): every pad but the Merlion Park one at ground level */
 export const ROOFTOPS = FREE_PADS.filter((p) => p.id !== 'merlion').map((p) => p.id);
 export const freePad = (id: string) => FREE_PADS.find((p) => p.id === id)!;
 
-/** the hawker centres the satay snatchers raid: Gluttons Bay is the story's, the other two are new stalls */
-export interface Stall { id: string; name: string; x0: number; x1: number; z0: number; z1: number; h: number }
+/** the hawker centres the satay snatchers raid: Gluttons Bay is the story's; Satay by the Bay and Lau Pa Sat are stall rows
+ * Free Flight adds (`build`); Maxwell Food Centre and Clarke Quay are district buildings already */
+export interface Stall { id: string; name: string; x0: number; x1: number; z0: number; z1: number; h: number; build: boolean }
 export const STALLS: Stall[] = [
-  { id: 'gluttons', ...GLUTTONS },
-  { id: 'sbtb', name: 'Satay by the Bay', x0: 120, x1: 138, z0: 88, z1: 94, h: 4 },
-  { id: 'lps', name: 'Lau Pa Sat', x0: -108, x1: -94, z0: 68, z1: 76, h: 4 },
+  { id: 'gluttons', ...GLUTTONS, build: false },
+  { id: 'sbtb', name: 'Satay by the Bay', x0: 120, x1: 138, z0: 88, z1: 94, h: 4, build: true },
+  { id: 'lps', name: 'Lau Pa Sat', x0: -108, x1: -94, z0: 68, z1: 76, h: 4, build: true },
+  { id: 'maxwell', name: 'Maxwell Food Centre', x0: -222, x1: -190, z0: 88, z1: 112, h: 7, build: false },
+  { id: 'clarke-quay', name: 'Clarke Quay', x0: -275, x1: -253, z0: -141, z1: -127, h: 10, build: false },
 ];
-/** Free Flight's solids: the story's, the two new hawker stalls, and the CBD roof slabs (the scene draws them 1.2 m thick; the rooftop pads sit on them), flush with the walls so a hero climbing a wall never catches under a lip */
+/** Free Flight's solids: the story's (the districts' included), the two new hawker stalls, and the CBD roof slabs (the scene draws them 1.2 m thick; the rooftop pads sit on them), flush with the walls so a hero climbing a wall never catches under a lip */
 export const FREE_SOLIDS: Shape[] = [
-  ...SOLIDS, ...STALLS.slice(1).map((s): Shape => ({ k: 'box', x0: s.x0, x1: s.x1, y0: 0, y1: s.h, z0: s.z0, z1: s.z1 })),
+  ...SOLIDS, ...STALLS.filter((s) => s.build).map((s): Shape => ({ k: 'box', x0: s.x0, x1: s.x1, y0: 0, y1: s.h, z0: s.z0, z1: s.z1 })),
   ...CBD.map(([x, z, w, d, h]): Shape => ({ k: 'box', x0: x - w / 2, x1: x + w / 2, y0: h, y1: h + 1.2, z0: z - d / 2, z1: z + d / 2 })),
 ];
 
 type Site = [number, number, number, string];
-const tree = (i: number) => SUPERTREES[i];
+const tree = (i: number) => SUPERTREES[i], more = (i: number) => SUPERTREES_MORE[i];
+/** the Singapore Flyer's wheel: 28 capsules this far round the hub, one turn every two minutes; the scene turns its model by flyerSpin too */
+export const FLYER = { x: 95, y: 30, z: -140, r: 27.8, caps: 28, turn: 120, front: 3.8 };
+export const flyerSpin = (t: number) => -((t / TPS) / FLYER.turn) * Math.PI * 2;
+export const FLYER_SITE = 'a Singapore Flyer capsule';
 /** where a cat clings (a pipe under a Supertree canopy, a tower ledge), where a kite snags, where a tourist slips from */
 export const SITES: Record<'cat' | 'kite' | 'fall', Site[]> = {
   cat: [
@@ -52,23 +64,39 @@ export const SITES: Record<'cat' | 'kite' | 'fall', Site[]> = {
     [-111.5, 76, -40, 'the UOB Plaza ledge'], [-111.5, 56, 46, 'the Fullerton Bay ledge'], [-114.5, 94, -12, 'the One Raffles Place ledge'],
     [113.5, 50, 10, 'a Marina Bay Sands ledge'], [-16.5, 8, -85, 'the Esplanade terrace'], [10, 51.5, 64, 'the crane jib'], [-77, 13, 12, 'the Merlion'],
     [-47, 5.5, -62.5, 'the Gluttons Bay awning'],
+    // the districts
+    [-115, 10.2, -82, 'a Cavenagh Bridge lamp post'], [-111.5, 12, -37, 'the Fullerton Hotel ledge'], [-252, 11.4, -152, 'a Clarke Quay canopy'],
+    [-192.5, 16, 10, 'the Sri Mariamman gopuram'], [-230.5, 22, 98, 'the Buddha Tooth Relic Temple eaves'], [-280.5, 40, -30, "the People's Park Complex"],
+    [FLYER.x + FLYER.r, FLYER.y, FLYER.z + FLYER.front, FLYER_SITE], [66.5, 30, -265, 'a Kallang HDB block'],
+    ...SUPERTREES_MORE.map(([x, z, h]): Site => [x + 9.5, h - 1, z, 'a Supertree']), [238, 21.5, 22, 'the Flower Dome'],
   ],
   kite: [
     [78.8, 12, -29, 'the Helix Bridge'], [79, 20, 60, 'the ArtScience lotus'], [45, 20, 60, 'the ArtScience lotus'],
     [-2, 15, -88, 'the Esplanade dome'], [24, 12.5, -94, 'the Esplanade dome'], [tree(2)[0], tree(2)[2] + 2.5, tree(2)[1], 'a Supertree'], [tree(5)[0], tree(5)[2] + 2.5, tree(5)[1], 'a Supertree'],
     [-80, 14, 12, 'the Merlion'], [-114.5, 68, 18, 'a CBD tower'], [10, 60, 94, 'the crane'],
+    [-84, 11.5, -59, 'the Anderson Bridge arches'], [-299, 11.5, -89, 'a Clarke Quay warehouse roof'], [-186, 13.5, -62, 'a Boat Quay shophouse roof'],
+    [-261, 13.5, -6, 'a Pagoda Street shophouse roof'], [-276, 13.5, 74, 'a Temple Street shophouse roof'], [-230, 51.5, 164, 'the Pinnacle@Duxton sky garden'],
+    [265, 28, -215, 'the National Stadium roof'], [60, 37.5, -262, 'a Kallang HDB block roof'],
+    [more(0)[0], more(0)[2] + 2.5, more(0)[1], 'a Supertree'], [more(4)[0], more(4)[2] + 2.5, more(4)[1], 'a Supertree'], [155, 24.5, 64, 'the OCBC Skyway'],
   ],
   fall: [
     [106, 55, -16.5, 'the Marina Bay Sands SkyPark'], [106, 55, 68.5, 'the Marina Bay Sands SkyPark'], [-111.5, 52, 40, 'the Fullerton Bay tower'], [-114.5, 62, 12, 'a CBD tower'],
     [-111.5, 60, -46, 'the UOB Plaza tower'], [10, 48, 52, 'the crane hook'], [158, 33, 87.5, 'the tallest Supertree'], [62, 16, 74.5, 'the ArtScience Museum'], [-2, 16, -88, 'the Esplanade dome'],
+    [-101, 12, -49.5, 'the Fullerton Hotel'], [-290, 9, -164.5, 'a Clarke Quay warehouse'],
+    [-207.5, 45, 164, 'The Pinnacle@Duxton'], [-245, 22, 111.5, 'the Buddha Tooth Relic Temple'], [-318.5, 32, 55, 'a Chinatown HDB block'],
+    [230.5, 14, -150, 'the Singapore Indoor Stadium'], [66.5, 32, -212, 'a Kallang HDB block'],
+    [236, 31.5, 92, 'the Cloud Forest dome'], [184, 28, 46.5, 'a Supertree by the Flower Dome'],
   ],
 };
 
 /** the runaway delivery drone's loop: this wide, at 10 m/s with help on (12 off), so the hero (15 m/s) can chase it down */
 export const RUN_R = 18;
 /** open-air loops for a runaway drone when nothing round the hero is clear (deep among the CBD towers) */
-export const LOOPS: [number, number, number][] = [[-100, 40, -70], [-100, 40, 95], [-60, 30, -40], [0, 30, 0], [60, 30, -20], [130, 40, 0], [150, 30, 120], [40, 30, 115], [-40, 30, 60], [-150, 112, -30], [-150, 112, 40]];
+export const LOOPS: [number, number, number][] = [[-100, 40, -70], [-100, 40, 95], [-60, 30, -40], [0, 30, 0], [60, 30, -20], [130, 40, 0], [150, 30, 120], [40, 30, 115], [-40, 30, 60], [-150, 112, -30], [-150, 112, 40],
+  [-200, 30, -110], [-300, 30, -130], [-260, 40, 40], [-260, 70, 120], [165, 30, -235], [200, 40, -170], [215, 45, 60], [250, 50, 110]];
 
+// par: about 1.2 times the casual bot's time with help off, as for the bay's four (bot times 18.6, 27.0, 23.7, 14.4 s)
+const PAR = { river: 22, chinatown: 32, kallang: 28, gardens: 17 };
 /** the ring courses: the first hoop starts the clock, the last stops it; par is the time to beat for the bonus */
 export interface Course { id: string; name: string; hoops: [number, number, number][]; par: number }
 export const COURSES: Course[] = [
@@ -76,6 +104,9 @@ export const COURSES: Course[] = [
   { id: 'trees', name: 'Supertree loop', par: 16, hoops: [[126, 16, 18], [153, 16, 28], [172, 16, 42], [166, 16, 68], [146, 16, 88], [128, 16, 60], [156, 50, 52]] },
   { id: 'cbd', name: 'CBD tower slalom', par: 14, hoops: [[-100, 34, -30], [-121, 34, -26.5], [-104, 34, -12], [-122, 34, 4], [-104, 34, 18], [-121, 34, 31.5], [-100, 34, 31.5]] },
   { id: 'skypark', name: 'SkyPark dive', par: 16, hoops: [[106, 72, -22], [106, 66, 22], [126, 40, 40], [106, 30, 40], [86, 24, 30], [106, 18, 20], [126, 8, 18]] },
+  // the districts' courses (their hoops are in lib/skyline-districts.ts)
+  ...([['river', 'Singapore River run', PAR.river], ['chinatown', 'Chinatown rooftops', PAR.chinatown], ['kallang', 'Kallang Flyer loop', PAR.kallang], ['gardens', 'Gardens glide', PAR.gardens]] as const)
+    .map(([id, name, par]): Course => ({ id, name, par, hoops: districtById(id).course })),
 ];
 
 /** thirty golden Merlion tokens: CBD rooftops, under the Helix, atop the Supertrees, on the ArtScience lotus, and about */
@@ -87,6 +118,8 @@ export const TOKENS: [number, number, number][] = [
   [-2, 15.5, -88], [24, 12.5, -94],
   [106, 62, 0], [106, 62, 56], [106, 30, 20], [106, 30, 40],
   [10, 57.5, 50], [-80, 14.5, 12], [30, 8.5, 86], [-40, 7, -68], [0, 3, 40], [-30, 40, 10],
+  // ten more in each district, after the bay's thirty (a v1 save's indices still mean the same tokens)
+  ...DISTRICTS.filter((d) => d.id !== 'bay').flatMap((d) => d.collectibles),
 ];
 
 /** jet colours: cosmetic, unlocked by the stars total */
@@ -97,11 +130,11 @@ export const JETS = [
   { id: 'violet', name: 'Violet jets', stars: 75, color: 0xc49aff },
 ];
 
-export interface FreeSave { v: 1; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string }
-export const freshFree = (): FreeSave => ({ v: 1, stars: 0, events: { pack: 0, cat: 0, kite: 0, fall: 0, runaway: 0 }, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal' });
+export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string }
+export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: { pack: 0, cat: 0, kite: 0, fall: 0, runaway: 0 }, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal' });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
-  if (!s || typeof s !== 'object' || s.v !== 1) return f;
+  if (!s || typeof s !== 'object' || ((s.v as number) !== 2 && (s.v as number) !== 1)) return f;
   const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0), ids = (v: unknown, ok: (x: string) => boolean) => Array.isArray(v) ? [...new Set(v.map(String).filter(ok))] : [];
   f.stars = n(s.stars); for (const k of EVENT_KINDS) f.events[k] = n((s.events as Record<string, unknown> | undefined)?.[k]);
   for (const c of COURSES) { const b = n((s.bests as Record<string, unknown> | undefined)?.[c.id]); if (b) f.bests[c.id] = b; }
@@ -110,6 +143,8 @@ export function parseFree(raw: string | null): FreeSave {
   f.jet = JETS.some((j) => j.id === s!.jet && j.stars <= f.stars) ? String(s.jet) : 'teal';
   return f;
 }
+/** the save to load: the v2 one, else a v1 save carried over (every v1 id and token index is still the same), else a fresh one */
+export function migrateFree(v2: string | null, v1: string | null): FreeSave { return v2 ? parseFree(v2) : parseFree(v1); }
 
 export interface FreeEvent {
   kind: EventKind; where: string; t: number; limit: number;
@@ -190,7 +225,7 @@ export class FreeFlight extends SkylineGame {
       const [fx, fz] = fwdOf(h.yaw), R = RUN_R, j = (this.fr() - 0.5) * 0.3;
       for (const far of [44, 30, 60]) for (const cy of [Math.max(10, Math.min(60, h.y + 4)), Math.min(110, h.y + 20), 30]) for (let k2 = 0; k2 < 8; k2++) {
         const a = Math.atan2(fz, fx) + (k2 % 2 ? 1 : -1) * Math.ceil(k2 / 2) * (Math.PI / 4) + j, cx = h.x + Math.cos(a) * far, cz = h.z + Math.sin(a) * far;
-        if (Math.abs(cx) > 172 || Math.abs(cz) > 172) continue;
+        if (cx < WORLD.x0 + R + 6 || cx > WORLD.x1 - R - 6 || cz < WORLD.z0 + R + 6 || cz > WORLD.z1 - R - 6) continue;
         let clear = true; for (let q = 0; q < 12 && clear; q++) { const b = (q / 12) * Math.PI * 2; for (const dy of [-3, 0, 3]) if (insideSolid(cx + Math.cos(b) * R, cy + dy, cz + Math.sin(b) * R, 3, FREE_SOLIDS)) clear = false; }
         if (!clear) continue; return this.runaway(base, cx, cy, cz);
       }
@@ -201,18 +236,25 @@ export class FreeFlight extends SkylineGame {
     const pick = sites.length > 1 && this.far(sites[1][0], sites[1][1], sites[1][2]) <= FreeFlight.REACH * 0.75 && this.fr() < 0.4 ? sites[1] : sites[0];
     if (!pick || (!force && this.far(pick[0], pick[1], pick[2]) > FreeFlight.REACH)) return null;
     const [x, y, z, where] = pick, e: FreeEvent = { ...base, where, limit: 60 * TPS, x, y, z, hx: x, hy: y, hz: z, item: 'stuck' };
+    if (pick[3] === FLYER_SITE) { this.onFlyer(e, true); }
     if (k === 'kite') { let bp = FREE_PADS[0], bd = Infinity; for (const p of FREE_PADS) { const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - y) * 0.3; if (d < bd && d > 8) { bd = d; bp = p; } } e.pad = bp.id; }
     return e;
   }
+  /** the cat on a Flyer capsule rides the wheel round: on the call it is on the capsule nearest the east side, at the hub's height */
+  private onFlyer(e: FreeEvent, pick = false) {
+    const sp = flyerSpin(this.t), step = (Math.PI * 2) / FLYER.caps;
+    if (pick) e.a0 = Math.round(-sp / step) * step;
+    const a = e.a0 + sp; e.hx = e.x = FLYER.x + Math.cos(a) * FLYER.r; e.hy = e.y = FLYER.y + Math.sin(a) * FLYER.r; e.hz = e.z = FLYER.z + FLYER.front;
+  }
   private runaway(base: Omit<FreeEvent, 'where' | 'limit' | 'x' | 'y' | 'z' | 'hx' | 'hy' | 'hz'>, cx: number, cy: number, cz: number): FreeEvent {
-    const e: FreeEvent = { ...base, where: 'over the bay', limit: 50 * TPS, x: cx, y: cy, z: cz, hx: cx, hy: cy, hz: cz, cx, cy, cz, a0: this.fr() * Math.PI * 2 };
+    const d0 = districtAt(cx, cz), e: FreeEvent = { ...base, where: d0 === 'bay' ? 'over the bay' : d0 === 'river' ? 'over the Singapore River' : `over ${districtById(d0).name}`, limit: 50 * TPS, x: cx, y: cy, z: cz, hx: cx, hy: cy, hz: cz, cx, cy, cz, a0: this.fr() * Math.PI * 2 };
     const d: Drone = { id: this.nextId(), x: cx + Math.cos(e.a0) * RUN_R, y: cy, z: cz + Math.sin(e.a0) * RUN_R, hp: this.assist ? 8 : 10, state: 'move', t: 0, satay: false, parcel: true, ex: 0, ey: 0, ez: 0, boss: false, face: 0, prev: 'move' };
     this.drones.push(d); e.ids.push(d.id); return e;
   }
   private idN = 5000; private nextId() { return this.idN++; }
   callText(e: FreeEvent): string {
     if (e.kind === 'pack') return `SwarmCo drones are nicking satay at ${e.where}!`;
-    if (e.kind === 'runaway') return 'A runaway delivery drone is loose! Blast it down';
+    if (e.kind === 'runaway') return `A runaway delivery drone is loose ${e.where}! Blast it down`;
     if (e.kind === 'cat') return `A cat is stuck on ${e.where}!`;
     if (e.kind === 'kite') return `A kid's kite is stuck on ${e.where}!`;
     return `A tourist is slipping off ${e.where}!`;
@@ -253,6 +295,7 @@ export class FreeFlight extends SkylineGame {
     }
     // cat, kite and tourist: grab (or catch), then land on a pad
     if (e.item === 'held') { e.x = h.x; e.y = h.y + 0.6; e.z = h.z; if (!this.carrying) { e.item = e.kind === 'fall' ? 'fall' : 'stuck'; if (e.kind !== 'fall') { e.x = e.hx; e.y = e.hy; e.z = e.hz; } } return; }
+    if (e.where === FLYER_SITE && e.item === 'stuck') this.onFlyer(e);
     if (e.t > e.limit && e.item === 'stuck') return this.miss(e, e.kind === 'cat' ? 'The cat climbed down by itself in the end' : e.kind === 'kite' ? 'The kite blew free by itself' : 'A crane crew helped them down. Another call soon', ev);
     const grab = h.state !== 'ko' && h.state !== 'stand' && h.state !== 'land' && dist(h.x, h.y + BODY_Y, h.z, e.x, e.y, e.z) < this.catchR;
     // a pickup frees the pad just left, so the hero can set the cat or kite straight down on the roof they took off from

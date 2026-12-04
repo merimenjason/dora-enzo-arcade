@@ -27,6 +27,8 @@ export function makeBot(m: Mind, seed: number) {
     let tx = s.gx, ty = s.gy, tz = s.gz; const flat = Math.hypot(tx - h.x, tz - h.z);
     if (s.kind === 'pad') { ty = flat > 10 ? Math.max(s.gy + 8, Math.min(h.y, s.gy + 30)) : s.gy + 4; }
     if (s.kind === 'worker' && !s.carrying) { ty = s.falling ? s.gy - 3 : Math.min(s.gy - 8, 30); }
+    // under a raised pad (a Supertree crown, a ledge above): fly out from under it first, then climb, then come in over it
+    let under = 0; if (g.free && s.kind === 'pad' && s.y < s.gy - 1 && flat < 14) { under = flat < 11 ? 1 : 2; ty = s.gy + 8; if (under === 1) { const k = 14 / Math.max(flat, 0.5); tx = s.gx + (h.x - s.gx) * k; tz = s.gz + (h.z - s.gz) * k; ty = h.y; } }
     let face = Math.atan2(-(tx - h.x), -(tz - h.z));
     if (s.kind === 'boss' || (s.stage === 4 && s.active)) {
       // keep a stand-off distance from the crane-mech, face its cab, and step out of the red shapes
@@ -41,12 +43,12 @@ export function makeBot(m: Mind, seed: number) {
     if (Math.abs(turn) > 0.08) inp.turn = turn > 0 ? -1 : 1;
     if (s.kind !== 'boss' && !(s.kind === 'drone' && s.drone) && !(s.stage === 4 && s.active)) {
       const near = s.kind === 'pad' ? 1.5 : s.kind === 'worker' ? 1.2 : 0;
-      inp.mx = Math.abs(turn) < 0.7 && flat > near ? 1 : 0;
+      inp.mx = Math.abs(turn) < 0.7 && flat > near && under !== 2 ? 1 : 0;
       if (m.boost && flat > 40 && Math.abs(turn) < 0.3) inp.boost = true;
     }
     const dy = ty - (h.y + (s.kind === 'pad' ? 0 : BODY_Y)); if (dy > 1) inp.up = true; else if (dy < -1) inp.down = true;
     // over the right pad: hold down to land
-    if (s.kind === 'pad' && flat < 3.5 && (g.stage === 1 || s.carrying)) { inp.down = true; inp.up = false; inp.mx = 0; }
+    if (s.kind === 'pad' && flat < 3.5 && (g.stage === 1 || s.carrying) && (!g.free || s.y > s.gy - 1)) { inp.down = true; inp.up = false; inp.mx = 0; }
     // stuck on a wall: climb for a moment
     if (g.t % 30 === 0) { const mv = Math.hypot(h.x - lastX, h.z - lastZ); stuck = inp.mx && mv < 2 ? stuck + 1 : 0; lastX = h.x; lastZ = h.z; if (stuck >= 2) climb = 50; }
     if (climb > 0) { climb--; inp.up = true; inp.down = false; }

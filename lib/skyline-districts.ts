@@ -1,5 +1,5 @@
 // Skyline Guardians: the city beyond Marina Bay, as plain numbers. Pure data, no imports and no DOM, so the engine, the
-// scene, the bots and the tests can all read it. Not wired in yet (see docs/skyline-districts.md for the plan).
+// scene, the bots and the tests can all read it (docs/skyline-districts.md has the models and the budget).
 //
 // Same frame as lib/skyline-game.ts: metres, x runs east, z runs south (so north is -z), y is up, and Marina Bay is the
 // ellipse round the origin. Yaw is three.js rotation.y; a model's front faces +z before it is turned, so yaw 0 faces
@@ -114,8 +114,9 @@ const river: District = {
   movers: [{ kind: 'bumboat', path: RIVER.map(([x, z]) => [x, 0.2, z] as [number, number, number]), speed: 4, count: 3, pingpong: true },
     { kind: 'taxi', path: [[-240, 0, -50], [-176, 0, -50]], speed: 9, count: 1, pingpong: true }],
   pads: [
-    { id: 'fullerton', name: 'The Fullerton Hotel roof', x: -101, y: 14, z: -37, r: 5.5 },
+    { id: 'fullerton-hotel', name: 'The Fullerton Hotel roof', x: -101, y: 14, z: -37, r: 5.5 },
     { id: 'clarke-quay', name: 'Clarke Quay rooftop', x: -264, y: 10, z: -134, r: 5.5 },
+    { id: 'boat-quay', name: 'a Boat Quay rooftop', x: -206, y: 12, z: -62, r: 5 },
   ],
   collectibles: [[-84, 7, -59], [-112, 6, -70], [-101, 20, -37], [-150, 5, -78], [-206, 16, -62], [-236, 4, -86], [-264, 15, -134], [-290, 12, -158], [-300, 5, -111], [-330, 8, -160]],
   course: [[-70, 8, -52], [-98, 14, -66], [-140, 10, -78], [-190, 9, -84], [-240, 10, -88], [-282, 12, -110], [-312, 14, -140]],
@@ -152,6 +153,9 @@ const chinatown: District = {
   pads: [
     { id: 'pinnacle', name: 'The Pinnacle@Duxton sky bridge', x: -250, y: 50, z: 164, r: 5.5 },
     { id: 'peoples-park', name: "People's Park Complex podium", x: -300, y: 10, z: -20, r: 5 },
+    { id: 'pagoda-street', name: 'a Pagoda Street rooftop', x: -240, y: 12, z: -6, r: 5 },
+    { id: 'maxwell', name: 'Maxwell Food Centre roof', x: -206, y: 7, z: 100, r: 5 },
+    { id: 'ct-hdb', name: 'a Chinatown HDB rooftop', x: -325, y: 36, z: 55, r: 4.5 },
   ],
   collectibles: [[-260, 16, 8], [-208, 22, 10], [-245, 30, 98], [-206, 10, 100], [-300, 50, -30], [-250, 56, 164], [-276, 38, 176], [-270, 16, 60], [-320, 40, 55], [-185, 64, 150]],
   course: [[-215, 24, -24], [-260, 18, 8], [-300, 20, 36], [-262, 18, 60], [-210, 30, 76], [-250, 36, 130], [-250, 38, 186]],
@@ -182,6 +186,7 @@ const kallang: District = {
   pads: [
     { id: 'flyer', name: 'Singapore Flyer terminal roof', x: 112, y: 8, z: -127, r: 5.5 },
     { id: 'indoor-stadium', name: 'Singapore Indoor Stadium roof', x: 250, y: 16, z: -150, r: 5.5 },
+    { id: 'kallang-hdb', name: 'a Kallang HDB rooftop', x: 60, y: 36, z: -220, r: 4.5 },
   ],
   collectibles: [[95, 30, -132], [95, 62, -140], [62, 30, -140], [165, 4, -235], [200, 6, -250], [265, 30, -215], [250, 22, -150], [210, 14, -300], [140, 8, -200], [300, 12, -170]],
   course: [[95, 18, -112], [95, 30, -150], [130, 10, -200], [170, 6, -240], [215, 18, -260], [265, 34, -215], [250, 26, -150]],
@@ -211,7 +216,8 @@ const gardens: District = {
   rows: [], fillers: [],
   trees: [{ kind: 'palm', at: [...line([125, 4], [205, 4], 10), ...line([206, 50], [270, 50], 10)] }, { kind: 'raintree', at: [...line([120, 120], [215, 122], 16), ...line([275, -2], [282, 120], 16)] }],
   movers: [{ kind: 'car', path: [[118, 0, -8], [290, 0, -8]], speed: 10, count: 2, pingpong: true }],
-  pads: [{ id: 'supertree', name: 'Supertree crown', x: 158, y: 41, z: 78, r: 5.5 }],
+  // the Supertree crowns by the Flower Dome and the Cloud Forest (the tallest one is already a pad in Free Flight)
+  pads: [{ id: 'tree-east', name: 'the Supertree by the Flower Dome', x: 184, y: 31, z: 36, r: 5.5 }, { id: 'tree-north', name: 'the Supertree by the Cloud Forest', x: 186, y: 27, z: 90, r: 5.5 }],
   collectibles: [[155, 24, 64], [167, 24, 67], [164, 24, 53], [184, 34, 36], [168, 34, 104], [238, 24, 22], [236, 34, 92], [215, 8, 60], [260, 10, 60], [140, 30, 30]],
   course: [[130, 12, 12], [162, 22, 40], [160, 26, 64], [180, 16, 78], [214, 14, 58], [238, 28, 22], [258, 14, 56], [236, 38, 92]],
 };
@@ -220,8 +226,19 @@ export const DISTRICTS: District[] = [bay, river, chinatown, kallang, gardens];
 export const districtById = (id: DistrictId) => DISTRICTS.find((d) => d.id === id)!;
 /** the whole flyable world, every district inside it (the engine's BOUND square becomes this box) */
 export const WORLD: Bounds = { x0: -350, x1: 320, z0: -320, z1: 190 };
-/** which district a point is in (the first whose bounds hold it; Marina Bay when none does) */
-export const districtAt = (x: number, z: number): DistrictId => DISTRICTS.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1)?.id ?? 'bay';
+/** how far a point is from the river's centre line */
+export const riverDist = (x: number, z: number) => {
+  let best = Infinity;
+  for (let i = 1; i < RIVER.length; i++) {
+    const [ax, az] = RIVER[i - 1], [bx, bz] = RIVER[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+    best = Math.min(best, Math.hypot(x - ax - ex * t, z - az - ez * t));
+  }
+  return best;
+};
+/** which district a point is in: the river's banks from the Anderson Bridge up (the Fullerton included), else the first
+ * district whose bounds hold it, else Marina Bay */
+export const districtAt = (x: number, z: number): DistrictId =>
+  x < -60 && x >= WORLD.x0 && riverDist(x, z) < 32 ? 'river' : DISTRICTS.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1)?.id ?? 'bay';
 /** every shophouse unit of a row: its middle, yaw and look */
 export const rowUnits = (r: Row) => Array.from({ length: r.n }, (_, i) => ({
   x: r.x0 + (i + 0.5) * r.w, z: r.yaw === 0 ? r.z0 - r.d / 2 : r.z0 + r.d / 2, yaw: r.yaw, look: r.looks[i % r.looks.length],
