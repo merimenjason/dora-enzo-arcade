@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
   BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
-  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, WORLD, fwdOf, insideSolid, padById, type Ev, type Pose, type SkylineGame, type Who,
+  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, WORLD, fwdOf, insideSolid, padById, rng, type Ev, type Pose, type SkylineGame, type Who,
 } from './skyline-game';
 import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from './skyline-free';
 import { City } from './skyline-city';
@@ -48,6 +48,8 @@ const ASPECT: Record<string, number> = {
 type Fx = { s: T.Sprite | T.Mesh; life: number; max: number; v: T.Vector3; grow: number };
 export interface Mark { x: number; y: number; on: boolean; behind: boolean; dist: number }
 
+/** suit parts drawn slimmer than modelled: [scale about the part's middle, how far its middle sits out from the spine] */
+const SLIM: Record<string, [number, number]> = { 'pod-': [0.68, 0.72], 'armour-shoulder-2': [0.8, 0.84], 'emitter-': [0.78, 0.84], 'cells-': [0.88, 1], 'fin-back': [0.78, 1], 'winch-dish': [0.75, 0.9], 'armour-chest-1': [0.95, 1] };
 export class SkylineScene {
   backend: 'webgpu' | 'webgl2' = 'webgl2';
   private r: T.WebGPURenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(62, 16 / 9, 0.3, 1400); private pipe!: T.RenderPipeline;
@@ -69,7 +71,7 @@ export class SkylineScene {
   private suitNow: SuitSave | null = null; private paintLoader = new T.TextureLoader();
   // the Workshop: its own little scene (the void-deck painting behind, the hero turning on the mat), drawn instead of the city
   private shopS: { scene: T.Scene; cam: T.PerspectiveCamera; pipe: T.RenderPipeline; bg: T.Mesh; who: Who | null; spin: number; fx: Fx[]; shadow: T.Mesh } | null = null;
-  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh;
+  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private landFlash = 0; private baseFov = 62; private fovKick = 0;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); await s.textures(); s.resize(); return s; }
   /** resolves once every texture asked for so far has loaded (or failed), or after 20 s at the latest */
@@ -83,7 +85,7 @@ export class SkylineScene {
     const sun = this.sun = new T.DirectionalLight(0xfff2dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = -26; c.right = 26; c.top = 26; c.bottom = -26; c.near = 1; c.far = 160; sun.shadow.bias = -0.0006; this.scene.add(sun, sun.target);
     this.pipe = new T.RenderPipeline(r); this.pipe.outputNode = toonOutlinePass(this.scene, this.cam, new T.Color(0x1a2430), 0.0022); this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
-  resize() { const c = this.r.domElement, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < 1.3 ? 72 : 62; this.cam.updateProjectionMatrix(); }
+  resize() { const c = this.r.domElement, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.baseFov = this.cam.fov = w / h < 1.3 ? 72 : 62; this.cam.updateProjectionMatrix(); }
   dispose() { this.r.dispose(); }
   private t(n: string, u = 1, v = u) {
     const key = `${n}:${u}:${v}`; if (this.texs[key]) return this.texs[key];
@@ -147,9 +149,20 @@ export class SkylineScene {
       if (n.startsWith('suit-')) { const m = this.toon(this.suitT(`${n}.webp`), tint, 0.15); skins[n] = m; return (mats[n] = m); }
       return (mats[n] = this.toon(null, old.color.getHex(), 0.1));
     };
+    // slimmer from behind: the parts were modelled generous, so the bulkiest shrink about their own middles and the
+    // side pairs tuck in toward the spine (the parts are baked in hero space at the origin, x across the shoulders)
+    const fit = new Map<string, [T.Vector3, T.Vector3, number]>();
+    for (const sg of suit) for (const node of sg.scene.children) { const k = Object.entries(SLIM).find(([n]) => node.name.startsWith(n))?.[1]; if (!k) continue;
+      node.updateMatrixWorld(true); const c = new T.Box3().setFromObject(node).getCenter(new T.Vector3()), to = c.clone(); to.x *= k[1]; fit.set(node.name, [c, to, k[0]]); }
+    // an anchor (where a power's effect starts) moves with its part: anchor-pod-L with pod-L, anchor-shield-L with emitter-L, anchor-beam with the winch dish
+    const slim = (part: T.Object3D) => {
+      const f = fit.get(part.name) ?? fit.get(part.name.replace('anchor-shield-', 'emitter-').replace('anchor-pod-', 'pod-').replace('anchor-beam', 'winch-dish')); if (!f) return; const [c, to, k] = f;
+      if (!part.name.startsWith('anchor-')) part.scale.multiplyScalar(k); part.position.sub(c).multiplyScalar(k).add(to);
+    };
     for (const sg of suit) for (const node of [...sg.scene.children]) {
       const bone = bones.get(String(node.userData.bone ?? '').replace('.', '')); if (!bone) continue;
-      const part = node.clone(true); part.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; m.castShadow = true; m.frustumCulled = false; m.material = matOf(m.material as T.MeshStandardMaterial); });
+      const part = node.clone(true); slim(part);
+      part.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; m.castShadow = true; m.frustumCulled = false; m.material = matOf(m.material as T.MeshStandardMaterial); });
       model.add(part); model.updateMatrixWorld(true); bone.attach(part); part.visible = false;
       if (node.name.startsWith('anchor-')) anchors.set(node.name, part); else parts.set(node.name, part);
     }
@@ -224,18 +237,32 @@ export class SkylineScene {
     // the bay and the river ripple: the painted water with a scrolling normal map, so the toon light shows moving bands
     const ripple = this.t('water-normal.webp', 24); ripple.colorSpace = T.NoColorSpace;
     const water = new T.MeshStandardNodeMaterial({ map: this.t('water-bay.webp', 24), normalMap: ripple, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.25, metalness: 0.1, color: 0xd8f4ff });
-    this.add(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2), new T.MeshStandardNodeMaterial({ map: this.t('water.webp', 120), roughness: 0.3, metalness: 0.1, color: 0xb8e4f4 }), 0, -0.2, 0);
-    // beyond the flyable world (north, west and east): a ring of plain far blocks, so the horizon is a city
-    const far = [this.toon(this.t('glass-a.webp'), 0xe8f0f4, 0.2), this.toon(this.t('glass-b.webp'), 0xf4f0e8, 0.2)], fg: T.BufferGeometry[][] = [[], []];
-    for (let k = 0; k < 64; k++) {
-      const u = k / 63, side = k % 3, h = 30 + ((k * 29) % 50), off = 40 + ((k * 37) % 50);
+    // every open-water sheet (the sea floor-to-horizon, the bay, the Strait, the channel) shares one material and world-space
+    // UVs (one ripple tile every 7.5 m wherever it is), so there is no seam where one sheet meets the next
+    const worldUV = (g: T.BufferGeometry, x0 = 0, z0 = 0) => { const pos = g.attributes.position as T.BufferAttribute, uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x0) / 180, -(pos.getZ(i) + z0) / 180); return g; };
+    this.add(worldUV(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2)), water, 0, -0.2, 0);
+    // beyond the flyable world (north, west and east): two rows of far towers, so the horizon is a city. Four facades in
+    // four tints (blue glass, warm stone, green glass, HDB slabs), heights from 25 to 150 m, and shapes: plain blocks,
+    // stepped towers, slim towers with a mast, long slab blocks and twin towers. Merged per facade: four draw calls.
+    const far = [this.toon(this.t('glass-a.webp'), 0x8fb0d8, 0.2), this.toon(this.t('glass-b.webp'), 0xdcc0a0, 0.2), this.toon(this.t('glass-c.webp'), 0x8ccab0, 0.2), this.toon(this.t('hdb.webp'), 0xf4d8bc, 0.1)], fg: T.BufferGeometry[][] = [[], [], [], []];
+    const box = (w: number, h: number, d: number, x: number, y0: number, z: number) => this.boxGeo(w, h, d, 16).translate(x, y0 + h / 2, z);
+    const rf = rng(4242), tower = (x: number, z: number, row: number) => {
+      const shape = Math.floor(rf() * 6), m = shape === 4 ? 3 : Math.floor(rf() * 3), w = 14 + rf() * 12, d = 14 + rf() * 10, h = (row ? 50 : 25) + rf() * (row ? 100 : 70), G = fg[m];
+      if (shape === 4) { G.push(box(w * 2.4, 22 + rf() * 20, 12, x, 0, z)); return; } // a long slab of flats
+      if (shape === 1) { let y = 0, ww = w, dd = d; for (const f of [0.5, 0.3, 0.2]) { G.push(box(ww, h * f, dd, x, y, z)); y += h * f; ww *= 0.75; dd *= 0.75; } return; } // stepped
+      if (shape === 2) { G.push(box(w * 0.7, h * 1.15, d * 0.7, x, 0, z), box(1.2, 18, 1.2, x, h * 1.15, z)); return; } // slim, with a mast
+      if (shape === 3) { for (const sx of [-1, 1]) G.push(box(w * 0.6, h, d * 0.6, x + sx * w * 0.45, 0, z)); return; } // twins
+      G.push(box(w, h, d, x, 0, z));
+    };
+    for (let k = 0; k < 64; k++) for (const row of [0, 1]) {
+      const u = (k + row * 0.5) / 63, side = k % 3, off = (row ? 120 : 45) + rf() * 40;
       const [x, z] = side === 0 ? [WORLD.x0 + u * (WORLD.x1 - WORLD.x0), WORLD.z0 - off] : side === 1 ? [WORLD.x0 - off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0)] : [WORLD.x1 + off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0) * 0.7];
-      fg[k % 2].push(this.boxGeo(18, h, 18, 16).translate(x, h / 2, z));
+      tower(x, z, row);
     }
     fg.forEach((gs, i) => this.add(mergeGeometries(gs), far[i], 0, 0, 0));
-    const bay = this.add(new T.CircleGeometry(1, 96).rotateX(-PI / 2), water, 0, 0.02, 0, true); bay.scale.set(BAY.rx, 1, BAY.rz);
-    const sea = this.add(new T.PlaneGeometry(1600, 700).rotateX(-PI / 2), water, 0, 0.01, 540, true); void sea; // the Singapore Strait to the south
-    const chan = this.add(new T.PlaneGeometry(70, 160).rotateX(-PI / 2), water, 80, 0.015, 120, true); void chan;
+    this.add(worldUV(new T.CircleGeometry(1, 96).rotateX(-PI / 2).scale(BAY.rx, 1, BAY.rz)), water, 0, 0.02, 0, true);
+    this.add(worldUV(new T.PlaneGeometry(1600, 700).rotateX(-PI / 2), 0, 540), water, 0, 0.01, 540, true); // the Singapore Strait to the south
+    this.add(worldUV(new T.PlaneGeometry(70, 160).rotateX(-PI / 2), 80, 120), water, 80, 0.015, 120, true);
     // Makansutra Gluttons Bay
     const G = GLUTTONS; this.add(this.boxGeo(G.x1 - G.x0, G.h, G.z1 - G.z0, 4), this.toon(this.t('roof.webp'), 0xfff0dc, 0.1), (G.x0 + G.x1) / 2, G.h / 2, (G.z0 + G.z1) / 2);
     const front = this.add(new T.PlaneGeometry(G.x1 - G.x0, (G.x1 - G.x0) / 3), new T.MeshBasicNodeMaterial({ map: this.t('hawker.webp', 0) }), (G.x0 + G.x1) / 2, (G.x1 - G.x0) / 6, G.z1 + 0.06); void front;
@@ -340,30 +367,35 @@ export class SkylineScene {
     if (e.t < 240 && e.item !== 'held' && Math.hypot(mx - h.x, mz - h.z) > 14) { this.callMark.visible = true; this.callMark.position.set(mx, my, mz); this.callMark.lookAt(this.cam.position); this.callMark.scale.setScalar(1 + Math.sin(t * 6) * 0.08 + (240 - e.t) / 480); (this.callMark.material as T.MeshBasicNodeMaterial).opacity = Math.min(1, (240 - e.t) / 60); }
     if (e.kind === 'pack' || e.kind === 'runaway') return;
     const base = e.kind === 'fall' ? 'tourist' : e.kind, [fx, fz] = fwdOf(h.yaw);
+    if (!this.items[`${base}-held`]) return; // the suit's calls (a storm, a lift, snatchers) have no painted item
     if (e.item === 'held') { const s = this.items[`${base}-held`]; s.visible = true; this.carried(s, h); void fx; void fz; }
     else if (e.item === 'splash') { const s = this.items['tourist-wave']; s.visible = true; s.position.set(e.x, e.y + 1, e.z); }
     else { const fast = e.item === 'fall', frame = Math.floor(t * (fast ? 8 : 2.5)) % 2 ? 'b' : 'a', s = this.items[`${base}-${e.kind === 'fall' ? 'fall' : 'stuck'}-${frame}`]; s.visible = true; s.position.set(e.x, e.y, e.z); s.material.rotation = fast ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.08; }
     if (e.kind === 'kite' && e.pad) { const p = g.padOf(e.pad); this.kid.visible = true; this.kid.position.set(p.x + 1.5, p.y + 1.2 + Math.abs(Math.sin(t * 5)) * 0.25, p.z); }
   }
   private puff(n: string, x: number, y: number, z: number, size: number, life: number, v = new T.Vector3(), grow = 1) {
-    const s = this.sprite(n, size, 0xffffff, n !== 'fx-boom.webp'); s.position.set(x, y, z); this.scene.add(s); this.fx.push({ s, life, max: life, v, grow });
+    const s = this.sprite(n, size, 0xffffff, n !== 'fx-boom.webp' && n !== 'fx-dust.webp'); s.position.set(x, y, z); this.scene.add(s); this.fx.push({ s, life, max: life, v, grow });
   }
   event(e: Ev, g: SkylineGame) {
     const h = g.hero;
     if (e.k === 'ring') { const [x, y, z] = RINGS[e.n - 1]; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), this.rings[e.n - 1].rotation.y)); }
     else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 6, 0.7); this.shake = e.boss ? 0.5 : 0.2; } else { this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 6 : 4, 0.45); this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 3 : 2, 0.25); this.shake = Math.max(this.shake, 0.08); } }
     else if (e.k === 'armor') { if (e.x !== undefined) this.puff('fx-spark.webp', e.x, e.y!, e.z!, 2, 0.25); else this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25); }
+    else if (e.k === 'deflect') this.puff('fx-spark.webp', e.x, e.y, e.z, 1.6, 0.2);
+    else if (e.k === 'shellbreak') { this.puff('fx-shock.webp', e.x, e.y, e.z, 4, 0.45); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
     else if (e.k === 'crack') { this.puff('fx-boom.webp', e.x, e.y, e.z, 3, 0.5); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
     else if (e.k === 'stun') this.puff('fx-spark.webp', e.x, e.y + 0.6, e.z, 2.4, 0.4);
     else if (e.k === 'block') { this.bubbleFlash = 0.3; this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2, 0.3); }
     else if (e.k === 'shield' && e.pop) for (let k = 0; k < 8; k++) this.puff('suit/fx-shield.webp', h.x, h.y + BODY_Y, h.z, 0.8, 0.4, new T.Vector3(Math.cos(k * 0.8) * 5, Math.sin(k * 1.3) * 3, Math.sin(k * 0.8) * 5));
     else if (e.k === 'rockets') { const F = this.heroes[this.shown]; for (const a of ANCHORS.pods) { const p = this.anchorAt(F, a); this.puff('fx-thrust.webp', p.x, p.y, p.z, 1.4, 0.35, new T.Vector3(0, 3, 0)); this.puff('fx-blast.webp', p.x, p.y, p.z, 1, 0.2); } }
-    else if (e.k === 'dash') { if (this.dashFx) this.scene.remove(this.dashFx.g); const gq = this.strip(this.dashM); gq.visible = true; for (const c of gq.children) (c as T.Mesh).material = this.dashM; this.scene.add(gq); this.dashFx = { g: gq, from: new T.Vector3(h.x, h.y + BODY_Y, h.z), life: 0.5 }; }
+    else if (e.k === 'dash') { if (this.dashFx) this.scene.remove(this.dashFx.g); const gq = this.strip(this.dashM); gq.visible = true; for (const c of gq.children) (c as T.Mesh).material = this.dashM; this.scene.add(gq); this.dashFx = { g: gq, from: new T.Vector3(h.x, h.y + BODY_Y, h.z), life: 0.5 }; this.fovKick = 1; const [bx, bz] = fwdOf(h.yaw); this.puff('fx-shock.webp', h.x - bx * 1.5, h.y + BODY_Y, h.z - bz * 1.5, 1.4, 0.25, new T.Vector3(), 3); }
     else if (e.k === 'reeled') this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2.2, 0.4);
     else if (e.k === 'splat') this.puff('fx-thrust.webp', h.x, h.y + BODY_Y + 0.3, h.z, 2, 0.6, new T.Vector3(0, -1, 0));
     else if (e.k === 'trained') for (let k = 0; k < 14; k++) this.puff('fx-spark.webp', h.x, h.y + 1.5, h.z, 1.6, 1, new T.Vector3(Math.cos(k * 0.45) * 6, 4 + (k % 3), Math.sin(k * 0.45) * 6));
     else if (e.k === 'hurt' || e.k === 'ko') { this.shake = 0.5; this.puff('fx-boom.webp', h.x, h.y + 1.2, h.z, 2.5, 0.4); }
-    else if (e.k === 'land' || e.k === 'takeoff') for (let k = 0; k < 6; k++) this.puff('fx-thrust.webp', h.x, h.y + 0.2, h.z, 1.2, 0.5, new T.Vector3(Math.cos(k) * 4, 0.5, Math.sin(k) * 4));
+    // touchdown: a ring of sandy dust rolling out over the pad and a bright ring flashing on it; take-off: the fan blast
+    else if (e.k === 'land') { for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2; this.puff('fx-dust.webp', h.x + Math.cos(a) * 0.9, h.y + 0.5, h.z + Math.sin(a) * 0.9, 2.4, 0.9, new T.Vector3(Math.cos(a) * 4.5, 0.8, Math.sin(a) * 4.5), 1.2); } this.puff('fx-shock.webp', h.x, h.y + 0.15, h.z, 2.2, 0.35, new T.Vector3(), 3); this.landFlash = 0.35; }
+    else if (e.k === 'takeoff') for (let k = 0; k < 6; k++) this.puff('fx-thrust.webp', h.x, h.y + 0.2, h.z, 1.2, 0.5, new T.Vector3(Math.cos(k) * 4, 0.5, Math.sin(k) * 4));
     else if (e.k === 'deliver' && g.free) { const ev = (g as FreeFlight).event, n = ev?.kind === 'cat' ? 'cat-safe' : ev?.kind === 'fall' ? 'tourist-wave' : ''; const [fx, fz] = fwdOf(h.yaw); if (n) this.show(n, h.x + fx * 1.6, h.y + 1.3, h.z + fz * 1.6, 2.2); for (let k = 0; k < 12; k++) this.puff('fx-spark.webp', h.x, h.y + 1.5, h.z, 1.4, 0.9, new T.Vector3(Math.cos(k * 0.52) * 5, 4 + (k % 3), Math.sin(k * 0.52) * 5)); }
     else if (e.k === 'catch' || e.k === 'deliver' || e.k === 'clear') for (let k = 0; k < 12; k++) this.puff('fx-spark.webp', h.x, h.y + 1.5, h.z, 1.4, 0.9, new T.Vector3(Math.cos(k * 0.52) * 5, 4 + (k % 3), Math.sin(k * 0.52) * 5));
     else if (e.k === 'splash') { const w = g.free ? (g as FreeFlight).event : g.worker; if (w) this.puff('fx-thrust.webp', w.x, 1, w.z, 5, 0.7, new T.Vector3(0, 3, 0)); }
@@ -443,6 +475,15 @@ export class SkylineScene {
     { let top = 0; for (let y = h.y; y > 0; y -= 0.5) if (insideSolid(h.x, y, h.z, 0.05, g.solids)) { top = y; while (insideSolid(h.x, top + 0.1, h.z, 0.05, g.solids)) top += 0.1; break; }
       this.drop.visible = h.state !== 'stand' && h.y - top > 1.5;
       this.drop.position.set(h.x, top + 0.08, h.z); this.drop.scale.setScalar(1 + Math.min(1, (h.y - top) / 40)); }
+    // the landing ring: on the pad that C would land on (the nearest within reach), turning, its chevrons pointing in; it
+    // closes on the touchdown spot as the hero glides in, and flashes on touchdown
+    if (!this.landRing) { const m = new T.MeshBasicNodeMaterial({ map: this.t('fx-landring.webp', 0), transparent: true, depthWrite: false, fog: false }); this.landRing = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), m); this.landRing.renderOrder = 3; this.scene.add(this.landRing); }
+    { const p = h.state === 'fly' ? g.padUnder() : h.state === 'land' && pad && h.y > pad.y + 0.05 ? pad : null, R = this.landRing;
+      this.landFlash = Math.max(0, this.landFlash - dt); R.visible = !!p || this.landFlash > 0;
+      if (p) { const k = h.state === 'land' ? 0.75 : 1; R.position.set(p.x, p.y + 0.07, p.z); R.scale.setScalar(p.r * 2.3 * k * (1 + Math.sin(t * 6) * 0.03)); R.rotation.y = t * 0.6; (R.material as T.Material).opacity = 0.95; }
+      else if (this.landFlash > 0) { R.scale.multiplyScalar(1 + dt * 2); (R.material as T.Material).opacity = this.landFlash / 0.35; } }
+    // a dash kicks the view wider for a moment (with the page's speed lines), so the burst reads as speed
+    if (this.fovKick > 0 || this.cam.fov !== this.baseFov) { this.fovKick = Math.max(0, this.fovKick - dt * 2.2); this.cam.fov = this.baseFov + 14 * this.fovKick * this.fovKick; this.cam.updateProjectionMatrix(); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.city3.update(g.t, t, this.cam.position);
     this.r.info.reset(); this.pipe.render();
@@ -515,7 +556,7 @@ export class SkylineScene {
     for (const [id, o] of this.rocketFx) if (!seen.has(id)) { this.scene.remove(o.head, o.trail); this.rocketFx.delete(id); this.puff('fx-boom.webp', o.head.position.x, o.head.position.y, o.head.position.z, 2.2, 0.35); }
     // the dash: a sonic streak from where it started to the hero, fading once it ends
     if (g.dashT > 0) this.puff('suit/fx-dash.webp', h.x, h.y + BODY_Y, h.z, 2.6, 0.3); // a sonic smear left along the path
-    if (this.dashFx) { const D = this.dashFx; D.life -= dt; const to = new T.Vector3(h.x, h.y + BODY_Y, h.z); this.along(D.g, D.from, to, 1.6); (D.g.children[0] as T.Mesh).material = this.dashM; this.dashM.opacity = Math.min(1, D.life * 3); if (D.life <= 0) { this.scene.remove(D.g); this.dashFx = null; } }
+    if (this.dashFx) { const D = this.dashFx; D.life -= dt; const to = new T.Vector3(h.x, h.y + BODY_Y, h.z), back = to.clone().sub(D.from); const L = back.length(); D.g.visible = L > 4.5; if (L > 4.5) to.addScaledVector(back.normalize(), -3.5); this.along(D.g, D.from, to, 0.8); (D.g.children[0] as T.Mesh).material = this.dashM; this.dashM.opacity = Math.min(0.55, D.life * 2); if (D.life <= 0) { this.scene.remove(D.g); this.dashFx = null; } }
     // Free Flight: the storm's bolts and the drill's foam, the crate, the training beacon
     const f = g.free ? (g as FreeFlight) : null, bl = f?.bolts ?? [];
     while (this.bolts.length < bl.length) { const b = this.sprite('fx-blast.webp', 1, 0xffffff, true); this.scene.add(b); this.bolts.push(b); }
@@ -578,7 +619,9 @@ export class SkylineScene {
       const ball = new T.Mesh(new T.SphereGeometry(0.7, 16, 12), this.mats['suit-balloon'] ?? (this.mats['suit-balloon'] = this.toon(null, 0xff5a4a, 0.4))); ball.name = 'balloon'; ball.position.y = 1.2;
       b.add(shell, stun, streak, ball); b.scale.setScalar(1 / 2.2); o.root.add(b);
     }
-    const b = o.bits; b.visible = d.state !== 'defeat'; b.getObjectByName('shell')!.visible = !!d.armour; b.getObjectByName('balloon')!.visible = d.kind === 'balloon';
+    const b = o.bits; b.visible = d.state !== 'defeat'; const sh = b.getObjectByName('shell') as T.Mesh; sh.visible = !!d.armour || !!d.shell;
+    // a storm drone's charged shell: an electric-blue skin that flickers, and glows red through its wind-up
+    if (d.shell) { const m = (this.mats['storm-shell'] ??= this.toon(this.t('steel.webp', 1), 0x6fd8ff, 0.6)) as T.MeshToonNodeMaterial; sh.material = m; m.color.setHex(d.state === 'windup' ? 0xff5a4a : 0x6fd8ff); sh.scale.setScalar(1.25 + Math.sin(this.now * 30 + d.id) * 0.03); } else if (d.armour) { sh.material = this.mats['suit-shell']; sh.scale.setScalar(1); } b.getObjectByName('balloon')!.visible = d.kind === 'balloon';
     const st = b.getObjectByName('stun') as T.Sprite; st.visible = !!d.stun; st.material.rotation += dt * 8; st.position.x = Math.sin(this.now * 7) * 0.3;
     b.getObjectByName('streak')!.visible = d.kind === 'speedy' && d.state === 'move';
   }
