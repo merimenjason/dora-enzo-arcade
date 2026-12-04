@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import {
   SkylineGame, NONE, STAGES, RINGS, PADS, SOLIDS, LAND_ORDER, BOSS, CRANE, GLUTTONS, BOOST, SPEED, CLIMB, BODY_Y, BEAM_T, CHARGE_T, HP, TPS,
-  padById, fwdOf, insideSolid, parseSave, freshSave, record, HERO_CLIPS, SAVE_KEY,
+  padById, fwdOf, insideSolid, parseSave, freshSave, record, HERO_CLIPS, SAVE_KEY, rng as rngT,
 } from '../.checks/skyline-game.js';
+import { FreeFlight, FREE_KEY, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, parseFree, freshFree, freePad } from '../.checks/skyline-free.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 const I = (o = {}) => ({ ...NONE, ...o });
 const run = (g, o, ticks) => { const ev = []; for (let k = 0; k < ticks; k++) ev.push(...g.step(I(o))); return ev; };
@@ -147,5 +148,101 @@ ok(Object.keys(HERO_CLIPS).length === 20 && new Set(Object.values(HERO_CLIPS)).s
   b.hero.y += 10; ok(!b.inDanger && b.goal().label.includes('you are clear'), 'and above it you are clear');
   const e = new SkylineGame({ stage: 4 }); e.hero.yaw = 0; const [bx, by, bz] = STAGES[4].beacon; at(e, bx, by - BODY_Y, bz, 0.3); run(e, {}, 1);
   const [fx, fz] = fwdOf(e.hero.yaw), dx = BOSS.x - e.hero.x, dz = BOSS.z - e.hero.z; ok(e.active && (fx * dx + fz * dz) / Math.hypot(dx, dz) > 0.99, 'flying into the boss beacon turns the hero to face the crane-mech');
+}
+// ---- Free Flight (lib/skyline-free.ts): events near the hero, each kind played through, the courses, tokens, rooftops, the save, no fail state ----
+{
+  const free = (o = {}) => { const g = new FreeFlight({ seed: 4, ...o }); g.gap = 1e9; return g; };
+  const air = (g, x, y, z, yaw = 0) => Object.assign(g.hero, { x, y, z, yaw, state: 'fly', t: 0, pad: null, left: null });
+  const clear = (x, y, z, R) => !insideSolid(x, y, z, R, FREE_SOLIDS);
+  ok(FREE_KEY === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key, apart from the story');
+  const st = new SkylineGame({ seed: 1 }); ok(!st.free && st.pads === PADS && st.solids === SOLIDS, 'the story keeps its own five pads and its solids');
+  ok(ROOFTOPS.length === 12 && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13, 'twelve rooftops to land on (the Merlion Park pad is at ground level)');
+  ok(TOKENS.length === 30 && COURSES.length === 4 && EVENT_KINDS.length === 5, 'thirty tokens, four courses, five kinds of event');
+  for (const p of FREE_PADS) ok(clear(p.x, p.y + BODY_Y, p.z, 1.0), `${p.name}: the pad is clear to stand on`);
+  TOKENS.forEach(([x, y, z], i) => ok(clear(x, y, z, 1.2), `token ${i} is in open air`));
+  for (const c of COURSES) c.hoops.forEach(([x, y, z], i) => ok(clear(x, y, z, 1.6), `${c.name} hoop ${i} is in open air`));
+  for (const [k, list] of Object.entries(SITES)) for (const [x, y, z, w] of list) {
+    ok(clear(x, y, z, 1.0), `${k} at ${w} (${x},${z}) is in open air`);
+    ok(Math.min(...FREE_PADS.map((p) => Math.hypot(p.x - x, p.z - z))) < 70, `${k} at ${w}: a pad within 70 m to carry it down to`);
+  }
+  for (const [x, y, z] of LOOPS) ok(clear(x, y, z, 3), `the fallback drone loop at ${x},${z} is open air`);
+  // spawns land close: from a grid over the whole map at three heights, every event is a short flight away
+  let worst = 0, worstIn = 0;
+  for (let x = -180; x <= 180; x += 30) for (let z = -180; z <= 180; z += 30) for (const y of [5, 40, 90]) {
+    if (insideSolid(x, y + BODY_Y, z, 1.1, FREE_SOLIDS)) continue;
+    const g = free({ seed: 1000 + x + z * 3 + y }); air(g, x, y, z, (x + z) * 0.01); const e = g.spawn(); const d = Math.hypot(e.x - x, e.z - z) + Math.abs(e.y - y) * 0.5;
+    worst = Math.max(worst, d); if (Math.abs(x) <= 150 && Math.abs(z) <= 150) worstIn = Math.max(worstIn, d);
+  }
+  ok(worstIn <= 82, `an event always spawns a few seconds' flight away inside the bay (worst ${worstIn.toFixed(0)} m)`); ok(worst <= 100, `and within 100 m even at the map's edge (worst ${worst.toFixed(0)} m)`);
+  { const g = new FreeFlight({ seed: 9 }); const ev = run(g, {}, 120); ok(ev.some((e) => e.k === 'call') && g.event, 'the first event is called within two seconds');
+    let open = 1, most = 1, ends = 0; for (let k = 0; k < 60 * 300; k++) for (const e of g.step(I())) { if (e.k === 'call') open++; if (e.k === 'done' || e.k === 'missed') { open--; ends++; } most = Math.max(most, open); }
+    ok(most === 1 && ends >= 3, `one event at a time, and the next follows after a short gap (${ends} came and went in five idle minutes)`); }
+  { const a = new FreeFlight({ seed: 11 }), b = new FreeFlight({ seed: 11 }); run(a, { mx: 1 }, 500); run(b, { mx: 1 }, 500); ok(JSON.stringify(a.event) === JSON.stringify(b.event) && a.drones.length === b.drones.length, 'events come from the seed: the same seed, the same events'); }
+  // each kind of event, played through with the keys
+  const toward = (g, x, y, z) => { const h = g.hero, dx = x - h.x, dz = z - h.z; h.yaw = Math.atan2(-dx, -dz); const dy = y - (h.y + BODY_Y); return { mx: Math.hypot(dx, dz) > 1 ? 1 : 0, up: dy > 0.5, down: dy < -0.5 }; };
+  const landOn = (g, p) => { for (let k = 0; k < 1500 && g.hero.state !== 'stand'; k++) { const h = g.hero, d = Math.hypot(p.x - h.x, p.z - h.z); g.step(I(d > 2 ? (h.y < p.y + 5 ? { up: true } : { ...toward(g, p.x, p.y + 6, p.z), down: false }) : { down: true })); } };
+  { const g = free(); air(g, -47, 14, -40, 0); const e = g.spawn('pack'); ok(e.kind === 'pack' && e.where === 'Makansutra Gluttons Bay' && g.drones.length === 3, 'the satay snatchers: three drones at the nearest hawker centre');
+    const ev = []; for (let k = 0; k < 2400 && g.event; k++) { const d = g.nearestDrone(); ev.push(...g.step(I(d ? { ...toward(g, d.x, d.y, d.z), mx: 0, fire: k % 8 === 0 } : {}))); }
+    const done = ev.find((x) => x.k === 'done'); ok(done && done.kind === 'pack' && done.stars >= 3 && g.save.events.pack === 1, `blasting them clears it: ${done?.text}`); }
+  { const g = free(); air(g, -47, 14, -40, 0); g.spawn('pack'); const ev = run(g, {}, 60 * 70); ok(ev.some((x) => x.k === 'missed' && x.kind === 'pack') && g.event?.kind !== 'pack' && !g.failed, 'left alone, the drones get away: a missed event, never a fail'); }
+  { const g = free(); air(g, 140, 20, 10); const e = g.spawn('cat'); ok(e.kind === 'cat' && e.item === 'stuck' && g.goal().kind === 'item', `a cat is stuck on ${e.where}`);
+    for (let k = 0; k < 900 && e.item === 'stuck'; k++) g.step(I(toward(g, e.x, e.y, e.z))); ok(e.item === 'held' && g.carrying && g.pose === 'carry' && g.goal().kind === 'pad', 'flying into the cat grabs it, and the goal is a pad');
+    const fire = run(g, { fire: true }, 2); ok(!fire.some((x) => x.k === 'blast'), 'no blasting with your arms full');
+    const s0 = g.save.stars; landOn(g, g.nearestPad()); run(g, {}, 30); ok(!g.event && g.save.events.cat === 1 && g.save.stars >= s0 + 3, 'landing on a pad sets the cat down: 3 stars'); }
+  { const g = free(); air(g, 60, 20, -10); const e = g.spawn('kite'); ok(e.kind === 'kite' && e.pad, `a kite is stuck on ${e.where}, the kid waits on ${freePad(e.pad).name}`);
+    for (let k = 0; k < 900 && e.item === 'stuck'; k++) g.step(I(toward(g, e.x, e.y, e.z))); ok(e.item === 'held', 'grab the kite');
+    const other = FREE_PADS.filter((p) => p.id !== e.pad && p.id !== 'merlion').sort((a, b) => Math.hypot(a.x - g.hero.x, a.z - g.hero.z) - Math.hypot(b.x - g.hero.x, b.z - g.hero.z))[0]; landOn(g, other); run(g, {}, 30);
+    ok(g.hero.pad === other.id && g.event && e.item === 'held' && g.goal().label.includes('kid'), 'a different pad is not the kid\'s: still carrying it');
+    run(g, { up: true }, 40); landOn(g, freePad(e.pad)); run(g, {}, 30); ok(!g.event && g.save.events.kite === 1, 'the kid\'s pad: kite returned'); }
+  { const g = free(); air(g, 100, 40, -40); const e = g.spawn('fall'); ok(e.kind === 'fall' && g.goal().kind === 'worker', `a tourist slips at ${e.where}`);
+    for (let k = 0; k < 900 && e.item !== 'fall'; k++) g.step(I(toward(g, e.x, e.y - 8, e.z))); ok(e.item === 'fall', 'coming close makes them slip');
+    air(g, e.x + 30, e.y, e.z); for (let k = 0; k < 60 * 30 && e.item !== 'splash'; k++) g.step(I()); ok(e.item === 'splash' && e.misses === 1 && g.event && !g.failed, 'a miss is a splash, never a fail, and the event goes on');
+    for (let k = 0; k < 900 && e.item !== 'stuck'; k++) g.step(I()); ok(e.item === 'stuck', 'they climb back up to try again');
+    for (let k = 0; k < 2000 && e.item !== 'held'; k++) g.step(I(e.item === 'fall' ? toward(g, e.x, e.y - 1, e.z) : toward(g, e.x, e.y - 8, e.z))); ok(e.item === 'held' && g.carrying, 'caught on the way down');
+    landOn(g, g.nearestPad()); run(g, {}, 30); ok(!g.event && g.save.events.fall === 1, 'landed: the tourist is safe'); }
+  { const g = free(); air(g, 0, 30, 0); const e = g.spawn('runaway'); const d = g.drones.find((q) => q.parcel); ok(e.kind === 'runaway' && d && Math.hypot(d.x, d.z) < 80, 'a runaway drone with a parcel, close by');
+    const p0 = [d.x, d.z]; run(g, {}, 60); ok(Math.hypot(d.x - p0[0], d.z - p0[1]) > 5, 'it keeps moving');
+    const ev = []; for (let k = 0; k < 3000 && g.event; k++) { const q = g.nearestDrone(); ev.push(...g.step(I(q ? { ...toward(g, q.x, q.y, q.z), mx: Math.hypot(q.x - g.hero.x, q.z - g.hero.z) > 25 ? 1 : 0, fire: k % 8 === 0 } : {}))); }
+    ok(ev.some((x) => x.k === 'done' && x.kind === 'runaway') && g.save.events.runaway === 1, 'blasting it down clears it'); }
+  // no fail state: a knock-out respawns on the nearest pad with full energy and puts back what was carried
+  { const g = free(); air(g, 140, 20, 10); const e = g.spawn('cat'); for (let k = 0; k < 900 && e.item === 'stuck'; k++) g.step(I(toward(g, e.x, e.y, e.z)));
+    for (let k = 0; k < g.maxHp; k++) { g.invuln = 0; if (g.hero.state === 'hurt') g.hero.state = 'fly'; g.hurtHero([]); } ok(g.hero.state === 'ko', 'out of energy is a knock-out');
+    const ev = run(g, {}, 200); ok(!g.failed && ev.some((x) => x.k === 'respawn') && !ev.some((x) => x.k === 'fail'), 'but no fail: the hero respawns');
+    ok(g.hero.state === 'stand' && g.hp === g.maxHp && !g.carrying && e.item === 'stuck' && g.event === e, 'standing on a pad, full energy, the cat back on its ledge'); }
+  // ring courses: the start hoop starts the clock, hoops count in order, the last stops it; best times and par
+  for (const c of COURSES) {
+    const g = free(); const [sx, sy, sz] = c.hoops[0]; air(g, sx, sy - BODY_Y, sz); const ev0 = run(g, {}, 1); ok(ev0.some((e) => e.k === 'course' && e.id === c.id) && g.course, `${c.name}: the start hoop starts it`);
+    ok(g.goal().kind === 'ring' && g.goal().label.includes('hoop 1 of'), 'and the goal is the next hoop');
+    let fin = null; for (let i = 1; i < c.hoops.length; i++) { const [x, y, z] = c.hoops[i]; run(g, {}, 29); air(g, x, y - BODY_Y, z); fin = run(g, {}, 1).find((e) => e.k === 'finish') ?? fin; }
+    ok(fin && fin.ticks === 30 * (c.hoops.length - 1) && !g.course, `the clock counts the ticks from start hoop to finish (${fin?.ticks})`);
+    ok(g.save.bests[c.id] === fin.ticks && g.save.finished.includes(c.id) && fin.stars === 5 && g.save.par.includes(c.id), 'a first finish under par: 5 stars and a best time');
+    air(g, sx, sy - BODY_Y, sz); run(g, {}, 1); let slow = null; for (let i = 1; i < c.hoops.length; i++) { const [x, y, z] = c.hoops[i]; run(g, {}, 59); air(g, x, y - BODY_Y, z); slow = run(g, {}, 1).find((e) => e.k === 'finish') ?? slow; }
+    ok(slow && !slow.best && slow.stars === 0 && g.save.bests[c.id] === fin.ticks, 'a slower run keeps the best, and stars come once');
+  }
+  { const g = free(); const c = COURSES[0], h0 = c.hoops[0], [x, y, z] = c.hoops[2]; air(g, h0[0], h0[1] - BODY_Y, h0[2]); run(g, {}, 1); air(g, x, y - BODY_Y, z); run(g, {}, 1); ok(g.course && g.course.n === 1, 'hoops count only in order');
+    const ev = run(g, {}, 25 * TPS + 5); ok(ev.some((e) => e.k === 'quit') && !g.course, 'a course left alone for 25 s is dropped'); }
+  { const g = free(); air(g, 0, 30, 0); g.spawn('cat'); g.gap = 1; const [sx, sy, sz] = COURSES[1].hoops[0]; air(g, sx, sy - BODY_Y, sz); run(g, {}, 1); ok(g.course && !g.event, 'starting a course sets aside the event'); run(g, {}, 900); ok(!g.event, 'and no event spawns during a course'); }
+  { const g = new FreeFlight({ seed: 2 }); g.guide = 'cbd'; run(g, { up: true }, 600); ok(!g.event && g.goal().label.includes('CBD tower slalom') && g.goal().kind === 'ring', 'with a course picked in the log, no event spawns and the goal is its start hoop'); }
+  // tokens: picked up by flying into them, counted once, with a ping and a hint when one is near
+  { const g = free(); const [x, y, z] = TOKENS[10]; air(g, x + 20, y - BODY_Y, z); const near = run(g, {}, 2); ok(near.some((e) => e.k === 'near') && g.goal().label.includes('token'), 'a ping and a hint when a token is close');
+    air(g, x + 2, y - BODY_Y, z); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'token' && e.n === 1 && e.of === 30) && g.save.tokens.includes(10) && g.save.stars === 1, 'flying into a token picks it up: 1 of 30, a star');
+    run(g, {}, 1); ok(g.save.tokens.length === 1 && g.tokensLeft === 29, 'and it counts once'); }
+  // rooftops: the first landing on each counts once; the Merlion Park pad is not a rooftop
+  { const g = free(); const p = freePad('guoco'); air(g, p.x, p.y + 3, p.z); const ev = run(g, { down: true }, 120); ok(g.hero.state === 'stand' && g.hero.pad === 'guoco' && ev.some((e) => e.k === 'roof' && e.n === 1 && e.of === 12), 'a first landing on a rooftop counts: 1 of 12');
+    run(g, { up: true }, 40); air(g, p.x + 20, p.y + 6, p.z); run(g, {}, 1); air(g, p.x, p.y + 3, p.z); const ev2 = run(g, { down: true }, 120); ok(g.hero.state === 'stand' && !ev2.some((e) => e.k === 'roof') && g.save.roofs.length === 1, 'landing there again does not');
+    const m = free({ seed: 1 }), mp = freePad('merlion'); air(m, mp.x, mp.y + 3, mp.z); run(m, { down: true }, 200); ok(m.hero.pad === 'merlion' && m.save.roofs.length === 0, 'the Merlion Park pad is not a rooftop'); }
+  // stars unlock jet colours; the save round-trips and drops junk
+  { const g = free(); g.save.stars = 14; const t0 = TOKENS[0]; air(g, t0[0], t0[1] - BODY_Y, t0[2]); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'unlock' && e.name === 'Gold jets'), 'fifteen stars unlock gold jets');
+    const s = JSON.parse(JSON.stringify(g.save)), back = parseFree(JSON.stringify(s)); ok(back.stars === 15 && back.tokens.includes(0) && back.v === 1, 'the Free Flight save loads back');
+    s.jet = 'gold'; ok(parseFree(JSON.stringify(s)).jet === 'gold', 'an unlocked jet colour is kept'); s.jet = 'violet'; ok(parseFree(JSON.stringify(s)).jet === 'teal', 'a locked one is not');
+    ok(JSON.stringify(parseFree('{nope')) === JSON.stringify(freshFree()) && parseFree(JSON.stringify({ v: 2, stars: 9 })).stars === 0, 'a broken or other-version save is a fresh one');
+    const junk = parseFree(JSON.stringify({ v: 1, stars: -4, tokens: [1, 1, 99, 'x'], roofs: ['skypark', 'mars'], bests: { helix: 300, nope: 5 }, finished: ['helix', 'zz'], events: { cat: 2.4, dog: 3 } }));
+    ok(junk.stars === 0 && junk.tokens.join() === '1' && junk.roofs.join() === 'skypark' && junk.bests.helix === 300 && !('nope' in junk.bests) && junk.finished.join() === 'helix' && junk.events.cat === 2, 'junk in a save is dropped');
+    const g2 = new FreeFlight({ seed: 1, save: back }); ok(g2.save.tokens.includes(0) && g2.tokensLeft === 29 && g2.save !== back, 'a new Free Flight picks up the saved progress (as a copy)');
+    ok(JETS[0].stars === 0 && JETS.every((j, i) => !i || j.stars > JETS[i - 1].stars), 'jet colours unlock in order'); }
+  // four minutes of mashing keys: never a fail, never off the map, and events keep coming
+  { const g = new FreeFlight({ seed: 21 }); const r = rngT(5); let calls = 0, inp = I();
+    for (let k = 0; k < 60 * 240; k++) { if (k % 40 === 0) inp = I({ mx: Math.floor(r() * 3) - 1, sx: Math.floor(r() * 3) - 1, up: r() < 0.4, down: r() < 0.2, turn: Math.floor(r() * 3) - 1, fire: r() < 0.3, boost: r() < 0.3, swap: r() < 0.02 }); for (const e of g.step(inp)) if (e.k === 'call') calls++; }
+    ok(!g.failed && !g.won && Math.abs(g.hero.x) <= 190 && Math.abs(g.hero.z) <= 190 && calls >= 3, `four minutes of mashing keys: no fail, ${calls} events called`); }
 }
 console.log(`skyline: ${n} checks passed`);

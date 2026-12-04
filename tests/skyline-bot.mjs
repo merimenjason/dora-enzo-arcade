@@ -27,3 +27,44 @@ assert.ok(slow.every((r) => r.won && r.fails === 0), 'a slow first-timer beats t
 const missing = Object.keys(HERO_CLIPS).filter((p) => !poses.has(p) && !['back', 'strafeL', 'strafeR', 'switch', 'ko', 'recover', 'hurt'].includes(p));
 assert.deepEqual(missing, [], 'the bots use every flying pose');
 console.log('skyline bot: casual and steady clear every stage');
+
+// Free Flight: the same human-delay bots (12 to 15 ticks late, shaky aim) clear every kind of event from wherever it is
+// called, and every ring course from a run-up, with help on and off; and a long free flight never fails.
+const { FreeFlight, EVENT_KINDS, COURSES } = await import('../.checks/skyline-free.js');
+const { playFree } = await import('../.checks/skyline-ai.js');
+const { rng, NONE } = await import('../.checks/skyline-game.js');
+const M = process.argv.includes('--quick') ? 4 : 12;
+for (const assist of [true, false]) for (const [k, m] of Object.entries(MINDS)) {
+  const row = [];
+  for (const kind of EVENT_KINDS) {
+    const secs = [];
+    for (let s = 1; s <= M; s++) {
+      const r = rng(s * 17 + 3), g = new FreeFlight({ seed: s, assist }); g.step(NONE);
+      Object.assign(g.hero, { x: -150 + r() * 300, y: 10 + r() * 50, z: -120 + r() * 240, yaw: r() * 6.28, state: 'fly', pad: null, left: null }); g.drones = []; g.event = null; g.gap = 1e9;
+      const e = g.spawn(kind), out = playFree(m, g, s, (_, ev) => ev.some((x) => x.k === 'done' || x.k === 'missed'), 120);
+      assert.ok(out.ok && out.events.some((x) => x.k === 'done' && x.kind === kind), `${k} (help ${assist ? 'on' : 'off'}) clears the ${kind} event at ${e.where} (seed ${s})`);
+      secs.push(out.ticks / 60);
+    }
+    assert.ok(Math.max(...secs) <= 60, `${kind}: every one takes under a minute`);
+    row.push(`${kind} ${Math.round(secs.reduce((a, b) => a + b) / M)}s`);
+  }
+  for (const c of COURSES) {
+    const times = [];
+    for (let s = 1; s <= Math.ceil(M / 2); s++) {
+      const g = new FreeFlight({ seed: s, assist }); const [x, y, z] = c.hoops[0]; g.step(NONE); g.event = null; g.drones = []; g.gap = 1e9; g.guide = c.id;
+      Object.assign(g.hero, { x: x - 40, y, z: z + 20 * (s % 2 ? 1 : -1), state: 'fly', pad: null, left: null });
+      const out = playFree(m, g, s, (_, ev) => ev.some((q) => q.k === 'finish' || q.k === 'quit'), 120), f = out.events.find((q) => q.k === 'finish');
+      assert.ok(f, `${k} (help ${assist ? 'on' : 'off'}) finishes the ${c.name} (seed ${s})`); times.push(f.ticks / 60);
+    }
+    row.push(`${c.id} ${(times.reduce((a, b) => a + b) / times.length).toFixed(1)}s (par ${c.par})`);
+  }
+  console.log(`free ${assist ? 'help on ' : 'help off'} ${k.padEnd(7)} ${row.join(' · ')}`);
+}
+{
+  // ten minutes of the casual bot in Free Flight from the start: it takes what comes, never fails, and the events keep coming
+  const g = new FreeFlight({ seed: 3 }), out = playFree(MINDS.casual, g, 3, () => false, process.argv.includes('--quick') ? 300 : 600);
+  const done = out.events.filter((e) => e.k === 'done').length, missed = out.events.filter((e) => e.k === 'missed').length, kinds = new Set(out.events.filter((e) => e.k === 'done').map((e) => e.kind));
+  console.log(`free flight, casual bot for ${Math.round(out.ticks / 60)} s: ${done} events done, ${missed} missed, kinds ${[...kinds].join(', ')}, ${g.save.stars} stars, ${g.save.tokens.length} tokens, ${g.save.roofs.length} rooftops`);
+  assert.ok(!g.failed && done >= 8 && kinds.size >= 4, 'a long free flight never fails and keeps the bot busy');
+}
+console.log('skyline bot: free flight events and courses cleared');
