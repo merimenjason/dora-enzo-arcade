@@ -61,7 +61,7 @@ export class SkylineScene {
   private slam!: T.Group; private sweep!: T.Mesh; private sweepEdges: T.Mesh[] = []; private beam!: T.Group; private charge!: T.Sprite; private sun!: T.DirectionalLight; private tmp = new T.Vector3();
   // Free Flight: the rooftop pads and new stalls (shown only there), the course hoops, the tokens, the event sprites
   private freeOnly: T.Object3D[] = []; private hoops: T.Mesh[][] = []; private tokens: T.Sprite[] = []; private items: Record<string, T.Sprite> = {}; private kid!: T.Sprite; private callMark!: T.Mesh; private shows: { s: T.Sprite; life: number }[] = [];
-  private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
+  private tilt = { p: 0, r: 0 }; private camYaw = 0; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
   // the suit's effects: the shield bubble, the tractor strip, the rockets with their trails, the dash streak, the bolts
   // and foam of the drone storm and the shield drill, the heavy crate
   private bubble!: T.Sprite; private bubbleFlash = 0; private tractor!: T.Group; private tractorTex!: T.Texture; private rocketFx = new Map<number, { head: T.Sprite; trail: T.Group }>(); private rocketTrailM!: T.MeshBasicNodeMaterial;
@@ -172,7 +172,7 @@ export class SkylineScene {
   }
   counts() { return { drones: this.drones.size, shots: this.shots.size, fx: this.fx.length, rings: this.rings.filter((r) => r.visible).length }; }
   /** whether the camera is in open air (never inside a building, a dome or a bridge), and the Flyer wheel's angle */
-  camera() { const c = this.cam.position; return { x: c.x, y: c.y, z: c.z, clear: this.camOk, flyer: this.city3.flyer() }; }
+  camera() { const c = this.cam.position; return { x: c.x, y: c.y, z: c.z, yaw: this.camYaw, clear: this.camOk, flyer: this.city3.flyer() }; }
   /** what the last frame cost the GPU: draw calls and triangles (every pass, the outline's included) */
   info() { const r = this.r.info.render as unknown as { drawCalls: number; calls: number; triangles: number }; return { calls: r.drawCalls || r.calls, triangles: r.triangles, geometries: this.r.info.memory.geometries, textures: this.r.info.memory.textures }; }
 
@@ -419,6 +419,7 @@ export class SkylineScene {
     for (const f of this.fx) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); if (f.grow) f.s.scale.multiplyScalar(1 + f.grow * dt); (f.s.material as T.Material).opacity = Math.min(1, (f.life / f.max) * 2); }
     this.fx = this.fx.filter((f) => { if (f.life > 0) return true; this.scene.remove(f.s); return false; });
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
+    this.camYaw = h.yaw;
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
     for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 1.3, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;

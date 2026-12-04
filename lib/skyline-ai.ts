@@ -1,7 +1,7 @@
 // Skyline Guardians: test players. Each sees the game late (a human's reaction time, 12 to 15 ticks at 60 a second),
 // aims with a wobble, and uses only the keys a person has: turn, fly, up, down, boost, blast. The bots read the same
 // one-line goal and marker the page shows, so a bot that clears a stage means the marker leads somewhere clearable.
-import { BODY_Y, BOSS, NONE, PADS, STAGES, SkylineGame, TPS, fwdOf, rng, wrap, type Ev, type Input, type Opts } from './skyline-game.js';
+import { BODY_Y, BOSS, NONE, PADS, STAGES, SkylineGame, TPS, TurnEase, fwdOf, rng, wrap, type Ev, type Input, type Opts } from './skyline-game.js';
 
 export interface Mind { name: string; delay: [number, number]; noise: number; tap: number; beam: boolean; boost: boolean; dodge?: boolean }
 export const MINDS: Record<string, Mind> = {
@@ -67,8 +67,10 @@ export function makeBot(m: Mind, seed: number) {
 
 export interface RunResult { won: boolean; ticks: number; fails: number; hits: number; misses: number; stageTicks: number[]; stage: number; seenPoses: Set<string>; seenDrone: Set<string>; seenBoss: Set<string> }
 /** play a whole run from the Merlion to the crane-mech; a failure is retried, as a player would */
-export function playRun(m: Mind, seed: number, o: Opts = {}, maxSecs = 1500): RunResult {
-  const g = new SkylineGame({ seed, ...o }), bot = makeBot(m, seed); let fails = 0; const stageTicks = STAGES.map(() => 0), poses = new Set<string>(), ds = new Set<string>(), bs = new Set<string>();
+/** a bot whose turn key goes through the page's ease-in, as a person's does */
+export function eased(bot: (g: SkylineGame) => Input) { const e = new TurnEase(); return (g: SkylineGame): Input => { const i = bot(g); return { ...i, turn: e.step(i.turn) }; }; }
+export function playRun(m: Mind, seed: number, o: Opts = {}, maxSecs = 1500, ease = false): RunResult {
+  const g = new SkylineGame({ seed, ...o }), bot = ease ? eased(makeBot(m, seed)) : makeBot(m, seed); let fails = 0; const stageTicks = STAGES.map(() => 0), poses = new Set<string>(), ds = new Set<string>(), bs = new Set<string>();
   while (!g.won && g.t < maxSecs * TPS) {
     if (g.failed) { if (g.failT > 60) { fails++; g.retry(); } else g.step(NONE); continue; }
     g.step(bot(g)); stageTicks[g.stage]++; poses.add(g.pose); for (const d of g.drones) ds.add(d.state); if (g.boss) bs.add(g.boss.state === 'windup' || g.boss.state === 'attack' ? `${g.boss.state}-${g.boss.attack}` : g.boss.state);

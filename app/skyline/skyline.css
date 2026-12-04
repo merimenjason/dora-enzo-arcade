@@ -65,6 +65,7 @@
 /* Free Flight: the tally (stars, tokens, rooftops), the course clock or the current call, and the log */
 .sg-free{position:absolute;right:14px;top:58px;display:flex;flex-direction:column;align-items:flex-end;gap:.4em}
 .sg-tally{display:flex;gap:.8em;background:rgba(11,31,42,.88);border-radius:16px;padding:.3em .9em}.sg-tally span{display:flex;align-items:center;gap:.3em}.sg-tally img{width:34px;height:34px;object-fit:contain}.sg-tally b{color:#ffe08a;font-size:1.15em}
+.sg-clock{display:block;height:6px;margin-top:.25em;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;min-width:9em}.sg-clock i{display:block;height:100%;background:#ffc14a;border-radius:3px;transition:width .2s linear}.sg-now.late .sg-clock i{background:#ff5a4a}.sg-now.late small{color:#ffb0a8}
 .sg-now{display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.3em .9em .3em .5em;max-width:40vw}.sg-now img{width:40px;height:40px;object-fit:contain}.sg-now b{display:block;color:var(--white)}.sg-now small{display:block;color:#ffd9b0;font-size:.95em}
 .sg-shell .sg-log{width:min(860px,94vw);max-height:90vh;overflow:auto}.sg-shell .sg-log h3{margin:.6em 0 .25em;font-family:'Lilita One',system-ui,sans-serif;font-weight:400;font-size:1.3em;color:#bff4ec}
 .sg-shell .sg-log .sg-kicker{display:flex;align-items:center;gap:.4em;color:#ffe08a;font-size:1.05em}.sg-log .sg-kicker img{width:28px;height:28px}

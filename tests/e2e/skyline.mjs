@@ -38,7 +38,7 @@ const readable = async (where) => {
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
 
-await p.goto(`${base}/skyline`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); localStorage.removeItem('skyline-free-v2'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
+await p.goto(`${base}/skyline?seed=7`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); localStorage.removeItem('skyline-free-v2'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
 // a recorder of every clip each model plays, sampled every frame
 const SEEN = { hero: new Set(), mech: new Set(), drone: new Set() };
 const record = () => p.evaluate(() => { const seen = (window.__seen = { hero: new Set(), mech: new Set(), drone: new Set() }); const tick = () => { const d = window.__skyline(); if (d.playing) { seen.hero.add(d.playing.who + ':' + d.playing.hero); seen.mech.add(d.playing.mech); d.playing.drones.forEach((c) => seen.drone.add(c)); } requestAnimationFrame(tick); }; tick(); });
