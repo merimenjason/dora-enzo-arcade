@@ -91,6 +91,25 @@ await p.keyboard.down('c'); await until("return g.hero.state === 'land'", 'C ove
 ok((await G('return g.landed')).includes('skypark'), 'the SkyPark counts'); await until("return d.playing.hero === 'sk-stand'", 'she stands on the roof'); await readable('landed'); await shot('5-landed');
 await hold('Space', 300); ok((await G('return g.hero.state')) !== 'stand', 'Space takes off again'); await p.keyboard.down('c'); await wait(500); await p.keyboard.up('c'); ok((await G('return g.hero.state')) === 'fly', 'C straight after take-off sinks, it does not land back');
 
+// landing the way a first-timer does: fly at the pad, let go a moment after passing the middle, then hold C. The ring and
+// the cue show over the pad, C still catches it from past the edge, and the hero glides back in onto it
+await stage(1); await place(pad.x, pad.y + 4, pad.z + 25, 0); await wait(150);
+await p.keyboard.down('w'); await until(`return Math.hypot(g.hero.x - ${pad.x}, g.hero.z - ${pad.z}) < 3`, 'W flies over the SkyPark pad');
+await until("return document.querySelector('.sg-landcue')?.textContent.includes('Hold to land')", 'over a pad the landing cue shows (C, hold to land)'); await readable('landing cue');
+await until(`return ${pad.z} - g.hero.z > 7.5`, 'and she flies on past the edge'); await p.keyboard.up('w');
+ok(await G('return !!g.padUnder()'), 'a few metres past the edge the pad is still in reach'); await p.keyboard.down('c');
+await until("return g.hero.state === 'land'", 'C from past the edge starts the landing'); await until("return g.hero.state === 'stand' && g.hero.pad === 'skypark'", 'and she glides back in and lands on the pad'); await p.keyboard.up('c');
+ok(await G(`return Math.hypot(g.hero.x - ${pad.x}, g.hero.z - ${pad.z}) < 2.5`), 'near the middle'); await shot('5b-landed-from-past');
+// precise turning: a tap of Q nudges the view a little; holding it turns steadily; letting go stops dead
+await place(pad.x, pad.y + 10, pad.z, 0); await wait(150);
+{ const y0 = await G('return g.hero.yaw'); await hold('q', 40); await wait(120); const tap = Math.abs(await G('return g.hero.yaw') - y0) * 180 / Math.PI;
+  ok(tap < 3, `a 40 ms tap of Q turns ${tap.toFixed(1)}°, a nudge (it eases in)`);
+  const y1 = await G('return g.hero.yaw'); await hold('q', 500); const y2 = await G('return g.hero.yaw'); await wait(200); const y3 = await G('return g.hero.yaw');
+  ok(Math.abs(y2 - y1) * 180 / Math.PI > 25, `holding Q half a second turns ${(Math.abs(y2 - y1) * 180 / Math.PI).toFixed(0)}°`); ok(Math.abs(y3 - y2) < 0.02, 'and letting go stops the turn dead'); }
+// the goal marker never sits on the goal line: put the goal high above, so it would draw under the line
+await stage(1); await place(pad.x + 6, pad.y - 25, pad.z + 6, Math.atan2(6, 6)); await wait(500);
+ok(await p.evaluate(() => { const m = document.querySelector('.sg-mark')?.getBoundingClientRect(), q = document.querySelector('.sg-goal')?.getBoundingClientRect(); return !m || !q || m.top >= q.bottom || m.right <= q.left || m.left >= q.right; }), 'the goal marker stays clear of the goal line');
+
 // ---- stage 3: blasting by key and by click, the charged beam, the hero swap ----
 await stage(2); await place(-47, 14, -40, 0); const drone = (id, x, y, z, hp = 2) => G(`g.drones.push({ id: ${id}, x: ${x}, y: ${y}, z: ${z}, hp: ${hp}, state: 'idle', t: -9999, satay: true, ex: ${x}, ey: ${y}, ez: -400, boss: false, face: 0, prev: 'idle' }); g.spawned = g.droneCount`);
 await drone(901, -47, 15, -62); await until('return d.counts.drones >= 1', 'a drone is drawn'); await line('Blast the drones', 'the line says to blast'); await until("return document.querySelector('.sg-mark.drone') !== null", 'and the drone is marked');
@@ -175,6 +194,13 @@ const fs0 = await G('return d.fpsSamples.length'); await p.keyboard.down('w'); a
 const ffps = await G(`const s = d.fpsSamples.slice(${fs0} - d.fpsSamples.length || undefined); return s.length ? s.reduce((a, b) => a + b) / s.length : d.fps`); console.log(`skyline free flight: ${ffps.toFixed(1)} fps average while flying about`); ok(ffps > 20, 'Free Flight runs at a playable frame rate');
 /** a fresh call of this kind, with the hero placed a short flight from it (as if it had just popped up nearby) */
 const call = async (kind, x, y, z, yaw = 0) => { await G('g.cancelEvent(); g.drones = []; g.gap = 1e9; g.quitCourse()'); await place(x, y, z, yaw); await G(`const e = g.spawn('${kind}'); d.log.push('call'); g.hero.yaw = Math.atan2(-(e.x - g.hero.x), -(e.z - g.hero.z))`); await wait(120); };
+// every timed call shows its clock: seconds left and a draining bar
+await call('pack', 0, 30, 0); await until("return /\\d+ s left/.test(document.querySelector('.sg-now')?.textContent ?? '') && !!document.querySelector('.sg-now [role=timer] i')", 'a satay call shows its seconds left and a timer bar');
+{ const w0 = await p.evaluate(() => parseFloat(document.querySelector('.sg-now [role=timer] i').style.width)); await wait(1500); const w1 = await p.evaluate(() => parseFloat(document.querySelector('.sg-now [role=timer] i').style.width)); ok(w1 < w0, `and the bar drains (${w0.toFixed(0)}% to ${w1.toFixed(0)}%)`); }
+await readable('call clock'); await G('g.cancelEvent()');
+// Tab in flight swaps the hero, and the swap is saved for the next flight
+{ const w0 = await G('return g.who'); await p.keyboard.press('Tab'); await until(`return g.who !== '${w0}' && d.save.who === g.who`, 'Tab in flight swaps the hero and saves the choice');
+  await until("return g.hero.state === 'fly' && g.swapCd === 0", 'the swap finishes'); await p.keyboard.press('Tab'); await until(`return g.who === '${w0}' && d.save.who === '${w0}'`, 'and Tab back saves that too'); }
 /** turn to face a point (as the player would with Q/E or the mouse) */
 const face = (x, z) => G(`g.hero.yaw = Math.atan2(-(${x} - g.hero.x), -(${z} - g.hero.z))`);
 const doneOf = async (kind, m) => { await until(`return d.log.includes('done') && (d.save, true) && g.save.events.${kind} >= 1 && !g.event`, m, 30000); await until(`return d.free.events.${kind} >= 1`, 'and the log saves it'); ok(JSON.parse(await G("return localStorage.getItem('skyline-free-v2')")).events[kind] >= 1, 'to its own save key (v2)'); };
@@ -290,7 +316,7 @@ await p.click('text=Carry on'); await until('return !d.paused', 'Carry on resume
 await G('g.drones = []; g.hp = 1; g.invuln = 0; g.hero.state = "fly"; g.hurtHero([])'); await until("return d.log.includes('respawn')", 'a knock-out in Free Flight respawns the hero', 10000);
 ok(!(await G('return d.fail')) && !(await p.locator('.sg-fail').count()), 'with no fail card'); await until('return g.hp === g.maxHp && g.hero.state === "stand"', 'on a pad, full energy');
 const before = await G('return JSON.stringify(d.free)'); await p.keyboard.press('Escape'); await until('return d.paused', 'Esc pauses'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'Menu goes back to the start card');
-ok((await text('.sg-panel-start')).includes('★'), 'the start card shows the Free Flight tally'); ok((await G('return JSON.stringify(d.save)')) === story, 'and Free Flight left the story save alone');
+ok((await text('.sg-panel-start')).includes('★'), 'the start card shows the Free Flight tally'); ok((await G(`return JSON.stringify({ ...d.save, who: ${JSON.stringify(JSON.parse(story).who)} })`)) === story, 'and Free Flight left the story save alone (bar the hero last swapped to, which is meant to carry over)');
 // reload: the Free Flight progress is still there, and Free Flight picks it up
 await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
 const after = await G('return d.free'); ok(JSON.stringify(after) === before && after.stars > 0 && after.tokens.includes(0) && after.roofs.includes('guoco') && after.bests.cbd > 0, `after a reload the Free Flight log is all still there (${after.stars} stars)`);
@@ -307,4 +333,7 @@ await p.keyboard.press('f'); await until("return d.mode === 'free' && g.save.sta
 await G(`localStorage.setItem('skyline-free-v2', '{not json')`); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
 ok((await G('return d.free.stars')) === 0 && (await G('return d.free.v')) === 2, 'a broken v2 save starts a fresh log');
 
+// each visit flies its own seed (no ?seed=): two fresh loads start Free Flight on different seeds, so the first call varies
+{ const seeds = []; for (let k = 0; k < 2; k++) { await p.goto(`${base}/skyline`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.keyboard.press('f'); await until("return d.mode === 'free'", `fresh visit ${k + 1}: F starts Free Flight`); seeds.push(await G('return g.seed')); }
+  ok(seeds[0] !== seeds[1], `two visits fly different seeds (${seeds.join(', ')})`); }
 ok(!errors.length, errors.join('\n')); console.log(`skyline e2e: ${n} checks passed`); await b.close();

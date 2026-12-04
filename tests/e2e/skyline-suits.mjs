@@ -76,6 +76,10 @@ ok((await p.evaluate(() => JSON.parse(localStorage.getItem('skyline-suit-v1')).s
 
 // ---- Free Flight with the whole suit: each power by its key ----
 await p.keyboard.press('f'); await until("return d.mode === 'free' && g.verbs.length === 4", 'Free Flight starts with all four powers');
+// the start view: the Merlion stands clear of the power panel (projected statue box against the panel's box)
+await wait(900);
+ok(await p.evaluate(() => { const d = window.__skyline(), q = document.querySelector('.sg-power').getBoundingClientRect(), pts = []; for (let y = 0; y <= 11; y++) for (let a = 0; a < 8; a++) { const m = d.project(-80 + Math.cos(a) * 3, y, 12 + Math.sin(a) * 3); if (m && !m.behind) pts.push([m.x * innerWidth, m.y * innerHeight]); }
+  const x0 = Math.min(...pts.map((v) => v[0])), x1 = Math.max(...pts.map((v) => v[0])), y0 = Math.min(...pts.map((v) => v[1])), y1 = Math.max(...pts.map((v) => v[1])); return x1 <= q.left || x0 >= q.right || y1 <= q.top || y0 >= q.bottom; }), 'at the start the Merlion stands clear of the power panel');
 await G('g.cancelEvent(); g.gap = 1e9; g.quitCourse(); g.drones = []'); await place(40, 30, 40, 0); await wait(400);
 ok(await p.isVisible('.sg-power'), 'the HUD shows the power bar and the power tiles'); await readable('power HUD');
 // K: the shield
@@ -93,6 +97,18 @@ await until("return [910, 911, 912, 913].every((id) => !g.drones.some((q) => q.i
 await G("g.power = g.powerMax; const h = g.hero; for (let i = 0; i < 2; i++) g.drones.push({ id: 920 + i, x: h.x, y: h.y + 1.2, z: h.z - 6 - i * 4, hp: 3, state: 'idle', t: 0, satay: false, ex: 0, ey: h.y + 1.2, ez: 0, boss: false, face: 0, prev: 'idle' })"); await wait(150);
 const z0 = await G('return g.hero.z'); await p.keyboard.press('x'); await until("return d.suitInfo.dash && d.playing.hero === 'sk-dash'", 'tapping X dashes, with its clip and streak'); await shot('08-dash');
 await until(`return g.hero.z < ${z0} - 9 && g.drones.filter((q) => q.id >= 920 && q.stun > 0).length === 2`, 'the dash goes about 12 m and stuns both drones');
+ok(await p.locator('.sg-speed').count() === 1, 'the dash throws speed lines over the screen');
+// the drone storm: blasts glance off the charged shells; K held as a bolt comes bounces it back and breaks a shell
+await G("g.drones = []; g.cancelEvent(); g.power = g.powerMax; g.hp = g.maxHp"); await place(-40, 30, -20, 0); await G("g.spawn('storm')"); await wait(300);
+await until("return g.drones.some((q) => q.kind === 'storm' && q.shell)", 'a drone storm: its drones wear charged shells');
+for (let k = 0; k < 40 && !(await G("return d.log.includes('deflect')")); k++) { await G("const q = g.drones.find((x) => x.kind === 'storm' && x.state !== 'defeat'); if (q) g.hero.yaw = Math.atan2(-(q.x - g.hero.x), -(q.z - g.hero.z))"); await p.keyboard.press('j'); await wait(120); }
+await until("return d.log.includes('deflect') && [...document.querySelectorAll('.sg-pop')].some((e) => e.textContent.includes('charged shell'))", 'a blast glances off a shell, and the pop says to hold K'); await readable('storm pops');
+for (let k = 0; k < 300 && !(await G("return d.log.includes('shellbreak')")); k++) {
+  const near = await G("return g.bolts.some((b) => !b.foam && !b.back) || g.drones.some((q) => q.kind === 'storm' && q.state === 'windup' && q.t > 40)"); if (near) await p.keyboard.down('k'); else await p.keyboard.up('k'); await wait(30);
+}
+await p.keyboard.up('k'); await until("return d.log.includes('bounce') && d.log.includes('shellbreak')", 'holding K as a bolt comes bounces it back and breaks that drone\'s shell', 3000);
+await until("return document.querySelector('.sg-goal')?.textContent.includes('blast it now')", 'and the line says to blast it now'); await shot('08b-storm-cracked');
+await G("g.cancelEvent(); g.drones = []");
 await p.keyboard.press('j'); await wait(400);
 // the burners at Thruster III, the Workshop from the pause card
 ok((await G('return d.suitInfo.dora.burners')), 'Thruster III lights the burners in flight');

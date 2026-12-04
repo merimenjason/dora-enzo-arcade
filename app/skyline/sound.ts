@@ -39,6 +39,10 @@ export class SkylineSound {
       case 'charged': this.tone(300, 0.3, 'sawtooth', 0.08, 900); break;
       case 'beam': this.tone(160, 0.5, 'sawtooth', 0.16, 60); this.hiss(0.5, 1800, 0.3); break;
       case 'hit': if (e.kill) { this.hiss(0.4, 700, 0.4); this.tone(220, 0.3, 'square', 0.12, 50); } else this.tone(e.boss ? 260 : 900, 0.12, 'square', 0.1, e.boss ? 180 : 600); break;
+      // the drone storm: a blast glancing off a charged shell, a bolt bounced home, a shell shattering
+      case 'deflect': this.tone(2400, 0.06, 'triangle', 0.06, 1900); break;
+      case 'bounce': this.tone(500, 0.2, 'sine', 0.14, 1400); break;
+      case 'shellbreak': this.hiss(0.35, 2500, 0.3); for (let k = 0; k < 3; k++) this.tone(1600 - k * 300, 0.12, 'triangle', 0.1, undefined, k * 0.05); break;
       case 'armor': this.tone(1800, 0.08, 'triangle', 0.1, 1500); this.tone(2200, 0.08, 'triangle', 0.06, undefined, 0.04); break;
       case 'drone': for (let k = 0; k < 3; k++) this.tone(600, 0.15, 'sawtooth', 0.04, 640, k * 0.1); break;
       case 'stolen': for (let k = 0; k < 3; k++) this.tone(700 - k * 120, 0.14, 'square', 0.08, undefined, k * 0.1); break;
