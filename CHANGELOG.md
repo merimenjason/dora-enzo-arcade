@@ -9,9 +9,16 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **Skyline Guardians** (game 120, `/skyline`): a 3D superhero flying game over Marina Bay. Dora and Enzo fly home-made hover-suits against SwarmCo's rogue drones: rings from Merlion Park, rooftop landings on the SkyPark, ArtScience and the Esplanade, a satay raid at Gluttons Bay, a falling crane worker to catch, and a crane-mech boss in three phases with red warnings to dodge. Direct flying with no drift, a chase camera only you turn, aim-assisted blasts with a charged beam, and Tab to swap hero (Dora boosts faster, Enzo blasts wider).
 - **Skyline Guardians**: Free Flight (F on the start card). All of Marina Bay with no time limit and no fail screen: rescue calls pop up near you (satay snatchers at three hawker centres, a stuck cat, a kid's snagged kite, a tourist slipping off a building, a runaway delivery drone), four timed ring courses with par times, 30 golden tokens and 12 rooftops to land on. Stars unlock jet colours, and the log (L) keeps it all, saved apart from the story.
 
+- **Skyline Guardians**: Free Flight now covers the whole city. Fly on from Marina Bay along the Singapore River (Boat Quay, Clarke Quay and its bumboats), into Chinatown (the temples, People's Park Complex, the Pinnacle@Duxton, Maxwell Food Centre), out to Kallang (the Singapore Flyer and the Sports Hub) and across all of Gardens by the Bay, with no loading and a banner naming each district as you arrive. Each district has its own calls (a cat riding a Flyer capsule, kites on shophouse roofs, satay snatchers at Maxwell and Clarke Quay), its own time trial, golden tokens and rooftops: 8 courses, 70 tokens and 25 rooftops in all. The log also picks the sky: day, golden hour or dusk. Your Free Flight progress carries over.
+
 ### Changed
 
+- **Skyline Guardians**: new landmark models with painted facades, rippling water, traffic, MRT trains and bumboats; Dora and Enzo's fan packs carry a wide trim (orange for Dora, lime for Enzo) that shows from behind.
 - **Skyline Guardians**: the menu icon is repainted in the arcade's chunky pixel style to match the other cabinets.
+
+### Fixed
+
+- **Skyline Guardians**: the camera no longer slips inside the Esplanade domes (or any other building) and shows black; a carried cat, kite or person now hangs beside the hero instead of hidden behind them; the energy meter is a row of cells with a count that turns red when low; gold and other jet colours show as long coloured plumes.
 
 ## 02-12-2026
 

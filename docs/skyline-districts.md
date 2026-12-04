@@ -1,6 +1,6 @@
 # Skyline Guardians: the districts round
 
-Round 3 of Skyline Guardians (`/skyline`) takes the game past Marina Bay into four more parts of Singapore and upgrades the art. This file covers phase 1: the layout data, the models, the textures and the hero fixes. **None of it is wired in yet.** The live game still runs on `lib/skyline-game.ts` and `lib/skyline-scene.ts` exactly as before, and the last section is the plan for phase 2, the integration.
+Round 3 of Skyline Guardians (`/skyline`) takes the game past Marina Bay into four more parts of Singapore and upgrades the art. Phase 1 made the layout data, the models, the textures and the hero fixes; phase 2 (04-12-2026) wired them in, and the last section says what it did and where it differs from the plan. How the game plays now is in `docs/skyline.md`.
 
 ## The map
 
@@ -165,7 +165,15 @@ zsh art/blender/skyline_heroes_v2.sh <src> <old-src>
 
 ## Phase 2: integration
 
-Phase 2 starts on a fresh rebase after Free Flight merges, because both touch `skyline-scene.ts`.
+**Done (04-12-2026).** It went to plan, with these differences:
+
+- The scene's city is its own file, `lib/skyline-city.ts`. Rows, fillers and trees are merged per material rather than instanced (fewer draws again); the Supertree crowns and the movers are instanced.
+- The bumboat bob is a 0.12 m sine in code, not the `bob` clip, so the boats stay instanced.
+- The river's own painting read as a lawn from the air, so the river wears the bay's water too.
+- All six CBD fillers that crossed the river went, which leaves the CBD thinner than before; a ring of 64 plain far blocks stands outside `WORLD` on three sides.
+- The layout checks live in `tests/skyline.mjs` (pads clear, rings and starts in open air, every district's sites, tokens and courses, a spawn sweep of the whole map) and the GLB checks in `tests/skyline-models.mjs`. The fly-through is `bot:skyline`'s free-flight run plus a browser fly-through for the fps.
+
+The plan as written before phase 2:
 
 **Engine (`lib/skyline-game.ts`)**
 
