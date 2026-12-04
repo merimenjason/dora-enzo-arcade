@@ -130,8 +130,11 @@ export const JETS = [
   { id: 'violet', name: 'Violet jets', stars: 75, color: 0xc49aff },
 ];
 
-export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string }
-export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: { pack: 0, cat: 0, kite: 0, fall: 0, runaway: 0 }, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal' });
+/** the sky to fly under, picked in the log */
+export const SKIES = [{ id: 'day', name: 'Day' }, { id: 'golden', name: 'Golden hour' }, { id: 'dusk', name: 'Dusk' }] as const;
+export type SkyId = (typeof SKIES)[number]['id'];
+export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId }
+export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: { pack: 0, cat: 0, kite: 0, fall: 0, runaway: 0 }, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || ((s.v as number) !== 2 && (s.v as number) !== 1)) return f;
@@ -141,6 +144,7 @@ export function parseFree(raw: string | null): FreeSave {
   f.finished = ids(s.finished, (x) => COURSES.some((c) => c.id === x)); f.par = ids(s.par, (x) => COURSES.some((c) => c.id === x)); f.roofs = ids(s.roofs, (x) => ROOFTOPS.includes(x));
   f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < TOKENS.length))] : [];
   f.jet = JETS.some((j) => j.id === s!.jet && j.stars <= f.stars) ? String(s.jet) : 'teal';
+  f.sky = SKIES.find((k) => k.id === s!.sky)?.id ?? 'day';
   return f;
 }
 /** the save to load: the v2 one, else a v1 save carried over (every v1 id and token index is still the same), else a fresh one */

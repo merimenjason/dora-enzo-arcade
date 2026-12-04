@@ -6,7 +6,7 @@
 // lib/skyline-game.ts and lib/skyline-free.ts, drawing in lib/skyline-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LAND_ORDER, NONE, RINGS, SAVE_KEY, STAGES, SkylineGame, TPS, padById, parseSave, record, type Ev, type Input, type Save, type Who } from '@/lib/skyline-game';
-import { COURSES, EVENT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FreeFlight, JETS, ROOFTOPS, TOKENS, fmtT, freePad, migrateFree, parseFree, type FreeSave } from '@/lib/skyline-free';
+import { COURSES, EVENT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FreeFlight, JETS, ROOFTOPS, SKIES, TOKENS, fmtT, freePad, migrateFree, parseFree, type FreeSave, type SkyId } from '@/lib/skyline-free';
 import type { Mark, SkylineScene } from '@/lib/skyline-scene';
 import { SkylineSound } from './sound';
 import './skyline.css';
@@ -45,16 +45,16 @@ export default function SkylinePage() {
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
 
   const start = useCallback((stage = 0) => {
-    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who, run: stage > 0 ? s.run : null }); sceneRef.current?.reset();
+    const s = saveRef.current; gameRef.current = new SkylineGame({ seed: 7 + plays.current++ * 13, assist: s.assist, stage, who: s.who, run: stage > 0 ? s.run : null }); sceneRef.current?.reset(); sceneRef.current?.setSky('day');
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(stage === 0 ? 0 : -1);
     if (stage > 0) pop(`Fly into the golden beacon to start Stage ${stage + 1}`, 'info', 3200); blur();
   }, []);
   /** Free Flight: all of Marina Bay, no timer, no fail; progress from FREE_KEY, apart from the story's save */
   const startFree = useCallback(() => {
-    const s = saveRef.current; gameRef.current = new FreeFlight({ seed: 7 + plays.current++ * 13, assist: s.assist, who: s.who, save: freeRef.current }); sceneRef.current?.reset();
+    const s = saveRef.current; gameRef.current = new FreeFlight({ seed: 7 + plays.current++ * 13, assist: s.assist, who: s.who, save: freeRef.current }); sceneRef.current?.reset(); sceneRef.current?.setSky(freeRef.current.sky);
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(-1); pop('Free Flight: the whole city is yours', 'info', 2400); blur();
   }, []);
-  const toStart = useCallback(() => { const g = gameRef.current; if (g instanceof FreeFlight) setFree({ ...g.save }); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
+  const toStart = useCallback(() => { const g = gameRef.current; if (g instanceof FreeFlight) setFree({ ...g.save }); sceneRef.current?.setSky('day'); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
   const retry = useCallback(() => { const g = gameRef.current; if (!g) return; g.retry(); sceneRef.current?.reset(); setFail(''); clearKeys(); blur(); }, []);
 
   const onEvent = useCallback((e: Ev, g: SkylineGame) => {
@@ -168,7 +168,7 @@ export default function SkylinePage() {
   useEffect(() => {
     (window as unknown as { __skyline: () => unknown }).__skyline = () => ({
       screen: screenRef.current, mode: gameRef.current ? (gameRef.current.free ? 'free' : 'story') : null, logOpen: logRef.current, free: freeRef.current, courses: COURSES, tokens: TOKENS, paused: pausedRef.current, intro: introRef.current, fail: !!gameRef.current?.failed, game: gameRef.current, save: saveRef.current, log: log.current, backend: sceneRef.current?.backend,
-      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
+      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), camera: sceneRef.current?.camera(), skyNow: sceneRef.current?.skyNow(), sky: (k: SkyId) => sceneRef.current?.setSky(k), banner: bannerRef.current?.name ?? null, fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
       goal: gameRef.current && sceneRef.current ? { ...gameRef.current.goal(), mark: sceneRef.current.screen(gameRef.current.goal().x, gameRef.current.goal().y, gameRef.current.goal().z) } : null,
       manual: (on: boolean) => { manual.current = on; }, step: (i: Partial<Input> = {}, n = 1) => { const g = gameRef.current!; for (let k = 0; k < n; k++) for (const e of g.step({ ...NONE, ...i })) onEvent(e, g); },
     });
@@ -216,7 +216,7 @@ export default function SkylinePage() {
         <div className="sg-row"><button className="sg-go" onClick={() => { setIntro(-1); blur(); }}>Go! (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
       {screen === 'play' && paused && !logOpen && <section className="sg-pause"><div className="sg-panel"><h2>Paused</h2><p>Marina Bay will wait.</p><div className="sg-row"><button className="sg-go" onClick={() => { setPaused(false); blur(); }}>Carry on (P)</button>
         {g instanceof FreeFlight ? <button onClick={() => { setLog(true); blur(); }}>Free Flight log (L)</button> : <button onClick={() => { setPaused(false); retry(); }}>Restart stage (R)</button>}<button onClick={toStart}>Menu</button></div></div></section>}
-      {screen === 'play' && paused && logOpen && g instanceof FreeFlight && <FreeLog g={g} save={free} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }}
+      {screen === 'play' && paused && logOpen && g instanceof FreeFlight && <FreeLog g={g} save={free} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }} sky={(id) => { g.save.sky = id; setFree({ ...g.save }); sceneRef.current?.setSky(id); }}
         show={(id) => { g.quitCourse(); g.cancelEvent(); g.guide = id; setPaused(false); pop(`${COURSES.find((c) => c.id === id)!.name}: follow the marker to its gold start hoop`, 'info', 2800); blur(); }}
         quit={() => { g.quitCourse(); g.guide = null; setFree({ ...g.save }); setPaused(false); blur(); }} close={() => { setPaused(false); blur(); }} />}
       {screen === 'play' && fail && <section className="sg-card sg-fail"><img className="sg-cardart" src={art('fail.webp')} alt="" /><div className="sg-panel"><h2>Not this time</h2><p>{fail}</p><p>Try the stage again: you start where it began.</p><div className="sg-row"><button className="sg-go" onClick={retry}>Try again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
@@ -225,14 +225,15 @@ export default function SkylinePage() {
 }
 
 /** the Free Flight log: stars and jet colours, rescues by kind, course bests against par, tokens and rooftops */
-function FreeLog({ g, save, jet, show, quit, close }: { g: FreeFlight; save: FreeSave; jet: (id: string) => void; show: (id: string) => void; quit: () => void; close: () => void }) {
+function FreeLog({ g, save, jet, sky, show, quit, close }: { g: FreeFlight; save: FreeSave; jet: (id: string) => void; sky: (id: SkyId) => void; show: (id: string) => void; quit: () => void; close: () => void }) {
   return (
     <section className="sg-pause"><div className="sg-panel sg-log" role="dialog" aria-label="Free Flight log">
       <h2>Free Flight log</h2>
       <p className="sg-kicker"><img src={art('hud-star.webp')} alt="" /> {save.stars} stars · {save.tokens.length}/{TOKENS.length} golden tokens · {save.roofs.length}/{ROOFTOPS.length} rooftops</p>
       <div className="sg-logcols">
         <div><h3>Rescues</h3><ul className="sg-loglist">{EVENT_KINDS.map((k) => <li key={k}><span>{EVENT_NAMES[k]}</span><b>{save.events[k]}</b></li>)}</ul>
-          <h3>Jet colour</h3><div className="sg-jets">{JETS.map((j) => { const open = save.stars >= j.stars; return <button key={j.id} className={save.jet === j.id ? 'on' : ''} disabled={!open} onClick={() => jet(j.id)}><i style={{ background: `#${j.color.toString(16).padStart(6, '0')}` }} />{open ? j.name : `${j.name}: ${j.stars} ★`}</button>; })}</div></div>
+          <h3>Jet colour</h3><div className="sg-jets">{JETS.map((j) => { const open = save.stars >= j.stars; return <button key={j.id} className={save.jet === j.id ? 'on' : ''} disabled={!open} onClick={() => jet(j.id)}><i style={{ background: `#${j.color.toString(16).padStart(6, '0')}` }} />{open ? j.name : `${j.name}: ${j.stars} ★`}</button>; })}</div>
+          <h3>Sky</h3><div className="sg-jets">{SKIES.map((k) => <button key={k.id} className={save.sky === k.id ? 'on' : ''} onClick={() => sky(k.id)}>{k.name}</button>)}</div></div>
         <div><h3>Time trials</h3><ul className="sg-loglist">{COURSES.map((c) => <li key={c.id}><span>{c.name}<small>{save.bests[c.id] ? `best ${fmtT(save.bests[c.id])} s · par ${c.par} s${save.par.includes(c.id) ? ' ✓' : ''}` : `par ${c.par} s · not flown yet`}</small></span>
           {g.course?.id === c.id ? <button onClick={quit}>Quit</button> : <button onClick={() => show(c.id)}>Show me</button>}</li>)}</ul>
           <h3>Rooftops</h3><p className="sg-roofs">{ROOFTOPS.map((id) => <span key={id} className={save.roofs.includes(id) ? 'on' : ''}>{save.roofs.includes(id) ? '✓ ' : ''}{freePad(id).name}</span>)}</p></div>
