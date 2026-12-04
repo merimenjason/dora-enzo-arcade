@@ -171,6 +171,10 @@ for (const [kind, verb] of [['storm', 'shield'], ['armoured', 'pods'], ['speedy'
 
 // ---- training runs ----
 {
+  const g = new FreeFlight({ seed: 2, suit: { ...suit({ shield: 1 }), trained: [] } }); at(g, -40, 30, -20); g.spawn('cat'); run(g, {}, 120);
+  ok(!g.trainAt && g.goal().kind !== 'beacon', 'no beacon while a call is on: the marker points one way'); g.cancelEvent(); g.gap = 1e9; run(g, {}, 2); ok(!!g.trainAt, 'the beacon goes out once the call is over');
+}
+{
   const s = { ...suit({ shield: 1 }), trained: [] }, g = new FreeFlight({ seed: 2, suit: s }); at(g, -40, 30, -20);
   const e0 = run(g, {}, 2); ok(g.trainAt && e0.some((e) => e.k === 'trainbeacon' && e.verb === 'shield'), 'a bought power puts a training beacon out');
   ok(g.goal().label.startsWith('New power: Bubble shield') && g.goal().kind === 'beacon', 'and the goal points at it');

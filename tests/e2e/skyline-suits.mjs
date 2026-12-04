@@ -53,7 +53,7 @@ ok((await p.textContent('.sg-shopbtn')).includes('700'), 'the start card shows t
 await p.keyboard.press('g'); await until("return d.shop === 'dora'", 'Workshop open'); ok((await p.textContent('.sg-wallet')).includes('700'), 'the wallet shows 700');
 await buyClick('thrusters'); await until("return d.suitInfo.dora.parts.some(([n, b]) => n === 'thruster-1' && b === 'body') && !d.suitInfo.dora.rings", 'Thruster I shows its ducts on the body bone, the old rings gone');
 await buyClick('shield'); await until("return d.suitInfo.dora.parts.filter(([n]) => n.startsWith('emitter')).map(([, b]) => b).sort().join() === 'armL,armR'", 'the shield emitters ride the forearms');
-ok((await p.textContent(`${SLOT('shield')}`)).includes('Train it in Free Flight'), 'a new power says to train it');
+ok((await p.textContent(`${SLOT('shield')}`)).includes('gold beacon in Free Flight'), 'a new power says where to learn it');
 ok((await p.textContent(`${SLOT('tractor')} .sg-slotrow button`)).includes('training'), 'and the next power waits for the training');
 await buyClick('armour'); await train('shield'); await buyClick('tractor'); await buyClick('cells'); await buyClick('thrusters'); await train('tractor'); await buyClick('pods'); await buyClick('armour'); await buyClick('cells'); await train('pods'); await buyClick('dash'); await buyClick('thrusters'); await train('dash');
 ok((await G('return d.wallet')) === 70, 'all 630 stars of upgrades bought from 700 leaves 70');
@@ -104,8 +104,8 @@ await p.click(`${SLOT('dash')} .sg-wear`); await until("return g.has('dash')", '
 await G('g.drones = []'); await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && d.playing.who === 'enzo'", 'Tab swaps to Enzo'); await wait(600); await shot('09-enzo-flight');
 const DIST = { bay: [40, 30, 40], river: [-250, 25, -110], chinatown: [-240, 25, 60], kallang: [100, 30, -210], gardens: [200, 30, 50] };
 for (const [id, at] of Object.entries(DIST)) {
-  await G('g.drones = []; g.cancelEvent()'); await place(...at, 0.6); await wait(800); const s0 = await G('return d.fpsSamples.length');
-  await p.keyboard.down('w'); await p.keyboard.down('k'); await hold('e', 900); await wait(2600); await p.keyboard.up('k'); await p.keyboard.up('w');
+  await G('g.drones = []; g.cancelEvent(); g.power = g.powerMax'); await place(...at, 0.6); await wait(800); const s0 = await G('return d.fpsSamples.length');
+  await p.keyboard.down('w'); await p.keyboard.down('k'); await hold('e', 900); await wait(2600); ok(await G('return g.shieldOn && d.suitInfo.bubble'), `the shield is still up for the ${id} measure`); await p.keyboard.up('k'); await p.keyboard.up('w');
   const f = await G(`const s = d.fpsSamples.slice(${s0}); return s.length ? s.reduce((a, b) => a + b) / s.length : d.fps`), calls = await G('return d.info.calls');
   console.log(`suit ${id}: ${f.toFixed(1)} fps, ${calls} draw calls`); ok(f > 40, `the whole suit flies at a smooth frame rate in ${id} (${f.toFixed(0)} fps)`); await shot(`10-fps-${id}`);
 }

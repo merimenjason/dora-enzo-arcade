@@ -525,7 +525,8 @@ export class FreeFlight extends SkylineGame {
       return;
     }
     if (!v) { this.trainAt = null; return; }
-    if (!this.trainAt) { if (h.state === 'stand' || this.carrying || this.course) return; this.trainAt = this.openSpot(30, 6); ev.push({ k: 'trainbeacon', verb: v }); return; }
+    // the beacon waits for the call on now to end, so the marker and the line never point two ways
+    if (!this.trainAt) { if (h.state === 'stand' || this.carrying || this.course || this.event) return; this.trainAt = this.openSpot(30, 6); ev.push({ k: 'trainbeacon', verb: v }); return; }
     const [x, y, z] = this.trainAt; if (!this.carrying && h.state !== 'stand' && dist(h.x, h.y + BODY_Y, h.z, x, y, z) < 8) this.startTraining(v, ev);
   }
   startTraining(v: VerbId, ev: Ev[] = []) {

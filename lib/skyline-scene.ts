@@ -434,7 +434,9 @@ export class SkylineScene {
     this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8); this.cam.updateMatrixWorld();
     // a camera squeezed right up against the hero (a wall behind) would see only the back of the head: hide the hero instead
     this.heroes[this.shown].root.visible = this.camPull > 2.8;
-    for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 5; // one between the camera and the hero (a dash goes through them) would fill the screen
+    // a drone close to the camera, or between it and the hero (a dash goes through them, a drill hangs ahead), would fill the screen
+    { const hp = this.heroes[this.shown].root.position, c = this.cam.position, ch = new T.Vector3().subVectors(hp, c), L = ch.length(); ch.normalize(); const v = new T.Vector3();
+      for (const o of this.drones.values()) { v.subVectors(o.root.position, c); const along = v.dot(ch), off = v.addScaledVector(ch, -along).length(); o.root.visible = o.root.position.distanceTo(c) > 5 && !(along > 0 && along < L - 0.5 && off < 2.2); } }
     // the landing spot: a dark disc straight below the hero on whatever is under them (the sun's shadow falls aside)
     if (!this.drop) { this.drop = new T.Mesh(new T.CircleGeometry(0.9, 24).rotateX(-PI / 2), new T.MeshBasicNodeMaterial({ color: 0x0b1f2a, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); this.drop.renderOrder = 2; this.scene.add(this.drop); }
     { let top = 0; for (let y = h.y; y > 0; y -= 0.5) if (insideSolid(h.x, y, h.z, 0.05, g.solids)) { top = y; while (insideSolid(h.x, top + 0.1, h.z, 0.05, g.solids)) top += 0.1; break; }
@@ -548,7 +550,7 @@ export class SkylineScene {
     // the hero stands where the mat's middle is on screen: x from the crop, 70% of the way down
     const sx = ((0.5 - u0) / uw - 0.5) * 2, sy = -(((vh - 0.22) / vh) * 2 - 1); cam.position.set(0, 0, 0); cam.lookAt(0, 0, -1);
     const eye = -sy * D * tan; cam.position.y = eye; cam.lookAt(0, eye, -1); cam.updateMatrixWorld();
-    const x = sx * D * tan * A; F.root.position.set(x, BODY_Y, -D); S.spin += dt; F.root.rotation.set(0, 0.45 + Math.sin(S.spin * 0.5) * 1.25, 0); // swings from a three-quarter front to show the back, then comes round again S.shadow.position.set(x, 0.01, -D);
+    const x = sx * D * tan * A; F.root.position.set(x, BODY_Y, -D); S.spin += dt; F.root.rotation.set(0, 0.35 + Math.sin(S.spin * 0.5) * 0.95, 0); // swings between the two three-quarter fronts, showing the pack and the parts on each side S.shadow.position.set(x, 0.01, -D);
     for (const f of S.fx) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.scale.multiplyScalar(1 + f.grow * dt); (f.s.material as T.Material).opacity = Math.min(1, (f.life / f.max) * 2); }
     S.fx = S.fx.filter((f) => { if (f.life > 0) return true; S.scene.remove(f.s); return false; });
     this.r.info.reset(); S.pipe.render();
