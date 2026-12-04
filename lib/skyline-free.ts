@@ -5,16 +5,24 @@
 // rooftop pads count first landings. Every verb is one the story teaches: fly, land, blast, carry. Deterministic like the
 // story: events come from a seeded generator of their own, so the story's draws are untouched.
 import {
-  CBD, DT, GLUTTONS, PADS, SOLIDS, SUPERTREES, TPS, WORLD, SkylineGame, BODY_Y, fwdOf, insideSolid, rng,
-  type Drone, type Ev, type Goal, type Pad, type Shape, type Who,
+  CBD, DT, GLUTTONS, PADS, SOLIDS, SUPERTREES, TPS, WORLD, SkylineGame, BODY_Y, fwdOf, rightOf, insideSolid, rng,
+  type Drone, type Ev, type Goal, type Pad, type Shape, type Tow, type Who,
 } from './skyline-game.js';
+import { TRAINING, VERBS, untrained, type SuitSave, type VerbId } from './skyline-suits.js';
 import { DISTRICTS, SUPERTREES_MORE, districtAt, districtById, districtPads } from './skyline-districts.js';
 
 /** v2 (the districts) keeps every v1 id and token index, so a v1 save carries over as it is (migrateFree) */
 export const FREE_KEY = 'skyline-free-v2', FREE_KEY_V1 = 'skyline-free-v1';
-export type EventKind = 'pack' | 'cat' | 'kite' | 'fall' | 'runaway';
+export type EventKind = 'pack' | 'cat' | 'kite' | 'fall' | 'runaway' | 'storm' | 'lift' | 'armoured' | 'speedy';
+/** the calls every hero gets */
 export const EVENT_KINDS: EventKind[] = ['pack', 'cat', 'kite', 'fall', 'runaway'];
-export const EVENT_NAMES: Record<EventKind, string> = { pack: 'Satay snatchers', cat: 'Stuck cat', kite: 'Stuck kite', fall: 'Falling tourist', runaway: 'Runaway drone' };
+/** the calls that need a suit power, and the power: they join the bag only once it is worn and trained */
+export const SUIT_KINDS: [EventKind, VerbId][] = [['storm', 'shield'], ['lift', 'tractor'], ['armoured', 'pods'], ['speedy', 'dash']];
+export const ALL_KINDS: EventKind[] = [...EVENT_KINDS, ...SUIT_KINDS.map(([k]) => k)];
+export const EVENT_NAMES: Record<EventKind, string> = {
+  pack: 'Satay snatchers', cat: 'Stuck cat', kite: 'Stuck kite', fall: 'Falling tourist', runaway: 'Runaway drone',
+  storm: 'Drone storm', lift: 'Heavy lift', armoured: 'Armoured snatchers', speedy: 'Speedy snatchers',
+};
 
 /** the rooftop pads Free Flight adds to the story's five: CBD towers, two Supertrees and the Gluttons Bay roof */
 const cbd = (i: number) => CBD[i];
@@ -134,12 +142,12 @@ export const JETS = [
 export const SKIES = [{ id: 'day', name: 'Day' }, { id: 'golden', name: 'Golden hour' }, { id: 'dusk', name: 'Dusk' }] as const;
 export type SkyId = (typeof SKIES)[number]['id'];
 export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId }
-export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: { pack: 0, cat: 0, kite: 0, fall: 0, runaway: 0 }, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' });
+export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || ((s.v as number) !== 2 && (s.v as number) !== 1)) return f;
   const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0), ids = (v: unknown, ok: (x: string) => boolean) => Array.isArray(v) ? [...new Set(v.map(String).filter(ok))] : [];
-  f.stars = n(s.stars); for (const k of EVENT_KINDS) f.events[k] = n((s.events as Record<string, unknown> | undefined)?.[k]);
+  f.stars = n(s.stars); for (const k of ALL_KINDS) f.events[k] = n((s.events as Record<string, unknown> | undefined)?.[k]);
   for (const c of COURSES) { const b = n((s.bests as Record<string, unknown> | undefined)?.[c.id]); if (b) f.bests[c.id] = b; }
   f.finished = ids(s.finished, (x) => COURSES.some((c) => c.id === x)); f.par = ids(s.par, (x) => COURSES.some((c) => c.id === x)); f.roofs = ids(s.roofs, (x) => ROOFTOPS.includes(x));
   f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < TOKENS.length))] : [];
@@ -157,17 +165,27 @@ export interface FreeEvent {
   pad: string | null; ids: number[]; downed: number; escaped: number; cx: number; cy: number; cz: number; a0: number; misses: number; wait: number;
 }
 export interface CourseRun { id: string; n: number; t: number; since: number }
-export interface FreeOpts { seed?: number; assist?: boolean; who?: Who; save?: FreeSave | null }
+export interface FreeOpts { seed?: number; assist?: boolean; who?: Who; save?: FreeSave | null; suit?: SuitSave | null }
+/** a bolt a storm drone (or a shield drill's practice drone, with foam) fires at the hero */
+export interface Bolt { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; foam: boolean }
+/** a training run: which power, how long it has run, how many of its targets are done */
+export interface Training { verb: VerbId; t: number; n: number; need: number; seen: number[] }
 const dist = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => Math.hypot(ax - bx, ay - by, az - bz);
 export const fmtT = (ticks: number) => (ticks / TPS).toFixed(1);
+const TRAINING_NAME: Record<VerbId, string> = { shield: 'Bubble shield', tractor: 'Tractor beam', pods: 'Rocket pods', dash: 'Sonic dash' };
+const FLOOR_Y = 0.8;
 
 export class FreeFlight extends SkylineGame {
   override readonly free: boolean = true;
   save: FreeSave; event: FreeEvent | null = null; course: CourseRun | null = null; guide: string | null = null; gap = 100; lastSite = ''; nearT = 0; done = 0; missed = 0;
   private fr: () => number; private bag: EventKind[] = [];
+  /** the suit's own draws (training spots, the power calls), apart from the events', so a hero with no upgrades sees the same city */
+  private sr: () => number; bolts: Bolt[] = []; training: Training | null = null; trainAt: [number, number, number] | null = null;
+  /** the heavy crate a lift call is about (where it is, and whether it has come to rest) */
+  crate: { x: number; y: number; z: number; rest: boolean } | null = null;
   constructor(o: FreeOpts = {}) {
-    super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0 });
-    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
+    super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
+    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
   }
   override get pads() { return FREE_PADS; }
   override get solids() { return FREE_SOLIDS; }
@@ -178,9 +196,11 @@ export class FreeFlight extends SkylineGame {
   // ---- the tick: events, courses, tokens ----
   protected override tickMode(ev: Ev[]) {
     const h = this.hero;
+    if (this.suit) this.tickTraining(ev);
     if (this.event) this.tickEvent(this.event, ev);
-    else if (!this.course && !this.guide && --this.gap <= 0) this.spawn(undefined, ev);
+    else if (!this.course && !this.guide && !this.training && !this.trainAt && --this.gap <= 0) this.spawn(undefined, ev);
     for (const d of this.drones) this.tickFreeDrone(d, ev);
+    if (this.bolts.length) this.tickBolts(ev);
     this.drones = this.drones.filter((d) => d.state !== 'defeat' || d.t < 50);
     this.tickCourse(ev);
     // golden tokens: fly into one to pick it up; a soft ping every couple of seconds while one is close
@@ -204,7 +224,7 @@ export class FreeFlight extends SkylineGame {
 
   /** start an event near the hero: the next kind from a shuffled bag whose nearest site is close enough, else a runaway drone */
   spawn(kind?: EventKind, ev: Ev[] = []): FreeEvent {
-    if (!this.bag.length) { this.bag = [...EVENT_KINDS]; for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.fr() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+    if (!this.bag.length) { this.bag = [...EVENT_KINDS, ...SUIT_KINDS.filter(([, v]) => this.has(v) && this.suit?.trained.includes(v)).map(([k]) => k)]; for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.fr() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
     const order = kind ? [kind] : [...this.bag]; let e: FreeEvent | null = null;
     for (const k of order) { e = this.make(k, !!kind); if (e) { const i = this.bag.indexOf(k); if (i >= 0) this.bag.splice(i, 1); break; } }
     if (!e) e = this.make('runaway', true)!;
@@ -216,6 +236,7 @@ export class FreeFlight extends SkylineGame {
   static readonly REACH = 80;
   private make(k: EventKind, force: boolean): FreeEvent | null {
     const h = this.hero, base = { kind: k, t: 0, item: 'none' as FreeEvent['item'], pad: null as string | null, ids: [] as number[], downed: 0, escaped: 0, cx: 0, cy: 0, cz: 0, a0: 0, misses: 0, wait: 0 };
+    if (k === 'storm' || k === 'lift' || k === 'armoured' || k === 'speedy') return this.makeSuit(k, base, force);
     if (k === 'pack') {
       const s = [...STALLS].sort((a, b) => this.far((a.x0 + a.x1) / 2, 0, (a.z0 + a.z1) / 2) - this.far((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2))[0];
       const sx = (s.x0 + s.x1) / 2, sz = (s.z0 + s.z1) / 2; if (!force && this.far(sx, 6, sz) > FreeFlight.REACH) return null;
@@ -258,6 +279,10 @@ export class FreeFlight extends SkylineGame {
   private idN = 5000; private nextId() { return this.idN++; }
   callText(e: FreeEvent): string {
     if (e.kind === 'pack') return `SwarmCo drones are nicking satay at ${e.where}!`;
+    if (e.kind === 'armoured') return `Armoured snatchers at ${e.where}! Palm blasts bounce off: crack them with rockets (U)`;
+    if (e.kind === 'speedy') return `Speedy snatchers at ${e.where}! Dash through them (X) to stun them, then blast`;
+    if (e.kind === 'storm') return `A SwarmCo drone storm ${e.where}! Hold K to shield from the bolts and blast them down`;
+    if (e.kind === 'lift') return `A crate of durians is too heavy to carry at ${e.where}: tow it with the tractor beam (hold I) to ${freePad(e.pad!).name}`;
     if (e.kind === 'runaway') return `A runaway delivery drone is loose ${e.where}! Blast it down`;
     if (e.kind === 'cat') return `A cat is stuck on ${e.where}!`;
     if (e.kind === 'kite') return `A kid's kite is stuck on ${e.where}!`;
@@ -267,6 +292,8 @@ export class FreeFlight extends SkylineGame {
   private tickFreeDrone(d: Drone, ev: Ev[]) {
     d.t++; if (d.state === 'defeat') return;
     if (d.state === 'hurt') { if (d.t >= 14) { d.state = d.prev === 'hurt' ? 'move' : d.prev; d.t = 0; } return; }
+    if (d.stun) { d.stun--; if (this.tow?.id !== d.id) d.y += Math.sin(d.t * 0.5) * 0.02; return; }
+    if (d.kind) return this.tickSuitDrone(d, ev);
     const e = this.event;
     if (d.parcel) {
       // the runaway: round and round a loop, bobbing, slower than the hero
@@ -278,13 +305,21 @@ export class FreeFlight extends SkylineGame {
     if (L < sp) { d.state = 'defeat'; d.t = 999; if (e) e.escaped++; ev.push({ k: 'escaped' }); return; }
     d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp;
   }
-  protected override damageDrone(d: Drone, n: number, ev: Ev[]) {
-    const was = d.state; super.damageDrone(d, n, ev); const e = this.event;
+  protected override damageDrone(d: Drone, n: number, ev: Ev[], rocket = false) {
+    const was = d.state; super.damageDrone(d, n, ev, rocket); const e = this.event;
     if (was !== 'defeat' && d.state === 'defeat' && e && e.ids.includes(d.id)) e.downed++;
+    const tr = this.training; if (tr && was !== 'defeat' && d.state === 'defeat' && (tr.verb === 'tractor' || tr.verb === 'pods') && d.kind && !tr.seen.includes(d.id)) { tr.seen.push(d.id); tr.n++; ev.push({ k: 'drill', n: tr.n, of: tr.need }); }
   }
 
   private tickEvent(e: FreeEvent, ev: Ev[]) {
     const h = this.hero; e.t++;
+    if (e.kind === 'lift') return this.tickLift(e, ev);
+    if (e.kind === 'storm' || e.kind === 'armoured' || e.kind === 'speedy') {
+      const live = this.drones.some((d) => e.ids.includes(d.id) && d.state !== 'defeat'), n = e.ids.length;
+      if (!live) return e.downed >= n - (e.kind === 'storm' ? 0 : 1) ? this.finish(e, 4 + (e.escaped === 0 ? 1 : 0), e.kind === 'storm' ? 'The drone storm is grounded!' : `Snatchers stopped! ${e.downed} of ${n} down`, ev) : this.miss(e, `The snatchers got away from ${e.where}. More will come`, ev);
+      if (e.t > e.limit) return this.miss(e, e.kind === 'storm' ? 'The drone storm blew over' : 'The snatchers got away. More will come', ev);
+      return;
+    }
     if (e.kind === 'pack') {
       const live = this.drones.some((d) => e.ids.includes(d.id) && d.state !== 'defeat');
       if (!live) { const n = e.ids.length, ok = e.downed >= n - 1; return ok ? this.finish(e, e.downed + (e.escaped === 0 ? 2 : 0), e.escaped ? `Satay saved! ${e.downed} of ${n} drones down` : 'Every drone down: the satay is safe!', ev) : this.miss(e, `The drones got away with the satay at ${e.where}. More will come`, ev); }
@@ -317,11 +352,12 @@ export class FreeFlight extends SkylineGame {
     this.event = null; this.done++; this.save.events[e.kind]++; this.addStars(stars, ev); this.gap = 240 + Math.floor(this.fr() * 180); ev.push({ k: 'done', kind: e.kind, stars, text });
   }
   private miss(e: FreeEvent, text: string, ev: Ev[]) {
+    if (this.crate) { this.crate = null; this.release(); }
     for (const d of this.drones) if (e.ids.includes(d.id) && d.state !== 'defeat') { d.state = 'defeat'; d.t = 999; }
     if (this.carrying) this.carrying = false; this.event = null; this.missed++; this.gap = 180 + Math.floor(this.fr() * 120); ev.push({ k: 'missed', kind: e.kind, text });
   }
   /** drop the event without a word (a course has started, or the menu is calling) */
-  cancelEvent() { const e = this.event; if (!e) return; for (const d of this.drones) if (e.ids.includes(d.id)) { d.state = 'defeat'; d.t = 999; } this.event = null; this.gap = 240; }
+  cancelEvent() { const e = this.event; if (!e) return; for (const d of this.drones) if (e.ids.includes(d.id)) { d.state = 'defeat'; d.t = 999; } this.event = null; this.gap = 240; if (this.crate) { this.crate = null; this.release(); } }
 
   protected override onLanded(p: Pad, ev: Ev[]) {
     ev.push({ k: 'land', pad: p.id });
@@ -333,7 +369,9 @@ export class FreeFlight extends SkylineGame {
   }
   protected override knockedOut(ev: Ev[]) {
     // no fail screen in Free Flight: shake it off on the nearest pad with full energy; anything carried goes back
-    const p = this.nearestPad(), h = this.hero; if (this.carrying) { this.carrying = false; const e = this.event; if (e) { e.item = 'stuck'; e.x = e.hx; e.y = e.hy; e.z = e.hz; e.t = 0; } }
+    const p = this.nearestPad(), h = this.hero; this.release(); this.bolts = [];
+    if (this.training) this.endTraining(false, ev);
+    if (this.carrying) { this.carrying = false; const e = this.event; if (e) { e.item = 'stuck'; e.x = e.hx; e.y = e.hy; e.z = e.hz; e.t = 0; } }
     Object.assign(h, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, state: 'stand', t: 0, pad: p.id, padFrom: null, left: null });
     this.hp = this.maxHp; this.invuln = 120; ev.push({ k: 'respawn' });
   }
@@ -361,8 +399,173 @@ export class FreeFlight extends SkylineGame {
   /** leave the course being raced (the log's button, or a long way off the line) */
   quitCourse(ev: Ev[] = []) { if (this.course) { ev.push({ k: 'quit', id: this.course.id }); this.course = null; } }
 
+  // ---- the suit's powers in Free Flight: the beam's extra targets, the crate, the new calls, the training runs ----
+  protected override get load() { return this.tow?.k === 'crate' ? VERBS.tractor.towSpeed : 1; }
+  protected override towTarget(): Tow | null {
+    const T = VERBS.tractor, cone = T.cone + (this.assist ? 0.25 : 0), e = this.event; let best = super.towTarget(), bs = best ? this.towScore(best) : Infinity;
+    const try1 = (t: Tow, x: number, y: number, z: number) => { const s = this.inCone(x, y, z, cone, T.range); if (s >= 0 && s < bs) { bs = s; best = t; } };
+    if (e && (e.kind === 'cat' || e.kind === 'kite') && e.item === 'stuck' && e.where !== FLYER_SITE && !this.carrying) try1({ k: 'item', id: 0 }, e.x, e.y, e.z);
+    if (e?.kind === 'lift' && this.crate) try1({ k: 'crate', id: 0 }, this.crate.x, this.crate.y, this.crate.z);
+    return best;
+  }
+  private towScore(t: Tow) { const d = this.drones.find((q) => q.id === t.id); return d ? this.inCone(d.x, d.y, d.z, Math.PI, 1e9) : Infinity; }
+  protected override reel(t: Tow, ev: Ev[]): boolean {
+    const h = this.hero, e = this.event;
+    if (t.k === 'drone') { const d = this.drones.find((q) => q.id === t.id); if (d) d.armour = false; return super.reel(t, ev); }
+    if (t.k === 'item') {
+      if (!e || e.item !== 'stuck' || this.carrying) return false; const dx = h.x - e.x, dy = h.y + BODY_Y - e.y, dz = h.z - e.z, L = Math.hypot(dx, dy, dz); if (L > VERBS.tractor.range + 10) return false;
+      if (L < this.catchR) { e.item = 'held'; this.carrying = true; h.left = null; ev.push({ k: 'pickup', kind: e.kind }); ev.push({ k: 'reeled' }); return false; }
+      const sp = VERBS.tractor.reel * DT; e.x += dx / L * sp; e.y += dy / L * sp; e.z += dz / L * sp; return true;
+    }
+    const c = this.crate; if (!c || !e) return false; const [fx, fz] = fwdOf(h.yaw), tx = h.x - fx * 1.5, ty = h.y - 3.2, tz = h.z - fz * 1.5, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, L = Math.hypot(dx, dy, dz);
+    if (L > VERBS.tractor.range + 10) return false; const sp = Math.min(L, 22 * DT); if (L > 1e-6) { c.x += dx / L * sp; c.y += dy / L * sp; c.z += dz / L * sp; } c.rest = false; return true;
+  }
+  protected override onStun(d: Drone, ev: Ev[]) {
+    super.onStun(d, ev); d.satay = false; const tr = this.training;
+    if (tr?.verb === 'dash' && d.kind === 'drill' && !tr.seen.includes(d.id)) { tr.seen.push(d.id); tr.n++; ev.push({ k: 'drill', n: tr.n, of: tr.need }); }
+  }
+  /** a spot in open air about `far` ahead (or round about), for a training run or a storm */
+  private openSpot(far: number, R: number): [number, number, number] {
+    const h = this.hero, [fx, fz] = fwdOf(h.yaw), cy = Math.max(12, Math.min(70, h.y + 2));
+    for (const f of [far, far * 0.7, far * 1.4]) for (let k = 0; k < 8; k++) {
+      const a = Math.atan2(fz, fx) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4), cx = h.x + Math.cos(a) * f, cz = h.z + Math.sin(a) * f;
+      if (cx < WORLD.x0 + R + 6 || cx > WORLD.x1 - R - 6 || cz < WORLD.z0 + R + 6 || cz > WORLD.z1 - R - 6) continue;
+      let clear = true; for (let q = 0; q < 12 && clear; q++) { const b = (q / 12) * Math.PI * 2; for (const dy of [-3, 0, 3]) if (insideSolid(cx + Math.cos(b) * R, cy + dy, cz + Math.sin(b) * R, 3, FREE_SOLIDS)) clear = false; }
+      if (!clear || insideSolid(cx, cy, cz, 4, FREE_SOLIDS)) continue; return [cx, cy, cz];
+    }
+    return [...[...LOOPS].sort((p, q) => this.far(p[0], p[1], p[2]) - this.far(q[0], q[1], q[2]))[0]] as [number, number, number];
+  }
+  private makeSuit(k: EventKind, base: Omit<FreeEvent, 'where' | 'limit' | 'x' | 'y' | 'z' | 'hx' | 'hy' | 'hz'>, force: boolean): FreeEvent | null {
+    const r = this.sr;
+    if (k === 'storm') {
+      const [cx, cy, cz] = this.openSpot(40, 14), d0 = districtAt(cx, cz), e: FreeEvent = { ...base, where: d0 === 'bay' ? 'over the bay' : `over ${districtById(d0).name}`, limit: 60 * TPS, x: cx, y: cy, z: cz, hx: cx, hy: cy, hz: cz, cx, cy, cz };
+      const n = this.assist ? 3 : 4;
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r(); const d: Drone = { id: this.nextId(), x: cx + Math.cos(a) * 10, y: cy + 2, z: cz + Math.sin(a) * 10, hp: 2, state: 'move', t: -i * 40, satay: false, ex: 0, ey: 0, ez: 0, boss: false, face: 0, prev: 'move', kind: 'storm' }; this.drones.push(d); e.ids.push(d.id); }
+      return e;
+    }
+    if (k === 'lift') {
+      const near = [...FREE_PADS].filter((p) => p.id !== 'merlion' || true).sort((a, b) => this.far(a.x, a.y, a.z) - this.far(b.x, b.y, b.z));
+      const from = near.find((p) => this.far(p.x, p.y, p.z) > 12) ?? near[0]; if (!force && this.far(from.x, from.y, from.z) > FreeFlight.REACH) return null;
+      const to = near.filter((p) => p.id !== from.id && Math.hypot(p.x - from.x, p.z - from.z) > 45 && Math.hypot(p.x - from.x, p.z - from.z) < 140 && Math.abs(p.y - from.y) < 50)[0] ?? near.find((p) => p.id !== from.id)!;
+      this.crate = { x: from.x + 1.5, y: from.y + 0.7, z: from.z, rest: true };
+      return { ...base, where: from.name, limit: 90 * TPS, x: this.crate.x, y: this.crate.y, z: this.crate.z, hx: this.crate.x, hy: this.crate.y, hz: this.crate.z, pad: to.id };
+    }
+    // armoured or speedy snatchers raid the nearest hawker stall, like the satay pack
+    const s = [...STALLS].sort((a, b) => this.far((a.x0 + a.x1) / 2, 0, (a.z0 + a.z1) / 2) - this.far((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2))[0];
+    const sx = (s.x0 + s.x1) / 2, sz = (s.z0 + s.z1) / 2; if (!force && this.far(sx, 6, sz) > FreeFlight.REACH) return null;
+    const e: FreeEvent = { ...base, where: s.name, limit: 60 * TPS, x: sx, y: s.h + 4, z: sz, hx: sx, hy: s.h + 4, hz: sz }, n = this.assist ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      const gx = s.x0 + r() * (s.x1 - s.x0), a = r() * Math.PI * 2;
+      const d: Drone = { id: this.nextId(), x: gx, y: s.h + 3 + r() * 2, z: sz, hp: k === 'speedy' ? 3 : 2, state: 'idle', t: -i * 20, satay: true, ex: gx + Math.cos(a) * 110, ey: 26 + r() * 14, ez: sz + Math.sin(a) * 95, boss: false, face: 0, prev: 'idle' };
+      if (k === 'armoured') d.armour = true; else d.kind = 'speedy'; this.drones.push(d); e.ids.push(d.id);
+    }
+    return e;
+  }
+  /** the suit's drones: a storm circles the hero and fires bolts; speedy snatchers make off fast; drills hang still and (for the shield) fire foam */
+  private tickSuitDrone(d: Drone, ev: Ev[]) {
+    const h = this.hero, tr = this.training;
+    if (d.kind === 'speedy') {
+      if (d.state === 'idle') { if (d.t >= (this.assist ? 150 : 100)) { d.state = 'move'; d.t = 0; } return; }
+      const dx = d.ex - d.x, dy = d.ey - d.y, dz = d.ez - d.z, L = Math.hypot(dx, dy, dz), sp = (this.assist ? 9 : 11) * DT; d.face = Math.atan2(dx, dz);
+      if (L < sp) { d.state = 'defeat'; d.t = 999; if (this.event) this.event.escaped++; ev.push({ k: 'escaped' }); return; }
+      d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp; return;
+    }
+    if (d.kind === 'storm') {
+      if (d.t < 0) return; const wind = this.assist ? 70 : 50;
+      if (d.state === 'windup') { d.face = Math.atan2(h.x - d.x, h.z - d.z); if (d.t >= wind) { this.fireBolt(d, false); d.state = 'move'; d.t = 0; } return; }
+      const a = d.id * 1.7 + this.t * 0.012, tx = h.x + Math.cos(a) * 16, tz = h.z + Math.sin(a) * 16, ty = h.y + 5; d.x += (tx - d.x) * 0.02; d.y += (ty - d.y) * 0.02; d.z += (tz - d.z) * 0.02; d.face = Math.atan2(h.x - d.x, h.z - d.z);
+      if (d.t >= (this.assist ? 130 : 95)) { d.state = 'windup'; d.t = 0; } return;
+    }
+    // a drill: hangs where it was put, bobbing; the shield drill's drones take turns to flash red and fire foam
+    d.y = d.ey + Math.sin((this.t + d.id * 20) * 0.04) * 0.4; d.face = Math.atan2(h.x - d.x, h.z - d.z);
+    if (tr?.verb === 'shield' && d.kind === 'drill') {
+      const turn = this.assist ? 100 : 80, mine = Math.floor(tr.t / turn) % 3 === d.ex, ph = tr.t % turn;
+      if (mine && ph === 1) { d.state = 'windup'; d.t = 0; } if (d.state === 'windup' && d.t >= 42) { this.fireBolt(d, true); d.state = 'idle'; d.t = 0; }
+    }
+  }
+  private fireBolt(d: Drone, foam: boolean) {
+    const h = this.hero, dx = h.x - d.x, dy = h.y + BODY_Y - d.y, dz = h.z - d.z, L = Math.hypot(dx, dy, dz) || 1, sp = foam ? 12 : 16;
+    this.bolts.push({ x: d.x, y: d.y, z: d.z, vx: dx / L * sp, vy: dy / L * sp, vz: dz / L * sp, t: 0, foam });
+  }
+  private tickBolts(ev: Ev[]) {
+    const h = this.hero;
+    for (const b of this.bolts) {
+      b.t++; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
+      if (Math.hypot(h.x - b.x, h.y + BODY_Y - b.y, h.z - b.z) < (this.shieldOn ? VERBS.shield.radius : 1.3)) {
+        b.t = 999; if (!b.foam) { this.hurtHero(ev); continue; }
+        const tr = this.training; if (this.shieldOn) { ev.push({ k: 'block' }); if (tr?.verb === 'shield') { tr.n++; ev.push({ k: 'drill', n: tr.n, of: tr.need }); } } else ev.push({ k: 'splat' });
+        continue;
+      }
+      if (insideSolid(b.x, b.y, b.z, 0.01, this.solids)) b.t = 999;
+    }
+    this.bolts = this.bolts.filter((b) => b.t < 240);
+  }
+  /** the heavy crate: towed by the beam, falls when let go, delivered when it is set down by the named pad */
+  private tickLift(e: FreeEvent, ev: Ev[]) {
+    const c = this.crate; if (!c) return this.miss(e, 'The crate went missing', ev);
+    if (this.tow?.k !== 'crate' && !c.rest) { c.y -= 7 * DT; if (c.y <= FLOOR_Y || insideSolid(c.x, c.y - 0.5, c.z, 0.3, this.solids)) c.rest = true; }
+    e.x = c.x; e.y = c.y; e.z = c.z; const p = freePad(e.pad!);
+    if (Math.hypot(c.x - p.x, c.z - p.z) < p.r + 2.5 && c.y - p.y < 6 && c.y - p.y > -2) { this.release(); this.crate = null; return this.finish(e, 4, `Durians delivered to ${p.name}! The stall owner is thrilled`, ev); }
+    if (e.t > e.limit) { this.release(); this.crate = null; return this.miss(e, 'A lorry came for the durians in the end', ev); }
+  }
+  private liftGoal(e: FreeEvent): Goal {
+    const p = freePad(e.pad!);
+    if (this.tow?.k === 'crate') return { x: p.x, y: p.y, z: p.z, label: `Towing the durian crate: keep holding I and fly it to ${p.name}`, kind: 'pad' };
+    return { x: e.x, y: e.y, z: e.z, label: `A crate of durians at ${e.where}: face it and hold I to tow it to ${p.name}`, kind: 'item' };
+  }
+
+  // the training runs: a beacon goes out for a power bought but not yet trained; flying into it starts a short drill
+  private tickTraining(ev: Ev[]) {
+    const h = this.hero, v = untrained(this.suit), tr = this.training;
+    if (tr) {
+      tr.t++;
+      if (tr.n >= tr.need) return this.endTraining(true, ev);
+      if (tr.t > TRAINING[tr.verb].seconds * TPS) return this.endTraining(false, ev);
+      return;
+    }
+    if (!v) { this.trainAt = null; return; }
+    if (!this.trainAt) { if (h.state === 'stand' || this.carrying || this.course) return; this.trainAt = this.openSpot(30, 6); ev.push({ k: 'trainbeacon', verb: v }); return; }
+    const [x, y, z] = this.trainAt; if (!this.carrying && h.state !== 'stand' && dist(h.x, h.y + BODY_Y, h.z, x, y, z) < 8) this.startTraining(v, ev);
+  }
+  startTraining(v: VerbId, ev: Ev[] = []) {
+    this.cancelEvent(); this.quitCourse(); this.guide = null; this.trainAt = null; this.bolts = []; this.power = this.powerMax;
+    const h = this.hero, [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw), y = h.y + BODY_Y, T = TRAINING[v];
+    this.training = { verb: v, t: 0, n: 0, need: T.need, seen: [] };
+    const put = (ahead: number, side: number, up: number, hp: number, kind: Drone['kind'], i: number, armour = false) => {
+      const d: Drone = { id: this.nextId(), x: h.x + fx * ahead + rx * side, y: y + up, z: h.z + fz * ahead + rz * side, hp, state: 'idle', t: 0, satay: false, ex: i, ey: y + up, ez: 0, boss: false, face: 0, prev: 'idle', kind }; if (armour) d.armour = true; this.drones.push(d);
+    };
+    if (v === 'shield') [-7, 0, 7].forEach((s, i) => put(15, s, 1.5, 99, 'drill', i));
+    if (v === 'tractor') [-9, 0, 9].forEach((s, i) => put(26, s, 1, 1, 'drill', i, true));
+    if (v === 'pods') [-9, -3, 3, 9].forEach((s, i) => put(26, s, 2, 1, 'balloon', i, true));
+    if (v === 'dash') [5, 8, 11].forEach((a, i) => put(a, 0, 0, 99, 'drill', i));
+    ev.push({ k: 'train', verb: v });
+  }
+  private endTraining(ok: boolean, ev: Ev[]) {
+    const tr = this.training!; this.training = null; this.bolts = []; this.release();
+    for (const d of this.drones) if (d.kind === 'drill' || d.kind === 'balloon') { d.state = 'defeat'; d.t = 999; }
+    if (ok) { if (this.suit && !this.suit.trained.includes(tr.verb)) { this.suit.trained.push(tr.verb); this.addStars(3, ev); ev.push({ k: 'trained', verb: tr.verb, stars: 3 }); } else ev.push({ k: 'trained', verb: tr.verb, stars: 0 }); this.gap = 240; }
+    else ev.push({ k: 'trainfail', verb: tr.verb });
+  }
+  private trainGoal(tr: Training): Goal {
+    const h = this.hero, left = Math.max(0, Math.ceil(TRAINING[tr.verb].seconds - tr.t / TPS)), tail = ` (${tr.n} of ${tr.need} · ${left} s)`;
+    const ds = this.drones.filter((d) => (d.kind === 'drill' || d.kind === 'balloon') && d.state !== 'defeat' && !tr.seen.includes(d.id));
+    let d = ds[0]; if (tr.verb === 'shield') d = ds.find((q) => q.state === 'windup') ?? ds[1] ?? ds[0];
+    const at = d ? { x: d.x, y: d.y, z: d.z } : { x: h.x, y: h.y, z: h.z };
+    const label = tr.verb === 'shield' ? (this.shieldOn ? `Shield up! Foam bounces off${tail}` : ds.some((q) => q.state === 'windup') ? `Red flash! Hold K to raise the shield${tail}` : `Wait for a red flash, then hold K${tail}`)
+      : tr.verb === 'tractor' ? (this.tow ? `Reeling in: keep holding I${tail}` : `Face a drone and hold I to reel it in${tail}`)
+      : tr.verb === 'pods' ? `Face the balloons and tap U: rockets lock on${tail}` : `Face the drones and tap X to dash through them${tail}`;
+    return { ...at, label, kind: 'drone' };
+  }
+
   override goal(): Goal {
     const h = this.hero, e = this.event, c = this.course;
+    const tr = this.training; if (tr) return this.trainGoal(tr);
+    if (e?.kind === 'lift') return this.liftGoal(e);
+    if (e && (e.kind === 'storm' || e.kind === 'armoured' || e.kind === 'speedy')) {
+      const ds = this.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat'); let d = ds[0], bd = Infinity; for (const q of ds) { const k = dist(q.x, q.y, q.z, h.x, h.y, h.z); if (k < bd) { bd = k; d = q; } }
+      if (d) return { x: d.x, y: d.y, z: d.z, label: e.kind === 'storm' ? `Drone storm: hold K to shield from the bolts, blast the drones (${ds.length} left)` : e.kind === 'armoured' ? `Armoured snatchers: tap U for rockets to crack them (${ds.length} left)` : `Speedy snatchers: tap X to dash through them, then blast (${ds.length} left)`, kind: 'drone' };
+    }
+    if (!e && !c && this.trainAt) { const [x, y, z] = this.trainAt, v = untrained(this.suit)!; return { x, y, z, label: `New power: ${TRAINING_NAME[v]}. Fly into the gold beacon to train`, kind: 'beacon' }; }
     if (e) {
       if (e.kind === 'pack' || e.kind === 'runaway') {
         const ds = this.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat'); let d = ds[0], bd = Infinity; for (const q of ds) { const k = dist(q.x, q.y, q.z, h.x, h.y, h.z); if (k < bd) { bd = k; d = q; } }

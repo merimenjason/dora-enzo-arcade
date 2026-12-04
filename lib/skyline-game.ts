@@ -6,6 +6,7 @@
 // The city round the bay (the Singapore River, Chinatown, Kallang and the rest of Gardens by the Bay) is data in
 // lib/skyline-districts.ts: its buildings are solid here too, so a hero can fly anywhere, but the stages stay in Marina Bay.
 import { WORLD, districtAt, districtById, districtSolids, type DistrictId } from './skyline-districts.js';
+import { ARMOUR_HP, POWER_MAX, POWER_REFILL, REFILL_WAIT, SPEED_MUL, VERBS, VERB_ORDER, worn, type SuitSave, type VerbId } from './skyline-suits.js';
 export const TPS = 60;
 export const DT = 1 / TPS;
 export const SAVE_KEY = 'skyline-run-v1';
@@ -124,11 +125,16 @@ export const STAGES: StageDef[] = [
 
 export type HeroState = 'stand' | 'takeoff' | 'fly' | 'land' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer';
 /** what the hero is doing this tick, for the animation; every one has its own clip */
-export type Pose = 'hover' | 'stand' | 'fly' | 'boost' | 'back' | 'strafeL' | 'strafeR' | 'up' | 'down' | 'takeoff' | 'land' | 'blast' | 'charge' | 'beam' | 'carry' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer';
+export type Pose = 'hover' | 'stand' | 'fly' | 'boost' | 'back' | 'strafeL' | 'strafeR' | 'up' | 'down' | 'takeoff' | 'land' | 'blast' | 'charge' | 'beam' | 'carry' | 'hurt' | 'ko' | 'recover' | 'switch' | 'cheer'
+  // the suit's four powers (lib/skyline-suits.ts): their clips are in public/art/skyline/suit/clips-<who>.glb
+  | 'shield' | 'tractor' | 'rockets' | 'dash';
 export const HERO_CLIPS: Record<Pose, string> = {
   hover: 'sk-hover', stand: 'sk-stand', fly: 'sk-fly', boost: 'sk-boost', back: 'sk-back', strafeL: 'sk-strafe-l', strafeR: 'sk-strafe-r', up: 'sk-up', down: 'sk-down',
   takeoff: 'sk-takeoff', land: 'sk-land', blast: 'sk-blast', charge: 'sk-charge', beam: 'sk-beam', carry: 'sk-carry', hurt: 'sk-hurt', ko: 'sk-ko', recover: 'sk-recover', switch: 'sk-switch', cheer: 'sk-cheer',
+  shield: 'sk-shield', tractor: 'sk-tractor', rockets: 'sk-rockets', dash: 'sk-dash',
 };
+/** the poses the suit's powers add (their clips live in the suit's own clip files, not the hero glbs) */
+export const SUIT_POSES: Pose[] = ['shield', 'tractor', 'rockets', 'dash'];
 export type DroneState = 'idle' | 'move' | 'windup' | 'attack' | 'hurt' | 'defeat';
 export const DRONE_CLIPS: Record<DroneState, string> = { idle: 'idle', move: 'move', windup: 'windup', attack: 'attack', hurt: 'hurt', defeat: 'defeat' };
 export type BossAttack = 'slam' | 'launch' | 'sweep';
@@ -139,11 +145,23 @@ export const BOSS_CLIPS: Record<string, string> = {
 };
 
 export interface Hero { x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number; state: HeroState; t: number; pad: string | null; padFrom: [number, number] | null; left: string | null }
-export interface Drone { id: number; x: number; y: number; z: number; hp: number; state: DroneState; t: number; satay: boolean; ex: number; ez: number; ey: number; boss: boolean; face: number; prev: DroneState; parcel?: boolean }
+export interface Drone {
+  id: number; x: number; y: number; z: number; hp: number; state: DroneState; t: number; satay: boolean; ex: number; ez: number; ey: number; boss: boolean; face: number; prev: DroneState; parcel?: boolean;
+  /** the suit's powers: stunned by a dash (ticks left), armoured (only rockets crack it), a Free Flight call's kind of drone, a training drill's */
+  stun?: number; armour?: boolean; kind?: 'storm' | 'speedy' | 'drill' | 'balloon';
+}
+/** a mini-rocket from the shoulder pods: homes in on its target (a drone's id, 0 the crane-mech's cab, null straight on) */
+export interface Rocket { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; to: number | null; t: number }
+/** what the tractor beam has hold of: a drone, or a Free Flight item (the stuck cat or kite, the heavy crate) */
+export interface Tow { k: 'drone' | 'item' | 'crate'; id: number }
 export interface Shot { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; to: number | null; t: number }
 export interface Worker { x: number; y: number; z: number; state: 'hang' | 'fall' | 'held' | 'splash' | 'safe'; t: number }
 export interface Boss { hp: number; max: number; phase: number; state: BossState; t: number; attack: BossAttack; tx: number; tz: number; ty: number; face: number; cd: number; n: number; hurtT: number; safeT: number; open: number }
-export interface Input { mx: number; sx: number; up: boolean; down: boolean; boost: boolean; turn: number; look: number; fire: boolean; swap: boolean }
+export interface Input {
+  mx: number; sx: number; up: boolean; down: boolean; boost: boolean; turn: number; look: number; fire: boolean; swap: boolean;
+  /** the suit's powers: hold K for the shield and I for the tractor beam, tap U for the rockets and X to dash */
+  shield?: boolean; tractor?: boolean; pods?: boolean; dash?: boolean;
+}
 export const NONE: Input = { mx: 0, sx: 0, up: false, down: false, boost: false, turn: 0, look: 0, fire: false, swap: false };
 export type Ev =
   | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'charged' } | { k: 'beam'; hits: number }
@@ -154,6 +172,12 @@ export type Ev =
   | { k: 'call'; kind: string; text: string } | { k: 'done'; kind: string; stars: number; text: string } | { k: 'missed'; kind: string; text: string } | { k: 'pickup'; kind: string }
   | { k: 'token'; n: number; of: number } | { k: 'roof'; pad: string; n: number; of: number } | { k: 'near' } | { k: 'respawn' } | { k: 'escaped' }
   | { k: 'district'; id: DistrictId; name: string }
+  // the suit's powers: the shield up or down (or popped, out of power), a hit it stopped, the beam taking hold and reeling a
+  // drone all the way in, a rocket volley, a dash and each drone it stuns, an armoured shell cracked, a power with too little charge
+  | { k: 'shield'; on: boolean; pop?: boolean } | { k: 'block' } | { k: 'tow'; what: Tow['k'] } | { k: 'reeled' } | { k: 'rockets'; n: number; locks: number }
+  | { k: 'dash' } | { k: 'stun' } | { k: 'crack' } | { k: 'nopower'; verb: VerbId }
+  // Free Flight's training runs: a beacon put out, a run started, a target done, the run passed or run out of time
+  | { k: 'trainbeacon'; verb: VerbId } | { k: 'train'; verb: VerbId } | { k: 'drill'; n: number; of: number } | { k: 'trained'; verb: VerbId; stars: number } | { k: 'trainfail'; verb: VerbId } | { k: 'splat' }
   | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
 
 export function rng(seed: number) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -204,7 +228,7 @@ export interface Goal { x: number; y: number; z: number; label: string; kind: Go
 export interface Stats { rings: number; drones: number; hits: number; kos: number; misses: number; time: number }
 /** a run carried over from the save: its totals so far, and whether it began at stage 1 (only those set a best time) */
 export interface Run extends Stats { full: boolean }
-export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who; run?: Run | null }
+export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who; run?: Run | null; suit?: SuitSave | null }
 
 export class SkylineGame {
   readonly seed: number; readonly assist: boolean; private r: () => number;
@@ -217,16 +241,31 @@ export class SkylineGame {
   district: DistrictId = 'bay';
   pose: Pose = 'stand'; stageT = 0; stats: Stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 }; full = true;
   private ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
+  // ---- the suit (lib/skyline-suits.ts): nothing here runs unless an upgrade is worn, so a plain run is the same tick for tick
+  suit: SuitSave | null = null; thrust = 0; armour = 0; cells = 0; verbs: VerbId[] = [];
+  /** the power bar the four verbs draw on, and how long since one last drew on it */
+  power = 0; powerMax = 0; idle = 0;
+  shieldOn = false; tow: Tow | null = null; rockets: Rocket[] = []; podCd = 0; podT = 0; dashT = 0; dashCd = 0; dashDir: [number, number, number] = [0, 0, -1];
+  private prevPods = false; private prevDash = false; private shieldBlock = 0;
 
   constructor(o: Opts = {}) {
     this.seed = o.seed ?? 1; this.assist = o.assist !== false; this.r = rng(this.seed * 7919 + 13); this.who = o.who ?? 'dora';
-    this.maxHp = this.assist ? HP.assist : HP.strict; this.hp = this.maxHp;
+    this.maxHp = this.assist ? HP.assist : HP.strict; this.hp = this.maxHp; this.wear(o.suit ?? null);
     const m = padById('merlion'); this.hero = { x: m.x, y: m.y, z: m.z, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, state: 'stand', t: 0, pad: 'merlion', padFrom: null, left: null };
     const s = clamp(Math.floor(o.stage ?? 0), 0, STAGES.length - 1); this.stage = s;
     if (s > 0) { const r = o.run; this.full = !!r?.full; if (r) this.stats = { rings: r.rings, drones: r.drones, hits: r.hits, kos: r.kos, misses: r.misses, time: r.time }; }
     if (s > 0) { this.active = false; const [x, y, z, yaw] = STAGES[s].start; Object.assign(this.hero, { x: x - 18 * Math.sin(yaw + Math.PI), y, z: z - 18 * Math.cos(yaw + Math.PI), yaw, state: 'fly', pad: null }); }
     else this.begin(0, false);
   }
+  /** put the suit on (or a new one after the Workshop): its stat tiers, its verbs, the energy cells and the power bar */
+  wear(s: SuitSave | null) {
+    this.suit = s; const was = this.maxHp; this.thrust = worn(s, 'thrusters'); this.armour = worn(s, 'armour'); this.cells = worn(s, 'cells');
+    this.verbs = VERB_ORDER.filter((v) => worn(s, v) > 0);
+    this.maxHp = (this.assist ? HP.assist : HP.strict) + ARMOUR_HP[this.armour]; if (this.maxHp !== was) this.hp = Math.max(1, Math.min(this.maxHp, this.hp + this.maxHp - was));
+    this.powerMax = this.verbs.length ? POWER_MAX[this.cells] : 0; this.power = Math.min(this.power || this.powerMax, this.powerMax);
+    if (!this.verbs.includes('shield')) this.shieldOn = false; if (!this.verbs.includes('tractor')) this.tow = null;
+  }
+  has(v: VerbId) { return this.verbs.includes(v); }
   get ringR() { return this.assist ? RING_R.assist : RING_R.strict; }
   get catchR() { return this.assist ? 6.5 : 4.5; }
   get stageDef() { return STAGES[this.stage]; }
@@ -236,6 +275,7 @@ export class SkylineGame {
   begin(n: number, place: boolean) {
     this.stage = n; this.active = true; this.failed = ''; this.failT = 0; this.stageT = 0; this.drones = []; this.shots = []; this.worker = null; this.carrying = false; this.boss = null; this.beam = 0; this.hold = 0; this.charged = false;
     this.hp = this.maxHp; this.invuln = 0;
+    if (this.verbs.length) { this.power = this.powerMax; this.shieldOn = false; this.tow = null; this.rockets = []; this.dashT = 0; }
     if (place) { const [x, y, z, yaw] = STAGES[n].start; Object.assign(this.hero, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, state: n === 0 ? 'stand' : 'fly', t: 0, pad: n === 0 ? 'merlion' : null, padFrom: null, left: null }); }
     if (n === 0) this.rings = 0;
     if (n === 1) this.landed = [];
@@ -303,9 +343,11 @@ export class SkylineGame {
     // switching heroes: Tab, any time the hero is not knocked out
     const swap = inp.swap && !this.prevSwap; this.prevSwap = inp.swap;
     if (swap && this.swapCd === 0 && h.state !== 'ko' && h.state !== 'land' && h.state !== 'takeoff') { this.who = this.who === 'dora' ? 'enzo' : 'dora'; this.swapCd = SWITCH_CD; ev.push({ k: 'switch', who: this.who }); if (h.state !== 'stand') { h.state = 'switch'; h.t = 0; } }
+    if (this.verbs.length) this.powers(inp, ev);
     this.moveHero(inp, ev);
     this.fire(inp, ev);
     this.tickShots(ev);
+    if (this.rockets.length) this.tickRockets(ev);
     this.tickMode(ev);
     const dn = districtAt(h.x, h.z); if (dn !== this.district) { this.district = dn; ev.push({ k: 'district', id: dn, name: districtById(dn).name }); }
     this.pose = this.poseOf(inp);
@@ -344,10 +386,12 @@ export class SkylineGame {
       if (h.y > p.y + 0.01) { const dy = Math.min(h.y - p.y, 16 * DT); h.vy = -dy / DT; h.y -= dy; h.x += (tx - h.x) * 0.12; h.z += (tz - h.z) * 0.12; h.t = 0; return; }
       h.y = p.y; if (k >= 1) { h.state = 'stand'; h.t = 0; this.onLanded(p, ev); } return;
     }
+    // a sonic dash: a fixed hop along its direction, then a dead stop (no momentum, as all flight)
+    if (this.dashT > 0) { this.dashT--; const k = VERBS.dash.dist / VERBS.dash.ticks, [dx, dy, dz] = this.dashDir; h.vx = dx * k * TPS; h.vy = dy * k * TPS; h.vz = dz * k * TPS; h.x += dx * k; h.y += dy * k; h.z += dz * k; this.collide(ev); this.dashStun(ev); if (!this.dashT) { h.vx = h.vy = h.vz = 0; } return; }
     // flying: velocity straight from the keys
     const [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw); let mx = inp.mx, sx = inp.sx; const n = Math.hypot(mx, sx); if (n > 1) { mx /= n; sx /= n; }
-    const boost = inp.boost && (n > 0 || inp.up || inp.down) ? BOOST[this.who] : 1, sp = SPEED * boost * (this.carrying ? 0.85 : 1);
-    h.vx = (fx * mx + rx * sx) * sp; h.vz = (fz * mx + rz * sx) * sp; h.vy = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * CLIMB * (boost > 1 ? 1.4 : 1);
+    const boost = inp.boost && (n > 0 || inp.up || inp.down) ? BOOST[this.who] : 1, sp = SPEED * boost * (this.carrying ? 0.85 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1) * this.load;
+    h.vx = (fx * mx + rx * sx) * sp; h.vz = (fz * mx + rz * sx) * sp; h.vy = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * CLIMB * (boost > 1 ? 1.4 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1);
     // the pad just left can't catch the hero again until they have flown off it (pressing C to head down to the next one must not re-land)
     if (h.left) { const q = this.padOf(h.left); if (Math.hypot(q.x - h.x, q.z - h.z) > this.padReach(q) + 0.5) h.left = null; }
     // pressing down over a pad lands on it
@@ -372,6 +416,100 @@ export class SkylineGame {
     ev.push({ k: 'clear', n: this.stage });
     if (this.stage === STAGES.length - 1) { this.won = true; this.hero.state = 'cheer'; this.hero.t = 0; ev.push({ k: 'win' }); return; }
     this.stage++; this.active = false; this.drones = this.drones.filter((d) => d.state === 'defeat');
+  }
+
+  // ---- the suit's powers ----
+  /** speed while towing (Free Flight's heavy crate slows the hero) */
+  protected get load() { return 1; }
+  private powers(inp: Input, ev: Ev[]) {
+    const h = this.hero, can = h.state === 'fly' || h.state === 'switch' || h.state === 'hurt', used = this.shieldOn || !!this.tow;
+    if (this.podCd > 0) this.podCd--; if (this.podT > 0) this.podT--; if (this.dashCd > 0) this.dashCd--; if (this.shieldBlock > 0) this.shieldBlock--;
+    // the power bar refills once nothing has drawn on it for a moment
+    if (used) this.idle = 0; else if (++this.idle > REFILL_WAIT) this.power = Math.min(this.powerMax, this.power + POWER_REFILL[this.cells] * DT);
+    // the bubble shield: held up while K is down and there is power; at empty it pops and needs some charge back first
+    if (this.has('shield')) {
+      const S = VERBS.shield, want = !!inp.shield && (can || h.state === 'takeoff');
+      if (want && !this.shieldOn) { if (this.power >= S.minStart) { this.shieldOn = true; ev.push({ k: 'shield', on: true }); } else if (!this.prevShield) ev.push({ k: 'nopower', verb: 'shield' }); }
+      else if (!want && this.shieldOn) { this.shieldOn = false; ev.push({ k: 'shield', on: false }); }
+      if (this.shieldOn) { this.power -= S.drain * DT; if (this.power <= 0) { this.power = 0; this.shieldOn = false; ev.push({ k: 'shield', on: false, pop: true }); } }
+      this.prevShield = !!inp.shield;
+    }
+    // the tractor beam: held on the target in front while I is down
+    if (this.has('tractor')) {
+      const T = VERBS.tractor;
+      if (!inp.tractor || !can || this.power <= 0 || this.dashT > 0) { if (inp.tractor && !this.prevTractor && this.power <= 0) ev.push({ k: 'nopower', verb: 'tractor' }); this.release(); }
+      else {
+        if (!this.tow) { const t = this.towTarget(); if (t) { this.tow = t; ev.push({ k: 'tow', what: t.k }); } }
+        if (this.tow) { this.power = Math.max(0, this.power - T.drain * DT); if (!this.reel(this.tow, ev)) this.release(); }
+      }
+      this.prevTractor = !!inp.tractor;
+    }
+    // the rocket pods: a tap fires a volley at up to four targets
+    const pods = !!inp.pods && !this.prevPods; this.prevPods = !!inp.pods;
+    if (pods && this.has('pods') && can && !this.carrying) { if (this.podCd > 0) { /* still reloading */ } else if (this.power < VERBS.pods.cost) ev.push({ k: 'nopower', verb: 'pods' }); else this.volley(ev); }
+    // the sonic dash: a tap hops the hero along the keys held (forward if none)
+    const dash = !!inp.dash && !this.prevDash; this.prevDash = !!inp.dash;
+    if (dash && this.has('dash') && (h.state === 'fly' || h.state === 'switch') && this.dashT === 0) {
+      if (this.dashCd > 0) { /* cooling down */ } else if (this.power < VERBS.dash.cost) ev.push({ k: 'nopower', verb: 'dash' });
+      else {
+        const [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw); let mx = inp.mx, sx = inp.sx, vy = (inp.up ? 1 : 0) - (inp.down ? 1 : 0); if (!mx && !sx && !vy) mx = 1;
+        let dx = fx * mx + rx * sx, dz = fz * mx + rz * sx; const L = Math.hypot(dx, vy, dz); dx /= L; dz /= L; vy /= L;
+        this.dashDir = [dx, vy, dz]; this.dashT = VERBS.dash.ticks; this.dashCd = VERBS.dash.cooldown; this.power -= VERBS.dash.cost; this.idle = 0; this.hold = 0; this.charged = false; ev.push({ k: 'dash' });
+      }
+    }
+  }
+  private prevShield = false; private prevTractor = false;
+  /** every drone the dash passes close to is stunned */
+  private dashStun(ev: Ev[]) {
+    const h = this.hero; for (const d of this.drones) if (d.state !== 'defeat' && !d.stun && Math.hypot(d.x - h.x, d.y - h.y - BODY_Y, d.z - h.z) < VERBS.dash.stunR) { d.stun = VERBS.dash.stunT; this.onStun(d, ev); }
+  }
+  protected onStun(d: Drone, ev: Ev[]) { ev.push({ k: 'stun' }); }
+  /** is a point in the beam's cone in front, and in range */
+  protected inCone(x: number, y: number, z: number, cone: number, range: number) {
+    const h = this.hero, [fx, fz] = fwdOf(h.yaw), dx = x - h.x, dy = y - (h.y + BODY_Y), dz = z - h.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy);
+    if (d > range || d < 0.5) return -1; const yaw = Math.acos(clamp((dx * fx + dz * fz) / Math.max(flat, 1e-6), -1, 1)); if (flat > 3 && yaw > cone) return -1; if (Math.atan2(Math.abs(dy), flat) > 1.1) return -1;
+    return yaw * 40 + d;
+  }
+  /** what the tractor beam takes hold of: the drone nearest the middle of the view (Free Flight adds its items) */
+  protected towTarget(): Tow | null {
+    const T = VERBS.tractor, cone = T.cone + (this.assist ? 0.25 : 0); let best: Tow | null = null, bs = Infinity;
+    for (const d of this.drones) { if (d.state === 'defeat') continue; const s = this.inCone(d.x, d.y, d.z, cone, T.range); if (s >= 0 && s < bs) { bs = s; best = { k: 'drone', id: d.id }; } }
+    return best;
+  }
+  /** one tick of reeling in; false when the target is gone or out of reach */
+  protected reel(t: Tow, ev: Ev[]): boolean {
+    if (t.k !== 'drone') return false; const h = this.hero, d = this.drones.find((q) => q.id === t.id); if (!d || d.state === 'defeat') return false;
+    const dx = h.x - d.x, dy = h.y + BODY_Y - d.y, dz = h.z - d.z, L = Math.hypot(dx, dy, dz); if (L > VERBS.tractor.range + 10) return false;
+    if (L < 2.6) { this.damageDrone(d, d.hp + 4, ev); ev.push({ k: 'reeled' }); return false; }
+    const sp = VERBS.tractor.reel * DT; d.x += dx / L * sp; d.y += dy / L * sp; d.z += dz / L * sp; d.face = Math.atan2(dx, dz); return true;
+  }
+  protected release() { this.tow = null; }
+  /** the rocket volley: one rocket per target (spread over fewer), straight on if nothing is locked */
+  private volley(ev: Ev[]) {
+    const P = VERBS.pods, h = this.hero, cone = P.cone + (this.assist ? 0.2 : 0), cand: [number, number][] = [];
+    for (const d of this.drones) { if (d.state === 'defeat') continue; const s = this.inCone(d.x, d.y, d.z, cone, P.range); if (s >= 0) cand.push([s, d.id]); }
+    if (this.boss && this.boss.state !== 'defeat' && this.boss.state !== 'rise') { const s = this.inCone(BOSS.x, BOSS.cab, BOSS.z, cone, P.range + 30); if (s >= 0) cand.push([s, 0]); }
+    const locks = cand.sort((a, b) => a[0] - b[0]).slice(0, P.targets).map((c) => c[1]), [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw);
+    for (let k = 0; k < P.targets; k++) {
+      const s = k % 2 ? 1 : -1, up = k < 2 ? 0.9 : 0.6, to = locks.length ? locks[k % locks.length] : null;
+      this.rockets.push({ id: this.ids++, x: h.x + rx * s * 0.75 - fx * 0.2, y: h.y + BODY_Y + up, z: h.z + rz * s * 0.75 - fz * 0.2, vx: (fx * 0.6 + rx * s * 0.5) * 20, vy: 12, vz: (fz * 0.6 + rz * s * 0.5) * 20, to, t: -k * 4 });
+    }
+    this.power -= P.cost; this.idle = 0; this.podCd = P.cooldown; this.podT = 24; ev.push({ k: 'rockets', n: P.targets, locks: locks.length });
+  }
+  private tickRockets(ev: Ev[]) {
+    const SP = 46, TURN_K = 0.16;
+    for (const s of this.rockets) {
+      s.t++; if (s.t <= 0) { const h = this.hero; s.x = h.x; s.y = h.y + BODY_Y + 0.8; s.z = h.z; continue; }
+      const tg = s.to === null ? null : s.to === 0 ? (this.boss && this.boss.state !== 'defeat' ? { x: BOSS.x, y: BOSS.cab, z: BOSS.z, r: BOSS.r - 2.5 } : null) : (() => { const d = this.drones.find((q) => q.id === s.to && q.state !== 'defeat'); return d ? { x: d.x, y: d.y, z: d.z, r: 1.7 } : null; })();
+      if (s.t < 8) { s.vx *= 0.92; s.vz *= 0.92; s.vy *= 0.9; }
+      else if (tg) { const dx = tg.x - s.x, dy = tg.y - s.y, dz = tg.z - s.z, d = Math.hypot(dx, dy, dz); if (d < tg.r + SP * DT) { s.t = 999; if (s.to === 0) this.damageBoss(VERBS.pods.damage, ev); else { const q = this.drones.find((x) => x.id === s.to); if (q) this.damageDrone(q, VERBS.pods.damage, ev, true); } continue; }
+        s.vx += (dx / d * SP - s.vx) * TURN_K; s.vy += (dy / d * SP - s.vy) * TURN_K; s.vz += (dz / d * SP - s.vz) * TURN_K; }
+      else { const [fx, fz] = fwdOf(this.hero.yaw); if (s.t < 12) { s.vx += (fx * SP - s.vx) * TURN_K; s.vz += (fz * SP - s.vz) * TURN_K; s.vy *= 0.8; } }
+      s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT;
+      if (!tg && s.t > 8) for (const d of this.drones) if (d.state !== 'defeat' && Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) < 2) { s.t = 999; this.damageDrone(d, VERBS.pods.damage, ev, true); break; }
+      if (s.t < 999 && s.t > 8 && insideSolid(s.x, s.y, s.z, 0.01, this.solids)) s.t = 999;
+    }
+    this.rockets = this.rockets.filter((s) => s.t < 110);
   }
 
   /** the blast: a tap fires a homing palm blast at once; holding charges, and letting go when charged fires a beam */
@@ -424,12 +562,14 @@ export class SkylineGame {
     const d = this.drones.find((q) => q.id === id); if (!d) return; this.damageDrone(d, 1, ev);
     if (this.who === 'enzo') for (const o of this.drones) if (o !== d && o.state !== 'defeat' && Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) < SPLASH_ENZO) this.damageDrone(o, 1, ev);
   }
-  protected damageDrone(d: Drone, n: number, ev: Ev[]) {
-    if (d.state === 'defeat') return; d.hp -= n;
+  protected damageDrone(d: Drone, n: number, ev: Ev[], rocket = false) {
+    if (d.state === 'defeat') return;
+    if (d.armour) { if (!rocket) { ev.push({ k: 'armor' }); return; } d.armour = false; ev.push({ k: 'crack' }); }
+    if (d.stun) n *= 2; d.hp -= n;
     if (d.hp <= 0) { d.prev = d.state; d.state = 'defeat'; d.t = 0; this.stats.drones++; if (!d.boss) this.downed++; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: true, boss: false }); }
     else { d.prev = d.state === 'hurt' ? d.prev : d.state; d.state = 'hurt'; d.t = 0; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: false, boss: false }); }
   }
-  private damageBoss(n: number, ev: Ev[]) {
+  protected damageBoss(n: number, ev: Ev[]) {
     const b = this.boss; if (!b || b.state === 'defeat' || b.state === 'rise' || b.safeT > 0) return;
     if (!this.bossOpen) { ev.push({ k: 'armor' }); return; }
     b.hp = Math.max(0, b.hp - n); b.hurtT = 16; ev.push({ k: 'hit', x: BOSS.x, y: BOSS.cab, z: BOSS.z, kill: b.hp === 0, boss: true });
@@ -439,6 +579,7 @@ export class SkylineGame {
   }
   hurtHero(ev: Ev[]) {
     const h = this.hero; if (this.invuln > 0 || h.state === 'ko' || h.state === 'stand' || h.state === 'land') return;
+    if (this.shieldOn || this.dashT > 0) { if (this.shieldBlock <= 0) { this.shieldBlock = 20; ev.push({ k: 'block' }); } return; }
     this.hp--; this.stats.hits++; this.invuln = INVULN_T; this.hold = 0; this.charged = false; ev.push({ k: 'hurt', hp: this.hp });
     if (this.hp <= 0) { h.state = 'ko'; h.t = 0; this.stats.kos++; ev.push({ k: 'ko' }); if (this.carrying) { this.carrying = false; } } else { h.state = 'hurt'; h.t = 0; }
   }
@@ -457,6 +598,7 @@ export class SkylineGame {
     d.t++;
     if (d.state === 'defeat') return;
     if (d.state === 'hurt') { if (d.t >= 14) { d.state = d.prev === 'hurt' ? 'move' : d.prev; d.t = 0; } return; }
+    if (d.stun) { d.stun--; return; }
     const h = this.hero;
     if (!d.boss) {
       if (d.state === 'idle') { if (d.t >= (this.assist ? 110 : 80)) { d.state = 'move'; d.t = 0; } return; }
@@ -539,6 +681,7 @@ export class SkylineGame {
     const h = this.hero;
     if (h.state === 'ko') return 'ko'; if (h.state === 'hurt') return 'hurt'; if (h.state === 'recover') return 'recover'; if (h.state === 'switch') return 'switch'; if (h.state === 'cheer') return 'cheer';
     if (h.state === 'land') return 'land'; if (h.state === 'takeoff') return 'takeoff'; if (h.state === 'stand') return 'stand';
+    if (this.dashT > 0) return 'dash'; if (this.podT > 0) return 'rockets'; if (this.tow) return 'tractor'; if (this.shieldOn) return 'shield';
     if (this.beam > 0) return 'beam'; if (this.hold >= CHARGE_FROM) return 'charge'; if (this.blastT > 0) return 'blast'; if (this.carrying) return 'carry';
     const moving = inp.mx || inp.sx;
     if (inp.boost && (moving || inp.up || inp.down)) return 'boost';
