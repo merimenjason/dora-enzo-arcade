@@ -1,9 +1,11 @@
-// Skyline Guardians models: Dora and Enzo's hover-suit rigs, the SwarmCo drone and the crane-mech. Fails when a bone
+// Skyline Guardians models: Dora and Enzo's hover-suit rigs (v2, with the wide pack trim), the SwarmCo drone, the
+// crane-mech and the five districts' glbs. Fails when a bone
 // carries no skin (a model that looks right standing still and never moves), when a clip the game plays is missing, when
 // two hero clips are the same motion, or when the arms sit still in the clips that are about the arms.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { HERO_CLIPS, DRONE_CLIPS, BOSS_CLIPS } from '../.checks/skyline-game.js';
+import { DISTRICTS } from '../.checks/skyline-districts.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 function load(file) {
   const b = readFileSync(file); assert.equal(b.toString('latin1', 0, 4), 'glTF', `${file} is a glb`);
@@ -50,7 +52,7 @@ function gap(a, b) {
 const art = (f) => new URL(`../public/art/skyline/${f}`, import.meta.url).pathname;
 
 for (const who of ['dora', 'enzo']) {
-  const m = load(art(`${who}.glb`)), { sum, total, joints } = weights(m), cl = clips(m);
+  const m = load(art(`${who}-v2.glb`)), { sum, total, joints } = weights(m), cl = clips(m);
   for (const b of ['body', 'head', 'arm.L', 'arm.R', 'leg.L', 'leg.R', 'ear.L', 'ear.R', 'tail']) ok(joints.includes(b) && (sum[b] ?? 0) > total * 0.005, `${who}: ${b} carries skin (${Math.round(sum[b] ?? 0)} of ${Math.round(total)})`);
   ok((sum.neutral_bone ?? 0) < total * 0.01, `${who}: no vertices stuck on no bone`);
   const names = Object.values(HERO_CLIPS); for (const c of names) ok(cl[c], `${who}: the ${c} clip is there`);
@@ -68,5 +70,25 @@ for (const [file, want, parts] of [['drone.glb', Object.values(DRONE_CLIPS), ['b
   for (const b of parts) ok((sum[b] ?? 0) >= 3, `${file}: ${b} carries skin (a rigid part: at least one face, ${Math.round(sum[b] ?? 0)} of ${Math.round(total)})`);
   for (const c of want) ok(cl[c] && Object.keys(cl[c]).length > 0, `${file}: the ${c} clip is there`);
   for (let i = 0; i < want.length; i++) for (let k = i + 1; k < want.length; k++) ok(gap(cl[want[i]], cl[want[k]]) > 0.05, `${file}: ${want[i]} and ${want[k]} differ`);
+}
+// the districts: every node the city places is there, sits at the origin unturned (the city places it), the files stay
+// light enough to draw, and each material is painted (its own image or a webp of its name) or a flat colour
+const json = (file) => { const b = readFileSync(file); assert.equal(b.toString('latin1', 0, 4), 'glTF', `${file} is a glb`); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); };
+const files = {}; for (const f of ['bay', 'river', 'chinatown', 'kallang', 'gardens', 'props']) files[f] = json(art(`${f}.glb`));
+const refs = new Set(['bay.glb#merlion-spout', 'gardens.glb#supertree-crown', 'gardens.glb#supertree-crown-lod1', 'kallang.glb#flyer-wheel']);
+for (const d of DISTRICTS) {
+  for (const l of [...d.landmarks, ...d.fillers]) refs.add(l.model);
+  for (const r of d.rows) for (const k of r.looks) refs.add(`props.glb#${k}`);
+  for (const t of d.trees) refs.add(`props.glb#${t.kind}`); for (const m of d.movers) refs.add(`props.glb#${m.kind}`);
+}
+for (const r of refs) { const [f, nm] = r.replace('.glb', '').split('#'); ok(files[f]?.nodes.some((q) => q.name === nm), `${r} is there`); }
+const CAP = { bay: 30000, river: 12000, chinatown: 8000, kallang: 15000, gardens: 15000, props: 6000 };
+for (const [f, j] of Object.entries(files)) {
+  ok(j.extensionsUsed?.includes('EXT_meshopt_compression'), `${f}.glb is meshopt-compressed`);
+  const top = j.scenes[j.scene ?? 0].nodes.map((i) => j.nodes[i]);
+  ok(top.every((q) => !q.rotation && !q.scale && (!q.translation || q.translation.every((v) => Math.abs(v) < 1e-4))), `${f}.glb: every top node is at the origin, unturned`);
+  const tris = j.meshes.reduce((s, m) => s + m.primitives.reduce((t, p) => t + j.accessors[p.indices].count / 3, 0), 0);
+  ok(tris <= CAP[f], `${f}.glb stays light (${tris} of ${CAP[f]} triangles)`);
+  for (const mt of j.materials) ok(mt.pbrMetallicRoughness?.baseColorTexture || existsSync(art(`${mt.name}.webp`)) || mt.pbrMetallicRoughness?.baseColorFactor || mt.name.startsWith('c-'), `${f}.glb: ${mt.name} is painted or a flat colour`);
 }
 console.log(`skyline models: ${n} checks passed`);

@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Skyline Guardians, districts round: builds dora-v2.glb and enzo-v2.glb into public/art/skyline/ (the live dora.glb and
-# enzo.glb are left alone): the back painting repainted with wide, vivid trim (orange for Dora, lime for Enzo) so the
+# Skyline Guardians, districts round: builds dora-v2.glb and enzo-v2.glb into public/art/skyline/ (the game draws these; the
+# first-round dora.glb and enzo.glb are retired): the back painting repainted with wide, vivid trim (orange for Dora, lime for Enzo) so the
 # heroes tell apart from the chase camera, and the new leaning strafe (skyline_clips_v2.py).
 #   zsh art/blender/skyline_heroes_v2.sh <src> <old-src>
 # <src> is the districts' Codex folder (art/skyline_districts_paint.py paints <who>-sk2-back.png and
