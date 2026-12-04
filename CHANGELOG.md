@@ -7,7 +7,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Skyline Guardians** (game 120, `/skyline`): a 3D superhero flying game over Marina Bay. Dora and Enzo fly home-made hover-suits against SwarmCo's rogue drones: rings from Merlion Park, rooftop landings on the SkyPark, ArtScience and the Esplanade, a satay raid at Gluttons Bay, a falling crane worker to catch, and a crane-mech boss in three phases with red warnings to dodge. Direct flying with no drift, a chase camera only you turn, aim-assisted blasts with a charged beam, and Tab to swap hero (Dora boosts faster, Enzo blasts wider).
-- **Skyline Guardians**: Free Flight (F on the start card). All of Marina Bay with no timer and no fail: rescue calls pop up near you (satay snatchers at three hawker centres, a stuck cat, a kid's snagged kite, a tourist slipping off a building, a runaway delivery drone), four timed ring courses with par times, 30 golden tokens and 12 rooftops to land on. Stars unlock jet colours, and the log (L) keeps it all, saved apart from the story.
+- **Skyline Guardians**: Free Flight (F on the start card). All of Marina Bay with no time limit and no fail screen: rescue calls pop up near you (satay snatchers at three hawker centres, a stuck cat, a kid's snagged kite, a tourist slipping off a building, a runaway delivery drone), four timed ring courses with par times, 30 golden tokens and 12 rooftops to land on. Stars unlock jet colours, and the log (L) keeps it all, saved apart from the story.
 
 ### Changed
 
