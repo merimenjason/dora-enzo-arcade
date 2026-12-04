@@ -209,7 +209,7 @@ export default function SkylinePage() {
   }, [onEvent]);
 
   const g = gameRef.current, st = intro >= 0 ? STAGES[intro] : null, m = hud?.mark, ang = m ? Math.atan2(m.y - 0.5, m.x - 0.5) : 0;
-  const edge = m && !m.on ? { x: Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null;
+  const edge = m && !m.on ? { x: Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(hud?.power ? 0.64 : 0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null; // above the power panel
   const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
   return (
     <main className="sg-shell" data-ready={ready ? 'true' : 'false'}>
@@ -218,7 +218,7 @@ export default function SkylinePage() {
         <div className="sg-who"><img src={art(`hud-${hud.who}.webp`)} alt="" /><div><b>{hud.who === 'dora' ? 'Dora' : 'Enzo'}</b><small>{HERO_NOTE[hud.who]} · <kbd>Tab</kbd> swap</small>
           <span className={`sg-cells${hud.hp <= 1 ? ' low' : ''}${hud.max > 7 ? ' many' : ''}`} aria-label={`Energy ${hud.hp} of ${hud.max}`}><em>Energy</em>{Array.from({ length: hud.max }, (_, i) => <i key={i} className={i < hud.hp ? 'on' : ''} />)}<b>{hud.hp}/{hud.max}</b></span></div></div>
         {hud.free ? <div className="sg-free">
-          <div className="sg-tally"><span title="Stars"><img src={art('hud-star.webp')} alt="Stars" /><b>{hud.free.stars}</b></span><span title="Golden tokens"><img src={art('hud-token.webp')} alt="Golden tokens" /><b>{hud.free.tokens}/{TOKENS.length}</b></span><span title="Rooftops landed on"><img src={art('hud-roof.webp')} alt="Rooftops" /><b>{hud.free.roofs}/{ROOFTOPS.length}</b></span></div>
+          <div className="sg-tally"><span title="Stars earned"><img src={art('hud-star.webp')} alt="Stars earned" /><b>{hud.free.stars}</b><small>earned</small></span><span title="Golden tokens"><img src={art('hud-token.webp')} alt="Golden tokens" /><b>{hud.free.tokens}/{TOKENS.length}</b></span><span title="Rooftops landed on"><img src={art('hud-roof.webp')} alt="Rooftops" /><b>{hud.free.roofs}/{ROOFTOPS.length}</b></span></div>
           {hud.free.course && <div className="sg-now"><img src={art('hud-watch.webp')} alt="" /><div><b>{hud.free.course}</b><small>{hud.free.clock}</small></div></div>}
           {!hud.free.course && hud.free.event && <div className="sg-now"><img src={art('hud-alert.webp')} alt="" /><div><b>{hud.free.event}</b><small>{hud.free.left}</small></div></div>}
         </div> : <div className="sg-stage"><img src={art(hud.icon)} alt="" /><div><b>Stage {hud.stage + 1} of {STAGES.length}: {STAGES[hud.stage].name}</b>{hud.count && <small>{hud.count}</small>}</div></div>}
@@ -240,9 +240,9 @@ export default function SkylinePage() {
           <div className="sg-row">{save.stage > 0 && ready && <button className="sg-go" onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (Space)</button>}
             <button className={save.stage > 0 && ready ? '' : 'sg-go'} disabled={!ready} onClick={() => start(0)}>{!ready ? (failed ? 'Could not start 3D' : 'Loading…') : save.stage > 0 ? 'New run from Stage 1 (N)' : 'Play from Stage 1 (Space)'}</button>
             <button disabled={!ready} onClick={startFree}>Free Flight (F)</button>
-            <button className="sg-shopbtn" disabled={!ready} onClick={() => { setShop(save.who); blur(); }}><img src={art('suit/icon-workshop.webp')} alt="" />Workshop (G){wallet(free.stars, suit) > 0 ? ` · ${wallet(free.stars, suit)} ★` : ''}</button>
+            <button className="sg-shopbtn" disabled={!ready} onClick={() => { setShop(save.who); blur(); }}><img src={art('suit/icon-workshop.webp')} alt="" />Workshop (G){wallet(free.stars, suit) > 0 ? ` · ${wallet(free.stars, suit)} ★ to spend` : ''}</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
-          <p className="sg-small">Free Flight: the whole city (Marina Bay, the Singapore River, Chinatown, Kallang and Gardens by the Bay), no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
+          <p className="sg-small">Free Flight: the whole city (Marina Bay, the Singapore River, Chinatown, Kallang and Gardens by the Bay), no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials.{free.stars > 0 ? ` You have earned ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
       {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>
@@ -254,7 +254,7 @@ export default function SkylinePage() {
       {screen === 'play' && paused && !logOpen && !shop && <section className="sg-pause"><div className="sg-panel"><h2>Paused</h2><p>Marina Bay will wait.</p><div className="sg-row"><button className="sg-go" onClick={() => { setPaused(false); blur(); }}>Carry on (P)</button>
         {g instanceof FreeFlight ? <button onClick={() => { setLog(true); blur(); }}>Free Flight log (L)</button> : <button onClick={() => { setPaused(false); retry(); }}>Restart stage (R)</button>}<button onClick={() => { setShop(g?.who ?? save.who); blur(); }}>Workshop (G)</button><button onClick={toStart}>Menu</button></div></div></section>}
       {shop && <Workshop who={shop} suit={suit} stars={freeStars()}
-        buy={(id) => { const n = buy(suitRef.current, id, freeStars()); if (!n) return; setSuit(n); sceneRef.current?.shopSpark(); soundRef.current?.event({ k: 'unlock', name: '' }); const sl = SLOTS.find((x) => x.id === id)!; pop(sl.kind === 'verb' ? `${sl.name} bought! Fly in Free Flight to train it` : `${sl.name} ${['I', 'II', 'III'][tierOf(n, id) - 1]} fitted!`, 'good', 2600); blur(); }}
+        buy={(id) => { const n = buy(suitRef.current, id, freeStars()); if (!n) return; setSuit(n); sceneRef.current?.shopSpark(); soundRef.current?.event({ k: 'unlock', name: '' }); const sl = SLOTS.find((x) => x.id === id)!; pop(sl.kind === 'verb' ? `${sl.name} bought! In Free Flight, fly into the gold beacon to learn it` : `${sl.name} level ${tierOf(n, id)} fitted!`, 'good', 2600); blur(); }}
         wear={(id, on) => { setSuit(equip(suitRef.current, id, on)); blur(); }} paint={(p) => { setSuit({ ...suitRef.current, paint: p }); blur(); }}
         swap={() => { setShop(shop === 'dora' ? 'enzo' : 'dora'); blur(); }} close={() => { setShop(null); blur(); }} pops={pops} />}
       {screen === 'play' && paused && logOpen && !shop && g instanceof FreeFlight && <FreeLog g={g} save={free} trained={suit.trained.filter((v) => g.has(v))} train={(v) => { g.startTraining(v); setPaused(false); pop(`${TRAINING[v].name}: ${TRAINING[v].text}`, 'info', 5200); blur(); }} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }} sky={(id) => { g.save.sky = id; setFree({ ...g.save }); sceneRef.current?.setSky(id); }}
@@ -292,16 +292,17 @@ function Workshop({ who, suit, stars, buy, wear, paint, swap, close, pops }: { w
     <section className="sg-shop" role="dialog" aria-label="Workshop">
       <div className="sg-shophead"><img src={art('suit/icon-workshop.webp')} alt="" /><div><h2>The Workshop</h2><p>Toa Payoh void deck, block 177. Spend stars on the suit: both heroes wear it.</p></div>
         <p className="sg-wallet" aria-label={`${w} stars to spend`}><img src={art('hud-star.webp')} alt="" /><b>{w}</b><small>to spend</small></p></div>
+      <p className="sg-shopnote">Upgrades with a key are powers. They come one at a time: buy one, then fly into the gold beacon in Free Flight for its short training run, and the next can be bought.</p>
       {life === 0 && <p className="sg-earn">No stars yet. Earn them in <b>Free Flight</b> (rescues, tokens, rooftops, time trials) and the story ({STORY_STARS} ★ for each stage the first time, {FULL_STARS} more for a whole run).</p>}
       <div className="sg-slots">{SLOTS.map((sl) => {
         const t = tierOf(suit, sl.id), max = sl.tiers.length, why = blocked(suit, sl.id, stars), on = worn(suit, sl.id) > 0, tier = sl.tiers[Math.min(t, max - 1)], isVerb = sl.kind === 'verb';
-        const status = isVerb && t ? (suit.trained.includes(sl.id as VerbId) ? 'Trained' : 'Train it in Free Flight') : '';
+        const status = isVerb && t ? (suit.trained.includes(sl.id as VerbId) ? 'Trained' : `Learn it: ${TRAINING[sl.id as VerbId].name}, at a gold beacon in Free Flight`) : '';
         return <div key={sl.id} className={`sg-slot${t ? ' owned' : ''}${next === sl.id ? ' next' : ''}${why && !t ? ' locked' : ''}`} data-slot={sl.id}>
           <img src={art(`suit/${sl.icon}.webp`)} alt="" />
           <div className="sg-slotbody"><p className="sg-slotname">{sl.name}{isVerb && <kbd>{VERBS[sl.id as VerbId].label}</kbd>}{next === sl.id && <em>Next up</em>}</p>
             <p className="sg-pips" aria-label={`${t} of ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < t ? 'on' : ''} />)}{status && <small>{status}</small>}</p>
             <p className="sg-slottext">{t >= max ? sl.tiers[max - 1].text : tier.text}</p>
-            <div className="sg-slotrow">{t < max && <button className={why ? '' : 'sg-go'} disabled={!!why} onClick={() => buy(sl.id)}>{why ?? `Buy${max > 1 ? ` ${['I', 'II', 'III'][t]}` : ''}: ${tier.cost} ★`}</button>}
+            <div className="sg-slotrow">{t < max && <button className={why ? '' : 'sg-go'} disabled={!!why} onClick={() => buy(sl.id)}>{why ?? `Buy${max > 1 ? ` level ${t + 1}` : ''} · ${tier.cost} ★`}</button>}
               {t > 0 && <button className={`sg-wear${on ? ' on' : ''}`} aria-pressed={on} onClick={() => wear(sl.id, !on)}>{on ? 'Worn ✓' : 'Taken off'}</button>}</div></div>
         </div>;
       })}</div>
