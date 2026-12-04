@@ -1,5 +1,5 @@
 // Skyline Guardians models: Dora and Enzo's hover-suit rigs (v2, with the wide pack trim), the SwarmCo drone, the
-// crane-mech and the five districts' glbs. Fails when a bone
+// crane-mech, the five districts' glbs and the suit upgrades (parts and power clips). Fails when a bone
 // carries no skin (a model that looks right standing still and never moves), when a clip the game plays is missing, when
 // two hero clips are the same motion, or when the arms sit still in the clips that are about the arms.
 import assert from 'node:assert/strict';
@@ -53,6 +53,11 @@ const art = (f) => new URL(`../public/art/skyline/${f}`, import.meta.url).pathna
 
 for (const who of ['dora', 'enzo']) {
   const m = load(art(`${who}-v2.glb`)), { sum, total, joints } = weights(m), cl = clips(m);
+  // the four suit power clips come in their own skeleton file, made on the same rest pose (art/blender/skyline_suit_clips.py)
+  const sm = load(art(`suit/clips-${who}.glb`)), scl = clips(sm);
+  ok(Object.keys(scl).sort().join() === 'sk-dash,sk-rockets,sk-shield,sk-tractor', `${who}: suit/clips-${who}.glb holds the four power clips and nothing else`);
+  for (const nd of sm.j.nodes) { const h = m.j.nodes.find((q) => q.name === nd.name); if (nd.name === 'clip-stub') continue; ok(h && ['rotation', 'translation'].every((k) => (nd[k] ?? [0, 0, 0, 1]).every((v, i) => Math.abs(v - (h[k] ?? [0, 0, 0, 1])[i]) < 1e-4)), `${who}: the clips' ${nd.name} rests where the hero's does`); }
+  Object.assign(cl, scl);
   for (const b of ['body', 'head', 'arm.L', 'arm.R', 'leg.L', 'leg.R', 'ear.L', 'ear.R', 'tail']) ok(joints.includes(b) && (sum[b] ?? 0) > total * 0.005, `${who}: ${b} carries skin (${Math.round(sum[b] ?? 0)} of ${Math.round(total)})`);
   ok((sum.neutral_bone ?? 0) < total * 0.01, `${who}: no vertices stuck on no bone`);
   const names = Object.values(HERO_CLIPS); for (const c of names) ok(cl[c], `${who}: the ${c} clip is there`);
@@ -63,7 +68,13 @@ for (const who of ['dora', 'enzo']) {
     for (const arm of ['arm.L', 'arm.R']) { const r = c[arm]?.rotation; ok(r, `${who}: ${HERO_CLIPS[p]} animates ${arm}`); best = Math.max(best, spread(r), ang(mean(r), mean(rest[arm].rotation))); }
     ok(best > 0.35, `${who}: the arms move in ${HERO_CLIPS[p]} (${deg(best)}°)`);
   }
-  for (const p of ['fly', 'boost', 'strafeL', 'strafeR', 'back']) { const r = cl[HERO_CLIPS[p]].body?.rotation; ok(r && ang(mean(r), mean(rest.body.rotation)) > 0.2, `${who}: the body leans in ${HERO_CLIPS[p]}`); }
+  for (const p of ['shield', 'tractor', 'rockets']) {
+    const c = cl[HERO_CLIPS[p]]; let best = 0;
+    for (const arm of ['arm.L', 'arm.R']) { const r = c[arm]?.rotation; ok(r, `${who}: ${HERO_CLIPS[p]} animates ${arm}`); best = Math.max(best, spread(r), ang(mean(r), mean(rest[arm].rotation))); }
+    ok(best > 0.35, `${who}: the arms move in ${HERO_CLIPS[p]} (${deg(best)}°)`);
+  }
+  for (const p of ['shield', 'tractor', 'rockets', 'dash']) { const c = cl[HERO_CLIPS[p]]; ok(['body', 'head', 'leg.L', 'tail', 'ear.L'].every((b) => c[b]?.rotation && spread(c[b].rotation) + ang(mean(c[b].rotation), mean(rest[b].rotation)) > 0.05), `${who}: ${HERO_CLIPS[p]} moves the body, head, legs, tail and ears too`); }
+  for (const p of ['fly', 'boost', 'strafeL', 'strafeR', 'back', 'dash']) { const r = cl[HERO_CLIPS[p]].body?.rotation; ok(r && ang(mean(r), mean(rest.body.rotation)) > 0.2, `${who}: the body leans in ${HERO_CLIPS[p]}`); }
 }
 for (const [file, want, parts] of [['drone.glb', Object.values(DRONE_CLIPS), ['body', 'claw', 'rotor.FL', 'rotor.FR', 'rotor.BL', 'rotor.BR']], ['mech.glb', [...new Set(Object.values(BOSS_CLIPS))], ['torso', 'cab', 'boom.R', 'jib.R', 'hook', 'arm.L', 'fist.L', 'leg.L', 'leg.R']]]) {
   const m = load(art(file)), { sum, total } = weights(m), cl = clips(m);
@@ -96,5 +107,24 @@ for (const [f, j] of Object.entries(files)) {
   const tris = j.meshes.reduce((s, m) => s + m.primitives.reduce((t, p) => t + j.accessors[p.indices].count / 3, 0), 0);
   ok(tris <= CAP[f], `${f}.glb stays light (${tris} of ${CAP[f]} triangles)`);
   for (const mt of j.materials) ok(mt.pbrMetallicRoughness?.baseColorTexture || existsSync(art(mt.name.startsWith('hd-') ? `hd/${mt.name.slice(3)}.webp` : `${mt.name}.webp`)) || mt.pbrMetallicRoughness?.baseColorFactor || mt.name.startsWith('c-'), `${f}.glb: ${mt.name} is painted or a flat colour`);
+}
+// the suit upgrades: one meshopt glb per slot. Every part names its bone, slot and tier (the scene attaches by these),
+// every anchor its bone; each material is a painted skin (suit/<name>.webp), the hero's trim, or a flat or glowing colour.
+{
+  const { SLOTS, PART_BONE, ANCHORS } = await import('../.checks/skyline-suits.js');
+  const seen = new Set(), anchors = new Set(); let tris = 0;
+  for (const sl of SLOTS) {
+    const j = json(art(`suit/suit-${sl.id}.glb`)); ok(j.extensionsUsed?.includes('EXT_meshopt_compression'), `suit-${sl.id}.glb is meshopt-compressed`);
+    for (const nd of j.nodes) {
+      if (nd.name.startsWith('anchor-')) { anchors.add(nd.name); ok(nd.extras?.bone, `suit-${sl.id}.glb: ${nd.name} names its bone`); continue; }
+      seen.add(nd.name); ok(nd.extras?.slot === sl.id && nd.extras.tier >= 1 && nd.extras.bone?.replace('.', '') === PART_BONE[nd.name], `suit-${sl.id}.glb: ${nd.name} is on ${nd.extras?.bone}, slot ${nd.extras?.slot}, tier ${nd.extras?.tier}`);
+      ok(!nd.rotation && !nd.scale && (!nd.translation || nd.translation.every((v) => Math.abs(v) < 1e-4)), `suit-${sl.id}.glb: ${nd.name} sits at the origin (its vertices are already in place)`);
+      if (nd.mesh !== undefined) tris += j.meshes[nd.mesh].primitives.reduce((t, p) => t + j.accessors[p.indices].count / 3, 0);
+    }
+    for (const mt of j.materials) ok(existsSync(art(`suit/${mt.name}.webp`)) || ['trim', 'c-dark', 'c-red', 'glow-cyan', 'glow-burner'].includes(mt.name), `suit-${sl.id}.glb: ${mt.name} is a skin or a flat colour`);
+  }
+  for (const sl of SLOTS) for (const t of sl.tiers) for (const p of t.parts) ok(seen.has(p), `${sl.id} tier: part ${p} is in its glb`);
+  for (const a of Object.values(ANCHORS).flat()) ok(anchors.has(a), `anchor ${a} is there`);
+  ok(tris < 20000, `the whole suit stays light (${tris} triangles)`);
 }
 console.log(`skyline models: ${n} checks passed`);

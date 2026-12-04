@@ -1,12 +1,12 @@
 # Skyline Guardians, suit upgrades: renders the suit parts on the heroes for checking, from the exported glbs (not the source
 # objects), attached to the hero bones the way the scene will attach them.
-#   blender -b -P art/blender/skyline_suit_sheets.py -- --who dora --out <dir> [--clips]
+#   blender -b -P art/blender/skyline_suit_sheets.py -- --who dora --out <dir> [--clips] [--only tractor,full]
 # Writes <dir>/<who>-<config>-<view>.png for every configuration (base, each tier of each slot, full) and view:
 #   chase  - the game's own chase camera (62 deg vertical, 9 m back and 3.2 m up at hero scale 2.3), 1280 x 720, cropped
 #            to the hero at true size: what the player sees;
 #   close  - the same direction from a third of the distance;
 #   front  - front three-quarter.
-# With --paint it renders the full suit in each paint job (close and front). With --clips it renders the full suit in sk-hover, sk-fly, sk-boost and sk-blast instead (three frames each, close and front).
+# With --paint it renders the full suit in each paint job (close and front). With --clips it renders the full suit in sk-hover, sk-fly, sk-boost, sk-blast, sk-strafe-l, sk-carry and the four power clips instead (three frames each, close and front).
 # The fan pack is rebuilt here from the numbers in lib/skyline-scene.ts fig(), so the base matches the game.
 import bpy, sys, os, math
 from mathutils import Vector, Matrix
@@ -25,6 +25,9 @@ bpy.ops.import_scene.gltf(filepath=os.path.join(ART, f'{WHO}-v2.glb'))
 for o in list(SC.objects):
     if o.name.startswith('Icosphere') or o.name == 'world': bpy.data.objects.remove(o)
 ARM = next(o for o in SC.objects if o.type == 'ARMATURE'); ARM.data.pose_position = 'REST'; C.view_layer.update()
+_before = set(SC.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(SUIT, f'clips-{WHO}.glb'))  # the four power clips (skyline_suit_clips.py)
+for a in bpy.data.actions: a.use_fake_user = True
+for o in set(SC.objects) - _before: bpy.data.objects.remove(o)
 SLOTS = ['thrusters', 'armour', 'cells', 'shield', 'tractor', 'pods', 'dash']
 PARTS = {}
 for sl in SLOTS:
@@ -151,12 +154,14 @@ if PAINT:
         paint(job)
         for v in ('close', 'front'): render(os.path.join(OUT, f'{WHO}-paint-{job}-{v}.png'), v)
 elif not CLIPS:
+    only = arg('--only', '').split(',') if arg('--only') else None  # --only tractor,full renders just those
     for name, cfg in CONFIGS:
+        if only and name not in only: continue
         apply(cfg); pose('sk-hover', 0.0)
         for v in ('chase', 'close', 'front'): render(os.path.join(OUT, f'{WHO}-{name}-{v}.png'), v)
 else:
-    apply(FULL)
-    for clip in ('sk-hover', 'sk-fly', 'sk-boost', 'sk-blast', 'sk-strafe-l', 'sk-carry'):
+    apply({} if '--bare' in argv else FULL)  # --bare: the clips without the suit, to see the limbs move
+    for clip in (arg('--only').split(',') if arg('--only') else ('sk-hover', 'sk-fly', 'sk-boost', 'sk-blast', 'sk-strafe-l', 'sk-carry', 'sk-shield', 'sk-tractor', 'sk-rockets', 'sk-dash')):
         for k, fr in enumerate((0.0, 0.35, 0.7)):
             pose(clip, fr)
             for v in ('close', 'front', 'side'): render(os.path.join(OUT, f'{WHO}-clip-{clip}-{k}-{v}.png'), v)

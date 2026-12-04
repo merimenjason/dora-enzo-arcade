@@ -218,9 +218,10 @@ for side, s in (('L', 1), ('R', -1)):
     anchor(f'anchor-shield-{side}', f'arm.{side}', at + up * 0.09, up)
 
 # ---- Tractor beam: the umbrella winch dish ------------------------------------------------------------------------------
+# Held up on a boom over the right shoulder, out past the ear, like an umbrella: it never sits on the head's outline.
 p = part('winch-dish', 'body', 'tractor', 1)
-DC = Vector((0, 0.37, 0.86)); DD = Vector((0, -0.55, 0.85)).normalized()  # dish centre behind the head, looking forward and up
-D = T(*DC) @ aim(DD)
+DC = Vector((-0.44, 0.28, 0.76)); DD = Vector((-0.15, -0.75, 0.6)).normalized()  # dish centre over the right fan, looking forward and up
+D = T(*DC) @ aim(DD) @ S(0.72, 0.72, 0.72)
 cap = bmesh.new(); bmesh.ops.create_uvsphere(cap, u_segments=8, v_segments=6, radius=0.2)
 bmesh.ops.delete(cap, geom=[v for v in cap.verts if v.co.z > -0.1], context='VERTS')  # a shallow octagonal bowl, open towards +z: an umbrella canopy
 for v in cap.verts: v.co.z += 0.17
@@ -233,11 +234,12 @@ for k in range(8):  # steel ribs out to the canopy's tips
 p.add(cyl(0.008, 0.008, 0.17, 6), 'suit-metal', D @ T(0, 0, 0.09))  # the umbrella shaft as the feed horn
 p.add(sphere(0.022, 10, 6), 'glow-cyan', D @ T(0, 0, 0.18))
 anchor('anchor-beam', 'body', D @ Vector((0, 0, 0.2)), DD)
-mast0, mast1 = Vector((0, 0.25, 0.6)), DC + DD * -0.01
+mast0, mast1 = Vector((-0.13, 0.27, 0.6)), DC + DD * -0.01  # the boom, from the pack's top corner out to the dish
 p.add(cyl(0.016, 0.016, (mast1 - mast0).length, 8), 'suit-metal', T(*((mast0 + mast1) / 2)) @ aim(mast1 - mast0))
-p.add(cyl(0.032, 0.032, 0.08, 14), 'trim', T(0, 0.29, 0.66) @ R('Y', 90), 'cyl')  # the winch drum, wound with line
-p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(0.045, 0.29, 0.66) @ R('Y', 90)); p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(-0.045, 0.29, 0.66) @ R('Y', 90))
-p.add(box(0.012, 0.012, 0.05, 0.002), 'c-dark', T(0.058, 0.29, 0.64)); p.add(cyl(0.01, 0.01, 0.025, 6), 'c-red', T(0.07, 0.29, 0.615) @ R('Y', 90))
+W = Vector((-0.14, 0.29, 0.64))  # the winch drum at the boom's foot, wound with line
+p.add(cyl(0.032, 0.032, 0.08, 14), 'trim', T(*W) @ R('Y', 90), 'cyl')
+p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(*(W + Vector((0.045, 0, 0)))) @ R('Y', 90)); p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(*(W - Vector((0.045, 0, 0)))) @ R('Y', 90))
+p.add(box(0.012, 0.012, 0.05, 0.002), 'c-dark', T(*(W + Vector((0.058, 0, -0.02))))); p.add(cyl(0.01, 0.01, 0.025, 6), 'c-red', T(*(W + Vector((0.07, 0, -0.045)))) @ R('Y', 90))
 
 # ---- Mini-rocket pods: rice-cooker pots on the shoulders ----------------------------------------------------------------
 for side, s in (('L', 1), ('R', -1)):
