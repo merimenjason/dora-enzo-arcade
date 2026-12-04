@@ -348,7 +348,10 @@ export class SkylineGame {
   padUnder(): Pad | null { const h = this.hero; let best: Pad | null = null, bd = Infinity; for (const p of this.pads) { const up = h.y - p.y, d = Math.hypot(p.x - h.x, p.z - h.z); if (p.id !== h.left && d <= this.landReach(p) && up >= -0.5 && up <= 14 && d < bd) { bd = d; best = p; } } return best; }
   padReach(p: Pad) { return p.r + (this.assist ? 2 : 0); }
   /** how far from a pad's middle C still lands on it: past its edge by a few metres (5 with help on, 3 off), then the hero glides in */
-  landReach(p: Pad) { return this.padReach(p) + (this.assist ? LAND_FUNNEL.assist : LAND_FUNNEL.strict); }
+  landReach(p: Pad) { return this.padReach(p) + (this.funnels(p) ? (this.assist ? LAND_FUNNEL.assist : LAND_FUNNEL.strict) : 0); }
+  /** in the landing stage only the pad asked for gets the wider reach: a pad already landed on (the SkyPark, just after it)
+   * must not catch a hero setting off for the next one */
+  funnels(p: Pad) { return this.free || this.stage !== 1 || !this.active || this.won || p.id === LAND_ORDER[this.landed.length]; }
   nearestDrone(): Drone | null { const h = this.hero; let best: Drone | null = null, bd = Infinity; for (const d of this.drones) { if (d.state === 'defeat') continue; const q = Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z); if (q < bd) { bd = q; best = d; } } return best; }
 
   step(inp: Input): Ev[] {

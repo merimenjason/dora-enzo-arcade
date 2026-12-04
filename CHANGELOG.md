@@ -30,6 +30,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **Skyline Guardians**: the hero you swap to with Tab in flight is saved, so the next flight starts with them; the goal marker no longer sits on the goal line or the messages under it (it stops just below, with a ▲ when the goal is higher).
 - **Skyline Guardians**: the camera no longer slips inside the Esplanade domes (or any other building) and shows black; a carried cat, kite or person now hangs beside the hero instead of hidden behind them; the energy meter is a row of cells with a count that turns red when low; gold and other jet colours show as long coloured plumes.
 - **Skyline Guardians**: the Esplanade domes and the Helix Bridge now bump you where they are drawn, not on air above or beside them; the Fullerton's black door patch is gone.
+- **Skyline Guardians**: fixes from a first-timer's play: distances on the marker and "Keep flying" are measured from the hero, not the camera (they used to stop at about 25 m with the hero right over the pad); straight above a pad the cue says "Lower: hold C" and the arrow says "Below you"; in the landing stage the pad you already landed on no longer catches you on the way to the next; after landing the camera stays up behind the hero instead of dropping into the pad floor; only two messages stack at once; and a rare renderer error no longer freezes the game until a reload.
 
 ## 02-12-2026
 

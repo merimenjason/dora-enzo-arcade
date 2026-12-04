@@ -100,6 +100,15 @@ await until(`return ${pad.z} - g.hero.z > 7.5`, 'and she flies on past the edge'
 ok(await G('return !!g.padUnder()'), 'a few metres past the edge the pad is still in reach'); await p.keyboard.down('c');
 await until("return g.hero.state === 'land'", 'C from past the edge starts the landing'); await until("return g.hero.state === 'stand' && g.hero.pad === 'skypark'", 'and she glides back in and lands on the pad'); await p.keyboard.up('c');
 ok(await G(`return Math.hypot(g.hero.x - ${pad.x}, g.hero.z - ${pad.z}) < 2.5`), 'near the middle'); await shot('5b-landed-from-past');
+// after landing (C still held) the camera stays up behind her, not down in the pad floor with the hero hidden
+await p.keyboard.down('c'); await wait(1500); ok(await G('return d.camera.y > g.hero.y + 2.5 && d.camera.clear'), 'landed with C still held, the camera stays above and behind her'); await p.keyboard.up('c');
+// on the way to ArtScience, the SkyPark (landed on already) is not offered: no cue, and C near its edge sinks past it
+await G("if (!g.landed.includes('skypark')) g.landed.push('skypark')"); await place(pad.x + 11, pad.y + 4, pad.z, -Math.PI / 2); await wait(300);
+ok(!(await p.locator('.sg-landcue').count()), 'on the way to ArtScience the SkyPark offers no landing cue');
+await p.keyboard.down('c'); await wait(500); await p.keyboard.up('c'); ok((await G('return g.hero.state')) === 'fly', 'and C near its edge does not land on it');
+// distances read from the hero, not the camera: right above the next pad, the cue says go lower and the marker is close
+await place(62, 40, 62, 0); await wait(400); ok(((await p.locator('.sg-height').textContent().catch(() => '')) ?? '').includes('Lower'), 'straight above the ArtScience pad the cue says go lower (C)');
+await place(62, 24, 82, 0); await wait(400); { const t = await p.locator('.sg-mark span').textContent().catch(() => ''); ok(/^\D*2\d m$/.test(t ?? ''), `20 m from the pad the marker reads ${t}`); }
 // precise turning: a tap of Q nudges the view a little; holding it turns steadily; letting go stops dead
 await place(pad.x, pad.y + 10, pad.z, 0); await wait(150);
 { const y0 = await G('return g.hero.yaw'); await hold('q', 40); await wait(120); const tap = Math.abs(await G('return g.hero.yaw') - y0) * 180 / Math.PI;

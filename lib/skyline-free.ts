@@ -515,7 +515,7 @@ export class FreeFlight extends SkylineGame {
         b.vx += (dx / L * sp - b.vx) * k; b.vy += (dy / L * sp - b.vy) * k; b.vz += (dz / L * sp - b.vz) * k; }
       b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
       if (Math.hypot(h.x - b.x, h.y + BODY_Y - b.y, h.z - b.z) < (this.shieldOn ? VERBS.shield.radius : 1.3)) {
-        if (!b.foam && this.shieldOn) { b.back = true; this.power = Math.min(this.powerMax, this.power + STORM.refund); ev.push({ k: 'block' }); ev.push({ k: 'bounce' }); continue; }
+        if (!b.foam && this.shieldOn) { b.back = true; this.power = Math.min(this.powerMax, this.power + STORM.refund); ev.push({ k: 'bounce' }); continue; }
         b.t = 999; if (!b.foam) { this.hurtHero(ev); continue; }
         const tr = this.training; if (this.shieldOn) { ev.push({ k: 'block' }); if (tr?.verb === 'shield') { tr.n++; ev.push({ k: 'drill', n: tr.n, of: tr.need }); } } else ev.push({ k: 'splat' });
         continue;
