@@ -1,9 +1,18 @@
 #!/bin/zsh
 # Skyline Guardians, Free Flight: paints the new sprite sheets with Codex, on flat green so art/skyline_tex.py can key them out.
 #   zsh art/skyline_free_art.sh <src> [sheet]
-# <src> must hold ref-strip.png (the worker, drone and satay sprites side by side on green) and start.png (the start card),
-# both made from public/art/skyline/. Each sheet is a 2x2 or 3x2 grid of square cells; skyline_tex.py cuts them apart.
-D=${1:?src folder}; cd $D
+# The style references are built here from public/art/skyline/ when missing: ref-strip.png (the worker, drone and satay
+# sprites side by side on green) and start.png (the start card). Each sheet is a 2x2 or 3x2 grid of square cells;
+# art/skyline_free_tex.py cuts them apart and keys the green out.
+D=${1:?src folder}; R=${0:A:h:h}/public/art/skyline; mkdir -p $D; cd $D
+[[ -f start.png ]] || python3 -c "from PIL import Image; Image.open('$R/start.webp').convert('RGB').save('start.png')"
+[[ -f ref-strip.png ]] || python3 -c "
+from PIL import Image
+ims = [Image.open('$R/' + n).convert('RGBA') for n in ('worker-fall.webp', 'hud-drone.webp', 'satay.webp')]
+ims = [i.resize((int(i.width * 384 / i.height), 384)) for i in ims]
+out = Image.new('RGBA', (sum(i.width for i in ims) + 64 * (len(ims) + 1), 512), (0, 255, 0, 255)); x = 64
+for i in ims: out.alpha_composite(i, (x, 64)); x += i.width + 64
+out.convert('RGB').save('ref-strip.png')"
 STYLE="Match the attached Skyline Guardians art exactly: soft painted 3D cartoon style, warm Singapore daylight, chunky readable shapes, gentle rim light, same rendering as the otter construction worker and the yellow drone in ref-strip.png. Every cell holds one centred subject filling about 80% of the cell, no cropping, on a perfectly flat pure green #00FF00 background with no grid lines, no cast shadows on the background, no text, no green anywhere on the subjects and no green light on them."
 typeset -A P
 P[cat]="Image: a SQUARE 1024x1024 sheet of exactly 2 columns by 2 rows of equal square cells. The same small ginger-and-white Singapore community cat (tipped left ear, white socks, big amber eyes) in all four cells. Cell 1 (top left): clinging to a thick metal branch with all four paws, body hanging down, ears flat, scared wide eyes, holding still. Cell 2 (top right): the same cat on the same branch struggling, back legs kicking in the air, mouth open in a loud meow, tail bristled. Cell 3 (bottom left): the cat being carried, curled snugly as if held in arms, calm half-closed eyes, paws tucked, no arms or person shown. Cell 4 (bottom right): the cat sitting safe and happy on the ground, tail curled round its feet, purring smile."
