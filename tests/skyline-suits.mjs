@@ -147,6 +147,19 @@ for (let t = 0; t <= 2; t++) for (const assist of [true, false]) { const g = new
   const sp = new FreeFlight({ seed: 8, suit: FULL }); sp.step(NONE); sp.event = null; sp.drones = []; sp.gap = 1e9; const spe = sp.spawn('speedy');
   ok(sp.drones.filter((d) => spe.ids.includes(d.id)).every((d) => d.kind === 'speedy' && d.hp === 3), 'speedy snatchers are tougher');
 }
+// the storm, the armoured snatchers and the speedy snatchers played through with their power: chase the nearest, use the power, blast
+for (const [kind, verb] of [['storm', 'shield'], ['armoured', 'pods'], ['speedy', 'dash']]) for (const seed of [11, 12]) {
+  const g = new FreeFlight({ seed, suit: FULL }); at(g, -40, 30, -20); g.step(NONE); g.event = null; g.drones = []; g.gap = 1e9; const e = g.spawn(kind); let end = null, used = 0;
+  for (let t = 0; t < 70 * TPS && !end; t++) {
+    const h = g.hero, ds = g.drones.filter((d) => e.ids.includes(d.id) && d.state !== 'defeat').sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)), d = ds[0];
+    const o = {}; if (d) { const dx = d.x - h.x, dz = d.z - h.z, L = Math.hypot(dx, dz), up = d.y - (h.y + BODY_Y); h.yaw = Math.atan2(-dx, -dz); o.mx = L > 9 ? 1 : 0; o.boost = L > 30; o.up = up > 1; o.down = up < -1; o.fire = t % 8 < 4;
+      if (verb === 'shield') o.shield = g.bolts.some((b) => Math.hypot(b.x - h.x, b.y - h.y - BODY_Y, b.z - h.z) < 9);
+      if (verb === 'pods') o.pods = ds.some((q) => q.armour) && t % 20 === 0;
+      if (verb === 'dash') o.dash = !d.stun && L < 11 && t % 10 === 0; }
+    for (const x of g.step(I(o))) { if ((x.k === 'done' || x.k === 'missed') && x.kind === kind) end = x; if (x.k === 'shield' && x.on || x.k === 'rockets' || x.k === 'dash') used++; }
+  }
+  ok(end?.k === 'done', `${kind} call cleared with the ${verb} (seed ${seed}: ${end?.k ?? 'still on'}, ${used} uses, ${Math.round(g.t / TPS)} s)`);
+}
 // the tractor beam also catches a stuck cat from range
 {
   const g = new FreeFlight({ seed: 3, suit: FULL }); g.step(NONE); g.event = null; g.drones = []; g.gap = 1e9; let e;
