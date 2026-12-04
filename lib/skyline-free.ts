@@ -72,7 +72,7 @@ export const SITES: Record<'cat' | 'kite' | 'fall', Site[]> = {
   ],
   kite: [
     [78.8, 12, -29, 'the Helix Bridge'], [79, 20, 60, 'the ArtScience lotus'], [45, 20, 60, 'the ArtScience lotus'],
-    [-2, 15, -88, 'the Esplanade dome'], [24, 12.5, -94, 'the Esplanade dome'], [tree(2)[0], tree(2)[2] + 2.5, tree(2)[1], 'a Supertree'], [tree(5)[0], tree(5)[2] + 2.5, tree(5)[1], 'a Supertree'],
+    [-2, 12.5, -88, 'the Esplanade dome'], [24, 10.2, -94, 'the Esplanade dome'], [tree(2)[0], tree(2)[2] + 2.5, tree(2)[1], 'a Supertree'], [tree(5)[0], tree(5)[2] + 2.5, tree(5)[1], 'a Supertree'],
     [-80, 14, 12, 'the Merlion'], [-114.5, 68, 18, 'a CBD tower'], [10, 60, 94, 'the crane'],
     [-84, 11.5, -59, 'the Anderson Bridge arches'], [-299, 11.5, -89, 'a Clarke Quay warehouse roof'], [-186, 13.5, -62, 'a Boat Quay shophouse roof'],
     [-261, 13.5, -6, 'a Pagoda Street shophouse roof'], [-276, 13.5, 74, 'a Temple Street shophouse roof'], [-230, 51.5, 164, 'the Pinnacle@Duxton sky garden'],
@@ -81,7 +81,7 @@ export const SITES: Record<'cat' | 'kite' | 'fall', Site[]> = {
   ],
   fall: [
     [106, 55, -16.5, 'the Marina Bay Sands SkyPark'], [106, 55, 68.5, 'the Marina Bay Sands SkyPark'], [-111.5, 52, 40, 'the Fullerton Bay tower'], [-114.5, 62, 12, 'a CBD tower'],
-    [-111.5, 60, -46, 'the UOB Plaza tower'], [10, 48, 52, 'the crane hook'], [158, 33, 87.5, 'the tallest Supertree'], [62, 16, 74.5, 'the ArtScience Museum'], [-2, 16, -88, 'the Esplanade dome'],
+    [-111.5, 60, -46, 'the UOB Plaza tower'], [10, 48, 52, 'the crane hook'], [158, 33, 87.5, 'the tallest Supertree'], [62, 16, 74.5, 'the ArtScience Museum'], [-2, 13.5, -88, 'the Esplanade dome'],
     [-101, 12, -49.5, 'the Fullerton Hotel'], [-290, 9, -164.5, 'a Clarke Quay warehouse'],
     [-207.5, 45, 164, 'The Pinnacle@Duxton'], [-245, 22, 111.5, 'the Buddha Tooth Relic Temple'], [-318.5, 32, 55, 'a Chinatown HDB block'],
     [230.5, 14, -150, 'the Singapore Indoor Stadium'], [66.5, 32, -212, 'a Kallang HDB block'],

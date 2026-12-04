@@ -33,6 +33,8 @@ COLOURS = {
     'c-purple': (0.48, 0.2, 0.62), 'c-sign': (0.86, 0.24, 0.16), 'c-tyre': (0.07, 0.07, 0.08), 'c-orange': (0.98, 0.52, 0.12), 'c-water': (0.78, 0.93, 1.0),
     'c-light': (1.0, 0.93, 0.62), 'c-pink': (0.95, 0.55, 0.62), 'c-blue': (0.22, 0.42, 0.78), 'c-yellow': (0.98, 0.82, 0.25), 'c-teal': (0.12, 0.62, 0.6), 'c-granite': (0.55, 0.53, 0.5),
     'glass-clear': (0.7, 0.88, 0.95),
+    # each shophouse look's side and back walls, the colour of its painted front
+    'c-shop-a': (0.402, 0.687, 0.434), 'c-shop-b': (0.855, 0.305, 0.216), 'c-shop-c': (0.888, 0.644, 0.181), 'c-shop-d': (0.332, 0.539, 0.776),
 }
 EMBED = {'gopuram', 'waterfall', 'warehouse'}
 # tile size in metres (width, height) for textures that repeat; paintings are fitted instead (uv 'fit')
@@ -672,12 +674,18 @@ def cloud_forest():
 
 # ---------------------------------------------------------------------------------------------------------- props
 def shophouse(look):
-    # one unit 6 wide (x) by 12 deep by 9 to the eaves, 12 to the ridge, the painted front on -Y: ledges, pilasters, a signboard, a tiled roof
-    W, D, p = 6, 12, []
-    p.append(box(W, D, 9, m='c-cream'))
+    # one unit 6 wide (x) by 12 deep by 9 to the eaves, 12 to the ridge, the painted front on -Y: ledges, pilasters, a signboard, a tiled roof.
+    # The sides and back wear the front's colour, with the white string courses wrapped round them, and a white party wall on
+    # each side follows the gable 0.35 m over the tiles, so every unit's roof reads whole and a row's end shows a proper gable.
+    W, D, p, wall = 6, 12, [], 'c-shop-' + look[-1]
+    p.append(box(W, D, 9, m=wall))
     p.append(poly([(-W / 2, -D / 2 - 0.02, 0), (W / 2, -D / 2 - 0.02, 0), (W / 2, -D / 2 - 0.02, 9), (-W / 2, -D / 2 - 0.02, 9)], [[0, 1, 2, 3]], mat(look, uv='fit', axis='y')))
-    p.append(prism([(-D / 2 - 0.7, 8.8), (D / 2 + 0.3, 8.8), (D / 2 + 0.3, 9.1), (0, 12), (-D / 2 - 0.7, 9.1)], W + 0.05, 'x', m='roof-tile', caps='c-cream'))
+    p.append(prism([(-D / 2 - 0.7, 8.8), (D / 2 + 0.3, 8.8), (D / 2 + 0.3, 9.1), (0, 12), (-D / 2 - 0.7, 9.1)], W + 0.05, 'x', m='roof-tile', caps=wall))
+    for s in (-1, 1): p.append(prism([(-D / 2, 8.8), (D / 2, 8.8), (D / 2, 9.6), (0, 12.35), (-D / 2, 9.75)], 0.3, 'x', x=s * (W / 2 - 0.15), m='c-white'))
     p += [box(W + 0.1, 0.5, 0.35, 0, -D / 2 - 0.2, 4.4, m='c-white'), box(W + 0.1, 0.6, 0.5, 0, -D / 2 - 0.25, 8.5, m='c-white')]
+    p += [box(W + 0.1, D + 0.1, 0.35, 0, 0, 4.4, m='c-white'), box(W + 0.1, D + 0.1, 0.45, 0, 0, 8.4, m='c-white')]
+    for x in (-1.4, 1.4):  # the back's shuttered windows, two a floor
+        for z in (1.6, 5.6): p.append(box(1.0, 0.12, 1.6, x, D / 2 + 0.04, z, m='c-roofgreen'))
     for s in (-1, 1): p.append(box(0.35, 0.35, 9, s * (W / 2 - 0.15), -D / 2 - 0.12, 0, m='c-white'))
     p.append(box(3.6, 0.15, 0.7, 0, -D / 2 - 0.12, 3.45, m='c-sign'))
     return p
