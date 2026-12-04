@@ -16,8 +16,8 @@
 .sg-who{position:absolute;left:14px;top:58px;display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.35em .8em .35em .35em}
 .sg-who img{width:64px;height:64px;border-radius:50%}.sg-who b{display:block;font-family:'Lilita One';font-weight:400;font-size:1.4em;line-height:1;color:var(--white)}.sg-who small{display:block;font-size:.82em;color:#d8eef2}
 /* energy: bright cells against empty dark slots with a light rim, and the count in figures; red and pulsing at one cell */
-.sg-cells{display:flex;align-items:center;gap:4px;margin-top:.3em;background:rgba(6,18,26,.92);border-radius:10px;padding:.2em .45em}
-.sg-cells i{width:18px;height:14px;border-radius:4px;background:#14303d;box-shadow:inset 0 0 0 2px #4d7480}.sg-cells i.on{background:linear-gradient(#8ff7d8,#25c99a);box-shadow:inset 0 0 0 2px #e6fff7,0 0 6px #3fe0b0}
+.sg-cells{display:flex;align-items:center;gap:3px;margin-top:.3em;background:rgba(6,18,26,.92);border-radius:10px;padding:.2em .45em;width:max-content}
+.sg-cells i{width:13px;height:14px;border-radius:4px;background:#14303d;box-shadow:inset 0 0 0 2px #4d7480}.sg-cells i.on{background:linear-gradient(#8ff7d8,#25c99a);box-shadow:inset 0 0 0 2px #e6fff7,0 0 6px #3fe0b0}
 .sg-shell .sg-cells b{color:#fff;font-size:.95em;margin-left:.3em}.sg-cells.low i.on{background:linear-gradient(#ffb3a1,#ff5a3c);box-shadow:inset 0 0 0 2px #fff0ea,0 0 8px #ff6b4a;animation:sg-low .6s ease-in-out infinite alternate}
 @keyframes sg-low{to{opacity:.55}}
 /* the district banner: a short card at the top when the hero crosses into another part of the city */

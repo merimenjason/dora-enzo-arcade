@@ -1,25 +1,35 @@
 // Skyline Guardians: drawing only. Three.js on the WebGPU renderer (WebGL 2 by itself where there is none), toon-shaded
 // with outlines. Dora and Enzo are the painted 3D models in their hover-suits, one clip per state, with a fan pack on the
-// back; the SwarmCo drone and the crane-mech are rigged models with their own clips (art/blender/skyline_swarm.py). Marina
-// Bay's landmarks are built here round the numbers in lib/skyline-game.ts and wear textures Codex painted.
+// back; the SwarmCo drone and the crane-mech are rigged models with their own clips (art/blender/skyline_swarm.py). The
+// city's landmarks, terraces, trees and traffic are the district models, placed by lib/skyline-city.ts; the bay's water,
+// the hawker stalls and the building site are built here round the numbers in lib/skyline-game.ts.
 // The camera is locked behind the hero: it turns only when the player turns, never by itself. Rules in lib/skyline-game.ts.
 import * as T from 'three/webgpu';
 import { toonOutlinePass, normalView, positionViewDirection, dot, pow, float, vec3, max as tmax } from 'three/tsl';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
-  ARTSCIENCE, BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CBD, CRANE, DRONE_CLIPS, ESPLANADE, GLUTTONS, HELIX, HERO_CLIPS, HURT_T, KO_T, LAND_T, MBS, MERLION,
-  PADS, RINGS, SITE, STAGES, SUPERTREES, SWITCH_T, TAKEOFF_T, TPS, fwdOf, insideSolid, padById, type Ev, type Pose, type SkylineGame, type Who,
+  BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
+  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, WORLD, fwdOf, insideSolid, padById, type Ev, type Pose, type SkylineGame, type Who,
 } from './skyline-game';
-import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight } from './skyline-free';
+import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from './skyline-free';
+import { City } from './skyline-city';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
 const HERO = 2.3, CAM_BACK = 9, CAM_UP = 3.2;
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 /** one-shot clips play once and hold; each is sped up to last as long as the state it shows */
 const ONCE: Partial<Record<Pose, number>> = { takeoff: TAKEOFF_T, land: LAND_T, blast: 14, hurt: HURT_T, ko: KO_T * 0.5, recover: 26, switch: SWITCH_T };
-type Fig = { root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; fans: T.Object3D[]; jets: T.Sprite[] };
+type Fig = { root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; fans: T.Object3D[]; jets: T.Sprite[]; plumes: T.Sprite[] };
+/** the skies: day, golden hour (a low warm sun) and dusk (lilac fog) */
+export type Sky = SkyId;
+const SKIES: Record<Sky, { map: string; bg: number; fog: number; sun: number; sunI: number; hemi: number; sunAt: [number, number, number] }> = {
+  day: { map: 'sky.webp', bg: 0x8fcdf0, fog: 0xbfe2f2, sun: 0xfff2dc, sunI: 2.4, hemi: 2.2, sunAt: [40, 70, 25] },
+  golden: { map: 'sky-golden.webp', bg: 0xf2b77a, fog: 0xf0c89a, sun: 0xffcf8a, sunI: 2.6, hemi: 1.7, sunAt: [70, 28, 10] },
+  dusk: { map: 'sky-dusk.webp', bg: 0x8e7fa8, fog: 0x8e7fa8, sun: 0xffc2a8, sunI: 1.5, hemi: 1.5, sunAt: [-60, 30, 20] },
+};
 type Bot = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; satay?: T.Object3D; parcel?: T.Object3D; glow?: T.Sprite };
 /** Free Flight's painted sprites (art/skyline_free_art.sh): width over height, so none is stretched */
 const ASPECT: Record<string, number> = {
@@ -40,14 +50,15 @@ export class SkylineScene {
   // Free Flight: the rooftop pads and new stalls (shown only there), the course hoops, the tokens, the event sprites
   private freeOnly: T.Object3D[] = []; private hoops: T.Mesh[][] = []; private tokens: T.Sprite[] = []; private items: Record<string, T.Sprite> = {}; private kid!: T.Sprite; private callMark!: T.Mesh; private shows: { s: T.Sprite; life: number }[] = [];
   private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
+  private city3!: City; private hemi!: T.HemisphereLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
   private constructor(r: T.WebGPURenderer) {
     this.r = r; this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false;
-    this.scene.background = new T.Color(0x8fcdf0); this.scene.fog = new T.Fog(0xbfe2f2, 160, 520);
+    this.scene.background = new T.Color(0x8fcdf0); this.scene.fog = new T.Fog(0xbfe2f2, 180, 560);
     this.ramp = new T.DataTexture(new Uint8Array([140, 140, 140, 255, 210, 210, 210, 255, 255, 255, 255, 255]), 3, 1); this.ramp.minFilter = this.ramp.magFilter = T.NearestFilter; this.ramp.generateMipmaps = false; this.ramp.needsUpdate = true;
-    this.scene.add(new T.HemisphereLight(0xe4f2ff, 0x7a8a78, 2.2));
+    this.hemi = new T.HemisphereLight(0xe4f2ff, 0x7a8a78, 2.2); this.scene.add(this.hemi);
     const sun = this.sun = new T.DirectionalLight(0xfff2dc, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = -26; c.right = 26; c.top = 26; c.bottom = -26; c.near = 1; c.far = 160; sun.shadow.bias = -0.0006; this.scene.add(sun, sun.target);
     this.pipe = new T.RenderPipeline(r); this.pipe.outputNode = toonOutlinePass(this.scene, this.cam, new T.Color(0x1a2430), 0.0022); this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
@@ -74,7 +85,7 @@ export class SkylineScene {
   }
   private add(g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, shadow = false) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = shadow; this.scene.add(o); return o; }
 
-  private fig(g: GLTF, tint: number): Fig {
+  private fig(g: GLTF, tint: number, skin: string, plumeC: number): Fig {
     const model = g.scene, mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>(); let body: T.Object3D | null = null;
     model.traverse((o) => {
       if (o.name === 'body' && (o as T.Bone).isBone) body = o;
@@ -83,17 +94,22 @@ export class SkylineScene {
     });
     for (const c of g.animations) { const a = mixer.clipAction(c); actions.set(c.name, a); }
     const root = new T.Group(); model.scale.setScalar(HERO); model.position.y = -BODY_Y; root.add(model); this.scene.add(root);
-    // the fan pack: a teal panel box on the back with two rooftop-fan thrusters, riding the body bone
-    const pack = new T.Group(), panel = this.toon(this.t('panel.webp'), 0xffffff, 0.15), fanM = this.toon(this.t('fan.webp', 0), 0xffffff, 0.1, { alphaTest: 0.5, side: T.DoubleSide }), dark = this.toon(null, 0x34404a, 0.1);
-    const box = new T.Mesh(new T.BoxGeometry(0.3, 0.26, 0.12), panel); box.castShadow = true; pack.add(box); const fans: T.Object3D[] = [], jets: T.Sprite[] = [];
+    // the fan pack on the back, skinned in the hero's own trim (Dora's orange zigzag, Enzo's lime chevrons), with two
+    // rooftop-fan thrusters, riding the body bone
+    const pack = new T.Group(), panel = this.toon(this.t(skin), 0xffffff, 0.15), fanM = this.toon(this.t('fan.webp', 0), 0xffffff, 0.1, { alphaTest: 0.5, side: T.DoubleSide }), dark = this.toon(null, 0x34404a, 0.1);
+    // the box's own copy of the skin with its trim band lifted to the top third, where the tail doesn't cover it
+    const top = this.tex.load(art(skin)); top.colorSpace = T.SRGBColorSpace; top.wrapS = top.wrapT = T.RepeatWrapping; top.offset.set(0, -0.32);
+    const box = new T.Mesh(new T.BoxGeometry(0.3, 0.26, 0.12), this.toon(top, 0xffffff, 0.15)); box.castShadow = true; pack.add(box); const fans: T.Object3D[] = [], jets: T.Sprite[] = [], plumes: T.Sprite[] = [];
     for (const s of [-1, 1]) {
       const arm = new T.Mesh(new T.BoxGeometry(0.2, 0.035, 0.035), dark); arm.position.set(s * 0.2, 0.08, -0.02); pack.add(arm);
       const ring = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.06, 20, 1, true), panel); ring.position.set(s * 0.32, 0.08, -0.02); pack.add(ring);
       const fan = new T.Mesh(new T.CircleGeometry(0.105, 24).rotateX(-PI / 2), fanM); fan.position.set(s * 0.32, 0.09, -0.02); pack.add(fan); fans.push(fan);
       const jet = this.sprite('fx-thrust.webp', 0.32, 0xd8fbff, true); jet.position.set(s * 0.32, -0.12, -0.02); pack.add(jet); jets.push(jet);
+      // and a plume in the jet colour drawn over the scene (not added to it), so gold or any colour shows against a bright sky
+      const pl = this.sprite('fx-thrust.webp', 0.5, plumeC); pl.position.set(s * 0.32, -0.3, -0.02); pack.add(pl); plumes.push(pl);
     }
     model.add(pack); pack.position.set(0, 0.47, -0.2); model.updateMatrixWorld(true); if (body) (body as T.Object3D).attach(pack);
-    return { root, model, mixer, actions, cur: '', fans, jets };
+    return { root, model, mixer, actions, cur: '', fans, jets, plumes };
   }
   private bot(g: GLTF, scale: number): Bot {
     const root = cloneSkinned(g.scene), mixer = new T.AnimationMixer(root), actions = new Map<string, T.AnimationAction>();
@@ -103,6 +119,8 @@ export class SkylineScene {
   clips() { return { dora: [...this.heroes.dora.actions.keys()], enzo: [...this.heroes.enzo.actions.keys()], drone: this.droneG.animations.map((a) => a.name), mech: [...this.mech.actions.keys()] }; }
   playing() { return { hero: this.heroes[this.shown].cur, who: this.shown, mech: this.mech.cur, drones: [...this.drones.values()].map((d) => d.cur) }; }
   counts() { return { drones: this.drones.size, shots: this.shots.size, fx: this.fx.length, rings: this.rings.filter((r) => r.visible).length }; }
+  /** whether the camera is in open air (never inside a building, a dome or a bridge), and the Flyer wheel's angle */
+  camera() { const c = this.cam.position; return { x: c.x, y: c.y, z: c.z, clear: this.camOk, flyer: this.city3.flyer() }; }
   /** what the last frame cost the GPU: draw calls and triangles (every pass, the outline's included) */
   info() { const r = this.r.info.render as unknown as { drawCalls: number; calls: number; triangles: number }; return { calls: r.drawCalls || r.calls, triangles: r.triangles, geometries: this.r.info.memory.geometries, textures: this.r.info.memory.textures }; }
 
@@ -113,8 +131,10 @@ export class SkylineScene {
   }
 
   private async load() {
-    const [d, e, dr, me] = await Promise.all(['dora', 'enzo', 'drone', 'mech'].map((n) => this.loader.loadAsync(art(`${n}.glb`))));
-    this.heroes = { dora: this.fig(d, 0xf0e4d4), enzo: this.fig(e, 0xc8c8d0) }; this.heroes.enzo.root.visible = false; this.droneG = dr;
+    this.city3 = new City(this.scene, this.loader, (m, c, r, x) => this.toon(m, c, r, x), this.tex);
+    const [d, e, dr, me] = await Promise.all(['dora-v2', 'enzo-v2', 'drone', 'mech'].map((n) => this.loader.loadAsync(art(`${n}.glb`))));
+    await this.city3.load();
+    this.heroes = { dora: this.fig(d, 0xf0e4d4, 'panel-dora.webp', 0xff9a3a), enzo: this.fig(e, 0xc8c8d0, 'panel-enzo.webp', 0x9be84a) }; this.heroes.enzo.root.visible = false; this.droneG = dr;
     this.mech = this.bot(me, 1.02); this.mech.root.visible = false;
     let cab: T.Object3D | null = null; this.mech.root.traverse((o) => { if (o.name === 'cab' && (o as T.Bone).isBone) cab = o; });
     // the cab's shutter (down while it is shut and blasts bounce off) and the glow when it is open
@@ -123,63 +143,55 @@ export class SkylineScene {
     this.city(); this.marks();
   }
 
-  /** Marina Bay: water, the promenade, the landmarks round the bay and the CBD behind the Merlion */
+  /** the cap over the sky cylinder: the sky's top edge, stretched */
+  private capTex(n: string) { const c = this.tex.load(art(n)); c.colorSpace = T.SRGBColorSpace; c.wrapS = T.MirroredRepeatWrapping; c.repeat.set(4, 0.01); c.offset.set(0, 0.985); return c; }
+  /** day, golden hour or dusk: the painted sky, the fog, the sun's colour and angle */
+  setSky(k: Sky) {
+    if (k === this.sky) return; this.sky = k; const q = SKIES[k];
+    this.skyM.map = this.mirror(this.t(q.map, 4, 1)); this.skyM.needsUpdate = true; this.capM.map = this.capTex(q.map); this.capM.needsUpdate = true;
+    (this.scene.background as T.Color).setHex(q.bg); (this.scene.fog as T.Fog).color.setHex(q.fog); this.sun.color.setHex(q.sun); this.sun.intensity = q.sunI; this.hemi.intensity = q.hemi;
+  }
+  skyNow() { return this.sky; }
+  /** the city: the sky, the ground and the sea, the bay's water, the district models, and the stalls and the site */
   private city() {
     const S = this.scene;
     // the painted sky round a cylinder: mirrored an even number of times, so its two ends meet without a seam
-    const sky = new T.Mesh(new T.CylinderGeometry(900, 900, 520, 48, 1, true), new T.MeshBasicNodeMaterial({ map: this.mirror(this.t('sky.webp', 4, 1)), side: T.BackSide, fog: false })); sky.position.y = 170; S.add(sky);
+    this.skyM = new T.MeshBasicNodeMaterial({ map: this.mirror(this.t('sky.webp', 4, 1)), side: T.BackSide, fog: false });
+    const sky = new T.Mesh(new T.CylinderGeometry(1000, 1000, 560, 48, 1, true), this.skyM); sky.position.y = 170; S.add(sky);
     // and a cone over the top in the colour of its top edge, so looking up never shows the cylinder's rim
-    const capT = this.tex.load(art('sky.webp')); capT.colorSpace = T.SRGBColorSpace; capT.wrapS = T.MirroredRepeatWrapping; capT.repeat.set(4, 0.01); capT.offset.set(0, 0.985);
-    const cap = new T.Mesh(new T.CylinderGeometry(0, 900, 420, 48, 1, true), new T.MeshBasicNodeMaterial({ map: capT, side: T.BackSide, fog: false })); cap.position.y = 430 + 210; S.add(cap);
-    // the island: the city's ground stops at the shore and the sea runs to the horizon all round
-    this.add(new T.PlaneGeometry(580, 510).rotateX(-PI / 2), this.toon(this.t('plaza.webp', 72, 64), 0xd8d8cc, 0), -30, -0.05, -65, true);
-    const water = new T.MeshStandardNodeMaterial({ map: this.t('water.webp', 24), roughness: 0.25, metalness: 0.1, color: 0xd8f4ff });
+    this.capM = new T.MeshBasicNodeMaterial({ map: this.capTex('sky.webp'), side: T.BackSide, fog: false });
+    const cap = new T.Mesh(new T.CylinderGeometry(0, 1000, 420, 48, 1, true), this.capM); cap.position.y = 450 + 210; S.add(cap);
+    // the island: the city's ground (the whole flyable world and a margin) stops at the shore and the sea runs to the horizon
+    const gw = WORLD.x1 - WORLD.x0 + 160, gd = WORLD.z1 - WORLD.z0 + 120;
+    this.add(new T.PlaneGeometry(gw, gd).rotateX(-PI / 2), this.toon(this.t('grass.webp', gw / 10, gd / 10), 0x9db88c, 0), (WORLD.x0 + WORLD.x1) / 2, -0.06, WORLD.z0 - 120 + gd / 2, true);
+    // paved where the city is: round the bay and the CBD, along the river, Chinatown's streets, the Flyer and the Sports Hub
+    const paved = ([[-180, 118, -115, 120], [-350, -60, -185, -40], [-350, -178, -50, 185], [55, 135, -150, -105], [205, 318, -270, -125]] as const).map(([x0, x1, z0, z1]) => {
+      const g = new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2), uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 8, uv.getY(i) * (z1 - z0) / 8); return g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    });
+    this.add(mergeGeometries(paved), this.toon(this.t('plaza.webp'), 0xd8d8cc, 0), 0, -0.045, 0, true);
+    // the bay and the river ripple: the painted water with a scrolling normal map, so the toon light shows moving bands
+    const ripple = this.t('water-normal.webp', 24); ripple.colorSpace = T.NoColorSpace;
+    const water = new T.MeshStandardNodeMaterial({ map: this.t('water-bay.webp', 24), normalMap: ripple, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.25, metalness: 0.1, color: 0xd8f4ff });
     this.add(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2), new T.MeshStandardNodeMaterial({ map: this.t('water.webp', 120), roughness: 0.3, metalness: 0.1, color: 0xb8e4f4 }), 0, -0.2, 0);
-    // the heartlands behind the CBD: rows of tall blocks so the horizon is a city, not a desert
-    const far = [this.toon(this.t('glass-a.webp'), 0xe8f0f4, 0.2), this.toon(this.t('glass-b.webp'), 0xf4f0e8, 0.2)];
-    for (let k = 0; k < 40; k++) { const a = -PI * 0.95 + (k / 39) * PI * 1.25, r = 230 + ((k * 53) % 60), h = 30 + ((k * 29) % 45); this.add(this.boxGeo(16, h, 16, 16), far[k % 2], -30 + Math.cos(a) * r, h / 2, -65 + Math.sin(a) * r * 0.85); }
+    // beyond the flyable world (north, west and east): a ring of plain far blocks, so the horizon is a city
+    const far = [this.toon(this.t('glass-a.webp'), 0xe8f0f4, 0.2), this.toon(this.t('glass-b.webp'), 0xf4f0e8, 0.2)], fg: T.BufferGeometry[][] = [[], []];
+    for (let k = 0; k < 64; k++) {
+      const u = k / 63, side = k % 3, h = 30 + ((k * 29) % 50), off = 40 + ((k * 37) % 50);
+      const [x, z] = side === 0 ? [WORLD.x0 + u * (WORLD.x1 - WORLD.x0), WORLD.z0 - off] : side === 1 ? [WORLD.x0 - off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0)] : [WORLD.x1 + off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0) * 0.7];
+      fg[k % 2].push(this.boxGeo(18, h, 18, 16).translate(x, h / 2, z));
+    }
+    fg.forEach((gs, i) => this.add(mergeGeometries(gs), far[i], 0, 0, 0));
     const bay = this.add(new T.CircleGeometry(1, 96).rotateX(-PI / 2), water, 0, 0.02, 0, true); bay.scale.set(BAY.rx, 1, BAY.rz);
     const sea = this.add(new T.PlaneGeometry(1600, 700).rotateX(-PI / 2), water, 0, 0.01, 540, true); void sea; // the Singapore Strait to the south
     const chan = this.add(new T.PlaneGeometry(70, 160).rotateX(-PI / 2), water, 80, 0.015, 120, true); void chan;
-    // the CBD towers
-    const glass = [this.toon(this.t('glass-a.webp'), 0xffffff, 0.3), this.toon(this.t('glass-b.webp'), 0xffffff, 0.3)];
-    CBD.forEach(([x, z, w, dd, h], i) => { this.add(this.boxGeo(w, h, dd, 12), glass[i % 2], x, h / 2, z); this.add(this.boxGeo(w + 1, 1.2, dd + 1, 4), this.toon(this.t('roof.webp'), 0xe8e8e8, 0), x, h + 0.6, z); });
-    for (let k = 0; k < 18; k++) { const x = -190 + (k % 6) * 14, z = -80 + Math.floor(k / 6) * 60 + (k % 2) * 12, h = 40 + ((k * 37) % 50); this.add(this.boxGeo(12, h, 12, 12), glass[(k + 1) % 2], x, h / 2, z); }
-    // Marina Bay Sands: three towers and the SkyPark across their tops
-    const facade = this.toon(this.t('mbs-facade.webp'), 0xffffff, 0.3);
-    for (const z of MBS.towers) { const t = this.add(this.boxGeo(MBS.x1 - MBS.x0, MBS.h, MBS.depth, 14), facade, (MBS.x0 + MBS.x1) / 2, MBS.h / 2, z); t.rotation.z = 0; }
-    const p = MBS.park, deck = this.add(this.boxGeo(p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0, 6), this.toon(this.t('steel.webp'), 0xe8eef4, 0.2), (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2); void deck;
-    // the deck top is the SkyPark painting's garden-and-pool strip, laid along the deck
-    this.add(new T.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0).rotateX(-PI / 2), this.toon(this.t('skypark-top.webp', 0), 0xffffff, 0), (p.x0 + p.x1) / 2, p.y1 + 0.02, (p.z0 + p.z1) / 2, true);
-    // ArtScience Museum: a white lotus, the pad on its flat top
-    const lotus = this.toon(this.t('lotus.webp', 3, 1), 0xffffff, 0.35, { side: T.DoubleSide });
-    this.add(new T.CylinderGeometry(ARTSCIENCE.r, 5, ARTSCIENCE.h, 24), lotus, ARTSCIENCE.x, ARTSCIENCE.h / 2, ARTSCIENCE.z);
-    for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2, pet = this.add(new T.SphereGeometry(1, 16, 10, 0, PI * 2, 0, PI / 2), lotus, ARTSCIENCE.x + Math.cos(a) * 10, 5, ARTSCIENCE.z + Math.sin(a) * 10); pet.scale.set(3.4, 16, 1.4); pet.rotation.set(0, -a + PI / 2, 0); pet.rotateX(-0.42); }
-    // the Esplanade's two spiky domes and its roof terrace
-    const durian = this.toon(this.t('esplanade.webp', 8, 4), 0xf4f0e0, 0.3);
-    for (const dm of ESPLANADE.domes) { const o = this.add(new T.SphereGeometry(1, 40, 20, 0, PI * 2, 0, PI / 2), durian, dm.x, 0, dm.z); o.scale.set(dm.rx, dm.ry, dm.rz); }
-    const te = ESPLANADE.terrace; this.add(this.boxGeo(te.x1 - te.x0, te.h, te.z1 - te.z0, 5), this.toon(this.t('plaza.webp'), 0xfff4e4, 0.1), (te.x0 + te.x1) / 2, te.h / 2, (te.z0 + te.z1) / 2);
-    // Makansutra Gluttons Bay: the row of hawker stalls on the waterfront
+    // Makansutra Gluttons Bay
     const G = GLUTTONS; this.add(this.boxGeo(G.x1 - G.x0, G.h, G.z1 - G.z0, 4), this.toon(this.t('roof.webp'), 0xfff0dc, 0.1), (G.x0 + G.x1) / 2, G.h / 2, (G.z0 + G.z1) / 2);
     const front = this.add(new T.PlaneGeometry(G.x1 - G.x0, (G.x1 - G.x0) / 3), new T.MeshBasicNodeMaterial({ map: this.t('hawker.webp', 0) }), (G.x0 + G.x1) / 2, (G.x1 - G.x0) / 6, G.z1 + 0.06); void front;
-    // the Helix Bridge: a walkway wrapped in two steel spirals
-    const steel = this.toon(this.t('steel.webp', 8, 1), 0xe8f0f8, 0.3), A = new T.Vector3(...HELIX.a), B = new T.Vector3(...HELIX.b), ax = B.clone().sub(A), L = ax.length(); ax.normalize();
-    const side = new T.Vector3(-ax.z, 0, ax.x), up = new T.Vector3(0, 1, 0);
-    for (const ph of [0, PI]) { const pts: T.Vector3[] = []; for (let k = 0; k <= 160; k++) { const u = k / 160, a = u * PI * 14 + ph; pts.push(A.clone().addScaledVector(ax, u * L).addScaledVector(side, Math.cos(a) * HELIX.r).addScaledVector(up, Math.sin(a) * HELIX.r)); } this.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 320, 0.22, 6), steel, 0, 0, 0); }
-    const walk = this.add(this.boxGeo(L, 0.5, 4, 4), this.toon(this.t('plaza.webp'), 0xf0f0f0, 0.1), (A.x + B.x) / 2, A.y - 1.6, (A.z + B.z) / 2); walk.rotation.y = -Math.atan2(ax.z, ax.x);
-    // the Merlion: lion head, fish body, the spout of water arcing into the bay
-    const stone = this.toon(null, 0xf6f2ea, 0.35), mx = MERLION.x, mz = MERLION.z;
-    this.add(new T.CylinderGeometry(3.2, 3.6, 3, 20), this.toon(this.t('plaza.webp'), 0xd8d0c4, 0), mx, 1.5, mz);
-    const body = this.add(new T.LatheGeometry([[0.1, 0], [2.2, 0.4], [2.6, 2], [2.1, 4.5], [1.6, 6], [1.2, 6.6]].map(([a, b]) => new T.Vector2(a, b)), 20), stone, mx, 3, mz); void body;
-    const head = this.add(new T.SphereGeometry(1.9, 20, 14), stone, mx + 0.6, 10.8, mz); head.scale.set(1.15, 1, 1);
-    const mane = this.add(new T.TorusGeometry(1.9, 0.7, 10, 24), stone, mx + 0.1, 10.8, mz); mane.rotation.y = PI / 2;
-    this.add(new T.ConeGeometry(0.9, 2.4, 12), stone, mx - 1.2, 4.6, mz + 1.8).rotation.set(0.6, 0, -0.5);
-    const jet: T.Vector3[] = []; for (let k = 0; k <= 20; k++) { const u = k / 20; jet.push(new T.Vector3(mx + 2.6 + u * 16, 10.4 + 2.5 * Math.sin(u * PI * 0.8) - u * u * 10, mz)); }
-    this.add(new T.TubeGeometry(new T.CatmullRomCurve3(jet), 40, 0.35, 8), new T.MeshBasicNodeMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.7 }), 0, 0, 0);
-    // Gardens by the Bay: the Supertrees, steel trunks and wide purple canopies
-    const trunk = this.toon(this.t('supertree.webp', 2, 6), 0xffffff, 0.3), crown = this.toon(this.t('supertree.webp', 6, 1), 0xf0c0ff, 0.4, { side: T.DoubleSide });
-    for (const [x, z, h] of SUPERTREES) { this.add(new T.CylinderGeometry(1.6, 2.6, h, 12), trunk, x, h / 2, z); this.add(new T.CylinderGeometry(8, 1.6, 4, 20, 1, true), crown, x, h - 1, z); }
-    this.add(new T.CircleGeometry(60, 40).rotateX(-PI / 2), this.toon(null, 0x6fae5c, 0), 158, 0.03, 50, true);
+    // Gardens by the Bay's lawns under the Supertrees
+    this.add(new T.CircleGeometry(60, 40).rotateX(-PI / 2), this.toon(this.t('grass.webp', 12), 0xa8d890, 0), 158, 0.03, 50, true);
+    this.add(new T.PlaneGeometry(170, 120).rotateX(-PI / 2), this.toon(this.t('grass.webp', 20, 14), 0xa8d890, 0), 205, 0.025, 55, true);
+    // the river, the basin and the roads, then the district models
+    this.city3.water(ripple, this.t('water-bay.webp', 1), this.t('water-bay.webp', 6));
     // the Marina South site: the site office and the tower crane the worker hangs from
     this.add(this.boxGeo(SITE.x1 - SITE.x0, SITE.h, SITE.z1 - SITE.z0, 3), this.toon(this.t('panel.webp'), 0xffffff, 0.1), (SITE.x0 + SITE.x1) / 2, SITE.h / 2, (SITE.z0 + SITE.z1) / 2);
     const lat = this.toon(this.t('lattice.webp', 1, 12), 0xffffff, 0.2, { alphaTest: 0.4, side: T.DoubleSide }), jibL = CRANE.z - CRANE.tip[2] + 14;
@@ -221,14 +233,17 @@ export class SkylineScene {
     this.charge = this.sprite('fx-blast.webp', 1, 0xffffff, true); this.charge.material.depthTest = false; this.charge.renderOrder = 10; this.charge.visible = false; S.add(this.charge);
   }
 
+  /** what the hero carries hangs at their right side and a little low, held out, so the chase camera sees it beside them */
+  private carried(s: T.Sprite, h: SkylineGame['hero']) { const [fx, fz] = fwdOf(h.yaw); s.position.set(h.x - fz * 1.25 + fx * 0.2, h.y + BODY_Y - 0.55 + Math.sin(this.now * 3) * 0.05, h.z + fx * 1.25 + fz * 0.2); }
   /** a painted sprite at its own width-to-height, `h` metres tall */
   private art(n: string, h: number) { const s = this.sprite(`${n}.webp`, h); s.scale.set(h * (ASPECT[n] ?? 1), h, 1); return s; }
   /** Free Flight's things, built once and hidden in the story */
   private freeMarks(ringM: T.MeshBasicNodeMaterial) {
     const S = this.scene, padM = this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true }), keep = (o: T.Object3D) => { o.visible = false; this.freeOnly.push(o); return o; };
     for (const p of ROOF_PADS) keep(this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), padM, p.x, p.y + 0.06, p.z, true));
-    // Satay by the Bay and Lau Pa Sat: the stall rows the satay snatchers also raid, with the painted hawker board on the front
-    for (const s of STALLS.slice(1)) {
+    // Satay by the Bay and Lau Pa Sat: stall rows the satay snatchers also raid (Maxwell and Clarke Quay are district models),
+    // with the painted hawker board on the front
+    for (const s of STALLS.filter((q) => q.build)) {
       keep(this.add(this.boxGeo(s.x1 - s.x0, s.h, s.z1 - s.z0, 4), this.toon(this.t('roof.webp'), 0xfff0dc, 0.1), (s.x0 + s.x1) / 2, s.h / 2, (s.z0 + s.z1) / 2));
       keep(this.add(new T.PlaneGeometry(s.x1 - s.x0, (s.x1 - s.x0) / 3), new T.MeshBasicNodeMaterial({ map: this.t('hawker.webp', 0) }), (s.x0 + s.x1) / 2, Math.min(s.h, (s.x1 - s.x0) / 6), s.z1 + 0.06));
     }
@@ -258,7 +273,7 @@ export class SkylineScene {
         if (!on) return; const next = run ? i === c.n : g.guide === id || !g.guide; mat.opacity = next ? 1 : 0.35; mat.color.setHex(run ? 0xffffff : 0xffe39a); m.scale.setScalar(next ? 13 + Math.sin(t * 4) * 0.6 : 11);
       });
     });
-    this.tokens.forEach((s, i) => { const on = !g.save.tokens.includes(i); s.visible = on; if (on) { const w = Math.cos(t * 2.4 + i); s.scale.set(2.2 * ASPECT.token * Math.max(0.12, Math.abs(w)), 2.2, 1); s.position.y = TOKENS[i][1] + Math.sin(t * 1.8 + i) * 0.3; } });
+    this.tokens.forEach((s, i) => { const on = !g.save.tokens.includes(i) && Math.hypot(TOKENS[i][0] - h.x, TOKENS[i][2] - h.z) < 260; s.visible = on; if (on) { const w = Math.cos(t * 2.4 + i); s.scale.set(2.2 * ASPECT.token * Math.max(0.12, Math.abs(w)), 2.2, 1); s.position.y = TOKENS[i][1] + Math.sin(t * 1.8 + i) * 0.3; } });
     // the event's figure: stuck (two frames, struggling), falling (fast frames), held in the hero's arms, or in the water
     for (const s of Object.values(this.items)) s.visible = false; this.kid.visible = false; this.callMark.visible = false;
     if (!e) return;
@@ -266,7 +281,7 @@ export class SkylineScene {
     if (e.t < 240 && e.item !== 'held' && Math.hypot(mx - h.x, mz - h.z) > 14) { this.callMark.visible = true; this.callMark.position.set(mx, my, mz); this.callMark.lookAt(this.cam.position); this.callMark.scale.setScalar(1 + Math.sin(t * 6) * 0.08 + (240 - e.t) / 480); (this.callMark.material as T.MeshBasicNodeMaterial).opacity = Math.min(1, (240 - e.t) / 60); }
     if (e.kind === 'pack' || e.kind === 'runaway') return;
     const base = e.kind === 'fall' ? 'tourist' : e.kind, [fx, fz] = fwdOf(h.yaw);
-    if (e.item === 'held') { const s = this.items[`${base}-held`]; s.visible = true; s.position.set(h.x + fx * 0.7, h.y + 1.0, h.z + fz * 0.7); }
+    if (e.item === 'held') { const s = this.items[`${base}-held`]; s.visible = true; this.carried(s, h); void fx; void fz; }
     else if (e.item === 'splash') { const s = this.items['tourist-wave']; s.visible = true; s.position.set(e.x, e.y + 1, e.z); }
     else { const fast = e.item === 'fall', frame = Math.floor(t * (fast ? 8 : 2.5)) % 2 ? 'b' : 'a', s = this.items[`${base}-${e.kind === 'fall' ? 'fall' : 'stuck'}-${frame}`]; s.visible = true; s.position.set(e.x, e.y, e.z); s.material.rotation = fast ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.08; }
     if (e.kind === 'kite' && e.pad) { const p = g.padOf(e.pad); this.kid.visible = true; this.kid.position.set(p.x + 1.5, p.y + 1.2 + Math.abs(Math.sin(t * 5)) * 0.25, p.z); }
@@ -317,9 +332,11 @@ export class SkylineScene {
     for (const f of F.fans) f.rotation.y += dt * (air ? (boost ? 60 : 32) : 6);
     const jetC = g.free ? (g as FreeFlight).jetColor : 0xd8fbff;
     for (const j of F.jets) { j.visible = air; j.material.color.setHex(jetC); j.scale.setScalar(0.25 + (boost ? 0.3 : moving ? 0.14 : 0.05) + Math.sin(t * 40) * 0.03); }
+    // the plumes: a longer streak in the jet colour, not added to the scene's light, so a gold or violet jet reads on a pale sky
+    for (const p of F.plumes) { p.visible = air && g.free; p.material.color.setHex(jetC); p.material.opacity = 0.85; const k = boost ? 1 : moving ? 0.7 : 0.45; p.scale.set(0.34 * k + 0.1, 0.9 * k + Math.sin(t * 33) * 0.05, 1); p.position.y = -0.18 - 0.4 * k; }
     // the worker on the crane hook, falling, or held in the hero's arms
     const w = g.free ? null : g.worker; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
-    if (w) { this.worker.position.set(w.x, w.y, w.z); this.worker.material.rotation = w.state === 'fall' ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.1; const [fx, fz] = fwdOf(h.yaw); this.held.position.set(h.x + fx * 0.7, h.y + 1.0, h.z + fz * 0.7); }
+    if (w) { this.worker.position.set(w.x, w.y, w.z); this.worker.material.rotation = w.state === 'fall' ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.1; this.carried(this.held, h); }
     const hookTo = w && (w.state === 'hang' || w.state === 'splash') && g.stage === 3 ? w.y + 1.6 : CRANE.tip[1] - 5; this.hookLine.scale.y = CRANE.tip[1] - hookTo; this.hookLine.position.y = (CRANE.tip[1] + hookTo) / 2;
     // rings: the next one bright and turning, the one after faint, the rest hidden
     this.rings.forEach((m, i) => { const on = !g.free && g.stage === 0 && g.active && i >= g.rings && i <= g.rings + 1; m.visible = on; (m.material as T.MeshBasicNodeMaterial).opacity = i === g.rings ? 1 : 0.35; m.scale.setScalar(i === g.rings ? 15 + Math.sin(t * 4) * 0.6 : 13); });
@@ -334,18 +351,23 @@ export class SkylineScene {
     this.fx = this.fx.filter((f) => { if (f.life > 0) return true; this.scene.remove(f.s); return false; });
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
-    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.5, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
+    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.8, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
     // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
     const q = g.goal(), below = (q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && Math.hypot(q.x - h.x, q.z - h.z) < 30;
     this.look = damp(this.look, g.input?.down || below ? 1 : 0, 2.5, dt);
-    this.cam.position.set(cx - fx * this.camPull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * kk + this.look * 3 + Math.cos(t * 53) * j), cz - fz * this.camPull);
+    const place = (pull: number, k: number) => this.cam.position.set(cx - fx * pull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * k + this.look * 3 * k + Math.cos(t * 53) * j), cz - fz * pull);
+    place(this.camPull, kk); const inside = () => insideSolid(this.cam.position.x, this.cam.position.y, this.cam.position.z, 0.7, g.solids);
+    // the line test can miss a dome's curve or the look-down rise: pull the final point in until it is in open air
+    for (let pull = this.camPull; inside() && pull > 1.2; pull -= 0.4) { this.camPull = pull; place(pull, pull / CAM_BACK); }
+    this.camOk = !inside();
     this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8); this.cam.updateMatrixWorld();
     // a camera squeezed right up against the hero (a wall behind) would see only the back of the head: hide the hero instead
     this.heroes[this.shown].root.visible = this.camPull > 2.8;
     for (const o of this.drones.values()) o.root.visible = o.root.position.distanceTo(this.cam.position) > 3.2;
-    this.sun.position.set(h.x + 40, h.y + 70, h.z + 25); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
+    const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
+    this.city3.update(g.t, t, this.cam.position);
     this.r.info.reset(); this.pipe.render();
   }
   private drawDrones(g: SkylineGame, dt: number) {
