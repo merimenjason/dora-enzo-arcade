@@ -6,7 +6,7 @@
 
 export type SlotId = 'thrusters' | 'armour' | 'cells' | 'shield' | 'tractor' | 'pods' | 'dash';
 export type VerbId = 'shield' | 'tractor' | 'pods' | 'dash';
-export type PaintId = 'stock' | 'chilli' | 'peranakan' | 'safari';
+export type PaintId = 'stock' | 'chilli' | 'peranakan' | 'safari' | 'lights';
 export type BoneName = 'body' | 'armL' | 'armR' | 'legL' | 'legR';
 
 export interface Tier {
@@ -103,11 +103,14 @@ export const TRAINING: Record<VerbId, { name: string; seconds: number; need: num
 // ---- paint jobs ---------------------------------------------------------------------------------------------------------
 /** cosmetic, like the jet colours: unlocked by lifetime stars, never spent. Each recolours the suit's teal (the hero's
  *  painted texture, the part skins and the pack skin); fur, face and trim stay. Files are in /art/skyline/suit/. */
-export const PAINTS: { id: PaintId; name: string; stars: number }[] = [
+export const PAINTS: { id: PaintId; name: string; stars: number; show?: boolean }[] = [
   { id: 'stock', name: 'Hawker teal', stars: 0 },
   { id: 'chilli', name: 'Chilli crab', stars: 100 },
   { id: 'peranakan', name: 'Peranakan pink', stars: 250 },
   { id: 'safari', name: 'Night Safari', stars: 450 },
+  // the night show's prize: midnight blue with light trails painted on (art/skyline_night_tex.py); opens with the first
+  // show finished, not with stars
+  { id: 'lights', name: 'Marina lights', stars: 0, show: true },
 ];
 export const paintFiles = (p: PaintId, who: 'dora' | 'enzo') => p === 'stock' ? null : {
   hero: `paint-${p}-${who}.webp`, pack: `panel-${who}-${p}.webp`,
@@ -169,8 +172,8 @@ export function buy(s: SuitSave, id: SlotId, freeStars: number): SuitSave | null
 }
 /** put an owned upgrade on or take it off */
 export const equip = (s: SuitSave, id: SlotId, on: boolean): SuitSave => ({ ...s, off: on ? s.off.filter((x) => x !== id) : tierOf(s, id) && !s.off.includes(id) ? [...s.off, id] : s.off });
-/** the paint jobs open at this many stars ever earned */
-export const paintOpen = (p: PaintId, freeStars: number, s: SuitSave) => lifetime(freeStars, s) >= PAINTS.find((x) => x.id === p)!.stars;
+/** the paint jobs open at this many stars ever earned; Marina lights opens with a night show finished (FreeSave.shows) */
+export const paintOpen = (p: PaintId, freeStars: number, s: SuitSave, shows = 0) => { const x = PAINTS.find((q) => q.id === p)!; return x.show ? shows > 0 : lifetime(freeStars, s) >= x.stars; };
 /** the next verb bought but not yet trained (Free Flight puts a training beacon out for it) */
 export const untrained = (s: SuitSave | null | undefined): VerbId | null => (s ? VERB_ORDER.find((v) => worn(s, v) && !s.trained.includes(v)) ?? null : null);
 /** every part to show, given what is worn (tiers are cumulative) */

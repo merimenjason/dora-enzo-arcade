@@ -9,6 +9,9 @@
 # arm.R). Body: positive X leans forwards. Root location Y lifts. Each power has its own clip: never a reused pose.
 import os
 SUIT_CLIPS = ('sk-shield', 'sk-tractor', 'sk-rockets', 'sk-dash')
+# SKYLINE_CLIPS=sk-photo picks other clips defined below: the night show's photo pose, written to night/clips-<who>.glb
+#   SKYLINE_CLIPS=sk-photo blender -b -P art/blender/skyline_suit_clips.py -- --who dora --outfit skyline --fluff --out public/art/skyline/night/clips-dora.glb
+if os.environ.get('SKYLINE_CLIPS'): SUIT_CLIPS = tuple(os.environ['SKYLINE_CLIPS'].split(','))
 if 'clip' not in globals():
     # ---- run from the command line: build the rig with chinchilla.py, then keep the skeleton and the four clips ----
     import bpy
@@ -134,3 +137,16 @@ else:
         (15, P(body=((r(34), 0, 0),), head=((r(-26), 0, 0),), arm_L=((r(-40), 0, r(36)),), arm_R=((r(20), 0, r(-36)),), leg_L=((r(32), 0, r(6)),), leg_R=((r(26), 0, r(-6)),),
                tail=((r(-30), 0, r(-10)),), ear_L=((r(40), 0, 0),), ear_R=((r(40), 0, 0),))),
     ])
+    # sk-photo (the night show, 3 s after the finale): posing for the photo. Half turned to the camera, one paw high in a
+    # slow wave, the other on the hip, head tilted, knees crossed, tail curled up behind; a gentle bob. Its own clip, not
+    # the cheer (both arms up).
+    loop('sk-photo', [
+        (1, L(root=((0, 0, 0), (0, 0, 0)), body=((r(-4), r(18), r(-4)),), head=((r(-10), r(-8), r(12)),), arm_L=((r(18), 0, r(52)),), arm_R=((r(-158), 0, r(-18)),),
+              leg_L=((r(-14), 0, r(-6)),), leg_R=((r(16), 0, r(10)),), tail=((r(-44), 0, r(10)),), ear_L=((r(-8), r(-6), 0),), ear_R=((r(-2), r(6), 0),))),
+        (12, L(root=((0, 0, 0), (0, 0.025, 0)), body=((r(-6), r(20), r(-2)),), head=((r(-12), r(-8), r(16)),), arm_L=((r(16), 0, r(56)),), arm_R=((r(-164), 0, r(-42)),),
+               leg_L=((r(-12), 0, r(-6)),), leg_R=((r(18), 0, r(10)),), tail=((r(-50), 0, r(16)),), ear_L=((r(-10), r(-6), 0),), ear_R=((r(-4), r(6), 0),))),
+        (24, L(root=((0, 0, 0), (0, 0, 0)), body=((r(-4), r(18), r(-4)),), head=((r(-10), r(-8), r(10)),), arm_L=((r(18), 0, r(52)),), arm_R=((r(-158), 0, r(-10)),),
+               leg_L=((r(-14), 0, r(-6)),), leg_R=((r(16), 0, r(10)),), tail=((r(-44), 0, r(4)),), ear_L=((r(-8), r(-6), 0),), ear_R=((r(-2), r(6), 0),))),
+        (36, L(root=((0, 0, 0), (0, 0.025, 0)), body=((r(-6), r(20), r(-2)),), head=((r(-12), r(-8), r(16)),), arm_L=((r(16), 0, r(56)),), arm_R=((r(-164), 0, r(-42)),),
+               leg_L=((r(-12), 0, r(-6)),), leg_R=((r(18), 0, r(10)),), tail=((r(-50), 0, r(16)),), ear_L=((r(-10), r(-6), 0),), ear_R=((r(-4), r(6), 0),))),
+    ], 48)

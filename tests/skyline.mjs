@@ -19,7 +19,7 @@ ok(SAVE_KEY === 'skyline-run-v1', 'the save key');
 for (const p of PADS) ok(!insideSolid(p.x, p.y + BODY_Y, p.z, 1.0), `${p.name}: the pad is clear to stand on`);
 for (const [x, y, z] of RINGS) ok(!insideSolid(x, y, z, 1.2), `ring at ${x},${y},${z} is in open air`);
 for (const s of STAGES) { const [x, y, z] = s.start; ok(!insideSolid(x, y + BODY_Y, z, 1.1), `${s.name}: the start is in open air`); const [bx, by, bz] = s.beacon; ok(!insideSolid(bx, by, bz, 1.1), `${s.name}: the beacon is in open air`); }
-ok(Object.keys(HERO_CLIPS).length === 24 && new Set(Object.values(HERO_CLIPS)).size === 24, 'every hero state (the four suit powers included) has its own clip');
+ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).size === 25, 'every hero state (the four suit powers and the night photo included) has its own clip');
 
 // ---- take-off, the keys, and no drift ----
 {
