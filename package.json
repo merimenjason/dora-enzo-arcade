@@ -313,7 +313,7 @@
     "test:e2e:chope": "node tests/e2e/chope.mjs",
     "test:skyline": "tsc lib/skyline-districts.ts lib/skyline-suits.ts lib/skyline-game.ts lib/skyline-ai.ts lib/skyline-free.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/skyline-models.mjs && node tests/skyline.mjs && node tests/skyline-suits.mjs && node tests/skyline-print.mjs",
     "bot:skyline": "tsc lib/skyline-districts.ts lib/skyline-suits.ts lib/skyline-game.ts lib/skyline-ai.ts lib/skyline-free.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/skyline-bot.mjs",
-    "test:e2e:skyline": "node tests/e2e/skyline.mjs"
+    "test:e2e:skyline": "node tests/e2e/skyline.mjs && node tests/e2e/skyline-suits.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

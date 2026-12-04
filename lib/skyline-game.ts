@@ -167,7 +167,7 @@ export type Ev =
   | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'charged' } | { k: 'beam'; hits: number }
   | { k: 'hit'; x: number; y: number; z: number; kill: boolean; boss: boolean } | { k: 'drone' } | { k: 'stolen'; left: number } | { k: 'slip' } | { k: 'catch' } | { k: 'splash' }
   | { k: 'deliver'; pad: string } | { k: 'hurt'; hp: number } | { k: 'ko' } | { k: 'switch'; who: Who } | { k: 'stage'; n: number } | { k: 'clear'; n: number }
-  | { k: 'phase'; n: number } | { k: 'windup'; a: BossAttack } | { k: 'strike'; a: BossAttack } | { k: 'win' } | { k: 'fail'; why: string } | { k: 'armor' }
+  | { k: 'phase'; n: number } | { k: 'windup'; a: BossAttack } | { k: 'strike'; a: BossAttack } | { k: 'win' } | { k: 'fail'; why: string } | { k: 'armor'; x?: number; y?: number; z?: number }
   // Free Flight (lib/skyline-free.ts): a pop-up event called, done or missed, a pickup, a first rooftop landing, the ring courses, a token close by, a respawn
   | { k: 'call'; kind: string; text: string } | { k: 'done'; kind: string; stars: number; text: string } | { k: 'missed'; kind: string; text: string } | { k: 'pickup'; kind: string }
   | { k: 'token'; n: number; of: number } | { k: 'roof'; pad: string; n: number; of: number } | { k: 'near' } | { k: 'respawn' } | { k: 'escaped' }
@@ -175,7 +175,7 @@ export type Ev =
   // the suit's powers: the shield up or down (or popped, out of power), a hit it stopped, the beam taking hold and reeling a
   // drone all the way in, a rocket volley, a dash and each drone it stuns, an armoured shell cracked, a power with too little charge
   | { k: 'shield'; on: boolean; pop?: boolean } | { k: 'block' } | { k: 'tow'; what: Tow['k'] } | { k: 'reeled' } | { k: 'rockets'; n: number; locks: number }
-  | { k: 'dash' } | { k: 'stun' } | { k: 'crack' } | { k: 'nopower'; verb: VerbId }
+  | { k: 'dash' } | { k: 'stun'; x: number; y: number; z: number } | { k: 'crack'; x: number; y: number; z: number } | { k: 'nopower'; verb: VerbId }
   // Free Flight's training runs: a beacon put out, a run started, a target done, the run passed or run out of time
   | { k: 'trainbeacon'; verb: VerbId } | { k: 'train'; verb: VerbId } | { k: 'drill'; n: number; of: number } | { k: 'trained'; verb: VerbId; stars: number } | { k: 'trainfail'; verb: VerbId } | { k: 'splat' }
   | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
@@ -463,7 +463,7 @@ export class SkylineGame {
   private dashStun(ev: Ev[]) {
     const h = this.hero; for (const d of this.drones) if (d.state !== 'defeat' && !d.stun && Math.hypot(d.x - h.x, d.y - h.y - BODY_Y, d.z - h.z) < VERBS.dash.stunR) { d.stun = VERBS.dash.stunT; this.onStun(d, ev); }
   }
-  protected onStun(d: Drone, ev: Ev[]) { ev.push({ k: 'stun' }); }
+  protected onStun(d: Drone, ev: Ev[]) { ev.push({ k: 'stun', x: d.x, y: d.y, z: d.z }); }
   /** is a point in the beam's cone in front, and in range */
   protected inCone(x: number, y: number, z: number, cone: number, range: number) {
     const h = this.hero, [fx, fz] = fwdOf(h.yaw), dx = x - h.x, dy = y - (h.y + BODY_Y), dz = z - h.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy);
@@ -564,7 +564,7 @@ export class SkylineGame {
   }
   protected damageDrone(d: Drone, n: number, ev: Ev[], rocket = false) {
     if (d.state === 'defeat') return;
-    if (d.armour) { if (!rocket) { ev.push({ k: 'armor' }); return; } d.armour = false; ev.push({ k: 'crack' }); }
+    if (d.armour) { if (!rocket) { ev.push({ k: 'armor', x: d.x, y: d.y, z: d.z }); return; } d.armour = false; ev.push({ k: 'crack', x: d.x, y: d.y, z: d.z }); }
     if (d.stun) n *= 2; d.hp -= n;
     if (d.hp <= 0) { d.prev = d.state; d.state = 'defeat'; d.t = 0; this.stats.drones++; if (!d.boss) this.downed++; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: true, boss: false }); }
     else { d.prev = d.state === 'hurt' ? d.prev : d.state; d.state = 'hurt'; d.t = 0; ev.push({ k: 'hit', x: d.x, y: d.y, z: d.z, kill: false, boss: false }); }
