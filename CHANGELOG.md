@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 05-12-2026
+
+### Fixed
+
+- **Skyline Guardians**: the stage 4 worker catch is fair for a first-timer. The worker falls slower (3 m/s with help on, 4.5 off), and being under them counts as a catch (anywhere within 9 m of them across and up to 14 m below them with help on; 6 m and 9 m off). A shaft of light hangs from them to the ground with a ring where the catch reaches, and it turns gold while you are right under them. The line says "get into their column of light".
+
 ## 04-12-2026
 
 ### Added

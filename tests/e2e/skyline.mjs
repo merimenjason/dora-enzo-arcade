@@ -134,6 +134,17 @@ await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && d.playing
 await wait(600); await p.keyboard.press('Tab'); await until("return g.who === 'dora'", 'and back to Dora');
 
 // ---- stage 4: catch the worker, carry them, land ----
+// first the way first-timers play it (05-12-2026), real keys from the stage start: hold W at the marker and hold Space only
+// while the written "Higher" cue shows; being under them in their column of light catches them, which turns gold
+await stage(3); await p.keyboard.down('w');
+{ let up = false, gold = false; const t0 = Date.now();
+  while (!(await G('return g.carrying')) && Date.now() - t0 < 15000) {
+    const cue = (await p.locator('.sg-height').textContent().catch(() => '')) ?? '';
+    if (cue.includes('Higher') !== up) { up = !up; await (up ? p.keyboard.down('Space') : p.keyboard.up('Space')); }
+    gold ||= await G('const w = g.worker; return w.state === "fall" && Math.hypot(g.hero.x - w.x, g.hero.z - w.z) < g.workerCol.r'); await wait(60);
+  }
+  await p.keyboard.up('w'); if (up) await p.keyboard.up('Space');
+  ok(await G('return g.carrying && g.stats.misses === 0'), 'holding W and following the Higher cue catches the worker first try'); ok(gold, 'flying under them puts her inside their column'); }
 await stage(3); await G('const w = g.worker; w.state = "fall"; w.t = 0; w.y = 30'); await place(10, 16, 52); await until('return g.carrying', 'she catches the falling worker', 12000);
 await until("return d.playing.hero === 'sk-carry'", 'and carries them with the carry clip'); await until("const l = document.querySelector('.sg-goal')?.textContent ?? ''; return l.includes('Carry the worker') || l.includes('drop the worker off')", 'the line says where to take them'); await shot('10-carry');
 const sp2 = await G('const p = g.nearestPad(); return p'); await place(sp2.x, sp2.y + 4, sp2.z); await p.keyboard.down('c'); await until("return d.log.includes('deliver')", 'landing on a pad drops them off'); await p.keyboard.up('c');
