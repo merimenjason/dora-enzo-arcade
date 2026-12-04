@@ -12,6 +12,7 @@ import {
   ARTSCIENCE, BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CBD, CRANE, DRONE_CLIPS, ESPLANADE, GLUTTONS, HELIX, HERO_CLIPS, HURT_T, KO_T, LAND_T, MBS, MERLION,
   PADS, RINGS, SITE, STAGES, SUPERTREES, SWITCH_T, TAKEOFF_T, TPS, fwdOf, insideSolid, padById, type Ev, type Pose, type SkylineGame, type Who,
 } from './skyline-game';
+import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight } from './skyline-free';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
 const HERO = 2.3, CAM_BACK = 9, CAM_UP = 3.2;
@@ -19,7 +20,12 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 /** one-shot clips play once and hold; each is sped up to last as long as the state it shows */
 const ONCE: Partial<Record<Pose, number>> = { takeoff: TAKEOFF_T, land: LAND_T, blast: 14, hurt: HURT_T, ko: KO_T * 0.5, recover: 26, switch: SWITCH_T };
 type Fig = { root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; fans: T.Object3D[]; jets: T.Sprite[] };
-type Bot = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; satay?: T.Object3D; glow?: T.Sprite };
+type Bot = { root: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; satay?: T.Object3D; parcel?: T.Object3D; glow?: T.Sprite };
+/** Free Flight's painted sprites (art/skyline_free_art.sh): width over height, so none is stretched */
+const ASPECT: Record<string, number> = {
+  'cat-stuck-a': 0.95, 'cat-stuck-b': 1, 'cat-held': 0.77, 'cat-safe': 0.72, 'kite-stuck-a': 0.87, 'kite-stuck-b': 1, 'kite-held': 0.33,
+  'tourist-fall-a': 0.88, 'tourist-fall-b': 1, 'tourist-held': 0.96, 'tourist-wave': 0.76, parcel: 1.09, token: 0.95,
+};
 type Fx = { s: T.Sprite | T.Mesh; life: number; max: number; v: T.Vector3; grow: number };
 export interface Mark { x: number; y: number; on: boolean; behind: boolean; dist: number }
 
@@ -31,6 +37,8 @@ export class SkylineScene {
   private drones = new Map<number, Bot>(); private shots = new Map<number, T.Sprite>(); private fx: Fx[] = []; private now = 0; private shake = 0;
   private rings: T.Mesh[] = []; private padGlow = new Map<string, T.Mesh>(); private beacon!: T.Group; private worker!: T.Sprite; private hookLine!: T.Mesh; private held!: T.Sprite;
   private slam!: T.Group; private sweep!: T.Mesh; private sweepEdges: T.Mesh[] = []; private beam!: T.Group; private charge!: T.Sprite; private sun!: T.DirectionalLight; private tmp = new T.Vector3();
+  // Free Flight: the rooftop pads and new stalls (shown only there), the course hoops, the tokens, the event sprites
+  private freeOnly: T.Object3D[] = []; private hoops: T.Mesh[][] = []; private tokens: T.Sprite[] = []; private items: Record<string, T.Sprite> = {}; private kid!: T.Sprite; private callMark!: T.Mesh; private shows: { s: T.Sprite; life: number }[] = [];
   private tilt = { p: 0, r: 0 }; private camPull = CAM_BACK; private look = 0; private bobT = 0; private mats: Record<string, T.Material> = {};
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); s.resize(); return s; }
@@ -181,13 +189,14 @@ export class SkylineScene {
   /** the things that change with the stages: rings, pads, the beacon, the worker, the red warnings, the beam */
   private marks() {
     const S = this.scene, ringM = new T.MeshBasicNodeMaterial({ map: this.t('ring.webp', 0), transparent: true, side: T.DoubleSide, depthWrite: false, fog: false });
+    this.freeMarks(ringM);
     RINGS.forEach(([x, y, z], i) => {
       const prev = i ? RINGS[i - 1] : [padById('merlion').x, 3, padById('merlion').z], m = new T.Mesh(new T.PlaneGeometry(1, 1), ringM.clone()); m.position.set(x, y, z);
       m.rotation.y = Math.atan2(x - prev[0], z - prev[2]); m.scale.setScalar(16); S.add(m); this.rings.push(m);
     });
     const padM = this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true });
-    for (const p of PADS) {
-      this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), padM, p.x, p.y + 0.06, p.z, true);
+    for (const p of [...PADS, ...ROOF_PADS]) {
+      if (PADS.includes(p)) this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), padM, p.x, p.y + 0.06, p.z, true);
       const g = this.add(new T.CylinderGeometry(p.r + 0.6, p.r + 0.6, 7, 40, 1, true), new T.MeshBasicNodeMaterial({ color: 0x5ff0e0, transparent: true, opacity: 0.25, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }), p.x, p.y + 3.5, p.z); g.visible = false; this.padGlow.set(p.id, g);
     }
     // the beacon that starts the next stage: a tall column of light with a spinning ring
@@ -210,6 +219,56 @@ export class SkylineScene {
     this.charge = this.sprite('fx-blast.webp', 1, 0xffffff, true); this.charge.material.depthTest = false; this.charge.renderOrder = 10; this.charge.visible = false; S.add(this.charge);
   }
 
+  /** a painted sprite at its own width-to-height, `h` metres tall */
+  private art(n: string, h: number) { const s = this.sprite(`${n}.webp`, h); s.scale.set(h * (ASPECT[n] ?? 1), h, 1); return s; }
+  /** Free Flight's things, built once and hidden in the story */
+  private freeMarks(ringM: T.MeshBasicNodeMaterial) {
+    const S = this.scene, padM = this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true }), keep = (o: T.Object3D) => { o.visible = false; this.freeOnly.push(o); return o; };
+    for (const p of ROOF_PADS) keep(this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), padM, p.x, p.y + 0.06, p.z, true));
+    // Satay by the Bay and Lau Pa Sat: the stall rows the satay snatchers also raid, with the painted hawker board on the front
+    for (const s of STALLS.slice(1)) {
+      keep(this.add(this.boxGeo(s.x1 - s.x0, s.h, s.z1 - s.z0, 4), this.toon(this.t('roof.webp'), 0xfff0dc, 0.1), (s.x0 + s.x1) / 2, s.h / 2, (s.z0 + s.z1) / 2));
+      keep(this.add(new T.PlaneGeometry(s.x1 - s.x0, (s.x1 - s.x0) / 3), new T.MeshBasicNodeMaterial({ map: this.t('hawker.webp', 0) }), (s.x0 + s.x1) / 2, Math.min(s.h, (s.x1 - s.x0) / 6), s.z1 + 0.06));
+    }
+    // the ring courses: every hoop faces along the line from the one before (the start hoop faces the first)
+    for (const c of COURSES) this.hoops.push(c.hoops.map(([x, y, z], i) => {
+      const o = i ? c.hoops[i - 1] : [2 * x - c.hoops[1][0], y, 2 * z - c.hoops[1][2]], m = new T.Mesh(new T.PlaneGeometry(1, 1), ringM.clone()); m.position.set(x, y, z);
+      m.rotation.y = Math.atan2(x - o[0], z - o[2]); m.visible = false; S.add(m); return m;
+    }));
+    for (const [x, y, z] of TOKENS) { const s = this.art('token', 2.2); s.position.set(x, y, z); s.visible = false; S.add(s); this.tokens.push(s); }
+    for (const n of ['cat-stuck-a', 'cat-stuck-b', 'cat-held', 'kite-stuck-a', 'kite-stuck-b', 'kite-held', 'tourist-fall-a', 'tourist-fall-b', 'tourist-held', 'tourist-wave']) {
+      const s = this.art(n, n.endsWith('held') ? 1.6 : 3); s.visible = false; S.add(s); this.items[n] = s;
+    }
+    this.kid = this.art('tourist-wave', 2.4); this.kid.visible = false; S.add(this.kid);
+    // where an event is called: a gold hoop that pulses there for its first few seconds
+    this.callMark = new T.Mesh(new T.TorusGeometry(2.4, 0.28, 10, 48), new T.MeshBasicNodeMaterial({ color: 0xffc83a, fog: false, transparent: true, depthWrite: false })); this.callMark.visible = false; S.add(this.callMark);
+  }
+  /** a painted figure that shows for a moment (the rescued cat, the tourist waving) and fades */
+  private show(n: string, x: number, y: number, z: number, h: number, life = 2.5) { const s = this.art(n, h); s.position.set(x, y, z); this.scene.add(s); this.shows.push({ s, life }); }
+  private drawFree(g: FreeFlight, t: number) {
+    const h = g.hero, e = g.event, c = g.course;
+    for (const o of this.freeOnly) o.visible = true;
+    // hoops: before a run, each course's start hoop (the picked one brighter); during a run the next bright and the one after faint
+    this.hoops.forEach((hs, ci) => {
+      const id = COURSES[ci].id;
+      hs.forEach((m, i) => {
+        const run = c && c.id === id, on = run ? i >= c.n && i <= c.n + 1 : !c && i === 0, mat = m.material as T.MeshBasicNodeMaterial; m.visible = !!on;
+        if (!on) return; const next = run ? i === c.n : g.guide === id || !g.guide; mat.opacity = next ? 1 : 0.35; mat.color.setHex(run ? 0xffffff : 0xffe39a); m.scale.setScalar(next ? 13 + Math.sin(t * 4) * 0.6 : 11);
+      });
+    });
+    this.tokens.forEach((s, i) => { const on = !g.save.tokens.includes(i); s.visible = on; if (on) { const w = Math.cos(t * 2.4 + i); s.scale.set(2.2 * ASPECT.token * Math.max(0.12, Math.abs(w)), 2.2, 1); s.position.y = TOKENS[i][1] + Math.sin(t * 1.8 + i) * 0.3; } });
+    // the event's figure: stuck (two frames, struggling), falling (fast frames), held in the hero's arms, or in the water
+    for (const s of Object.values(this.items)) s.visible = false; this.kid.visible = false; this.callMark.visible = false;
+    if (!e) return;
+    const [mx, my, mz] = e.kind === 'pack' || e.kind === 'runaway' ? [e.cx, e.cy, e.cz] : [e.hx, e.hy, e.hz];
+    if (e.t < 240 && e.item !== 'held' && Math.hypot(mx - h.x, mz - h.z) > 14) { this.callMark.visible = true; this.callMark.position.set(mx, my, mz); this.callMark.lookAt(this.cam.position); this.callMark.scale.setScalar(1 + Math.sin(t * 6) * 0.08 + (240 - e.t) / 480); (this.callMark.material as T.MeshBasicNodeMaterial).opacity = Math.min(1, (240 - e.t) / 60); }
+    if (e.kind === 'pack' || e.kind === 'runaway') return;
+    const base = e.kind === 'fall' ? 'tourist' : e.kind, [fx, fz] = fwdOf(h.yaw);
+    if (e.item === 'held') { const s = this.items[`${base}-held`]; s.visible = true; s.position.set(h.x + fx * 0.7, h.y + 1.0, h.z + fz * 0.7); }
+    else if (e.item === 'splash') { const s = this.items['tourist-wave']; s.visible = true; s.position.set(e.x, e.y + 1, e.z); }
+    else { const fast = e.item === 'fall', frame = Math.floor(t * (fast ? 8 : 2.5)) % 2 ? 'b' : 'a', s = this.items[`${base}-${e.kind === 'fall' ? 'fall' : 'stuck'}-${frame}`]; s.visible = true; s.position.set(e.x, e.y, e.z); s.material.rotation = fast ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.08; }
+    if (e.kind === 'kite' && e.pad) { const p = g.padOf(e.pad); this.kid.visible = true; this.kid.position.set(p.x + 1.5, p.y + 1.2 + Math.abs(Math.sin(t * 5)) * 0.25, p.z); }
+  }
   private puff(n: string, x: number, y: number, z: number, size: number, life: number, v = new T.Vector3(), grow = 1) {
     const s = this.sprite(n, size, 0xffffff, n !== 'fx-boom.webp'); s.position.set(x, y, z); this.scene.add(s); this.fx.push({ s, life, max: life, v, grow });
   }
@@ -220,14 +279,17 @@ export class SkylineScene {
     else if (e.k === 'armor') this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25);
     else if (e.k === 'hurt' || e.k === 'ko') { this.shake = 0.5; this.puff('fx-boom.webp', h.x, h.y + 1.2, h.z, 2.5, 0.4); }
     else if (e.k === 'land' || e.k === 'takeoff') for (let k = 0; k < 6; k++) this.puff('fx-thrust.webp', h.x, h.y + 0.2, h.z, 1.2, 0.5, new T.Vector3(Math.cos(k) * 4, 0.5, Math.sin(k) * 4));
+    else if (e.k === 'deliver' && g.free) { const ev = (g as FreeFlight).event, n = ev?.kind === 'cat' ? 'cat-safe' : ev?.kind === 'fall' ? 'tourist-wave' : ''; const [fx, fz] = fwdOf(h.yaw); if (n) this.show(n, h.x + fx * 1.6, h.y + 1.3, h.z + fz * 1.6, 2.2); for (let k = 0; k < 12; k++) this.puff('fx-spark.webp', h.x, h.y + 1.5, h.z, 1.4, 0.9, new T.Vector3(Math.cos(k * 0.52) * 5, 4 + (k % 3), Math.sin(k * 0.52) * 5)); }
     else if (e.k === 'catch' || e.k === 'deliver' || e.k === 'clear') for (let k = 0; k < 12; k++) this.puff('fx-spark.webp', h.x, h.y + 1.5, h.z, 1.4, 0.9, new T.Vector3(Math.cos(k * 0.52) * 5, 4 + (k % 3), Math.sin(k * 0.52) * 5));
-    else if (e.k === 'splash') { const w = g.worker!; this.puff('fx-thrust.webp', w.x, 1, w.z, 5, 0.7, new T.Vector3(0, 3, 0)); }
+    else if (e.k === 'splash') { const w = g.free ? (g as FreeFlight).event : g.worker; if (w) this.puff('fx-thrust.webp', w.x, 1, w.z, 5, 0.7, new T.Vector3(0, 3, 0)); }
+    else if (e.k === 'hoop' || e.k === 'course' || e.k === 'finish') { for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 8, Math.sin(k * 0.63) * 8, 0).applyAxisAngle(new T.Vector3(0, 1, 0), h.yaw)); }
+    else if (e.k === 'token' || e.k === 'roof') for (let k = 0; k < 8; k++) this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 1.2, 0.6, new T.Vector3(Math.cos(k * 0.8) * 4, 3, Math.sin(k * 0.8) * 4));
     else if (e.k === 'strike' && e.a === 'slam') { this.shake = 0.6; const b = g.boss!; for (let k = 0; k < 8; k++) this.puff('fx-thrust.webp', b.tx, 1, b.tz, 5, 0.8, new T.Vector3(Math.cos(k * 0.8) * 9, 6, Math.sin(k * 0.8) * 9)); }
     else if (e.k === 'phase') { this.shake = 0.6; this.slam.visible = false; this.sweep.visible = false; this.puff('fx-boom.webp', BOSS.x, BOSS.cab, BOSS.z, 12, 0.8); }
     else if (e.k === 'win') { this.shake = 0.8; for (let k = 0; k < 6; k++) this.puff('fx-boom.webp', BOSS.x + Math.cos(k) * 6, 10 + k * 4, BOSS.z + Math.sin(k) * 6, 10, 1 + k * 0.15); }
   }
   /** start a fresh stage: clear the leftovers */
-  reset() { for (const f of this.fx) this.scene.remove(f.s); this.fx = []; for (const [, d] of this.drones) this.scene.remove(d.root); this.drones.clear(); for (const [, s] of this.shots) this.scene.remove(s); this.shots.clear(); this.slam.visible = this.sweep.visible = false; }
+  reset() { for (const f of this.fx) this.scene.remove(f.s); this.fx = []; for (const q of this.shows) this.scene.remove(q.s); this.shows = []; for (const o of this.freeOnly) o.visible = false; for (const hs of this.hoops) for (const m of hs) m.visible = false; for (const s of this.tokens) s.visible = false; for (const s of Object.values(this.items)) s.visible = false; this.kid.visible = this.callMark.visible = false; for (const [, d] of this.drones) this.scene.remove(d.root); this.drones.clear(); for (const [, s] of this.shots) this.scene.remove(s); this.shots.clear(); this.slam.visible = this.sweep.visible = false; }
 
   /** where a point is on screen (0..1), whether it is in front of the camera, and how far */
   screen(x: number, y: number, z: number): Mark {
@@ -241,7 +303,7 @@ export class SkylineScene {
     this.now += dt; const t = this.now, h = g.hero, inp = g.input;
     // the hero on show (Tab swaps them); the fan pack spins, its jets show how hard it is pushing
     if (g.who !== this.shown) { this.heroes[this.shown].root.visible = false; this.shown = g.who; this.heroes[g.who].root.visible = true; this.heroes[g.who].cur = ''; }
-    const F = this.heroes[this.shown], pad = h.pad ? padById(h.pad) : null; let pose = g.pose;
+    const F = this.heroes[this.shown], pad = h.pad ? g.padOf(h.pad) : null; let pose = g.pose;
     if (pose === 'land' && pad && h.y > pad.y + 0.05) pose = 'down';
     if (g.carrying && (pose === 'fly' || pose === 'hover' || pose === 'boost' || pose === 'back' || pose === 'strafeL' || pose === 'strafeR' || pose === 'up' || pose === 'down')) pose = 'carry';
     this.play(F, HERO_CLIPS[pose], ONCE[pose] ?? 0); F.mixer.update(dt);
@@ -251,22 +313,26 @@ export class SkylineScene {
     const bob = air && !moving ? Math.sin(this.bobT * 2.4) * 0.09 : 0;
     F.root.position.set(h.x, h.y + BODY_Y + bob, h.z); F.root.rotation.set(this.tilt.p, h.yaw + PI, this.tilt.r, 'YXZ');
     for (const f of F.fans) f.rotation.y += dt * (air ? (boost ? 60 : 32) : 6);
-    for (const j of F.jets) { j.visible = air; j.scale.setScalar(0.25 + (boost ? 0.3 : moving ? 0.14 : 0.05) + Math.sin(t * 40) * 0.03); }
+    const jetC = g.free ? (g as FreeFlight).jetColor : 0xd8fbff;
+    for (const j of F.jets) { j.visible = air; j.material.color.setHex(jetC); j.scale.setScalar(0.25 + (boost ? 0.3 : moving ? 0.14 : 0.05) + Math.sin(t * 40) * 0.03); }
     // the worker on the crane hook, falling, or held in the hero's arms
-    const w = g.worker; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
+    const w = g.free ? null : g.worker; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
     if (w) { this.worker.position.set(w.x, w.y, w.z); this.worker.material.rotation = w.state === 'fall' ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.1; const [fx, fz] = fwdOf(h.yaw); this.held.position.set(h.x + fx * 0.7, h.y + 1.0, h.z + fz * 0.7); }
     const hookTo = w && (w.state === 'hang' || w.state === 'splash') && g.stage === 3 ? w.y + 1.6 : CRANE.tip[1] - 5; this.hookLine.scale.y = CRANE.tip[1] - hookTo; this.hookLine.position.y = (CRANE.tip[1] + hookTo) / 2;
     // rings: the next one bright and turning, the one after faint, the rest hidden
-    this.rings.forEach((m, i) => { const on = g.stage === 0 && g.active && i >= g.rings && i <= g.rings + 1; m.visible = on; (m.material as T.MeshBasicNodeMaterial).opacity = i === g.rings ? 1 : 0.35; m.scale.setScalar(i === g.rings ? 15 + Math.sin(t * 4) * 0.6 : 13); });
+    this.rings.forEach((m, i) => { const on = !g.free && g.stage === 0 && g.active && i >= g.rings && i <= g.rings + 1; m.visible = on; (m.material as T.MeshBasicNodeMaterial).opacity = i === g.rings ? 1 : 0.35; m.scale.setScalar(i === g.rings ? 15 + Math.sin(t * 4) * 0.6 : 13); });
     // the goal pad glows
-    const goal = g.goal(); for (const [id, m] of this.padGlow) { const p = padById(id); m.visible = goal.kind === 'pad' && Math.abs(goal.x - p.x) < 0.1 && Math.abs(goal.z - p.z) < 0.1; m.scale.y = 1 + Math.sin(t * 5) * 0.15; }
-    this.beacon.visible = !g.active && !g.won; if (this.beacon.visible) { const [bx, by, bz] = STAGES[g.stage].beacon; this.beacon.position.set(bx, by, bz); const hl = this.beacon.getObjectByName('halo')!; hl.lookAt(this.cam.position); hl.scale.setScalar(1 + Math.sin(t * 3) * 0.08); }
+    const goal = g.goal(); for (const [id, m] of this.padGlow) { const p = g.padOf(id) ?? padById(id); m.visible = !!g.pads.find((q) => q.id === id) && goal.kind === 'pad' && Math.abs(goal.x - p.x) < 0.1 && Math.abs(goal.z - p.z) < 0.1; m.scale.y = 1 + Math.sin(t * 5) * 0.15; }
+    this.beacon.visible = !g.free && !g.active && !g.won; if (this.beacon.visible) { const [bx, by, bz] = STAGES[g.stage].beacon; this.beacon.position.set(bx, by, bz); const hl = this.beacon.getObjectByName('halo')!; hl.lookAt(this.cam.position); hl.scale.setScalar(1 + Math.sin(t * 3) * 0.08); }
+    if (g.free) this.drawFree(g as FreeFlight, t);
+    for (const q of this.shows) { q.life -= dt; q.s.position.y += dt * 0.4; q.s.material.opacity = Math.min(1, q.life); }
+    this.shows = this.shows.filter((q) => { if (q.life > 0) return true; this.scene.remove(q.s); return false; });
     this.drawDrones(g, dt); this.drawBoss(g, dt); this.drawShots(g, t);
     for (const f of this.fx) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); if (f.grow) f.s.scale.multiplyScalar(1 + f.grow * dt); (f.s.material as T.Material).opacity = Math.min(1, (f.life / f.max) * 2); }
     this.fx = this.fx.filter((f) => { if (f.life > 0) return true; this.scene.remove(f.s); return false; });
     // the camera: locked behind the hero, looking where the hero looks; pulled in if a building is in the way
     const [fx, fz] = fwdOf(h.yaw), cx = h.x + BODY_Y * 0, cy = h.y + BODY_Y, cz = h.z; let want = CAM_BACK;
-    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.5) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
+    for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 0.5, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
     this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
     // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
@@ -284,8 +350,8 @@ export class SkylineScene {
     const seen = new Set<number>();
     for (const d of g.drones) {
       seen.add(d.id); let o = this.drones.get(d.id);
-      if (!o) { o = this.bot(this.droneG, 2.2); const sat = this.sprite('satay.webp', 1.6); sat.position.set(0, -0.62, 0); o.root.add(sat); o.satay = sat; const gl = this.sprite('fx-warn.webp', 1.6, 0xffffff, true); gl.position.set(0, 0, 0.5); o.root.add(gl); o.glow = gl; this.drones.set(d.id, o); }
-      o.root.position.set(d.x, d.y, d.z); o.root.rotation.y = d.face; o.satay!.visible = d.satay && d.state !== 'defeat'; o.glow!.visible = d.state === 'windup'; if (o.glow!.visible) o.glow!.material.rotation += dt * 6;
+      if (!o) { o = this.bot(this.droneG, 2.2); const sat = this.sprite('satay.webp', 1.6); sat.position.set(0, -0.62, 0); o.root.add(sat); o.satay = sat; const par = this.art('parcel', 1.5); par.position.set(0, -0.7, 0); o.root.add(par); o.parcel = par; const gl = this.sprite('fx-warn.webp', 1.6, 0xffffff, true); gl.position.set(0, 0, 0.5); o.root.add(gl); o.glow = gl; this.drones.set(d.id, o); }
+      o.root.position.set(d.x, d.y, d.z); o.root.rotation.y = d.face; o.satay!.visible = d.satay && !d.parcel && d.state !== 'defeat'; o.parcel!.visible = !!d.parcel && d.state !== 'defeat'; o.glow!.visible = d.state === 'windup'; if (o.glow!.visible) o.glow!.material.rotation += dt * 6;
       this.play(o, DRONE_CLIPS[d.state], d.state === 'defeat' || d.state === 'hurt' ? (d.state === 'defeat' ? 50 : 14) : 0); o.mixer.update(dt);
     }
     for (const [id, o] of this.drones) if (!seen.has(id)) { this.scene.remove(o.root); this.drones.delete(id); }

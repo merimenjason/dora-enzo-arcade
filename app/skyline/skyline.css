@@ -54,4 +54,15 @@
 .sg-stats{list-style:none;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:.2em 1.1em;margin:.4em 0 .8em;padding:0}.sg-shell .sg-stats li{color:#e8f6fa;font-size:.92em;white-space:nowrap}.sg-stats b{display:block;color:#ffd166;font-size:1.4em}
 @media (max-width:760px){.sg-stats{grid-template-columns:repeat(2,auto)}}
 .sg-shell .sg-cells em{font-style:normal;color:#bff4ec;font-size:.72em;margin-right:.35em;align-self:center}
+/* Free Flight: the tally (stars, tokens, rooftops), the course clock or the current call, and the log */
+.sg-free{position:absolute;right:14px;top:58px;display:flex;flex-direction:column;align-items:flex-end;gap:.4em}
+.sg-tally{display:flex;gap:.8em;background:rgba(11,31,42,.88);border-radius:16px;padding:.3em .9em}.sg-tally span{display:flex;align-items:center;gap:.3em}.sg-tally img{width:34px;height:34px;object-fit:contain}.sg-tally b{color:#ffe08a;font-size:1.15em}
+.sg-now{display:flex;gap:.6em;align-items:center;background:rgba(11,31,42,.88);border-radius:16px;padding:.3em .9em .3em .5em;max-width:40vw}.sg-now img{width:40px;height:40px;object-fit:contain}.sg-now b{display:block;color:var(--white)}.sg-now small{display:block;color:#ffd9b0;font-size:.95em}
+.sg-shell .sg-log{width:min(860px,94vw);max-height:90vh;overflow:auto}.sg-shell .sg-log h3{margin:.6em 0 .25em;font-family:'Lilita One',system-ui,sans-serif;font-weight:400;font-size:1.3em;color:#bff4ec}
+.sg-shell .sg-log .sg-kicker{display:flex;align-items:center;gap:.4em;color:#ffe08a;font-size:1.05em}.sg-log .sg-kicker img{width:28px;height:28px}
+.sg-logcols{display:grid;grid-template-columns:1fr 1.25fr;gap:1.4em}
+.sg-loglist{list-style:none;margin:0;padding:0}.sg-shell .sg-loglist li{display:flex;justify-content:space-between;align-items:center;gap:.6em;padding:.22em 0;border-bottom:1px solid rgba(79,216,200,.25);color:var(--white)}
+.sg-loglist b{color:#ffe08a}.sg-loglist small{display:block;color:#cfe8ee;font-size:.8em}.sg-shell .sg-loglist button{min-height:34px;padding:.15em .8em;font-size:.88em}
+.sg-jets{display:flex;flex-wrap:wrap;gap:.4em}.sg-shell .sg-jets button{display:flex;align-items:center;gap:.4em;min-height:36px;padding:.2em .7em;font-size:.88em}.sg-jets i{width:16px;height:16px;border-radius:50%;border:2px solid #0b1f2a}
+.sg-shell .sg-roofs{display:flex;flex-wrap:wrap;gap:.3em;margin:0;color:var(--white)}.sg-roofs span{font-size:.8em;border-radius:8px;padding:.05em .5em;background:#173a4c;color:#cfe8ee}.sg-roofs span.on{background:#ffd56a;color:#0b1f2a}
 @media (max-width:760px){.sg-who>img{width:44px;height:44px}.sg-stage{top:auto;bottom:14px;right:auto;left:14px;max-width:70vw}.sg-stage img{width:36px;height:28px}.sg-goal{top:128px}}
