@@ -8,6 +8,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Skyline Guardians** (game 120, `/skyline`): a 3D superhero flying game over Marina Bay. Dora and Enzo fly home-made hover-suits against SwarmCo's rogue drones: rings from Merlion Park, rooftop landings on the SkyPark, ArtScience and the Esplanade, a satay raid at Gluttons Bay, a falling crane worker to catch, and a crane-mech boss in three phases with red warnings to dodge. Direct flying with no drift, a chase camera only you turn, aim-assisted blasts with a charged beam, and Tab to swap hero (Dora boosts faster, Enzo blasts wider).
 
+### Changed
+
+- **Skyline Guardians**: the menu icon is repainted in the arcade's chunky pixel style to match the other cabinets.
+
 ## 02-12-2026
 
 ### Added
