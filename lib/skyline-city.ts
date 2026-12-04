@@ -13,10 +13,12 @@ import { FLYER, flyerSpin } from './skyline-free';
 
 const art = (n: string) => `/art/skyline/${n}`;
 /** material names that have a webp of their own (the rest are flat colours, or carry their painting in the glb) */
-const TEX = new Set(['bark', 'bridge-iron', 'bumboat', 'bus', 'canopy', 'car', 'cloud-forest', 'colonial', 'dome-glass', 'esplanade', 'glass-a', 'glass-b', 'glass-c', 'glass-d', 'gopuram', 'grass', 'hawker-roof', 'hdb', 'indoor-stadium', 'lotus', 'mbs-facade', 'mrt', 'palm', 'peoples-park', 'pinnacle', 'plaza', 'raintree', 'roof', 'roof-tile', 'scales', 'shophouse-a', 'shophouse-b', 'shophouse-c', 'shophouse-d', 'skypark-top', 'stadium', 'steel', 'stone', 'supertree', 'supertree-lattice', 'temple-red', 'warehouse', 'waterfall']);
+const TEX = new Set(['bark', 'bridge-iron', 'bumboat', 'bus', 'canopy', 'car', 'cloud-forest', 'colonial', 'dome-glass', 'esplanade', 'glass-a', 'glass-b', 'glass-c', 'glass-d', 'gopuram', 'grass', 'hawker-roof', 'hdb', 'hd-esplanade-glass', 'hd-frp', 'hd-fullerton-wall', 'hd-mbs-glass', 'hd-temple-roof', 'hd-temple-wall', 'indoor-stadium', 'lotus', 'mbs-facade', 'mrt', 'palm', 'peoples-park', 'pinnacle', 'plaza', 'raintree', 'roof', 'roof-tile', 'scales', 'shophouse-a', 'shophouse-b', 'shophouse-c', 'shophouse-d', 'skypark-top', 'stadium', 'steel', 'stone', 'supertree', 'supertree-lattice', 'temple-red', 'warehouse', 'waterfall']);
 /** leaf cards and the lattice: cut out by the webp's alpha, both sides, and not toon (the outline pass would draw the whole card) */
 const ALPHA = new Set(['raintree', 'palm', 'supertree-lattice']);
-const LODS = new Set(['merlion', 'artscience', 'helix', 'anderson', 'stadium', 'flower-dome', 'cloud-forest']);
+const LODS = new Set(['merlion', 'mbs', 'artscience', 'helix', 'anderson', 'fullerton', 'mariamman', 'buddha-tooth', 'flyer', 'flyer-terminal', 'stadium', 'flower-dome', 'cloud-forest']);
+/** the landmarks round's detailed models, one glb each in hd/ (docs/skyline-landmarks.md) */
+const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', 'buddha-tooth', 'mariamman', 'flyer', 'stadium'];
 export const LOD_AT = 180, CULL_AT = 450;
 type Toon = (map: T.Texture | null, color: number, rim: number, extra?: Partial<T.MeshToonNodeMaterialParameters>) => T.Material;
 type Run = { m: Mover; parts: T.InstancedMesh[]; pts: T.Vector3[]; cum: number[]; len: number; boat: boolean };
@@ -39,21 +41,21 @@ export class City {
   groups: { id: DistrictId; g: T.Group; b: Bounds }[] = [];
   private files: Record<string, GLTF> = {}; private mats = new Map<string, T.Material>(); private texs = new Map<string, T.Texture>();
   private runs: Run[] = []; private crowns: { near: T.InstancedMesh[]; far: T.InstancedMesh[]; at: [number, number, number, number][] } = { near: [], far: [], at: [] };
-  private wheel: T.Object3D | null = null; private spout: T.Object3D | null = null; private ripples: T.Texture[] = [];
+  private wheels: T.Object3D[] = []; private spout: T.Object3D | null = null; private ripples: T.Texture[] = [];
   /** the water: the river's ribbon and the basin, with ripples that scroll */
   waterBay!: T.Material;
 
   constructor(private scene: T.Scene, private loader: GLTFLoader, private toon: Toon, private loadTex: T.TextureLoader) {}
 
   async load() {
-    const names = ['bay', 'river', 'chinatown', 'kallang', 'gardens', 'props'];
+    const names = ['bay', 'river', 'chinatown', 'kallang', 'gardens', 'props', ...HD.map((n) => `hd/${n}`)];
     const got = await Promise.all(names.map((n) => this.loader.loadAsync(art(`${n}.glb`)))); names.forEach((n, i) => (this.files[n] = got[i]));
     this.build();
   }
-  /** a texture for a stripped glb material: one repeat per tile, as the glb's uvs are in tile units, and not flipped */
+  /** a texture for a stripped glb material: one repeat per tile, as the glb's uvs are in tile units, and not flipped (an hd-x tile is hd/x.webp) */
   private tex(n: string, flip = false) {
     const key = `${n}:${flip}`; let t = this.texs.get(key); if (t) return t;
-    t = this.loadTex.load(art(`${n}.webp`)); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; this.texs.set(key, t); return t;
+    t = this.loadTex.load(art(n.startsWith('hd-') ? `hd/${n.slice(3)}.webp` : `${n}.webp`)); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; this.texs.set(key, t); return t;
   }
   /** one shared material per glb material name */
   private mat(old: T.MeshStandardMaterial): T.Material {
@@ -93,12 +95,13 @@ export class City {
         const nm = l.model.split('#')[1];
         if (nm === 'supertree-trunk') { this.bake(this.placed(l.model, l.x, 0, l.z, l.yaw, l.y / 30), bucket); this.crowns.at.push([l.x, l.y - 3, l.z, l.yaw]); continue; }
         if (nm === 'skyway') { this.bake(this.node(l.model), bucket); continue; }
-        if (nm === 'esplanade-dome') { const e = ESPLANADE.domes[dome++], o = this.placed(l.model, e.x, 0, e.z, 0); o.scale.set(e.rx, e.ry, e.rz); this.bake(o, bucket); continue; }
-        if (nm === 'flyer') { const o = this.placed(l.model, l.x, l.y, l.z, l.yaw); this.wheel = o.getObjectByName('flyer-wheel') ?? null; this.dress(o); g.add(o); continue; }
+        if (nm === 'esplanade-dome') { const e = ESPLANADE.domes[dome], o = this.placed(l.model, e.x, 0, e.z, 0); o.scale.set(...ESPLANADE.draw[dome++]); this.bake(o, bucket); continue; }
         if (LODS.has(nm)) {
           const lod = new T.LOD(), near = this.dress(this.node(l.model)), far = this.dress(this.node(`${l.model}-lod1`)); near.position.set(0, 0, 0); far.position.set(0, 0, 0);
           lod.addLevel(near, 0); lod.addLevel(far, LOD_AT); lod.position.set(l.x, l.y, l.z); lod.rotation.y = l.yaw; g.add(lod);
-          if (nm === 'merlion') { const s = this.dress(this.placed('bay.glb#merlion-spout', l.x, l.y, l.z, l.yaw)); g.add(s); this.spout = s; }
+          if (nm === 'merlion') { const s = this.dress(this.placed('hd/merlion.glb#merlion-spout', l.x, l.y, l.z, l.yaw)); g.add(s); this.spout = s; }
+          // the Flyer's wheel is a child on both levels: turn both, so it keeps turning from afar
+          if (nm === 'flyer') for (const w of [near.getObjectByName('flyer-wheel'), far.getObjectByName('flyer-wheel-lod1')]) if (w) this.wheels.push(w);
           continue;
         }
         this.bake(this.placed(l.model, l.x, l.y, l.z, l.yaw), bucket);
@@ -153,7 +156,7 @@ export class City {
         dummy.updateMatrix(); for (const im of r.parts) { im.setMatrixAt(k, dummy.matrix); im.instanceMatrix.needsUpdate = true; }
       }
     }
-    if (this.wheel) this.wheel.rotation.z = flyerSpin(ticks);
+    for (const w of this.wheels) w.rotation.z = flyerSpin(ticks);
     if (this.spout) { const k = 1 + Math.sin(t * 5) * 0.04; this.spout.scale.set(k, 1, 1 + Math.sin(t * 5 + 1) * 0.03); }
     for (const [i, r] of this.ripples.entries()) { r.offset.x = t * (i ? 0.006 : 0.01); r.offset.y = t * (i ? -0.004 : 0.007); }
   }
@@ -186,5 +189,5 @@ export class City {
     const o = new T.Mesh(geo, m); o.receiveShadow = true; return o;
   }
   /** the wheel's hub and the angle it is at, for checks */
-  flyer() { return { hub: [FLYER.x, FLYER.y, FLYER.z], angle: this.wheel?.rotation.z ?? null }; }
+  flyer() { return { hub: [FLYER.x, FLYER.y, FLYER.z], angle: this.wheels[0]?.rotation.z ?? null, wheels: this.wheels.map((w) => w.rotation.z) }; }
 }

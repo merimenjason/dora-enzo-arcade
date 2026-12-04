@@ -70,12 +70,12 @@ const bay: District = {
   water: [{ k: 'ellipse', x: 0, z: 0, rx: 90, rz: 70 }], roads: [],
   // these models replace the scene's primitives; their solids stay the engine's own SOLIDS (so none are listed here)
   landmarks: [
-    { id: 'merlion', name: 'The Merlion', model: 'bay.glb#merlion', x: -80, y: 0, z: 12, yaw: PI / 2, solids: [] },
-    { id: 'mbs', name: 'Marina Bay Sands', model: 'bay.glb#mbs', x: 106, y: 0, z: 30, yaw: 0, solids: [] },
-    { id: 'artscience', name: 'ArtScience Museum', model: 'bay.glb#artscience', x: 62, y: 0, z: 60, yaw: 0, solids: [] },
-    { id: 'esplanade-1', name: 'Esplanade', model: 'bay.glb#esplanade-dome', x: -2, y: 0, z: -88, yaw: 0, solids: [] },
-    { id: 'esplanade-2', name: 'Esplanade', model: 'bay.glb#esplanade-dome', x: 24, y: 0, z: -94, yaw: 0, solids: [] },
-    { id: 'helix', name: 'Helix Bridge', model: 'bay.glb#helix', x: 74, y: 0, z: -39, yaw: Math.atan2(50, -24), solids: [] },
+    { id: 'merlion', name: 'The Merlion', model: 'hd/merlion.glb#merlion', x: -80, y: 0, z: 12, yaw: PI / 2, solids: [] },
+    { id: 'mbs', name: 'Marina Bay Sands', model: 'hd/mbs.glb#mbs', x: 106, y: 0, z: 30, yaw: 0, solids: [] },
+    { id: 'artscience', name: 'ArtScience Museum', model: 'hd/artscience.glb#artscience', x: 62, y: 0, z: 60, yaw: 0, solids: [] },
+    { id: 'esplanade-1', name: 'Esplanade', model: 'hd/esplanade.glb#esplanade-dome', x: -2, y: 0, z: -88, yaw: 0, solids: [] },
+    { id: 'esplanade-2', name: 'Esplanade', model: 'hd/esplanade.glb#esplanade-dome', x: 24, y: 0, z: -94, yaw: 0, solids: [] },
+    { id: 'helix', name: 'Helix Bridge', model: 'hd/helix.glb#helix', x: 74, y: 0, z: -39, yaw: Math.atan2(50, -24), solids: [] },
     { id: 'esplanade-terrace', name: 'Esplanade roof terrace', model: 'bay.glb#esplanade-terrace', x: -23, y: 0, z: -85, yaw: 0, solids: [] },
     // the engine's twelve CBD boxes (CBD in lib/skyline-game.ts), each with its own tower model built to its size
     ...BAY_CBD.map(([x, z], i): Landmark => ({ id: `cbd-${i}`, name: 'Raffles Place towers', model: `bay.glb#cbd-${i}`, x, y: 0, z, yaw: 0, solids: [] })),
@@ -92,7 +92,7 @@ const river: District = {
   water: [{ k: 'river', pts: RIVER, w: RIVER_W }],
   roads: [{ pts: [[-240, -50], [-176, -50]], w: 6 }],
   landmarks: [
-    block('fullerton', 'The Fullerton Hotel', 'river.glb#fullerton', -110, -92, -48, -26, 14, PI),
+    block('fullerton', 'The Fullerton Hotel', 'hd/fullerton.glb#fullerton', -110, -92, -48, -26, 14, PI),
     { id: 'anderson', name: 'Anderson Bridge', model: 'river.glb#anderson', x: -84, y: 0, z: -59, yaw: 0,
       solids: [box(-88, -80, -74, -44, 3.6, 2.2), box(-88.5, -87.5, -70, -48, 10, 3.6), box(-80.5, -79.5, -70, -48, 10, 3.6)] },
     { id: 'cavenagh', name: 'Cavenagh Bridge', model: 'river.glb#cavenagh', x: -112, y: 0, z: -70, yaw: 0,
@@ -127,9 +127,9 @@ const chinatown: District = {
   id: 'chinatown', name: 'Chinatown', bounds: { x0: -350, x1: -178, z0: -50, z1: 185 }, gate: [-225, 18, 8, -PI / 2],
   water: [], roads: [{ pts: [[-225, -40], [-225, 150]], w: 6 }, { pts: [[-300, 8], [-228, 8]], w: 4 }, { pts: [[-300, 60], [-228, 60]], w: 4 }],
   landmarks: [
-    { id: 'mariamman', name: 'Sri Mariamman Temple', model: 'chinatown.glb#mariamman', x: -209, y: 0, z: 10, yaw: PI / 2,
+    { id: 'mariamman', name: 'Sri Mariamman Temple', model: 'hd/mariamman.glb#mariamman', x: -209, y: 0, z: 10, yaw: PI / 2,
       solids: [box(-222, -196, -4, 24, 6), box(-200, -194, 4, 16, 18)] },
-    { id: 'buddha-tooth', name: 'Buddha Tooth Relic Temple', model: 'chinatown.glb#buddha-tooth', x: -245, y: 0, z: 98, yaw: PI / 2, solids: [box(-258, -232, 86, 110, 24)] },
+    { id: 'buddha-tooth', name: 'Buddha Tooth Relic Temple', model: 'hd/buddha-tooth.glb#buddha-tooth', x: -245, y: 0, z: 98, yaw: PI / 2, solids: [box(-258, -232, 86, 110, 24)] },
     block('maxwell', 'Maxwell Food Centre', 'chinatown.glb#maxwell', -222, -190, 88, 112, 7),
     { id: 'peoples-park', name: "People's Park Complex", model: 'chinatown.glb#peoples-park', x: -300, y: 0, z: -30, yaw: 0,
       solids: [box(-322, -278, -46, -14, 10), box(-318, -282, -34, -26, 46)] },
@@ -168,13 +168,13 @@ const kallang: District = {
   roads: [{ pts: [[60, -112], [310, -112]], w: 8 }],
   landmarks: [
     // the wheel turns in the x-y plane round its hub (95, 30, -140); the scene spins the 'flyer-wheel' node
-    { id: 'flyer', name: 'Singapore Flyer', model: 'kallang.glb#flyer', x: 95, y: 0, z: -140, yaw: 0,
+    { id: 'flyer', name: 'Singapore Flyer', model: 'hd/flyer.glb#flyer', x: 95, y: 0, z: -140, yaw: 0,
       solids: [...Array.from({ length: 16 }, (_, k): DShape => {
         const a = k / 16 * PI * 2, b = (k + 1) / 16 * PI * 2;
         return { k: 'cap', a: [95 + 26 * Math.cos(a), 30 + 26 * Math.sin(a), -140], b: [95 + 26 * Math.cos(b), 30 + 26 * Math.sin(b), -140], r: 2.6 };
       }), ...[80, 110].flatMap((x): DShape[] => [-3, 3].map((dz): DShape => ({ k: 'cap', a: [x, 0, -140 + dz], b: [95, 30, -140 + dz * 0.3], r: 1 })))] },
-    block('flyer-terminal', 'Singapore Flyer terminal', 'kallang.glb#flyer-terminal', 70, 120, -134, -120, 8),
-    { id: 'stadium', name: 'National Stadium', model: 'kallang.glb#stadium', x: 265, y: 0, z: -215, yaw: 0, solids: [{ k: 'dome', x: 265, z: -215, rx: 40, ry: 26, rz: 40 }] },
+    block('flyer-terminal', 'Singapore Flyer terminal', 'hd/flyer.glb#flyer-terminal', 70, 120, -134, -120, 8),
+    { id: 'stadium', name: 'National Stadium', model: 'hd/stadium.glb#stadium', x: 265, y: 0, z: -215, yaw: 0, solids: [{ k: 'dome', x: 265, z: -215, rx: 40, ry: 26, rz: 40 }] },
     block('indoor-stadium', 'Singapore Indoor Stadium', 'kallang.glb#indoor-stadium', 232, 268, -166, -134, 16),
     { id: 'mrt-viaduct', name: 'MRT viaduct', model: 'kallang.glb#viaduct', x: 210, y: 0, z: -300, yaw: 0, solids: [box(110, 310, -303, -297, 10, 7)] },
   ],

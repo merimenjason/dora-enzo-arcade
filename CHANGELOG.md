@@ -15,10 +15,12 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Skyline Guardians**: new landmark models with painted facades, rippling water, traffic, MRT trains and bumboats; Dora and Enzo's fan packs carry a wide trim (orange for Dora, lime for Enzo) that shows from behind.
 - **Skyline Guardians**: the menu icon is repainted in the arcade's chunky pixel style to match the other cabinets.
+- **Skyline Guardians**: detailed new models for the ten big landmarks: the Merlion with its curling scales and a spout that arcs from its mouth, Marina Bay Sands with splayed legs and a SkyPark that tapers to a ship's bow, the Esplanade's spiky durian domes, the Helix Bridge's double helix and viewing pods, the ArtScience lotus with its rain dish, the Fullerton with its colonnade and roof lantern, the Buddha Tooth Relic Temple, Sri Mariamman's gopuram, the Singapore Flyer and the National Stadium's roof. They stay sharp up close and switch to lighter versions far away. The Chinatown and Boat Quay shophouses now have painted sides and backs, and white party walls along each roof.
 
 ### Fixed
 
 - **Skyline Guardians**: the camera no longer slips inside the Esplanade domes (or any other building) and shows black; a carried cat, kite or person now hangs beside the hero instead of hidden behind them; the energy meter is a row of cells with a count that turns red when low; gold and other jet colours show as long coloured plumes.
+- **Skyline Guardians**: the Esplanade domes and the Helix Bridge now bump you where they are drawn, not on air above or beside them; the Fullerton's black door patch is gone.
 
 ## 02-12-2026
 

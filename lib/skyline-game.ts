@@ -46,11 +46,18 @@ export const padById = (id: string) => PADS.find((p) => p.id === id)!;
 
 /** the landmarks, as plain numbers the scene builds its models round */
 export const MERLION = { x: -80, z: 12, face: Math.PI / 2 };
+// the towers' solids stay the full 12 m wide to the SkyPark, though the HD block above 30 m is 8.6 m: a narrower solid
+// leaves a pocket under the SkyPark's overhanging lip where a hero climbing the tower face wedges
 export const MBS = { x0: 100, x1: 112, towers: [10, 30, 50], depth: 10, h: 56, park: { x0: 100, x1: 112, z0: -14, z1: 66, y0: 56, y1: 60 } };
 export const ARTSCIENCE = { x: 62, z: 60, r: 13, h: 18 };
-export const ESPLANADE = { domes: [{ x: -2, z: -88, rx: 15, ry: 13, rz: 13 }, { x: 24, z: -94, rx: 12, ry: 10, rz: 11 }], terrace: { x0: -28, x1: -18, z0: -90, z1: -80, h: 9 } };
+// the domes' solids hug the lower, narrower HD shell (docs/skyline-landmarks.md); `draw` is the scale the scene gives the unit dome model
+export const ESPLANADE = {
+  domes: [{ x: -2, z: -88, rx: 15, ry: 10.3, rz: 12.5 }, { x: 24, z: -94, rx: 12, ry: 7.9, rz: 10.6 }],
+  draw: [[15, 13, 13], [12, 10, 11]] as [number, number, number][], terrace: { x0: -28, x1: -18, z0: -90, z1: -80, h: 9 },
+};
 export const GLUTTONS = { x0: -60, x1: -34, z0: -72, z1: -64, h: 4, name: 'Makansutra Gluttons Bay' };
-export const HELIX = { a: [86, 7, -14] as [number, number, number], b: [62, 7, -64] as [number, number, number], r: 3.4 };
+// the HD bridge bows 0.9 m in plan at mid-span (away from its viewing pods), so its solid is four capsules along that bow
+export const HELIX = { a: [86, 7, -14] as [number, number, number], b: [62, 7, -64] as [number, number, number], r: 3.5, bow: 0.9 };
 export const CRANE = { x: 10, z: 94, h: 54, tip: [10, 54, 52] as [number, number, number] };
 export const SITE = { x0: 24, x1: 36, z0: 80, z1: 92, h: 5 };
 export const SUPERTREES: [number, number, number][] = [[140, 30, 26], [152, 50, 34], [166, 24, 22], [158, 78, 40], [176, 56, 28], [138, 70, 24]];
@@ -70,7 +77,9 @@ const solidsOf = (): Shape[] => {
   for (const d of ESPLANADE.domes) S.push({ k: 'dome', ...d });
   const t = ESPLANADE.terrace; S.push({ k: 'box', x0: t.x0, x1: t.x1, y0: 0, y1: t.h, z0: t.z0, z1: t.z1 });
   S.push({ k: 'box', x0: GLUTTONS.x0, x1: GLUTTONS.x1, y0: 0, y1: GLUTTONS.h, z0: GLUTTONS.z0, z1: GLUTTONS.z1 });
-  S.push({ k: 'cap', a: HELIX.a, b: HELIX.b, r: HELIX.r });
+  { const [ax, ay, az] = HELIX.a, [bx, , bz] = HELIX.b, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
+    const at = (u: number): [number, number, number] => { const w = HELIX.bow * (1 - (2 * u - 1) ** 2); return [ax + (bx - ax) * u + dz * w, ay, az + (bz - az) * u - dx * w]; };
+    for (let k = 0; k < 4; k++) S.push({ k: 'cap', a: at(k / 4), b: at((k + 1) / 4), r: HELIX.r }); }
   S.push({ k: 'cyl', x: CRANE.x, z: CRANE.z, r: 2.2, y0: 0, y1: CRANE.h + 3 });
   S.push({ k: 'cap', a: [CRANE.x, CRANE.h + 1, CRANE.z + 12], b: CRANE.tip, r: 1.4 });
   S.push({ k: 'box', x0: SITE.x0, x1: SITE.x1, y0: 0, y1: SITE.h, z0: SITE.z0, z1: SITE.z1 });
