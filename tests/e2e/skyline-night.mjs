@@ -90,6 +90,8 @@ await until("return [...document.querySelectorAll('.sg-pop')].some((e) => e.text
 await until('return g.save.shows === 1 && !d.night.photo && !document.querySelector(".sg-hud.sg-photo")', 'the chase camera and the HUD are back, the show counted');
 await until("return [...document.querySelectorAll('.sg-pop')].some((e) => e.textContent.includes('Marina lights'))", 'the Marina lights paint job is announced'); await readable('show end');
 
+await p.keyboard.press('l'); await until("return d.logOpen", 'the log opens'); ok((await p.textContent('.sg-log')).includes('1 night show'), 'the log keeps the show finished, and where its paint job is'); await readable('log after the show'); await p.keyboard.press('l'); await until('return !d.logOpen', 'and closes');
+
 // ---- the Workshop: Marina lights, unlocked, then worn ----
 await p.keyboard.press('g'); await until("return d.shop === 'dora'", 'G opens the Workshop');
 const btn = '.sg-paints button.sg-lights'; ok(!(await p.isDisabled(btn)) && (await p.textContent(btn)).includes('Marina lights') && (await p.$(`${btn} img`)), 'Marina lights is open, with its own icon');
