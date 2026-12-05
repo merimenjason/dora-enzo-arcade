@@ -62,20 +62,20 @@ const BODY = ['dock', 'idle', 'move', 'windup', 'attack', 'hurt', 'defeat'];
 // what each glb holds: its triangle cap, its clips, its anchors, its weak spot, and which clips move only their own part
 const RIGS = [
   { file: 'kaki.glb', cap: 3000, clips: ['idle', 'move', 'wave', 'pop-out', 'zoom-off', 'sulk'], anchors: [], parts: {} },
-  { file: 'rig-tug.glb', cap: 4000, clips: BODY, anchors: ['dock', 'muzzle', 'tow'], parts: {} },
-  { file: 'rig-locker.glb', cap: 4000, clips: ['dock', 'idle', 'hurt', 'defeat', ...range('windup', 4), ...range('fire', 4), ...range('open', 4)], anchors: ['dock', ...range('muzzle', 4).map((x) => x.replace('-', '.'))],
+  { file: 'rig-tug.glb', min: 2500, cap: 4000, clips: BODY, anchors: ['dock', 'muzzle', 'tow'], parts: {} },
+  { file: 'rig-locker.glb', min: 2500, cap: 4000, clips: ['dock', 'idle', 'hurt', 'defeat', ...range('windup', 4), ...range('fire', 4), ...range('open', 4)], anchors: ['dock', ...range('muzzle', 4).map((x) => x.replace('-', '.'))],
     parts: Object.fromEntries([1, 2, 3, 4].flatMap((i) => [[`windup-${i}`, [`cannon.${i}`]], [`fire-${i}`, [`cannon.${i}`]], [`open-${i}`, [`door.${i}`]]])), body: ['dock', 'idle', 'hurt'], bodyBones: ['frame', 'cab'] },
-  { file: 'rig-kite.glb', cap: 4000, clips: [...BODY, 'sag', ...range('pull', 6)], anchors: ['dock'],
+  { file: 'rig-kite.glb', min: 2500, cap: 4000, clips: [...BODY, 'sag', ...range('pull', 6)], anchors: ['dock'],
     parts: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`pull-${i}`, [`cable.${i}`, `pin.${i}`]])), body: ['dock', 'idle', 'move', 'windup', 'attack', 'hurt', 'sag'], bodyBones: ['kite', 'core', 'tail.1', 'tail.2'] },
-  { file: 'rig-crawler.glb', cap: 4000, clips: BODY, anchors: ['dock', 'muzzle', 'ball'], parts: {} },
+  { file: 'rig-crawler.glb', min: 2500, cap: 4000, clips: BODY, anchors: ['dock', 'muzzle', 'ball'], parts: {} },
   // packet K2's rigs for chapters 6 to 9 (art/blender/skyline_kaki_rigs2.py): checked by the same rules once they are there
-  ...['lifter', 'ribbon', 'spray', 'bottler'].map((x) => ({ file: `rig-${x}.glb`, cap: 4000, clips: ['dock', 'idle', 'hurt', 'defeat'], anchors: ['dock'], parts: {}, later: true })),
+  ...['lifter', 'ribbon', 'spray', 'bottler'].map((x) => ({ file: `rig-${x}.glb`, min: 2500, cap: 4000, clips: ['dock', 'idle', 'hurt', 'defeat'], anchors: ['dock'], parts: {}, later: true })),
 ];
 for (const R of RIGS) {
   const f = art(`kaki/${R.file}`);
   if (R.later && !existsSync(f)) { console.log(`skyline models kaki: ${R.file} not built yet (packet K2), skipped`); continue; }
   const m = load(f), { j } = m, { sum, joints } = weights(m), cl = clips(m), t = tris(j);
-  ok(t <= R.cap, `${R.file}: ${t} triangles, within its ${R.cap}`);
+  ok(t <= R.cap && t >= (R.min ?? 0), `${R.file}: ${t} triangles, within ${R.min ?? 0} to ${R.cap}`);
   // the weights gate: every bone of the skin carries a rigid part (at least one face's worth of weight)
   ok(joints.length >= 4, `${R.file}: a skeleton (${joints.length} bones)`);
   for (const b of joints) ok((sum[b] ?? 0) >= 3, `${R.file}: bone ${b} carries skin (${Math.round(sum[b] ?? 0)})`);
