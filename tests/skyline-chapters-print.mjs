@@ -30,6 +30,10 @@ const PRINTS = {
   'sentosa casual off 1': '19bf830d325c6c86:9469', 'sentosa casual off 2': '84719cee48702218:9525',
   'sentosa steady on 1': 'f5e24c458c0d96aa:7129', 'sentosa steady on 2': '66ddd3a2ba52c55b:6999',
   'sentosa steady off 1': 'b2e7bdafbe149d2b:7793', 'sentosa steady off 2': 'b813fe663dcbc61a:7814',
+  'orchard casual on 1': '5e72a8433f97a931:8617', 'orchard casual on 2': '5c54dc948872869a:8701',
+  'orchard casual off 1': 'c74a923251918ef8:8043', 'orchard casual off 2': '9b7c169c0bc90f3d:8059',
+  'orchard steady on 1': 'a26e7831fcaccfd8:7261', 'orchard steady on 2': '5e70e2f1d3cbfa10:7570',
+  'orchard steady off 1': '5035c76065e067f1:7095', 'orchard steady off 2': '20760d32bdf22b68:7130',
 };
 const out = {}, print = process.argv.includes('--print');
 for (const c of CHAPTERS) {
