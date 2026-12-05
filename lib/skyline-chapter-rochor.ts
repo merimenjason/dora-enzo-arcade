@@ -162,7 +162,7 @@ function begin(g: ChapterGame, n: number) {
     // it starts in the other hero's colour, so the first thing it asks is a swap
     s.mech = { drone: d.id, col, hits: 0, max: B.hits, phaseHits: 0, state: 'idle', t: 0, reel: 0, tx: MECH.x, tz: MECH.z, y: MECH.y, glance: [], toastAt: -999 };
     g.meter('mech', 'Spray-mech', B.hits, B.hits); g.meter('tab', chipOf(s.mech, g.who), B.phase, B.phase, true);
-    g.pop('Order update: your rider is docking into the spray-mech 😊', 'kaki');
+    g.pop('Order update: your rider is docking into the spray-mech', 'kaki');
   }
 }
 
@@ -303,7 +303,7 @@ function mech(g: ChapterGame, s: Rochor, ev: Ev[]) {
       g.pop('Delivery problem: paint everywhere!', 'kaki'); return;
     }
     // a run of hits: it reels, and its shield flips to the other colour
-    if (m.phaseHits >= B.phase) { m.phaseHits = 0; m.reel = B.reel; flip(m, ev); g.pop(`Order update: repainting in ${COLOUR[m.col]} 😊`, 'kaki'); }
+    if (m.phaseHits >= B.phase) { m.phaseHits = 0; m.reel = B.reel; flip(m, ev); g.pop(`Order update: repainting in ${COLOUR[m.col]}`, 'kaki'); }
   }
   g.meter('tab', chipOf(m, g.who), B.phase - m.phaseHits, B.phase, g.who !== m.col, ev);
   // the red column: aimed where the hero is (kept over the park), a warning, then the spray
