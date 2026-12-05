@@ -10,7 +10,11 @@ import {
 } from './skyline-game.js';
 import { BARGES, BARGE_DECK, BURSTS, SHOW, SHOW_AT, TRAIL, freshShow, type Show } from './skyline-night.js';
 import { TRAINING, VERBS, untrained, type SuitSave, type VerbId } from './skyline-suits.js';
-import { DISTRICTS, SUPERTREES_MORE, districtAt, districtById, districtPads } from './skyline-districts.js';
+import { DISTRICTS, SUPERTREES_MORE, TOKEN_BASE, districtAt, districtById, districtPads, liveDistricts, type DistrictId } from './skyline-districts.js';
+import { edgeOf } from './skyline-world.js';
+import { MRT_ON, RIDE_T, arrival, liveStations, rideChoices, stationById, stationSolid, type Ride } from './skyline-mrt.js';
+/** the new districts in play (lib/skyline-districts.ts): their Free Flight data goes after the lists below, in DISTRICTS order */
+const NEW_LIVE = liveDistricts().filter((d) => d.free);
 
 /** v2 (the districts) keeps every v1 id and token index, so a v1 save carries over as it is (migrateFree); v3 (05-12-2026)
  *  adds where the hero last was, so Free Flight carries on there (from the nearest pad) and not back at Merlion Park */
@@ -41,6 +45,9 @@ export const ROOF_PADS: Pad[] = [
 /** and the districts' rooftops: the Fullerton Hotel, Clarke Quay, Boat Quay, the Pinnacle@Duxton, Maxwell, the Flyer terminal and more */
 ROOF_PADS.push(...districtPads());
 export const FREE_PADS: Pad[] = [...PADS, ...ROOF_PADS];
+/** the MRT stations in play (lib/skyline-mrt.ts): pads on their canopies. Only a game made with the MRT on (FreeOpts.mrt,
+ *  MRT_ON when left out, false until packet I) has them, after every other pad; they are not rooftops */
+export const STATION_PADS: Pad[] = liveStations().map(({ id, name, x, y, z, r }) => ({ id, name, x, y, z, r }));
 /** the rooftops that count ("landed on 7 of 25 rooftops"): every pad but the Merlion Park one at ground level */
 /** Free Flight's start heading on the Merlion pad (the story starts square to the bay, -π/2) */
 export const FREE_START_YAW = -0.95;
@@ -56,12 +63,15 @@ export const STALLS: Stall[] = [
   { id: 'lps', name: 'Lau Pa Sat', x0: -108, x1: -94, z0: 68, z1: 76, h: 4, build: true },
   { id: 'maxwell', name: 'Maxwell Food Centre', x0: -222, x1: -190, z0: 88, z1: 112, h: 7, build: false },
   { id: 'clarke-quay', name: 'Clarke Quay', x0: -275, x1: -253, z0: -141, z1: -127, h: 10, build: false },
+  ...NEW_LIVE.flatMap((d) => d.free!.stalls),
 ];
 /** Free Flight's solids: the story's (the districts' included), the two new hawker stalls, and the CBD roof slabs (the scene draws them 1.2 m thick; the rooftop pads sit on them), flush with the walls so a hero climbing a wall never catches under a lip */
 export const FREE_SOLIDS: Shape[] = [
   ...SOLIDS, ...STALLS.filter((s) => s.build).map((s): Shape => ({ k: 'box', x0: s.x0, x1: s.x1, y0: 0, y1: s.h, z0: s.z0, z1: s.z1 })),
   ...CBD.map(([x, z, w, d, h]): Shape => ({ k: 'box', x0: x - w / 2, x1: x + w / 2, y0: h, y1: h + 1.2, z0: z - d / 2, z1: z + d / 2 })),
 ];
+/** with the MRT on: the station canopies and pads too */
+const MRT_SOLIDS: Shape[] = [...FREE_SOLIDS, ...liveStations().map(stationSolid)], MRT_PADS: Pad[] = [...FREE_PADS, ...STATION_PADS];
 
 type Site = [number, number, number, string];
 const tree = (i: number) => SUPERTREES[i], more = (i: number) => SUPERTREES_MORE[i];
@@ -100,12 +110,14 @@ export const SITES: Record<'cat' | 'kite' | 'fall', Site[]> = {
     [236, 31.5, 92, 'the Cloud Forest dome'], [184, 28, 46.5, 'a Supertree by the Flower Dome'],
   ],
 };
+for (const d of NEW_LIVE) for (const k of ['cat', 'kite', 'fall'] as const) SITES[k].push(...d.free![k]);
 
 /** the runaway delivery drone's loop: this wide, at 10 m/s with help on (12 off), so the hero (15 m/s) can chase it down */
 export const RUN_R = 18;
 /** open-air loops for a runaway drone when nothing round the hero is clear (deep among the CBD towers) */
 export const LOOPS: [number, number, number][] = [[-100, 40, -70], [-100, 40, 95], [-60, 30, -40], [0, 30, 0], [60, 30, -20], [130, 40, 0], [150, 30, 120], [40, 30, 115], [-40, 30, 60], [-150, 112, -30], [-150, 112, 40],
-  [-200, 30, -110], [-300, 30, -130], [-260, 40, 40], [-260, 70, 120], [165, 30, -235], [200, 40, -170], [215, 45, 60], [250, 50, 110]];
+  [-200, 30, -110], [-300, 30, -130], [-260, 40, 40], [-260, 70, 120], [165, 30, -235], [200, 40, -170], [215, 45, 60], [250, 50, 110],
+  ...NEW_LIVE.flatMap((d) => d.free!.loops)];
 
 // par: about 1.2 times the casual bot's time with help off, as for the bay's four (bot times 18.6, 27.0, 23.7, 14.4 s)
 const PAR = { river: 22, chinatown: 32, kallang: 28, gardens: 17 };
@@ -119,6 +131,8 @@ export const COURSES: Course[] = [
   // the districts' courses (their hoops are in lib/skyline-districts.ts)
   ...([['river', 'Singapore River run', PAR.river], ['chinatown', 'Chinatown rooftops', PAR.chinatown], ['kallang', 'Kallang Flyer loop', PAR.kallang], ['gardens', 'Gardens glide', PAR.gardens]] as const)
     .map(([id, name, par]): Course => ({ id, name, par, hoops: districtById(id).course })),
+  // the new districts' courses, once ready (the id is the district's)
+  ...NEW_LIVE.filter((d) => d.free!.course && d.course.length).map((d): Course => ({ id: d.id, name: d.free!.course!.name, par: d.free!.course!.par, hoops: d.course })),
 ];
 
 /** thirty golden Merlion tokens: CBD rooftops, under the Helix, atop the Supertrees, on the ArtScience lotus, and about */
@@ -131,8 +145,15 @@ export const TOKENS: [number, number, number][] = [
   [106, 62, 0], [106, 62, 56], [106, 30, 20], [106, 30, 40],
   [10, 57.5, 50], [-80, 14.5, 12], [30, 8.5, 86], [-40, 7, -68], [0, 3, 40], [-30, 40, 10],
   // ten more in each district, after the bay's thirty (a v1 save's indices still mean the same tokens)
-  ...DISTRICTS.filter((d) => d.id !== 'bay').flatMap((d) => d.collectibles),
+  ...DISTRICTS.filter((d) => d.id !== 'bay' && !d.free).flatMap((d) => d.collectibles),
+  // and ten in each new district in play
+  ...NEW_LIVE.flatMap((d) => d.collectibles),
 ];
+/** what the save calls each of TOKENS (FreeSave.tokens holds these): its index for the first seventy, and for a new
+ *  district's ten, TOKEN_BASE onwards (70 for Sentosa ... 110 for Changi), whichever districts are in play */
+export const TOKEN_KEYS: number[] = [...TOKENS.slice(0, 70).map((_, i) => i), ...NEW_LIVE.flatMap((d) => d.collectibles.map((_, i) => TOKEN_BASE[d.id] + i))];
+/** every key a save may hold, ready or not: the first seventy and ten for each new district */
+export const TOKEN_KEY_MAX = 120;
 
 /** jet colours: cosmetic, unlocked by the stars total */
 export const JETS = [
@@ -149,8 +170,10 @@ export interface FreeSave { v: 3; stars: number; events: Record<EventKind, numbe
   /** night shows finished (the first unlocks the Marina lights paint job); added on 05-12-2026, 0 in older saves */
   shows: number;
   /** where the hero last was (x, z and heading): Free Flight starts again on the pad nearest it; null on a fresh save (Merlion Park) */
-  at: { x: number; z: number; yaw: number } | null }
-export const freshFree = (): FreeSave => ({ v: 3, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day', shows: 0, at: null });
+  at: { x: number; z: number; yaw: number } | null;
+  /** the MRT stations visited (landed on, or flown over their district): the ride card lists these; [] in older saves */
+  stations: string[] }
+export const freshFree = (): FreeSave => ({ v: 3, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day', shows: 0, at: null, stations: [] });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || ![1, 2, 3].includes(s.v as number)) return f;
@@ -158,7 +181,8 @@ export function parseFree(raw: string | null): FreeSave {
   f.stars = n(s.stars); for (const k of ALL_KINDS) f.events[k] = n((s.events as Record<string, unknown> | undefined)?.[k]);
   for (const c of COURSES) { const b = n((s.bests as Record<string, unknown> | undefined)?.[c.id]); if (b) f.bests[c.id] = b; }
   f.finished = ids(s.finished, (x) => COURSES.some((c) => c.id === x)); f.par = ids(s.par, (x) => COURSES.some((c) => c.id === x)); f.roofs = ids(s.roofs, (x) => ROOFTOPS.includes(x));
-  f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < TOKENS.length))] : [];
+  f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => TOKEN_KEYS.includes(i)))] : [];
+  f.stations = ids(s.stations, (x) => !!stationById(x));
   f.jet = JETS.some((j) => j.id === s!.jet && j.stars <= f.stars) ? String(s.jet) : 'teal';
   f.sky = SKIES.find((k) => k.id === s!.sky)?.id ?? 'day'; f.shows = n(s.shows);
   const a = s.at as { x?: unknown; z?: unknown; yaw?: unknown } | null | undefined, ax = Number(a?.x), az = Number(a?.z), ay = Number(a?.yaw);
@@ -184,7 +208,9 @@ export interface FreeEvent {
   pad: string | null; ids: number[]; downed: number; escaped: number; cx: number; cy: number; cz: number; a0: number; misses: number; wait: number;
 }
 export interface CourseRun { id: string; n: number; t: number; since: number }
-export interface FreeOpts { seed?: number; assist?: boolean; who?: Who; save?: FreeSave | null; suit?: SuitSave | null }
+export interface FreeOpts { seed?: number; assist?: boolean; who?: Who; save?: FreeSave | null; suit?: SuitSave | null;
+  /** the MRT stations and their ride card (lib/skyline-mrt.ts); MRT_ON when left out */
+  mrt?: boolean }
 /** a bolt a storm drone (or a shield drill's practice drone, with foam) fires at the hero */
 /** a storm bolt bounced off the shield: how fast it flies back (m/s) and how long it stuns the drone whose shell it breaks (ticks) */
 const BOUNCE_SPEED = 30, BOUNCE_STUN = 180;
@@ -210,16 +236,19 @@ export class FreeFlight extends SkylineGame {
   show: Show | null = null; private nr: () => number;
   constructor(o: FreeOpts = {}) {
     super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
+    this.mrt = o.mrt ?? MRT_ON;
     // start on Merlion Park facing up the bay at an angle, so the statue stands left of the hero, clear of the power panel
     this.hero.yaw = FREE_START_YAW;
     // a save with a last spot carries on from there: standing on the pad nearest it, facing the way the hero last faced
     if (o.save?.at) { const p = resumePad(o.save.at); Object.assign(this.hero, { x: p.x, y: p.y, z: p.z, yaw: o.save.at.yaw, pad: p.id }); }
-    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.nr = rng((o.seed ?? 1) * 7919 + 13); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
+    this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.nr = rng((o.seed ?? 1) * 7919 + 13); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs], stations: [...(o.save.stations ?? [])] } : freshFree();
   }
   /** the save as it stands, with where the hero is now: what the page writes (on every event, every few seconds, and as the tab closes) */
   get saveNow(): FreeSave { const h = this.hero; return { ...this.save, at: { x: Math.round(h.x * 10) / 10, z: Math.round(h.z * 10) / 10, yaw: Math.round(h.yaw * 1000) / 1000 } }; }
-  override get pads() { return FREE_PADS; }
-  override get solids() { return FREE_SOLIDS; }
+  /** the MRT is on in this game: stations to land on, and the ride card */
+  readonly mrt: boolean;
+  override get pads() { return this.mrt ? MRT_PADS : FREE_PADS; }
+  override get solids() { return this.mrt ? MRT_SOLIDS : FREE_SOLIDS; }
   get pickR() { return this.assist ? 6 : 4.5; }
   get tokensLeft() { return TOKENS.length - this.save.tokens.length; }
   get jetColor() { return (JETS.find((j) => j.id === this.save.jet) ?? JETS[0]).color; }
@@ -238,15 +267,15 @@ export class FreeFlight extends SkylineGame {
     // golden tokens: fly into one to pick it up; a soft ping every couple of seconds while one is close
     let near = Infinity;
     TOKENS.forEach(([x, y, z], i) => {
-      if (this.save.tokens.includes(i)) return; const d = dist(h.x, h.y + BODY_Y, h.z, x, y, z);
-      if (d < this.pickR) { this.save.tokens.push(i); this.addStars(1, ev); ev.push({ k: 'token', n: this.save.tokens.length, of: TOKENS.length }); } else near = Math.min(near, d);
+      if (this.save.tokens.includes(TOKEN_KEYS[i])) return; const d = dist(h.x, h.y + BODY_Y, h.z, x, y, z);
+      if (d < this.pickR) { this.save.tokens.push(TOKEN_KEYS[i]); this.addStars(1, ev); ev.push({ k: 'token', n: this.save.tokens.length, of: TOKENS.length }); } else near = Math.min(near, d);
     });
     if (this.nearT > 0) this.nearT--; if (near < 30 && this.nearT === 0) { this.nearT = 150; ev.push({ k: 'near' }); }
   }
   /** the nearest uncollected token and how far it is (for the hint) */
   nearestToken(): { i: number; d: number } | null {
     const h = this.hero; let bi = -1, bd = Infinity;
-    for (let i = 0; i < TOKENS.length; i++) { if (this.save.tokens.includes(i)) continue; const [x, y, z] = TOKENS[i], d = dist(h.x, h.y + BODY_Y, h.z, x, y, z); if (d < bd) { bd = d; bi = i; } }
+    for (let i = 0; i < TOKENS.length; i++) { if (this.save.tokens.includes(TOKEN_KEYS[i])) continue; const [x, y, z] = TOKENS[i], d = dist(h.x, h.y + BODY_Y, h.z, x, y, z); if (d < bd) { bd = d; bi = i; } }
     return bi < 0 ? null : { i: bi, d: bd };
   }
   private addStars(n: number, ev: Ev[]) {
@@ -282,7 +311,7 @@ export class FreeFlight extends SkylineGame {
       const [fx, fz] = fwdOf(h.yaw), R = RUN_R, j = (this.fr() - 0.5) * 0.3;
       for (const far of [44, 30, 60]) for (const cy of [Math.max(10, Math.min(60, h.y + 4)), Math.min(110, h.y + 20), 30]) for (let k2 = 0; k2 < 8; k2++) {
         const a = Math.atan2(fz, fx) + (k2 % 2 ? 1 : -1) * Math.ceil(k2 / 2) * (Math.PI / 4) + j, cx = h.x + Math.cos(a) * far, cz = h.z + Math.sin(a) * far;
-        if (cx < WORLD.x0 + R + 6 || cx > WORLD.x1 - R - 6 || cz < WORLD.z0 + R + 6 || cz > WORLD.z1 - R - 6) continue;
+        if (edgeOf(cx, cz, this.region).inner < R + 6) continue;
         let clear = true; for (let q = 0; q < 12 && clear; q++) { const b = (q / 12) * Math.PI * 2; for (const dy of [-3, 0, 3]) if (insideSolid(cx + Math.cos(b) * R, cy + dy, cz + Math.sin(b) * R, 3, FREE_SOLIDS)) clear = false; }
         if (!clear) continue; return this.runaway(base, cx, cy, cz);
       }
@@ -395,6 +424,8 @@ export class FreeFlight extends SkylineGame {
   protected override onLanded(p: Pad, ev: Ev[]) {
     ev.push({ k: 'land', pad: p.id });
     if (ROOFTOPS.includes(p.id) && !this.save.roofs.includes(p.id)) { this.save.roofs.push(p.id); this.addStars(1, ev); ev.push({ k: 'roof', pad: p.id, n: this.save.roofs.length, of: ROOFTOPS.length }); }
+    // a station: the ride card (not while carrying something, or racing a course)
+    if (this.mrt && STATION_PADS.some((q) => q.id === p.id)) { this.visit(p.id); if (!this.carrying && !this.course) { this.ride = { phase: 'card', at: p.id, to: null, t: 0 }; ev.push({ k: 'ride', phase: 'open', at: p.id, to: null }); } }
     const e = this.event; if (!e || e.item !== 'held' || !this.carrying) return;
     if (e.kind === 'kite' && e.pad !== p.id) return;
     this.carrying = false; ev.push({ k: 'deliver', pad: p.id });
@@ -462,7 +493,7 @@ export class FreeFlight extends SkylineGame {
     const h = this.hero, [fx, fz] = fwdOf(h.yaw), cy = Math.max(12, Math.min(70, h.y + 2));
     for (const f of [far, far * 0.7, far * 1.4]) for (let k = 0; k < 8; k++) {
       const a = Math.atan2(fz, fx) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4), cx = h.x + Math.cos(a) * f, cz = h.z + Math.sin(a) * f;
-      if (cx < WORLD.x0 + R + 6 || cx > WORLD.x1 - R - 6 || cz < WORLD.z0 + R + 6 || cz > WORLD.z1 - R - 6) continue;
+      if (edgeOf(cx, cz, this.region).inner < R + 6) continue;
       let clear = true; for (let q = 0; q < 12 && clear; q++) { const b = (q / 12) * Math.PI * 2; for (const dy of [-3, 0, 3]) if (insideSolid(cx + Math.cos(b) * R, cy + dy, cz + Math.sin(b) * R, 3, FREE_SOLIDS)) clear = false; }
       if (!clear || insideSolid(cx, cy, cz, 4, FREE_SOLIDS)) continue; return [cx, cy, cz];
     }
@@ -615,8 +646,33 @@ export class FreeFlight extends SkylineGame {
   get showSoon() { return !!this.show && (this.show.phase !== 'wait' || this.show.next < 30 * TPS); }
   /** the photo after the finale: the hero holds still, posing; the camera holds its angle (the scene) */
   override step(inp: Input): Ev[] {
-    if (this.show?.phase !== 'photo') return super.step(inp);
-    const ev = super.step(NONE); if (this.show?.phase === 'photo') this.pose = 'photo'; return ev;
+    // on the MRT: the city waits (no calls, no clock) while the train runs, then the hero stands on the far station
+    if (this.ride?.phase === 'ride') { const ev = this.queued.splice(0); this.t++; this.tickRide(this.ride, ev); return ev; }
+    const ev = [...this.queued.splice(0), ...(this.show?.phase !== 'photo' ? super.step(inp) : super.step(NONE))]; if (this.show?.phase === 'photo') this.pose = 'photo';
+    // taking off (or anything else) from the ride card cancels it
+    const r = this.ride; if (r && (this.hero.state !== 'stand' || this.hero.pad !== r.at)) { this.ride = null; ev.push({ k: 'ride', phase: 'cancel', at: r.at, to: null }); }
+    if (this.mrt) for (const e of ev) if (e.k === 'district') this.visit(districtById(e.id).station?.id ?? null);
+    return ev;
+  }
+
+  // ---- the MRT (lib/skyline-mrt.ts): the page draws the card and calls rideTo ----
+  /** the ride card (up while standing on a station) or the ride itself */
+  ride: Ride | null = null;
+  /** events raised between ticks (a ride picked on the card): they come out of the next step */
+  private queued: Ev[] = [];
+  /** the stations the card offers from here: every other station visited, in play */
+  get rides(): string[] { return this.ride ? rideChoices(this.ride.at, this.save.stations) : []; }
+  /** pick a station on the card: the train leaves (false if the card isn't up or the station isn't on it) */
+  rideTo(id: string): boolean {
+    const r = this.ride; if (!r || r.phase !== 'card' || !this.rides.includes(id)) return false;
+    r.phase = 'ride'; r.to = id; r.t = 0; this.queued.push({ k: 'ride', phase: 'go', at: r.at, to: id }); return true;
+  }
+  private visit(id: string | null) { if (id && !this.save.stations.includes(id)) this.save.stations.push(id); }
+  private tickRide(r: Ride, ev: Ev[]) {
+    if (++r.t < RIDE_T) return;
+    const to = r.to!, a = arrival(to)!; this.ride = null; this.visit(to);
+    Object.assign(this.hero, { x: a.x, y: a.y, z: a.z, yaw: a.yaw, vx: 0, vy: 0, vz: 0, state: 'stand', t: 0, pad: to, padFrom: null, left: null });
+    this.district = districtAt(a.x, a.z); ev.push({ k: 'ride', phase: 'arrive', at: r.at, to });
   }
   /** night brings the show (its first a little later); any other sky ends it with no word */
   private tickShow(ev: Ev[]) {

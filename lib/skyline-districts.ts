@@ -1,5 +1,6 @@
-// Skyline Guardians: the city beyond Marina Bay, as plain numbers. Pure data, no imports and no DOM, so the engine, the
-// scene, the bots and the tests can all read it (docs/skyline-districts.md has the models and the budget).
+// Skyline Guardians: the city beyond Marina Bay, as plain numbers. Pure data, no DOM, so the engine, the scene, the bots
+// and the tests can all read it (docs/skyline-districts.md has the models and the budget; docs/skyline-chapters.md the
+// chapters round, whose five new districts each live in a file of their own, lib/skyline-district-<id>.ts, listed here).
 //
 // Same frame as lib/skyline-game.ts: metres, x runs east, z runs south (so north is -z), y is up, and Marina Bay is the
 // ellipse round the origin. Yaw is three.js rotation.y; a model's front faces +z before it is turned, so yaw 0 faces
@@ -11,14 +12,28 @@
 // Shapes and pads have the engine's own shapes (Shape and Pad in lib/skyline-game.ts), so the engine can add them to
 // SOLIDS and PADS as they are. Models name a node in a glb under public/art/skyline/ (built by
 // art/blender/skyline_city.py); `model` is '<file>#<node>'.
+//
+// `ready`: a district is met in play (its solids, pads, tokens, calls, course, station, flyable ground, its name in the
+// HUD, its models in the city) only once its data, art and scene are all in. Until then it is data only, so a district
+// file can fill in ahead of its art. Packet I turns the new ones on (`ready: true` in their files), in any order: a new
+// district's ten tokens always save under TOKEN_BASE onwards (TOKEN_KEYS in lib/skyline-free.ts).
+import { box, block, line, ring } from './skyline-district-kit.js';
+import { DISTRICT as sentosa } from './skyline-district-sentosa.js';
+import { DISTRICT as orchard } from './skyline-district-orchard.js';
+import { DISTRICT as rochor } from './skyline-district-rochor.js';
+import { DISTRICT as eastcoast } from './skyline-district-eastcoast.js';
+import { DISTRICT as changi } from './skyline-district-changi.js';
 
 export type DShape =
   | { k: 'box'; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
   | { k: 'cyl'; x: number; z: number; r: number; y0: number; y1: number }
   | { k: 'dome'; x: number; z: number; rx: number; ry: number; rz: number }
-  | { k: 'cap'; a: [number, number, number]; b: [number, number, number]; r: number };
+  | { k: 'cap'; a: [number, number, number]; b: [number, number, number]; r: number }
+  /** a hollow ellipsoid round (x, 0, z), `t` thick (Jewel): pushed out of from inside or outside alike; open within `hole`
+   *  of the top's middle, and through the door (a gap `w` wide and `h` tall on the side facing `yaw`) */
+  | { k: 'shell'; x: number; z: number; rx: number; ry: number; rz: number; t: number; hole: number; door?: { yaw: number; w: number; h: number } };
 export interface DPad { id: string; name: string; x: number; y: number; z: number; r: number }
-export type DistrictId = 'bay' | 'river' | 'chinatown' | 'kallang' | 'gardens';
+export type DistrictId = 'bay' | 'river' | 'chinatown' | 'kallang' | 'gardens' | 'sentosa' | 'orchard' | 'rochor' | 'eastcoast' | 'changi';
 export interface Bounds { x0: number; x1: number; z0: number; z1: number }
 /** one model placed in the world: position of its origin (the middle of its base), yaw, and its collision shapes */
 export interface Landmark { id: string; name: string; model: string; x: number; y: number; z: number; yaw: number; solids: DShape[] }
@@ -27,10 +42,26 @@ export interface Row { x0: number; z0: number; n: number; w: number; d: number; 
 export type Water = { k: 'ellipse'; x: number; z: number; rx: number; rz: number } | { k: 'river'; pts: [number, number][]; w: number };
 export interface Road { pts: [number, number][]; w: number }
 /** things that move on a loop: `path` is followed at `speed` m/s, `count` of them spaced along it; pingpong goes back and forth */
-export interface Mover { kind: 'bumboat' | 'car' | 'taxi' | 'bus' | 'mrt'; path: [number, number, number][]; speed: number; count: number; pingpong: boolean }
+export interface Mover { kind: 'bumboat' | 'car' | 'taxi' | 'bus' | 'mrt' | 'cablecar' | 'plane' | 'bike'; path: [number, number, number][]; speed: number; count: number; pingpong: boolean }
 export interface Trees { kind: 'raintree' | 'palm'; at: [number, number][] }
+/** a Free Flight call site: where the cat clings, the kite snags or the tourist slips from, and the words for it */
+export type DSite = [number, number, number, string];
+/** a hawker centre the satay snatchers raid (Stall in lib/skyline-free.ts): `build` adds a stall-row solid in Free Flight */
+export interface DStall { id: string; name: string; x0: number; x1: number; z0: number; z1: number; h: number; build: boolean }
+/** a new district's Free Flight data, appended after lib/skyline-free.ts's own lists (the old five keep theirs there) */
+export interface FreeData {
+  cat: DSite[]; kite: DSite[]; fall: DSite[]; stalls: DStall[];
+  /** open-air loops for a runaway drone (x, y, z): its middle, the loop 18 m round it */
+  loops: [number, number, number][];
+  /** the ring course's name and par (s); its hoops are the district's `course`, its id the district's id */
+  course: { name: string; par: number } | null;
+}
+/** a district's MRT station: a pad on the entrance canopy (y 4, r 5) named for the real station; its id is the pad's */
+export interface Station extends DPad { line: string }
 export interface District {
   id: DistrictId; name: string; bounds: Bounds;
+  /** false until its data, art and scene are in: see the top of this file */
+  ready: boolean;
   /** where a hero arrives when they pick the district (x, y, z, yaw) */
   gate: [number, number, number, number];
   water: Water[]; roads: Road[]; landmarks: Landmark[]; rows: Row[]; fillers: Landmark[]; trees: Trees[]; movers: Mover[];
@@ -39,22 +70,18 @@ export interface District {
   collectibles: [number, number, number][];
   /** a ring course through the district, in order (rings 16 m across, like stage 1's) */
   course: [number, number, number][];
+  /** the nodes the city draws with a far level: the node's '-lod1' copy in the same glb */
+  lods: string[];
+  /** the painted tiles its glbs' materials use, by name (public/art/skyline/<name>.webp; a new district's in <id>/) */
+  tex: string[];
+  /** a new district's Free Flight calls, stalls, loops and course name (null for the old five: theirs are in lib/skyline-free.ts) */
+  free: FreeData | null;
+  station: Station | null;
+  /** culling cells for a district longer than 320 m (the scene hides each beyond CULL_AT); empty: one cell, its bounds */
+  cells: Bounds[];
 }
 
 const PI = Math.PI;
-const box = (x0: number, x1: number, z0: number, z1: number, y1: number, y0 = 0): DShape => ({ k: 'box', x0, x1, y0, y1, z0, z1 });
-/** a point every `step` metres from a to b, both ends included */
-const line = (a: [number, number], b: [number, number], step: number): [number, number][] => {
-  const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)), out: [number, number][] = [];
-  for (let i = 0; i <= n; i++) out.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
-  return out;
-};
-/** points round an ellipse, for loops */
-const ring = (x: number, z: number, rx: number, rz: number, n: number, y = 0): [number, number, number][] =>
-  Array.from({ length: n }, (_, i) => [x + rx * Math.cos(i / n * PI * 2), y, z + rz * Math.sin(i / n * PI * 2)] as [number, number, number]);
-/** a building's model at its middle: box solid from its footprint */
-const block = (id: string, name: string, model: string, x0: number, x1: number, z0: number, z1: number, h: number, yaw = 0): Landmark =>
-  ({ id, name, model, x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2, yaw, solids: [box(x0, x1, z0, z1, h)] });
 
 /** the Singapore River's centre line, from inside the bay out past Clarke Quay */
 export const RIVER: [number, number][] = [[-62, -48], [-92, -63], [-130, -76], [-180, -82], [-230, -86], [-268, -100], [-296, -122], [-320, -150], [-340, -176]];
@@ -84,6 +111,11 @@ const bay: District = {
   trees: [{ kind: 'palm', at: [...line([-96, -20], [-96, 40], 10), ...line([-108, 34], [-108, 64], 10)] }],
   movers: [{ kind: 'bumboat', path: ring(0, 0, 66, 48, 24, 0.2), speed: 5, count: 2, pingpong: false }],
   pads: [], collectibles: [], course: [],
+  ready: true, free: null, cells: [],
+  station: { id: 'bayfront-mrt', name: 'Bayfront station', line: 'Downtown', x: 88, y: 4, z: 84, r: 5 },
+  lods: ['merlion', 'mbs', 'artscience', 'helix'],
+  // the shared tiles every district's glb may use (the city's whole list before the chapters round)
+  tex: ['bark', 'bridge-iron', 'bumboat', 'bus', 'canopy', 'car', 'cloud-forest', 'colonial', 'dome-glass', 'esplanade', 'glass-a', 'glass-b', 'glass-c', 'glass-d', 'gopuram', 'grass', 'hawker-roof', 'hdb', 'hd-esplanade-glass', 'hd-frp', 'hd-fullerton-wall', 'hd-mbs-glass', 'hd-temple-roof', 'hd-temple-wall', 'indoor-stadium', 'lotus', 'mbs-facade', 'mrt', 'palm', 'peoples-park', 'pinnacle', 'plaza', 'raintree', 'roof', 'roof-tile', 'scales', 'shophouse-a', 'shophouse-b', 'shophouse-c', 'shophouse-d', 'skypark-top', 'stadium', 'steel', 'stone', 'supertree', 'supertree-lattice', 'temple-red', 'warehouse', 'waterfall'],
 };
 
 /** Singapore River: the Fullerton and its bridges at the mouth, Boat Quay's shophouses, Clarke Quay's warehouses at the bend */
@@ -120,6 +152,8 @@ const river: District = {
   ],
   collectibles: [[-84, 7, -59], [-112, 6, -70], [-101, 20, -37], [-150, 5, -78], [-206, 16, -62], [-236, 4, -86], [-264, 15, -134], [-290, 12, -158], [-300, 5, -111], [-330, 8, -160]],
   course: [[-70, 8, -52], [-98, 14, -66], [-140, 10, -78], [-190, 9, -84], [-240, 10, -88], [-282, 12, -110], [-312, 14, -140]],
+  ready: true, free: null, cells: [], lods: ['anderson', 'fullerton'], tex: [],
+  station: { id: 'clarke-quay-mrt', name: 'Clarke Quay station', line: 'North East', x: -236, y: 4, z: -112, r: 5 },
 };
 
 /** Chinatown: Pagoda Street and Temple Street, the Sri Mariamman and Buddha Tooth Relic temples, Maxwell, People's Park, the Pinnacle */
@@ -159,6 +193,8 @@ const chinatown: District = {
   ],
   collectibles: [[-260, 16, 8], [-208, 22, 10], [-245, 30, 98], [-206, 10, 100], [-300, 50, -30], [-250, 56, 164], [-276, 38, 176], [-270, 16, 60], [-320, 40, 55], [-185, 64, 150]],
   course: [[-215, 24, -24], [-260, 18, 8], [-300, 20, 36], [-262, 18, 60], [-210, 30, 76], [-250, 36, 130], [-250, 38, 186]],
+  ready: true, free: null, cells: [], lods: ['mariamman', 'buddha-tooth'], tex: [],
+  station: { id: 'chinatown-mrt', name: 'Chinatown station', line: 'North East', x: -212, y: 4, z: 42, r: 5 },
 };
 
 /** Kallang: the Singapore Flyer at Marina Centre, the Kallang Basin, the National Stadium and the Indoor Stadium */
@@ -190,6 +226,8 @@ const kallang: District = {
   ],
   collectibles: [[95, 30, -132], [95, 62, -140], [62, 30, -140], [165, 4, -235], [200, 6, -250], [265, 30, -215], [250, 22, -150], [210, 14, -300], [140, 8, -200], [300, 12, -170]],
   course: [[95, 18, -112], [95, 30, -150], [130, 10, -200], [170, 6, -240], [215, 18, -260], [265, 34, -215], [250, 26, -150]],
+  ready: true, free: null, cells: [], lods: ['flyer', 'flyer-terminal', 'stadium'], tex: [],
+  station: { id: 'stadium-mrt', name: 'Stadium station', line: 'Circle', x: 205, y: 4, z: -180, r: 5 },
 };
 
 /** Gardens by the Bay, in full: the Supertree Grove with the OCBC Skyway, the Flower Dome and the Cloud Forest */
@@ -220,12 +258,24 @@ const gardens: District = {
   pads: [{ id: 'tree-east', name: 'the Supertree by the Flower Dome', x: 184, y: 31, z: 36, r: 5.5 }, { id: 'tree-north', name: 'the Supertree by the Cloud Forest', x: 186, y: 27, z: 90, r: 5.5 }],
   collectibles: [[155, 24, 64], [167, 24, 67], [164, 24, 53], [184, 34, 36], [168, 34, 104], [238, 24, 22], [236, 34, 92], [215, 8, 60], [260, 10, 60], [140, 30, 30]],
   course: [[130, 12, 12], [162, 22, 40], [160, 26, 64], [180, 16, 78], [214, 14, 58], [238, 28, 22], [258, 14, 56], [236, 38, 92]],
+  ready: true, free: null, cells: [], lods: ['flower-dome', 'cloud-forest'], tex: [],
+  station: { id: 'gardens-mrt', name: 'Gardens by the Bay station', line: 'Thomson-East Coast', x: 200, y: 4, z: 112, r: 5 },
 };
 
-export const DISTRICTS: District[] = [bay, river, chinatown, kallang, gardens];
+/** every district, the old five first and then the chapters round's five, in this order for good: Free Flight's token
+ *  indices and lists follow it (a new district's ten tokens are TOKEN_BASE[id] onwards, however many are ready) */
+export const DISTRICTS: District[] = [bay, river, chinatown, kallang, gardens, sentosa, orchard, rochor, eastcoast, changi];
 export const districtById = (id: DistrictId) => DISTRICTS.find((d) => d.id === id)!;
-/** the whole flyable world, every district inside it (the engine's BOUND square becomes this box) */
-export const WORLD: Bounds = { x0: -350, x1: 320, z0: -320, z1: 190 };
+/** the districts a player meets: every one that is ready (see the top of this file) */
+export const liveDistricts = () => DISTRICTS.filter((d) => d.ready);
+/** the five new districts, in order, and where each one's ten tokens start in Free Flight's TOKENS (70, 80 ... 110) */
+export const NEW_DISTRICTS: DistrictId[] = ['sentosa', 'orchard', 'rochor', 'eastcoast', 'changi'];
+export const TOKEN_BASE = Object.fromEntries(NEW_DISTRICTS.map((id, k) => [id, 70 + 10 * k])) as Record<DistrictId, number>;
+/** the old world, where the five old districts and the whole story lie: the hard edge until the chapters round, now where
+ *  the soft edge (lib/skyline-world.ts) holds the hero while no new district is ready */
+export const CORE: Bounds = { x0: -350, x1: 320, z0: -320, z1: 190 };
+/** the bounding box of every district, ready or not (the flyable part is a union of rectangles: FLY in lib/skyline-world.ts) */
+export const WORLD: Bounds = { x0: -720, x1: 1180, z0: -600, z1: 540 };
 /** how far a point is from the river's centre line */
 export const riverDist = (x: number, z: number) => {
   let best = Infinity;
@@ -235,16 +285,20 @@ export const riverDist = (x: number, z: number) => {
   }
   return best;
 };
+const inside = (b: Bounds, x: number, z: number) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
 /** which district a point is in: the river's banks from the Anderson Bridge up (the Fullerton included), else the first
- * district whose bounds hold it, else Marina Bay */
+ * ready district whose bounds hold it, else Marina Bay */
 export const districtAt = (x: number, z: number): DistrictId =>
-  x < -60 && x >= WORLD.x0 && riverDist(x, z) < 32 ? 'river' : DISTRICTS.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1)?.id ?? 'bay';
+  x < -60 && x >= CORE.x0 && riverDist(x, z) < 32 ? 'river' : DISTRICTS.find((d) => d.ready && inside(d.bounds, x, z))?.id ?? 'bay';
 /** every shophouse unit of a row: its middle, yaw and look */
 export const rowUnits = (r: Row) => Array.from({ length: r.n }, (_, i) => ({
   x: r.x0 + (i + 0.5) * r.w, z: r.yaw === 0 ? r.z0 - r.d / 2 : r.z0 + r.d / 2, yaw: r.yaw, look: r.looks[i % r.looks.length],
 }));
 /** a row's solid: one box round all its units */
 export const rowSolid = (r: Row): DShape => box(r.x0, r.x0 + r.n * r.w, r.yaw === 0 ? r.z0 - r.d : r.z0, r.yaw === 0 ? r.z0 : r.z0 + r.d, r.h);
-/** every new solid (not the Marina Bay ones, which the engine has already) */
-export const districtSolids = (): DShape[] => DISTRICTS.flatMap((d) => [...d.landmarks.flatMap((l) => l.solids), ...d.fillers.flatMap((l) => l.solids), ...d.rows.map(rowSolid)]);
-export const districtPads = (): DPad[] => DISTRICTS.flatMap((d) => d.pads);
+/** one district's solids: its landmarks', its fillers' and its rows' */
+export const solidsOfDistrict = (d: District): DShape[] => [...d.landmarks.flatMap((l) => l.solids), ...d.fillers.flatMap((l) => l.solids), ...d.rows.map(rowSolid)];
+/** every new solid in play (not the Marina Bay ones, which the engine has already): the ready districts' */
+export const districtSolids = (): DShape[] => liveDistricts().flatMap(solidsOfDistrict);
+/** the ready districts' rooftop pads (not their stations: see lib/skyline-mrt.ts) */
+export const districtPads = (): DPad[] => liveDistricts().flatMap((d) => d.pads);

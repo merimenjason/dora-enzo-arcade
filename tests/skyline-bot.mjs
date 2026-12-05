@@ -48,7 +48,8 @@ console.log('skyline bot: casual and steady clear every stage');
 // called (anywhere in each of the five districts in turn), and every ring course from a run-up, with help on and off; and a
 // long free flight never fails.
 const { FreeFlight, EVENT_KINDS, COURSES } = await import('../.checks/skyline-free.js');
-const { DISTRICTS } = await import('../.checks/skyline-districts.js');
+// (the districts in play: a new one joins the rotation once it is ready)
+const DISTRICTS = (await import('../.checks/skyline-districts.js')).liveDistricts();
 const { insideSolid } = await import('../.checks/skyline-game.js');
 const { playFree } = await import('../.checks/skyline-ai.js');
 const { rng, NONE } = await import('../.checks/skyline-game.js');

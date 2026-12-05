@@ -7,7 +7,13 @@ import {
   padById, fwdOf, insideSolid, parseSave, freshSave, record, HERO_CLIPS, SAVE_KEY, rng as rngT,
 } from '../.checks/skyline-game.js';
 import { FreeFlight, FREE_KEY, FREE_KEY_V1, FREE_KEY_V2, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, STALLS, FLYER, FLYER_SITE, flyerSpin, parseFree, freshFree, freePad, migrateFree, resumePad, resumeWhere } from '../.checks/skyline-free.js';
-import { DISTRICTS, WORLD, districtAt, districtPads } from '../.checks/skyline-districts.js';
+import { CORE, TOKEN_BASE, NEW_DISTRICTS, liveDistricts, districtAt, districtPads } from '../.checks/skyline-districts.js';
+import { EDGE, edgeOf, inRegion } from '../.checks/skyline-world.js';
+import { TOKEN_KEYS, TOKEN_KEY_MAX } from '../.checks/skyline-free.js';
+import { createHash } from 'node:crypto';
+const hash = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
+/** the new districts in play (none until packet I): the checks below grow with them */
+const NEW_LIVE = liveDistricts().filter((d) => NEW_DISTRICTS.includes(d.id));
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 const I = (o = {}) => ({ ...NONE, ...o });
 const run = (g, o, ticks) => { const ev = []; for (let k = 0; k < ticks; k++) ev.push(...g.step(I(o))); return ev; };
@@ -159,13 +165,19 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
   const landOn = (g, p) => { for (let k = 0; k < 1500 && g.hero.state !== 'stand'; k++) { const h = g.hero, d = Math.hypot(p.x - h.x, p.z - h.z); g.step(I(d > 2 ? (h.y < p.y + 5 ? { up: true } : { ...toward(g, p.x, p.y + 6, p.z), down: false }) : { down: true })); } };
   ok(FREE_KEY === 'skyline-free-v3' && FREE_KEY_V2 === 'skyline-free-v2' && FREE_KEY_V1 === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key (v3 since the last spot), apart from the story');
   const st = new SkylineGame({ seed: 1 }); ok(!st.free && st.pads === PADS && st.solids === SOLIDS, 'the story keeps its own five pads and its solids');
-  const dp = districtPads().length; ok(dp === 13 && ROOFTOPS.length === 12 + dp && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13 + dp && new Set(FREE_PADS.map((p) => p.id)).size === FREE_PADS.length, `${ROOFTOPS.length} rooftops to land on, every id its own (the Merlion Park pad is at ground level)`);
-  ok(TOKENS.length === 70 && COURSES.length === 8 && EVENT_KINDS.length === 5, 'seventy tokens, eight courses, five kinds of event');
+  // the first five districts' lists are pinned as they were on 05-12-2026: a new district in play only adds after them
+  ok(hash(TOKENS.slice(0, 70)) === '68b41cbda8f47cf9' && hash(FREE_PADS.slice(0, 26)) === '0dc4ee926bc2ddc0' && hash(LOOPS.slice(0, 19)) === '3311d21c1793ebc8' && hash(STALLS.slice(0, 5)) === '894571f7d8797c9c' && hash(COURSES.slice(0, 8)) === '839c51d022d4c137', "the first districts' tokens, pads, loops, stalls and courses are as they were, in order");
+  ok(NEW_LIVE.length || (hash(SITES) === '9f802e4f633264f7' && hash(FREE_SOLIDS) === 'b6ed35fcbdf73319'), 'with no new district in play, the calls and the solids are as they were');
+  ok(TOKEN_KEYS.length === TOKENS.length && TOKEN_KEYS.slice(0, 70).every((k, i) => k === i) && new Set(TOKEN_KEYS).size === TOKEN_KEYS.length && TOKEN_KEYS.every((k) => k < TOKEN_KEY_MAX), 'every token has its own save key, the first seventy their index');
+  ok(NEW_DISTRICTS.every((id, i) => TOKEN_BASE[id] === 70 + 10 * i) && TOKEN_KEY_MAX === 120, 'each new district owns ten save keys, fixed whatever order they go ready in (Sentosa 70 ... Changi 110)');
+  for (const d of NEW_LIVE) { const i0 = TOKENS.indexOf(d.collectibles[0]); ok(d.collectibles.length === 10 && d.collectibles.every((_, i) => TOKEN_KEYS[i0 + i] === TOKEN_BASE[d.id] + i), `${d.name}'s ten tokens save as ${TOKEN_BASE[d.id]} onwards, whatever else is in play`); }
+  const dp = districtPads().length; ok(dp === 13 + NEW_LIVE.reduce((a, d) => a + d.pads.length, 0) && ROOFTOPS.length === 12 + dp && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13 + dp && new Set(FREE_PADS.map((p) => p.id)).size === FREE_PADS.length, `${ROOFTOPS.length} rooftops to land on, every id its own (the Merlion Park pad is at ground level)`);
+  ok(TOKENS.length === 70 + 10 * NEW_LIVE.length && COURSES.length === 8 + NEW_LIVE.length && EVENT_KINDS.length === 5, `${TOKENS.length} tokens, ${COURSES.length} courses, five kinds of event`);
   // every district has its own calls, course, tokens and rooftops
-  for (const d of DISTRICTS.filter((q) => q.id !== 'bay')) {
+  for (const d of liveDistricts().filter((q) => q.id !== 'bay')) {
     const inD = (x, z) => districtAt(x, z) === d.id;
     for (const k of ['cat', 'kite', 'fall']) ok(SITES[k].some(([x, , z]) => inD(x, z)), `${d.name} has a ${k} call`);
-    ok(COURSES.some((c) => c.id === d.id && c.hoops.every(([x, , z]) => x >= WORLD.x0 && x <= WORLD.x1 && z >= WORLD.z0 && z <= WORLD.z1)), `${d.name} has a time trial`);
+    ok(COURSES.some((c) => c.id === d.id && c.hoops.every(([x, , z]) => inRegion(x, z))), `${d.name} has a time trial`);
     ok(TOKENS.filter(([x, , z]) => inD(x, z)).length >= 8, `${d.name} hides golden tokens`); ok(d.pads.length >= 2 && d.pads.every((p) => ROOFTOPS.includes(p.id)), `${d.name} has rooftops`);
   }
   ok(['Lau Pa Sat', 'Maxwell Food Centre', 'Clarke Quay'].every((n) => STALLS.some((s) => s.name === n)), 'satay snatchers raid Lau Pa Sat, Maxwell and Clarke Quay too');
@@ -180,7 +192,8 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
   // spawns land close: from a grid over the whole map at three heights, every event is a short flight away
   let worst = 0, worstIn = 0;
   const byD = {};
-  for (let x = WORLD.x0 + 10; x <= WORLD.x1 - 10; x += 30) for (let z = WORLD.z0 + 10; z <= WORLD.z1 - 10; z += 30) for (const y of [5, 40, 90]) {
+  // (over the old world as before, then each new district in play)
+  for (const B of [CORE, ...NEW_LIVE.map((d) => d.bounds)]) for (let x = B.x0 + 10; x <= B.x1 - 10; x += 30) for (let z = B.z0 + 10; z <= B.z1 - 10; z += 30) for (const y of [5, 40, 90]) {
     if (insideSolid(x, y + BODY_Y, z, 1.1, FREE_SOLIDS)) continue;
     const g = free({ seed: 1000 + x + z * 3 + y }); air(g, x, y, z, (x + z) * 0.01); const e = g.spawn(); const d = Math.hypot(e.x - x, e.z - z) + Math.abs(e.y - y) * 0.5;
     worst = Math.max(worst, d); if (Math.abs(x) <= 150 && Math.abs(z) <= 150) worstIn = Math.max(worstIn, d); const di = districtAt(x, z); byD[di] = Math.max(byD[di] ?? 0, d);
@@ -280,6 +293,6 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
   // four minutes of mashing keys: never a fail, never off the map, and events keep coming
   { const g = new FreeFlight({ seed: 21 }); const r = rngT(5); let calls = 0, inp = I();
     for (let k = 0; k < 60 * 240; k++) { if (k % 40 === 0) inp = I({ mx: Math.floor(r() * 3) - 1, sx: Math.floor(r() * 3) - 1, up: r() < 0.4, down: r() < 0.2, turn: Math.floor(r() * 3) - 1, fire: r() < 0.3, boost: r() < 0.3, swap: r() < 0.02 }); for (const e of g.step(inp)) if (e.k === 'call') calls++; }
-    ok(!g.failed && !g.won && g.hero.x >= WORLD.x0 && g.hero.x <= WORLD.x1 && g.hero.z >= WORLD.z0 && g.hero.z <= WORLD.z1 && calls >= 3, `four minutes of mashing keys: no fail, ${calls} events called`); }
+    ok(!g.failed && !g.won && edgeOf(g.hero.x, g.hero.z).d <= EDGE.back && calls >= 3, `four minutes of mashing keys: no fail, never past the backstop, ${calls} events called`); }
 }
 console.log(`skyline: ${n} checks passed`);

@@ -56,10 +56,11 @@ The old `WORLD` (x -350..320, z -320..190) lies wholly inside the union (the scr
 - `edgeOf(x, z)` returns `d`, the distance outside the union (0 inside), and `n`, the unit vector back towards the nearest point inside.
 - **Warn (inside, within 40 m of the edge):** the goal line shows "Open sea ahead: turn back" or "Haze ahead: turn back", whichever `edgeKind` names. The scene thickens the fog towards that edge.
 - **Slow (outside):** the outward part of the hero's key velocity is scaled by `max(0, 1 - d / 30)`, so a hero holding W slows smoothly to a stop about 30 m past the line. Sideways and inward movement are untouched. This is not a wall and adds no momentum: let go and the hero hovers as always.
-- **Drift back (outside):** the hero is moved inward at `4 * min(1, d / 10)` m/s. A hero who lets go floats back inside within about 8 s. Like the Supertree landing glide, this is a nudge on position, not inertia.
+- **Drift back (outside):** with no key pushing out, the hero is moved inward at `4 * min(1, (d + 4) / 10)` m/s (`EDGE.drift`, `EDGE.ramp`, `EDGE.slack`). A hero who lets go floats back inside within about 10 s. Like the Supertree landing glide, this is a nudge on position, not inertia. *As built (P0, 05-12-2026):* the `+ 4` slack was added because `d / 10` alone slows towards zero at the line and never quite gets there. A hero already flying back in gets no drift on top, so the keys alone bring them in, at full speed and never faster.
 - **Backstop:** at 45 m outside, the position is clamped. It is never reached by flying, only by a dash pointed straight out.
 - **Turning stays the player's.** Nothing turns the hero.
 - The story bots never leave the bay, so the fingerprint is unaffected. `tests/skyline-world.mjs` checks three things: holding W at the edge stops within 30 to 32 m, letting go comes back inside, and nothing changes inside the old `WORLD`.
+- *As built (P0):* the union is **`CORE` (the old box, x -350..320, z -320..190) plus whatever is ready**. That means each ready new district's bounds, plus each `FLY` rectangle once every district it `needs` is ready (`regionFor`, `REGION`). With nothing new ready, the edge sits exactly where the old hard clamp did. `FULL` is the finished map, for tests. `WORLD` is the finished map's bounding box, which only the parse check on Free Flight's saved spot uses. `ChapterGame` adds its own district even when it is not ready.
 
 `edgeKind(x, z)` is `'sea'` where the point just outside is water in `LAND` (below) and `'haze'` otherwise.
 
@@ -716,6 +717,119 @@ Each generated mesh is fitted to its footprint and height in the district table 
 ### Checks every packet runs
 
 `npm run typecheck`, `npm run build`, `npm run test:skyline`, and a muted `npm run test:e2e:skyline` (Playwright with `--mute-audio`, against `npm run dev`). CI runs the full `npm test`. Any packet that touches balance numbers reruns `npm run bot:skyline`. The story's five-stage hashes in `tests/skyline-print.mjs` must never change; if they do, the packet stops and reports, it doesn't retake them.
+
+### P0 contracts (as built, 05-12-2026)
+
+This is what packet P0 shipped. Every wave-1 and wave-2 packet builds against it. Where it differs from the sketches above, this section wins. Nothing here changes chapter 1: the story's ten fingerprints in `tests/skyline-print.mjs` are as they were. Free Flight's two fingerprints, its bots' output and its lists (tokens, pads, calls, loops, stalls, courses, solids) are also unchanged, and `tests/skyline.mjs` pins them.
+
+**What each stub exports, and keeps exporting.**
+
+| File | Export | Owner |
+| --- | --- | --- |
+| `lib/skyline-district-<id>.ts` (sentosa, orchard, rochor, eastcoast, changi) | `export const DISTRICT: District` (type-only import from `./skyline-districts.js`) | D-<id> |
+| `lib/skyline-chapter-<id>.ts` (river, chinatown, gardens, kallang, sentosa, orchard, rochor, changi) | `export const CHAPTER: Chapter` (imports only from `./skyline-story-kit.js`, plus types) | C-<id> |
+| `lib/skyline-chapter-<id>-scene.ts` | `export const SCENE: ChapterDrawer` (with `id` equal to the chapter's id) | C-<id> |
+| `tests/skyline-district-<id>.mjs`, `tests/skyline-ch-<id>.mjs`, `tests/e2e/skyline-ch-<id>.mjs` | test files, already in the script lists | D-<id>, C-<id> |
+| `tests/skyline-models-<id>.mjs`, `tests/skyline-models-kaki.mjs` | test files, already in the script lists | A-<id>, K1 |
+| `tests/e2e/skyline-chapters.mjs` | test file, already in `test:e2e:skyline` | U |
+| `tests/skyline-chapters-print.mjs` | the chapters' fingerprint: add your rows to `PRINTS` (`node tests/skyline-chapters-print.mjs --print`) once your chapter plays | each C packet its own rows |
+
+Every file name is already in `package.json`: engines in the `tsc` lists of `test`, `test:skyline` and `bot:skyline`, tests in the `node` lists. Scene files stay out of the `tsc` lists, because they need three. Nobody else edits `package.json` this round.
+
+**The four events the page handles generically** (`Ev` in `lib/skyline-game.ts`):
+
+- `{ k: 'toast'; text; from: 'kaki' | 'info' }` is Kaki's delivery-app notification, or a plain line.
+- `{ k: 'meter'; id; label; v: number | null; max; warn }` puts up a meter, changes it, or takes it down (`v: null`).
+- `{ k: 'lend'; verb }` says a suit power is lent from this stage on; the HUD shows its tile.
+- `{ k: 'ride'; phase: 'open' | 'go' | 'arrive' | 'cancel'; at; to }` drives the MRT card. `open` means landed on a station: show the card, listing `FreeFlight.rides`. The page calls `rideTo(id)`, which gives `go`. `arrive` comes 3 s later (`RIDE_T`). `cancel` means the hero took off from the card.
+- `edgeWarn` on any game is the soft-edge line ("Open sea ahead: turn back" or "Haze ahead: turn back") or null. It is a getter, not an event.
+
+**How a chapter declares its stages** (`lib/skyline-story-kit.ts`). A `Chapter` has these fields:
+
+- `n`, `id`, `district`, `also?`, `name`, `station`, `kaki { open, done, next }`, `stages: StageSpec[]`, `rules: ChapterRules` and `ready`.
+
+A `StageSpec` has these fields:
+
+- `id` (`'river-1'`), `name`, `idea` (the gold "New:" line), `news`, `keys`;
+- `beacon [x, y, z]`, `start [x, y, z, yaw]`;
+- `timer? { assist, strict }` in seconds, `lends?: VerbId`, `sky?`.
+
+`ChapterRules` holds the stage logic. Each function is handed the game `g` and the stage number `n` (from 0):
+
+- `begin(g, n)`: set up stage n. The common reset has already run: energy, power, drones, shots, carrying, the timer and meters.
+- `tick(g, n, ev)`: runs after the hero has moved and fired.
+- `goal(g, n) => Goal`.
+- Optional:
+  - `landed(g, n, pad, ev)`;
+  - `pads(g, n)` and `solids(g, n)`: return a kept array, as these are called often;
+  - `knockedOut(g, n) => string`;
+  - `bot(mind, seed) => (g) => Input`.
+
+**`bot` changed from the sketch above.** It is now a factory, so a bot can keep its own memory. Leave it out to get `goalBot`. `goalBot` is `makeBot`'s flying plus two things `makeBot` only does in chapter 1's own stages: holding C over a `pad` goal and tapping fire at a `drone` goal.
+
+`ChapterGame` (`lib/skyline-story.ts`) gives the rules these things:
+
+- `g.clear(ev)` clears the stage: the next beacon, or the win with Kaki's `done` and `next` toasts.
+- `g.fail(why, ev)` is "Try again".
+- `g.meter(id, label, v, max?, warn?, ev?)`.
+- `g.pop(text, from?)` raises a toast.
+- `g.lend(verb)`.
+- `g.addDrone(x, y, z, { tag, hp, boss, ... })`: the doc's `g.spawnDrone`. Blasts, beams, rockets and dashes hit it as any other.
+- `g.chase(d, ev)` moves a `boss: true` drone the crane-mech's way.
+- `g.mover(pad, x, y, z)` moves a pad and carries a hero standing on it.
+- `g.rand()` is the seeded stream.
+- `g.timeLeft` and `g.meters`.
+- `g.key` is the stage's stars key, `stageKey(c, s) = c * 100 + s`.
+- And SkylineGame's own `hero`, `drones`, `shots`, `worker`, `carrying`, `boss`, `tow`, `hurtHero`, `nearestDrone`, `padUnder`, `stageT`, `assist`.
+
+Stage 1 starts standing on the chapter's station pad, with Kaki's `open` toast; a later stage (Continue) starts flying in 18 m behind its start. A chapter flies over Free Flight's city (`FREE_PADS`, `FREE_SOLIDS`) plus its own district(s), even before they are ready, with the soft edge round `CORE`, whatever is ready, and its own district.
+
+To run one, use `playChapter(chapter, mind, seed, opts)` for bots, and `new ChapterGame({ chapter, seed, assist, suit, stage, run })` for the page. Chapter files never edit `skyline-game.ts` or `skyline-ai.ts`. `tests/skyline-story.mjs` runs a four-stage fixture chapter through all of this: the beacon, a timer, a lend, a meter, a moving pad, a dome's door and oculus, the win, retry and replay.
+
+**How a district declares itself** (`District` in `lib/skyline-districts.ts`; helpers `box`, `line`, `ring` and `block` in `lib/skyline-district-kit.ts`):
+
+- The base fields: `id`, `name`, `bounds`, `gate [x, y, z, yaw]` (yaw is also the way a hero faces on arriving by MRT), `water`, `roads`, `landmarks` and `fillers` (`{ id, name, model: '<id>.glb#<node>', x, y, z, yaw, solids: DShape[] }`), `rows`, `trees`, `movers` (now also `cablecar`, `plane` and `bike`).
+- `pads`: rooftops. Every pad id is unique across the whole city; `tests/skyline.mjs` checks this.
+- `collectibles`: exactly ten tokens.
+- `course`: the ring course's hoops.
+- `station: { id: '<name>-mrt', name, line, x, y: 4, z, r: 5 }`.
+- `cells`: culling cells for anything longer than 320 m.
+- `free: { cat, kite, fall: [x, y, z, 'where'][], stalls, loops: [x, y, z][], course: { name, par } }`: the calls.
+- `lods: string[]`: the nodes with a `-lod1`.
+- `tex: string[]`: the tile names in `public/art/skyline/<id>/`.
+- Solids may use the new `shell` (`{ k: 'shell', x, z, rx, ry, rz, t, hole, door?: { yaw, w, h } }`): a hollow dome you can fly into through its door or oculus.
+
+**While `ready: false`, nothing in play changes.** Its solids, pads, tokens, calls, course, station and flyable ground stay out of Free Flight and the story, and the city skips it. Packet I sets `ready: true` in the district file. Once ready, its data is appended after the old lists: its ten tokens save as `TOKEN_BASE[id]` onwards (Sentosa 70, Orchard 80, `rochor` 90, East Coast 100, Changi 110), whatever order districts go ready in, so a save never mixes them up. `tests/skyline.mjs` then runs its generic checks (calls, course, tokens, rooftops, clear pads) over it automatically.
+
+**The GLB node-name contract** (packets A-<id>):
+
+- `public/art/skyline/<id>.glb`, meshopt-compressed.
+- One node for every `model` the district names (`'<id>.glb#<node>'`), plus `<node>-lod1` for each name in `lods`, at about a third of the triangles. Anything over 1,500 triangles has one.
+- Every top node sits at the origin, unturned; the city places it.
+- At most 70k triangles at LOD0.
+- Each material is either named for a tile in `tex`, with its webp at `public/art/skyline/<id>/<material>.webp` (and its night pair under `night/<id>/`), or a flat colour (`c-*`, or a base colour factor).
+- Rows, trees and movers name nodes in `props.glb`. A new kind there needs packet S.
+- `tests/skyline-models.mjs` checks all of this for any district whose GLB exists, and skips a district that is not ready and has none yet.
+
+**How a chapter-scene file registers** (`lib/skyline-story-scene.ts`, wired by S):
+
+- `ChapterDrawer { id; create(ctx: DrawCtx): { frame(g: ChapterGame, dt), dispose() } }`.
+- `DrawCtx` is `{ scene, root, model(name) }`: `root` is the drawer's own group, which S removes and frees; `model` returns a clone of a loaded node by name, or null.
+- `DRAWERS` already lists all eight `SCENE` exports, so a C packet only fills in its own file. Drawing only: a drawer reads the game and never changes it.
+
+**Switches packet I owns:**
+
+- `ready` in each district file.
+- `LIVE` in `lib/skyline-chapters.ts`. A chapter file leaves its own `ready` false; the registry sets it from `LIVE`.
+- `MRT_ON` in `lib/skyline-mrt.ts`. Free Flight's stations, their canopies and the ride card stay off until U draws the card and S draws the canopies. Tests turn the MRT on per game with `new FreeFlight({ mrt: true })`.
+- Turning any of these on will move Free Flight's fingerprint. I retakes it with the reason.
+
+**Saves:**
+
+- `skyline-run-v2` holds `SaveV2`. `parseSaveV2(v2Raw, v1Raw)` handles migration; `recordV2(save, game, chapter, stages)` records, with chapter 1 going through `record`.
+- `creditStage(suit, c, s, last, lends?)` and `chapterStars` handle the stars.
+- `skyline-suit-v1` gains `chapters: number[]`. `story` now also accepts `c * 100 + s`, and `trained` keeps a verb the story trained before it is bought.
+- `skyline-free-v3` gains `stations: string[]`, the stations visited. No version bump is needed for any of them: older saves read as before.
 
 ---
 
