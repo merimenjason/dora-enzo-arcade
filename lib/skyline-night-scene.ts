@@ -117,13 +117,15 @@ export class NightScene {
   async setNight(on: boolean) {
     if (on === this.on) return; this.on = on; if (on) this.build(); this.group.visible = on; this.lit.value = on ? 1 : 0;
     for (const { m, name } of this.facades()) {
-      const tm = m as T.MeshToonNodeMaterial, f = name.replace(/^hd-/, ''); if (!NIGHT_FACADES.includes(f)) continue;
+      // a new district's tiles are '<id>/<tile>' (lib/skyline-city.ts), each with its night pair in night/<id>/ (its painting
+      // and its lit windows, black where none); one that has not landed stays as it is by day
+      const tm = m as T.MeshToonNodeMaterial, f = name.replace(/^hd-/, ''), own = f.includes('/'); if (!own && !NIGHT_FACADES.includes(f)) continue;
       let sw = this.swapped.get(tm);
       if (!sw) {
         sw = { day: tm.map, night: null }; this.swapped.set(tm, sw);
-        const [night, lit] = await Promise.all([this.texAsync(`night/${f}.webp`, tm.map), this.texAsync(`night/${f}-lit.webp`, tm.map)]);
-        sw.night = night; const e = (tm as unknown as { emissiveNode: ReturnType<typeof vec3> | null }).emissiveNode;
-        (tm as unknown as { emissiveNode: unknown }).emissiveNode = (e ?? vec3(0, 0, 0)).add(texture(lit).rgb.mul(this.lit).mul(1.5));
+        const [night, lit] = await Promise.all([this.texAsync(`night/${f}.webp`, tm.map).catch(() => null), this.texAsync(`night/${f}-lit.webp`, tm.map).catch(() => null)]);
+        sw.night = night ?? sw.day; const e = (tm as unknown as { emissiveNode: ReturnType<typeof vec3> | null }).emissiveNode;
+        if (lit) (tm as unknown as { emissiveNode: unknown }).emissiveNode = (e ?? vec3(0, 0, 0)).add(texture(lit).rgb.mul(this.lit).mul(1.5));
       }
       tm.map = this.on ? sw.night : sw.day; tm.needsUpdate = true;
     }
