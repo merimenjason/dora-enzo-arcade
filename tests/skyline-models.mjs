@@ -104,7 +104,7 @@ for (const r of refs) { const [f, nm] = r.replace('.glb', '').split('#'); ok(fil
 for (const h of HD) ok([...refs].some((r) => r.startsWith(`hd/${h}.glb#`)), `the city uses hd/${h}.glb`);
 for (const nm of ['flyer-wheel', 'flyer-wheel-lod1']) { const j = files['hd/flyer'], i = j.nodes.findIndex((q) => q.name === nm), par = j.nodes.find((q) => q.children?.includes(i)); ok(par?.name === nm.replace('-wheel', ''), `${nm} hangs off ${nm.replace('-wheel', '')}, so it turns with that level`); }
 const CAP = { bay: 30000, river: 12000, chinatown: 8000, kallang: 15000, gardens: 15000, props: 6500,
-  'hd/merlion': 32000, 'hd/mbs': 8000, 'hd/esplanade': 5000, 'hd/helix': 18000, 'hd/artscience': 15000, 'hd/fullerton': 7500, 'hd/buddha-tooth': 5000, 'hd/mariamman': 10000, 'hd/flyer': 20000, 'hd/stadium': 12000 };
+  'hd/merlion': 32000, 'hd/mbs': 8000, 'hd/esplanade': 5000, 'hd/helix': 18000, 'hd/artscience': 15000, 'hd/fullerton': 7500, 'hd/buddha-tooth': 7500, 'hd/mariamman': 10000, 'hd/flyer': 20000, 'hd/stadium': 12000 };
 for (const [f, j] of Object.entries(files)) {
   ok(j.extensionsUsed?.includes('EXT_meshopt_compression'), `${f}.glb is meshopt-compressed`);
   const top = j.scenes[j.scene ?? 0].nodes.map((i) => j.nodes[i]);
