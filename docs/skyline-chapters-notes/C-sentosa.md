@@ -55,8 +55,9 @@ No stage has a timer. The tractor beam is lent from 6.1 with `g.lend` (chapter 4
   - The district's globe ball solid (the `cap` at (-262, 335)) is out of this game's solids in 6.4 only, Kallang-style
     (`baseSolids` cast), and back for the other stages and on the win.
   - The knock-out line is "The globe-lifter's confetti cannon knocked you out of the sky."
-- Every moved drone and every blast (position and speed) is rounded to the millimetre each tick, for the same events on
-  every CPU.
+- Every moved drone, every blast (position and speed), every push the chapter gives the hero (the wind, the tow) and
+  every facing it sets is rounded to the millimetre, for the same events on every CPU. The first CI run moved
+  `sentosa steady off 2` without that on the hero pushes and the rider lines.
 
 ## Numbers (bots)
 
@@ -64,11 +65,11 @@ No stage has a timer. The tractor beam is lent from 6.1 with `g.lend` (chapter 4
 
 | Bot | Help on | Help off |
 | --- | --- | --- |
-| casual | 5/5, 143 to 146 s (stages 30/15/33/23) | 5/5, 156 to 160 s (29/16/35/38) |
-| steady | 5/5, 118 to 119 s (29/12/30/18) | 5/5, 127 to 131 s (29/13/32/26) |
+| casual | 5/5, 142 to 147 s (stages 30/15/33/23) | 5/5, 155 to 159 s (29/16/35/36) |
+| steady | 5/5, 117 to 119 s (29/12/30/18) | 5/5, 127 to 134 s (29/13/32/28) |
 
 No knock-outs. Never dodging the cannon (`RECKLESS`, the boss alone): help on wins 5/5 (lowest energy 5 or 6 of 7);
-help off is knocked out on 2 seeds of 5 (1 and 4 times) and ends the other 3 on 1 energy of 5. In those runs the lifter flies 66 to 80 m
+help off is knocked out on 1 seed of 5 (twice) and ends the other 4 on 1 energy of 5. In those runs the lifter flies 66 to 80 m
 from where it starts with help on (to about Imbiah) and 109 to 138 m with help off (onto the Sentosa Line) before its
 pods are gone.
 
@@ -79,7 +80,7 @@ First-timer model (100 seeds, lag 12/20/28 ticks), cleared first try inside two 
 | 6.1 | 100, 100, 100 | 100, 100, 100 |
 | 6.2 | 100, 100, 100 | 100, 100, 100 |
 | 6.3 | 100, 100, 100 | 100, 100, 100 |
-| 6.4 | 100, 100, 99 (28 to 29 s) | 86, 100, 100 (37 to 39 s) |
+| 6.4 | 100, 100, 99 (28 to 29 s) | 80, 98, 100 (36 to 38 s) |
 
 The quickest first-timer with help off does worst on the boss: they chase the pods hardest, and the cannon aims where
 they are heading.
