@@ -178,7 +178,7 @@ const live = (g: ChapterGame, tag: string) => g.drones.filter((d) => d.tag === t
 const heldBy = (g: ChapterGame, d: Drone | null) => !!d && g.tow?.k === 'drone' && g.tow.id === d.id;
 /** move the hero by (dx, dy, dz) unless that puts them in a solid (the wind, the cabin's side) */
 function nudge(g: ChapterGame, dx: number, dy: number, dz: number) {
-  const h = g.hero; if (!insideSolid(h.x + dx, h.y + BODY_Y + dy, h.z + dz, BODY_R, g.solids)) { h.x += dx; h.y += dy; h.z += dz; }
+  const h = g.hero; if (!insideSolid(h.x + dx, h.y + BODY_Y + dy, h.z + dz, BODY_R, g.solids)) { h.x = q3(h.x + dx); h.y = q3(h.y + dy); h.z = q3(h.z + dz); }
 }
 /** this tick's start: where the hero was, so the cabin's weight can take back part of the move */
 const prev = new WeakMap<ChapterGame, V3>();
@@ -215,13 +215,13 @@ const rules: ChapterRules = {
     s.stunned.clear(); s.cabin = { t: TOW.from, held: false, d: null };
     s.lift = { m: LIFT_AT[1], dir: 1, x: LIFT_PATH[1][0], y: LIFT_PATH[1][1], z: LIFT_PATH[1][2], yaw: 0, turned: 0 };
     if (n === 0) {
-      const [x, y, z] = cabinAt(TOW.from); s.cabin.d = g.addDrone(x, y, z, { tag: 'cabin', hp: 999 });
+      const [x, y, z] = cabinAt(TOW.from); s.cabin.d = g.addDrone(q3(x), q3(y), q3(z), { tag: 'cabin', hp: 999 });
       g.meter('cabin', 'Cabin to Sentosa station', 0, 1);
       g.pop('Your cable car is delayed. Reason: Kaki parked on the line 😊', 'kaki');
     }
     if (n === 1) {
       const k = a ? LINES.n.assist : LINES.n.strict;
-      for (let l = 0; l < LINES.at.length; l++) for (const [x, y, z] of lineOf(l, k).riders) s.riders.push({ id: g.addDrone(x, y, z, { tag: 'rider', hp: 2, armour: true }).id, line: l });
+      for (let l = 0; l < LINES.at.length; l++) for (const [x, y, z] of lineOf(l, k).riders) s.riders.push({ id: g.addDrone(q3(x), q3(y), q3(z), { tag: 'rider', hp: 2, armour: true }).id, line: l });
       g.meter('riders', 'Riders', s.riders.length, s.riders.length);
       g.pop('Unbolting your globe… riders standing in neat lines 😊', 'kaki');
     }
@@ -325,11 +325,11 @@ function tickTow(g: ChapterGame, s: St, ev: Ev[], p0: V3) {
   if (c.held) {
     // the beam holds it on no power at all (the bar is for the fights), and the cabin is heavy: the hero covers a third
     g.power = Math.min(g.powerMax, g.power + VERBS.tractor.drain * DT);
-    if (h.state === 'fly' || h.state === 'switch') { h.x = p0[0] + (h.x - p0[0]) * TOW.drag; h.y = p0[1] + (h.y - p0[1]) * TOW.drag; h.z = p0[2] + (h.z - p0[2]) * TOW.drag; }
+    if (h.state === 'fly' || h.state === 'switch') { h.x = q3(p0[0] + (h.x - p0[0]) * TOW.drag); h.y = q3(p0[1] + (h.y - p0[1]) * TOW.drag); h.z = q3(p0[2] + (h.z - p0[2]) * TOW.drag); }
     const want = Math.max(c.t, Math.min(TOW.dock, alongOf(h.x, h.z) - TOW.trail / CFLAT)), step = (TOW.speed * DT) / CABLE_LEN;
     c.t += Math.max(-step, Math.min(step, want - c.t));
   }
-  const [x, y, z] = cabinAt(c.t); d.x = q3(x); d.y = q3(y); d.z = q3(z); d.face = yawTo(CA[0], CA[2], CB[0], CB[2]);
+  const [x, y, z] = cabinAt(c.t); d.x = q3(x); d.y = q3(y); d.z = q3(z); d.face = q3(yawTo(CA[0], CA[2], CB[0], CB[2]));
   d.shell = !c.held && Math.hypot(d.x - h.x, d.y - h.y - BODY_Y, d.z - h.z) > reach;
   // the cabin is solid enough: the hero is kept off it
   const dx = h.x - d.x, dy = h.y + BODY_Y - d.y, dz = h.z - d.z, L = Math.hypot(dx, dy, dz);
@@ -357,7 +357,7 @@ function tickGuard(g: ChapterGame, s: St, ev: Ev[]) {
     if (d.stun && !s.stunned.has(d.id)) { s.stunned.add(d.id); d.stun = stunT; }
     if (d.stun) { d.stun--; if (!d.stun) { s.stunned.delete(d.id); d.stun = undefined; } }
     d.armour = !d.stun;
-    const [x, y, z] = lines[r.line].riders[i % n]; d.x = x; d.z = z; d.y = q3(y + (d.stun ? -0.6 : Math.sin(g.stageT / 35 + i) * 0.4)); d.face = yawTo(x, z, GLOBE.x, GLOBE.z);
+    const [x, y, z] = lines[r.line].riders[i % n]; d.x = q3(x); d.z = q3(z); d.y = q3(y + (d.stun ? -0.6 : Math.sin(g.stageT / 35 + i) * 0.4)); d.face = q3(yawTo(x, z, GLOBE.x, GLOBE.z));
   });
   const left = live(g, 'rider').length; g.meter('riders', 'Riders', left, s.riders.length, false, ev);
   // the arrow's start: close enough to dash from (and a little more to leave it)
@@ -391,7 +391,7 @@ function tickLifter(g: ChapterGame, s: St, ev: Ev[], a: boolean) {
     // the flight: ping-pong between the top of the climb and the sea edge
     const sp = pick(g, LIFTER.speed) * DT * (s.safe > 0 ? 0.3 : 1);
     L.m += L.dir * sp; if (L.m >= LIFT_LEN) { L.m = LIFT_LEN; L.dir = -1; L.turned++; g.pop('Sea edge reached. Rerouting… back again!', 'kaki'); } else if (L.dir < 0 && L.m <= LIFT_AT[1]) { L.m = LIFT_AT[1]; L.dir = 1; }
-    const [x, y, z, yaw] = liftAt(L.m); L.x = q3(x); L.y = q3(y + Math.sin(g.stageT / 50) * 0.4); L.z = q3(z); L.yaw = L.m > LIFT_AT[1] ? (L.dir > 0 ? yaw : yaw + PI) : 0;
+    const [x, y, z, yaw] = liftAt(L.m); L.x = q3(x); L.y = q3(y + Math.sin(g.stageT / 50) * 0.4); L.z = q3(z); L.yaw = q3(L.m > LIFT_AT[1] ? (L.dir > 0 ? yaw : yaw + PI) : 0);
     s.pods.forEach((id, i) => { const d = g.drones.find((q) => q.id === id)!; if (d.state === 'defeat') return; const [px, py, pz] = podAt(i, L.x, L.y, L.z, L.yaw); d.x = px; d.y = py; d.z = pz; d.face = L.yaw; snap(d); });
     g.meter('pods', 'Rotor pods', left, k, left <= k / 3, ev);
     if (left < k - s.popped) {
