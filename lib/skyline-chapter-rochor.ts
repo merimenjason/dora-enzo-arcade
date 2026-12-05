@@ -174,6 +174,9 @@ function tick(g: ChapterGame, n: number, ev: Ev[]) {
   for (const p of g.shots) { p.x = q3(p.x); p.y = q3(p.y); p.z = q3(p.z); p.vx = q3(p.vx); p.vy = q3(p.vy); p.vz = q3(p.vz); }
   for (const p of g.rockets) { p.x = q3(p.x); p.y = q3(p.y); p.z = q3(p.z); p.vx = q3(p.vx); p.vy = q3(p.vy); p.vz = q3(p.vz); }
   if (s.mech) s.mech.y = q3(s.mech.y);
+  // a blast fired into a tank this very step ends before the rounding above, at a spot taken from the hero (whose flight
+  // differs in the last bit between x86 and ARM): round where this step's misses say they ended
+  for (const e of ev) if (e.k === 'miss') { e.x = q3(e.x); e.y = q3(e.y); e.z = q3(e.z); }
 }
 /** the chapter's drones get no ticking from the engine: their clock, getting over a hit, and clearing away once downed */
 function tickDrones(g: ChapterGame) {
@@ -429,8 +432,8 @@ export function rochorBot(m: Mind, seed: number): ChapterBot {
     // Tab: once the shield shows the other hero's colour, a press (and let go before the next)
     if (swapT > 0) swapT--;
     if (s.swap && swapT === 0 && g.swapCd === 0) { inp.swap = true; swapT = 40; }
-    // blasting: taps when the target is roughly in front
-    if (s.shoot && s.aim) { const ax = s.aim[0] - h.x, az = s.aim[2] - h.z, L = Math.hypot(ax, az), ok = L < 80 && (ax * -Math.sin(h.yaw) + az * -Math.cos(h.yaw)) / Math.max(L, 1e-6) > 0.75; if (ok && ++tap >= m.tap) { tap = 0; inp.fire = true; } }
+    // blasting: taps when the target is roughly in front, and not once the stage is over (a late cue would still say shoot)
+    if (s.shoot && s.aim && g.active && !g.won) { const ax = s.aim[0] - h.x, az = s.aim[2] - h.z, L = Math.hypot(ax, az), ok = L < 80 && (ax * -Math.sin(h.yaw) + az * -Math.cos(h.yaw)) / Math.max(L, 1e-6) > 0.75; if (ok && ++tap >= m.tap) { tap = 0; inp.fire = true; } }
     return inp;
   };
 }
