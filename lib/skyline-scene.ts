@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
-  BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
+  BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CAM_BACK, CAM_UP, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
   PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, WORLD, fwdOf, insideSolid, padById, rng, type Ev, type Pose, type SkylineGame, type Who,
 } from './skyline-game';
 import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from './skyline-free';
@@ -21,7 +21,7 @@ import { SHOW_AT } from './skyline-night';
 import { ANCHORS, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
-const HERO = 2.3, CAM_BACK = 9, CAM_UP = 3.2;
+const HERO = 2.3; // the camera sits CAM_BACK behind and CAM_UP above the hero (lib/skyline-game.ts: the aim assist measures from there too)
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 /** one-shot clips play once and hold; each is sped up to last as long as the state it shows */
 const ONCE: Partial<Record<Pose, number>> = { takeoff: TAKEOFF_T, land: LAND_T, blast: 14, hurt: HURT_T, ko: KO_T * 0.5, recover: 26, switch: SWITCH_T, rockets: 24, dash: VERBS.dash.ticks };
@@ -193,7 +193,49 @@ export class SkylineScene {
   }
   counts() { return { drones: this.drones.size, shots: this.shots.size, fx: this.fx.length, rings: this.rings.filter((r) => r.visible).length }; }
   /** whether the camera is in open air (never inside a building, a dome or a bridge), and the Flyer wheel's angle */
-  camera() { const c = this.cam.position; return { x: c.x, y: c.y, z: c.z, yaw: this.camYaw, clear: this.camOk, flyer: this.city3.flyer() }; }
+  camera() { const c = this.cam.position, f = new T.Vector3(); this.cam.getWorldDirection(f); return { x: c.x, y: c.y, z: c.z, yaw: this.camYaw, clear: this.camOk, pull: this.camPull, look: this.look, dir: [f.x, f.y, f.z], flyer: this.city3.flyer() }; }
+  /** for the checks only (slow, never per frame): the drawn meshes, not the engine's shapes, between the hero's head and the
+   *  camera, and whether the camera's own spot is inside one (a ray from it upward that hits a back face first) */
+  camProbe() {
+    const h = this.heroes[this.shown].root.position, c = this.cam.position, skip = new Set<T.Object3D>([this.heroes.dora.root, this.heroes.enzo.root]);
+    for (const o of this.drones.values()) skip.add(o.root);
+    const meshes: T.Object3D[] = []; this.scene.traverseVisible((o) => { const m = o as T.Mesh; if (!m.isMesh || (m as unknown as T.Sprite).isSprite) return; for (let p: T.Object3D | null = o; p; p = p.parent) if (skip.has(p)) return; const mat = m.material as T.Material; if (mat.transparent || mat.side === T.BackSide) return; meshes.push(o); });
+    const rc = new T.Raycaster(), from = new T.Vector3(h.x, h.y + 0.4, h.z), dir = new T.Vector3().subVectors(c, from), L = dir.length(); dir.normalize(); rc.set(from, dir); rc.far = L;
+    const block = rc.intersectObjects(meshes, false)[0];
+    rc.set(c.clone(), new T.Vector3(0, 1, 0)); rc.far = 400; const upHit = rc.intersectObjects(meshes, false)[0];
+    const name = (o?: T.Object3D) => { const n: string[] = []; for (let p = o ?? null; p && n.length < 3; p = p.parent) if (p.name) n.push(p.name); return n.join('<'); };
+    const inside = !!upHit && !!upHit.face && upHit.face.normal.clone().transformDirection(upHit.object.matrixWorld).y > 0.2;
+    return { n: meshes.length, hit: block ? [+block.point.x.toFixed(1), +block.point.y.toFixed(1), +block.point.z.toFixed(1)] : null, blocked: !!block, at: block ? +block.distance.toFixed(2) : null, what: name(block?.object), inside, insideOf: inside ? name(upHit!.object) : '', pull: this.camPull };
+  }
+  // the camera's check against the drawn city: the solid, opaque meshes (the near level of each landmark), found once
+  private camMeshes: { m: T.Mesh; c: T.Vector3; r: number }[] | null = null; private camRc = new T.Raycaster(); private camHits: T.Intersection[] = [];
+  private camList() {
+    if (this.camMeshes) return this.camMeshes;
+    const skip = new Set<T.Object3D>([this.heroes.dora.root, this.heroes.enzo.root, this.mech.root]), far = new Set<T.Object3D>(), out: { m: T.Mesh; c: T.Vector3; r: number }[] = [];
+    this.scene.traverse((o) => { const l = o as T.LOD; if (l.isLOD) for (const v of l.levels.slice(1)) far.add(v.object); });
+    this.scene.traverse((o) => {
+      const m = o as T.Mesh; if (!m.isMesh || (o as unknown as T.InstancedMesh).isInstancedMesh || (o as unknown as T.Sprite).isSprite) return;
+      for (let p: T.Object3D | null = o; p; p = p.parent) if (skip.has(p) || far.has(p)) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material]; if (mats.some((q) => q.transparent || q.side === T.BackSide)) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const bs = m.geometry.boundingSphere!; if (bs.radius > 300) return; // the sky, the ground, the sea
+      out.push({ m, c: bs.center.clone(), r: bs.radius });
+    });
+    return (this.camMeshes = out);
+  }
+  /** how far along the segment from (x, y, z) by (dx, dy, dz) the first drawn surface is (0..1; 1 when the way is clear) */
+  private meshRay(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
+    const L = Math.hypot(dx, dy, dz); if (L < 1e-3 || !this.heroes) return 1; const mx = x + dx / 2, my = y + dy / 2, mz = z + dz / 2, near: T.Mesh[] = [], w = this.camW;
+    for (const q of this.camList()) {
+      const e = q.m.matrixWorld.elements, sc = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+      w.copy(q.c).applyMatrix4(q.m.matrixWorld); if (Math.hypot(w.x - mx, w.y - my, w.z - mz) > q.r * sc + L / 2 + 0.5) continue;
+      let vis = true; for (let p: T.Object3D | null = q.m; p && vis; p = p.parent) if (!p.visible && !(p.parent as T.LOD | null)?.isLOD) vis = false;
+      if (vis) near.push(q.m);
+    }
+    if (!near.length) return 1;
+    this.camRc.set(w.set(x, y, z), this.camD.set(dx / L, dy / L, dz / L)); this.camRc.far = L; this.camHits.length = 0;
+    const hit = this.camRc.intersectObjects(near, false, this.camHits)[0]; return hit ? hit.distance / L : 1;
+  }
+  private camW = new T.Vector3(); private camD = new T.Vector3();
   /** what the last frame cost the GPU: draw calls and triangles (every pass, the outline's included) */
   info() { const r = this.r.info.render as unknown as { drawCalls: number; calls: number; triangles: number }; return { calls: r.drawCalls || r.calls, triangles: r.triangles, geometries: this.r.info.memory.geometries, textures: this.r.info.memory.textures }; }
 
@@ -364,11 +406,12 @@ export class SkylineScene {
   private drawFree(g: FreeFlight, t: number) {
     const h = g.hero, e = g.event, c = g.course;
     for (const o of this.freeOnly) o.visible = true;
-    // hoops: before a run, each course's start hoop (the picked one brighter); during a run the next bright and the one after faint
+    // hoops: before a run, each course's start hoop (the picked one brighter); during a run the next bright and the one after faint.
+    // None while the night show is on (no course can start then), so its firework hoops are the only hoops in the sky
     this.hoops.forEach((hs, ci) => {
       const id = COURSES[ci].id;
       hs.forEach((m, i) => {
-        const run = c && c.id === id, on = run ? i >= c.n && i <= c.n + 1 : !c && i === 0, mat = m.material as T.MeshBasicNodeMaterial; m.visible = !!on;
+        const run = c && c.id === id, on = run ? i >= c.n && i <= c.n + 1 : !c && i === 0 && !(g as FreeFlight).showOn, mat = m.material as T.MeshBasicNodeMaterial; m.visible = !!on;
         if (!on) return; const next = run ? i === c.n : g.guide === id || !g.guide; mat.opacity = next ? 1 : 0.35; mat.color.setHex(run ? 0xffffff : 0xffe39a); m.scale.setScalar(next ? 13 + Math.sin(t * 4) * 0.6 : 11);
       });
     });
@@ -395,6 +438,7 @@ export class SkylineScene {
     if (e.k === 'ring') { const [x, y, z] = RINGS[e.n - 1]; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), this.rings[e.n - 1].rotation.y)); }
     else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 6, 0.7); this.shake = e.boss ? 0.5 : 0.2; } else { this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 6 : 4, 0.45); this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 3 : 2, 0.25); this.shake = Math.max(this.shake, 0.08); } }
     else if (e.k === 'armor') { if (e.x !== undefined) this.puff('fx-spark.webp', e.x, e.y!, e.z!, 2, 0.25); else this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25); }
+    else if (e.k === 'miss') { this.puff('fx-dust.webp', e.x, e.y, e.z, 2.2, 0.5, new T.Vector3(0, 0.6, 0), 1.6); this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.2); }
     else if (e.k === 'deflect') this.puff('fx-spark.webp', e.x, e.y, e.z, 1.6, 0.2);
     else if (e.k === 'shellbreak') { this.puff('fx-shock.webp', e.x, e.y, e.z, 4, 0.45); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
     else if (e.k === 'crack') { this.puff('fx-boom.webp', e.x, e.y, e.z, 3, 0.5); for (let k = 0; k < 6; k++) this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.5, new T.Vector3(Math.cos(k) * 5, 3, Math.sin(k) * 5)); }
@@ -424,6 +468,8 @@ export class SkylineScene {
     for (const [, o] of this.rocketFx) this.scene.remove(o.head, o.trail); this.rocketFx.clear(); if (this.dashFx) { this.scene.remove(this.dashFx.g); this.dashFx = null; } this.tractor.visible = this.bubble.visible = this.crate.visible = false; for (const b of this.bolts) b.visible = false; }
 
   /** where a point is on screen (0..1), whether it is in front of the camera, and how far */
+  /** whether a drone is drawn this frame (one right between the camera and the hero, or on top of the camera, is hidden) */
+  droneShown(id: number) { return this.drones.get(id)?.root.visible ?? false; }
   screen(x: number, y: number, z: number): Mark {
     this.tmp.set(x, y, z).applyMatrix4(this.cam.matrixWorldInverse); const behind = this.tmp.z > 0, dist = this.tmp.length(); this.tmp.set(x, y, z).project(this.cam);
     let sx = (this.tmp.x + 1) / 2, sy = (1 - this.tmp.y) / 2; if (behind) { sx = 1 - sx; sy = 1 - sy; }
@@ -471,15 +517,23 @@ export class SkylineScene {
     // pulled the camera right in and showed only the pad floor (a first-timer saw this after every landing)
     const lift = h.state === 'stand' ? 0.8 : 0;
     for (let k = 1; k <= 12; k++) { const d = (CAM_BACK * k) / 12; const px = cx - fx * d, py = cy + lift + (CAM_UP * k) / 12, pz = cz - fz * d; if (insideSolid(px, py, pz, 1.3, g.solids) || (g.boss && g.stage === 4 && py < BOSS.cab + 10 && Math.hypot(px - BOSS.x, pz - BOSS.z) < BOSS.r + 5)) { want = Math.max(2.2, d - 0.8); break; } }
-    this.camPull = want < this.camPull ? want : damp(this.camPull, want, 3, dt); const kk = this.camPull / CAM_BACK;
+    // the drawn city too: the engine's shapes are coarser than some models, and the camera sat inside the ArtScience lotus's
+    // petals on the kite call there (and inside the Fullerton's wall on its ledge calls, where even the closest pull was too far)
+    const cut = this.meshRay(cx, cy + lift, cz, -fx * CAM_BACK, CAM_UP, -fz * CAM_BACK); if (cut < 1) want = Math.min(want, Math.max(0, cut * CAM_BACK - 0.7));
+    // in quickly and out slowly, but never a jump: a snap from 9 m to 4 m as a Supertree crossed the line jolted the view on the hoop courses
+    this.camPull = damp(this.camPull, want, want < this.camPull ? 12 : 3, dt); const kk = this.camPull / CAM_BACK;
     this.shake = Math.max(0, this.shake - dt); const j = this.shake * 0.4;
-    // looking down: holding C, or nearing a goal below (a pad, the falling worker), the camera rises a little and tips down so it shows
-    const q = g.goal(), below = (q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && Math.hypot(q.x - h.x, q.z - h.z) < 30;
+    // looking down: holding C, or nearing a goal below (a pad, the falling worker, a drone such as the night show's hijackers
+    // low over their barges, which otherwise hid under the hero), the camera rises a little and tips down so it shows
+    const q = g.goal(), qf = Math.hypot(q.x - h.x, q.z - h.z), below = ((q.kind === 'pad' || q.kind === 'worker') && q.y < h.y - 2 && qf < 30) || (q.kind === 'drone' && q.y < h.y - 3 && qf < 26);
     this.look = damp(this.look, (g.input?.down && h.state !== 'stand') || below ? 1 : 0, 2.5, dt); // once down, C still held no longer tips the view into the pad floor
     const place = (pull: number, k: number) => this.cam.position.set(cx - fx * pull + Math.sin(t * 61) * j, Math.max(0.8, cy + CAM_UP * k + this.look * 3 * k + Math.cos(t * 53) * j), cz - fz * pull);
     place(this.camPull, kk); const inside = () => insideSolid(this.cam.position.x, this.cam.position.y, this.cam.position.z, 1.1, g.solids);
     // the line test can miss a dome's curve or the look-down rise: pull the final point in until it is in open air
-    for (let pull = this.camPull; inside() && pull > 1.2; pull -= 0.4) { this.camPull = pull; place(pull, pull / CAM_BACK); }
+    for (let pull = this.camPull; inside() && pull > 0.2; pull -= 0.4) { this.camPull = pull; place(pull, pull / CAM_BACK); }
+    // and never inside a drawn wall: if the camera's own spot is at or through a surface, it comes in to just short of it
+    { const P = this.cam.position, ox = P.x - cx, oy = P.y - cy - lift, oz = P.z - cz, L = Math.hypot(ox, oy, oz), c2 = L > 0.3 ? this.meshRay(cx, cy + lift, cz, ox, oy, oz) : 1;
+      if (c2 < 1 && (1 - c2) * L < 0.8) { const k = Math.max(0, c2 - 0.7 / L); this.camPull *= k; this.cam.position.set(cx + ox * k, cy + lift + oy * k, cz + oz * k); } }
     this.camOk = !inside();
     this.cam.lookAt(cx + fx * 8, cy + 1.2 - this.look * 6, cz + fz * 8);
     // the night show's photo (3 s after the finale): the one time the camera leaves its place behind the hero. It cuts round

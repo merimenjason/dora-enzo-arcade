@@ -39,7 +39,7 @@ const buyClick = async (id) => { const t0 = await G(`return d.suit.owned['${id}'
 const train = (v) => G(`d.setSuit({ ...d.suit, trained: [...d.suit.trained, '${v}'] })`);
 
 // ---- a fresh save: the Workshop from the start card with no stars ----
-await p.goto(`${base}/skyline?seed=7`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
+await p.goto(`${base}/skyline?seed=7`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-free-v3', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
 await p.keyboard.press('g'); await until("return d.shop === 'dora' && !!document.querySelector('.sg-shop') && d.suitInfo.shop", 'G on the start card opens the Workshop with Dora on the mat');
 ok((await p.textContent('.sg-earn')).includes('Free Flight'), 'with no stars it says where to earn them'); ok(await p.isDisabled(`${SLOT('thrusters')} .sg-slotrow button`), 'and Buy is greyed out');
 ok((await p.textContent(`${SLOT('thrusters')} .sg-slotrow button`)).includes('Needs 15'), 'saying how many stars it needs'); ok(!(await p.textContent('.sg-shop')).includes('Next up'), 'nothing is tagged Next up while nothing can be bought');
@@ -48,7 +48,7 @@ await p.keyboard.press('g'); await until("return !d.shop && !!document.querySele
 await p.click('.sg-shopbtn'); await until("return d.shop === 'dora'", 'the Workshop button opens it too'); await p.keyboard.press('Escape'); await until('return !d.shop', 'and Esc closes it');
 
 // ---- stars: 700 from Free Flight (a save), then buy by click along the Next up path; a power is trained before the next is sold ----
-await p.evaluate(() => localStorage.setItem('skyline-free-v2', JSON.stringify({ v: 2, stars: 700, events: {}, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' }))); await p.reload(); await ready();
+await p.evaluate(() => localStorage.setItem('skyline-free-v3', JSON.stringify({ v: 3, stars: 700, events: {}, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day' }))); await p.reload(); await ready();
 ok((await p.textContent('.sg-shopbtn')).includes('700'), 'the start card shows the stars to spend');
 await p.keyboard.press('g'); await until("return d.shop === 'dora'", 'Workshop open'); ok((await p.textContent('.sg-wallet')).includes('700'), 'the wallet shows 700'); ok((await p.textContent(`${SLOT('thrusters')}`)).includes('Next up'), 'with stars, Thrusters is marked Next up');
 await buyClick('thrusters'); await until("return d.suitInfo.dora.parts.some(([n, b]) => n === 'thruster-1' && b === 'body') && !d.suitInfo.dora.rings", 'Thruster I shows its ducts on the body bone, the old rings gone');

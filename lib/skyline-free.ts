@@ -12,8 +12,9 @@ import { BARGES, BARGE_DECK, BURSTS, SHOW, SHOW_AT, TRAIL, freshShow, type Show 
 import { TRAINING, VERBS, untrained, type SuitSave, type VerbId } from './skyline-suits.js';
 import { DISTRICTS, SUPERTREES_MORE, districtAt, districtById, districtPads } from './skyline-districts.js';
 
-/** v2 (the districts) keeps every v1 id and token index, so a v1 save carries over as it is (migrateFree) */
-export const FREE_KEY = 'skyline-free-v2', FREE_KEY_V1 = 'skyline-free-v1';
+/** v2 (the districts) keeps every v1 id and token index, so a v1 save carries over as it is (migrateFree); v3 (05-12-2026)
+ *  adds where the hero last was, so Free Flight carries on there (from the nearest pad) and not back at Merlion Park */
+export const FREE_KEY = 'skyline-free-v3', FREE_KEY_V2 = 'skyline-free-v2', FREE_KEY_V1 = 'skyline-free-v1';
 export type EventKind = 'pack' | 'cat' | 'kite' | 'fall' | 'runaway' | 'storm' | 'lift' | 'armoured' | 'speedy';
 /** the calls every hero gets */
 export const EVENT_KINDS: EventKind[] = ['pack', 'cat', 'kite', 'fall', 'runaway'];
@@ -144,13 +145,15 @@ export const JETS = [
 /** the sky to fly under, picked in the log */
 export const SKIES = [{ id: 'day', name: 'Day' }, { id: 'golden', name: 'Golden hour' }, { id: 'dusk', name: 'Dusk' }, { id: 'night', name: 'Night' }] as const;
 export type SkyId = (typeof SKIES)[number]['id'];
-export interface FreeSave { v: 2; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId;
+export interface FreeSave { v: 3; stars: number; events: Record<EventKind, number>; bests: Record<string, number>; finished: string[]; par: string[]; tokens: number[]; roofs: string[]; jet: string; sky: SkyId;
   /** night shows finished (the first unlocks the Marina lights paint job); added on 05-12-2026, 0 in older saves */
-  shows: number }
-export const freshFree = (): FreeSave => ({ v: 2, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day', shows: 0 });
+  shows: number;
+  /** where the hero last was (x, z and heading): Free Flight starts again on the pad nearest it; null on a fresh save (Merlion Park) */
+  at: { x: number; z: number; yaw: number } | null }
+export const freshFree = (): FreeSave => ({ v: 3, stars: 0, events: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<EventKind, number>, bests: {}, finished: [], par: [], tokens: [], roofs: [], jet: 'teal', sky: 'day', shows: 0, at: null });
 export function parseFree(raw: string | null): FreeSave {
   const f = freshFree(); let s: Partial<FreeSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
-  if (!s || typeof s !== 'object' || ((s.v as number) !== 2 && (s.v as number) !== 1)) return f;
+  if (!s || typeof s !== 'object' || ![1, 2, 3].includes(s.v as number)) return f;
   const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0), ids = (v: unknown, ok: (x: string) => boolean) => Array.isArray(v) ? [...new Set(v.map(String).filter(ok))] : [];
   f.stars = n(s.stars); for (const k of ALL_KINDS) f.events[k] = n((s.events as Record<string, unknown> | undefined)?.[k]);
   for (const c of COURSES) { const b = n((s.bests as Record<string, unknown> | undefined)?.[c.id]); if (b) f.bests[c.id] = b; }
@@ -158,10 +161,21 @@ export function parseFree(raw: string | null): FreeSave {
   f.tokens = Array.isArray(s.tokens) ? [...new Set(s.tokens.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < TOKENS.length))] : [];
   f.jet = JETS.some((j) => j.id === s!.jet && j.stars <= f.stars) ? String(s.jet) : 'teal';
   f.sky = SKIES.find((k) => k.id === s!.sky)?.id ?? 'day'; f.shows = n(s.shows);
+  const a = s.at as { x?: unknown; z?: unknown; yaw?: unknown } | null | undefined, ax = Number(a?.x), az = Number(a?.z), ay = Number(a?.yaw);
+  f.at = a && [ax, az, ay].every(Number.isFinite) && ax >= WORLD.x0 && ax <= WORLD.x1 && az >= WORLD.z0 && az <= WORLD.z1 ? { x: ax, z: az, yaw: ay } : null;
   return f;
 }
-/** the save to load: the v2 one, else a v1 save carried over (every v1 id and token index is still the same), else a fresh one */
-export function migrateFree(v2: string | null, v1: string | null): FreeSave { return v2 ? parseFree(v2) : parseFree(v1); }
+/** the save to load: the newest key there is (v3, else v2, else a v1 carried over: every older id and token index is still the
+ *  same, and an older save has no last spot, so it starts at Merlion Park), else a fresh one */
+export function migrateFree(...raws: (string | null)[]): FreeSave { const r = raws.find((x) => x != null); return parseFree(r ?? null); }
+/** the pad Free Flight starts again on: the one nearest where the hero last was (Merlion Park on a fresh save) */
+export function resumePad(at: FreeSave['at']): Pad {
+  if (!at) return freePad('merlion');
+  let best = FREE_PADS[0], bd = Infinity; for (const p of FREE_PADS) { const d = Math.hypot(p.x - at.x, p.z - at.z); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+/** where that is, for the start card and the log: the pad and its district */
+export const resumeWhere = (at: FreeSave['at']) => { const p = resumePad(at); return { pad: p.name, district: districtById(districtAt(p.x, p.z)).name }; };
 
 export interface FreeEvent {
   kind: EventKind; where: string; t: number; limit: number;
@@ -198,8 +212,12 @@ export class FreeFlight extends SkylineGame {
     super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
     // start on Merlion Park facing up the bay at an angle, so the statue stands left of the hero, clear of the power panel
     this.hero.yaw = FREE_START_YAW;
+    // a save with a last spot carries on from there: standing on the pad nearest it, facing the way the hero last faced
+    if (o.save?.at) { const p = resumePad(o.save.at); Object.assign(this.hero, { x: p.x, y: p.y, z: p.z, yaw: o.save.at.yaw, pad: p.id }); }
     this.fr = rng((o.seed ?? 1) * 104729 + 71); this.sr = rng((o.seed ?? 1) * 7867 + 29); this.nr = rng((o.seed ?? 1) * 7919 + 13); this.save = o.save ? { ...o.save, events: { ...o.save.events }, bests: { ...o.save.bests }, finished: [...o.save.finished], par: [...o.save.par], tokens: [...o.save.tokens], roofs: [...o.save.roofs] } : freshFree();
   }
+  /** the save as it stands, with where the hero is now: what the page writes (on every event, every few seconds, and as the tab closes) */
+  get saveNow(): FreeSave { const h = this.hero; return { ...this.save, at: { x: Math.round(h.x * 10) / 10, z: Math.round(h.z * 10) / 10, yaw: Math.round(h.yaw * 1000) / 1000 } }; }
   override get pads() { return FREE_PADS; }
   override get solids() { return FREE_SOLIDS; }
   get pickR() { return this.assist ? 6 : 4.5; }
@@ -723,7 +741,7 @@ export class FreeFlight extends SkylineGame {
       } else if (e.item === 'held') {
         const what = e.kind === 'cat' ? 'the cat' : e.kind === 'kite' ? 'the kite' : 'the tourist', over = this.padUnder();
         if (e.kind === 'kite') { const p = freePad(e.pad!); return { x: p.x, y: p.y, z: p.z, label: over?.id === p.id ? 'Hold C to land: the kid is waiting' : `Take the kite to the kid on ${p.name}`, kind: 'pad' }; }
-        const p = this.nearestPad(); return { x: p.x, y: p.y, z: p.z, label: over ? `Hold C to land and set ${what} down` : `Carry ${what} down to a pad: ${p.name} is nearest`, kind: 'pad' };
+        const p = this.nearestPad(); return { x: p.x, y: p.y, z: p.z, label: over ? `Hold C to land and set ${what} down` : `Carry ${what} to a pad: ${p.name} is nearest`, kind: 'pad' };
       } else if (e.kind === 'cat' || e.kind === 'kite') return { x: e.x, y: e.y, z: e.z, label: `${e.kind === 'cat' ? 'A cat' : 'A kite'} is stuck on ${e.where}: fly into it to grab it`, kind: 'item' };
       else if (e.item === 'stuck') return { x: e.x, y: e.y, z: e.z, label: `A tourist is slipping off ${e.where}! Fly close, ready to catch`, kind: 'worker' };
       else if (e.item === 'fall') return { x: e.x, y: e.y, z: e.z, label: 'Catch the falling tourist: fly into them!', kind: 'worker' };

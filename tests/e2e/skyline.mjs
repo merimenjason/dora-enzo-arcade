@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url); let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? process.cwd() + '/')('playwright')); }
 const base = process.env.BASE_URL ?? 'http://localhost:3000', SHOTS = process.env.SHOTS, gpu = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [];
-const b = await chromium.launch({ args: ['--mute-audio', ...gpu] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errors = []; let n = 0;
+const b = await chromium.launch({ args: ['--mute-audio', ...gpu] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errors = []; let n = 0;
 const ok = (v, m) => { assert.ok(v, m); n++; }, wait = (ms) => p.waitForTimeout(ms), shot = (f) => (SHOTS ? p.screenshot({ path: `${SHOTS}/skyline-${f}.png` }) : null);
 p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const G = (js) => p.evaluate(`(() => { const d = window.__skyline(), g = d.game; ${js} })()`);
@@ -38,7 +38,7 @@ const readable = async (where) => {
   ok(bad.length === 0, `the ${where} text is readable: ${bad.join('; ')}`);
 };
 
-await p.goto(`${base}/skyline?seed=7`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); localStorage.removeItem('skyline-free-v2'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
+await p.goto(`${base}/skyline?seed=7`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.evaluate(() => { localStorage.removeItem('skyline-run-v1'); localStorage.removeItem('skyline-free-v1'); localStorage.removeItem('skyline-free-v2'); localStorage.removeItem('skyline-free-v3'); }); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
 // a recorder of every clip each model plays, sampled every frame
 const SEEN = { hero: new Set(), mech: new Set(), drone: new Set() };
 const record = () => p.evaluate(() => { const seen = (window.__seen = { hero: new Set(), mech: new Set(), drone: new Set() }); const tick = () => { const d = window.__skyline(); if (d.playing) { seen.hero.add(d.playing.who + ':' + d.playing.hero); seen.mech.add(d.playing.mech); d.playing.drones.forEach((c) => seen.drone.add(c)); } requestAnimationFrame(tick); }; tick(); });
@@ -223,7 +223,7 @@ await readable('call clock'); await G('g.cancelEvent()');
   await until("return g.hero.state === 'fly' && g.swapCd === 0", 'the swap finishes'); await p.keyboard.press('Tab'); await until(`return g.who === '${w0}' && d.save.who === '${w0}'`, 'and Tab back saves that too'); }
 /** turn to face a point (as the player would with Q/E or the mouse) */
 const face = (x, z) => G(`g.hero.yaw = Math.atan2(-(${x} - g.hero.x), -(${z} - g.hero.z))`);
-const doneOf = async (kind, m) => { await until(`return d.log.includes('done') && (d.save, true) && g.save.events.${kind} >= 1 && !g.event`, m, 30000); await until(`return d.free.events.${kind} >= 1`, 'and the log saves it'); ok(JSON.parse(await G("return localStorage.getItem('skyline-free-v2')")).events[kind] >= 1, 'to its own save key (v2)'); };
+const doneOf = async (kind, m) => { await until(`return d.log.includes('done') && (d.save, true) && g.save.events.${kind} >= 1 && !g.event`, m, 30000); await until(`return d.free.events.${kind} >= 1`, 'and the log saves it'); ok(JSON.parse(await G("return localStorage.getItem('skyline-free-v3')")).events[kind] >= 1, 'to its own save key (v3)'); };
 // satay snatchers: blast them with J (they flee once they wake)
 await call('pack', -47, 14, -40, 0); await line('satay snatchers', 'the satay snatchers: the line says to blast them'); await until("return document.querySelector('.sg-now')?.textContent.includes('Satay snatchers')", 'the HUD names the call and its time left');
 await until("return d.counts.drones >= 3", 'three drones are drawn at the hawker centre'); await readable('satay snatchers'); await shot('17-pack');
@@ -328,6 +328,12 @@ await shot('34-roof-tree');
 for (const [x, y, z, yaw, what] of [[-2, 6, -66, Math.PI, 'an Esplanade dome'], [24, 6, -72, Math.PI, 'the other Esplanade dome'], [106, 20, 10, Math.PI / 2, 'Marina Bay Sands'], [238, 12, 46, Math.PI, 'the Flower Dome'], [-250, 30, 140, Math.PI, 'the Pinnacle@Duxton'], [265, 20, -185, Math.PI, 'the National Stadium']]) {
   await place(x, y, z, yaw); await wait(700); ok(await G('return d.camera.clear'), `the camera stays in open air beside ${what}`);
 }
+// and against the drawn models, not only the game's rough shapes: the camera sat inside the ArtScience lotus's petals on its kite
+// call and inside the Fullerton Hotel's wall on its ledge call (camProbe casts from the hero's head to the camera through every mesh)
+for (const [x, y, z, yaw, what] of [[45, 20, 60, Math.PI / 2, 'the ArtScience lotus kite call'], [48, 20, 60, Math.PI / 2, 'just short of it'], [-111.5, 12, -37, Math.PI / 2, 'the Fullerton Hotel ledge call'], [-18.6, 9.1, -87.1, Math.PI * 1.25, 'the Esplanade terrace call']]) {
+  await place(x, y, z, yaw); await wait(700); const r = await G('return d.camProbe()');
+  ok(!(r.blocked && r.at < r.pull - 0.3), `the camera is not behind a wall at ${what} (${r.blocked ? `${r.what} at ${r.at} m, pulled to ${r.pull.toFixed(1)} m` : 'clear'})`);
+}
 // hero swap, pause and its log button, no fail on a knock-out, then back to the menu
 await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && document.querySelector('.sg-who')?.textContent.includes('Enzo')", 'Tab swaps hero in Free Flight'); await wait(600);
 await p.keyboard.press('p'); await until('return d.paused && !d.logOpen', 'P pauses'); await readable('Free Flight pause'); ok(!(await p.locator('text=Restart stage').count()), 'with no Restart stage in Free Flight');
@@ -339,19 +345,41 @@ const before = await G('return JSON.stringify(d.free)'); await p.keyboard.press(
 ok((await text('.sg-panel-start')).includes('★'), 'the start card shows the Free Flight tally'); ok((await G(`return JSON.stringify({ ...d.save, who: ${JSON.stringify(JSON.parse(story).who)} })`)) === story, 'and Free Flight left the story save alone (bar the hero last swapped to, which is meant to carry over)');
 // reload: the Free Flight progress is still there, and Free Flight picks it up
 await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
-const after = await G('return d.free'); ok(JSON.stringify(after) === before && after.stars > 0 && after.tokens.includes(0) && after.roofs.includes('guoco') && after.bests.cbd > 0, `after a reload the Free Flight log is all still there (${after.stars} stars)`);
+const after = await G('return d.free'); ok(JSON.stringify({ ...after, at: null }) === JSON.stringify({ ...JSON.parse(before), at: null }) && after.at && after.stars > 0 && after.tokens.includes(0) && after.roofs.includes('guoco') && after.bests.cbd > 0, `after a reload the Free Flight log is all still there (${after.stars} stars)`);
 ok((await G("return JSON.parse(localStorage.getItem('skyline-run-v1')).clears")) === 2, 'and the story save is untouched');
-ok((await G("return JSON.parse(localStorage.getItem('skyline-free-v2')).v")) === 2 && (await G("return localStorage.getItem('skyline-free-v1')")) === null, 'Free Flight saves under skyline-free-v2 only');
+ok((await G("return JSON.parse(localStorage.getItem('skyline-free-v3')).v")) === 3 && (await G("return localStorage.getItem('skyline-free-v1') === null && localStorage.getItem('skyline-free-v2') === null")), 'Free Flight saves under skyline-free-v3 only');
+ok((await text('.sg-saved')).includes(`${after.stars} ★`) && / from /.test(await text('.sg-saved')) && (await text('.sg-panel-start')).includes('Continue Free Flight'), 'the start card shows the saved Free Flight progress and where it carries on'); await readable('start card with a Free Flight save');
 await p.click('text=Free Flight (F)'); await until("return d.mode === 'free' && g.save.stars === " + after.stars + ' && g.save.tokens.includes(0)', 'the Free Flight button carries on with it');
 await until(`return document.querySelector('.sg-tally')?.textContent.includes('${after.stars}')`, 'and the HUD shows the stars'); await until("return d.skyNow === 'golden'", 'under the golden hour sky it was left in');
 await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start' && d.skyNow === 'day'", 'and back to the menu, where the sky is day again');
-// an old v1 save carries over; a broken v2 save starts afresh, without a crash
-await G(`localStorage.removeItem('skyline-free-v2'); localStorage.setItem('skyline-free-v1', JSON.stringify({ v: 1, stars: 7, events: { pack: 1, cat: 1, kite: 0, fall: 0, runaway: 0 }, bests: { cbd: 300 }, finished: ['cbd'], par: [], tokens: [0, 3], roofs: ['guoco'], jet: 'teal' }))`);
+// an old v1 save carries over; a broken v3 save starts afresh, without a crash
+await G(`localStorage.removeItem('skyline-free-v3'); localStorage.removeItem('skyline-free-v2'); localStorage.setItem('skyline-free-v1', JSON.stringify({ v: 1, stars: 7, events: { pack: 1, cat: 1, kite: 0, fall: 0, runaway: 0 }, bests: { cbd: 300 }, finished: ['cbd'], par: [], tokens: [0, 3], roofs: ['guoco'], jet: 'teal' }))`);
 await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
-{ const f = await G('return d.free'); ok(f.v === 2 && f.stars === 7 && f.tokens.join() === '0,3' && f.roofs.includes('guoco') && f.sky === 'day', 'a v1 save carries over into v2'); }
+{ const f = await G('return d.free'); ok(f.v === 3 && f.stars === 7 && f.tokens.join() === '0,3' && f.roofs.includes('guoco') && f.sky === 'day' && f.at === null, 'a v1 save carries over into v3'); }
 await p.keyboard.press('f'); await until("return d.mode === 'free' && g.save.stars === 7", 'and Free Flight plays on from it'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the menu');
-await G(`localStorage.setItem('skyline-free-v2', '{not json')`); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
-ok((await G('return d.free.stars')) === 0 && (await G('return d.free.v')) === 2, 'a broken v2 save starts a fresh log');
+await G(`localStorage.setItem('skyline-free-v3', '{not json')`); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
+ok((await G('return d.free.stars')) === 0 && (await G('return d.free.v')) === 3, 'a broken v3 save starts a fresh log');
+// reloading or closing mid-flight loses nothing: earn a token, fly on a little and reload at once (no event in between to save on)
+{ await p.keyboard.press('f'); await until("return d.mode === 'free'", 'Free Flight again'); await G('d.manual(true)');
+  const pad = await G("return g.pads.find((q) => q.id === 'fullerton-hotel')");
+  await G(`const T = d.tokens; Object.assign(g.hero, { x: T[1][0], y: T[1][1] - 1, z: T[1][2], state: 'fly', t: 0, pad: null, left: null }); d.step({}, 3)`);
+  await G(`Object.assign(g.hero, { x: ${pad.x + 7}, y: ${pad.y + 9}, z: ${pad.z + 3}, yaw: 0.7, state: 'fly', t: 0, pad: null, left: null }); d.step({}, 2)`);
+  const had = await G('return g.save.tokens.length'); ok(had === 1, 'a token earned mid-flight'); await G('d.manual(false)');
+  await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
+  const f = await G('return d.free'); ok(f.tokens.length === 1 && f.at && Math.hypot(f.at.x - (pad.x + 7), f.at.z - (pad.z + 3)) < 3, `a reload mid-flight keeps the token and where the hero was (${JSON.stringify(f.at)})`);
+  ok(/Fullerton Hotel/.test(await text('.sg-saved')), 'the start card says Free Flight carries on from the Fullerton Hotel roof'); await shot('39-free-saved');
+  await p.keyboard.press('f'); await until(`return d.mode === 'free' && g.hero.pad === 'fullerton-hotel' && g.hero.state === 'stand'`, 'Free Flight carries on standing on the pad nearest where it was left');
+  await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the menu'); }
+
+// reopened in a second tab while the first keeps flying (a first-timer did this): the old tab goes quiet once the new one
+// starts, so its save every 5 s can't put the hero back where the old tab is
+{ await p.keyboard.press('f'); await until("return d.mode === 'free'", 'Free Flight in the first tab');
+  const q = await p.context().newPage(); await q.goto(`${base}/skyline`); await q.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
+  await q.keyboard.press('f'); await q.waitForFunction("window.__skyline().mode === 'free'");
+  await G("Object.assign(g.hero, { x: 150, y: 40, z: 150, state: 'fly', t: 0, pad: null, left: null })"); await wait(6500);
+  const at = await p.evaluate(() => JSON.parse(localStorage.getItem('skyline-free-v3')).at);
+  ok(!at || Math.hypot(at.x - 150, at.z - 150) > 20, `the first tab left open behind a second does not overwrite where the second tab is (${JSON.stringify(at)})`);
+  await q.close(); await p.bringToFront(); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the menu'); }
 
 // each visit flies its own seed (no ?seed=): two fresh loads start Free Flight on different seeds, so the first call varies
 { const seeds = []; for (let k = 0; k < 2; k++) { await p.goto(`${base}/skyline`); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await p.keyboard.press('f'); await until("return d.mode === 'free'", `fresh visit ${k + 1}: F starts Free Flight`); seeds.push(await G('return g.seed')); }

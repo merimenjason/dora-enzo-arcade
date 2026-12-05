@@ -24,6 +24,9 @@ export const SHELL_T = 0.55;
 type Glow = { x: number; y: number; z: number; s: number; c: number; kind?: 'tree' | 'helix' | 'hijack' | 'barge' | 'dot' };
 type Burst = { s: T.Sprite; flash: T.Sprite; shell: T.Sprite; pool: T.Mesh; t: number; from: T.Vector3; to: T.Vector3; size: number; c: number; kind: number; on: boolean };
 const PI = Math.PI, tmpM = new T.Matrix4(), tmpQ = new T.Quaternion(), tmpV = new T.Vector3(), tmpS = new T.Vector3(), tmpC = new T.Color();
+const tmpR = new T.Vector3(), tmpU = new T.Vector3();
+/** the show's firework colours: pink, cyan, violet, lime and white-gold, the light trail's hoops run through them */
+const FW_HUES = [0xff5ac8, 0x5ae8ff, 0xb07aff, 0x8aff7a, 0xfff0c0];
 
 export class NightScene {
   on = false; group = new T.Group();
@@ -150,16 +153,23 @@ export class NightScene {
         if (!b.saved && !b.lost) for (const d of g.drones) if (b.ids.includes(d.id) && d.state !== 'defeat') live.push({ x: d.x, y: d.y + 0.9, z: d.z, s: 2.2, c: 0xff3a5a, kind: 'hijack' });
       });
     }
-    // the light trail: the next hoop gold and pulsing, the one after faint, a dotted line between the hero and the next
-    const trail = s?.phase === 'trail' ? s.hoop : -1;
+    // the light trail: firework hoops, nothing like the day's gold time-trial hoops (a player took one for the other). The next
+    // is a pink and cyan ring whose colour runs through the show's shell colours, crowned with a ring of twinkling sparks like
+    // a bursting chrysanthemum; the one after is faint; a dotted line in the same colours runs from the hero to the next
+    const trail = s?.phase === 'trail' ? s.hoop : -1, hue = FW_HUES[Math.floor(t * 1.6) % FW_HUES.length];
     this.hoops.forEach((m, i) => {
       m.visible = trail >= 0 && i >= trail && i <= trail + 1; if (!m.visible) return;
       const next = i === trail, R = g?.ringR ?? 4; m.scale.setScalar(R * 2.6 * (next ? 1 + Math.sin(t * 5) * 0.05 : 0.9)); m.lookAt(cam.position); m.rotateZ(t * (next ? 0.8 : 0.3));
-      (m.material as T.MeshBasicNodeMaterial).color.setHex(next ? 0xffd84a : 0x5ad8ff); (m.material as T.Material).opacity = next ? 1 : 0.4;
+      (m.material as T.MeshBasicNodeMaterial).color.setHex(next ? tmpC.setHex(0xffffff).lerp(new T.Color(hue), 0.45).getHex() : 0xc890ff); (m.material as T.Material).opacity = next ? 1 : 0.4;
     });
     if (trail >= 0 && g) {
       const [x, y, z] = TRAIL[trail], h = g.hero, L = Math.hypot(x - h.x, y - h.y, z - h.z), n = Math.min(14, Math.floor(L / 4));
-      for (let k = 1; k < n; k++) { const u = k / n, wob = (t * 1.5 + k * 0.25) % 1; live.push({ x: h.x + (x - h.x) * u, y: h.y + 1 + (y - h.y - 1) * u, z: h.z + (z - h.z) * u, s: 0.6 + wob * 0.4, c: 0xffe08a, kind: 'dot' }); }
+      for (let k = 1; k < n; k++) { const u = k / n, wob = (t * 1.5 + k * 0.25) % 1; live.push({ x: h.x + (x - h.x) * u, y: h.y + 1 + (y - h.y - 1) * u, z: h.z + (z - h.z) * u, s: 0.6 + wob * 0.4, c: k % 2 ? 0xff7ad8 : 0x7af0ff, kind: 'dot' }); }
+      const R = (g.ringR ?? 4) * 1.55, rx = tmpR.set(1, 0, 0).applyQuaternion(q), ry = tmpU.set(0, 1, 0).applyQuaternion(q);
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * PI * 2 - t * 0.6, tw = (Math.sin(t * 9 + k * 1.7) + 1) / 2, rr = R * (1 + tw * 0.12);
+        live.push({ x: x + (rx.x * Math.cos(a) + ry.x * Math.sin(a)) * rr, y: y + (rx.y * Math.cos(a) + ry.y * Math.sin(a)) * rr, z: z + (rx.z * Math.cos(a) + ry.z * Math.sin(a)) * rr, s: 0.9 + tw * 0.9, c: FW_HUES[k % FW_HUES.length], kind: 'dot' });
+      }
     }
     // the glow cards: the fixed lights (the Helix's strands and the Supertrees' colours move), then the live ones
     const N = this.glowCap; let i = 0;

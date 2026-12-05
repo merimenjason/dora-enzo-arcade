@@ -29,16 +29,19 @@ const runs = () => {
   for (const assist of [true, false]) out[`free ${assist ? 'on' : 'off'}`] = (s) => free(3, assist, s);
   return out;
 };
-// story hashes retaken on 05-12-2026 for the stage 4 worker catch (tests/skyline-catch.mjs): first-timers lost the worker
+// every hash retaken again on 05-12-2026 (round 8) for the blast aim: the aim assist measures its cone from the chase camera
+// as well as the hero, locks a target straight below at close range, and a blast that hits nothing ends in a 'miss' event (a
+// new kind in the hashed event list). With help off the long free flight earns 73 stars where it earned 70.
+// Before that, story hashes retaken on 05-12-2026 for the stage 4 worker catch (tests/skyline-catch.mjs): first-timers lost the worker
 // out of the picture and overshot, so the worker falls slower (3 m/s with help on, 4.5 off) and being under them counts
 // (WORKER_COL). The free hashes are untouched: Free Flight's tourist keeps the shared catch. Before that, retaken in the polish
 // round (04-12-2026), after the suits: landing changed on purpose (C now catches a pad from a few metres past its edge and
 // glides the hero in), Free Flight starts turned to the Merlion and the storm's drones carry shells; with help off the long
 // free flight earns 70 stars where it earned 68. Taken before that, on main at 71816b57, before the suits.
 const BASE = {
-  'story casual on 1': '34b4a17b05c6fd47', 'story casual on 2': 'b843c7b47328a642', 'story steady on 1': '8db7b1b786812a47', 'story steady on 2': '6f70954132bb8e08',
-  'story casual off 1': 'ff9c11848e206cc7', 'story casual off 2': '7b712e3c938e286d', 'story steady off 1': 'f17b05a09dc3b5b5', 'story steady off 2': 'faca98168702fc19',
-  'free on': 'd568b7b0496f7031:73', 'free off': 'afa92c0d32515899:70',
+  'story casual on 1': '915e4c7e98f01cbf', 'story casual on 2': '1f8c48eff90e17fa', 'story steady on 1': 'd7e4a7e96ae097f9', 'story steady on 2': '9eda74c30867720f',
+  'story casual off 1': '312cfdb85c0aad08', 'story casual off 2': '7879bd87264153d2', 'story steady off 1': 'b3c9f76ae7b7c966', 'story steady off 2': '8b9dfda2e35c2fe1',
+  'free on': '2be6c4ffa7d54c96:73', 'free off': '4a8cb4eefe630662:73',
 };
 if (process.argv.includes('--print')) { const o = {}; for (const [k, fn] of Object.entries(runs())) o[k] = fn(null); console.log(JSON.stringify(o, null, 1)); }
 else {

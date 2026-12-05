@@ -44,6 +44,9 @@
 .sg-mark.worker i,.sg-mark.drone i{border-color:#ff5a5a}.sg-mark.boss i{border-color:#ffe040;width:44px;height:44px}
 .sg-mark span{color:#fff;background:rgba(11,31,42,.85);border-radius:8px;padding:0 .4em;font-size:.85em;margin-top:8px}
 @keyframes sg-pulse{to{scale:1.18}}
+.sg-pip{position:absolute;width:0;height:0;border-left:16px solid #ff5a5a;border-top:9px solid transparent;border-bottom:9px solid transparent;filter:drop-shadow(0 0 2px #0b1f2a) drop-shadow(0 0 1px #0b1f2a);pointer-events:none;animation:sg-pulse .8s infinite alternate}
+.sg-freebtn{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}.sg-freebtn .sg-saved{font-size:.78em;font-weight:600;color:#cfeff2;margin-top:.15em}
+.sg-logsave{margin:.1em 0 .6em;color:#cfeff2;font-size:.85em}
 .sg-arrow{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center}
 .sg-arrow img{width:84px;height:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.sg-arrow span{color:#fff;background:rgba(11,31,42,.88);border-radius:8px;padding:0 .5em;font-size:.85em;white-space:nowrap}
 .sg-height{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);color:#fff;background:rgba(11,31,42,.88);border-radius:12px;padding:.1em .8em;font-size:1.05em}

@@ -7,7 +7,7 @@
 // lib/skyline-game.ts and lib/skyline-free.ts, drawing in lib/skyline-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LAND_ORDER, NONE, RINGS, SAVE_KEY, STAGES, SkylineGame, TPS, TurnEase, padById, parseSave, record, type Ev, type Input, type Save, type Who } from '@/lib/skyline-game';
-import { ALL_KINDS, COURSES, SUIT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FreeFlight, JETS, ROOFTOPS, SKIES, TOKENS, fmtT, freePad, migrateFree, parseFree, type FreeSave, type SkyId } from '@/lib/skyline-free';
+import { ALL_KINDS, COURSES, SUIT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FREE_KEY_V2, FreeFlight, JETS, ROOFTOPS, SKIES, TOKENS, fmtT, freePad, migrateFree, parseFree, resumeWhere, type FreeSave, type SkyId } from '@/lib/skyline-free';
 import type { Mark, SkylineScene } from '@/lib/skyline-scene';
 import { PAINTS, SLOTS, SUIT_KEY, TRAINING, VERBS, VERB_ORDER, blocked, buy, equip, freshSuit, lifetime, nextUp, paintOpen, parseSuit, storyStars, tierOf, untrained, wallet, worn, STORY_STARS, FULL_STARS, type SlotId, type SuitSave, type VerbId } from '@/lib/skyline-suits';
 import { SHOW, TRAIL } from '@/lib/skyline-night';
@@ -20,7 +20,9 @@ interface FreeHud { stars: number; tokens: number; roofs: number; course: string
   /** the night show (lib/skyline-night.ts): its step and line, each barge's hijack meter (0..1, or saved/lost), the photo hold */
   show: { title: string; line: string; barges: { k: number; saved: boolean; lost: boolean }[] | null; photo: boolean } | null }
 interface PowerHud { verb: VerbId; key: string; on: boolean; ready: number; fresh: boolean }
-interface Hud { power: { now: number; max: number; list: PowerHud[] } | null; label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null; top: [number, number, number][]; land: string | null; hd: number; flat: number }
+interface Hud { power: { now: number; max: number; list: PowerHud[] } | null; label: string; kind: string; mark: Mark; hp: number; max: number; who: Who; stage: number; active: boolean; count: string; icon: string; boss: number; keys: string; warn: boolean; air: boolean; near: boolean; free: FreeHud | null; top: [number, number, number][]; floor: number; goalB: number; pips: { x: number; y: number; a: number }[]; land: string | null; hd: number; flat: number }
+/** the tab playing Free Flight writes a stamp here; another tab still open sees it and stops writing the save */
+const FREE_OWNER = 'skyline-free-owner';
 const FREE_KEYS = 'Fly anywhere in the city. Calls pop up near you: follow the marker. Gold hoops start time trials. Golden tokens and rooftops count too. L opens the log (and the sky: try Night)';
 /** the night show's steps, as the HUD names them */
 const SHOW_TITLE: Record<string, string> = { call: 'Marina Bay Lights', barges: 'Save the launch barges', trail: 'The light trail', finale: 'The finale', photo: 'Say cheese!' };
@@ -32,6 +34,19 @@ const HERO_NOTE: Record<Who, string> = { dora: 'Dora: the faster boost', enzo: '
 const POWER_NAME: Record<VerbId, string> = { shield: 'Shield', tractor: 'Tractor', pods: 'Rockets', dash: 'Dash' };
 const POWER_KEY: Record<string, VerbId> = { KeyK: 'shield', KeyI: 'tractor', KeyU: 'pods', KeyX: 'dash' };
 /** a call's clock for the HUD: the seconds left and the share of its time left (-1: no clock, as while carrying, when the call waits for the landing) */
+/** the live drones other than the marked one that the player cannot see: off the screen, or hidden because they sit right
+ *  between the camera and the hero. Each gets a small red pip at the screen's edge (or where it hides), pointing at it, so
+ *  no hijacker is lost under the hero's feet */
+const dronePips = (g: SkylineGame, sc: { screen(x: number, y: number, z: number): Mark; droneShown(id: number): boolean }) => {
+  const q = g.goal(), out: { x: number; y: number; a: number }[] = [];
+  for (const d of g.drones) {
+    if (d.state === 'defeat' || d.kind === 'drill' || Math.hypot(d.x - q.x, d.y - q.y, d.z - q.z) < 0.5 || Math.hypot(d.x - g.hero.x, d.z - g.hero.z) > 120) continue;
+    const m = sc.screen(d.x, d.y, d.z), a = Math.atan2(m.y - 0.5, m.x - 0.5); if (m.on && sc.droneShown(d.id)) continue;
+    out.push(m.on ? { x: m.x, y: m.y, a: Math.PI / 2 } : { x: Math.min(0.95, Math.max(0.05, 0.5 + Math.cos(a) * 0.62)), y: Math.min(0.8, Math.max(0.2, 0.5 + Math.sin(a) * 0.62)), a });
+    if (out.length >= 8) break;
+  }
+  return out;
+};
 const callClock = (e: { t: number; limit: number; item: string; kind: string } | null) => (!e || e.item === 'held' ? { time: -1, secs: 0 } : { time: Math.max(0, 1 - e.t / e.limit), secs: Math.max(0, Math.ceil((e.limit - e.t) / TPS)) });
 /** the pad C would land on, for the cue; in the landing stage only the pad asked for (another pad is not offered) */
 const padCue = (g: SkylineGame) => { const p = g.padUnder(); return p && g.funnels(p) ? p.name : null; };
@@ -76,7 +91,9 @@ export default function SkylinePage() {
   const loopErr = useRef(false);
   const pop = (text: string, tone: Pop['tone'], ms = 1600) => { const id = ++ids.current; setPops((p) => [...p.filter((x) => x.text !== text).slice(-1), { id, text, tone }]); setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), ms); };
   /** the goal line and the pops under it, as [left, right, bottom + room for the marker's top half] in shares of the screen */
-  const hudTop = () => [...document.querySelectorAll('.sg-goal, .sg-pops .sg-pop')].map((el): [number, number, number] => { const r = el.getBoundingClientRect(); return [(r.left - 30) / window.innerWidth, (r.right + 30) / window.innerWidth, (r.bottom + 40) / window.innerHeight]; });
+  /** the top of the key bar along the bottom (as a fraction of the height): the marker and its distance stay above it */
+  const hudFloor = () => { const el = document.querySelector('.sg-help'); const r = el?.getBoundingClientRect(); return r && r.height > 0 ? r.top / window.innerHeight : 1; };
+  const hudTop = () => [...document.querySelectorAll('.sg-goal, .sg-pops .sg-pop, .sg-who, .sg-tally, .sg-now')].map((el): [number, number, number] => { const r = el.getBoundingClientRect(); return [(r.left - 30) / window.innerWidth, (r.right + 30) / window.innerWidth, (r.bottom + 40) / window.innerHeight]; });
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
 
   const start = useCallback((stage = 0) => {
@@ -87,9 +104,11 @@ export default function SkylinePage() {
   /** Free Flight: all of Marina Bay, no timer, no fail; progress from FREE_KEY, apart from the story's save */
   const startFree = useCallback(() => {
     const s = saveRef.current; gameRef.current = new FreeFlight({ seed: sessionSeed() + plays.current++ * 13, assist: s.assist, who: s.who, save: freeRef.current, suit: suitRef.current }); setShop(null); sceneRef.current?.reset(); sceneRef.current?.setSky(freeRef.current.sky);
+    // this tab now owns the save: a stamp of its own (the save may be byte-identical, which fires no storage event) quiets another tab still open
+    setFree((gameRef.current as FreeFlight).saveNow); try { localStorage.setItem(FREE_OWNER, `${Date.now()}-${Math.random()}`); } catch { /* private window */ }
     winT.current = -1; log.current = []; setPops([]); setFail(''); setResult(null); setPaused(false); setScreen('play'); setIntro(-1); pop('Free Flight: the whole city is yours', 'info', 2400); blur();
   }, []);
-  const toStart = useCallback(() => { const g = gameRef.current; setShop(null); if (g instanceof FreeFlight) setFree({ ...g.save }); sceneRef.current?.setSky('day'); soundRef.current?.night(false); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
+  const toStart = useCallback(() => { const g = gameRef.current; setShop(null); if (g instanceof FreeFlight) setFree(g.saveNow); sceneRef.current?.setSky('day'); soundRef.current?.night(false); setIntro(-1); gameRef.current = null; sceneRef.current?.reset(); setPaused(false); setFail(''); setScreen('start'); if (document.pointerLockElement) document.exitPointerLock(); blur(); }, []);
   const retry = useCallback(() => { const g = gameRef.current; if (!g) return; g.retry(); sceneRef.current?.reset(); setFail(''); clearKeys(); blur(); }, []);
 
   const onEvent = useCallback((e: Ev, g: SkylineGame) => {
@@ -111,12 +130,12 @@ export default function SkylinePage() {
     if (e.k === 'trainbeacon') { pop(`New power to try: follow the marker to the gold beacon`, 'info', 3000); return; }
     if (e.k === 'train') { pop(`${TRAINING[e.verb].name}: ${TRAINING[e.verb].text}`, 'info', 5200); return; }
     if (e.k === 'drill') { pop(`${e.n} of ${e.of}`, 'good', 700); return; }
-    if (e.k === 'trained') { pop(e.stars ? `Training passed: the ${POWER_NAME[e.verb].toLowerCase()} is yours! +${e.stars} ★` : 'Training passed!', 'good', 3200); if (g instanceof FreeFlight) setFree({ ...g.save }); if (g.suit) setSuit({ ...g.suit, trained: [...g.suit.trained] }); return; }
+    if (e.k === 'trained') { pop(e.stars ? `Training passed: the ${POWER_NAME[e.verb].toLowerCase()} is yours! +${e.stars} ★` : 'Training passed!', 'good', 3200); if (g instanceof FreeFlight) setFree(g.saveNow); if (g.suit) setSuit({ ...g.suit, trained: [...g.suit.trained] }); return; }
     if (e.k === 'trainfail') { pop('Out of time: fly back into the gold beacon to try again', 'bad', 3000); return; }
     if (e.k === 'splat') { pop('Splat! Foam: hold K when a drone flashes red', 'bad', 1400); return; }
     if (e.k === 'district') { const b = { id: ++ids.current, name: e.name }; bannerRef.current = b; setBanner(b); setTimeout(() => { if (bannerRef.current === b) { bannerRef.current = null; setBanner(null); } }, 2600); return; }
     if (g instanceof FreeFlight) {
-      const keep = () => setFree({ ...g.save });
+      const keep = () => setFree(g.saveNow);
       // the night show: each step announced, each barge saved or lost, the stars at the end
       if (e.k === 'show') { if (e.phase === 'finale') return; pop(e.text, e.phase === 'photo' ? 'good' : 'info', e.phase === 'photo' ? 2600 : 4200); return; }
       if (e.k === 'barge') { pop(e.saved ? `${['The Esplanade', 'The Helix', 'The Merlion'][e.i]} barge is safe! +2 ★` : `${['The Esplanade', 'The Helix', 'The Merlion'][e.i]} barge was hijacked: its fireworks are lost`, e.saved ? 'good' : 'bad', 2400); keep(); return; }
@@ -160,8 +179,8 @@ export default function SkylinePage() {
   }, []);
 
   useEffect(() => {
-    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); const f = migrateFree(localStorage.getItem(FREE_KEY), localStorage.getItem(FREE_KEY_V1)); freeRef.current = f; setFreeS(f); const su = parseSuit(localStorage.getItem(SUIT_KEY)); suitRef.current = su; setSuitS(su); } catch { /* no storage */ }
-    soundRef.current = new SkylineSound(saveRef.current.muted); let raf = 0, last = performance.now(), acc = 0, alive = true, hudAt = 0;
+    try { const s = parseSave(localStorage.getItem(SAVE_KEY)); saveRef.current = s; setSaveS(s); const f = migrateFree(localStorage.getItem(FREE_KEY), localStorage.getItem(FREE_KEY_V2), localStorage.getItem(FREE_KEY_V1)); freeRef.current = f; setFreeS(f); const su = parseSuit(localStorage.getItem(SUIT_KEY)); suitRef.current = su; setSuitS(su); } catch { /* no storage */ }
+    soundRef.current = new SkylineSound(saveRef.current.muted); let raf = 0, last = performance.now(), acc = 0, alive = true, hudAt = 0, freeAt = 0, quiet = false;
     const prev = { x: 0, y: 0, z: 0, yaw: 0, g: null as SkylineGame | null };
     const input = (): Input => {
       let mx = 0, sx = 0, turn = 0; for (const k of held.current) { if (MOVE[k]) { mx += MOVE[k][0]; sx += MOVE[k][1]; } if (TURN[k]) turn += TURN[k]; }
@@ -199,19 +218,29 @@ export default function SkylinePage() {
         } else sc.render(g ?? demoRef.current, pausedRef.current || introRef.current >= 0 ? dt * 0.25 : dt);
       }
       if (sc && g && screenRef.current === 'play' && now - hudAt > 50) {
+        // Free Flight writes its save every few seconds too (where the hero is), not only on an event, so a closed tab loses nothing
+        // (a tab left open behind another goes quiet once the other one writes, so it never puts the hero back where it was; its own key or click wakes it)
+        if (g instanceof FreeFlight && !quiet && now - freeAt > 5000) { freeAt = now; try { localStorage.setItem(FREE_KEY, JSON.stringify(g.saveNow)); } catch { /* private window */ } }
         hudAt = now; soundRef.current?.night(sc.skyNow() === 'night' && !pausedRef.current); const top = hudTop(); const goal = g.goal(), b = g.boss, st = g.stage, fg = g instanceof FreeFlight ? g : null, fe = fg?.event, fc = fg?.course, cdef = fc ? COURSES.find((q) => q.id === fc.id)! : null;
         const fh: FreeHud | null = fg ? { stars: fg.save.stars, tokens: fg.save.tokens.length, roofs: fg.save.roofs.length, course: cdef ? `${cdef.name} · ${fc!.n - 1} of ${cdef.hoops.length - 1} hoops` : '', clock: cdef ? `${fmtT(fc!.t)} s${fg.save.bests[cdef.id] ? ` · best ${fmtT(fg.save.bests[cdef.id])} s` : ` · par ${cdef.par} s`}` : '', event: fe ? EVENT_NAMES[fe.kind] : '', left: !fe ? '' : fe.ids.length ? ((n: number) => `${n} ${n === 1 ? 'drone' : 'drones'} to stop`)(fg.drones.filter((q) => fe.ids.includes(q.id) && q.state !== 'defeat').length) : fe.item === 'held' ? 'carrying: land on a pad' : '', ...callClock(fe ?? null), show: showHud(fg) } : null;
         const count = !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         const fresh = untrained(g.suit), power = g.verbs.length ? { now: g.power, max: g.powerMax, list: VERB_ORDER.filter((v) => g.has(v)).map((v) => ({ verb: v, key: VERBS[v].label, on: v === 'shield' ? g.shieldOn : v === 'tractor' ? !!g.tow : v === 'dash' ? g.dashT > 0 : g.podT > 0, ready: v === 'pods' ? 1 - g.podCd / VERBS.pods.cooldown : v === 'dash' ? 1 - g.dashCd / VERBS.dash.cooldown : 1, fresh: v === fresh })) } : null;
-        setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS && !fg.showOn ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 8 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh, top, land: g.hero.state === 'fly' ? padCue(g) : null, hd: Math.hypot(goal.x - g.hero.x, goal.y - g.hero.y, goal.z - g.hero.z), flat: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) });
+        setHud({ power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS && !fg.showOn ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? STAGES[st].keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch'), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 8 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh, top, floor: hudFloor(), goalB: ((r) => (r && r.height > 0 ? r.bottom / window.innerHeight : 0))(document.querySelector('.sg-goal')?.getBoundingClientRect()), pips: dronePips(g, sc), land: g.hero.state === 'fly' ? padCue(g) : null, hd: Math.hypot(goal.x - g.hero.x, goal.y - g.hero.y, goal.z - g.hero.z), flat: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) });
         // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
         if (g.bossOpen || g.boss?.state === 'windup') setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
       }
     };
     void import('@/lib/skyline-scene').then((m) => m.SkylineScene.create(canvasRef.current!)).then((sc) => { if (!alive) { sc.dispose(); return; } sceneRef.current = sc; sc.setSuit(suitRef.current); setReady(true); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
     raf = requestAnimationFrame(frame); const rs = () => sceneRef.current?.resize(), bl = () => { clearKeys(); if (screenRef.current === 'play' && introRef.current < 0 && gameRef.current && !gameRef.current.won) setPaused(true); };
-    window.addEventListener('resize', rs); window.addEventListener('blur', bl);
-    return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', rs); window.removeEventListener('blur', bl); sceneRef.current?.dispose(); soundRef.current?.dispose(); };
+    // leaving the page (closing the tab, reloading, switching away): Free Flight's save is written there and then
+    const keepFree = () => { const g = gameRef.current; if (g instanceof FreeFlight && !quiet) try { localStorage.setItem(FREE_KEY, JSON.stringify(g.saveNow)); } catch { /* private window */ } };
+    const vis = () => { if (document.visibilityState === 'hidden') keepFree(); };
+    // another tab wrote the save: this one stops writing until it is played again (a first-timer reopened the game in a new
+    // tab, the old one kept running, and its save every 5 s put them back at Merlion Park)
+    const other = (e: StorageEvent) => { if (e.key !== FREE_KEY && e.key !== FREE_OWNER) return; quiet = true; if (e.key === FREE_KEY && !(gameRef.current instanceof FreeFlight)) { const f = parseFree(e.newValue); freeRef.current = f; setFreeS(f); } }, wake = () => { quiet = false; };
+    window.addEventListener('resize', rs); window.addEventListener('blur', bl); window.addEventListener('pagehide', keepFree); document.addEventListener('visibilitychange', vis);
+    window.addEventListener('storage', other); window.addEventListener('keydown', wake, true); window.addEventListener('pointerdown', wake, true);
+    return () => { alive = false; cancelAnimationFrame(raf); keepFree(); window.removeEventListener('resize', rs); window.removeEventListener('blur', bl); window.removeEventListener('pagehide', keepFree); document.removeEventListener('visibilitychange', vis); window.removeEventListener('storage', other); window.removeEventListener('keydown', wake, true); window.removeEventListener('pointerdown', wake, true); sceneRef.current?.dispose(); soundRef.current?.dispose(); };
   }, [onEvent]);
 
   useEffect(() => {
@@ -255,7 +284,7 @@ export default function SkylinePage() {
   useEffect(() => {
     (window as unknown as { __skyline: () => unknown }).__skyline = () => ({
       screen: screenRef.current, mode: gameRef.current ? (gameRef.current.free ? 'free' : 'story') : null, logOpen: logRef.current, free: freeRef.current, courses: COURSES, tokens: TOKENS, paused: pausedRef.current, intro: introRef.current, fail: !!gameRef.current?.failed, game: gameRef.current, save: saveRef.current, log: log.current, backend: sceneRef.current?.backend,
-      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), camera: sceneRef.current?.camera(), skyNow: sceneRef.current?.skyNow(), sky: (k: SkyId) => sceneRef.current?.setSky(k), night: sceneRef.current?.nightInfo(), banner: bannerRef.current?.name ?? null, fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
+      clips: sceneRef.current?.clips(), playing: sceneRef.current?.playing(), counts: sceneRef.current?.counts(), info: sceneRef.current?.info(), camera: sceneRef.current?.camera(), camProbe: () => sceneRef.current?.camProbe(), skyNow: sceneRef.current?.skyNow(), sky: (k: SkyId) => sceneRef.current?.setSky(k), night: sceneRef.current?.nightInfo(), banner: bannerRef.current?.name ?? null, fps: fpsRef.current.avg, fpsSamples: fpsRef.current.samples.slice(),
       goal: gameRef.current && sceneRef.current ? { ...gameRef.current.goal(), mark: sceneRef.current.screen(gameRef.current.goal().x, gameRef.current.goal().y, gameRef.current.goal().z) } : null,
       suit: suitRef.current, shop: shopRef.current, suitInfo: sceneRef.current?.suitInfo(), wallet: wallet(freeStars(), suitRef.current), setSuit: (x: SuitSave) => setSuit(x), shopSpark: () => sceneRef.current?.shopSpark(),
       project: (x: number, y: number, z: number) => sceneRef.current?.screen(x, y, z) ?? null,
@@ -263,10 +292,17 @@ export default function SkylinePage() {
     });
   }, [onEvent]);
 
+  /** what Free Flight has saved, for the start card: anything earned, or a last spot to carry on from */
+  const freeWhere = free.stars > 0 || free.at || free.roofs.length || free.tokens.length ? resumeWhere(free.at) : null;
   const g = gameRef.current, st = intro >= 0 ? STAGES[intro] : null, m = hud?.mark, ang = m ? Math.atan2(m.y - 0.5, m.x - 0.5) : 0;
   // the marker never sits on the goal line or the pops under it: it stops just below them, with a ▲ saying the goal is higher
-  const markY = m && hud ? hud.top.reduce((y, [l, r, b]) => (m.x > l && m.x < r ? Math.max(y, b) : y), m.y) : 0, pinned = !!m && markY > m.y;
-  const edge = m && !m.on ? { x: Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), y: Math.min(hud?.power ? 0.64 : 0.78, Math.max(0.3, 0.5 + Math.sin(ang) * 0.6)) } : null; // above the power panel
+  // and never under the key bar along the bottom: a goal low on screen (a pad below, a hijacker over its barge) had its
+  // distance hidden behind the bar, so it stops just above it, with a ▼ saying the goal is lower
+  const vh = typeof window === 'undefined' ? 720 : window.innerHeight, floorY = hud ? hud.floor - 46 / vh : 1;
+  const markTop = m && hud ? hud.top.reduce((y, [l, r, b]) => (m.x > l && m.x < r ? Math.max(y, b) : y), m.y) : 0, markY = Math.min(markTop, floorY), pinned = !!m && markTop > m.y, sunk = !!m && !pinned && markY < m.y;
+  const ex = Math.min(0.88, Math.max(0.12, 0.5 + Math.cos(ang) * 0.6)), under = (hud?.top ?? []).reduce((y, [l, r, b]) => (ex > l && ex < r ? Math.max(y, b) : y), 0.3);
+  // above the power panel and the key bar, below the call line, its pops and the corner panels (a first-timer saw it on the pops)
+  const edge = m && !m.on ? { x: ex, y: Math.min(hud?.power ? 0.64 : 0.78, (hud?.floor ?? 1) - 74 / vh, Math.max(under, 0.5 + Math.sin(ang) * 0.6)) } : null;
   const above = g && hud ? hud.kind !== 'none' && g.goal().y - (g.hero.y + 1) : 0;
   const cueOn = !!hud && typeof above === 'number' && Math.abs(above) > 6 && hud.kind !== 'none' && hud.air && (!!m?.on || hud.near) && (above > 0 || hud.near || hud.kind === 'pad');
   // the height cue sits low in the middle; a marker right behind it drops its own distance (the cue gives it) instead of overlapping
@@ -288,13 +324,14 @@ export default function SkylinePage() {
           <div className="sg-verbs">{hud.power.list.map((v) => <span key={v.verb} className={`${v.on ? 'on' : ''}${v.fresh ? ' fresh' : ''}${v.ready < 1 ? ' cool' : ''}`}><img src={art(`suit/icon-${v.verb}.webp`)} alt="" /><kbd>{v.key}</kbd><small>{v.fresh ? 'New: train it' : POWER_NAME[v.verb]}</small>{v.ready < 1 && <i style={{ height: `${(1 - v.ready) * 100}%` }} />}</span>)}</div></div>}
         {hud.boss > 0 && hud.stage === 4 && hud.active && <div className="sg-boss"><span>Crane-mech</span><div className="sg-bar"><i style={{ width: `${hud.boss * 100}%` }} /></div></div>}
         <div className={`sg-goal ${hud.warn ? 'warn' : ''}`}><p>{hud.label}</p>{hud.keys && <small>{hud.keys}</small>}</div>
-        {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}${pinned ? ' pinned' : ''}`} style={{ left: `${m.x * 100}%`, top: `${markY * 100}%` }}><i />{!hideDist && <span>{pinned ? '▲ ' : ''}{Math.round(hud.hd)} m</span>}</div>}
+        {m && m.on && hud.kind !== 'none' && <div className={`sg-mark ${hud.kind}${pinned ? ' pinned' : ''}`} style={{ left: `${m.x * 100}%`, top: `${markY * 100}%` }}><i />{!hideDist && <span>{pinned ? '▲ ' : sunk ? '▼ ' : ''}{Math.round(hud.hd)} m</span>}</div>}
         {edge && hud.kind !== 'none' && <div className="sg-arrow" style={{ left: `${edge.x * 100}%`, top: `${edge.y * 100}%` }}><img src={art('arrow.webp')} alt="" style={{ transform: `rotate(${ang}rad)` }} />{!(cueOn && edge.y > 0.7) && <span>{m!.behind ? 'Behind you: turn round (Q/E)' : m!.y > 0.9 ? 'Below you' : m!.y < 0.1 ? 'Above you' : 'This way'}</span>}</div>}
+        {hud.pips.filter((p) => !edge || Math.hypot((p.x - edge.x) * 1.7, p.y - edge.y) > 0.14).map((p, i) => <i key={i} className="sg-pip" style={{ left: `${p.x * 100}%`, top: `${Math.min(p.y, floorY, hud.power ? 0.64 : 0.78) * 100}%`, transform: `translate(-50%,-50%) rotate(${p.a}rad)` }} />)}
         {cueOn && <div className="sg-height">{above > 0 ? '▲ Higher: hold Space' : hud.near ? '▼ Lower: hold C' : `► Keep flying: ${Math.round(hud.flat)} m to go`}</div>}
         {dashN > 0 && <div key={dashN} className="sg-speed" style={{ backgroundImage: `url(${art('fx-speedlines.webp')})` }} />}
         {hud.land && <div className="sg-landcue" role="status"><kbd>C</kbd><span>Hold to land: {hud.land}</span></div>}
         {banner && <div key={banner.id} className="sg-banner" role="status"><small>Now flying over</small><b>{banner.name}</b></div>}
-        <div className="sg-pops">{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
+        <div className="sg-pops" style={hud?.goalB ? { top: `max(21%, calc(${(hud.goalB * 100).toFixed(1)}% + 8px))` } : undefined}>{pops.map((p) => <p key={p.id} className={`sg-pop ${p.tone}`}>{p.text}</p>)}</div>
         <div className="sg-help"><span><kbd>WASD</kbd> fly</span><span><kbd>Space</kbd>/<kbd>C</kbd> up/down</span><span><kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> or mouse turn</span><span><kbd>Shift</kbd> boost</span><span><kbd>J</kbd>/click blast</span>{hud.power?.list.map((v) => <span key={v.verb}><kbd>{v.key}</kbd> {v.verb === 'shield' || v.verb === 'tractor' ? `hold: ${POWER_NAME[v.verb].toLowerCase()}` : POWER_NAME[v.verb].toLowerCase()}</span>)}{hud.free && <span><kbd>L</kbd> log</span>}<span><kbd>G</kbd> Workshop</span><span><kbd>P</kbd> pause</span></div>
       </div>}
       {screen === 'start' && !shop && <section className="sg-card"><img className="sg-cardart" src={art('start.webp')} alt="" />
@@ -303,10 +340,10 @@ export default function SkylinePage() {
           <div className="sg-heroes" role="group" aria-label="Hero">{(['dora', 'enzo'] as Who[]).map((w) => <button key={w} className={save.who === w ? 'on' : ''} onClick={() => { setSave({ ...save, who: w }); blur(); }}><img src={art(`hud-${w}.webp`)} alt="" /><span>{w === 'dora' ? 'Dora' : 'Enzo'}</span><small>{HERO_NOTE[w]}</small></button>)}</div>
           <div className="sg-row">{save.stage > 0 && ready && <button className="sg-go" onClick={() => start(save.stage)}>Continue: Stage {save.stage + 1} (Space)</button>}
             <button className={save.stage > 0 && ready ? '' : 'sg-go'} disabled={!ready} onClick={() => start(0)}>{!ready ? (failed ? 'Could not start 3D' : 'Loading…') : save.stage > 0 ? 'New run from Stage 1 (N)' : 'Play from Stage 1 (Space)'}</button>
-            <button disabled={!ready} onClick={startFree}>Free Flight (F)</button>
+            <button className={freeWhere ? 'sg-freebtn' : ''} disabled={!ready} onClick={startFree}>{freeWhere ? <>Continue Free Flight (F)<small className="sg-saved">{free.stars} ★ · {free.tokens.length}/{TOKENS.length} tokens · {free.roofs.length}/{ROOFTOPS.length} rooftops{free.shows > 0 ? ` · ${free.shows} ${free.shows === 1 ? 'show' : 'shows'}` : ''} · from {freeWhere.pad}</small></> : 'Free Flight (F)'}</button>
             <button className="sg-shopbtn" disabled={!ready} onClick={() => { setShop(save.who); blur(); }}><img src={art('suit/icon-workshop.webp')} alt="" />Workshop (G){wallet(free.stars, suit) > 0 ? ` · ${wallet(free.stars, suit)} ★ to spend` : ''}</button>
             <button onClick={() => { setSave({ ...save, assist: !save.assist }); blur(); }}>Help: {save.assist ? 'on' : 'off'} (T)</button></div>
-          <p className="sg-small">Free Flight: the whole city, five districts, no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials. New: pick Night on its log (L) for a fireworks show over Marina Bay.{free.stars > 0 ? ` You have earned ${free.stars} ★ · ${free.tokens.length}/${TOKENS.length} tokens · ${free.roofs.length}/${ROOFTOPS.length} rooftops.` : ''}</p>
+          <p className="sg-small">Free Flight: the whole city, five districts, no time limit, no fail screen. Rescues pop up near you, gold hoops start time trials. New: pick Night on its log (L) for a fireworks show over Marina Bay.</p>
           {save.clears > 0 && <p className="sg-small">Cleared {save.clears} {save.clears === 1 ? 'time' : 'times'} · best {fmt(save.best)}</p>}</div></section>}
       {screen === 'results' && result && <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>Marina Bay is safe!</h2><p>The crane-mech is scrap, the satay is saved and the worker is home. Time to eat on the SkyPark.</p>
@@ -321,9 +358,9 @@ export default function SkylinePage() {
         buy={(id) => { const n = buy(suitRef.current, id, freeStars()); if (!n) return; setSuit(n); sceneRef.current?.shopSpark(); soundRef.current?.event({ k: 'unlock', name: '' }); const sl = SLOTS.find((x) => x.id === id)!; pop(sl.kind === 'verb' ? `${sl.name} bought! In Free Flight, fly into the gold beacon to learn it` : `${sl.name} level ${tierOf(n, id)} fitted!`, 'good', 2600); blur(); }}
         wear={(id, on) => { setSuit(equip(suitRef.current, id, on)); blur(); }} paint={(p) => { setSuit({ ...suitRef.current, paint: p }); blur(); }}
         swap={() => { setShop(shop === 'dora' ? 'enzo' : 'dora'); blur(); }} close={() => { setShop(null); blur(); }} pops={pops} />}
-      {screen === 'play' && paused && logOpen && !shop && g instanceof FreeFlight && <FreeLog g={g} save={free} trained={suit.trained.filter((v) => g.has(v))} train={(v) => { g.startTraining(v); setPaused(false); pop(`${TRAINING[v].name}: ${TRAINING[v].text}`, 'info', 5200); blur(); }} jet={(id) => { g.save.jet = id; setFree({ ...g.save }); }} sky={(id) => { g.save.sky = id; setFree({ ...g.save }); sceneRef.current?.setSky(id); }}
+      {screen === 'play' && paused && logOpen && !shop && g instanceof FreeFlight && <FreeLog g={g} save={free} trained={suit.trained.filter((v) => g.has(v))} train={(v) => { g.startTraining(v); setPaused(false); pop(`${TRAINING[v].name}: ${TRAINING[v].text}`, 'info', 5200); blur(); }} jet={(id) => { g.save.jet = id; setFree(g.saveNow); }} sky={(id) => { g.save.sky = id; setFree(g.saveNow); sceneRef.current?.setSky(id); if (id === 'night' && (!g.show || g.show.phase === 'wait')) pop(`Night falls: the fireworks show over Marina Bay starts in about ${Math.max(1, Math.ceil((g.show?.next ?? SHOW.first) / TPS))} s`, 'info', 4200); }}
         show={(id) => { g.quitCourse(); g.cancelEvent(); g.guide = id; setPaused(false); pop(`${COURSES.find((c) => c.id === id)!.name}: follow the marker to its gold start hoop`, 'info', 2800); blur(); }}
-        quit={() => { g.quitCourse(); g.guide = null; setFree({ ...g.save }); setPaused(false); blur(); }} close={() => { setPaused(false); blur(); }} />}
+        quit={() => { g.quitCourse(); g.guide = null; setFree(g.saveNow); setPaused(false); blur(); }} close={() => { setPaused(false); blur(); }} />}
       {screen === 'play' && fail && <section className="sg-card sg-fail"><img className="sg-cardart" src={art('fail.webp')} alt="" /><div className="sg-panel"><h2>Not this time</h2><p>{fail}</p><p>Try the stage again: you start where it began.</p><div className="sg-row"><button className="sg-go" onClick={retry}>Try again (Space)</button><button onClick={toStart}>Menu (Esc)</button></div></div></section>}
     </main>
   );
@@ -335,6 +372,7 @@ function FreeLog({ g, save, trained, train, jet, sky, show, quit, close }: { g: 
     <section className="sg-pause"><div className="sg-panel sg-log" role="dialog" aria-label="Free Flight log">
       <h2>Free Flight log</h2>
       <p className="sg-kicker"><img src={art('hud-star.webp')} alt="" /> {save.stars} stars · {save.tokens.length}/{TOKENS.length} golden tokens · {save.roofs.length}/{ROOFTOPS.length} rooftops{save.shows > 0 ? ` · ${save.shows} night ${save.shows === 1 ? 'show' : 'shows'} (Marina lights paint: Workshop, G)` : ''}</p>
+      <p className="sg-logsave">Saved as you fly: everything here, and where you are (next time you carry on from {resumeWhere(g.saveNow.at).pad}, {resumeWhere(g.saveNow.at).district}).</p>
       <div className="sg-logcols">
         <div><h3>Rescues</h3><ul className="sg-loglist">{ALL_KINDS.filter((k) => save.events[k] > 0 || !SUIT_KINDS.some(([q, v]) => q === k && !trained.includes(v))).map((k) => <li key={k}><span>{EVENT_NAMES[k]}</span><b>{save.events[k]}</b></li>)}</ul>
           <h3>Jet colour</h3><div className="sg-jets">{JETS.map((j) => { const open = save.stars >= j.stars; return <button key={j.id} className={save.jet === j.id ? 'on' : ''} disabled={!open} onClick={() => jet(j.id)}><i style={{ background: `#${j.color.toString(16).padStart(6, '0')}` }} />{open ? j.name : `${j.name}: ${j.stars} ★`}</button>; })}</div>
