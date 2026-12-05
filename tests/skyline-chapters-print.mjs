@@ -10,6 +10,10 @@ import { CHAPTERS } from '../.checks/skyline-chapters.js';
 
 /** '<chapter id> <mind> <on|off> <seed>': the hash of its events and its ticks */
 const PRINTS = {
+  'kallang casual on 1': '5983297aaae0e801:3378', 'kallang casual on 2': 'f1e7a037165466c3:4167',
+  'kallang casual off 1': 'f6bc205eda52524a:5535', 'kallang casual off 2': '11bcc89e40dfe942:6071',
+  'kallang steady on 1': '0973235ec01558c0:3083', 'kallang steady on 2': 'eff393f9d1fed348:3084',
+  'kallang steady off 1': '555134d034d1e68d:4217', 'kallang steady off 2': '70dafb0d86938d0f:4259',
 };
 const out = {}, print = process.argv.includes('--print');
 for (const c of CHAPTERS) {
