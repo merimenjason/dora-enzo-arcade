@@ -206,6 +206,15 @@ const fps = await G('return { fps: d.fps, backend: d.backend, samples: d.fpsSamp
 // ---- Free Flight: from the start card, every kind of call played through with real keys, a course, a token, a rooftop, the log, the save ----
 ok((await G('return d.free.stars')) === 0, 'Free Flight starts with an empty log'); const story = await G('return JSON.stringify(d.save)');
 await p.keyboard.press('f'); await until("return d.screen === 'play' && d.mode === 'free' && d.intro === -1 && !d.paused", 'F on the start card starts Free Flight, straight into the air, no stage card');
+// the pops start below the goal box, its start help wrapped to two or three lines and all (they drew over its last line)
+for (const [width, height] of [[1280, 720], [1024, 640]]) {
+  await p.setViewportSize({ width, height }); await wait(300);
+  const r = await p.evaluate(() => { const g = document.querySelector('.sg-goal'), k = g?.querySelector('small, p, span:last-child'), gb = g?.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(k ?? g).lineHeight) || 18; return { gb: gb ? gb.bottom : 0, lines: k ? Math.round(k.getBoundingClientRect().height / lh) : 0, tops: [...document.querySelectorAll('.sg-pops .sg-pop')].map((q) => q.getBoundingClientRect().top), hits: ['.sg-who', '.sg-tally', '.sg-now'].filter((c) => { const b = document.querySelector(c)?.getBoundingClientRect(); return b && gb && b.width > 0 && b.top < gb.bottom && gb.top < b.bottom && b.left < gb.right && gb.left < b.right; }) }; });
+  ok(r.tops.length > 0 && r.tops.every((t) => t >= r.gb), `at ${width}×${height} the pops start below the goal box (its bottom ${r.gb.toFixed(0)} px, help ${r.lines} lines; pops at ${r.tops.map((t) => t.toFixed(0)).join(', ')} px)`);
+  ok(!r.hits.length, `at ${width}×${height} the goal box keeps off the corner panels (${r.hits.join(', ') || 'clear'})`);
+  await shot(`15-free-pops-${width}`);
+}
+await p.setViewportSize({ width: 1280, height: 720 }); await wait(200);
 await until("return document.querySelector('.sg-tally')?.textContent.includes('0/70') && document.querySelector('.sg-tally')?.textContent.includes('0/25')", 'the HUD counts stars, tokens and rooftops');
 ok(!(await p.locator('.sg-stage').count()), 'and has no stage box'); await line('Fly anywhere', 'the line says what Free Flight is');
 await until('return !!g.event', 'a call pops up within a few seconds', 10000); await until("return d.log.includes('call')", 'with a sound and a call line'); await readable('Free Flight HUD'); await shot('16-free-hud');
@@ -333,6 +342,21 @@ for (const [x, y, z, yaw, what] of [[-2, 6, -66, Math.PI, 'an Esplanade dome'], 
 for (const [x, y, z, yaw, what] of [[45, 20, 60, Math.PI / 2, 'the ArtScience lotus kite call'], [48, 20, 60, Math.PI / 2, 'just short of it'], [-111.5, 12, -37, Math.PI / 2, 'the Fullerton Hotel ledge call'], [-18.6, 9.1, -87.1, Math.PI * 1.25, 'the Esplanade terrace call']]) {
   await place(x, y, z, yaw); await wait(700); const r = await G('return d.camProbe()');
   ok(!(r.blocked && r.at < r.pull - 0.3), `the camera is not behind a wall at ${what} (${r.blocked ? `${r.what} at ${r.at} m, pulled to ${r.pull.toFixed(1)} m` : 'clear'})`);
+}
+// nothing draws as a solid black area under the Supertrees: the camera came to 6 cm from a crown, inside the near plane, and the
+// outline pass's dark shell filled the top of the view as a black wedge. The frame (the HUD hidden) is cut into 64 px cells;
+// no cell may be almost all near-black
+for (const [x, y, z, yaw, what] of [[135, 22, 30, Math.PI / 2, 'under a Supertree by the Bay (the black wedge)'], [158.5, 21, 100, Math.PI / 2, 'by a Supertree near the Cloud Forest'], [158, 33, 84.5, Math.PI, 'at the tallest Supertree'], [140, 25, 26, 0, 'right under a crown']]) {
+  await G('g.cancelEvent(); g.drones = []'); await place(x, y, z, yaw); await wait(900);
+  await p.addStyleTag({ content: '.sg-shell *:not(.sg-canvas){visibility:hidden !important}.sg-canvas{visibility:visible !important}' }).then((h) => h.evaluate((el) => el.setAttribute('id', 'sg-nohud')));
+  const png = (await p.screenshot()).toString('base64'); await p.evaluate(() => document.getElementById('sg-nohud')?.remove());
+  const worst = await p.evaluate(async (b64) => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = new OffscreenCanvas(im.width, im.height), cx = c.getContext('2d'); cx.drawImage(im, 0, 0);
+    const d = cx.getImageData(0, 0, im.width, im.height).data, S = 64; let worst = 0;
+    for (let y0 = 0; y0 + S <= im.height; y0 += S) for (let x0 = 0; x0 + S <= im.width; x0 += S) { let n = 0; for (let y = y0; y < y0 + S; y++) for (let x = x0; x < x0 + S; x++) { const i = (y * im.width + x) * 4; if (Math.max(d[i], d[i + 1], d[i + 2]) < 56) n++; } worst = Math.max(worst, n / (S * S)); }
+    return worst;
+  }, png);
+  ok(worst < 0.85, `no solid black area ${what} (darkest 64 px cell ${(worst * 100).toFixed(0)}% near-black)`);
 }
 // hero swap, pause and its log button, no fail on a knock-out, then back to the menu
 await p.keyboard.press('Tab'); await until("return g.who === 'enzo' && document.querySelector('.sg-who')?.textContent.includes('Enzo')", 'Tab swaps hero in Free Flight'); await wait(600);

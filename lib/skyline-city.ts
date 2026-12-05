@@ -121,7 +121,15 @@ export class City {
     for (const [x, z, h] of SUPERTREES) if (!this.crowns.at.some(([cx, , cz]) => cx === x && cz === z)) this.crowns.at.push([x, h - 3, z, 0]);
     const n = this.crowns.at.length; this.crowns.near = this.instanced('gardens.glb#supertree-crown', n); this.crowns.far = this.instanced('gardens.glb#supertree-crown-lod1', n);
     for (const im of [...this.crowns.near, ...this.crowns.far]) { im.count = 0; g.add(im); }
+    // the camera's raycast meets the near crowns: their bounds span the whole grove (a sphere taken while count is 0 would
+    // be empty and the ray would skip them), and each crown's own reach for the fade below
+    for (const im of this.crowns.near) im.boundingSphere = new T.Sphere(new T.Vector3(160, 40, 60), 160);
+    const b = new T.Box3(); for (const im of this.crowns.near) { im.geometry.computeBoundingBox(); b.union(im.geometry.boundingBox!); }
+    this.crownReach = { y0: b.min.y, y1: b.max.y, r: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) };
   }
+  private crownReach = { y0: 0, y1: 4, r: 5.7 };
+  /** the near Supertree crowns, solid to the chase camera (they are instanced, so a plain mesh list misses them) */
+  crownSolids(): T.Object3D[] { return this.groups.find((d) => d.id === 'gardens')?.g.visible ? this.crowns.near : []; }
   private mover(m: Mover, g: T.Group) {
     const pts = m.path.map(([x, y, z]) => new T.Vector3(x, y, z)); if (!m.pingpong) pts.push(pts[0].clone());
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
@@ -140,6 +148,9 @@ export class City {
     if (gardens.visible) {
       let nn = 0, nf = 0;
       for (const [x, y, z, yaw] of this.crowns.at) {
+        // a camera at a crown (inside its box, give or take 0.6 m) would clip its near face and see the outline pass's dark shell from inside (a
+        // black wedge filled the view under a crown): that crown is left out until the camera is clear of it
+        const cr = this.crownReach; if (cam.y > y + cr.y0 - 0.6 && cam.y < y + cr.y1 + 0.6 && Math.hypot(x - cam.x, z - cam.z) < cr.r + 0.6) continue;
         dummy.position.set(x, y, z); dummy.rotation.set(0, yaw, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); const near = Math.hypot(x - cam.x, y - cam.y, z - cam.z) < LOD_AT;
         for (const im of near ? this.crowns.near : this.crowns.far) im.setMatrixAt(near ? nn : nf, dummy.matrix); if (near) nn++; else nf++;
       }
