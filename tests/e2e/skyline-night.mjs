@@ -37,13 +37,13 @@ const readable = async (where) => {
 const fpsOver = async (ms, during = async () => {}) => { const s0 = await G('return d.fpsSamples.length'); await during(); await wait(ms); return G(`const s = d.fpsSamples.slice(${s0}); return s.length ? s.reduce((a, b) => a + b) / s.length : d.fps`); };
 
 // ---- a fresh save: Free Flight, the log, the sky picker ----
-await p.goto(`${base}/skyline?seed=11`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
+await p.goto(`${base}/skyline?seed=11`); await ready(); await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-free-v1', 'skyline-free-v2', 'skyline-free-v3', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
 await p.keyboard.press('f'); await until("return d.mode === 'free' && d.skyNow === 'day' && !d.night.on", 'F starts Free Flight, by day');
 ok((await p.textContent('.sg-hud')).includes('try Night'), 'the opening keys line points at the night sky');
 await p.keyboard.press('l'); await until('return d.logOpen && d.paused', 'L opens the log');
 await p.click('.sg-log .sg-jets button:has-text("Night")'); await until("return d.skyNow === 'night' && g.save.sky === 'night' && d.night.on", 'clicking Night on the sky picker turns the sky to night');
 await readable('log at night'); await shot('01-log'); await p.keyboard.press('l'); await until('return !d.paused', 'and L flies on');
-await wait(1500); ok(await G("return JSON.parse(localStorage.getItem('skyline-free-v2')).sky === 'night'"), 'the night sky is saved');
+await wait(1500); ok(await G("return JSON.parse(localStorage.getItem('skyline-free-v3')).sky === 'night'"), 'the night sky is saved');
 ok(await G('return d.night.glows > 400 && d.night.barges === 3'), 'the lights are up: lamps, the SkyPark, the Helix, the Supertrees, the Flyer, the Merlion; the three barges are moored');
 await place(-70, 34, 50, -2.3); await wait(1200); await shot('02-bay'); await readable('night HUD');
 
@@ -100,7 +100,7 @@ await p.keyboard.press('Tab'); await until("return d.shop === 'enzo' && d.suitIn
 await p.keyboard.press('g'); await until('return !d.shop', 'G goes back to flight');
 
 // ---- a locked paint job on a fresh save says how to open it ----
-await G("localStorage.setItem('skyline-free-v2', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyline-free-v2')), shows: 0 }))");
+await G("localStorage.setItem('skyline-free-v3', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyline-free-v3')), shows: 0 }))");
 
 // ---- the frame rate at night in every district, both heroes ----
 const DIST = { bay: [40, 30, 40], river: [-250, 25, -110], chinatown: [-240, 25, 60], kallang: [100, 30, -210], gardens: [200, 30, 50] }, rows = [];

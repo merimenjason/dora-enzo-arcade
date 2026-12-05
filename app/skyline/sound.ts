@@ -59,6 +59,7 @@ export class SkylineSound {
       case 'land': this.tone(120, 0.18, 'sine', 0.35, 60); this.hiss(0.2, 500, 0.2); break;
       case 'bump': this.tone(140, 0.08, 'square', 0.08, 90); break;
       case 'blast': this.tone(1300, 0.16, 'square', 0.07, 400); this.hiss(0.12, 3000, 0.12); break;
+      case 'miss': this.tone(520, 0.1, 'triangle', 0.06, 340); break; // a soft low tick: the blast ended on nothing
       case 'charged': this.tone(300, 0.3, 'sawtooth', 0.08, 900); break;
       case 'beam': this.tone(160, 0.5, 'sawtooth', 0.16, 60); this.hiss(0.5, 1800, 0.3); break;
       case 'hit': if (e.kill) { this.hiss(0.4, 700, 0.4); this.tone(220, 0.3, 'square', 0.12, 50); } else this.tone(e.boss ? 260 : 900, 0.12, 'square', 0.1, e.boss ? 180 : 600); break;

@@ -57,6 +57,24 @@ ok(SHOW_MAX === BARGES.length * SHOW.starsBarge + TRAIL.length * SHOW.starsHoop 
 { const g = night(2); run(g, SHOW.first); ok(until(g, () => g.show.phase === 'barges', SHOW.callMax + 4), 'a show is on');
   g.save.sky = 'day'; run(g, 2); ok(!g.show && g.drones.filter((d) => d.kind === 'hijack').every((d) => d.state === 'defeat'), 'turning the sky to day ends it, its drones gone'); }
 
+// ---- blasting the hijackers: close, beside, below and straight down all hit; a blast at nothing says it missed ----
+// First-timers' blasts missed at point-blank range and from above: the aim assist measured its cone from the hero, not from
+// the chase camera they aim with, and refused anything steeper than 72°, so those blasts flew off level.
+{ const at = (assist, f, up, side, yaw = 0) => {
+    const g = night(1, assist); run(g, SHOW.first); until(g, () => g.show.phase === 'barges', SHOW.callMax + 4); run(g, 12 * TPS);
+    const d = g.drones.find((q) => q.kind === 'hijack' && q.state === 'attack'); g.drones = [d];
+    const fx = -Math.sin(0), fz = -Math.cos(0), rx = Math.cos(0), rz = -Math.sin(0);
+    Object.assign(g.hero, { state: 'fly', yaw, x: d.x - fx * f + rx * side, z: d.z - fz * f + rz * side, y: Math.max(0.6, d.y + up - 1) });
+    const ev = run(g, 40, NONE, g.step({ ...NONE, fire: true })); return { hit: ev.some((e) => e.k === 'hit'), miss: ev.some((e) => e.k === 'miss') };
+  };
+  for (const assist of [true, false]) {
+    const tag = assist ? 'help on' : 'help off';
+    for (const [what, f, up, side] of [['1 m ahead', 1, 0, 0], ['inside arm\'s reach', 0, 0, 0], ['2 m ahead and 3 m to the side', 2, 0, 3], ['8 m straight below', 0.5, 8, 0], ['14 m below, 4 m ahead', 4, 14, 0], ['20 m below, 2 m ahead', 2, 20, 0], ['10 m below and beside', 1, 10, 3], ['25 m straight below, 4 m ahead', 4, 25, 0]])
+      ok(at(assist, f, up, side).hit, `a blast at a hijacker ${what} hits it (${tag})`);
+  }
+  const g = night(1); Object.assign(g.hero, { state: 'fly', y: 40 }); const ev = run(g, 120, NONE, g.step({ ...NONE, fire: true }));
+  const m = ev.find((e) => e.k === 'miss'); ok(m && !ev.some((e) => e.k === 'hit') && Math.hypot(m.x - g.hero.x, m.z - g.hero.z) > 20, 'a blast at nothing ends in a miss, out where it stopped'); }
+
 // ---- seeded: the same seed plays the same show ----
 { const h = (seed) => { const g = night(seed); return createHash('sha256').update(JSON.stringify(run(g, SHOW.first + SHOW.callMax + 90 * TPS))).digest('hex').slice(0, 16); };
   ok(h(4) === h(4) && h(4) !== h(5), 'the same seed plays the same show; another seed, another'); }

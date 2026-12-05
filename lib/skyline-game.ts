@@ -35,6 +35,12 @@ export const TAKEOFF_T = 24, LAND_T = 20, SWITCH_T = 22, SWITCH_CD = 30, HURT_T 
 export const BLAST_CD = 9, BLAST_SPEED = 70, BLAST_LIFE = 90, CHARGE_FROM = 14, CHARGE_T = 50, BEAM_T = 22, BEAM_RANGE = 90, BEAM_R = 3.2;
 /** aim assist: half-angle of the cone in front (radians) that a blast will home in on, and how far it looks */
 export const AIM = { assist: 0.85, strict: 0.6 } as const, AIM_ENZO = 0.25, AIM_RANGE = 95, SPLASH_ENZO = 5;
+/** the chase camera's spot behind the hero (the scene places it here): the player aims with what it shows, so the aim assist
+ *  also measures its cone from there. From the hero alone, a drone a few metres to the side or straight below looked dead
+ *  ahead on screen yet sat far outside the cone (and anything steeper than 72° was refused outright), so a blast fired at
+ *  point-blank range or from above flew off level and missed. Within AIM_NEAR any target the camera can see, at any height,
+ *  can be locked. */
+export const CAM_BACK = 9, CAM_UP = 3.2, AIM_NEAR = 40; // 40, not 24: a first-timer 25 m straight above a hijacker missed (the look-down camera shows that far)
 export const HP = { assist: 7, strict: 5 } as const;
 
 export type Who = 'dora' | 'enzo';
@@ -182,7 +188,7 @@ export interface Input {
 }
 export const NONE: Input = { mx: 0, sx: 0, up: false, down: false, boost: false, turn: 0, look: 0, fire: false, swap: false };
 export type Ev =
-  | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'charged' } | { k: 'beam'; hits: number }
+  | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'miss'; x: number; y: number; z: number } | { k: 'charged' } | { k: 'beam'; hits: number }
   | { k: 'hit'; x: number; y: number; z: number; kill: boolean; boss: boolean } | { k: 'drone' } | { k: 'stolen'; left: number } | { k: 'slip' } | { k: 'catch' } | { k: 'splash' }
   | { k: 'deliver'; pad: string } | { k: 'hurt'; hp: number } | { k: 'ko' } | { k: 'switch'; who: Who } | { k: 'stage'; n: number } | { k: 'clear'; n: number }
   | { k: 'phase'; n: number } | { k: 'windup'; a: BossAttack } | { k: 'strike'; a: BossAttack } | { k: 'win' } | { k: 'fail'; why: string } | { k: 'armor'; x?: number; y?: number; z?: number }
@@ -561,9 +567,13 @@ export class SkylineGame {
     const h = this.hero, [fx, fz] = fwdOf(h.yaw), cone = (this.assist ? AIM.assist : AIM.strict) + (this.who === 'enzo' ? AIM_ENZO : 0); let best: number | null = null, bs = Infinity;
     const cand: [number, number, number, number][] = this.drones.filter((d) => d.state !== 'defeat').map((d) => [d.id, d.x, d.y, d.z]);
     if (this.boss && this.boss.state !== 'defeat' && this.boss.state !== 'rise') cand.push([0, BOSS.x, BOSS.cab, BOSS.z]);
+    // the camera's eye, CAM_BACK behind the hero and CAM_UP above the body
+    const ex = h.x - fx * CAM_BACK, ez = h.z - fz * CAM_BACK;
     for (const [id, x, y, z] of cand) {
-      const dx = x - h.x, dy = y - (h.y + BODY_Y), dz = z - h.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy); if (d > AIM_RANGE + (id === 0 ? 30 : 0) || d < 0.5) continue;
-      const yaw = Math.acos(clamp((dx * fx + dz * fz) / Math.max(flat, 1e-6), -1, 1)); if (flat > 3 && yaw > cone) continue; if (Math.atan2(Math.abs(dy), flat) > 1.25) continue;
+      const dx = x - h.x, dy = y - (h.y + BODY_Y), dz = z - h.z, flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy); if (d > AIM_RANGE + (id === 0 ? 30 : 0)) continue;
+      const yawH = Math.acos(clamp((dx * fx + dz * fz) / Math.max(flat, 1e-6), -1, 1)), cx = x - ex, cz = z - ez, cf = Math.hypot(cx, cz);
+      const yawE = Math.acos(clamp((cx * fx + cz * fz) / Math.max(cf, 1e-6), -1, 1)), yaw = Math.min(yawH, yawE);
+      if (flat > 3 && yaw > cone) continue; if (d > AIM_NEAR && Math.atan2(Math.abs(dy), flat) > 1.25) continue;
       const s = yaw * 40 + d; if (s < bs) { bs = s; best = id; }
     }
     return best;
@@ -586,9 +596,11 @@ export class SkylineGame {
   private tickShots(ev: Ev[]) {
     for (const s of this.shots) {
       s.t++; const tg = s.to === null ? null : s.to === 0 ? (this.boss && this.boss.state !== 'defeat' ? { x: BOSS.x, y: BOSS.cab, z: BOSS.z, r: BOSS.r - 2.5 } : null) : (() => { const d = this.drones.find((q) => q.id === s.to && q.state !== 'defeat'); return d ? { x: d.x, y: d.y, z: d.z, r: 1.6 } : null; })();
-      if (tg) { const dx = tg.x - s.x, dy = tg.y - s.y, dz = tg.z - s.z, d = Math.hypot(dx, dy, dz); if (d < tg.r + BLAST_SPEED * DT) { s.t = BLAST_LIFE; this.hitTarget(s.to!, s, ev); continue; } s.vx = dx / d * BLAST_SPEED; s.vy = dy / d * BLAST_SPEED; s.vz = dz / d * BLAST_SPEED; }
+      if (tg) { const dx = tg.x - s.x, dy = tg.y - s.y, dz = tg.z - s.z, d = Math.hypot(dx, dy, dz); if (d < tg.r + BLAST_SPEED * DT) { s.t = BLAST_LIFE + 1; this.hitTarget(s.to!, s, ev); continue; } s.vx = dx / d * BLAST_SPEED; s.vy = dy / d * BLAST_SPEED; s.vz = dz / d * BLAST_SPEED; }
       s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT;
-      if (!tg) { for (const d of this.drones) if (d.state !== 'defeat' && Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) < 2) { s.t = BLAST_LIFE; this.hitTarget(d.id, s, ev); break; } if (s.t < BLAST_LIFE && insideSolid(s.x, s.y, s.z, 0.01, this.solids)) s.t = BLAST_LIFE; }
+      if (!tg) { for (const d of this.drones) if (d.state !== 'defeat' && Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) < 2) { s.t = BLAST_LIFE + 1; this.hitTarget(d.id, s, ev); break; } if (s.t < BLAST_LIFE && insideSolid(s.x, s.y, s.z, 0.01, this.solids)) s.t = BLAST_LIFE; }
+      // a blast that ends without hitting anything (into a wall, or out of range) says so: a puff and a tick where it ends
+      if (s.t === BLAST_LIFE) ev.push({ k: 'miss', x: s.x, y: s.y, z: s.z });
     }
     this.shots = this.shots.filter((s) => s.t < BLAST_LIFE);
   }

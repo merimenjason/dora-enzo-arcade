@@ -6,7 +6,7 @@ import {
   SkylineGame, NONE, STAGES, RINGS, PADS, SOLIDS, LAND_ORDER, BOSS, CRANE, GLUTTONS, BOOST, SPEED, CLIMB, BODY_Y, BEAM_T, CHARGE_T, HP, TPS,
   padById, fwdOf, insideSolid, parseSave, freshSave, record, HERO_CLIPS, SAVE_KEY, rng as rngT,
 } from '../.checks/skyline-game.js';
-import { FreeFlight, FREE_KEY, FREE_KEY_V1, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, STALLS, FLYER, FLYER_SITE, flyerSpin, parseFree, freshFree, freePad, migrateFree } from '../.checks/skyline-free.js';
+import { FreeFlight, FREE_KEY, FREE_KEY_V1, FREE_KEY_V2, FREE_PADS, FREE_SOLIDS, ROOFTOPS, SITES, TOKENS, COURSES, EVENT_KINDS, LOOPS, JETS, STALLS, FLYER, FLYER_SITE, flyerSpin, parseFree, freshFree, freePad, migrateFree, resumePad, resumeWhere } from '../.checks/skyline-free.js';
 import { DISTRICTS, WORLD, districtAt, districtPads } from '../.checks/skyline-districts.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 const I = (o = {}) => ({ ...NONE, ...o });
@@ -157,7 +157,7 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
   const clear = (x, y, z, R) => !insideSolid(x, y, z, R, FREE_SOLIDS);
   const toward = (g, x, y, z) => { const h = g.hero, dx = x - h.x, dz = z - h.z; h.yaw = Math.atan2(-dx, -dz); const dy = y - (h.y + BODY_Y); return { mx: Math.hypot(dx, dz) > 1 ? 1 : 0, up: dy > 0.5, down: dy < -0.5 }; };
   const landOn = (g, p) => { for (let k = 0; k < 1500 && g.hero.state !== 'stand'; k++) { const h = g.hero, d = Math.hypot(p.x - h.x, p.z - h.z); g.step(I(d > 2 ? (h.y < p.y + 5 ? { up: true } : { ...toward(g, p.x, p.y + 6, p.z), down: false }) : { down: true })); } };
-  ok(FREE_KEY === 'skyline-free-v2' && FREE_KEY_V1 === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key (v2 since the districts), apart from the story');
+  ok(FREE_KEY === 'skyline-free-v3' && FREE_KEY_V2 === 'skyline-free-v2' && FREE_KEY_V1 === 'skyline-free-v1' && FREE_KEY !== SAVE_KEY, 'Free Flight saves under its own key (v3 since the last spot), apart from the story');
   const st = new SkylineGame({ seed: 1 }); ok(!st.free && st.pads === PADS && st.solids === SOLIDS, 'the story keeps its own five pads and its solids');
   const dp = districtPads().length; ok(dp === 13 && ROOFTOPS.length === 12 + dp && !ROOFTOPS.includes('merlion') && FREE_PADS.length === 13 + dp && new Set(FREE_PADS.map((p) => p.id)).size === FREE_PADS.length, `${ROOFTOPS.length} rooftops to land on, every id its own (the Merlion Park pad is at ground level)`);
   ok(TOKENS.length === 70 && COURSES.length === 8 && EVENT_KINDS.length === 5, 'seventy tokens, eight courses, five kinds of event');
@@ -253,14 +253,26 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
     const m = free({ seed: 1 }), mp = freePad('merlion'); air(m, mp.x, mp.y + 3, mp.z); run(m, { down: true }, 200); ok(m.hero.pad === 'merlion' && m.save.roofs.length === 0, 'the Merlion Park pad is not a rooftop'); }
   // stars unlock jet colours; the save round-trips and drops junk
   { const g = free(); g.save.stars = 14; const t0 = TOKENS[0]; air(g, t0[0], t0[1] - BODY_Y, t0[2]); const ev = run(g, {}, 1); ok(ev.some((e) => e.k === 'unlock' && e.name === 'Gold jets'), 'fifteen stars unlock gold jets');
-    const s = JSON.parse(JSON.stringify(g.save)), back = parseFree(JSON.stringify(s)); ok(back.stars === 15 && back.tokens.includes(0) && back.v === 2, 'the Free Flight save loads back');
+    const s = JSON.parse(JSON.stringify(g.save)), back = parseFree(JSON.stringify(s)); ok(back.stars === 15 && back.tokens.includes(0) && back.v === 3, 'the Free Flight save loads back');
     s.sky = 'golden'; ok(parseFree(JSON.stringify(s)).sky === 'golden', 'the picked sky is kept'); s.sky = 'storm'; ok(parseFree(JSON.stringify(s)).sky === 'day' && freshFree().sky === 'day', 'an unknown sky is day, as is a fresh log'); s.sky = 'day';
     s.jet = 'gold'; ok(parseFree(JSON.stringify(s)).jet === 'gold', 'an unlocked jet colour is kept'); s.jet = 'violet'; ok(parseFree(JSON.stringify(s)).jet === 'teal', 'a locked one is not');
-    ok(JSON.stringify(parseFree('{nope')) === JSON.stringify(freshFree()) && parseFree(JSON.stringify({ v: 3, stars: 9 })).stars === 0, 'a broken or other-version save is a fresh one');
+    ok(JSON.stringify(parseFree('{nope')) === JSON.stringify(freshFree()) && parseFree(JSON.stringify({ v: 4, stars: 9 })).stars === 0, 'a broken or other-version save is a fresh one');
     // a v1 save (from before the districts) carries over: every id and token index means the same thing
     const v1 = JSON.stringify({ v: 1, stars: 20, tokens: [0, 29], roofs: ['guoco', 'tree-tall'], bests: { helix: 700 }, finished: ['helix'], par: [], events: { cat: 3, pack: 1 }, jet: 'gold' });
-    const mig = migrateFree(null, v1); ok(mig.sky === 'day', 'a v1 log flies by day'); ok(mig.v === 2 && mig.stars === 20 && mig.tokens.join() === '0,29' && mig.roofs.join() === 'guoco,tree-tall' && mig.bests.helix === 700 && mig.events.cat === 3 && mig.jet === 'gold', 'a v1 save carries over into v2');
-    ok(migrateFree(JSON.stringify({ ...freshFree(), stars: 2 }), v1).stars === 2 && JSON.stringify(migrateFree(null, null)) === JSON.stringify(freshFree()) && JSON.stringify(migrateFree(null, '{bad')) === JSON.stringify(freshFree()), 'a v2 save wins over v1; none or a broken one is a fresh start, never a crash');
+    const mig = migrateFree(null, null, v1); ok(mig.sky === 'day', 'a v1 log flies by day'); ok(mig.v === 3 && mig.at === null && mig.stars === 20 && mig.tokens.join() === '0,29' && mig.roofs.join() === 'guoco,tree-tall' && mig.bests.helix === 700 && mig.events.cat === 3 && mig.jet === 'gold', 'a v1 save carries over into v3 (no last spot: Merlion Park)');
+    ok(migrateFree(null, JSON.stringify({ ...freshFree(), v: 2, at: undefined, stars: 2 }), v1).stars === 2 && JSON.stringify(migrateFree(null, null, null)) === JSON.stringify(freshFree()) && JSON.stringify(migrateFree(null, null, '{bad')) === JSON.stringify(freshFree()), 'a v2 save wins over v1; none or a broken one is a fresh start, never a crash');
+    { const v2 = JSON.stringify({ v: 2, stars: 31, tokens: [4], roofs: ['guoco'], bests: {}, finished: [], par: [], events: { cat: 1 }, jet: 'gold', sky: 'night', shows: 1 }), m = migrateFree(null, v2, v1);
+      ok(m.v === 3 && m.stars === 31 && m.sky === 'night' && m.shows === 1 && m.tokens.join() === '4' && m.at === null, 'a v2 save carries over into v3, sky and shows and all');
+      ok(migrateFree(JSON.stringify({ ...freshFree(), stars: 5 }), v2, v1).stars === 5, 'and a v3 save wins over both'); }
+    // where the hero last was: kept, checked, and Free Flight carries on from the pad nearest it
+    { const roof = freePad('fullerton'), sv = { ...freshFree(), stars: 3, at: { x: roof.x + 6, z: roof.z - 4, yaw: 1.2 } }, back3 = parseFree(JSON.stringify(sv));
+      ok(back3.at && back3.at.x === roof.x + 6 && back3.at.yaw === 1.2, 'the last spot is saved');
+      ok(parseFree(JSON.stringify({ ...sv, at: { x: 'a', z: 1, yaw: 0 } })).at === null && parseFree(JSON.stringify({ ...sv, at: { x: 1e6, z: 0, yaw: 0 } })).at === null, 'a junk or out-of-the-world spot is dropped');
+      ok(resumePad(null).id === 'merlion' && resumePad(back3.at).id === 'fullerton' && /Fullerton/.test(resumeWhere(back3.at).pad) && resumeWhere(back3.at).district.length > 0, 'it resolves to the nearest pad and its district (Merlion Park with none)');
+      const g3 = new FreeFlight({ seed: 1, save: back3 }); ok(g3.hero.pad === 'fullerton' && g3.hero.state === 'stand' && g3.hero.x === roof.x && g3.hero.y === roof.y && g3.hero.yaw === 1.2, 'a saved Free Flight carries on standing on that pad, facing the same way');
+      const ev3 = run(g3, {}, 120); ok(!ev3.some((e) => e.k === 'roof' || e.k === 'land') && g3.hero.state === 'stand', 'standing there again is not a new landing');
+      Object.assign(g3.hero, { x: 10, z: 20, yaw: -0.5 }); const now = g3.saveNow; ok(now.at.x === 10 && now.at.z === 20 && now.at.yaw === -0.5 && now.stars === 3 && g3.save.at !== now.at, 'saveNow is the save with where the hero is now');
+      const gf = new FreeFlight({ seed: 1, save: freshFree() }); ok(gf.hero.pad === 'merlion', 'a fresh save still starts at Merlion Park'); }
     const junk = parseFree(JSON.stringify({ v: 1, stars: -4, tokens: [1, 1, 99, 'x'], roofs: ['skypark', 'mars'], bests: { helix: 300, nope: 5 }, finished: ['helix', 'zz'], events: { cat: 2.4, dog: 3 } }));
     ok(junk.stars === 0 && junk.tokens.join() === '1' && junk.roofs.join() === 'skypark' && junk.bests.helix === 300 && !('nope' in junk.bests) && junk.finished.join() === 'helix' && junk.events.cat === 2, 'junk in a save is dropped');
     const g2 = new FreeFlight({ seed: 1, save: back }); ok(g2.save.tokens.includes(0) && g2.tokensLeft === TOKENS.length - 1 && g2.save !== back, 'a new Free Flight picks up the saved progress (as a copy)');
