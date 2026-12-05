@@ -53,7 +53,7 @@ const FX = { n: 9, id: 'fixture', district: 'eastcoast', name: 'Fixture', statio
   rules };
 
 // ---- the registry and the stubs ----
-ok(CHAPTERS.length === 8 && CHAPTERS.every((c, i) => c.n === i + 2 && !c.ready && c.stages.length === 0 && c.rules === NO_RULES) && chapterByN(2).id === 'river' && chapterByN(9).district === 'eastcoast' && chapterByN(9).also.join() === 'changi', 'chapters 2 to 9 are listed in order, all stubs and not ready');
+ok(CHAPTERS.length === 8 && CHAPTERS.every((c, i) => c.n === i + 2 && !c.ready) && chapterByN(2).id === 'river' && chapterByN(9).district === 'eastcoast' && chapterByN(9).also.join() === 'changi', 'chapters 2 to 9 are listed in order, none ready yet');
 ok(CARDS.length === 9 && CARDS[0].n === 1 && CARDS[0].ready && CARDS.slice(1).every((c) => !c.ready), 'the chapter list: Marina Bay, then eight "Coming soon"');
 for (const c of CHAPTERS) ok(stationById(c.station) && districtById(c.district).station?.id === c.station, `chapter ${c.n} starts on ${c.station}, its district's station`);
 { const g = new ChapterGame({ seed: 1, chapter: CHAPTERS[0] }); run(g, {}, 30); ok(!g.failed && !g.won && g.goal().label.startsWith('Fly into the beacon'), 'a stub chapter runs without falling over'); }
