@@ -308,7 +308,7 @@ const rules: ChapterRules = {
     }
     if (n === 1) {
       const k = gifts(g), c = nextGift(s), held = s.gifts.filter((q) => q.state === 'held').length;
-      if (c && (!held || flat(h.x, h.z, c.x, c.z) < GIFTS.near)) return at(c.x, c.y, c.z, `Catch the gold gift: get under it in its column of light (${s.delivered} of ${k.need} in the basket)`, 'item');
+      if (c && (!held || flat(h.x, h.z, c.x, c.z) < GIFTS.near)) return at(c.x, c.y, c.z, `Get under the gold gift, in its column of light, to catch it (${s.delivered} of ${k.need} in the basket)`, 'item');
       if (held) return at(BASKET.x, BASKET.y + BASKET.top + 1.5, BASKET.z, `Fly low over the basket at the tree's foot: drop ${held === 1 ? 'the gift' : `all ${held} gifts`} in`, 'ring');
       const [x, z] = ION_DROP[s.gifts.length % ION_DROP.length];
       return at(x, DROP_Y, z, 'The riders on ION Orchard are about to tip another gift', 'item');
