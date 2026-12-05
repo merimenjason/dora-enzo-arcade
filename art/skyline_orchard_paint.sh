@@ -1,0 +1,42 @@
+#!/bin/zsh
+# Skyline Guardians, chapters round, Orchard Road (packet A-orchard): paints Orchard's art with Codex (built-in image
+# generation), one job per picture, all in parallel:
+# - the two museum-miniature paintings the generated meshes come from (painted-istana, painted-tangs: the Hunyuan3D-2.1
+#   Space turns each into a mesh, see docs/skyline-chapters-notes/A-orchard.md);
+# - the district's eight tiles (ion-led at 1024, ngee-ann, wisma-blue, paragon, mandarin, plaza-sing, istana-wall,
+#   xmas-bulbs), with the existing glass-a and Esplanade tiles as the style reference;
+# - and each tile's night pair (night-<tile>), painted over its own day tile so the layout lines up.
+#   zsh art/skyline_orchard_paint.sh <src> [name ...]
+# <src> is a folder outside the repo. With no names it paints every day picture, then every night tile whose day tile is
+# there; a picture already painted is skipped (delete its PNG to paint it again). Then python3 art/skyline_orchard_tex.py
+# <src> turns them into webp and art/blender/skyline_orchard.py builds the models.
+D=${1:?src folder}; shift; R=${0:A:h:h}/public/art/skyline; mkdir -p $D; cd $D
+for f in glass-a esplanade glass-c; do [[ -f ref-$f.png ]] || python3 -c "from PIL import Image; Image.open('$R/$f.webp').convert('RGB').save('ref-$f.png')"; done
+STYLE="Style: painted storybook 3D-animation look like the attached reference textures, bright tropical daylight, rich clean colour, soft brushwork. No text, no letters, no numbers, no logos, no signs with writing, no watermark."
+TILE="Image: SQUARE 1024x1024. Seamless tileable texture (the left edge continues into the right edge and the top into the bottom), flat front-on, evenly lit, no perspective, filling the whole canvas edge to edge, no sky:"
+MINI="Image: SQUARE 1024x1024. A single detailed collectible scale model of the subject, whole and centred, filling about 75% of the frame with clear empty margin on every side, nothing cut off. Three-quarter view from slightly above (about 25 degrees), so the front, one side and the top all show. Plain flat pure white seamless studio background, no floor texture, no ground plane, no water, no people, no trees, no railings, no text, no watermark, no props. Soft even overcast studio lighting from all sides with only a faint soft contact shadow directly under the base, no strong cast shadows, no specular glare, no rim glow. Accurate real-world proportions and silhouette, crisp readable forms, gently stylised painted look in soft warm colours like a high-quality 3D-printed and hand-painted museum miniature."
+NIGHT="Paint the attached facade tile (the reference) again, exactly the same building face with the same layout, the same number of floors and windows in the same places, the same frames, ledges and details, so the new tile lines up with the old one, but at night in Singapore: the walls and frames in deep blue night shade, and the windows lit from inside: roughly half of them glowing warm yellow-white and soft amber (a few in cool white), the rest dark blue glass, scattered irregularly so it looks lived in, not a pattern. No sky reflections, no moon, no stars, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective, no text, no letters, no logos."
+typeset -A P REF
+P[painted-istana]="$MINI Subject: the Istana, the white Palladian state house in Singapore, the whole building as a museum miniature. Three storeys, a long white facade with a colonnaded veranda on each floor, a central tower with a small cupola, louvred shutters, a grey-green hipped roof, and a short lawn plinth under it. Clean white walls, grey-green roof, the main front facing the viewer's left."
+P[painted-tangs]="$MINI Subject: the Tangs department store and the Singapore Marriott Tang Plaza Hotel on Orchard Road, as one museum miniature. A red-pillared low department store with a sweeping green glazed-tile Chinese pagoda roof with upturned eaves, joined to a slim square hotel tower whose top is crowned by a tiered green pagoda roof with upturned corners. Cream tower walls with window bands, red columns, green roof tiles, the street front facing the viewer's left."
+P[ion-led]="$TILE a section of ION Orchard's curved street front on Orchard Road, Singapore: a sweeping wall of pale silver-blue glass in a fine diamond grid of thin silver mullions, and behind the glass a huge LED media wall glowing with soft abstract colourful shapes (pink, violet and cyan swirls and soft bokeh dots, no text, no faces). $STYLE"
+P[ngee-ann]="$TILE the facade of Ngee Ann City (Takashimaya) on Orchard Road, Singapore: polished reddish-brown granite cladding in big square slabs with fine joints, tall narrow dark bronze-tinted vertical window slits in a regular rhythm, a heavy moulded granite ledge every few floors. Monumental, solid and warm. $STYLE"
+P[wisma-blue]="$TILE the facade of Wisma Atria on Orchard Road, Singapore: a wall of bright cobalt-blue and sky-blue glass panels in a grid of thin silver frames, a few panes catching soft cloud reflections, a slim white ledge every floor. $STYLE"
+P[paragon]="$TILE the facade of the Paragon shopping centre on Orchard Road, Singapore: cream-white stone cladding with a regular grid of tall bronze-framed windows, a slim gold trim band at every floor, elegant and upmarket. $STYLE"
+P[mandarin]="$TILE the tower facade of the Mandarin Orchard hotel on Orchard Road, Singapore: warm beige-cream concrete with a regular grid of square hotel room windows in dark frames, slim vertical ribs between the bays, a thin terracotta-coloured band every few floors. $STYLE"
+P[plaza-sing]="$TILE the facade of the Plaza Singapura mall at Dhoby Ghaut, Singapore: modern white and pale grey cladding panels with wide horizontal bands of green-tinted glass, thin bright orange accent lines between the floors. $STYLE"
+P[istana-wall]="$TILE the white Palladian wall of the Istana in Singapore, one storey high: smooth white plaster, two tall arched windows with dark green louvred timber shutters, slim white pilasters between them, a moulded cornice along the top and a plain plinth along the bottom. $STYLE"
+P[xmas-bulbs]="$TILE a Christmas light-up garland as hung over Orchard Road: thick strands of dark green fir garland running across the canvas, densely studded with round light bulbs glowing warm gold, white, red and soft pink, and small silver and gold stars and snowflake ornaments between them. Festive and bright. $STYLE"
+for f in ion-led ngee-ann wisma-blue paragon mandarin plaza-sing istana-wall; do P[night-$f]="Image: SQUARE 1024x1024. $NIGHT"; done
+P[night-ion-led]="Image: SQUARE 1024x1024. Paint the attached tile of ION Orchard's glass and LED media front (the reference) again with exactly the same layout of glass grid and mullions, but at night: the silver mullions in deep blue night shade, and the LED media wall behind the glass glowing brightly with the same soft abstract pink, violet and cyan swirls and bokeh dots, vivid against the dark. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective, no text, no faces, no logos."
+P[night-xmas-bulbs]="Image: SQUARE 1024x1024. Paint the attached Christmas garland tile (the reference) again with exactly the same strands, bulbs and ornaments in the same places, but at night: the fir garland in deep blue-green night shade, and every bulb glowing brightly warm gold, white, red and pink with a small soft halo, the stars twinkling. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective, no text, no letters, no logos."
+GO=(${@:-${(k)P}})
+for id in $GO; do
+  [[ -f $D/$id.png ]] && { echo "$id exists"; continue; }
+  refs=(-i $D/ref-glass-a.png -i $D/ref-esplanade.png)
+  [[ $id == painted-* ]] && refs=()
+  if [[ $id == night-* ]]; then [[ -f $D/${id#night-}.png ]] || { echo "$id waits for its day tile"; continue; }; refs=(-i $D/${id#night-}.png); fi
+  print -r -- "Generate ONE image with your built-in image generation tool, then copy it unmodified to $id.png in this folder. Do not draw it with code, do not edit it afterwards, write no other files and touch no git repository. ${P[$id]}" | codex exec --skip-git-repo-check -s workspace-write -C $D $refs -o $D/last-$id.txt - > $D/log-$id.txt 2>&1 &
+done
+wait
+for id in $GO; do echo "$id $(ls -la $D/$id.png 2>&1 | awk '{print $5}')"; done
