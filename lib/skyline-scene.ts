@@ -18,6 +18,7 @@ import { COURSES, ROOF_PADS, STALLS, TOKENS, TOKEN_KEYS, type FreeFlight, type S
 import { City } from './skyline-city';
 import { NightScene } from './skyline-night-scene';
 import { SHOW_AT } from './skyline-night';
+import { EDGE } from './skyline-world';
 import { ANCHORS, PACK, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
@@ -286,7 +287,7 @@ export class SkylineScene {
     // UVs (one ripple tile every 7.5 m wherever it is), so there is no seam where one sheet meets the next
     const worldUV = (g: T.BufferGeometry, x0 = 0, z0 = 0) => { const pos = g.attributes.position as T.BufferAttribute, uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x0) / 180, -(pos.getZ(i) + z0) / 180); return g; };
     this.add(worldUV(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2)), water, 0, -0.2, 0); this.waterM = water;
-    // beyond the flyable world (north, west and east): two rows of far towers, so the horizon is a city. Four facades in
+    // beyond the flyable world (north, west and east, set back past the soft edge's stop so a hero never reaches one): two rows of far towers, so the horizon is a city. Four facades in
     // four tints (blue glass, warm stone, green glass, HDB slabs), heights from 25 to 150 m, and shapes: plain blocks,
     // stepped towers, slim towers with a mast, long slab blocks and twin towers. Merged per facade: four draw calls.
     const far = [this.toon(this.t('glass-a.webp'), 0x8fb0d8, 0.2), this.toon(this.t('glass-b.webp'), 0xdcc0a0, 0.2), this.toon(this.t('glass-c.webp'), 0x8ccab0, 0.2), this.toon(this.t('hdb.webp'), 0xf4d8bc, 0.1)], fg: T.BufferGeometry[][] = [[], [], [], []];
@@ -300,7 +301,7 @@ export class SkylineScene {
       G.push(box(w, h, d, x, 0, z));
     };
     for (let k = 0; k < 64; k++) for (const row of [0, 1]) {
-      const u = (k + row * 0.5) / 63, side = k % 3, off = (row ? 120 : 45) + rf() * 40;
+      const u = (k + row * 0.5) / 63, side = k % 3, off = (row ? 120 : 45) + EDGE.stop + rf() * 40;
       const [x, z] = side === 0 ? [WORLD.x0 + u * (WORLD.x1 - WORLD.x0), WORLD.z0 - off] : side === 1 ? [WORLD.x0 - off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0)] : [WORLD.x1 + off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0) * 0.7];
       tower(x, z, row);
     }
