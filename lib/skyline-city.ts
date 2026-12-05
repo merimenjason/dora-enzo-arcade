@@ -31,6 +31,8 @@ const LODS = new Set(DISTRICTS.flatMap((d) => d.lods));
 const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', 'buddha-tooth', 'mariamman', 'flyer', 'stadium'];
 /** the chapters round's movers, which are not in props.glb: the node in their district's glb (docs/skyline-chapters.md, "Art
  *  list"), else a plain stand-in built here until that glb lands */
+/** where a shophouse-row look is modelled: Rochor's murals are in its own glb, the rest in props.glb */
+const rowLook = (look: string) => (look.startsWith('mural-') ? `rochor.glb#${look}` : `props.glb#${look}`);
 const MOVER_NODE: Partial<Record<Mover['kind'], string>> = { cablecar: 'sentosa.glb#cable-cabin', plane: 'changi.glb#jet', bike: 'eastcoast.glb#bike' };
 /** the chapters' rigs and props in public/art/skyline/kaki/ that have landed (docs/skyline-chapters.md, "Art list": kaki,
  *  props-story, rig-tug, rig-locker, rig-kite, rig-crawler, rig-lifter, rig-ribbon, rig-spray, rig-bottler). Listed by hand
@@ -171,7 +173,7 @@ export class City {
       }
       this.bake(this.placed(l.model, l.x, l.y, l.z, l.yaw), bucket);
     }
-    for (const r of d.rows) for (const u of rowUnits(r)) if (!isNew || has(`props.glb#${u.look}`)) this.bake(this.placed(`props.glb#${u.look}`, u.x, 0, u.z, u.yaw), buckets[cellOf(u.x, u.z)]);
+    for (const r of d.rows) for (const u of rowUnits(r)) { const lm = rowLook(u.look); if (!isNew || has(lm)) this.bake(this.placed(lm, u.x, 0, u.z, u.yaw), buckets[cellOf(u.x, u.z)]); }
     for (const tr of d.trees) tr.at.forEach(([x, z], i) => this.bake(this.placed(`props.glb#${tr.kind}`, x, 0, z, i * 2.1 + x * 0.1), buckets[cellOf(x, z)]));
     buckets.forEach((bucket, c) => { for (const [m, gs2] of bucket) { const me = new T.Mesh(mergeGeometries(gs2), m); me.receiveShadow = true; gs[c].add(me); for (const q of gs2) q.dispose(); } });
     for (const m of d.movers) { const mid = m.path[Math.floor(m.path.length / 2)]; this.mover(m, gs[cellOf(mid[0], mid[2])]); }

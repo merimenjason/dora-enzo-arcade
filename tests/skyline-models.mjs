@@ -105,7 +105,8 @@ const LODS = new Set(DISTRICTS.flatMap((d) => d.lods));
 ok(DISTRICTS.slice(0, 5).flatMap((d) => d.lods).join() === 'merlion,mbs,artscience,helix,anderson,fullerton,mariamman,buddha-tooth,flyer,flyer-terminal,stadium,flower-dome,cloud-forest', 'the first five districts\' far levels, as they were');
 for (const d of drawn) {
   for (const l of [...d.landmarks, ...d.fillers]) { refs.add(l.model); if (LODS.has(l.model.split('#')[1])) refs.add(`${l.model}-lod1`); }
-  for (const r of d.rows) for (const k of r.looks) refs.add(`props.glb#${k}`);
+  // murals live in rochor.glb, every other row look in props.glb (same rule as rowLook in lib/skyline-city.ts)
+  for (const r of d.rows) for (const k of r.looks) refs.add(k.startsWith('mural-') ? `rochor.glb#${k}` : `props.glb#${k}`);
   for (const t of d.trees) refs.add(`props.glb#${t.kind}`); for (const m of d.movers) { const own = MOVER_NODE[m.kind]; if (!own) refs.add(`props.glb#${m.kind}`); else if (files[own.split('.glb')[0]]) refs.add(own); }
 }
 for (const r of refs) { const [f, nm] = r.replace('.glb', '').split('#'); ok(files[f]?.nodes.some((q) => q.name === nm), `${r} is there`); }
