@@ -10,7 +10,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Skyline Guardians**: a new Merlion, rebuilt from photos of the real statue. It stands upright on a fish body of big ribbed scales, with a stepped, fluted mane, a big lion face with its mouth wide open, fins under the chin and the tail curling up the front. The base is now the blue mosaic waves on a grey granite pedestal. The water jet leaves from inside the mouth and looks like water, not a grey pipe. It reads as the Merlion from every side, by day and by night.
+- **Skyline Guardians**: a new, much more detailed Merlion, made from a painting of the statue turned into a 3D model. It has a carved lion's face with a roaring open mouth and fangs, a mane of flowing locks, a fish body of overlapping scales with fins, and a tail that curls up behind. It is cool off-white concrete, on breaking waves of blue mosaic with white crests, on a grey granite pedestal. The water jet leaves from inside the mouth and looks like water, not a grey pipe. It reads as the Merlion from every side, by day and by night, and from far away. It is the same size and in the same place, so nothing changes in Free Flight.
 - **Skyline Guardians**: the night show's light-trail hoops look like fireworks, not like the gold time-trial hoops. They are pink and cyan rings whose colour runs through the show's colours, the next one ringed with twinkling sparks, and the dotted line to them is pink and cyan too. The gold start hoops of the time trials stay hidden while the show is on.
 
 ### Fixed
