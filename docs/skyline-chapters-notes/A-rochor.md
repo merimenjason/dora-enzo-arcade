@@ -95,7 +95,7 @@ The data's Haji Lane and Serangoon rows ask for `props.glb#mural-a` to `mural-f`
 
 - **Nothing places `rochor-arch` or `rochor-bunting` yet.**
   - The arches go across Serangoon Road (`SERANGOON`, from (-110, -440) to (-340, -475)). Place each at a point on the road with yaw about -0.151, so its span (local z) lies across the road. The review layout uses x = -150, -175, … -275.
-  - The bunting goes along Haji Lane at y about 6, between the awnings, at yaw 0.
+  - The bunting's ends are at its origin's height (y 0), so place it at y 9 (the eaves) along Haji Lane, at yaw 0. The review layout uses x = -70, -55 and -40 at the lane's z.
 - **The kite call "on the Serangoon arches"** (-200, 12, roadZ) names light arches the data doesn't place. With an arch at x -200, the kite sits just under its crown (12.4).
 - The cat calls (the Haji awning, Tekka's east eave, the Tan Teng Niah balcony) and the tokens (above the dome at y 29, the Raffles veranda, the Tekka roof, Tan Teng Niah) all sit on or just off the modelled parts. The model sheets show them as yellow markers.
 
