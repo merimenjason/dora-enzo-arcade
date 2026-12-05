@@ -1,0 +1,787 @@
+/* Iron Whisker Express — 19th-Century Railway Timetable, Brass Plate & Parchment UI */
+
+.iw-shell {
+  --ink: #1b120b;
+  --paper: #f3e8cf;
+  --paper-deep: #e6d6b3;
+  --iron: #261b14;
+  --iron-lit: #38271c;
+  --brass: #c99238;
+  --brass-bright: #e4b65c;
+  --crimson: #a83324;
+  --verdigris: #2b6656;
+  --cream-text: #f3e8cf;
+  --muted-paper: #6e573e;
+  --muted-iron: #cbb998;
+
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0d1424;
+  color: var(--cream-text);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.iw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Cast-iron & riveted brass locomotive instrument plate (for in-flight HUD) */
+.iw-plate {
+  background: linear-gradient(180deg, #32231a 0%, #221710 100%);
+  border: 2.5px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(212, 162, 74, 0.42),
+    0 4px 0 #120b07,
+    0 8px 18px rgba(8, 5, 3, 0.45);
+  border-radius: 6px;
+}
+
+/* Warm cream railway stationery & ticket-stub card (Title, Depot, Victory, Pause) */
+.iw-parchment {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(130, 96, 48, 0.03) 0px,
+      rgba(130, 96, 48, 0.03) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, #f6ecd5 0%, #eadbbf 100%);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 2px #f6ecd5,
+    inset 0 0 0 3.5px #a88d5c,
+    0 6px 0 #140c07,
+    0 14px 32px rgba(8, 5, 3, 0.55);
+  border-radius: 5px;
+}
+
+/* Physical stamped enamel & brass buttons */
+.iw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 4px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #3d2c20 0%, #281c14 100%);
+  color: var(--cream-text);
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgba(244, 214, 148, 0.25),
+    0 3px 0 #120b07;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background 0.12s ease;
+}
+
+.iw-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4f3928 0%, #332419 100%);
+}
+
+.iw-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 214, 148, 0.18),
+    0 1px 0 #120b07;
+}
+
+.iw-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Light-paper secondary button when seated inside parchment cards */
+.iw-parchment
+  .iw-btn:not(.iw-btn-brass):not(.iw-btn-crimson):not(.iw-btn-verdigris) {
+  background: linear-gradient(180deg, #ede0c2 0%, #dcc99f 100%);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 240, 0.7),
+    0 3px 0 #2b1d12;
+}
+
+.iw-parchment
+  .iw-btn:not(.iw-btn-brass):not(.iw-btn-crimson):not(
+    .iw-btn-verdigris
+  ):hover:not(:disabled) {
+  background: linear-gradient(180deg, #f5ebd2 0%, #e5d4ae 100%);
+}
+
+.iw-btn-brass {
+  background: linear-gradient(180deg, #e7b857 0%, #c48b2d 100%);
+  color: #1c1108;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 210, 0.65),
+    0 3px 0 #140c07;
+}
+
+.iw-btn-brass:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f0c66c 0%, #d19634 100%);
+}
+
+.iw-btn-crimson {
+  background: linear-gradient(180deg, #c23d2d 0%, #8f261a 100%);
+  color: #fdf2e6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 198, 184, 0.35),
+    0 3px 0 #140c07;
+}
+
+.iw-btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(180deg, #d14736 0%, #a12c1e 100%);
+}
+
+.iw-btn-verdigris {
+  background: linear-gradient(180deg, #39806c 0%, #245749 100%);
+  color: #f0f7f2;
+  box-shadow:
+    inset 0 1px 0 rgba(196, 240, 224, 0.3),
+    0 3px 0 #140c07;
+}
+
+.iw-btn-verdigris:hover:not(:disabled) {
+  background: linear-gradient(180deg, #43917b 0%, #2c6656 100%);
+}
+
+/* Top Instrument Cluster */
+.iw-top {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.iw-top > * {
+  pointer-events: auto;
+}
+
+.iw-gauge-cluster {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 13px 8px 9px;
+}
+
+.iw-dial {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.iw-dial-svg {
+  display: block;
+  filter: drop-shadow(0 2px 0 #120b07);
+}
+
+.iw-gauge-readout {
+  min-width: 176px;
+}
+
+.iw-mono-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f3e4c2;
+  margin-bottom: 4px;
+}
+
+.iw-mono-row .iw-inline-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #edd082;
+}
+
+/* Miniature railway sleeper milepost track bar */
+.iw-rail-track {
+  position: relative;
+  height: 10px;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(220, 186, 122, 0.22) 0px,
+      rgba(220, 186, 122, 0.22) 3px,
+      transparent 3px,
+      transparent 9px
+    ),
+    #16100b;
+  border: 1.5px solid #0e0805;
+  margin-bottom: 7px;
+  overflow: hidden;
+}
+
+.iw-rail-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2d6b57 0%, #58a68a 100%);
+  border-right: 2.5px solid #f4d682;
+  transition: width 0.16s linear;
+}
+
+/* Boss boiler pressure bar */
+.iw-boss-plate {
+  padding: 9px 16px;
+  min-width: 280px;
+  max-width: 440px;
+  text-align: center;
+  border-color: #180c0a;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(208, 72, 54, 0.65),
+    0 4px 0 #120b07;
+}
+
+.iw-boss-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f4d382;
+  text-transform: uppercase;
+}
+
+.iw-boss-bar {
+  height: 10px;
+  background: #140c09;
+  border: 1.5px solid #0e0705;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 5px;
+}
+
+.iw-boss-bar-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    #c93828 0px,
+    #c93828 8px,
+    #a82a1d 8px,
+    #a82a1d 16px
+  );
+  transition: width 0.14s linear;
+}
+
+/* Track Fork Junction Switch Box */
+.iw-fork-box {
+  padding: 8px 13px;
+  min-width: 254px;
+}
+
+.iw-fork-row {
+  display: flex;
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.iw-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Storybook Telegraph Banner */
+.iw-banner {
+  position: absolute;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  z-index: 15;
+  pointer-events: none;
+  text-align: center;
+  max-width: min(92vw, 560px);
+}
+
+/* Bottom Train-Car Switchboard & Controls Rail */
+.iw-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  z-index: 13;
+  max-width: 96vw;
+}
+
+.iw-car-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.iw-car-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 74px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #1b130d;
+  border: 1.5px solid #6e5232;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f2e4c2;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.iw-car-chip:hover {
+  background: #2b1e14;
+  border-color: #d9a441;
+}
+
+.iw-car-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.iw-car-chip.fire {
+  background: #471812;
+  border-color: #e05434;
+  color: #ffdfd6;
+}
+
+.iw-car-chip.syn {
+  border-color: #d9a441;
+}
+
+.iw-mini-hp {
+  width: 100%;
+  height: 5px;
+  border-radius: 2px;
+  background: #100b07;
+  border: 1px solid #3a2a1c;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.iw-mini-hp > i {
+  display: block;
+  height: 100%;
+  background: #4fa874;
+}
+
+.iw-hint {
+  padding: 5px 15px;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #dfd0b0;
+  white-space: nowrap;
+  max-width: 94vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.iw-kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  margin: 0 2px;
+  border-radius: 3px;
+  background: #f0e3c4;
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 1.5px 0 var(--ink);
+  color: var(--ink);
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Fullscreen Vintage Broadsheet Overlays (Title, Pause, Victory, Game Over) */
+.iw-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 24;
+  background: radial-gradient(
+    circle at center,
+    rgba(12, 9, 8, 0.22),
+    rgba(9, 7, 10, 0.68)
+  );
+}
+
+.iw-broadsheet {
+  width: min(94vw, 620px);
+  padding: 24px 28px 20px;
+  text-align: center;
+}
+
+.iw-crest-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: #7c2b21;
+}
+
+.iw-title-duo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 6px;
+}
+
+.iw-title-portrait {
+  height: 62px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(27, 18, 11, 0.35));
+}
+
+.iw-rule {
+  flex: 1;
+  max-width: 90px;
+  height: 2px;
+  background: #9c7e4e;
+}
+
+.iw-kicker {
+  margin: 0 0 4px;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7c2b21;
+}
+
+.iw-title-main {
+  margin: 0 0 10px;
+  font-size: clamp(28px, 4.4vw, 44px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.iw-copy {
+  margin: 0 0 16px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #3b2a1c;
+}
+
+.iw-stamp-record {
+  display: inline-block;
+  margin: 0 0 14px;
+  padding: 4px 12px;
+  border: 1.5px dashed #2b6656;
+  background: rgba(43, 102, 86, 0.09);
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1f4f42;
+}
+
+.iw-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.iw-controls-strip {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1.5px solid #c2aa7c;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  color: #4d3824;
+}
+
+/* Canyon Railyard Depot — Timber Workshop & Ticket-Stub Draft Dock */
+.iw-depot-dock {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 1080px);
+  padding: 13px 16px 14px;
+  z-index: 20;
+}
+
+.iw-depot-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid rgba(196, 152, 76, 0.35);
+}
+
+.iw-depot-heading {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f4d786;
+  letter-spacing: 0.02em;
+}
+
+.iw-depot-sub {
+  font-size: 12.5px;
+  color: #d6c5a3;
+  margin-top: 2px;
+}
+
+.iw-reorder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 11px;
+}
+
+.iw-reorder-label {
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #d6c096;
+  text-transform: uppercase;
+}
+
+.iw-order-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #1b130d;
+  border: 1.5px solid #7d5d36;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f3e4c2;
+}
+
+.iw-order-arrow {
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  background: #d8c296;
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.iw-order-arrow:hover:not(:disabled) {
+  background: #f0dfb8;
+}
+
+.iw-order-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+/* Vintage Railway Ticket-Stub Draft Cards */
+.iw-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.iw-ticket-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(130, 96, 48, 0.03) 0px,
+      rgba(130, 96, 48, 0.03) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    #f3e7cc;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 #120b07;
+}
+
+.iw-ticket-card.uncommon {
+  border-top: 5px solid #2b6656;
+}
+
+.iw-ticket-card.rare {
+  border-top: 5px solid #a83324;
+}
+
+.iw-ticket-card.common {
+  border-top: 5px solid #8a642c;
+}
+
+.iw-ticket-stub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 5px;
+  border-bottom: 1.5px dashed #ab9266;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b5234;
+}
+
+.iw-ticket-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+.iw-ticket-thumb {
+  flex: none;
+  width: 78px;
+  height: 52px;
+  object-fit: contain;
+  padding: 3px;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 60%, #3a2d24, #1f1713);
+  border: 1.5px solid #2b1d12;
+}
+
+.iw-ticket-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.iw-ticket-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #3d2c1c;
+}
+
+.iw-ticket-syn {
+  padding: 4px 7px;
+  border-left: 3px solid #2b6656;
+  background: rgba(43, 102, 86, 0.09);
+  font-size: 11px;
+  font-weight: 700;
+  color: #1f4f42;
+}
+
+.iw-ticket-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid #cdb78e;
+}
+
+.iw-ticket-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4f3518;
+}
+
+.iw-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.iw-stat-cell {
+  background: #eadbbf;
+  border: 1.5px solid #9c8256;
+  border-radius: 4px;
+  padding: 9px 8px;
+}
+
+.iw-stat-cell strong {
+  display: block;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.iw-stat-cell span {
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b5234;
+}
+
+@media (max-width: 820px) {
+  .iw-draft-grid {
+    grid-template-columns: 1fr;
+  }
+  .iw-depot-dock {
+    max-height: 60dvh;
+    overflow-y: auto;
+  }
+  .iw-hint {
+    display: none;
+  }
+}

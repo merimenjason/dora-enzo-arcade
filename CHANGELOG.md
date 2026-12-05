@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Iron Whisker Express** (`/iron-whisker`, game 121): a hand-painted storybook gouache train-synergy roguelite starring Dora and Enzo. Scramble inside and atop a modular brass steam locomotive across three acts (Moonlit Viaducts, Redrock Storm Canyon, Thunderstorm Boss Bridge), draft and reorder ten modular train cars at Canyon Railyard Depots to wire six adjacent synergies, uncouple burning rear cars into pursuers, and derail the Iron Cougar Dreadnought. Features 22 original painted WebP assets, an analog brass steam pressure dial, railway ticket-stub workshop cards, smart partner AI, instant drop-in 2P co-op, adaptive Web Audio soundscape, and persistent synergy codex saves (`iron-whisker-v1`).
 - **Skyline Guardians**: Marina Bay Lights. Pick Night on the log's sky picker (L) in Free Flight and the city lights up: lit windows, the Marina Bay Sands SkyPark, the Helix, the Supertrees, the Flyer's rim and a floodlit Merlion, with lamps and their reflections on the bay, a night hush and crickets. Every three minutes or so Marina Bay puts on a fireworks show, and SwarmCo tries to hijack it: fly to the bay, blast the hijackers off the three launch barges before their meters fill, fly the light trail of seven hoops through the bursts, then watch the finale frame the skyline while the camera holds for a photo. Up to 16 stars a show, and the first show unlocks the Marina lights paint job in the Workshop.
 
 ### Changed
