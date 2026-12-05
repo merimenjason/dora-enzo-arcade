@@ -71,12 +71,14 @@ skin = os.path.join(ART, f'panel-{WHO}.webp')
 PACK = {}
 def add(name, prim, loc, mt, **kw):
     getattr(bpy.ops.mesh, prim)(location=loc, **kw); o = C.active_object; o.name = name; o.data.materials.append(mt); to_bone(o, 'body'); PACK[name] = o; return o
-o = add('pack-box', 'primitive_cube_add', (0, 0.2, 0.47), mat('pack-top', img=skin, offset=(0, -0.32, 0))); o.scale = (0.15, 0.06, 0.13)
-dark = mat('dark', 0x34404a); panel = mat('panel', img=skin); fanm = mat('fan', img=os.path.join(ART, 'fan.webp'), alpha=True)
+# PACK in lib/skyline-suits.ts: a canister either side of the spine (the tail free between them), a dark pad holding each
+# to the back, a fan ring on top
+top = mat('pack-top', img=skin, offset=(0, -0.32, 0)); dark = mat('dark', 0x34404a); panel = mat('panel', img=skin); fanm = mat('fan', img=os.path.join(ART, 'fan.webp'), alpha=True)
 for s in (-1, 1):
-    a = add(f'pack-arm{s}', 'primitive_cube_add', (s * 0.2, 0.22, 0.55), dark); a.scale = (0.1, 0.0175, 0.0175)
-    r = add(f'pack-ring{s}', 'primitive_cylinder_add', (s * 0.32, 0.22, 0.55), panel, radius=0.11, depth=0.06, vertices=20, end_fill_type='NOTHING')
-    f = add(f'pack-fan{s}', 'primitive_circle_add', (s * 0.32, 0.22, 0.56), fanm, radius=0.105, vertices=24, fill_type='NGON')
+    add(f'pack-can{s}', 'primitive_cylinder_add', (s * 0.143, 0.143, 0.35), top, radius=0.032, depth=0.12, vertices=20)
+    a = add(f'pack-pad{s}', 'primitive_cube_add', (s * 0.134, 0.09, 0.35), dark); a.scale = (0.01, 0.02, 0.05)
+    r = add(f'pack-ring{s}', 'primitive_cylinder_add', (s * 0.143, 0.143, 0.417), panel, radius=0.036, depth=0.016, vertices=20, end_fill_type='NOTHING')
+    f = add(f'pack-fan{s}', 'primitive_circle_add', (s * 0.143, 0.143, 0.424), fanm, radius=0.031, vertices=20, fill_type='NGON')
     r.data.polygons.foreach_set('use_smooth', [True] * len(r.data.polygons))
 
 # ----------------------------------------------------------------------------------------------------- configurations
@@ -95,10 +97,10 @@ def apply(cfg):
     on = parts_for(cfg)
     for n, o in PARTS.items():
         if o.type == 'MESH': o.hide_render = n not in on
-    big = cfg.get('thrusters', 0) >= 1  # the scene hides its own rings and arms under the new ducts and scales the fans 1.35
+    big = cfg.get('thrusters', 0) >= 1  # the scene hides its own rings under the new ducts and scales the fans 1.25
     for n, o in PACK.items():
-        if n.startswith('pack-ring') or n.startswith('pack-arm'): o.hide_render = big
-        if n.startswith('pack-fan'): o.scale = (1.35,) * 3 if big else (1,) * 3
+        if n.startswith('pack-ring'): o.hide_render = big
+        if n.startswith('pack-fan'): o.scale = (1.25,) * 3 if big else (1,) * 3
 
 # ----------------------------------------------------------------------------------------------------- render setup
 SC.render.engine = 'BLENDER_EEVEE'; SC.view_settings.view_transform = 'Standard'; SC.render.film_transparent = False

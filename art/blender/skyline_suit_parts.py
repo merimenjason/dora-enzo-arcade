@@ -127,145 +127,137 @@ def anchor(name, bone, at, d=(0, 0, -1)):
     e = bpy.data.objects.new(name, None); e.location = at; e.rotation_euler = Vector((0, 0, 1)).rotation_difference(Vector(d).normalized()).to_euler(); e['bone'] = bone; e.empty_display_size = 0.03
     SC.collection.objects.link(e); ANCHORS.append(e); return e
 
-# Fan pack as the scene builds it (lib/skyline-scene.ts fig()): box centre (0, 0.20, 0.47), fans at (+-0.32, 0.22, 0.55),
-# ring r 0.11, jets under them at z 0.35.
-FAN = 0.33; FY = 0.22; FZ = 0.55
+# Fitted to the swept body (docs/skyline-suits.md, "Fit"): both heroes skinned through every clip the game plays, in each
+# bone's frame, so nothing here sits where a tail, an arm, the head or an ear goes. The back is mostly the tail's: at rest
+# it lies up the spine (|x| < 0.10, from the back out to y 0.35, z 0.16 to 0.52) and it swings out to |x| 0.17; the arms
+# swing back to y 0.12 beside it; in flight the head tips back over the shoulders down to z 0.42. Every piece is a closed
+# solid (tests/skyline-fit.mjs counts inside by winding), sits on its own bone's skin or on a part that does, and needs
+# no squeezing in the scene: what is modelled here is what is drawn.
+
+# The fan pack as the scene builds it from PACK (lib/skyline-suits.ts): two upright canisters on the shoulder blades,
+# either side of the tail (centre x +-0.143, y 0.143, z 0.29 to 0.41, r 0.032), each on a pad on the back, a fan in a
+# lip ring on top, the jet out of the bottom.
+CX = 0.143; CYB = 0.143; CR = 0.032; CTOP = 0.41; CBOT = 0.29
 
 # ---- Thrusters ---------------------------------------------------------------------------------------- body, cumulative tiers
-p = part('thruster-1', 'body', 'thrusters', 1)  # bigger ducted fans: a fat duct with a trim lip and a grille, on a sturdier arm
+p = part('thruster-1', 'body', 'thrusters', 1)  # bigger ducted fans: a deeper duct on each canister's top, a trim lip and a grille
 for s in (-1, 1):
-    p.add(tube(0.155, 0.10, 0.026, 24), 'suit-panel', T(s * FAN, FY, FZ), 'box')
-    p.add(torus(0.158, 0.022, 28, 8), 'trim', T(s * FAN, FY, FZ + 0.055))
-    p.add(torus(0.152, 0.016, 28, 6), 'suit-metal', T(s * FAN, FY, FZ - 0.052))
-    for a in (45, -45): p.add(box(0.30, 0.016, 0.014, 0.003), 'c-dark', T(s * FAN, FY, FZ + 0.062) @ R('Z', a))
-    p.add(cyl(0.03, 0.03, 0.03, 12), 'suit-metal', T(s * FAN, FY, FZ + 0.06))
-    p.add(box(0.12, 0.06, 0.06), 'suit-metal', T(s * 0.185, FY, FZ - 0.01))
-p = part('thruster-2', 'body', 'thrusters', 2)  # twin jet nozzles under the ducts, tipped a little back
+    p.add(tube(0.044, 0.034, 0.008, 22), 'suit-panel', T(s * CX, CYB, CTOP + 0.012), 'box')
+    p.add(torus(0.044, 0.006, 22, 6), 'trim', T(s * CX, CYB, CTOP + 0.029))
+    p.add(cyl(0.035, 0.035, 0.012, 18), 'suit-metal', T(s * CX, CYB, CTOP - 0.002))  # the collar it sits on, round the canister's top
+    for a in (45, -45): p.add(box(0.074, 0.008, 0.006, 0.002), 'c-dark', T(s * CX, CYB, CTOP + 0.024) @ R('Z', a))
+p = part('thruster-2', 'body', 'thrusters', 2)  # twin jet nozzles: a bell under each canister, tipped a little back
 for s in (-1, 1):
-    M = T(s * FAN, FY + 0.01, 0.455) @ R('X', 18)
-    p.add(cyl(0.05, 0.065, 0.035, 16), 'suit-metal', M @ T(0, 0, 0.045))
-    p.add(cyl(0.085, 0.05, 0.13, 18, cap=False), 'suit-metal', M @ T(0, 0, -0.03), 'cyl', smooth=True)
-    p.add(torus(0.07, 0.014, 20, 6), 'trim', M @ T(0, 0, 0.03))
-    p.add(cyl(0.075, 0.075, 0.01, 18), 'glow-cyan', M @ T(0, 0, -0.085))
-    anchor(f'anchor-jet-{"L" if s > 0 else "R"}', 'body', (M @ Vector((0, 0, -0.1))), (M.to_3x3() @ Vector((0, 0, -1))))
-p = part('thruster-3', 'body', 'thrusters', 3)  # afterburner rings: two glowing hoops on struts round each nozzle mouth
+    M = T(s * CX, CYB, CBOT) @ R('X', -12)
+    p.add(cyl(0.027, 0.027, 0.012, 16), 'suit-metal', M @ T(0, 0, 0.002))
+    p.add(cyl(0.035, 0.022, 0.03, 16), 'suit-metal', M @ T(0, 0, -0.018), 'cyl')
+    p.add(torus(0.024, 0.005, 16, 5), 'trim', M @ T(0, 0, -0.006))
+    p.add(cyl(0.03, 0.03, 0.004, 16), 'glow-cyan', M @ T(0, 0, -0.034))
+    anchor(f'anchor-jet-{"L" if s > 0 else "R"}', 'body', (M @ Vector((0, 0, -0.045))), (M.to_3x3() @ Vector((0, 0, -1))))
+p = part('thruster-3', 'body', 'thrusters', 3)  # afterburner rings: a glowing hoop on three struts round each nozzle mouth
 for s in (-1, 1):
-    M = T(s * FAN, FY + 0.01, 0.455) @ R('X', 18)
-    p.add(torus(0.105, 0.016, 24, 6), 'glow-burner', M @ T(0, 0, -0.115))
-    p.add(torus(0.09, 0.013, 24, 6), 'glow-burner', M @ T(0, 0, -0.16))
-    for a in (0, 120, 240): p.add(box(0.012, 0.012, 0.11, 0.002), 'suit-metal', M @ R('Z', a) @ T(0.1, 0, -0.1))
-    p.add(torus(0.096, 0.01, 24, 4), 'c-dark', M @ T(0, 0, -0.09))
+    M = T(s * CX, CYB, CBOT) @ R('X', -12)
+    p.add(torus(0.038, 0.006, 22, 6), 'glow-burner', M @ T(0, 0, -0.042))
+    p.add(torus(0.036, 0.004, 22, 4), 'c-dark', M @ T(0, 0, -0.033))
+    for a in (0, 120, 240): p.add(box(0.006, 0.006, 0.03, 0.001), 'suit-metal', M @ R('Z', a) @ T(0.038, 0, -0.03))
 
 # ---- Armour ------------------------------------------------------------------------------------------------------------
-p = part('armour-chest-1', 'body', 'armour', 1)  # a cuirass round the torso with an open back for the tail, a chest plate and trim
-CY = -0.02
-p.add(ellip_band(0.194, 0.152, 0.12, 0.02, math.radians(-232), math.radians(52), 36), 'suit-panel', T(0, CY, 0.335), 'box')
-for z in (0.278, 0.392): p.add(ellip_band(0.2, 0.158, 0.016, 0.01, math.radians(-232), math.radians(52), 36), 'trim', T(0, CY, z), 'box')
-p.add(sphere(0.12, 16, 10, -0.05), 'suit-panel', T(0, -0.14, 0.33) @ S(1.25, 0.45, 0.85) @ R('X', 90))
-p.add(cyl(0.045, 0.045, 0.02, 16), 'trim', T(0, -0.198, 0.345) @ R('X', 90))  # a rice-cooker dial as the chest badge: chrome bezel, red knob with a pointer
-p.add(cyl(0.032, 0.034, 0.02, 14), 'suit-metal', T(0, -0.207, 0.345) @ R('X', 90))
-p.add(cyl(0.022, 0.022, 0.02, 12), 'c-red', T(0, -0.215, 0.345) @ R('X', 90))
-p.add(box(0.006, 0.006, 0.02, 0.001), 'c-dark', T(0, -0.226, 0.355))
-for x, z in ((-0.1, 0.39), (0.1, 0.39), (-0.11, 0.27), (0.11, 0.27)): p.add(sphere(0.012, 8, 4), 'suit-metal', T(x, -0.18, z))
-for s in (-1, 1):  # side plates over the hips that show from behind, beside the tail
-    p.add(box(0.05, 0.1, 0.12), 'suit-panel', T(s * 0.19, 0.06, 0.28) @ R('Z', s * 25))
-    p.add(box(0.054, 0.104, 0.02, 0.003), 'trim', T(s * 0.19, 0.06, 0.345) @ R('Z', s * 25))
-for s in (-1, 1):  # shoulder-blade plates either side of the tail, edged in trim: what armour-1 shows the chase camera
-    M = T(s * 0.15, 0.115, 0.36) @ R('Z', s * 28) @ R('X', -8)
-    p.add(box(0.08, 0.03, 0.15), 'suit-panel', M)
-    p.add(box(0.092, 0.02, 0.022, 0.004), 'trim', M @ T(0, 0.012, 0.075)); p.add(box(0.092, 0.02, 0.022, 0.004), 'trim', M @ T(0, 0.012, -0.075))
-    p.add(box(0.02, 0.02, 0.15, 0.004), 'trim', M @ T(s * 0.042, 0.012, 0))
-    for z in (-0.04, 0.04): p.add(sphere(0.011, 8, 4), 'suit-metal', M @ T(0, 0.018, z))
+# The torso's front is y -0.14 to -0.155 from z 0.28 to 0.39, and the arms hang from |x| 0.179: the chest plate is a
+# shell on the front only (|x| under 0.13), so the arm roots and the tail are left free.
+p = part('armour-chest-1', 'body', 'armour', 1)  # a chest plate on the front, trimmed top and bottom, the rice-cooker dial as its badge
+FR = (math.radians(-136), math.radians(-44))
+p.add(ellip_band(0.182, 0.154, 0.076, 0.012, *FR, 16), 'suit-panel', T(0, 0.0, 0.35), 'box')
+for z in (0.312, 0.388): p.add(ellip_band(0.186, 0.16, 0.012, 0.008, *FR, 16), 'trim', T(0, 0.0, z), 'box')
+p.add(cyl(0.04, 0.042, 0.016, 16), 'trim', T(0, -0.168, 0.352) @ R('X', 90))  # the dial: chrome bezel, red knob with a pointer
+p.add(cyl(0.03, 0.032, 0.014, 14), 'suit-metal', T(0, -0.178, 0.352) @ R('X', 90))
+p.add(cyl(0.02, 0.02, 0.014, 12), 'c-red', T(0, -0.186, 0.352) @ R('X', 90))
+p.add(box(0.006, 0.006, 0.018, 0.001), 'c-dark', T(0, -0.194, 0.36))
+for x, z in ((-0.09, 0.374), (0.09, 0.374), (-0.09, 0.328), (0.09, 0.328)): p.add(sphere(0.009, 8, 4), 'suit-metal', T(x, -0.159, z))
 for side, s in (('L', 1), ('R', -1)):
-    p = part(f'armour-shoulder-2-{side}', f'arm.{side}', 'armour', 2)  # a domed pauldron with a trim rim and bolts
-    M = T(s * 0.205, -0.02, 0.425) @ R('Y', s * 32)
-    p.add(sphere(0.092, 16, 10, 0.0), 'suit-panel', M @ S(1.1, 1.15, 0.75), 'box')
-    p.add(torus(0.095, 0.014, 24, 6, 1.1, 1.15), 'trim', M @ T(0, 0, 0.004))
-    for a in (30, 150, 270): p.add(sphere(0.012, 8, 4), 'suit-metal', M @ R('Z', a) @ T(0.06, 0, 0.05))
-    p = part(f'armour-shin-2-{side}', f'leg.{side}', 'armour', 2)  # a shin guard all round the lower leg, a knee cap in front
-    p.add(ellip_band(0.11, 0.115, 0.09, 0.016, 0, 2 * math.pi, 28), 'suit-panel', T(s * 0.1, 0.012, 0.075), 'box')
-    p.add(ellip_band(0.116, 0.121, 0.018, 0.01, 0, 2 * math.pi, 28), 'trim', T(s * 0.1, 0.012, 0.125), 'box')
-    p.add(sphere(0.05, 12, 8, 0.0), 'suit-panel', T(s * 0.1, -0.1, 0.165) @ R('X', 80) @ S(1, 1, 0.5))
-    p.add(box(0.07, 0.03, 0.06), 'suit-metal', T(s * 0.1, 0.13, 0.08))
+    p = part(f'armour-shoulder-2-{side}', f'arm.{side}', 'armour', 2)  # a domed pauldron with a trim rim and bolts, on the arm's top
+    M = T(s * 0.224, -0.024, 0.42) @ R('Y', s * 50)
+    p.add(sphere(0.058, 16, 10, 0.0), 'suit-panel', M @ S(0.92, 0.95, 0.62), 'box')
+    p.add(torus(0.055, 0.007, 24, 6, 0.92, 0.95), 'trim', M @ T(0, 0, 0.004))
+    for a in (30, 150, 270): p.add(sphere(0.008, 8, 4), 'suit-metal', M @ R('Z', a) @ T(0.033, 0, 0.03))
+    # the lower leg is stubby (z 0 to 0.06, x 0.065 to 0.177, y -0.08 to 0.05): a cuff round the ankle and a plate on the shin
+    p = part(f'armour-shin-2-{side}', f'leg.{side}', 'armour', 2)
+    p.add(ellip_band(0.064, 0.074, 0.036, 0.01, 0, 2 * math.pi, 24), 'suit-panel', T(s * 0.121, -0.015, 0.03), 'box')
+    p.add(ellip_band(0.068, 0.078, 0.008, 0.006, 0, 2 * math.pi, 24), 'trim', T(s * 0.121, -0.015, 0.05), 'box')
+    p.add(sphere(0.034, 12, 8, 0.0), 'suit-panel', T(s * 0.121, -0.078, 0.034) @ R('X', 90) @ S(1, 1.2, 0.45))
 
 # ---- Power cells --------------------------------------------------------------------------------------------------------
-def cell(p, at, glow_big=False):
+# The hips at z 0.23 are |x| 0.19 wide, the front y -0.14, the tail behind; the thighs swing forward to y -0.17 at |x|
+# 0.08 to 0.17. The belt runs round the front and sides only and stops short of the tail.
+def cell(p, at, r=0.03, h=0.06, glow_big=False):
     x, y, z = at
-    p.add(cyl(0.05, 0.05, 0.12, 16, cap=False), 'suit-cell', T(x, y, z), 'cyl')
-    p.add(cyl(0.054, 0.054, 0.016, 16), 'suit-metal', T(x, y, z - 0.065))
-    p.add(cyl(0.04, 0.04, 0.026 if not glow_big else 0.04, 14), 'glow-cyan', T(x, y, z + 0.068))
-p = part('cells-1', 'body', 'cells', 1)  # a utility belt with a big cell on each hip
-p.add(ellip_band(0.178, 0.168, 0.036, 0.014, 0, 2 * math.pi, 36), 'suit-metal', T(0, -0.01, 0.228), 'box')
-p.add(box(0.07, 0.02, 0.05), 'trim', T(0, -0.185, 0.228))
-for s in (-1, 1): cell(p, (s * 0.215, -0.01, 0.24)); p.add(box(0.03, 0.05, 0.03), 'suit-metal', T(s * 0.185, -0.01, 0.23))
-p = part('cells-2', 'body', 'cells', 2)  # two more cells at the front hips, bigger glowing caps, a glowing charge ring round the belt
-for s in (-1, 1): cell(p, (s * 0.17, 0.105, 0.235), True); p.add(box(0.03, 0.04, 0.03), 'suit-metal', T(s * 0.16, 0.08, 0.23))  # two more on the back hips, beside the tail
-p.add(torus(0.185, 0.009, 40, 5, 1.0, 0.95), 'glow-cyan', T(0, -0.01, 0.252))
-for s in (-1, 1): p.add(cyl(0.036, 0.036, 0.02, 14), 'glow-cyan', T(s * 0.215, -0.01, 0.306))
+    p.add(cyl(r, r, h, 14), 'suit-cell', T(x, y, z), 'cyl')
+    p.add(cyl(r + 0.004, r + 0.004, 0.01, 14), 'suit-metal', T(x, y, z - h / 2 - 0.003))
+    p.add(cyl(r * 0.8, r * 0.8, 0.014 if not glow_big else 0.022, 12), 'glow-cyan', T(x, y, z + h / 2 + 0.005))
+BELT = (math.radians(-200), math.radians(20))
+p = part('cells-1', 'body', 'cells', 1)  # a utility belt round the waist with a big cell either side of its front
+p.add(ellip_band(0.168, 0.146, 0.026, 0.008, *BELT, 30), 'suit-metal', T(0, -0.01, 0.262), 'box')
+for s in (-1, 1): cell(p, (s * 0.106, -0.164, 0.268), 0.018, 0.042); p.add(box(0.026, 0.012, 0.02, 0.003), 'suit-metal', T(s * 0.106, -0.151, 0.268))
+p = part('cells-2', 'body', 'cells', 2)  # two more cells clipped to the belt's front, bigger glowing caps, a charge strip along the belt
+for s in (-1, 1): cell(p, (s * 0.06, -0.174, 0.268), 0.017, 0.042, True); p.add(box(0.026, 0.016, 0.02, 0.003), 'suit-metal', T(s * 0.06, -0.16, 0.268))
+p.add(ellip_band(0.171, 0.149, 0.005, 0.004, *BELT, 30), 'glow-cyan', T(0, -0.01, 0.277), 'box')
 
-# ---- Shield: wrist emitters ---------------------------------------------------------------------------------------------
+# ---- Shield: wrist cuffs ------------------------------------------------------------------------------------------------
+# The arm is round, r 0.06 near the wrist, and its inner side lies against the torso: the cuff wraps the outer side only.
 BONE = {'arm.L': ((0.129, -0.02, 0.396), (0.246, -0.029, 0.326)), 'arm.R': ((-0.129, -0.02, 0.396), (-0.246, -0.029, 0.326))}
+def frame(at, z, x):  # a matrix at `at` with local z along z and local x toward x (made square to z)
+    z = Vector(z).normalized(); x = (Vector(x) - z * Vector(x).dot(z)).normalized(); y = z.cross(x)
+    return Matrix(((x.x, y.x, z.x, at[0]), (x.y, y.y, z.y, at[1]), (x.z, y.z, z.z, at[2]), (0, 0, 0, 1)))
 for side, s in (('L', 1), ('R', -1)):
-    h, t = map(Vector, BONE[f'arm.{side}']); d = (t - h); at = h + d * 0.82; A = T(*at) @ aim(d)
+    h, t = map(Vector, BONE[f'arm.{side}']); d = (t - h); at = h + d * 0.92; up = Vector((s, -0.1, -0.35)); A = frame(at, d, up)
     p = part(f'emitter-{side}', f'arm.{side}', 'shield', 1)
-    p.add(cyl(0.082, 0.076, 0.07, 18), 'suit-metal', A, 'cyl')
-    p.add(torus(0.083, 0.012, 22, 5), 'trim', A @ T(0, 0, 0.034))
-    p.add(torus(0.08, 0.011, 22, 5), 'glow-cyan', A @ T(0, 0, -0.03))
-    out = Vector((s, 0.5, 0.6)).normalized(); up = (out - d.normalized() * out.dot(d.normalized())).normalized()  # the lens faces out, back and up
-    L = T(*(at + up * 0.078)) @ aim(up)
-    p.add(cyl(0.045, 0.05, 0.026, 14), 'suit-metal', L)
-    p.add(sphere(0.036, 12, 6, 0.0), 'glow-cyan', L @ T(0, 0, 0.01))
-    anchor(f'anchor-shield-{side}', f'arm.{side}', at + up * 0.09, up)
+    p.add(ellip_band(0.058, 0.058, 0.03, 0.006, math.radians(-80), math.radians(80), 16), 'suit-metal', A, 'box')
+    for k in (-1, 1): p.add(ellip_band(0.06, 0.06, 0.005, 0.004, math.radians(-80), math.radians(80), 16), 'trim' if k > 0 else 'glow-cyan', A @ T(0, 0, k * 0.017), 'box')
+    L = A @ T(0.058, 0, 0) @ R('Y', 90)  # the lens on top of the cuff, facing out, back and up
+    p.add(cyl(0.02, 0.023, 0.012, 14), 'suit-metal', L)
+    p.add(sphere(0.016, 12, 6, 0.0), 'glow-cyan', L @ T(0, 0, 0.005))
+    anchor(f'anchor-shield-{side}', f'arm.{side}', L @ Vector((0, 0, 0.03)), L.to_3x3() @ Vector((0, 0, 1)))
 
-# ---- Tractor beam: the umbrella winch dish ------------------------------------------------------------------------------
-# Held up on a boom over the right shoulder, out past the ear, like an umbrella: it never sits on the head's outline.
+# ---- Tractor beam: the winch dish ---------------------------------------------------------------------------------------
+# A small dish on the belly between the belt and the chest plate, looking forward: the beam goes out the front.
 p = part('winch-dish', 'body', 'tractor', 1)
-DC = Vector((-0.44, 0.28, 0.76)); DD = Vector((-0.15, -0.75, 0.6)).normalized()  # dish centre over the right fan, looking forward and up
-D = T(*DC) @ aim(DD) @ S(0.72, 0.72, 0.72)
-cap = bmesh.new(); bmesh.ops.create_uvsphere(cap, u_segments=8, v_segments=6, radius=0.2)
-bmesh.ops.delete(cap, geom=[v for v in cap.verts if v.co.z > -0.1], context='VERTS')  # a shallow octagonal bowl, open towards +z: an umbrella canopy
-for v in cap.verts: v.co.z += 0.17
-bmesh.ops.solidify(cap, geom=cap.faces[:], thickness=0.012)
-p.add(cap, 'suit-dish', D @ R('Z', 22.5), 'disc', smooth=False)
-for k in range(8):  # steel ribs out to the canopy's tips
-    a = math.radians(45 * k + 22.5); tip = Vector((math.cos(a) * 0.175, math.sin(a) * 0.175, 0.07)); mid = tip * 0.5
-    p.add(cyl(0.006, 0.006, tip.length, 5, False), 'suit-metal', D @ T(*mid) @ aim(tip))
-    p.add(sphere(0.011, 6, 4), 'suit-metal', D @ T(*tip))
-p.add(cyl(0.008, 0.008, 0.17, 6), 'suit-metal', D @ T(0, 0, 0.09))  # the umbrella shaft as the feed horn
-p.add(sphere(0.022, 10, 6), 'glow-cyan', D @ T(0, 0, 0.18))
-anchor('anchor-beam', 'body', D @ Vector((0, 0, 0.2)), DD)
-mast0, mast1 = Vector((-0.13, 0.27, 0.6)), DC + DD * -0.01  # the boom, from the pack's top corner out to the dish
-p.add(cyl(0.016, 0.016, (mast1 - mast0).length, 8), 'suit-metal', T(*((mast0 + mast1) / 2)) @ aim(mast1 - mast0))
-W = Vector((-0.14, 0.29, 0.64))  # the winch drum at the boom's foot, wound with line
-p.add(cyl(0.032, 0.032, 0.08, 14), 'trim', T(*W) @ R('Y', 90), 'cyl')
-p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(*(W + Vector((0.045, 0, 0)))) @ R('Y', 90)); p.add(cyl(0.038, 0.038, 0.012, 14), 'suit-metal', T(*(W - Vector((0.045, 0, 0)))) @ R('Y', 90))
-p.add(box(0.012, 0.012, 0.05, 0.002), 'c-dark', T(*(W + Vector((0.058, 0, -0.02))))); p.add(cyl(0.01, 0.01, 0.025, 6), 'c-red', T(*(W + Vector((0.07, 0, -0.045)))) @ R('Y', 90))
+WD = Vector((0, -0.17, 0.294))
+p.add(box(0.05, 0.03, 0.026, 0.004), 'suit-metal', T(0, -0.152, 0.294))  # its block on the belly
+p.add(cyl(0.012, 0.012, 0.03, 10), 'trim', T(0, -0.163, 0.294) @ R('Y', 90))  # the winch drum across the block, wound with line
+D = T(*WD) @ R('X', 90)  # local +z looks forward (-y)
+cap = bmesh.new(); bmesh.ops.create_uvsphere(cap, u_segments=12, v_segments=8, radius=0.04)
+bmesh.ops.delete(cap, geom=[v for v in cap.verts if v.co.z > -0.02], context='VERTS')  # a shallow bowl, open towards +z
+for v in cap.verts: v.co.z += 0.04
+bmesh.ops.solidify(cap, geom=cap.faces[:], thickness=0.006)
+p.add(cap, 'suit-dish', D, 'disc', smooth=False)
+p.add(cyl(0.004, 0.004, 0.03, 5), 'suit-metal', D @ T(0, 0, 0.018))
+p.add(sphere(0.009, 10, 6), 'glow-cyan', D @ T(0, 0, 0.033))
+anchor('anchor-beam', 'body', D @ Vector((0, 0, 0.042)), (0, -1, 0))
 
-# ---- Mini-rocket pods: rice-cooker pots on the shoulders ----------------------------------------------------------------
+# ---- Mini-rocket pods: rice-cooker pots on the hips ---------------------------------------------------------------------
+# On the outer thighs, riding the legs: the thigh is |x| 0.205 at z 0.15, the arms never reach below z 0.24.
 for side, s in (('L', 1), ('R', -1)):
-    p = part(f'pod-{side}', 'body', 'pods', 1); P0 = Vector((s * 0.33, -0.035, 0.59)); Pm = T(*P0)  # upright: the pot, the domed lid on top
-    p.add(cyl(0.08, 0.08, 0.13, 18, cap=False), 'suit-pot', Pm @ R('Z', 90 + 90 * s), 'cyl')
-    p.add(cyl(0.08, 0.072, 0.02, 18), 'suit-metal', Pm @ T(0, 0, -0.072))
-    p.add(torus(0.082, 0.011, 22, 5), 'trim', Pm @ T(0, 0, 0.065))
-    p.add(sphere(0.085, 18, 8, 0.0), 'suit-metal', Pm @ T(0, 0, 0.062) @ S(1, 1, 0.42))
-    p.add(torus(0.022, 0.008, 12, 5), 'c-dark', Pm @ T(0, 0.035, 0.1) @ R('X', 90))  # the lid handle
-    for k in range(3):  # rockets loaded nose up through the lid, leaning forward a little
-        a = math.radians(-90 + 120 * k + 60); q = Vector((math.cos(a) * 0.04, math.sin(a) * 0.04 - 0.01, 0.1)); M = Pm @ T(*q) @ R('X', 12)
-        p.add(cyl(0.017, 0.017, 0.05, 10), 'suit-metal', M)
-        p.add(cyl(0.018, 0.0, 0.04, 10), 'c-red', M @ T(0, 0, 0.045))
-    p.add(box(0.1, 0.05, 0.04), 'suit-metal', T(s * 0.23, -0.035, 0.52))  # bracket to the suit
-    anchor(f'anchor-pod-{side}', 'body', Pm @ Vector((0, -0.01, 0.17)), (0, -0.3, 1))
+    p = part(f'pod-{side}', f'leg.{side}', 'pods', 1); P0 = Vector((s * 0.243, -0.005, 0.115)); Pm = T(*P0)  # upright: the pot, the domed lid on top
+    p.add(cyl(0.034, 0.034, 0.06, 16), 'suit-pot', Pm @ R('Z', 90 + 90 * s), 'cyl')
+    p.add(cyl(0.036, 0.032, 0.01, 16), 'suit-metal', Pm @ T(0, 0, -0.034))
+    p.add(torus(0.035, 0.005, 18, 5), 'trim', Pm @ T(0, 0, 0.03))
+    p.add(sphere(0.036, 16, 8, 0.0), 'suit-metal', Pm @ T(0, 0, 0.029) @ S(1, 1, 0.42))
+    for k in range(3):  # rockets loaded nose up through the lid
+        a = math.radians(-90 + 120 * k + 60); q = Vector((math.cos(a) * 0.016, math.sin(a) * 0.016, 0.045)); M = Pm @ T(*q)
+        p.add(cyl(0.008, 0.008, 0.022, 8), 'suit-metal', M)
+        p.add(cyl(0.0085, 0.0, 0.018, 8), 'c-red', M @ T(0, 0, 0.02))
+    p.add(box(0.03, 0.04, 0.03, 0.004), 'suit-metal', T(s * 0.208, -0.005, 0.115))  # bracket to the thigh
+    anchor(f'anchor-pod-{side}', f'leg.{side}', Pm @ Vector((0, 0, 0.08)), (0, -0.3, 1))
 
-# ---- Sonic dash: aerofoil fins on the back and the calves ---------------------------------------------------------------
+# ---- Sonic dash: wings on the canisters and fins on the calves -----------------------------------------------------------
 p = part('fin-back', 'body', 'dash', 1)
-for s in (-1, 1):  # a V of swept fins rising from the pack's top corners
-    p.add(fin((0.0, 0.15), (0.03, 0.1, 0.13), 0.24, 0.02), 'suit-fin', T(s * 0.11, 0.27, 0.56) @ S(s, 1, 1) @ R('Y', -40), 'box')
-    p.add(box(0.05, 0.08, 0.03), 'suit-metal', T(s * 0.11, 0.3, 0.6))
+for s in (-1, 1):  # a swept wing out of each canister's outer side, on a clamp ring
+    p.add(fin((0.0, 0.06), (0.03, 0.08, -0.02), 0.085, 0.012), 'suit-fin', T(s * (CX + CR - 0.004), CYB - 0.03, 0.405) @ S(s, 1, 1) @ R('X', -90), 'box')
+    p.add(torus(CR + 0.003, 0.005, 20, 5), 'suit-metal', T(s * CX, CYB, 0.405))
 for side, s in (('L', 1), ('R', -1)):
-    p = part(f'fin-calf-{side}', f'leg.{side}', 'dash', 1)  # a fin sticking out and back from the outer calf
-    p.add(fin((0.0, 0.12), (0.03, 0.08, 0.1), 0.12, 0.016), 'suit-fin', T(s * 0.19, 0.04, 0.03) @ S(s, 1, 1) @ R('Y', -20), 'box')
-    p.add(box(0.03, 0.06, 0.1), 'suit-metal', T(s * 0.195, 0.04, 0.09))
-    p.add(box(0.008, 0.06, 0.1, 0.002), 'trim', T(s * 0.212, 0.04, 0.09))
+    p = part(f'fin-calf-{side}', f'leg.{side}', 'dash', 1)  # a fin sticking out and back from the outer ankle, on a plate
+    p.add(fin((0.0, 0.05), (0.02, 0.05, 0.05), 0.07, 0.012), 'suit-fin', T(s * 0.19, 0.0, 0.008) @ S(s, 1, 1) @ R('Y', -30), 'box')
+    p.add(box(0.016, 0.05, 0.044, 0.003), 'suit-metal', T(s * 0.182, 0.0, 0.03))
+    p.add(box(0.004, 0.05, 0.044, 0.001), 'trim', T(s * 0.191, 0.0, 0.03))
 
 # ------------------------------------------------------------------------------------------------------------ build, stats, export
 FILES = {'thrusters': 'suit-thrusters', 'armour': 'suit-armour', 'cells': 'suit-cells', 'shield': 'suit-shield', 'tractor': 'suit-tractor', 'pods': 'suit-pods', 'dash': 'suit-dash'}

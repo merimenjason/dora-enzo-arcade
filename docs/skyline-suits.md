@@ -18,17 +18,17 @@ Costs are in stars. Tiers are cumulative, so a tier's parts stay on when the nex
 
 | Upgrade | Tier | Cost | Effect | Visible part |
 | --- | --- | --- | --- | --- |
-| Thrusters | I | 15 | Fly, climb and boost 8% faster | Fat ducted fans with a trim lip and a grille, on sturdier arms (`thruster-1`) |
-| | II | 45 | 16% faster | Twin jet nozzles under the ducts, glowing inside (`thruster-2`) |
-| | III | 90 | 24% faster | Two glowing afterburner hoops round each nozzle (`thruster-3`) |
-| Armour | I | 25 | +1 energy cell | A cuirass with a chest plate and a rice-cooker dial for a badge, and trim-edged shoulder-blade plates either side of the tail (`armour-chest-1`) |
-| | II | 60 | +2 energy cells | Domed pauldrons and shin guards with knee caps (`armour-shoulder-2-L/R`, `armour-shin-2-L/R`) |
-| Bubble shield | verb | 30 | Hold **K** | Chunky wrist emitters with a glowing ring and lens (`emitter-L/R`) |
-| Power cells (needs shield) | I | 35 | Power 100 → 130; refill 14 → 18 a second | A utility belt with a big glowing cell on each hip (`cells-1`) |
-| | II | 70 | Power 165; refill 24 a second | Two more cells on the back hips, a glowing charge ring round the belt (`cells-2`) |
-| Tractor beam | verb | 60 | Hold **I** | An umbrella winch dish on a mast behind the head, with a winch drum (`winch-dish`) |
-| Rocket pods | verb | 90 | Tap **U** | A rice-cooker pot on each shoulder, rockets poking up through the lid (`pod-L/R`) |
-| Sonic dash | verb | 110 | Tap **X** | A V of swept fins on the pack and a fin on each calf (`fin-back`, `fin-calf-L/R`) |
+| Thrusters | I | 15 | Fly, climb and boost 8% faster | Fat ducts with a trim lip and a grille on top of the pack's canisters (`thruster-1`) |
+| | II | 45 | 16% faster | A jet nozzle under each canister, glowing inside (`thruster-2`) |
+| | III | 90 | 24% faster | A glowing afterburner hoop round each nozzle (`thruster-3`) |
+| Armour | I | 25 | +1 energy cell | A chest plate, trimmed top and bottom, with a rice-cooker dial for a badge (`armour-chest-1`) |
+| | II | 60 | +2 energy cells | Domed pauldrons and ankle guards with a shin plate (`armour-shoulder-2-L/R`, `armour-shin-2-L/R`) |
+| Bubble shield | verb | 30 | Hold **K** | A cuff on the outside of each wrist with a glowing ring and lens (`emitter-L/R`) |
+| Power cells (needs shield) | I | 35 | Power 100 → 130; refill 14 → 18 a second | A utility belt with a glowing cell either side of its front (`cells-1`) |
+| | II | 70 | Power 165; refill 24 a second | Two more cells between them, a glowing charge strip along the belt (`cells-2`) |
+| Tractor beam | verb | 60 | Hold **I** | A small winch dish on the belly, facing forward, with its drum (`winch-dish`) |
+| Rocket pods | verb | 90 | Tap **U** | A rice-cooker pot on the outside of each thigh, rockets poking up through the lid (`pod-L/R`) |
+| Sonic dash | verb | 110 | Tap **X** | A swept fin out of each canister and a fin on each calf (`fin-back`, `fin-calf-L/R`) |
 
 The whole tree costs **630 stars**.
 
@@ -136,25 +136,37 @@ blender -b -P art/blender/skyline_suit_parts.py -- [--out public/art/skyline/sui
 
 The parts are rigid. Each one rides a single bone, so nothing is skinned or needs weights.
 
-The v2 rig has only ten bones: `root`, `body`, `head`, `ear.L/R`, `arm.L/R`, `leg.L/R` and `tail`. There is no separate chest, spine, forearm or shin bone. So the chest, back, belt, pods, dish and back fins ride `body`; the wrist emitters and pauldrons ride `arm.*`; and the shin guards and calf fins ride `leg.*`. Three.js drops the dot, so `arm.L` is `armL` in the game.
+The v2 rig has only ten bones: `root`, `body`, `head`, `ear.L/R`, `arm.L/R`, `leg.L/R` and `tail`. There is no separate chest, spine, forearm or shin bone. So the chest, back, belt, dish and back fins ride `body`; the wrist emitters and pauldrons ride `arm.*`; and the shin guards, pods and calf fins ride `leg.*`. Three.js drops the dot, so `arm.L` is `armL` in the game.
 
 | Part | glb | Bone (three.js) | Tris | Materials |
 | --- | --- | --- | --- | --- |
-| thruster-1 | suit-thrusters.glb | body | 2688 | suit-panel, suit-metal, trim, c-dark |
-| thruster-2 | suit-thrusters.glb | body | 808 | suit-metal, trim, glow-cyan |
-| thruster-3 | suit-thrusters.glb | body | 2184 | suit-metal, c-dark, glow-burner |
-| armour-chest-1 | suit-armour.glb | body | 2978 | suit-panel, suit-metal, trim, c-dark, c-red |
+| thruster-1 | suit-thrusters.glb | body | 1448 | suit-panel, suit-metal, trim, c-dark |
+| thruster-2 | suit-thrusters.glb | body | 680 | suit-metal, trim, glow-cyan |
+| thruster-3 | suit-thrusters.glb | body | 1528 | suit-metal, c-dark, glow-burner |
+| armour-chest-1 | suit-armour.glb | body | 852 | suit-panel, suit-metal, trim, c-dark, c-red |
 | armour-shoulder-2-L / -R | suit-armour.glb | armL / armR | 590 each | suit-panel, suit-metal, trim |
-| armour-shin-2-L / -R | suit-armour.glb | legL / legR | 650 each | suit-panel, suit-metal, trim |
-| cells-1 | suit-cells.glb | body | 900 | suit-metal, suit-cell, trim, glow-cyan |
-| cells-2 | suit-cells.glb | body | 1008 | suit-metal, suit-cell, glow-cyan |
-| emitter-L / -R | suit-shield.glb | armL / armR | 630 each | suit-metal, trim, glow-cyan |
-| winch-dish | suit-tractor.glb | body | 864 | suit-metal, suit-dish, trim, c-dark, c-red, glow-cyan |
-| pod-L / -R | suit-pods.glb | body | 856 each | suit-metal, suit-pot, trim, c-dark, c-red |
-| fin-back | suit-dash.glb | body | 304 | suit-metal, suit-fin |
+| armour-shin-2-L / -R | suit-armour.glb | legL / legR | 478 each | suit-panel, trim |
+| cells-1 | suit-cells.glb | body | 756 | suit-metal, suit-cell, glow-cyan |
+| cells-2 | suit-cells.glb | body | 756 | suit-metal, suit-cell, glow-cyan |
+| emitter-L / -R | suit-shield.glb | armL / armR | 518 each | suit-metal, trim, glow-cyan |
+| winch-dish | suit-tractor.glb | body | 356 | suit-metal, suit-dish, trim, glow-cyan |
+| pod-L / -R | suit-pods.glb | legL / legR | 660 each | suit-metal, suit-pot, trim, c-red |
+| fin-back | suit-dash.glb | body | 488 | suit-metal, suit-fin |
 | fin-calf-L / -R | suit-dash.glb | legL / legR | 260 each | suit-metal, suit-fin, trim |
 
-The full suit is **17,706 triangles** per hero, against a budget of 20k. The seven glbs total 350 KB.
+The full suit is **11,876 triangles** per hero, against a budget of 20k. The seven glbs total 350 KB.
+
+### Fit
+
+Every part sits on the body and moves with its bone, and nothing is squeezed at load: what `art/blender/skyline_suit_parts.py` models is what the game draws. The parts were fitted to the swept body, both heroes skinned through every clip the game plays:
+
+- **The back is the tail's.** At rest the tail lies up the spine (|x| under 0.10, from the back out to y 0.35, z 0.16 to 0.52) and it swings out to |x| 0.17. So the fan pack (`PACK` in `lib/skyline-suits.ts`, built by the scene) is two upright canisters on the shoulder blades, centre x ±0.143 and y 0.143, with the tail free between them (it only reaches a canister in sk-charge, where the bare tail is already 0.09 into the body), each on a dark pad on the back and topped with a fan ring. The old pack was one box across the spine, inside the tail, with the fans out beside the head.
+- **The arms** swing back to y 0.12 beside the canisters; the pauldrons sit on top of each arm and the shield cuffs on the outside of each wrist.
+- **The head** tips back over the shoulders down to z 0.42 in flight, so nothing on the back rises above the canister tops.
+- **The pods** ride the thighs, not the body: the old pods sat out beside the head.
+- **The belly** below the chest plate is only about 45 to 65% `body`-weighted (the rest is the legs), so it draws back from the body bone by up to 0.1 when the legs tuck. The belt, its cells and the winch dish there part from it or press into it by up to 0.045 when landing; it would take a reweighted belly to fix.
+
+`node tests/skyline-fit.mjs` measures every part in every clip: how far it floats from its bone's skin, how deep it sinks into the body, how deep a limb or the tail goes through it, and how deep it runs into another part. `tests/skyline-models.mjs` holds the suit to those limits in the clips seen most (idle, flying, the dash, landing, the powers and the photo wave) and to looser ones in the rest (turns, the charge, carrying, hurt, knocked out, cheering), where the arms and tail swing further than any rigid part can follow. The bare heroes' own arms go up to 0.1 into the torso in some clips; a part is not blamed for going where its limb already goes.
 
 ### The contract with the scene
 
@@ -162,8 +174,8 @@ The full suit is **17,706 triangles** per hero, against a budget of 20k. The sev
 - **Extras.** Each node's glTF extras carry `bone` (Blender's name, with the dot), `slot` and `tier`.
 - **Anchors.** Empties mark where effects start. In three.js each anchor's local **+y** is the direction the effect goes (Blender's local +z before the y-up export):
   - `anchor-jet-L/R`: the nozzle exits, pointing down and back.
-  - `anchor-beam`: the dish's feed horn, pointing up and forward.
-  - `anchor-pod-L/R`: above the pot lids, pointing up and leaning forward.
+  - `anchor-beam`: the dish's feed horn, pointing forward.
+  - `anchor-pod-L/R`: above the pot lids, pointing up and leaning forward, riding the leg.
   - `anchor-shield-L/R`: the emitter lenses, pointing out, forward and up.
 - **Materials.**
   - `suit-panel`, `suit-metal`, `suit-fin`, `suit-dish`, `suit-pot` and `suit-cell` carry no image. Load `suit/<name>.webp` with `RepeatWrapping` and repeat (1, 1): the UVs are in tile units (0.3 for the panel, 0.12 for the metal, 0.2 for the fin) or fitted once (the dish, pot and cell).
@@ -171,7 +183,7 @@ The full suit is **17,706 triangles** per hero, against a budget of 20k. The sev
   - `c-dark` and `c-red` keep their base colour.
   - `glow-cyan` and `glow-burner` should be `MeshBasicNodeMaterial` in their base colour (the names contain "glow", as in the existing convention), with no outline.
 - **Per tier in the scene.**
-  - **Thruster I and up:** hide the code-built fan rings and arms (the new ducts replace them) and scale the two fan discs by 1.35.
+  - **Thruster I and up:** hide the code-built fan rings (the new ducts replace them) and scale the two fan discs by 1.25.
   - **Thruster II and up:** move the jets and plumes to `anchor-jet-L/R`, under the nozzles.
   - **Thruster III:** add an `fx-burner` sprite at each nozzle mouth that pulses with boost.
   - Nothing else in the fan pack changes.
@@ -215,9 +227,8 @@ The files are `paint-<job>-<who>.webp` (1024, half the stock bake's 2048, so a p
   ```
 
 - **The chase sheet.** It uses the game's own camera, 62° vertical at 1280 × 720, 9 m back and 3.2 m up at hero scale, cropped to the hero at true size (about 145 px tall). Under it is a 2x row.
-  - Every tier tells apart from base and from the tier before at true size. Thruster I has fat ducts with a trim lip, II hangs nozzles under them and III adds orange hoops. Armour I shows trim-edged plates beside the tail, and II adds shoulder bumps and shin guards. Cells I puts cells on the hips, and II adds back-hip cells and a ring. The shield shows cyan cuffs, the tractor the umbrella dish over the right shoulder (moved off the head in the integration round, so nothing sits on Dora's head), the pods the pot tops beside the head, and the dash the V fins and calf fins.
-  - The weakest read is the pods behind Thruster I's ducts. The pot lids and rocket noses show above the ducts, but the pots are mostly hidden. In the full suit the dish and fins carry the silhouette.
-- **Clips.** The sheet shows the full suit on both heroes in `sk-hover`, `sk-fly`, `sk-boost`, `sk-blast`, `sk-strafe-l` and `sk-carry`, from behind, the front three-quarter and the side. The parts follow their bones through the clips; the side view shows the head and ears clear of the pods, ducts and fins in `sk-fly` and `sk-boost`, and the pauldrons clear of the pods in `sk-blast`. The pods sit at x 0.33, clear of Enzo's wider cheeks (0.255). The chase sheet's last cell is the full suit in `sk-fly` at true size. The dish sits behind the ears' range at rest; a big ear flop in `sk-hurt` may brush it.
+  - Every tier tells apart from base and from the tier before at true size. Thruster I has fat ducts with a trim lip, II hangs nozzles under them and III adds orange hoops. Armour I shows trim-edged plates beside the tail, and II adds shoulder bumps and shin guards. Cells I puts cells on the belt, and II adds two more and a glowing strip. The shield shows cyan cuffs, the tractor the dish on the belly, the pods the pots on the thighs, and the dash the canister fins and calf fins. Nothing sits on either hero's head.
+- **Clips.** The sheet shows the full suit on both heroes in `sk-hover`, `sk-fly`, `sk-boost`, `sk-blast`, `sk-strafe-l` and `sk-carry`, from behind, the front three-quarter and the side. The parts follow their bones through the clips; `tests/skyline-fit.mjs` measures the fit (see **Fit**). The chase sheet's last cell is the full suit in `sk-fly` at true size.
 - **UVs.** Cylinder wraps carry the face across the seam past u 1 (the skins repeat), so the pot, cell, nozzle and cuff wraps aren't squeezed into one segment.
 - **Budget and load-back.**
   - Every glb was read back. Each has its nodes with extras and its anchors, uses `EXT_meshopt_compression`, carries no images and has no `.001` names.

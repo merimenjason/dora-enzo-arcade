@@ -18,7 +18,7 @@ import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from 
 import { City } from './skyline-city';
 import { NightScene } from './skyline-night-scene';
 import { SHOW_AT } from './skyline-night';
-import { ANCHORS, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
+import { ANCHORS, PACK, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
 const HERO = 2.3; // the camera sits CAM_BACK behind and CAM_UP above the hero (lib/skyline-game.ts: the aim assist measures from there too)
@@ -27,9 +27,9 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 const ONCE: Partial<Record<Pose, number>> = { takeoff: TAKEOFF_T, land: LAND_T, blast: 14, hurt: HURT_T, ko: KO_T * 0.5, recover: 26, switch: SWITCH_T, rockets: 24, dash: VERBS.dash.ticks };
 type Fig = {
   root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; actions: Map<string, T.AnimationAction>; cur: string; fans: T.Object3D[]; jets: T.Sprite[]; plumes: T.Sprite[];
-  // the suit upgrades (lib/skyline-suits.ts): each part and anchor on its bone, the code pack's rings and arms (hidden under
-  // the new ducts), where the jets sit by default and under the nozzles, the burners, and the materials a paint job reskins
-  who: Who; parts: Map<string, T.Object3D>; anchors: Map<string, T.Object3D>; rings: T.Object3D[]; arms: T.Object3D[]; jetHome: T.Vector3[]; jetNozzle: T.Vector3[]; burners: T.Sprite[];
+  // the suit upgrades (lib/skyline-suits.ts): each part and anchor on its bone, the code pack's rings (hidden under the new
+  // ducts), where the jets sit by default and under the nozzles, the burners, and the materials a paint job reskins
+  who: Who; parts: Map<string, T.Object3D>; anchors: Map<string, T.Object3D>; rings: T.Object3D[]; jetHome: T.Vector3[]; jetNozzle: T.Vector3[]; burners: T.Sprite[];
   painted: T.MeshToonNodeMaterial[]; stock: T.Texture | null; packMats: [T.MeshToonNodeMaterial, T.MeshToonNodeMaterial]; packStock: [T.Texture, T.Texture]; skins: Record<string, T.MeshToonNodeMaterial>; paint: PaintId;
 };
 /** the skins a paint job swaps, by material name */
@@ -51,8 +51,6 @@ const ASPECT: Record<string, number> = {
 type Fx = { s: T.Sprite | T.Mesh; life: number; max: number; v: T.Vector3; grow: number };
 export interface Mark { x: number; y: number; on: boolean; behind: boolean; dist: number }
 
-/** suit parts drawn slimmer than modelled: [scale about the part's middle, how far its middle sits out from the spine] */
-const SLIM: Record<string, [number, number]> = { 'pod-': [0.68, 0.72], 'armour-shoulder-2': [0.8, 0.84], 'emitter-': [0.78, 0.84], 'cells-': [0.88, 1], 'fin-back': [0.78, 1], 'winch-dish': [0.75, 0.9], 'armour-chest-1': [0.95, 1] };
 export class SkylineScene {
   backend: 'webgpu' | 'webgl2' = 'webgl2';
   private r: T.WebGPURenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(62, 16 / 9, 0.3, 1400); private pipe!: T.RenderPipeline;
@@ -132,21 +130,24 @@ export class SkylineScene {
     // and the night show's photo pose (night/clips-<who>.glb)
     for (const c of [...g.animations, ...clipsG.animations, ...nightG.animations]) { const a = mixer.clipAction(c); actions.set(c.name, a); }
     const root = new T.Group(); model.scale.setScalar(HERO); model.position.y = -BODY_Y; root.add(model); this.scene.add(root);
-    // the fan pack on the back, skinned in the hero's own trim (Dora's orange zigzag, Enzo's lime chevrons), with two
-    // rooftop-fan thrusters, riding the body bone
+    // the fan pack on the back, skinned in the hero's own trim (Dora's orange zigzag, Enzo's lime chevrons): two canisters
+    // either side of the spine with the tail free between them (PACK in lib/skyline-suits.ts, fitted round the tail's sweep
+    // by tests/skyline-fit.mjs), each topped with a rooftop-fan ring, riding the body bone
     const pack = new T.Group(), panel = this.toon(this.t(skin), 0xffffff, 0.15), fanM = this.toon(this.t('fan.webp', 0), 0xffffff, 0.1, { alphaTest: 0.5, side: T.DoubleSide }), dark = this.toon(null, 0x34404a, 0.1);
-    // the box's own copy of the skin with its trim band lifted to the top third, where the tail doesn't cover it
+    // the canisters' own copy of the skin with its trim band lifted to their top third
     const top = this.tex.load(art(skin)); top.colorSpace = T.SRGBColorSpace; top.wrapS = top.wrapT = T.RepeatWrapping; top.offset.set(0, -0.32);
-    const boxM = this.toon(top, 0xffffff, 0.15), box = new T.Mesh(new T.BoxGeometry(0.3, 0.26, 0.12), boxM); box.castShadow = true; pack.add(box); const fans: T.Object3D[] = [], jets: T.Sprite[] = [], plumes: T.Sprite[] = [], rings: T.Object3D[] = [], arms: T.Object3D[] = [];
-    for (const s of [-1, 1]) {
-      const arm = new T.Mesh(new T.BoxGeometry(0.2, 0.035, 0.035), dark); arm.position.set(s * 0.2, 0.08, -0.02); pack.add(arm); arms.push(arm);
-      const ring = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.06, 20, 1, true), panel); ring.position.set(s * 0.32, 0.08, -0.02); pack.add(ring); rings.push(ring);
-      const fan = new T.Mesh(new T.CircleGeometry(0.105, 24).rotateX(-PI / 2), fanM); fan.position.set(s * 0.32, 0.09, -0.02); pack.add(fan); fans.push(fan);
-      const jet = this.sprite('fx-thrust.webp', 0.32, 0xd8fbff, true); jet.position.set(s * 0.32, -0.12, -0.02); pack.add(jet); jets.push(jet);
+    const boxM = this.toon(top, 0xffffff, 0.15), fans: T.Object3D[] = [], jets: T.Sprite[] = [], plumes: T.Sprite[] = [], rings: T.Object3D[] = [];
+    for (const c of PACK.pieces) {
+      const [x, y, z] = c.at, [r, h, d] = c.size, ring = c.name.startsWith('ring');
+      const m = new T.Mesh(c.kind === 'box' ? new T.BoxGeometry(r, h, d) : new T.CylinderGeometry(r, r, h, 20, 1, ring), c.name.startsWith('pad') ? dark : ring ? panel : boxM);
+      m.position.set(x, y, z); m.castShadow = true; pack.add(m); if (ring) rings.push(m);
+      if (!c.name.startsWith('can')) continue;
+      const fan = new T.Mesh(new T.CircleGeometry(PACK.fanR, 20).rotateX(-PI / 2), fanM); fan.position.set(x, y + h / 2 + 0.014, z); pack.add(fan); fans.push(fan);
+      const jet = this.sprite('fx-thrust.webp', 0.2, 0xd8fbff, true); jet.position.set(x, PACK.jetY, z); pack.add(jet); jets.push(jet);
       // and a plume in the jet colour drawn over the scene (not added to it), so gold or any colour shows against a bright sky
-      const pl = this.sprite('fx-thrust.webp', 0.5, plumeC); pl.position.set(s * 0.32, -0.3, -0.02); pack.add(pl); plumes.push(pl);
+      const pl = this.sprite('fx-thrust.webp', 0.36, plumeC); pl.position.set(x, PACK.jetY - 0.1, z); pack.add(pl); plumes.push(pl);
     }
-    model.add(pack); pack.position.set(0, 0.47, -0.2); model.updateMatrixWorld(true); if (body) (body as T.Object3D).attach(pack);
+    model.add(pack); model.updateMatrixWorld(true); if (body) (body as T.Object3D).attach(pack);
     // the suit upgrades: every part (and anchor) from the seven glbs, cloned for this hero and put on its bone while the
     // model is at rest, the way the pack is. Skins take the hero's fur tint, trim the hero's trim colour, glows stay unlit.
     const skins: Record<string, T.MeshToonNodeMaterial> = {}, mats: Record<string, T.Material> = {}, parts = new Map<string, T.Object3D>(), anchors = new Map<string, T.Object3D>();
@@ -157,19 +158,9 @@ export class SkylineScene {
       if (n.startsWith('suit-')) { const m = this.toon(this.suitT(`${n}.webp`), tint, 0.15); skins[n] = m; return (mats[n] = m); }
       return (mats[n] = this.toon(null, old.color.getHex(), 0.1));
     };
-    // slimmer from behind: the parts were modelled generous, so the bulkiest shrink about their own middles and the
-    // side pairs tuck in toward the spine (the parts are baked in hero space at the origin, x across the shoulders)
-    const fit = new Map<string, [T.Vector3, T.Vector3, number]>();
-    for (const sg of suit) for (const node of sg.scene.children) { const k = Object.entries(SLIM).find(([n]) => node.name.startsWith(n))?.[1]; if (!k) continue;
-      node.updateMatrixWorld(true); const c = new T.Box3().setFromObject(node).getCenter(new T.Vector3()), to = c.clone(); to.x *= k[1]; fit.set(node.name, [c, to, k[0]]); }
-    // an anchor (where a power's effect starts) moves with its part: anchor-pod-L with pod-L, anchor-shield-L with emitter-L, anchor-beam with the winch dish
-    const slim = (part: T.Object3D) => {
-      const f = fit.get(part.name) ?? fit.get(part.name.replace('anchor-shield-', 'emitter-').replace('anchor-pod-', 'pod-').replace('anchor-beam', 'winch-dish')); if (!f) return; const [c, to, k] = f;
-      if (!part.name.startsWith('anchor-')) part.scale.multiplyScalar(k); part.position.sub(c).multiplyScalar(k).add(to);
-    };
     for (const sg of suit) for (const node of [...sg.scene.children]) {
       const bone = bones.get(String(node.userData.bone ?? '').replace('.', '')); if (!bone) continue;
-      const part = node.clone(true); slim(part);
+      const part = node.clone(true);
       part.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; m.castShadow = true; m.frustumCulled = false; m.material = matOf(m.material as T.MeshStandardMaterial); });
       model.add(part); model.updateMatrixWorld(true); bone.attach(part); part.visible = false;
       if (node.name.startsWith('anchor-')) anchors.set(node.name, part); else parts.set(node.name, part);
@@ -177,7 +168,7 @@ export class SkylineScene {
     // where the jets go once Thruster II hangs nozzles under the ducts: the anchors, in the pack's frame (both ride the body)
     model.updateMatrixWorld(true); const jetHome = jets.map((j) => j.position.clone()), jetNozzle = ANCHORS.jets.map((a, i) => anchors.get(a) ? pack.worldToLocal(anchors.get(a)!.getWorldPosition(new T.Vector3())) : jetHome[i].clone());
     const burners = jetNozzle.map((p) => { const b = this.sprite('suit/fx-burner.webp', 0.34, plumeC, true); b.position.copy(p); b.visible = false; pack.add(b); return b; });
-    return { root, model, mixer, actions, cur: '', fans, jets, plumes, who, parts, anchors, rings, arms, jetHome, jetNozzle, burners, painted, stock, packMats: [panel, boxM], packStock: [panel.map!, top], skins, paint: 'stock' };
+    return { root, model, mixer, actions, cur: '', fans, jets, plumes, who, parts, anchors, rings, jetHome, jetNozzle, burners, painted, stock, packMats: [panel, boxM], packStock: [panel.map!, top], skins, paint: 'stock' };
   }
   private bot(g: GLTF, scale: number): Bot {
     const root = cloneSkinned(g.scene), mixer = new T.AnimationMixer(root), actions = new Map<string, T.AnimationAction>();
@@ -495,7 +486,7 @@ export class SkylineScene {
     const jetC = g.free ? (g as FreeFlight).jetColor : 0xd8fbff;
     for (const j of F.jets) { j.visible = air; j.material.color.setHex(jetC); j.scale.setScalar(0.25 + (boost ? 0.3 : moving ? 0.14 : 0.05) + Math.sin(t * 40) * 0.03); }
     // the plumes: a longer streak in the jet colour, not added to the scene's light, so a gold or violet jet reads on a pale sky
-    for (const p of F.plumes) { p.visible = air && g.free; p.material.color.setHex(jetC); p.material.opacity = 0.85; const k = boost ? 1 : moving ? 0.7 : 0.45; p.scale.set(0.34 * k + 0.1, 0.9 * k + Math.sin(t * 33) * 0.05, 1); p.position.y = -0.18 - 0.4 * k; }
+    F.plumes.forEach((p, i) => { p.visible = air && g.free; p.material.color.setHex(jetC); p.material.opacity = 0.85; const k = boost ? 1 : moving ? 0.7 : 0.45; p.scale.set(0.34 * k + 0.1, 0.9 * k + Math.sin(t * 33) * 0.05, 1); p.position.y = F.jets[i].position.y - 0.08 - 0.3 * k; });
     // the worker on the crane hook, falling, or held in the hero's arms
     const w = g.free ? null : g.worker; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
     if (w) { this.worker.position.set(w.x, w.y, w.z); this.worker.material.rotation = w.state === 'fall' ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.1; this.carried(this.held, h); }
@@ -619,8 +610,8 @@ export class SkylineScene {
     this.suitNow = s; const on = new Set(s ? partsOn(s) : []), th = worn(s, 'thrusters');
     for (const F of Object.values(this.heroes)) {
       for (const [n, p] of F.parts) p.visible = on.has(n);
-      // Thruster I and up: the new ducts replace the code-built rings and arms, and the fans grow to fill them; II hangs the jets under the nozzles; III lights the burners
-      for (const o of [...F.rings, ...F.arms]) o.visible = th < 1; for (const f of F.fans) f.scale.setScalar(th >= 1 ? 1.35 : 1);
+      // Thruster I and up: the new ducts replace the code-built rings, and the fans grow to fill them; II hangs the jets under the nozzles; III lights the burners
+      for (const o of F.rings) o.visible = th < 1; for (const f of F.fans) f.scale.setScalar(th >= 1 ? 1.25 : 1);
       F.jets.forEach((j, i) => j.position.copy(th >= 2 ? F.jetNozzle[i] : F.jetHome[i])); F.plumes.forEach((p, i) => { p.position.x = (th >= 2 ? F.jetNozzle[i] : F.jetHome[i]).x; p.position.z = (th >= 2 ? F.jetNozzle[i] : F.jetHome[i]).z; });
       for (const b of F.burners) b.visible = false;
       this.paint(F, s?.paint ?? 'stock');
