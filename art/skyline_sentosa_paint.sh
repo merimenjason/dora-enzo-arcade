@@ -1,0 +1,50 @@
+#!/bin/zsh
+# Skyline Guardians, chapters round (packet A-sentosa): paints Sentosa's tiles with Codex (built-in image generation), one
+# job per picture, all in parallel: first the day tiles, then each tile's night pair, painted from its own day tile so the
+# windows and planks line up.
+#   zsh art/skyline_sentosa_paint.sh <src> [name ...]
+# <src> is a folder outside the repo; the PNGs land there as <name>.png and night-<name>.png (log-<name>.txt beside each).
+# A name that already has its PNG is skipped, so rerunning only fills the gaps; delete a PNG to have it painted again.
+# The day tiles take the districts round's facades as the style reference (ref-glass-a, ref-esplanade), like
+# art/skyline_districts_paint.py. Then: python3 art/skyline_sentosa_tex.py <src> turns them into webp, and
+# blender -b -P art/blender/skyline_sentosa.py builds public/art/skyline/sentosa.glb.
+#
+# The tiles (docs/skyline-chapters.md, "Tiles"): vivocity, hardrock, crockfords, sand, beach-hut, cabin-red and uss-band
+# (the globe's lettered ring), plus uss-globe (the globe's own painting, embedded in the glb like gopuram).
+D=${1:?src folder}; shift; R=${0:A:h:h}/public/art/skyline; mkdir -p $D; cd $D
+for f in glass-a esplanade hawker; do [[ -f ref-$f.png ]] || python3 -c "from PIL import Image; Image.open('$R/$f.webp').convert('RGB').save('ref-$f.png')"; done
+STYLE="Style: painted storybook 3D-animation look like the attached reference textures, bright tropical daylight, rich clean colour, soft brushwork."
+NOTEXT="No text, no letters, no numbers, no logos, no signs with writing, no watermark."
+TILE="Image: SQUARE 1024x1024. A seamless tileable texture (the left edge continues into the right edge and the top into the bottom), flat front-on, evenly lit, no perspective, filling the whole canvas edge to edge:"
+typeset -A P
+P[vivocity]="$TILE the long waterfront glass front of the VivoCity shopping mall at HarbourFront, Singapore: three storeys of tall floor-to-ceiling pale aqua-green glass panels in a regular grid with slim white mullions, a white slab edge at each floor, a few soft reflections of sky and palm fronds in the glass, shoppers' shapes faint behind the glass. $STYLE $NOTEXT"
+P[hardrock]="$TILE the facade of the Hard Rock Hotel at Resorts World Sentosa, Singapore, a bright beach resort hotel: warm white walls, six floors of deep balconies with clear glass railings, sliding doors of dark tinted glass, honey-brown timber louvre screens between the balconies, a little tropical greenery spilling from a few balcony planters. $STYLE $NOTEXT"
+P[crockfords]="$TILE the facade of Crockfords Tower, the luxury hotel tower at Resorts World Sentosa, Singapore: tall dark bronze glass windows divided by bold horizontal bands of champagne-gold metal at every floor, slim vertical gold fins every few metres, warm sunlit highlights on the gold, elegant and glossy. $STYLE $NOTEXT"
+P[sand]="Image: SQUARE 1024x1024. A seamless tileable top-down texture (edges wrap), evenly lit: warm golden-cream beach sand on Siloso Beach, Sentosa, soft ripples from the wind, a few small white and pink shells, scattered tiny pebbles and faint footprints, no water, no towels, no objects. $STYLE $NOTEXT"
+P[beach-hut]="$TILE the outside wall of a cheerful Siloso Beach shack on Sentosa: horizontal timber planks painted in bright turquoise with a coral-pink band along the bottom, a wide open serving hatch with a striped yellow-and-white awning flap, bamboo pole trim at the corners, a hanging string of shells. $STYLE $NOTEXT"
+P[cabin-red]="$TILE the side of a Singapore Cable Car cabin (the Mount Faber Line gondola): glossy cherry-red body panels with a wide band of large rounded tinted windows across the middle, a thin silver trim line above and below the windows, small round air vents, a soft white highlight along the curve, sunlit. $STYLE $NOTEXT"
+P[uss-band]="Image: WIDE 1536x1024. On a perfectly flat pure green #00FF00 background: ONE horizontal straight band running the full width of the canvas from the left edge to the right edge, about one sixth of the canvas tall, centred vertically. The band is glossy deep royal-blue enamel with a thin polished silver rim along its top and bottom edges, and on it the single word UNIVERSAL in big bold chunky polished chrome-silver capital letters with a soft blue reflection, the letters nearly as tall as the band, evenly spaced so the word fills the band's whole width. Seen straight front-on, flat, no perspective, no curve, no shadow. Nothing else in the frame: no globe, no other words, no green anywhere on the band. $STYLE"
+P[uss-globe]="Image: WIDE 1536x1024. A stylised map of the whole Earth in an equirectangular projection (the full 360 degrees across the width, pole to pole top to bottom, the left edge continuing seamlessly into the right edge), for wrapping round the big turning globe at Universal Studios Singapore: deep glossy cobalt-blue oceans with soft lighter blue swirls, all the continents in polished brushed silver-grey with soft painted highlights, faint silver latitude and longitude lines over everything. Flat map, evenly lit, filling the whole canvas edge to edge. $STYLE $NOTEXT"
+NIGHT="Paint the attached tile (the reference) again: exactly the same surface with the same layout, the same number of floors, windows, panels and planks in the same places, so the new tile lines up with the old one, but at night in Singapore: the walls and frames in deep blue night shade"
+P[night-vivocity]="Image: SQUARE 1024x1024. $NIGHT, and the mall's glass glowing from inside: most of the panels warm yellow-white and soft amber with the shops lit up behind them, a few in cool white, the white mullions and slab edges dark blue-grey. No sky reflections, no moon, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective. $NOTEXT"
+P[night-hardrock]="Image: SQUARE 1024x1024. $NIGHT, and the rooms lit from inside: roughly half the sliding doors glowing warm yellow-white and soft amber, the rest dark blue glass, scattered irregularly so it looks lived in, the timber louvres dark. No sky, no moon, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective. $NOTEXT"
+P[night-crockfords]="Image: SQUARE 1024x1024. $NIGHT, the gold bands catching soft warm uplight, and the windows lit from inside: roughly half glowing warm amber and soft white, the rest deep blue-black glass, scattered irregularly. No sky, no moon, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective. $NOTEXT"
+P[night-sand]="Image: SQUARE 1024x1024. Paint the attached beach sand tile (the reference) again, exactly the same ripples, shells and pebbles in the same places, but at night under the moon: cool blue-grey sand in soft moonlight, gentle shadows in the ripples, nothing glowing. No objects, no light sources. The same soft painted cartoon style. A flat, top-down, seamless tileable texture filling the whole canvas edge to edge. $NOTEXT"
+P[night-beach-hut]="Image: SQUARE 1024x1024. $NIGHT (the turquoise and coral planks in deep blue night shade), with the serving hatch glowing warm orange-yellow from inside and a string of small warm fairy-light bulbs glowing along the awning. No sky, no moon, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective. $NOTEXT"
+P[night-cabin-red]="Image: SQUARE 1024x1024. $NIGHT (the red panels a deep wine red in night shade), and the band of windows glowing a soft warm yellow-white from the cabin light inside, the silver trim catching a little blue moonlight. No sky, no people. The same soft painted cartoon style. A flat, straight-on, seamless tileable texture filling the whole canvas edge to edge, no perspective. $NOTEXT"
+P[night-uss-band]="Image: WIDE 1536x1024. Paint the attached image (the reference) again with exactly the same band, the same word UNIVERSAL in the same letters at the same places and sizes, and the same pure green #00FF00 background, but at night: the band a deep midnight blue, and the letters lit up as a glowing sign, bright white-hot cores with a soft cool blue-white glow round each letter, the silver rims glowing faintly. Nothing else changes. No green on the band. The same soft painted cartoon style."
+P[night-uss-globe]="Image: WIDE 1536x1024. Paint the attached map (the reference) again, exactly the same continents in the same places, the same equirectangular layout that wraps left to right, but at night as the globe is floodlit: the oceans a deep glowing midnight blue, the continents in bright silver lit by cool white light so they glow softly, the latitude and longitude lines thin glowing lines. Flat map, filling the whole canvas edge to edge. The same soft painted cartoon style. $NOTEXT"
+DAY=(vivocity hardrock crockfords sand beach-hut cabin-red uss-band uss-globe)
+GO=($@); (( $#GO )) || GO=($DAY ${DAY/#/night-})
+run() {  # one Codex job: <id> <ref ...>
+  local id=$1; shift; local refs=(); for r in $@; do refs+=(-i $D/$r.png); done
+  [[ -f $D/$id.png ]] && { echo "$id exists"; return; }
+  for try in 1 2; do
+    [[ -f $D/$id.png ]] && break
+    print -r -- "Generate ONE image with your built-in image generation tool, then copy it unmodified to $id.png in this folder. Do not draw it with code, do not edit it afterwards, write no other files and touch no git repository. ${P[$id]}" | codex exec --skip-git-repo-check -s workspace-write -C $D $refs -o $D/last-$id.txt - > $D/log-$id.txt 2>&1
+  done
+  echo "$id $([[ -f $D/$id.png ]] && echo ok || echo MISSING)"
+}
+for id in $GO; do [[ $id != night-* ]] && { [[ $id == uss-band ]] && run $id ref-esplanade || run $id ref-glass-a ref-esplanade; } & done; wait
+for id in $GO; do [[ $id == night-* && -f $D/${id#night-}.png ]] && run $id ${id#night-} & done; wait
+for id in $GO; do echo "$id $(ls -la $D/$id.png 2>&1 | awk '{print $5}')"; done
