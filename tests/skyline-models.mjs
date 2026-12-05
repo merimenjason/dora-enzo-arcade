@@ -96,6 +96,8 @@ const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', '
 ok(DISTRICTS.slice(0, 5).map((d) => d.id).join() === 'bay,river,chinatown,kallang,gardens' && DISTRICTS.slice(0, 5).every((d) => d.ready), 'the first five districts, in order, all ready');
 const drawn = DISTRICTS.filter((d) => d.ready || existsSync(art(`${d.id}.glb`))), waiting = DISTRICTS.filter((d) => !drawn.includes(d));
 const files = {}; for (const f of [...drawn.map((d) => d.id), 'props', ...HD.map((h) => `hd/${h}`)]) files[f] = json(art(`${f}.glb`));
+// movers the city draws from a district's own glb (MOVER_NODE in lib/skyline-city.ts); until that glb exists it draws a stand-in
+const MOVER_NODE = { cablecar: 'sentosa.glb#cable-cabin', plane: 'changi.glb#jet', bike: 'eastcoast.glb#bike' };
 const refs = new Set(['hd/merlion.glb#merlion-spout', 'hd/merlion.glb#merlion-spout-lod1', 'gardens.glb#supertree-crown', 'gardens.glb#supertree-crown-lod1', 'hd/flyer.glb#flyer-wheel', 'hd/flyer.glb#flyer-wheel-lod1']);
 // the city draws these with a far level, the node's -lod1 copy
 // (each district lists them in `lods`; the first five's are pinned as they were)
@@ -104,7 +106,7 @@ ok(DISTRICTS.slice(0, 5).flatMap((d) => d.lods).join() === 'merlion,mbs,artscien
 for (const d of drawn) {
   for (const l of [...d.landmarks, ...d.fillers]) { refs.add(l.model); if (LODS.has(l.model.split('#')[1])) refs.add(`${l.model}-lod1`); }
   for (const r of d.rows) for (const k of r.looks) refs.add(`props.glb#${k}`);
-  for (const t of d.trees) refs.add(`props.glb#${t.kind}`); for (const m of d.movers) refs.add(`props.glb#${m.kind}`);
+  for (const t of d.trees) refs.add(`props.glb#${t.kind}`); for (const m of d.movers) { const own = MOVER_NODE[m.kind]; if (!own) refs.add(`props.glb#${m.kind}`); else if (files[own.split('.glb')[0]]) refs.add(own); }
 }
 for (const r of refs) { const [f, nm] = r.replace('.glb', '').split('#'); ok(files[f]?.nodes.some((q) => q.name === nm), `${r} is there`); }
 for (const h of HD) ok([...refs].some((r) => r.startsWith(`hd/${h}.glb#`)), `the city uses hd/${h}.glb`);
