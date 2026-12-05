@@ -10,6 +10,10 @@ import { CHAPTERS } from '../.checks/skyline-chapters.js';
 
 /** '<chapter id> <mind> <on|off> <seed>': the hash of its events and its ticks */
 const PRINTS = {
+  'river casual on 1': '3ae050c29d4aa446:10414', 'river casual on 2': 'c02550512be08d3d:10490',
+  'river casual off 1': '44c79e866743deff:11463', 'river casual off 2': '24b931954397a68a:11424',
+  'river steady on 1': '496a339367488973:9044', 'river steady on 2': '670906856ac44927:8599',
+  'river steady off 1': '4d557b63ac36e509:9665', 'river steady off 2': 'ed83f5c550b34571:9366',
   'kallang casual on 1': '5983297aaae0e801:3378', 'kallang casual on 2': 'f1e7a037165466c3:4167',
   'kallang casual off 1': 'f6bc205eda52524a:5535', 'kallang casual off 2': '11bcc89e40dfe942:6071',
   'kallang steady on 1': '0973235ec01558c0:3083', 'kallang steady on 2': 'eff393f9d1fed348:3084',
