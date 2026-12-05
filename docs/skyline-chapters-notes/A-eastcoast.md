@@ -80,4 +80,9 @@ The review sheets were rendered and looked at by day and by night.
 
 For the in-game check, `ready` was flipped locally and not committed. The game was looked at in Free Flight, muted, at 1280 × 720, from ten spots by day and by night: the station, the jetty and its head, the lagoon, the play tower, a ship and its bridge, the slabs, the strip, and far out at sea. The night tiles swap in, and the slabs' windows and the containers' floodlit patches glow. There were no console errors or warnings.
 
-Frame rate was 58 to 60 fps everywhere, with the heaviest view at 281 draw calls and 318k triangles. The design's worst-view limit is 600 draws and 500k triangles.
+Frame rate was 58 to 60 fps everywhere, with the heaviest view at 281 draw calls and 318k triangles. The design's worst-view limit is 600 draws and 500k triangles. The far spot (z 380, and again at z 290) sits past the "open sea" line, so it shows mostly haze; its numbers still count the whole district.
+
+The bikes were seen close up, from the east end of the path looking west. They draw as `eastcoast.glb#bike`, not the city's stand-in: an orange top, a white helmet and a blue frame. Two things for packet I or S:
+
+- The westbound lane (z 109.5) runs on the grass beside the path, not on it.
+- From x 600, no bike went by in 30 s; from x 905, two did. The city puts each mover in the cell of its path's middle point, which for a two-point path is the far end (x 915). If far cells are culled, a bike may vanish away from that end. This was not checked further.
