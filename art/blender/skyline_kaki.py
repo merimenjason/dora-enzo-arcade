@@ -304,7 +304,7 @@ def build_kaki():
                          ('arm.L', (-0.52, 0, 0.0), (-0.8, 0, -0.18), 'body'), ('arm.R', (0.52, 0, 0.0), (0.8, 0, -0.18), 'body')]
             + [(f'rotor.{n}', (x, y, 0.5), (x, y, 0.7), 'body') for n, x, y in R])
     # the bag: a soft rounded box, quilted orange, with a reflective strip, a hazard skirt and little feet
-    box('bag', (0, 0, 0), (1.0, 0.8, 0.9), bag, 'body', tile=0.9, bevel=0.2, seg=3)
+    box('bag', (0, 0, 0), (1.0, 0.8, 0.9), bag, 'body', tile=0.9, bevel=0.28, seg=4)
     box('skirt', (0, 0, -0.42), (0.92, 0.72, 0.1), haz, 'body', tile=0.5)
     for sx in (-1, 1):
         for sy in (-1, 1): ball(f'foot.{sx}{sy}', (sx * 0.32, sy * 0.24, -0.5), (0.09, 0.09, 0.06), dark, 'body', seg=8, rings=4)
@@ -630,8 +630,8 @@ def build_crawler():
         ball(f'knee.{n}', tuple(k), (0.5, 0.5, 0.5), haz, f'leg.{n}', seg=8, rings=5, tile=0.8)
         cyl(f'pad.{n}', tuple(f + Vector((0, 0, -0.1))), 0.6, 0.2, rubber, f'foot.{n}', verts=10)
     for k in range(10):
-        an = k * math.pi / 5; ball(f'rivet.{k}', (math.cos(an) * 2.7, 0.4 + math.sin(an) * 3.4, -2.7), (0.18, 0.18, 0.18), steel, 'body', seg=6, rings=4)
-    for n, s, y in LEGS: cyl(f'kneelamp.{n}', (s * 5.2, y * 1.4, -0.45), 0.18, 0.2, glow, f'leg.{n}', verts=6)
+        an = k * math.pi / 5; ball(f'rivet.{k}', (math.cos(an) * 2.7, 0.4 + math.sin(an) * 3.4, -2.7), (0.18, 0.18, 0.18), steel, 'body', seg=8, rings=5)
+    for n, s, y in LEGS: cyl(f'kneelamp.{n}', (s * 5.2, y * 1.4, -0.45), 0.18, 0.2, glow, f'leg.{n}', verts=10)
     for s in (-1, 1): cyl(f'feeler.{s}', (s * 0.9, -3.6, -2.0), 0.05, 1.4, steel, 'cab', rot=(r(-20), r(s * 20), 0), verts=5); ball(f'feeler.{s}.tip', (s * 1.15, -3.85, -1.35), (0.14, 0.14, 0.14), glow, 'cab', seg=6, rings=4)
     # the head is Kaki's cab, tipped down so its screen looks at the pitch
     dock = cab('cab', (0, -3.4, -4.6), w=3.0, h=2.2, d=2.0)
