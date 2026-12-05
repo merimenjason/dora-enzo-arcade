@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -131,6 +131,7 @@ Listed in arcade-menu order.
 | 119 | Chope! | `/chope` | Seat puzzle |
 | 120 | Skyline Guardians | `/skyline` | 3D superhero flying |
 | 121 | Iron Whisker Express | `/iron-whisker` | Train-synergy roguelite |
+| 122 | Whiskerwatch: Rodent Bastion | `/whiskerwatch` | RTS mazing tower defence |
 
 ## Run
 
@@ -1902,6 +1903,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:iron-whisker` runs 9 deterministic engine tests covering state transitions, all 6 adjacency synergies, coal shoveling and speed scaling, mortar aiming and enemy takedowns, uncoupling burning rear cars, Depot drafting/reordering, boss boiler-vent destruction, and `localStorage` save parsing. `npm run bot:iron-whisker` plays full 3-act runs across 8 seeds (3 seeds under `--quick` in `npm test`) verifying every seed clears both Depots and defeats the Iron Cougar Dreadnought.
 
 **Docs:** engine rules in [`lib/iron-whisker-game.ts`](lib/iron-whisker-game.ts), painted asset loader in [`lib/iron-whisker-art.ts`](lib/iron-whisker-art.ts), and storybook Canvas renderer in [`lib/iron-whisker-scene.ts`](lib/iron-whisker-scene.ts).
+
+### 122 · Whiskerwatch: Rodent Bastion (`/whiskerwatch`)
+
+**Play:** a hand-painted RTS mazing tower defence across three Andean sanctuaries: Act I (*Cedar Courtyard*, 2 mossy west gates), Act II (*Terrace Falls*, 2 canyon gates & golden-hour waterfall), and Act III (*Stormy Summit*, 3 moonlit fortress portals). Place **Cedar Hay-Bale Walls** (`20` acorns) and **five pet rodent tower species** anywhere on the open grid to shape switchback mazes in real time — every placement previews its `+N TILES` route expansion via live BFS flow-field pathfinding and blocks complete seal-offs automatically. Command **Black Velvet Chinchilla** snipers, **Golden Syrian Hamster** pinecone mortars (leaving sticky sap pools), **Chilean Degu / Spotted Gerbil** turbine exercise-wheels (blasting raiders backward down your maze), **Tri-Color Guinea Pig** Wheek-Belfries (chaining sonic `"WHEEEK!"` lightning through armor), and **Yuzu Capybara** Hot-Spring cedar tubs (hasting adjacent rodent towers by +35%/+55% while slowing nearby raiders), with ten branching Master Evolutions. Drag-select or toggle **Dora** and **Enzo** like RTS heroes and right-click anywhere on the map to kite swooping owls and the Iron-Winged Condor or body-block a choke, and trigger the **Reverse-Maze Burning Hay Bale** to bowl through ground hordes in reverse. Star medals and maze records save in `localStorage` under `whiskerwatch-v1`.
+
+**Controls:** `Q` Hay-Bale Wall; `W` Velvet Chinchilla; `E` Golden Hamster; `R` Gerbil Wheel; `T` Guinea Pig Belfry; `Y` Yuzu Capybara; Left-click open tile to place or click an existing tower to evolve/sell; Drag-box or `1` Dora / `2` Enzo / `3` Both + Right-click anywhere to move RTS heroes; `Enter` Call Next Wave; `Space` / `B` Roll Burning Hay Bale; `F` toggle 1×/2× speed; `M` mute; `P` / `Esc` pause or cancel blueprint.
+
+**Tests:** `npm run test:whiskerwatch` runs 9 deterministic RTS engine tests covering all 3 sanctuary maps, live BFS path lengthening, anti-seal-off rejection, all 5 pet rodent towers and 10 evolutions, Gerbil knockback, Hamster sap pools, Guinea Pig chain-wheek bolts, RTS hero movement, the Reverse-Maze Burning Hay Bale, save parsing, and seed determinism. `npm run bot:whiskerwatch` runs an automated RTS mazing strategy bot across all 3 maps (2 maps under `--quick` in `npm test`) verifying switchback maze construction, victory on every map, and defeat when standing idle.
+
+**Docs:** engine rules in [`lib/whiskerwatch-game.ts`](lib/whiskerwatch-game.ts), painted asset loader in [`lib/whiskerwatch-art.ts`](lib/whiskerwatch-art.ts), and hand-painted Canvas renderer in [`lib/whiskerwatch-scene.ts`](lib/whiskerwatch-scene.ts).
 
 ## Validation
 

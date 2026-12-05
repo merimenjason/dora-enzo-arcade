@@ -268,8 +268,8 @@ try {
     fullPage: true,
   });
   await page.getByRole('link', { name: /MAIN ARCADE/ }).click();
-  assert.equal(await page.locator('.arcade-card').count(),121);
-  assert.match(await page.locator('.arcade-hero').textContent(), /One hundred and twenty-one ways/);
+  assert.equal(await page.locator('.arcade-card').count(),122);
+  assert.match(await page.locator('.arcade-hero').textContent(), /One hundred and twenty-two ways/);
   await page.locator('a.arcade-card[href="/dust-bath"]').click();
   assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
   console.log(

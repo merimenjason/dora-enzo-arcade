@@ -1,0 +1,391 @@
+/* Whiskerwatch: Rodent Bastion — Handcrafted Parchment, Cedar Timber & Brass RTS UI */
+
+.ww-shell {
+  --ink: #1b120b;
+  --paper: #f5ebd2;
+  --paper-deep: #e6d5b2;
+  --iron: #281c14;
+  --brass: #c99238;
+  --crimson: #a83324;
+  --verdigris: #2b6656;
+
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0e131f;
+  color: var(--paper);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ww-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.ww-parchment {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(130, 96, 48, 0.03) 0px,
+      rgba(130, 96, 48, 0.03) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, #f6ecd5 0%, #ead9b6 100%);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 2px #f6ecd5,
+    inset 0 0 0 3.5px #a88d5c,
+    0 5px 0 #140c07,
+    0 12px 28px rgba(8, 5, 3, 0.5);
+  border-radius: 6px;
+}
+
+.ww-parchment p {
+  color: #3b2a1c;
+}
+
+.ww-plate {
+  background: linear-gradient(180deg, #33241a 0%, #211610 100%);
+  color: var(--paper);
+  border: 2.5px solid #120b07;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(212, 162, 74, 0.45),
+    0 4px 0 #120b07,
+    0 10px 22px rgba(8, 5, 3, 0.48);
+  border-radius: 7px;
+}
+
+.ww-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 4px;
+  border: 2px solid #140c07;
+  background: linear-gradient(180deg, #3e2d21 0%, #281c14 100%);
+  color: var(--paper);
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(244, 214, 148, 0.22),
+    0 3px 0 #120b07;
+  transition: transform 0.08s ease;
+}
+
+.ww-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #523b2a 0%, #342419 100%);
+}
+
+.ww-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #120b07;
+}
+
+.ww-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.ww-btn-brass {
+  background: linear-gradient(180deg, #e7b857 0%, #c48b2d 100%);
+  color: #1c1108;
+}
+
+.ww-btn-brass:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f0c66c 0%, #d19634 100%);
+}
+
+.ww-btn-crimson {
+  background: linear-gradient(180deg, #c23d2d 0%, #8f261a 100%);
+  color: #fdf2e6;
+}
+
+.ww-btn-verdigris {
+  background: linear-gradient(180deg, #39806c 0%, #245749 100%);
+  color: #f0f7f2;
+}
+
+/* Top HUD */
+.ww-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.ww-top > * {
+  pointer-events: auto;
+}
+
+.ww-ledger {
+  padding: 7px 14px;
+}
+
+.ww-ledger-sub {
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a2b20;
+}
+
+.ww-ledger-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 1px;
+}
+
+.ww-boss-box {
+  padding: 7px 15px;
+  width: min(90vw, 370px);
+  text-align: center;
+}
+
+.ww-boss-bar {
+  height: 9px;
+  margin-top: 4px;
+  background: #281b14;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ww-boss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b83224, #e35336);
+  transition: width 0.12s linear;
+}
+
+.ww-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ww-banner {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 15px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 12;
+  max-width: min(94vw, 760px);
+  text-align: center;
+}
+
+/* Rodent Inspector Card */
+.ww-inspector {
+  position: absolute;
+  right: 14px;
+  top: 64px;
+  width: 286px;
+  padding: 12px 13px;
+  z-index: 22;
+}
+
+.ww-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px dashed #a88d5c;
+}
+
+.ww-insp-thumb {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  background: #281d16;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  padding: 3px;
+}
+
+.ww-evo-btn {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 4px;
+  border: 2px solid var(--ink);
+  background: #fff7e2;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ww-evo-btn:disabled {
+  background: #dfd2b5;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Bottom RTS Command Dock */
+.ww-dock {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  z-index: 15;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ww-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.ww-sep {
+  width: 1.5px;
+  height: 24px;
+  background: rgba(212, 162, 74, 0.35);
+  flex: none;
+}
+
+.ww-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: 10.5px;
+}
+
+/* Fullscreen Overlays (Title / Map Select / Pause / Victory) */
+.ww-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(
+    circle at center,
+    rgba(12, 10, 14, 0.3),
+    rgba(8, 7, 12, 0.74)
+  );
+  z-index: 30;
+}
+
+.ww-broadsheet {
+  width: min(94vw, 760px);
+  padding: 20px 24px 18px;
+  text-align: center;
+}
+
+.ww-title-duo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.ww-kicker {
+  margin: 0;
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #7c2b21;
+}
+
+.ww-title-h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.ww-copy {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: #3b2a1c;
+}
+
+.ww-map-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ww-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  border-radius: 5px;
+  border: 2px solid #967c50;
+  background: #ede0c2;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ww-map-card.active {
+  border-color: var(--ink);
+  background: #fff7e2;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.ww-map-thumb {
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+}
+
+.ww-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ww-controls-hint {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1.5px solid #c2aa7c;
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 11px;
+  color: #4d3824;
+}
+
+@media (max-width: 820px) {
+  .ww-map-grid {
+    grid-template-columns: 1fr;
+  }
+}
