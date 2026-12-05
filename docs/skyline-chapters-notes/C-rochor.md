@@ -119,3 +119,12 @@ The screenshots, looked at, are in `/private/tmp/claude-501/s/138568640129/scrat
 - **U (page):**
   - The chip relies on the chapter meter's label carrying the text "Tab: Enzo". It works, but the who-chip still says "Tab swap" for every chapter.
   - In a chapter, a `switch` event pops "Dora: faster boost" or "Enzo: wider blast". That is fine here, but a chapter that wants its own swap line can't replace it.
+
+### Prints on CI's CPU
+
+CI first moved `rochor steady on 2`: the same ticks, but one `miss` differed in the last bit. The bot fired on a late
+cue after 8.2 had cleared. While no stage is live the chapter's tick doesn't run, so nothing rounded that blast, and
+its start point came from the hero's flight, which differs between ARM and x86. Two fixes: the bot fires only while a
+stage is live, and the tick rounds where this step's misses ended. To check prints the way CI does from an ARM Mac,
+run the x64 Node under Rosetta: download `node-v22.x-darwin-x64.tar.gz` and run
+`arch -x86_64 <that node> tests/skyline-chapters-print.mjs`. All 56 rows pass that way.
