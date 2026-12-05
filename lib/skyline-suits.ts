@@ -58,10 +58,27 @@ export const PART_BONE: Record<string, BoneName> = {
   'thruster-1': 'body', 'thruster-2': 'body', 'thruster-3': 'body', 'armour-chest-1': 'body',
   'armour-shoulder-2-L': 'armL', 'armour-shoulder-2-R': 'armR', 'armour-shin-2-L': 'legL', 'armour-shin-2-R': 'legR',
   'cells-1': 'body', 'cells-2': 'body', 'emitter-L': 'armL', 'emitter-R': 'armR', 'winch-dish': 'body',
-  'pod-L': 'body', 'pod-R': 'body', 'fin-back': 'body', 'fin-calf-L': 'legL', 'fin-calf-R': 'legR',
+  'pod-L': 'legL', 'pod-R': 'legR', 'fin-back': 'body', 'fin-calf-L': 'legL', 'fin-calf-R': 'legR',
 };
 /** effect anchors in the glbs (empties): where the scene starts each effect */
 export const ANCHORS = { jets: ['anchor-jet-L', 'anchor-jet-R'], beam: 'anchor-beam', pods: ['anchor-pod-L', 'anchor-pod-R'], shield: ['anchor-shield-L', 'anchor-shield-R'] } as const;
+/**
+ * The code-built fan pack, in the hero model's frame (three.js: y up, the back is -z), riding the body bone: two upright
+ * canisters on the shoulder blades either side of the tail, each on a pad on the back, with a fan in a lip ring on top
+ * and the jet out of the bottom. The tail lies up the spine between them (it is |x| < 0.10 at rest and swings to 0.17),
+ * the arms swing back beside them, and in flight the head tips back over the shoulders above them. The scene builds the
+ * pack from this and tests/skyline-fit.mjs measures it; a box's size is its full width, height and depth, a cylinder's
+ * its radius and height (upright).
+ */
+export const PACK = {
+  pieces: [
+    { name: 'can-L', kind: 'cyl', at: [0.143, 0.35, -0.143], size: [0.032, 0.12] }, { name: 'can-R', kind: 'cyl', at: [-0.143, 0.35, -0.143], size: [0.032, 0.12] },
+    { name: 'pad-L', kind: 'box', at: [0.134, 0.35, -0.09], size: [0.02, 0.1, 0.04] }, { name: 'pad-R', kind: 'box', at: [-0.134, 0.35, -0.09], size: [0.02, 0.1, 0.04] },
+    { name: 'ring-L', kind: 'cyl', at: [0.143, 0.417, -0.143], size: [0.036, 0.016] }, { name: 'ring-R', kind: 'cyl', at: [-0.143, 0.417, -0.143], size: [0.036, 0.016] },
+  ] as { name: string; kind: 'box' | 'cyl'; at: number[]; size: number[] }[],
+  /** the fans sit in the rings, the jets hang under the canisters */
+  fanR: 0.031, jetY: 0.23,
+};
 /** the trim material's colour per hero (the same as the plume colours in the scene) */
 export const TRIM = { dora: 0xff9a3a, enzo: 0x9be84a } as const;
 

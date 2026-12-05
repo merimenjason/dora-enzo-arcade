@@ -132,4 +132,34 @@ for (const [f, j] of Object.entries(files)) {
   for (const a of Object.values(ANCHORS).flat()) ok(anchors.has(a), `anchor ${a} is there`);
   ok(tris < 20000, `the whole suit stays light (${tris} triangles)`);
 }
+// how the suit sits on the heroes (tests/skyline-fit.mjs): every part and the fan pack ridden on its bone through the
+// clips, measured against the skinned body. In the clips seen most (idle, flying, the dash, landing, the powers, the photo
+// wave) and at rest, every part keeps within FIT: none floats off the body, sinks into it, has a limb or the tail through
+// it, or runs into another part. The few known misses are listed with why. The other clips (turns, the charge, carrying,
+// hurt, knocked out, cheering) swing the limbs further than the suit can follow; there nothing may come loose or go deep.
+{
+  const { SLOTS, PACK } = await import('../.checks/skyline-suits.js');
+  const { loadHero, loadParts, measure, frames, FIT, SEEN } = await import('./skyline-fit.mjs');
+  // the belly below the chest is a third leg-weighted on both heroes, so it draws back from the body bone when the legs
+  // tuck (landing): the belt, its cells and the winch on the belly part from it or press into it by up to 0.045
+  const BELLY = 'the belly skin is part leg-weighted';
+  const KNOWN = {
+    'winch-dish': { gap: 0.045, cut: 0.016, why: BELLY },
+    'cells-1': { sink: 0.04, cut: 0.02, clash: 0.016, why: BELLY },
+    'cells-2': { sink: 0.04, clash: 0.018, why: BELLY },
+    'armour-chest-1': { gap: 0.02, sink: 0.034, clash: 0.016, why: BELLY },
+    // the wrist cuff and the pauldron on one short arm come within a hair of each other
+    'armour-shoulder-2-L': { clash: 0.015, why: 'touches the wrist cuff' }, 'armour-shoulder-2-R': { clash: 0.015, why: 'touches the wrist cuff' },
+    'emitter-L': { clash: 0.015, why: 'touches the pauldron' }, 'emitter-R': { clash: 0.015, why: 'touches the pauldron' },
+  };
+  const LOOSE = { gap: 0.05, sink: 0.1, cut: 0.04, clash: 0.03 };
+  const parts = loadParts(SLOTS, PACK);
+  for (const who of ['dora', 'enzo']) {
+    const h = loadHero(who), all = [...new Set(Object.values(HERO_CLIPS))].filter((c) => h.clips[c]);
+    const seen = measure(h, parts, [[null, 0], ...frames(h, all.filter((c) => SEEN.includes(c)), 3)]), rest = measure(h, parts, frames(h, all.filter((c) => !SEEN.includes(c)), 2));
+    for (const [name, v] of seen) for (const k of ['gap', 'sink', 'cut', 'clash']) { const lim = KNOWN[name]?.[k] ?? FIT[k];
+      ok(v[k] <= lim, `${who}: ${name} ${k} ${v[k].toFixed(3)} (at ${v.at[k]}) is within ${lim}${KNOWN[name]?.[k] ? ` (${KNOWN[name].why})` : ''}`); }
+    for (const [name, v] of rest) for (const k of ['gap', 'sink', 'cut', 'clash']) ok(v[k] <= LOOSE[k], `${who}: ${name} ${k} ${v[k].toFixed(3)} (at ${v.at[k]}) is within ${LOOSE[k]} in the other clips`);
+  }
+}
 console.log(`skyline models: ${n} checks passed`);
