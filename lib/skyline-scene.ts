@@ -12,13 +12,17 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
   BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CAM_BACK, CAM_UP, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
-  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, CORE as WORLD, fwdOf, insideSolid, padById, rng, type Ev, type Pose, type SkylineGame, type Who,
+  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, fwdOf, insideSolid, padById, rng, type Ev, type Pad, type Pose, type Shape, type SkylineGame, type Who,
 } from './skyline-game';
 import { COURSES, ROOF_PADS, STALLS, TOKENS, TOKEN_KEYS, type FreeFlight, type SkyId } from './skyline-free';
 import { City } from './skyline-city';
 import { NightScene } from './skyline-night-scene';
 import { SHOW_AT } from './skyline-night';
-import { EDGE } from './skyline-world';
+import { EDGE, LAND, REGION, edgeOf, inRegion } from './skyline-world';
+import { ALL_STATIONS } from './skyline-mrt';
+import { districtById, type Bounds, type DistrictId } from './skyline-districts';
+import { drawerFor, type ChapterDraw } from './skyline-story-scene';
+import type { ChapterGame } from './skyline-story';
 import { ANCHORS, PACK, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
 const PI = Math.PI, art = (n: string) => `/art/skyline/${n}`;
@@ -51,6 +55,23 @@ const ASPECT: Record<string, number> = {
 };
 type Fx = { s: T.Sprite | T.Mesh; life: number; max: number; v: T.Vector3; grow: number };
 export interface Mark { x: number; y: number; on: boolean; behind: boolean; dist: number }
+/** a game running a chapter (lib/skyline-story.ts), or null */
+const chapterOf = (g: SkylineGame): ChapterGame | null => ((g as ChapterGame).chapter ? (g as ChapterGame) : null);
+/** the sea sheet's ripple period (its world-space UVs repeat every SEA_UV m): the sheet follows the camera in steps of it */
+const SEA_UV = 180;
+/** the fog by day, golden hour, dusk and night alike (m), and how far it closes in at the soft edge (docs/skyline-chapters.md) */
+const FOG = { near: 180, far: 560, edgeNear: 50, edgeFar: 220 };
+/** the land the scene draws: LAND (lib/skyline-world.ts), with the mainland running on north and west into the haze (the
+ *  engine's LAND stops at the map's box; past it is only ever seen through the haze, and must not read as a coast) */
+const DRAWN_LAND: [number, number][][] = LAND.map((p) => p.id !== 'mainland' ? p.pts : p.pts.map(([x, z]): [number, number] => [x <= -760 ? -2600 : x, z <= -680 ? -2600 : z]));
+const inPoly = (pts: [number, number][], x: number, z: number) => {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
+  return c;
+};
+const onDrawnLand = (x: number, z: number) => DRAWN_LAND.some((p) => inPoly(p, x, z));
+/** the MRT lines' colours, for the station canopies' fascia */
+const LINE_C: Record<string, number> = { 'North South': 0xd42e12, 'East West': 0x009645, 'North East': 0x9b26b6, Circle: 0xfa9e0d, Downtown: 0x005ec4, 'Thomson-East Coast': 0x9d5b25 };
 
 export class SkylineScene {
   backend: 'webgpu' | 'webgl2' = 'webgl2';
@@ -76,6 +97,14 @@ export class SkylineScene {
   private city3!: City; private hemi!: T.HemisphereLight; private heroLamp!: T.PointLight; private skyM!: T.MeshBasicNodeMaterial; private capM!: T.MeshBasicNodeMaterial; private sky: Sky = 'day'; private camOk = true; private drop!: T.Mesh; private landRing!: T.Mesh; private catchCol: T.Mesh | null = null; private landFlash = 0; private baseFov = 62; private fovKick = 0;
   // the night sky's lights and the fireworks show (lib/skyline-night-scene.ts); the photo after the finale holds the camera
   private night!: NightScene; private far: T.Material[] = []; private photo = 0; private waterM!: T.MeshStandardNodeMaterial;
+  // the bigger map (docs/skyline-chapters.md, "Fog, far plane and culling"): the sky and the sea ride with the camera, the far
+  // towers stand along the haze edges of the region in play, and the fog closes in near the soft edge
+  private skyMesh!: T.Mesh; private capMesh!: T.Mesh; private sea!: T.Mesh; private farMeshes: T.Mesh[] = []; private farKey = ''; private haze = 0;
+  // Jewel's dome and any other `shell` in play that no loaded model draws; the MRT station canopies; pads no other code draws
+  private shells = new Map<Shape, T.Group>(); private shellsAt = -1; private shellGame: SkylineGame | null = null; private shellM: T.Material[] = [];
+  private stations = new Map<string, T.Group>(); private morePads = new Map<string, T.Mesh>(); private moreGlow!: T.Mesh;
+  // the chapter running and its drawer (lib/skyline-story-scene.ts)
+  private chapter: { g: ChapterGame; draw: ChapterDraw | null; root: T.Group } | null = null;
 
   static async create(canvas: HTMLCanvasElement) { const r = new T.WebGPURenderer({ canvas, antialias: true }); await r.init(); const s = new SkylineScene(r); await s.load(); await s.textures(); s.resize(); return s; }
   /** resolves once every texture asked for so far has loaded (or failed), or after 20 s at the latest */
@@ -268,13 +297,21 @@ export class SkylineScene {
     const S = this.scene;
     // the painted sky round a cylinder: mirrored an even number of times, so its two ends meet without a seam
     this.skyM = new T.MeshBasicNodeMaterial({ map: this.mirror(this.t('sky.webp', 4, 1)), side: T.BackSide, fog: false });
-    const sky = new T.Mesh(new T.CylinderGeometry(1000, 1000, 560, 48, 1, true), this.skyM); sky.position.y = 170; S.add(sky);
+    const sky = this.skyMesh = new T.Mesh(new T.CylinderGeometry(1000, 1000, 560, 48, 1, true), this.skyM); sky.position.y = 170; S.add(sky);
     // and a cone over the top in the colour of its top edge, so looking up never shows the cylinder's rim
     this.capM = new T.MeshBasicNodeMaterial({ map: this.capTex('sky.webp'), side: T.BackSide, fog: false });
-    const cap = new T.Mesh(new T.CylinderGeometry(0, 1000, 420, 48, 1, true), this.capM); cap.position.y = 450 + 210; S.add(cap);
-    // the island: the city's ground (the whole flyable world and a margin) stops at the shore and the sea runs to the horizon
-    const gw = WORLD.x1 - WORLD.x0 + 160, gd = WORLD.z1 - WORLD.z0 + 120;
-    this.add(new T.PlaneGeometry(gw, gd).rotateX(-PI / 2), this.toon(this.t('grass.webp', gw / 10, gd / 10), 0x9db88c, 0), (WORLD.x0 + WORLD.x1) / 2, -0.06, WORLD.z0 - 120 + gd / 2, true);
+    const cap = this.capMesh = new T.Mesh(new T.CylinderGeometry(0, 1000, 420, 48, 1, true), this.capM); cap.position.y = 450 + 210; S.add(cap);
+    // the land: LAND's polygons (the mainland with its south coast, Sentosa and two islets), each triangulated once, in the
+    // grass tile (one repeat every 10 m); the sea runs under it to the horizon
+    const landG = DRAWN_LAND.map((pts) => {
+      const faces = T.ShapeUtils.triangulateShape(pts.map(([x, z]) => new T.Vector2(x, z)), []), pos: number[] = [], uv: number[] = [];
+      for (const [x, z] of pts) { pos.push(x, 0, z); uv.push(x / 10, -z / 10); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      // faces up: turn any triangle wound the other way
+      g.setIndex(faces.flatMap(([a, b, c]) => { const [ax, az] = pts[a], [bx, bz] = pts[b], [cx, cz] = pts[c]; return (bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0 ? [a, b, c] : [a, c, b]; }));
+      g.computeVertexNormals(); return g;
+    });
+    this.add(mergeGeometries(landG), this.toon(this.t('grass.webp', 1), 0x9db88c, 0), 0, -0.06, 0, true);
     // paved where the city is: round the bay and the CBD, along the river, Chinatown's streets, the Flyer and the Sports Hub
     const paved = ([[-180, 118, -115, 120], [-350, -60, -185, -40], [-350, -178, -50, 185], [55, 135, -150, -105], [205, 318, -270, -125]] as const).map(([x0, x1, z0, z1]) => {
       const g = new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2), uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 8, uv.getY(i) * (z1 - z0) / 8); return g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -283,33 +320,18 @@ export class SkylineScene {
     // the bay and the river ripple: the painted water with a scrolling normal map, so the toon light shows moving bands
     const ripple = this.t('water-normal.webp', 24); ripple.colorSpace = T.NoColorSpace;
     const water = new T.MeshStandardNodeMaterial({ map: this.t('water-bay.webp', 24), normalMap: ripple, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.25, metalness: 0.1, color: 0xd8f4ff });
-    // every open-water sheet (the sea floor-to-horizon, the bay, the Strait, the channel) shares one material and world-space
-    // UVs (one ripple tile every 7.5 m wherever it is), so there is no seam where one sheet meets the next
-    const worldUV = (g: T.BufferGeometry, x0 = 0, z0 = 0) => { const pos = g.attributes.position as T.BufferAttribute, uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x0) / 180, -(pos.getZ(i) + z0) / 180); return g; };
-    this.add(worldUV(new T.PlaneGeometry(1800, 1800).rotateX(-PI / 2)), water, 0, -0.2, 0); this.waterM = water;
-    // beyond the flyable world (north, west and east, set back past the soft edge's stop so a hero never reaches one): two rows of far towers, so the horizon is a city. Four facades in
-    // four tints (blue glass, warm stone, green glass, HDB slabs), heights from 25 to 150 m, and shapes: plain blocks,
-    // stepped towers, slim towers with a mast, long slab blocks and twin towers. Merged per facade: four draw calls.
-    const far = [this.toon(this.t('glass-a.webp'), 0x8fb0d8, 0.2), this.toon(this.t('glass-b.webp'), 0xdcc0a0, 0.2), this.toon(this.t('glass-c.webp'), 0x8ccab0, 0.2), this.toon(this.t('hdb.webp'), 0xf4d8bc, 0.1)], fg: T.BufferGeometry[][] = [[], [], [], []];
-    const box = (w: number, h: number, d: number, x: number, y0: number, z: number) => this.boxGeo(w, h, d, 16).translate(x, y0 + h / 2, z);
-    const rf = rng(4242), tower = (x: number, z: number, row: number) => {
-      const shape = Math.floor(rf() * 6), m = shape === 4 ? 3 : Math.floor(rf() * 3), w = 14 + rf() * 12, d = 14 + rf() * 10, h = (row ? 50 : 25) + rf() * (row ? 100 : 70), G = fg[m];
-      if (shape === 4) { G.push(box(w * 2.4, 22 + rf() * 20, 12, x, 0, z)); return; } // a long slab of flats
-      if (shape === 1) { let y = 0, ww = w, dd = d; for (const f of [0.5, 0.3, 0.2]) { G.push(box(ww, h * f, dd, x, y, z)); y += h * f; ww *= 0.75; dd *= 0.75; } return; } // stepped
-      if (shape === 2) { G.push(box(w * 0.7, h * 1.15, d * 0.7, x, 0, z), box(1.2, 18, 1.2, x, h * 1.15, z)); return; } // slim, with a mast
-      if (shape === 3) { for (const sx of [-1, 1]) G.push(box(w * 0.6, h, d * 0.6, x + sx * w * 0.45, 0, z)); return; } // twins
-      G.push(box(w, h, d, x, 0, z));
-    };
-    for (let k = 0; k < 64; k++) for (const row of [0, 1]) {
-      const u = (k + row * 0.5) / 63, side = k % 3, off = (row ? 120 : 45) + EDGE.stop + rf() * 40;
-      const [x, z] = side === 0 ? [WORLD.x0 + u * (WORLD.x1 - WORLD.x0), WORLD.z0 - off] : side === 1 ? [WORLD.x0 - off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0)] : [WORLD.x1 + off, WORLD.z0 + u * (WORLD.z1 - WORLD.z0) * 0.7];
-      tower(x, z, row);
-    }
-    fg.forEach((gs, i) => this.add(mergeGeometries(gs), far[i], 0, 0, 0)); this.far = far;
+    // every open-water sheet (the sea, the bay, the channel) shares one material and world-space UVs (one ripple tile every
+    // 7.5 m wherever it is), so there is no seam where one sheet meets the next
+    const worldUV = (g: T.BufferGeometry, x0 = 0, z0 = 0) => { const pos = g.attributes.position as T.BufferAttribute, uv = g.attributes.uv as T.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x0) / SEA_UV, -(pos.getZ(i) + z0) / SEA_UV); return g; };
+    // the sea: one sheet, 14 ripple periods across, that follows the camera a whole period at a time (so the ripple never jumps)
+    this.sea = this.add(worldUV(new T.PlaneGeometry(SEA_UV * 14, SEA_UV * 14).rotateX(-PI / 2)), water, 0, -0.2, 0); this.waterM = water;
+    // beyond the flyable world, along its haze edges (set back past the soft edge's stop, so a hero never reaches one): two
+    // rows of far towers, so the horizon is a city (lib/skyline-scene.ts, farRing)
+    const far = [this.toon(this.t('glass-a.webp'), 0x8fb0d8, 0.2), this.toon(this.t('glass-b.webp'), 0xdcc0a0, 0.2), this.toon(this.t('glass-c.webp'), 0x8ccab0, 0.2), this.toon(this.t('hdb.webp'), 0xf4d8bc, 0.1)];
+    this.far = far; this.farRing(REGION);
     const farN = ['glass-a', 'glass-b', 'glass-c', 'hdb'];
     this.night = new NightScene(S, () => [...this.city3.materials(), ...this.far.map((m, i) => ({ m, name: farN[i] }))]);
     this.add(worldUV(new T.CircleGeometry(1, 96).rotateX(-PI / 2).scale(BAY.rx, 1, BAY.rz)), water, 0, 0.02, 0, true);
-    this.add(worldUV(new T.PlaneGeometry(1600, 700).rotateX(-PI / 2), 0, 540), water, 0, 0.01, 540, true); // the Singapore Strait to the south
     this.add(worldUV(new T.PlaneGeometry(70, 160).rotateX(-PI / 2), 80, 120), water, 80, 0.015, 120, true);
     // Makansutra Gluttons Bay
     const G = GLUTTONS; this.add(this.boxGeo(G.x1 - G.x0, G.h, G.z1 - G.z0, 4), this.toon(this.t('roof.webp'), 0xfff0dc, 0.1), (G.x0 + G.x1) / 2, G.h / 2, (G.z0 + G.z1) / 2);
@@ -327,6 +349,132 @@ export class SkylineScene {
     this.add(new T.BoxGeometry(4, 3, 4), this.toon(this.t('hazard.webp'), 0xffffff, 0.1), CRANE.x, CRANE.h + 3, CRANE.z);
     this.hookLine = this.add(new T.CylinderGeometry(0.06, 0.06, 1, 6), this.toon(null, 0x222222, 0), CRANE.tip[0], 0, CRANE.tip[2]);
   }
+  /** the far towers: two rows along every stretch of the region's edge that looks out over land (the haze: the north, the west
+   *  and the heartland north of East Coast; never the sea), set back past the soft edge's stop so a hero never reaches one.
+   *  Four facades in four tints (blue glass, warm stone, green glass, HDB slabs), heights from 25 to 150 m, and shapes: plain
+   *  blocks, stepped towers, slim towers with a mast, long slab blocks and twin towers. Merged per facade: four draw calls.
+   *  Rebuilt when the region changes (a chapter adds its own district), so none stands inside where a hero may fly */
+  private farRing(R: Bounds[]) {
+    const key = JSON.stringify(R); if (key === this.farKey) return; this.farKey = key;
+    for (const m of this.farMeshes) { this.scene.remove(m); m.geometry.dispose(); } this.farMeshes = [];
+    const fg: T.BufferGeometry[][] = [[], [], [], []], box = (w: number, h: number, d: number, x: number, y0: number, z: number) => this.boxGeo(w, h, d, 16).translate(x, y0 + h / 2, z);
+    const rf = rng(4242), tower = (x: number, z: number, row: number) => {
+      const shape = Math.floor(rf() * 6), m = shape === 4 ? 3 : Math.floor(rf() * 3), w = 14 + rf() * 12, d = 14 + rf() * 10, h = (row ? 50 : 25) + rf() * (row ? 100 : 70), G = fg[m];
+      if (shape === 4) { G.push(box(w * 2.4, 22 + rf() * 20, 12, x, 0, z)); return; } // a long slab of flats
+      if (shape === 1) { let y = 0, ww = w, dd = d; for (const f of [0.5, 0.3, 0.2]) { G.push(box(ww, h * f, dd, x, y, z)); y += h * f; ww *= 0.75; dd *= 0.75; } return; } // stepped
+      if (shape === 2) { G.push(box(w * 0.7, h * 1.15, d * 0.7, x, 0, z), box(1.2, 18, 1.2, x, h * 1.15, z)); return; } // slim, with a mast
+      if (shape === 3) { for (const sx of [-1, 1]) G.push(box(w * 0.6, h, d * 0.6, x + sx * w * 0.45, 0, z)); return; } // twins
+      G.push(box(w, h, d, x, 0, z));
+    };
+    const STEP = 24;
+    for (const b of R) for (const [ax, az, bx, bz, nx, nz] of [[b.x0, b.z0, b.x1, b.z0, 0, -1], [b.x0, b.z1, b.x1, b.z1, 0, 1], [b.x0, b.z0, b.x0, b.z1, -1, 0], [b.x1, b.z0, b.x1, b.z1, 1, 0]]) {
+      const L = Math.hypot(bx - ax, bz - az);
+      for (const row of [0, 1]) for (let u = row * STEP * 0.5 + 6; u < L; u += STEP) {
+        const px = ax + ((bx - ax) * u) / L, pz = az + ((bz - az) * u) / L;
+        // a stretch inside another rectangle is no edge; one looking out to sea gets none
+        if (inRegion(px + nx * 2, pz + nz * 2, R) || !onDrawnLand(px + nx * 10, pz + nz * 10)) continue;
+        const off = (row ? 120 : 45) + EDGE.stop + rf() * 40, side = (rf() - 0.5) * 10, x = px + nx * off + nz * side, z = pz + nz * off + nx * side;
+        if (!onDrawnLand(x, z) || edgeOf(x, z, R).d < EDGE.back + 25) continue;
+        tower(x, z, row);
+      }
+    }
+    fg.forEach((gs, i) => { if (gs.length) this.farMeshes.push(this.add(mergeGeometries(gs), this.far[i], 0, 0, 0)); for (const q of gs) q.dispose(); });
+  }
+  /** a `shell` (Jewel's glass doughnut, or a chapter's dome), drawn as the engine has it: the upper half of an ellipsoid in
+   *  the Gardens' dome glass, open at its oculus (within `hole` of the top's middle) and at its door, with a steel rim round
+   *  the oculus and a frame round the door. Only for a shell no loaded model draws */
+  private shellMesh(s: Extract<Shape, { k: 'shell' }>) {
+    const g = new T.Group(), NU = 96, NV = 28, pos: number[] = [], uv: number[] = [], circ = PI * (s.rx + s.rz);
+    const P = (i: number, j: number): [number, number, number] => { const ph = (i / NU) * PI * 2, th = (j / NV) * (PI / 2); return [Math.sin(th) * Math.sin(ph) * s.rx, Math.cos(th) * s.ry, Math.sin(th) * Math.cos(ph) * s.rz]; };
+    const open = (x: number, y: number, z: number) => {
+      if (Math.hypot(x, z) < s.hole && y > s.ry * 0.5) return true;
+      const d = s.door; if (!d) return false; const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw); return x * fx + z * fz > 0 && Math.abs(x * fz - z * fx) < d.w / 2 && y < d.h;
+    };
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+      const q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], uvq = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [((a / NU) * circ) / 8, ((b / NV) * (PI / 2) * s.ry) / 8]);
+      for (const tri of [[0, 1, 2], [0, 2, 3]]) {
+        const c = [0, 1, 2].map((k) => (q[tri[0]][k] + q[tri[1]][k] + q[tri[2]][k]) / 3); if (open(c[0], c[1], c[2])) continue;
+        for (const k of tri) { pos.push(...q[k]); uv.push(uvq[k][0], uvq[k][1]); }
+      }
+    }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    if (!this.shellM.length) this.shellM = [this.toon(this.t('dome-glass.webp', 1), 0xd8f0ff, 0.45, { transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }), this.toon(this.t('steel.webp'), 0xc8d0d8, 0.2)];
+    const [glass, steel] = this.shellM, dome = new T.Mesh(geo, glass); dome.renderOrder = 1; g.add(dome);
+    const R = (s.rx + s.rz) / 2, rimY = s.ry * Math.sqrt(Math.max(0, 1 - (s.hole / R) ** 2)), tube = Math.max(0.3, s.t / 2);
+    if (s.hole > 0) { const rim = new T.Mesh(new T.TorusGeometry(s.hole, tube, 8, 64).rotateX(PI / 2), steel); rim.position.y = rimY; g.add(rim); }
+    if (s.door) {
+      const { yaw, w, h } = s.door, fx = Math.sin(yaw), fz = Math.cos(yaw), rd = 1 / Math.hypot(fx / s.rx, fz / s.rz), along = Math.sqrt(Math.max(0, rd * rd - (w / 2) ** 2)) * Math.sqrt(Math.max(0, 1 - (h / 2 / s.ry) ** 2));
+      for (const sd of [-1, 1]) { const post = new T.Mesh(new T.BoxGeometry(0.8, h, 0.8), steel); post.position.set(fx * along + fz * sd * (w / 2 + 0.4), h / 2, fz * along - fx * sd * (w / 2 + 0.4)); g.add(post); }
+      const lintel = new T.Mesh(new T.BoxGeometry(w + 1.6, 0.8, 0.8), steel); lintel.position.set(fx * along, h + 0.4, fz * along); lintel.rotation.y = yaw; g.add(lintel);
+    }
+    g.position.set(s.x, 0, s.z); this.scene.add(g); return g;
+  }
+  /** an MRT station's entrance canopy (lib/skyline-mrt.ts): a glass kiosk under a white roof with its line's colour round the
+   *  edge, the landing pad on top (y 4, as its solid), and its name on a sign above, always turned to the camera */
+  private canopy(st: { name: string; line: string; x: number; y: number; z: number; r: number }) {
+    const g = new T.Group(), c = LINE_C[st.line] ?? 0x5a6a78; g.position.set(st.x, 0, st.z);
+    const kiosk = new T.Mesh(this.boxGeo(7.4, st.y - 0.6, 7.4, 4), this.toon(this.t('glass-d.webp'), 0xd8ecf4, 0.3)); kiosk.position.y = (st.y - 0.6) / 2;
+    const roof = new T.Mesh(this.boxGeo(8.6, 0.6, 8.6, 4), this.toon(null, 0xf2f4f2, 0.15)); roof.position.y = st.y - 0.3;
+    const band = new T.Mesh(new T.BoxGeometry(8.75, 0.32, 8.75), this.toon(null, c, 0.15)); band.position.y = st.y - 0.32;
+    const pad = new T.Mesh(new T.CircleGeometry(st.r, 40).rotateX(-PI / 2), this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true })); pad.position.y = st.y + 0.06;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d')!;
+    x.fillStyle = `#${c.toString(16).padStart(6, '0')}`; x.beginPath(); x.roundRect(4, 4, 504, 120, 22); x.fill(); x.lineWidth = 6; x.strokeStyle = '#ffffff'; x.stroke();
+    x.fillStyle = '#ffffff'; x.font = 'bold 54px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(st.name.replace(/ station$/, ''), 256, 66, 470);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+    const sign = new T.Sprite(new T.SpriteNodeMaterial({ map: tex, transparent: true })); sign.scale.set(8, 2, 1); sign.position.y = st.y + 4.5; sign.name = 'sign';
+    g.add(kiosk, roof, band, pad, sign); this.scene.add(g); return g;
+  }
+  /** the station canopies, the shells and any pad nothing else draws (a chapter's own, or a not-ready district's), for the
+   *  game in play; the pads a chapter moves are followed */
+  private drawWorld(g: SkylineGame, t: number) {
+    const pads = g.pads, ids = new Set(pads.map((p) => p.id)), goal = g.goal();
+    // the sign is for finding the station from the air: it hides once the camera is close (on the pad it would fill the view)
+    const cp = this.cam.position;
+    for (const st of ALL_STATIONS) {
+      let o = this.stations.get(st.id); const on = ids.has(st.id); if (on && !o) { o = this.canopy(st); this.stations.set(st.id, o); } if (!o) continue;
+      o.visible = on; o.getObjectByName('sign')!.visible = Math.hypot(cp.x - st.x, cp.z - st.z) > 18;
+    }
+    for (const p of pads) {
+      if (this.padGlow.has(p.id) || this.stations.has(p.id)) continue;
+      let o = this.morePads.get(p.id);
+      if (!o) { o = this.add(new T.CircleGeometry(p.r, 40).rotateX(-PI / 2), this.toon(this.t('pad.webp', 0), 0xffffff, 0.2, { transparent: true }), 0, 0, 0, true); this.morePads.set(p.id, o); }
+      o.position.set(p.x, p.y + 0.06, p.z);
+    }
+    for (const [id, o] of this.morePads) o.visible = ids.has(id);
+    // the goal's glow on a station or one of these pads (the story's own are lit in render)
+    const gp: Pad | undefined = goal.kind === 'pad' ? pads.find((p) => !this.padGlow.has(p.id) && Math.abs(goal.x - p.x) < 0.1 && Math.abs(goal.z - p.z) < 0.1) : undefined;
+    this.moreGlow.visible = !!gp; if (gp) { this.moreGlow.position.set(gp.x, gp.y + 3.5, gp.z); this.moreGlow.scale.set(gp.r + 0.6, 1 + Math.sin(t * 5) * 0.15, gp.r + 0.6); }
+    // the shells in play, looked for every 20 frames (and at once in a new game)
+    if (g !== this.shellGame || ++this.shellsAt % 20 === 0) {
+      this.shellGame = g; const on = new Set<Shape>();
+      for (const s of g.solids) if (s.k === 'shell' && !this.city3.modelled.has(s)) { on.add(s); if (!this.shells.has(s)) this.shells.set(s, this.shellMesh(s)); }
+      for (const [s, o] of this.shells) o.visible = on.has(s);
+    }
+  }
+  /** a chapter (lib/skyline-story.ts): its drawer (lib/skyline-story-scene.ts) is made when the chapter starts, once its own
+   *  district (if not ready) and Kaki's models have loaded; framed every frame; and disposed when another game starts (a new
+   *  chapter, a stage started over from the card, Free Flight or the title) */
+  private drawChapter(g: SkylineGame, dt: number) {
+    const ch = chapterOf(g);
+    if (this.chapter && this.chapter.g !== ch) {
+      const c = this.chapter; this.chapter = null;
+      try { c.draw?.dispose(); } finally { this.scene.remove(c.root); this.city3.extra([]); this.farRing(REGION); }
+    }
+    if (ch && !this.chapter) {
+      const root = new T.Group(); root.name = `chapter-${ch.chapter.id}`; this.scene.add(root); const c = this.chapter = { g: ch, draw: null as ChapterDraw | null, root };
+      const own = [ch.chapter.district, ...(ch.chapter.also ?? [])].filter((id: DistrictId) => !districtById(id).ready); this.city3.extra(own); this.farRing(ch.region);
+      const d = drawerFor(ch.chapter.id);
+      void Promise.all([this.city3.ensure(own), this.city3.kaki()]).then(() => { if (this.chapter === c && d) c.draw = d.create({ scene: this.scene, root, model: (n) => this.city3.model(n) }); });
+    }
+    if (ch && this.chapter?.draw) this.chapter.draw.frame(ch, dt);
+  }
+  /** for the checks: the cells drawn, the far towers, the fog, the sea's and sky's place, the shells, stations and the chapter's drawer */
+  world() {
+    const f = this.scene.fog as T.Fog;
+    return { cells: this.city3.cells(), far: this.farMeshes.length, farTris: this.farMeshes.reduce((a, m) => a + (m.geometry.index?.count ?? 0) / 3, 0), fog: [f.near, f.far], haze: this.haze,
+      sea: [this.sea.position.x, this.sea.position.z], sky: [this.skyMesh.position.x, this.skyMesh.position.z], shells: [...this.shells.values()].filter((o) => o.visible).length,
+      stations: [...this.stations].filter(([, o]) => o.visible).map(([id]) => id), drawer: this.chapter ? { id: this.chapter.g.chapter.id, made: !!this.chapter.draw } : null };
+  }
   /** the things that change with the stages: rings, pads, the beacon, the worker, the red warnings, the beam */
   private marks() {
     const S = this.scene, ringM = new T.MeshBasicNodeMaterial({ map: this.t('ring.webp', 0), transparent: true, side: T.DoubleSide, depthWrite: false, fog: false });
@@ -341,6 +489,7 @@ export class SkylineScene {
       const g = this.add(new T.CylinderGeometry(p.r + 0.6, p.r + 0.6, 7, 40, 1, true), new T.MeshBasicNodeMaterial({ color: 0x5ff0e0, transparent: true, opacity: 0.25, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }), p.x, p.y + 3.5, p.z); g.visible = false; this.padGlow.set(p.id, g);
     }
     // the beacon that starts the next stage: a tall column of light with a spinning ring
+    this.moreGlow = this.add(new T.CylinderGeometry(1, 1, 7, 40, 1, true), new T.MeshBasicNodeMaterial({ color: 0x5ff0e0, transparent: true, opacity: 0.25, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }), 0, 0, 0); this.moreGlow.visible = false;
     this.beacon = new T.Group(); const col = new T.Mesh(new T.CylinderGeometry(4, 4, 200, 24, 1, true), new T.MeshBasicNodeMaterial({ color: 0xffd040, transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
     const halo = new T.Mesh(new T.TorusGeometry(5.5, 0.45, 10, 48), new T.MeshBasicNodeMaterial({ color: 0xffc83a, fog: false })); this.beacon.add(col, halo); halo.name = 'halo'; S.add(this.beacon);
     this.worker = this.sprite('worker-fall.webp', 3.2); S.add(this.worker); this.held = this.sprite('worker-held.webp', 1.7); S.add(this.held);
@@ -471,7 +620,7 @@ export class SkylineScene {
   heroMark(g: SkylineGame) { const h = g.hero; return this.screen(h.x, h.y + 2.6, h.z); }
 
   render(g: SkylineGame, dt: number) {
-    this.unshop(); this.now += dt; const t = this.now, h = g.hero, inp = g.input;
+    this.unshop(); this.now += dt; const t = this.now, h = g.hero, inp = g.input, ch = chapterOf(g), one = !g.free && !ch; // `one`: chapter 1's own stages
     // the hero on show (Tab swaps them); the fan pack spins, its jets show how hard it is pushing
     if (g.who !== this.shown) { this.heroes[this.shown].root.visible = false; this.shown = g.who; this.heroes[g.who].root.visible = true; this.heroes[g.who].cur = ''; }
     const F = this.heroes[this.shown], pad = h.pad ? g.padOf(h.pad) : null; let pose = g.pose;
@@ -489,15 +638,17 @@ export class SkylineScene {
     // the plumes: a longer streak in the jet colour, not added to the scene's light, so a gold or violet jet reads on a pale sky
     F.plumes.forEach((p, i) => { p.visible = air && g.free; p.material.color.setHex(jetC); p.material.opacity = 0.85; const k = boost ? 1 : moving ? 0.7 : 0.45; p.scale.set(0.34 * k + 0.1, 0.9 * k + Math.sin(t * 33) * 0.05, 1); p.position.y = F.jets[i].position.y - 0.08 - 0.3 * k; });
     // the worker on the crane hook, falling, or held in the hero's arms
-    const w = g.free ? null : g.worker; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
+    const w = one ? g.worker : null; this.worker.visible = !!w && w.state !== 'held' && w.state !== 'safe' && g.stage === 3; this.held.visible = !!w && w.state === 'held';
     if (w) { this.worker.position.set(w.x, w.y, w.z); this.worker.material.rotation = w.state === 'fall' ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.1; this.carried(this.held, h); }
     const hookTo = w && (w.state === 'hang' || w.state === 'splash') && g.stage === 3 ? w.y + 1.6 : CRANE.tip[1] - 5; this.hookLine.scale.y = CRANE.tip[1] - hookTo; this.hookLine.position.y = (CRANE.tip[1] + hookTo) / 2;
     // rings: the next one bright and turning, the one after faint, the rest hidden
-    this.rings.forEach((m, i) => { const on = !g.free && g.stage === 0 && g.active && i >= g.rings && i <= g.rings + 1; m.visible = on; (m.material as T.MeshBasicNodeMaterial).opacity = i === g.rings ? 1 : 0.35; m.scale.setScalar(i === g.rings ? 15 + Math.sin(t * 4) * 0.6 : 13); });
+    this.rings.forEach((m, i) => { const on = one && g.stage === 0 && g.active && i >= g.rings && i <= g.rings + 1; m.visible = on; (m.material as T.MeshBasicNodeMaterial).opacity = i === g.rings ? 1 : 0.35; m.scale.setScalar(i === g.rings ? 15 + Math.sin(t * 4) * 0.6 : 13); });
     // the goal pad glows
     const goal = g.goal(); for (const [id, m] of this.padGlow) { const p = g.padOf(id) ?? padById(id); m.visible = !!g.pads.find((q) => q.id === id) && goal.kind === 'pad' && Math.abs(goal.x - p.x) < 0.1 && Math.abs(goal.z - p.z) < 0.1; m.scale.y = 1 + Math.sin(t * 5) * 0.15; }
-    this.beacon.visible = !g.free && !g.active && !g.won; if (this.beacon.visible) { const [bx, by, bz] = STAGES[g.stage].beacon; this.beacon.position.set(bx, by, bz); const hl = this.beacon.getObjectByName('halo')!; hl.lookAt(this.cam.position); hl.scale.setScalar(1 + Math.sin(t * 3) * 0.08); }
+    this.beacon.visible = !g.free && !g.active && !g.won; if (this.beacon.visible) { const [bx, by, bz] = ch ? g.stageDef.beacon : STAGES[g.stage].beacon; this.beacon.position.set(bx, by, bz); const hl = this.beacon.getObjectByName('halo')!; hl.lookAt(this.cam.position); hl.scale.setScalar(1 + Math.sin(t * 3) * 0.08); }
     if (g.free) this.drawFree(g as FreeFlight, t);
+    else if (ch) for (const o of this.freeOnly) o.visible = true; // a chapter flies over Free Flight's city: its rooftop pads and stall rows
+    this.drawWorld(g, t); this.drawChapter(g, dt);
     for (const q of this.shows) { q.life -= dt; q.s.position.y += dt * 0.4; q.s.material.opacity = Math.min(1, q.life); }
     this.shows = this.shows.filter((q) => { if (q.life > 0) return true; this.scene.remove(q.s); return false; });
     this.drawDrones(g, dt); this.drawBoss(g, dt); this.drawShots(g, t); this.drawSuit(g, F, t, dt);
@@ -559,7 +710,7 @@ export class SkylineScene {
       else if (this.landFlash > 0) { R.scale.multiplyScalar(1 + dt * 2); (R.material as T.Material).opacity = this.landFlash / 0.35; } }
     // stage 4: the worker's catch column (SkylineGame.underWorker), a soft shaft of light hanging under them with the landing
     // ring at its foot, so "get under them" can be seen from the chase camera; it turns gold while the hero is right under
-    { const w = g.free ? null : g.worker, on = !!w && g.stage === 3 && g.active && (w.state === 'fall' || w.state === 'hang');
+    { const w = one ? g.worker : null, on = !!w && g.stage === 3 && g.active && (w.state === 'fall' || w.state === 'hang');
       if (on && !this.catchCol) {
         const m = new T.MeshBasicNodeMaterial({ map: this.t('fx-beam.webp', 0), color: 0x7fffe8, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false });
         const col = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, -0.5, 0), m); col.renderOrder = 3;
@@ -581,6 +732,13 @@ export class SkylineScene {
     if (this.fovKick > 0 || this.cam.fov !== this.baseFov) { this.fovKick = Math.max(0, this.fovKick - dt * 2.2); this.cam.fov = this.baseFov + 14 * this.fovKick * this.fovKick; this.cam.updateProjectionMatrix(); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
     this.city3.update(g.t, t, this.cam.position);
+    // the sky rides with the camera (its far wall always 1000 m off), the sea a whole ripple period at a time
+    const cp = this.cam.position; this.skyMesh.position.set(cp.x, 170, cp.z); this.capMesh.position.set(cp.x, 660, cp.z);
+    this.sea.position.set(Math.round(cp.x / SEA_UV) * SEA_UV, -0.2, Math.round(cp.z / SEA_UV) * SEA_UV);
+    // the haze at the soft edge: within EDGE.warn of it, and past it, the fog closes in to FOG.edgeFar, so the haze or the sea
+    // horizon reads as "nothing more this way"
+    { const e = edgeOf(h.x, h.z, g.region), want = e.d > 0 ? 1 : Math.max(0, 1 - e.inner / EDGE.warn); this.haze = damp(this.haze, want * want * (3 - 2 * want), 3, dt);
+      const f = this.scene.fog as T.Fog; f.near = FOG.near + (FOG.edgeNear - FOG.near) * this.haze; f.far = FOG.far + (FOG.edgeFar - FOG.far) * this.haze; }
     // night: the lights face the camera, the show's props and the fireworks; each burst throws its colour over the city
     if (this.sky === 'night') {
       this.night.update(g.free ? (g as FreeFlight) : null, this.cam, t, dt); const q = SKIES.night, k = this.night.flash;
