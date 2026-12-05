@@ -6,6 +6,7 @@ import {
   callNextWave,
   commandMoveHeroes,
   computeFlowField,
+  continueEndless,
   evolveStructure,
   newGame,
   placeStructure,
@@ -14,6 +15,8 @@ import {
   startMap,
   step,
   tileKey,
+  triggerDoraVolley,
+  triggerEnzoSlam,
 } from '../.checks/whiskerwatch-game.js';
 
 const QUICK = process.argv.includes('--quick');
@@ -212,9 +215,23 @@ function playMap(mapId, seed) {
       }
     }
 
-    // 4. Trigger Burning Hay-Bale Roller when 3+ ground foes are in the maze
+    // 4. Trigger Burning Hay-Bale Roller & Active RTS Hero Skills
     if (g.baleCd <= 0 && g.foes.filter((f) => f.alive && !f.air).length >= 3) {
       rollHayBale(g);
+    }
+    if (
+      g.dora.skillCd <= 0 &&
+      g.foes.some((f) => f.alive && (f.kind === 'condor' || f.air))
+    ) {
+      triggerDoraVolley(g);
+    }
+    if (
+      g.enzo.skillCd <= 0 &&
+      g.foes.filter(
+        (f) => f.alive && Math.hypot(f.x - g.enzo.x, f.y - g.enzo.y) <= 130,
+      ).length >= 2
+    ) {
+      triggerEnzoSlam(g);
     }
 
     step(g, DT);
@@ -265,6 +282,34 @@ for (let i = 0; i < mapsToRun.length; i++) {
   assert.equal(g.state, 'DEFEAT', 'standing idle with zero towers must lose');
 }
 
+// Verify Endless Sanctuary mode continues cleanly for at least 1 extra endless wave
+{
+  const g = newGame('courtyard', 5555);
+  startMap(g, 'courtyard', 5555);
+  g.acorns = 1200;
+  placeStructure(g, 4, 2, 'chinchilla');
+  placeStructure(g, 5, 3, 'guineapig');
+  placeStructure(g, 4, 4, 'capybara');
+  placeStructure(g, 5, 4, 'hamster');
+  placeStructure(g, 3, 2, 'gerbil');
+  evolveStructure(g, 4, 2, 'B');
+  evolveStructure(g, 5, 3, 'A');
+  g.wave = g.map.waves.length;
+  g.state = 'VICTORY';
+  assert.equal(continueEndless(g), true);
+  assert.equal(callNextWave(g), true);
+  assert.equal(g.wave, g.map.waves.length + 1);
+  for (let i = 0; i < 60 * 60 && g.state === 'WAVE'; i++) {
+    if (g.dora.skillCd <= 0) triggerDoraVolley(g);
+    step(g, DT);
+  }
+  assert.equal(
+    g.state,
+    'READY',
+    'Endless wave 1 should clear cleanly with a strong rodent bastion',
+  );
+}
+
 console.log(
-  `whiskerwatch-bot.mjs: cleared ${mapsToRun.length} maps (${QUICK ? 'quick' : 'full'} mode) + idle defeat verified.`,
+  `whiskerwatch-bot.mjs: cleared ${mapsToRun.length} maps (${QUICK ? 'quick' : 'full'} mode) + idle defeat & endless verified.`,
 );

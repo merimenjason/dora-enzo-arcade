@@ -420,6 +420,111 @@ export class WhiskerwatchScene {
             kind: 'spark',
           });
         }
+      } else if (ev.k === 'hit') {
+        this.texts.push({
+          x: ev.x + (Math.random() - 0.5) * 14,
+          y: ev.y,
+          text: ev.crit ? `${ev.dmg}!` : `${ev.dmg}`,
+          color: ev.crit ? '#fff18c' : '#f2d9a8',
+          life: 0,
+          maxLife: 0.55,
+        });
+      } else if (ev.k === 'hero-skill') {
+        if (ev.hero === 'dora') {
+          this.waves.push({
+            x: ev.x,
+            y: ev.y - 6,
+            maxR: 125,
+            color: '#ff96b8',
+            lineWidth: 3.6,
+            life: 0,
+            maxLife: 0.48,
+          });
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            this.particles.push({
+              x: ev.x,
+              y: ev.y - 10,
+              vx: Math.cos(a) * 95,
+              vy: Math.sin(a) * 70 - 25,
+              size: 4.5,
+              color: i % 2 === 0 ? '#ff98b8' : '#ffe678',
+              life: 0,
+              maxLife: 0.52,
+              kind: 'spark',
+            });
+          }
+          this.texts.push({
+            x: ev.x,
+            y: ev.y - 44,
+            text: 'ACORN BARRAGE!',
+            color: '#ffa8c4',
+            life: 0,
+            maxLife: 1.1,
+            big: true,
+          });
+        } else {
+          this.waves.push({
+            x: ev.x,
+            y: ev.y,
+            maxR: 145,
+            color: '#ffe278',
+            lineWidth: 4.4,
+            life: 0,
+            maxLife: 0.52,
+          });
+          this.waves.push({
+            x: ev.x,
+            y: ev.y,
+            maxR: 105,
+            color: '#9ad8ff',
+            lineWidth: 2.6,
+            life: 0,
+            maxLife: 0.36,
+          });
+          this.texts.push({
+            x: ev.x,
+            y: ev.y - 46,
+            text: 'ENZO DUST SLAM!',
+            color: '#9ce0ff',
+            life: 0,
+            maxLife: 1.15,
+            big: true,
+          });
+        }
+      } else if (ev.k === 'boss-gale') {
+        this.waves.push({
+          x: ev.x,
+          y: ev.y - 20,
+          maxR: 195,
+          color: '#ff5c44',
+          lineWidth: 4.8,
+          life: 0,
+          maxLife: 0.62,
+        });
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          this.particles.push({
+            x: ev.x,
+            y: ev.y - 24,
+            vx: Math.cos(a) * (110 + (i % 3) * 40),
+            vy: Math.sin(a) * 90,
+            size: 5.5,
+            color: i % 2 === 0 ? '#ff6c3a' : '#584b44',
+            life: 0,
+            maxLife: 0.58,
+            kind: 'spark',
+          });
+        }
+        this.texts.push({
+          x: ev.x,
+          y: ev.y - 86,
+          text: ev.phase === 2 ? 'CONDOR FINAL GALE!' : 'IRON GALE SHRIEK!',
+          color: '#ff7056',
+          life: 0,
+          maxLife: 1.35,
+          big: true,
+        });
       } else if (ev.k === 'breach') {
         this.waves.push({
           x: ev.x,
@@ -903,6 +1008,37 @@ export class WhiskerwatchScene {
         ctx.fillText('▸', pt.x + 1, pt.y + 4);
         ctx.restore();
       }
+
+      // Diegetic East Sanctuary Lantern Pips (physically dim when raiders breach!)
+      const gTop = cellCenter(map, map.goals[0].c, map.goals[0].r);
+      const gBot = cellCenter(
+        map,
+        map.goals[map.goals.length - 1].c,
+        map.goals[map.goals.length - 1].r,
+      );
+      const gx = gTop.x + map.tileW * 0.44;
+      const gyMid = (gTop.y + gBot.y) * 0.5;
+      const litPips = Math.ceil((g.lives / Math.max(1, g.maxLives)) * 5);
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const ly = gyMid + (i - 2) * 18;
+        const lit = i < litPips;
+        if (lit) {
+          const fl = 0.85 + Math.sin(time * 8 + i * 1.3) * 0.15;
+          ctx.fillStyle = `rgba(255, 206, 92, ${0.42 * fl})`;
+          ctx.beginPath();
+          ctx.arc(gx, ly, 9.5 * fl, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = lit ? '#ffe278' : '#332820';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(gx, ly, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // 4. Live Dynamic RTS Enemy Flow Routes (re-routes smoothly as you hover or build!)
@@ -1278,7 +1414,23 @@ export class WhiskerwatchScene {
         ctx.restore();
       }
 
-      // Slight attack sway tilt on recoil
+      // Dora Inspire rose-gold haste ring when Acorn Barrage buffs nearby rodents
+      if (
+        st.kind !== 'wall' &&
+        st.kind !== 'capybara' &&
+        g.doraInspireTimer > 0 &&
+        Math.hypot(g.dora.x - pt.x, g.dora.y - pt.y) <= 118
+      ) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 160, 198, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 27 + Math.sin(time * 12) * 2, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Slight attack sway tilt on recoil + directional facing on aiming towers
       const tilt =
         st.kind === 'wall'
           ? 0
@@ -1287,8 +1439,10 @@ export class WhiskerwatchScene {
             : st.kind === 'guineapig'
               ? Math.sin(time * 2.8 + seedOff) * 0.025
               : 0;
-      ctx.rotate(tilt);
-      ctx.scale(sx, sy);
+      const faceDir =
+        st.kind === 'chinchilla' || st.kind === 'hamster' ? st.facing : 1;
+      ctx.rotate(tilt * faceDir);
+      ctx.scale(sx * faceDir, sy);
 
       const baseH =
         st.kind === 'wall'
@@ -1302,6 +1456,21 @@ export class WhiskerwatchScene {
       if (img) {
         const dw = (img.naturalWidth / img.naturalHeight) * baseH;
         ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
+      }
+
+      // Floating golden Master Evolution star crest above evolved rodents
+      if (st.evo) {
+        ctx.save();
+        ctx.scale(faceDir, 1);
+        const crestY = -baseH - 4 + Math.sin(time * 4.5 + seedOff) * 2;
+        ctx.font = '700 13px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.strokeText('★', 0, crestY);
+        ctx.fillStyle = st.evo === 'A' ? '#ffe066' : '#8cf6ff';
+        ctx.fillText('★', 0, crestY);
+        ctx.restore();
       }
 
       // Per-species animated accent overlays ON TOP of the painted sprite!
@@ -1541,7 +1710,7 @@ export class WhiskerwatchScene {
         }
       }
 
-      // Crisp HP bar for injured non-boss foes
+      // Crisp HP bar + silver Armor Shield pip for armored raiders
       if (f.hp < f.maxHp && f.kind !== 'condor') {
         const bw = 36;
         ctx.fillStyle = INK;
@@ -1553,6 +1722,23 @@ export class WhiskerwatchScene {
           (bw - 2) * Math.max(0, f.hp / f.maxHp),
           3.5,
         );
+      }
+      if (f.armor >= 0.15 && f.kind !== 'condor') {
+        const sx = 23;
+        const sy = -targetH - 4;
+        ctx.fillStyle = '#c8d4e0';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 4);
+        ctx.lineTo(sx + 4.5, sy - 2.5);
+        ctx.lineTo(sx + 3.5, sy + 2.5);
+        ctx.lineTo(sx, sy + 5);
+        ctx.lineTo(sx - 3.5, sy + 2.5);
+        ctx.lineTo(sx - 4.5, sy - 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
       ctx.restore();
@@ -1597,6 +1783,7 @@ export class WhiskerwatchScene {
 
     // 13. Hand-Crafted Projectiles, Shockwaves, Wind Gust Crescents & Forked Chain Lightning
     for (const p of g.projectiles) {
+      if (p.t < 0) continue;
       const ang = Math.atan2(p.ty - p.sy, p.tx - p.sx);
       if (p.kind === 'mortar' || p.kind === 'sunburst') {
         this.drawFlamingPinecone(

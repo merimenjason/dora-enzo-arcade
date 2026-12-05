@@ -17,6 +17,7 @@ import {
   callNextWave,
   commandMoveHeroes,
   computeFlowField,
+  continueEndless,
   evolveStructure,
   freshSave,
   inGrid,
@@ -29,9 +30,12 @@ import {
   rollHayBale,
   selectHeroes,
   sellStructure,
+  setStructureTargetMode,
   startMap,
   step,
   tileKey,
+  triggerDoraVolley,
+  triggerEnzoSlam,
   worldToCell,
   type BuildKind,
   type CellCoord,
@@ -41,6 +45,7 @@ import {
   type GameState,
   type MapId,
   type SaveData,
+  type TargetMode,
 } from '@/lib/whiskerwatch-game';
 import { WhiskerwatchScene } from '@/lib/whiskerwatch-scene';
 import { WhiskerwatchSound } from './sound';
@@ -54,6 +59,7 @@ interface HudSnapshot {
   mapId: MapId;
   wave: number;
   totalWaves: number;
+  endless: boolean;
   acorns: number;
   lives: number;
   maxLives: number;
@@ -63,11 +69,14 @@ interface HudSnapshot {
   selectedStruct: {
     kind: BuildKind;
     evo: EvoBranch | null;
+    targetMode: TargetMode;
     spent: number;
     kills: number;
   } | null;
   doraSelected: boolean;
   enzoSelected: boolean;
+  doraSkillCd: number;
+  enzoSkillCd: number;
   pathLen: number;
   previewDelta: number | null;
   previewBlocked: boolean;
@@ -113,6 +122,7 @@ function makeSnapshot(
     mapId: g.mapId,
     wave: g.wave,
     totalWaves: g.map.waves.length,
+    endless: g.endless,
     acorns: g.acorns,
     lives: g.lives,
     maxLives: g.maxLives,
@@ -123,12 +133,15 @@ function makeSnapshot(
       ? {
           kind: st.kind,
           evo: st.evo,
+          targetMode: st.targetMode,
           spent: st.totalSpent,
           kills: st.kills,
         }
       : null,
     doraSelected: g.dora.selected,
     enzoSelected: g.enzo.selected,
+    doraSkillCd: g.dora.skillCd,
+    enzoSkillCd: g.enzo.skillCd,
     pathLen: g.flow.pathLen,
     previewDelta:
       previewFlow && previewFlow.valid
@@ -141,7 +154,7 @@ function makeSnapshot(
     bossMaxHp: boss?.maxHp ?? 1,
     bossActive: Boolean(boss),
     canCallWave:
-      g.wave < g.map.waves.length &&
+      (g.endless || g.wave < g.map.waves.length) &&
       (g.state === 'READY' ||
         (g.state === 'WAVE' && g.spawnQueue.length === 0)),
     koCount: g.koCount,
@@ -177,6 +190,7 @@ export default function WhiskerwatchPage() {
     mapId: 'courtyard',
     wave: 0,
     totalWaves: MAPS.courtyard.waves.length,
+    endless: false,
     acorns: MAPS.courtyard.startAcorns,
     lives: 15,
     maxLives: 15,
@@ -186,6 +200,8 @@ export default function WhiskerwatchPage() {
     selectedStruct: null,
     doraSelected: false,
     enzoSelected: true,
+    doraSkillCd: 0,
+    enzoSkillCd: 0,
     pathLen: 18,
     previewDelta: null,
     previewBlocked: false,
@@ -317,6 +333,42 @@ export default function WhiskerwatchPage() {
     }
   }, [syncHud]);
 
+  const handleDoraVolley = useCallback(() => {
+    const g = gameRef.current;
+    if (triggerDoraVolley(g)) {
+      sceneRef.current.handleEvents(g.events);
+      soundRef.current?.playEvents(g.events);
+      syncHud();
+    }
+  }, [syncHud]);
+
+  const handleEnzoSlam = useCallback(() => {
+    const g = gameRef.current;
+    if (triggerEnzoSlam(g)) {
+      sceneRef.current.handleEvents(g.events);
+      soundRef.current?.playEvents(g.events);
+      syncHud();
+    }
+  }, [syncHud]);
+
+  const handleContinueEndless = useCallback(() => {
+    const g = gameRef.current;
+    if (continueEndless(g)) {
+      syncHud();
+    }
+  }, [syncHud]);
+
+  const handleSetTargetMode = useCallback(
+    (mode: TargetMode) => {
+      const sc = selectedCellRef.current;
+      if (!sc) return;
+      if (setStructureTargetMode(gameRef.current, sc.c, sc.r, mode)) {
+        syncHud();
+      }
+    },
+    [syncHud],
+  );
+
   const handleEvolve = useCallback(
     (branch: EvoBranch) => {
       const sc = selectedCellRef.current;
@@ -388,6 +440,8 @@ export default function WhiskerwatchPage() {
       else if (ev.code === 'Digit2') handleSelectHero('enzo');
       else if (ev.code === 'Digit3') handleSelectHero('both');
       else if (ev.code === 'KeyF' && !ev.repeat) handleToggleSpeed();
+      else if (ev.code === 'KeyC' && !ev.repeat) handleDoraVolley();
+      else if (ev.code === 'KeyV' && !ev.repeat) handleEnzoSlam();
       else if (ev.code === 'Enter' && !ev.repeat) handleCallWave();
       else if ((ev.code === 'Space' || ev.code === 'KeyB') && !ev.repeat) {
         ev.preventDefault();
@@ -409,6 +463,8 @@ export default function WhiskerwatchPage() {
     };
   }, [
     handleCallWave,
+    handleDoraVolley,
+    handleEnzoSlam,
     handlePickTool,
     handleRollBale,
     handleSelectHero,
@@ -445,8 +501,13 @@ export default function WhiskerwatchPage() {
         if (g.events.length > 0) {
           sceneRef.current.handleEvents(g.events);
           soundRef.current?.playEvents(g.events);
-          if (!savedEnd && (g.state === 'VICTORY' || g.state === 'DEFEAT')) {
-            savedEnd = true;
+          const clearedEndless =
+            g.endless && g.events.some((e) => e.k === 'wave-clear');
+          if (
+            clearedEndless ||
+            (!savedEnd && (g.state === 'VICTORY' || g.state === 'DEFEAT'))
+          ) {
+            if (g.state === 'VICTORY' || g.state === 'DEFEAT') savedEnd = true;
             const next = recordSave(saveRef.current, g, g.state === 'VICTORY');
             saveRef.current = next;
             writeSave(next);
@@ -454,6 +515,7 @@ export default function WhiskerwatchPage() {
           }
         }
       }
+      soundRef.current?.tickAmbient(rawDt, g.state === 'WAVE' && !g.paused);
 
       sceneRef.current.render(
         cv,
@@ -646,6 +708,7 @@ export default function WhiskerwatchPage() {
               {MAP_ORDER.map((id) => {
                 const m = MAPS[id];
                 const stars = save.cleared[id] ?? 0;
+                const endlessBest = save.bestEndlessWave?.[id] ?? 0;
                 return (
                   <button
                     key={id}
@@ -678,7 +741,7 @@ export default function WhiskerwatchPage() {
                       }}
                     >
                       {stars > 0
-                        ? `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`
+                        ? `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${endlessBest > 0 ? ` · ENDLESS W${endlessBest}` : ''}`
                         : 'UNCONQUERED'}
                     </span>
                   </button>
@@ -704,10 +767,10 @@ export default function WhiskerwatchPage() {
             </div>
 
             <div className="ww-controls-hint">
-              Build: [Q] Hay Wall · [W] Velvet Chinchilla · [E] Hamster Mortar ·
-              [R] Gerbil Fan · [T] Guinea Pig Bell · [Y] Capybara Spa · Heroes:
-              Drag-Select or [1]/[2]/[3] + Right-Click · [Space] Reverse-Maze
-              Hay Bale
+              Build: [Q] Wall · [W] Chin · [E] Hamster · [R] Gerbil · [T] Guinea
+              · [Y] Capy · Heroes: Drag-Select or [1]/[2]/[3] + Right-Click ·
+              Skills: [C] Dora Volley · [V] Enzo Slam · [Space/B] Hay Bale ·
+              [Enter] Next Wave
             </div>
           </div>
         </div>
@@ -716,23 +779,54 @@ export default function WhiskerwatchPage() {
       {/* TOP RTS INSTRUMENT BAR */}
       {(hud.state === 'READY' || hud.state === 'WAVE') && (
         <div className="ww-top">
-          <div className="ww-ledger ww-parchment">
-            <div className="ww-ledger-sub">
-              {MAPS[hud.mapId].name} · MAZE: {hud.pathLen} TILES
-              {hud.previewBlocked && (
-                <span style={{ color: '#c42424', marginLeft: 8 }}>
-                  [CANNOT SEAL PATH]
-                </span>
-              )}
-              {hud.previewDelta !== null && hud.previewDelta > 0 && (
-                <span style={{ color: '#1f6b47', marginLeft: 8 }}>
-                  (+{hud.previewDelta} TILES!)
-                </span>
-              )}
+          <div className="ww-left-col">
+            <div className="ww-ledger ww-parchment">
+              <div className="ww-ledger-sub">
+                {MAPS[hud.mapId].name} · MAZE: {hud.pathLen} TILES
+                {hud.previewBlocked && (
+                  <span style={{ color: '#c42424', marginLeft: 8 }}>
+                    [CANNOT SEAL PATH]
+                  </span>
+                )}
+                {hud.previewDelta !== null && hud.previewDelta > 0 && (
+                  <span style={{ color: '#1f6b47', marginLeft: 8 }}>
+                    (+{hud.previewDelta} TILES!)
+                  </span>
+                )}
+              </div>
+              <div className="ww-ledger-main">
+                {hud.endless
+                  ? `Endless Wave ${hud.wave}`
+                  : `Wave ${hud.wave}/${hud.totalWaves}`}{' '}
+                · Acorns: {hud.acorns} · Lanterns: {hud.lives}/{hud.maxLives}
+              </div>
             </div>
-            <div className="ww-ledger-main">
-              Wave {hud.wave}/{hud.totalWaves} · Acorns: {hud.acorns} ·
-              Lanterns: {hud.lives}/{hud.maxLives}
+
+            <div className="ww-skill-row">
+              <button
+                type="button"
+                id="ww-dora-skill"
+                disabled={hud.doraSkillCd > 0}
+                className={`ww-btn ${hud.doraSkillCd > 0 ? '' : 'ww-btn-verdigris'}`}
+                title="Dora's Acorn Barrage: 6 piercing rose bolts + boosts nearby towers +35% speed"
+                onClick={handleDoraVolley}
+              >
+                {hud.doraSkillCd > 0
+                  ? `VOLLEY ${Math.ceil(hud.doraSkillCd)}S`
+                  : '[C] DORA VOLLEY'}
+              </button>
+              <button
+                type="button"
+                id="ww-enzo-skill"
+                disabled={hud.enzoSkillCd > 0}
+                className={`ww-btn ${hud.enzoSkillCd > 0 ? '' : 'ww-btn-brass'}`}
+                title="Enzo's Dust Slam: Stuns, blinds & strips armor in 145px + repairs nearby barricades"
+                onClick={handleEnzoSlam}
+              >
+                {hud.enzoSkillCd > 0
+                  ? `SLAM ${Math.ceil(hud.enzoSkillCd)}S`
+                  : '[V] ENZO SLAM'}
+              </button>
             </div>
           </div>
 
@@ -821,6 +915,26 @@ export default function WhiskerwatchPage() {
               ×
             </button>
           </div>
+
+          {hud.selectedStruct.kind !== 'wall' &&
+            hud.selectedStruct.kind !== 'capybara' && (
+              <div className="ww-target-row">
+                {(['first', 'strong', 'air'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`ww-target-btn${hud.selectedStruct?.targetMode === mode ? ' active' : ''}`}
+                    onClick={() => handleSetTargetMode(mode)}
+                  >
+                    {mode === 'first'
+                      ? 'TARGET: FIRST'
+                      : mode === 'strong'
+                        ? 'STRONG'
+                        : 'AIR FIRST'}
+                  </button>
+                ))}
+              </div>
+            )}
 
           {!hud.selectedStruct.evo && selDef.evoA && selDef.evoB && (
             <div
@@ -1050,6 +1164,16 @@ export default function WhiskerwatchPage() {
               PUSHBACKS: {hud.knockbacks}
             </p>
             <div className="ww-row">
+              {hud.state === 'VICTORY' && (
+                <button
+                  type="button"
+                  id="ww-endless-btn"
+                  className="ww-btn ww-btn-verdigris"
+                  onClick={handleContinueEndless}
+                >
+                  CONTINUE ENDLESS (+60)
+                </button>
+              )}
               <button
                 type="button"
                 className="ww-btn ww-btn-brass"

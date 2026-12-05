@@ -20,6 +20,7 @@ export type BuildKind =
   | 'capybara';
 export type RodentKind = Exclude<BuildKind, 'wall'>;
 export type EvoBranch = 'A' | 'B';
+export type TargetMode = 'first' | 'strong' | 'air';
 export type FoeKind = 'fox' | 'armadillo' | 'owl' | 'condor';
 export type HeroId = 'dora' | 'enzo';
 export type GameState = 'TITLE' | 'READY' | 'WAVE' | 'VICTORY' | 'DEFEAT';
@@ -85,6 +86,8 @@ export interface Structure {
   r: number;
   kind: BuildKind;
   evo: EvoBranch | null;
+  targetMode: TargetMode;
+  facing: 1 | -1;
   hp: number;
   maxHp: number;
   cd: number;
@@ -114,6 +117,7 @@ export interface Foe {
   facing: 1 | -1;
   alive: boolean;
   engagedByEnzo: boolean;
+  bossPhase: number;
 }
 
 export interface HeroUnit {
@@ -128,6 +132,7 @@ export interface HeroUnit {
   cd: number;
   smokeCd: number;
   repairCd: number;
+  skillCd: number;
 }
 
 export interface Projectile {
@@ -202,6 +207,9 @@ export type GameEvent =
   | { k: 'move'; x: number; y: number }
   | { k: 'bale'; x: number; y: number }
   | { k: 'ko'; x: number; y: number; reward: number; kind: FoeKind }
+  | { k: 'hit'; x: number; y: number; dmg: number; crit: boolean }
+  | { k: 'hero-skill'; hero: HeroId; x: number; y: number }
+  | { k: 'boss-gale'; x: number; y: number; phase: number }
   | { k: 'breach'; x: number; y: number; cost: number }
   | { k: 'wave-start'; wave: number; boss: boolean }
   | { k: 'wave-clear'; wave: number; bonus: number }
@@ -210,6 +218,7 @@ export type GameEvent =
 
 export interface SaveData {
   cleared: Record<MapId, number>; // best stars 0..3 per map
+  bestEndlessWave: Record<MapId, number>;
   bestMazeLen: number;
   totalKnockbacks: number;
   totalKos: number;
@@ -382,6 +391,28 @@ function makeWaves(count: number, gates: number): SpawnEntry[][] {
     out.push(entries);
   }
   return out;
+}
+
+function makeEndlessWave(waveNum: number, gates: number): SpawnEntry[] {
+  const entries: SpawnEntry[] = [];
+  const total = Math.min(40, 14 + waveNum * 2);
+  const isBoss = waveNum % 3 === 0;
+  for (let i = 0; i < total; i++) {
+    let kind: FoeKind = 'fox';
+    if (isBoss && (i === 3 || (waveNum >= 12 && i === 10))) {
+      kind = 'condor';
+    } else if (i % 4 === 2) {
+      kind = 'owl';
+    } else if (i % 3 === 1) {
+      kind = 'armadillo';
+    }
+    entries.push({
+      delay: Number((i * Math.max(0.38, 0.72 - waveNum * 0.02)).toFixed(2)),
+      kind,
+      gate: i % gates,
+    });
+  }
+  return entries;
 }
 
 export const MAPS: Record<MapId, MapDef> = {
@@ -616,6 +647,7 @@ export interface Game {
   mapId: MapId;
   map: MapDef;
   wave: number;
+  endless: boolean;
   acorns: number;
   lives: number;
   maxLives: number;
@@ -631,6 +663,7 @@ export interface Game {
   spawnQueue: SpawnEntry[];
   waveClock: number;
   baleCd: number;
+  doraInspireTimer: number;
   banner: string;
   bannerTimer: number;
   dora: HeroUnit;
@@ -653,6 +686,7 @@ function nextRng(g: Game): number {
 export function freshSave(): SaveData {
   return {
     cleared: { courtyard: 0, falls: 0, summit: 0 },
+    bestEndlessWave: { courtyard: 0, falls: 0, summit: 0 },
     bestMazeLen: 0,
     totalKnockbacks: 0,
     totalKos: 0,
@@ -669,6 +703,11 @@ export function parseSave(raw: string | null): SaveData | null {
         falls: Number(d.cleared?.falls) || 0,
         summit: Number(d.cleared?.summit) || 0,
       },
+      bestEndlessWave: {
+        courtyard: Number(d.bestEndlessWave?.courtyard) || 0,
+        falls: Number(d.bestEndlessWave?.falls) || 0,
+        summit: Number(d.bestEndlessWave?.summit) || 0,
+      },
       bestMazeLen: Math.max(0, Number(d.bestMazeLen) || 0),
       totalKnockbacks: Math.max(0, Number(d.totalKnockbacks) || 0),
       totalKos: Math.max(0, Number(d.totalKos) || 0),
@@ -680,10 +719,15 @@ export function parseSave(raw: string | null): SaveData | null {
 
 export function recordSave(prev: SaveData, g: Game, won: boolean): SaveData {
   const stars = won ? (g.lives >= 13 ? 3 : g.lives >= 8 ? 2 : 1) : 0;
+  const endlessWave = g.endless ? g.wave : 0;
   return {
     cleared: {
       ...prev.cleared,
       [g.mapId]: Math.max(prev.cleared[g.mapId] ?? 0, stars),
+    },
+    bestEndlessWave: {
+      ...prev.bestEndlessWave,
+      [g.mapId]: Math.max(prev.bestEndlessWave?.[g.mapId] ?? 0, endlessWave),
     },
     bestMazeLen: Math.max(prev.bestMazeLen, g.maxMazeLen),
     totalKnockbacks: prev.totalKnockbacks + g.knockbacks,
@@ -713,6 +757,7 @@ export function newGame(mapId: MapId = 'courtyard', seed = 12201): Game {
     mapId,
     map,
     wave: 0,
+    endless: false,
     acorns: map.startAcorns,
     lives: 15,
     maxLives: 15,
@@ -728,6 +773,7 @@ export function newGame(mapId: MapId = 'courtyard', seed = 12201): Game {
     spawnQueue: [],
     waveClock: 0,
     baleCd: 0,
+    doraInspireTimer: 0,
     banner:
       'Build Hay Walls [Q] & Rodent Towers [W–Y] to shape a maze · Drag-select or [1]/[2] + Right-Click to move Dora & Enzo!',
     bannerTimer: 99,
@@ -743,6 +789,7 @@ export function newGame(mapId: MapId = 'courtyard', seed = 12201): Game {
       cd: 0.3,
       smokeCd: 0,
       repairCd: 0,
+      skillCd: 0,
     },
     enzo: {
       id: 'enzo',
@@ -756,6 +803,7 @@ export function newGame(mapId: MapId = 'courtyard', seed = 12201): Game {
       cd: 0.4,
       smokeCd: 2.0,
       repairCd: 0,
+      skillCd: 0,
     },
     koCount: 0,
     knockbacks: 0,
@@ -815,6 +863,8 @@ export function placeStructure(
     r,
     kind,
     evo: null,
+    targetMode: kind === 'chinchilla' ? 'air' : 'first',
+    facing: 1,
     hp: def.hp,
     maxHp: def.hp,
     cd: 0.15,
@@ -845,6 +895,18 @@ export function evolveStructure(
   st.hp = st.maxHp;
   const pt = cellCenter(g.map, c, r);
   g.events.push({ k: 'evolve', x: pt.x, y: pt.y, name: evo.name });
+  return true;
+}
+
+export function setStructureTargetMode(
+  g: Game,
+  c: number,
+  r: number,
+  mode: TargetMode,
+): boolean {
+  const st = g.structures.get(tileKey(c, r));
+  if (!st || st.kind === 'wall' || st.kind === 'capybara') return false;
+  st.targetMode = mode;
   return true;
 }
 
@@ -892,7 +954,7 @@ export function commandMoveHeroes(g: Game, wx: number, wy: number): boolean {
 
 export function callNextWave(g: Game): boolean {
   if (g.state !== 'READY' && g.state !== 'WAVE') return false;
-  if (g.wave >= g.map.waves.length) return false;
+  if (!g.endless && g.wave >= g.map.waves.length) return false;
   if (g.state === 'WAVE' && g.spawnQueue.length > 0) return false;
 
   if (g.state === 'WAVE' && g.foes.some((f) => f.alive)) {
@@ -902,15 +964,121 @@ export function callNextWave(g: Game): boolean {
   g.wave += 1;
   g.state = 'WAVE';
   g.waveClock = 0;
-  g.spawnQueue = g.map.waves[g.wave - 1].map((s) => ({ ...s }));
-  const isBoss = g.wave === g.map.waves.length;
+  const waveDef =
+    g.wave <= g.map.waves.length
+      ? g.map.waves[g.wave - 1]
+      : makeEndlessWave(g.wave, g.map.spawns.length);
+  g.spawnQueue = waveDef.map((s) => ({ ...s }));
+  const isBoss = g.endless ? g.wave % 3 === 0 : g.wave === g.map.waves.length;
   g.banner = isBoss
-    ? 'BOSS WAVE: THE IRON-WINGED CONDOR SOARS OVER YOUR MAZE — RALLY DORA & VELVET CHINCHILLAS!'
-    : g.wave === 3
-      ? 'Wave 3: Swooping Night Owls fly OVER hay walls — guard the sky with Velvet Chinchillas & Guinea Pigs!'
-      : `Wave ${g.wave}/${g.map.waves.length} — Bend the horde mid-wave with Hay Walls [Q] or Gerbil Fans [R]!`;
+    ? g.endless
+      ? `ENDLESS WAVE ${g.wave} · CONDOR ASSAULT — USE [C] DORA VOLLEY & [V] ENZO SLAM!`
+      : 'BOSS WAVE: THE IRON-WINGED CONDOR SOARS OVER YOUR MAZE — RALLY DORA & VELVET CHINCHILLAS!'
+    : g.endless
+      ? `Endless Wave ${g.wave} — Hold the Bastion as long as you can!`
+      : g.wave === 3
+        ? 'Wave 3: Swooping Night Owls fly OVER hay walls — guard the sky with Velvet Chinchillas & Guinea Pigs!'
+        : `Wave ${g.wave}/${g.map.waves.length} — Bend the horde mid-wave with Hay Walls [Q] or Gerbil Fans [R]!`;
   g.bannerTimer = isBoss ? 5.5 : 3.5;
   g.events.push({ k: 'wave-start', wave: g.wave, boss: isBoss });
+  return true;
+}
+
+export function continueEndless(g: Game): boolean {
+  if (g.state !== 'VICTORY') return false;
+  g.endless = true;
+  g.state = 'READY';
+  g.acorns += 60;
+  g.banner =
+    'ENDLESS SANCTUARY UNLOCKED (+60 Acorns) — Expand your maze & survive infinite escalating waves!';
+  g.bannerTimer = 6;
+  return true;
+}
+
+export function triggerDoraVolley(g: Game): boolean {
+  if (g.dora.skillCd > 0 || (g.state !== 'READY' && g.state !== 'WAVE')) {
+    return false;
+  }
+  g.dora.skillCd = 14;
+  g.doraInspireTimer = 4.5;
+  g.events.push({ k: 'hero-skill', hero: 'dora', x: g.dora.x, y: g.dora.y });
+
+  const targets = g.foes
+    .filter((f) => f.alive)
+    .sort((a, b) => {
+      if (a.kind === 'condor' && b.kind !== 'condor') return -1;
+      if (b.kind === 'condor' && a.kind !== 'condor') return 1;
+      if (a.air !== b.air) return a.air ? -1 : 1;
+      return (
+        Math.hypot(a.x - g.dora.x, a.y - g.dora.y) -
+        Math.hypot(b.x - g.dora.x, b.y - g.dora.y)
+      );
+    });
+
+  const shots = 6;
+  for (let i = 0; i < shots; i++) {
+    const tgt = targets.length > 0 ? targets[i % targets.length] : null;
+    const spreadAng = (i - (shots - 1) * 0.5) * 0.16;
+    const tx = tgt ? tgt.x : g.dora.x + g.dora.facing * 240;
+    const ty = tgt ? tgt.y - 8 : g.dora.y + Math.sin(spreadAng) * 140;
+    if (i === 0 && tgt) {
+      g.dora.facing = tgt.x >= g.dora.x ? 1 : -1;
+    }
+    g.projectiles.push({
+      id: g.nextId++,
+      kind: 'dora-bolt',
+      x: g.dora.x,
+      y: g.dora.y - 14,
+      sx: g.dora.x,
+      sy: g.dora.y - 14,
+      tx,
+      ty,
+      t: -i * 0.12,
+      dur: 0.22,
+      arcH: 18 + (i % 2) * 8,
+      damage: 44,
+      splash: 0,
+      burn: 0,
+      pierce: 2,
+      targetId: tgt ? tgt.id : -1,
+      sourceKey: null,
+      sourceEvo: null,
+    });
+  }
+  return true;
+}
+
+export function triggerEnzoSlam(g: Game): boolean {
+  if (g.enzo.skillCd > 0 || (g.state !== 'READY' && g.state !== 'WAVE')) {
+    return false;
+  }
+  g.enzo.skillCd = 16;
+  g.shake = Math.max(g.shake, 0.55);
+  g.events.push({ k: 'hero-skill', hero: 'enzo', x: g.enzo.x, y: g.enzo.y });
+  g.events.push({ k: 'smoke', x: g.enzo.x, y: g.enzo.y });
+
+  for (const f of g.foes) {
+    if (!f.alive) continue;
+    const d = Math.hypot(f.x - g.enzo.x, f.y - g.enzo.y);
+    if (d <= 145) {
+      f.stun = Math.max(f.stun, f.kind === 'condor' ? 0.9 : 1.8);
+      f.blind = Math.max(f.blind, 4.5);
+      f.slow = Math.max(f.slow, 3.5);
+      f.armor = Math.max(0, f.armor - 0.18);
+      if (!f.air) {
+        const rev = flowDirAt(g, f.x, f.y, true);
+        f.kbX = rev.dx * 210;
+        f.kbY = rev.dy * 210;
+      }
+      damageFoe(g, f, 65, true, null);
+    }
+  }
+  g.structures.forEach((st) => {
+    const pt = cellCenter(g.map, st.c, st.r);
+    if (Math.hypot(pt.x - g.enzo.x, pt.y - g.enzo.y) <= 155) {
+      st.hp = st.maxHp;
+    }
+  });
   return true;
 }
 
@@ -984,8 +1152,72 @@ function damageFoe(
   if (!f.alive) return;
   const armorMul = pierceArmor ? 1 : 1 - f.armor;
   const blindMul = f.blind > 0 ? 1.45 : 1;
-  f.hp -= Math.max(2, rawDmg * armorMul * blindMul);
+  const dealt = Math.max(2, rawDmg * armorMul * blindMul);
+  f.hp -= dealt;
   f.hitFlash = 1;
+  if (dealt >= 42) {
+    g.events.push({
+      k: 'hit',
+      x: f.x,
+      y: f.y - 24,
+      dmg: Math.round(dealt),
+      crit: pierceArmor || blindMul > 1,
+    });
+  }
+  // Iron-Winged Condor Boss Phase Shrieks at 65% & 30% HP!
+  if (f.kind === 'condor' && f.hp > 0) {
+    const pct = f.hp / f.maxHp;
+    const nextPhase = pct <= 0.3 ? 2 : pct <= 0.65 ? 1 : 0;
+    if (nextPhase > f.bossPhase) {
+      f.bossPhase = nextPhase;
+      g.shake = Math.max(g.shake, 0.55);
+      g.events.push({ k: 'boss-gale', x: f.x, y: f.y, phase: nextPhase });
+      g.banner =
+        nextPhase === 1
+          ? 'IRON-WINGED CONDOR SHRIEKS! 2 Night Owl escorts dive in — hit [C] Dora Volley!'
+          : 'CONDOR FINAL RAGE! Iron Gale slows nearby towers — rally [V] Enzo Slam & focus fire!';
+      g.bannerTimer = 4.2;
+      // Summon 2 owl escorts flanking the Condor
+      for (const dy of [-46, 46]) {
+        const owlHp = (58 + g.wave * 8) * (g.endless ? 1.15 : 1);
+        g.foes.push({
+          id: g.nextId++,
+          kind: 'owl',
+          air: true,
+          x: Math.max(g.map.gridX + 20, f.x - 24),
+          y: Math.max(
+            g.map.gridY + 24,
+            Math.min(g.map.gridY + g.map.rows * g.map.tileH - 24, f.y + dy),
+          ),
+          kbX: 0,
+          kbY: 0,
+          hp: owlHp,
+          maxHp: owlHp,
+          armor: 0,
+          speed: 84,
+          reward: 18,
+          burn: 0,
+          slow: 0,
+          blind: 0,
+          stun: 0,
+          hitFlash: 0,
+          facing: 1,
+          alive: true,
+          engagedByEnzo: false,
+          bossPhase: 0,
+        });
+      }
+      // Chill nearby towers slightly unless Enzo stunned the Condor
+      if (f.stun <= 0) {
+        g.structures.forEach((st) => {
+          const pt = cellCenter(g.map, st.c, st.r);
+          if (Math.hypot(pt.x - f.x, pt.y - f.y) <= 185) {
+            st.cd += 0.55;
+          }
+        });
+      }
+    }
+  }
   if (f.hp <= 0) {
     f.alive = false;
     g.acorns += f.reward;
@@ -1044,6 +1276,7 @@ function spawnFoe(g: Game, kind: FoeKind, gateIdx: number): void {
     facing: 1,
     alive: true,
     engagedByEnzo: false,
+    bossPhase: 0,
   });
 }
 
@@ -1061,6 +1294,9 @@ export function step(g: Game, dt = DT): void {
   g.timeSeconds += dt;
   g.shake = Math.max(0, g.shake - dt * 2.2);
   g.baleCd = Math.max(0, g.baleCd - dt);
+  g.doraInspireTimer = Math.max(0, g.doraInspireTimer - dt);
+  g.dora.skillCd = Math.max(0, g.dora.skillCd - dt);
+  g.enzo.skillCd = Math.max(0, g.enzo.skillCd - dt);
   if (g.bannerTimer > 0 && g.wave > 0) {
     g.bannerTimer = Math.max(0, g.bannerTimer - dt);
   }
@@ -1239,7 +1475,8 @@ export function step(g: Game, dt = DT): void {
     }
 
     const range = def.range * (doraNear ? 1.22 : 1);
-    const rateMul = 1 + (enzoNear ? 0.35 : 0) + capyBoost;
+    const inspireBoost = doraNear && g.doraInspireTimer > 0 ? 0.35 : 0;
+    const rateMul = 1 + (enzoNear ? 0.35 : 0) + capyBoost + inspireBoost;
     st.recoil = Math.max(0, st.recoil - dt * 5);
     st.cd -= dt * rateMul;
     if (st.cd > 0) return;
@@ -1252,15 +1489,26 @@ export function step(g: Game, dt = DT): void {
     });
     if (inRange.length === 0) return;
 
-    // Target raider closest to Lantern Sanctuary
+    // Sort by tower's TargetMode: FIRST (closest to sanctuary), STRONG (highest HP), or AIR (flyers/Condor first)
+    const flowDist = (f: Foe) => {
+      const fc = worldToCell(g.map, f.x, f.y);
+      return inGrid(g.map, fc.c, fc.r) ? g.flow.dist[fc.c][fc.r] : 50;
+    };
     inRange.sort((a, b) => {
-      const ac = worldToCell(g.map, a.x, a.y);
-      const bc = worldToCell(g.map, b.x, b.y);
-      const ad = inGrid(g.map, ac.c, ac.r) ? g.flow.dist[ac.c][ac.r] : 50;
-      const bd = inGrid(g.map, bc.c, bc.r) ? g.flow.dist[bc.c][bc.r] : 50;
-      return ad - bd;
+      if (st.targetMode === 'strong') {
+        if (b.hp !== a.hp) return b.hp - a.hp;
+        return flowDist(a) - flowDist(b);
+      }
+      if (st.targetMode === 'air') {
+        if (a.air !== b.air) return a.air ? -1 : 1;
+        if (a.kind === 'condor' && b.kind !== 'condor') return -1;
+        if (b.kind === 'condor' && a.kind !== 'condor') return 1;
+        return flowDist(a) - flowDist(b);
+      }
+      return flowDist(a) - flowDist(b);
     });
     const primary = inRange[0];
+    st.facing = primary.x >= pt.x ? 1 : -1;
 
     if (st.kind === 'chinchilla') {
       const isHarpoon = st.evo === 'A';
@@ -1393,6 +1641,7 @@ export function step(g: Game, dt = DT): void {
   for (let i = g.projectiles.length - 1; i >= 0; i--) {
     const p = g.projectiles[i];
     p.t += dt / p.dur;
+    if (p.t < 0) continue;
     const target = g.foes.find((f) => f.id === p.targetId && f.alive);
     if (target && p.kind !== 'mortar' && p.kind !== 'sunburst') {
       p.tx = target.x;
@@ -1554,17 +1803,19 @@ export function step(g: Game, dt = DT): void {
 
   // 9. Wave Completion & Victory
   if (g.state === 'WAVE' && g.spawnQueue.length === 0 && g.foes.length === 0) {
-    if (g.wave >= g.map.waves.length) {
+    if (!g.endless && g.wave >= g.map.waves.length) {
       g.state = 'VICTORY';
       const stars = g.lives >= 13 ? 3 : g.lives >= 8 ? 2 : 1;
       g.banner = `VICTORY! ${g.map.name} defended with ${stars}★!`;
       g.bannerTimer = 99;
       g.events.push({ k: 'victory', stars });
     } else {
-      const bonus = 40;
+      const bonus = g.endless ? 45 + Math.min(40, g.wave * 2) : 40;
       g.state = 'READY';
       g.acorns += bonus;
-      g.banner = `Wave ${g.wave} Cleared! +${bonus} Acorns — expand your maze or call Wave ${g.wave + 1}!`;
+      g.banner = g.endless
+        ? `Endless Wave ${g.wave} Cleared! +${bonus} Acorns — brace for Wave ${g.wave + 1}!`
+        : `Wave ${g.wave} Cleared! +${bonus} Acorns — expand your maze or call Wave ${g.wave + 1}!`;
       g.bannerTimer = 5;
       g.events.push({ k: 'wave-clear', wave: g.wave, bonus });
     }

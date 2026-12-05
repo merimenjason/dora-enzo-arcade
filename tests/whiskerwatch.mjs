@@ -8,6 +8,7 @@ import {
   cellCenter,
   commandMoveHeroes,
   computeFlowField,
+  continueEndless,
   evolveStructure,
   freshSave,
   newGame,
@@ -17,9 +18,12 @@ import {
   rollHayBale,
   selectHeroes,
   sellStructure,
+  setStructureTargetMode,
   startMap,
   step,
   tileKey,
+  triggerDoraVolley,
+  triggerEnzoSlam,
 } from '../.checks/whiskerwatch-game.js';
 
 // 1. Initial state & 3 maps validation
@@ -249,4 +253,112 @@ import {
   assert.equal(next.valid, true);
 }
 
-console.log('whiskerwatch.mjs: all 9 deterministic RTS mazing tests passed.');
+// 10. Tower Target Priority (FIRST / STRONG / AIR) & directional facing
+{
+  const g = newGame('courtyard', 88);
+  startMap(g, 'courtyard', 88);
+  g.acorns = 500;
+  assert.equal(placeStructure(g, 5, 3, 'chinchilla'), true);
+  assert.equal(placeStructure(g, 6, 3, 'wall'), true);
+  assert.equal(
+    setStructureTargetMode(g, 6, 3, 'strong'),
+    false,
+    'wall cannot set target mode',
+  );
+  assert.equal(setStructureTargetMode(g, 5, 3, 'strong'), true);
+  assert.equal(g.structures.get(tileKey(5, 3)).targetMode, 'strong');
+  assert.equal(setStructureTargetMode(g, 5, 3, 'air'), true);
+  assert.equal(g.structures.get(tileKey(5, 3)).targetMode, 'air');
+}
+
+// 11. Active RTS Hero Skills: Dora Acorn Barrage & Enzo Dust Slam
+{
+  const g = newGame('courtyard', 123);
+  startMap(g, 'courtyard', 123);
+  assert.equal(callNextWave(g), true);
+  for (let i = 0; i < 90; i++) step(g, DT);
+
+  assert.equal(triggerDoraVolley(g), true);
+  assert.ok(g.dora.skillCd >= 13.9, 'Dora Volley should enter cooldown');
+  assert.ok(g.doraInspireTimer > 4, 'Dora Volley should activate inspire aura');
+  assert.ok(g.projectiles.filter((p) => p.kind === 'dora-bolt').length >= 6);
+  assert.equal(
+    triggerDoraVolley(g),
+    false,
+    'Dora Volley must not double-fire while on cooldown',
+  );
+
+  // Position Enzo right beside a live fox and slam
+  const fox = g.foes.find((f) => f.alive);
+  assert.ok(fox);
+  g.enzo.x = fox.x + 15;
+  g.enzo.y = fox.y;
+  const hpBefore = fox.hp;
+  assert.equal(triggerEnzoSlam(g), true);
+  assert.ok(g.enzo.skillCd >= 15.9, 'Enzo Slam should enter cooldown');
+  assert.ok(
+    !fox.alive || fox.hp < hpBefore,
+    'Enzo Slam should damage nearby raider',
+  );
+  assert.ok(
+    fox.stun > 0 && fox.blind > 0,
+    'Enzo Slam should stun & blind nearby raider',
+  );
+}
+
+// 12. Iron-Winged Condor Boss Phase Shrieks + Endless Sanctuary continuation + Legacy Save Migration
+{
+  const g = newGame('courtyard', 777);
+  startMap(g, 'courtyard', 777);
+  g.wave = g.map.waves.length - 1;
+  assert.equal(callNextWave(g), true);
+  // Step until Condor spawns
+  for (let i = 0; i < 60 * 5 && !g.foes.some((f) => f.kind === 'condor'); i++) {
+    step(g, DT);
+  }
+  const condor = g.foes.find((f) => f.kind === 'condor');
+  assert.ok(condor, 'Condor should spawn on final wave');
+  // Drop Condor below 65% HP via Enzo slam to trigger Boss Gale Phase 1
+  condor.hp = condor.maxHp * 0.64;
+  g.enzo.x = condor.x;
+  g.enzo.y = condor.y;
+  const owlsBefore = g.foes.filter((f) => f.kind === 'owl').length;
+  assert.equal(triggerEnzoSlam(g), true);
+  assert.ok(condor.bossPhase >= 1, 'Condor should enter Phase 1 at <= 65% HP');
+  assert.ok(
+    g.foes.filter((f) => f.kind === 'owl').length >= owlsBefore + 2,
+    'Condor Phase 1 should summon 2 Night Owl escorts',
+  );
+  assert.ok(
+    g.events.some((e) => e.k === 'boss-gale'),
+    'Condor should emit boss-gale event',
+  );
+
+  // Verify Endless Sanctuary mode unlocks after VICTORY
+  g.state = 'VICTORY';
+  const acBefore = g.acorns;
+  assert.equal(continueEndless(g), true);
+  assert.equal(g.endless, true);
+  assert.equal(g.state, 'READY');
+  assert.equal(g.acorns, acBefore + 60);
+  assert.equal(
+    callNextWave(g),
+    true,
+    'Endless mode must generate waves beyond campaign length',
+  );
+  assert.equal(g.wave, g.map.waves.length + 1);
+
+  // Legacy whiskewatch-v1 saves without bestEndlessWave must still parse cleanly
+  const legacy = parseSave(
+    JSON.stringify({
+      cleared: { courtyard: 3, falls: 2, summit: 0 },
+      bestMazeLen: 28,
+      totalKnockbacks: 14,
+      totalKos: 120,
+    }),
+  );
+  assert.equal(legacy.cleared.courtyard, 3);
+  assert.equal(legacy.bestEndlessWave.courtyard, 0);
+}
+
+console.log('whiskerwatch.mjs: all 12 deterministic RTS mazing tests passed.');

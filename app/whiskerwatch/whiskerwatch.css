@@ -141,6 +141,42 @@
   padding: 7px 14px;
 }
 
+.ww-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.ww-skill-row {
+  display: flex;
+  gap: 5px;
+}
+
+.ww-target-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ww-target-btn {
+  padding: 4px 4px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ink);
+  background: #e5d5b3;
+  color: var(--ink);
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ww-target-btn.active {
+  background: #2b6656;
+  color: #f4f8f5;
+}
+
 .ww-ledger-sub {
   font-family: 'Courier New', ui-monospace, monospace;
   font-size: 10.5px;

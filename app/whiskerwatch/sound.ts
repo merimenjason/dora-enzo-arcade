@@ -8,7 +8,29 @@ import type { GameEvent } from '@/lib/whiskerwatch-game';
 
 export class WhiskerwatchSound {
   private ctx: AudioContext | null = null;
+  private ambientTimer = 0;
+  private noteIdx = 0;
   muted = false;
+
+  tickAmbient(dt: number, activeWave: boolean): void {
+    if (
+      this.muted ||
+      !activeWave ||
+      !this.ctx ||
+      this.ctx.state !== 'running'
+    ) {
+      return;
+    }
+    this.ambientTimer -= dt;
+    if (this.ambientTimer > 0) return;
+    this.ambientTimer = 1.15;
+    // Gentle Andean D-minor pentatonic wooden pluck pulse
+    const scale = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33];
+    const pattern = [0, 2, 3, 5, 3, 2, 1, 0];
+    const freq = scale[pattern[this.noteIdx % pattern.length]];
+    this.noteIdx += 1;
+    this.tone(freq, freq * 0.995, 0.24, 'triangle', 0.018);
+  }
 
   private ensure(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -90,6 +112,25 @@ export class WhiskerwatchSound {
           break;
         case 'ko':
           this.tone(620, 880, 0.08, 'triangle', 0.05);
+          break;
+        case 'hit':
+          if (ev.crit) {
+            this.tone(860, 1240, 0.06, 'triangle', 0.04);
+          }
+          break;
+        case 'hero-skill':
+          if (ev.hero === 'dora') {
+            this.tone(587, 880, 0.12, 'triangle', 0.09, 0);
+            this.tone(784, 1175, 0.14, 'triangle', 0.09, 0.07);
+            this.tone(1046, 1568, 0.18, 'sine', 0.08, 0.14);
+          } else {
+            this.tone(125, 42, 0.3, 'sawtooth', 0.12, 0);
+            this.tone(240, 96, 0.24, 'triangle', 0.09, 0.04);
+          }
+          break;
+        case 'boss-gale':
+          this.tone(420, 145, 0.42, 'sawtooth', 0.11, 0);
+          this.tone(280, 95, 0.5, 'triangle', 0.1, 0.08);
           break;
         case 'breach':
           this.tone(150, 75, 0.26, 'sawtooth', 0.11);
