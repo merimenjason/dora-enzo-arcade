@@ -199,7 +199,7 @@ export class SkylineScene {
   camProbe() {
     const h = this.heroes[this.shown].root.position, c = this.cam.position, skip = new Set<T.Object3D>([this.heroes.dora.root, this.heroes.enzo.root]);
     for (const o of this.drones.values()) skip.add(o.root);
-    const meshes: T.Object3D[] = []; this.scene.traverseVisible((o) => { const m = o as T.Mesh; if (!m.isMesh || (m as unknown as T.Sprite).isSprite) return; for (let p: T.Object3D | null = o; p; p = p.parent) if (skip.has(p)) return; const mat = m.material as T.Material; if (mat.transparent || mat.side === T.BackSide) return; meshes.push(o); });
+    const meshes: T.Object3D[] = []; this.scene.traverseVisible((o) => { const m = o as T.Mesh; if (!m.isMesh || (m as unknown as T.Sprite).isSprite) return; for (let p: T.Object3D | null = o; p; p = p.parent) if (skip.has(p)) return; const mat = m.material as T.Material; if (mat.transparent || mat.side === T.BackSide || mat.alphaTest > 0) return; meshes.push(o); });
     const rc = new T.Raycaster(), from = new T.Vector3(h.x, h.y + 0.4, h.z), dir = new T.Vector3().subVectors(c, from), L = dir.length(); dir.normalize(); rc.set(from, dir); rc.far = L;
     const block = rc.intersectObjects(meshes, false)[0];
     rc.set(c.clone(), new T.Vector3(0, 1, 0)); rc.far = 400; const upHit = rc.intersectObjects(meshes, false)[0];
@@ -216,7 +216,7 @@ export class SkylineScene {
     this.scene.traverse((o) => {
       const m = o as T.Mesh; if (!m.isMesh || (o as unknown as T.InstancedMesh).isInstancedMesh || (o as unknown as T.Sprite).isSprite) return;
       for (let p: T.Object3D | null = o; p; p = p.parent) if (skip.has(p) || far.has(p)) return;
-      const mats = Array.isArray(m.material) ? m.material : [m.material]; if (mats.some((q) => q.transparent || q.side === T.BackSide)) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material]; if (mats.some((q) => q.transparent || q.side === T.BackSide || q.alphaTest > 0)) return; // see-through cut-outs (the Supertree lattice, leaf cards) are not walls
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const bs = m.geometry.boundingSphere!; if (bs.radius > 300) return; // the sky, the ground, the sea
       out.push({ m, c: bs.center.clone(), r: bs.radius });
     });
@@ -231,6 +231,7 @@ export class SkylineScene {
       let vis = true; for (let p: T.Object3D | null = q.m; p && vis; p = p.parent) if (!p.visible && !(p.parent as T.LOD | null)?.isLOD) vis = false;
       if (vis) near.push(q.m);
     }
+    near.push(...(this.city3.crownSolids() as T.Mesh[])); // the instanced Supertree crowns, solid
     if (!near.length) return 1;
     this.camRc.set(w.set(x, y, z), this.camD.set(dx / L, dy / L, dz / L)); this.camRc.far = L; this.camHits.length = 0;
     const hit = this.camRc.intersectObjects(near, false, this.camHits)[0]; return hit ? hit.distance / L : 1;
