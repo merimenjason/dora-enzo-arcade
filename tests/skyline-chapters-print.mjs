@@ -26,6 +26,10 @@ const PRINTS = {
   'chinatown casual off 1': '922d1ae6bf203dd5:11605', 'chinatown casual off 2': 'b946575acdfef86f:11585',
   'chinatown steady on 1': '6f745f2f2ff15ff6:10472', 'chinatown steady on 2': 'b52c72361938e7d7:10444',
   'chinatown steady off 1': 'a099226556f24c4e:11347', 'chinatown steady off 2': '8de0aaac4cd2f56f:11315',
+  'sentosa casual on 1': 'bca841037aded935:8583', 'sentosa casual on 2': '59ad9a50035cdd77:8562',
+  'sentosa casual off 1': '5e32961a55229330:9578', 'sentosa casual off 2': '32fdcc6fc1ea0bc5:9598',
+  'sentosa steady on 1': '8d0cab4040149c8b:7128', 'sentosa steady on 2': '4a39084d18479e99:7145',
+  'sentosa steady off 1': 'ceb9754aef89532a:7644', 'sentosa steady off 2': 'edab29fa9dae80b7:7784',
 };
 const out = {}, print = process.argv.includes('--print');
 for (const c of CHAPTERS) {
