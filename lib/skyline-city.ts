@@ -63,6 +63,8 @@ export class City {
     const map = old.map ?? (TEX.has(n) ? this.tex(n) : null);
     if (n === 'c-light') m = new T.MeshBasicNodeMaterial({ color: old.emissive && old.emissive.getHex() ? old.emissive : old.color });
     else if (n === 'c-water') m = new T.MeshStandardNodeMaterial({ color: old.color, transparent: true, opacity: 0.7, roughness: 0.25, metalness: 0.1 });
+    // the Merlion's jet: white water, a little see-through, lit like the toon world so it doesn't read as a grey pipe
+    else if (n === 'c-jet') m = this.toon(null, 0xf2fbff, 0.6, { transparent: true, opacity: 0.86, depthWrite: false });
     else if (n === 'glass-clear') m = this.toon(null, old.color.getHex(), 0.4, { transparent: true, opacity: 0.35, depthWrite: false });
     else if (ALPHA.has(n)) m = new T.MeshLambertNodeMaterial({ map, alphaTest: 0.5, side: T.DoubleSide, color: n === 'supertree-lattice' ? 0xf4d4ff : 0xffffff });
     else m = this.toon(map, map ? 0xffffff : old.color.getHex(), n.startsWith('c-') ? 0.15 : 0.25);

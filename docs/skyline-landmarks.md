@@ -27,8 +27,8 @@ Each model is one node with its origin at the middle of its base. Its front face
 
 | GLB | Nodes | LOD0 tris | LOD1 tris | Bounds min → max |
 | --- | --- | ---: | ---: | --- |
-| `merlion.glb` | `merlion`, `merlion-lod1` | 23,000 | 7,500 | (-2.95, 0, -2.95) → (2.95, 10.7, 2.95) |
-| `merlion.glb` | `merlion-spout`, `merlion-spout-lod1` | 740 | 180 | (-0.43, 0.19, 2.27) → (0.43, 7.81, 15.56) |
+| `merlion.glb` | `merlion`, `merlion-lod1` | 23,000 | 7,500 | (-2.93, 0, -2.93) → (2.93, 10.7, 2.93) |
+| `merlion.glb` | `merlion-spout`, `merlion-spout-lod1` | 984 | 180 | (-0.61, 0.19, 1.65) → (0.51, 8.92, 15.02) |
 | `mbs.glb` | `mbs`, `mbs-lod1` | 5,754 | 1,318 | (-6.25, 0, -44) → (6.25, 63.44, 36) |
 | `esplanade.glb` | `esplanade-dome`, `esplanade-dome-lod1` | 3,416 | 856 | (-1.07, 0, -0.96) → (1.05, 0.79, 0.96) |
 | `helix.glb` | `helix`, `helix-lod1` | 13,780 | 3,716 | (-27.97, 0, -4.34) → (27.97, 10.44, 6.02) |
@@ -81,7 +81,8 @@ The scene swaps every material for a toon one by name and caches one material pe
    - LOD1 (0.86k, no spike geometry) is for a future LOD path.
    - If the domes stay merged, use LOD0 only.
 6. **Merlion spout.** `merlion-spout` is the same separate pulsing node as before. It is a parabola from the new mouth, 13 m long and ending at the water.
-   - Its origin is the statue's base, as before, so placing it with the Merlion's own position and yaw lines the jet up with the new mouth. The mouth is 2.24 m out and 8.2 m up in the statue's own frame.
+   - Its origin is the statue's base, as before, so placing it with the Merlion's own position and yaw lines the jet up with the new mouth. The mouth is 1.79 m out and 8.84 m up in the statue's own frame. The jet starts 1.65 m out and 8.77 m up, inside the carved mouth, so it leaves from behind the lips and below the upper fangs.
+   - The jet has its own material, `c-jet`: a see-through white toon material, so it reads as water and not as a grey pipe.
    - The scene's pulse scales x by ±4% and z by ±3% about that origin. The jet starts 2.4 m out, so its root moves by under 0.1 m, the same as the old spout.
    - A lighter `merlion-spout-lod1` is included.
 7. **Colliders.** Pads, footprints and placements are unchanged. Two engine solids changed at integration to match the new shells (see **Deviations**): the Esplanade domes and the Helix. The story's bot output did not change.
@@ -119,7 +120,7 @@ The scene swaps every material for a toon one by name and caches one material pe
 
 | Landmark | Real | In game |
 | --- | --- | --- |
-| Merlion (1972, moved 2002) | about 8.6 m tall | 10.7 m |
+| Merlion (1972, moved 2002) | about 8.6 m tall, on a blue mosaic wave base and a granite pedestal | 10.7 m: the 8.6 m statue on 2.1 m of base |
 | Marina Bay Sands (2010) | 3 towers of 55 storeys, about 194 m; SkyPark about 340 m long, cantilever about 67 m, pool about 150 m | 56 m towers, 80 m deck |
 | Esplanade (2002) | two shells about 60 m across, about 7,000 triangular aluminium sunshades | domes of 30 m and 24 m |
 | Helix Bridge (2010) | about 280 m long | 55.5 m |
@@ -137,9 +138,9 @@ The scene swaps every material for a toon one by name and caches one material pe
   - LOD1: 26,822.
   - The Stadium's LOD1 is the one above a third: 3,796 against 7,564, because the dome keeps enough rings for its stripes and opening.
 - **GLBs:** 4.2 MB in total, meshopt with embedded WebP.
-  - The largest is `merlion.glb` at 0.92 MB: 23k + 7.5k triangles plus a 1024 albedo and normal.
+  - The largest is `merlion.glb` at 0.85 MB: 23k + 7.5k triangles plus a 1024 albedo and normal.
   - The smallest is `buddha-tooth.glb` at 0.14 MB.
-- **Tiles:** seven 1024 WebP in `hd/`, 0.67 MB. `merlion-concrete.webp` is the bake source only; the scene does not load it.
+- **Tiles:** nine WebP in `hd/`, 1.2 MB. `merlion-concrete.webp`, `merlion-mosaic.webp` and `merlion-granite.webp` are bake sources only; the scene does not load them.
 - **Esplanade spikes:** they stand about 8.5% of the unit radius proud of the shell, about 1 m on the big dome.
 
 Against the brief's limits:
@@ -153,16 +154,19 @@ Against the brief's limits:
 
 ## The art
 
-- **Merlion.** Sculpted in Blender, then baked:
-  1. Lofted and swept parts:
-     - a broad lion head with a heavy brow, a strong square muzzle, an open mouth and small ears at the front of the mane;
-     - a mane of 42 long wavy locks in three layers that sweep back from the face over the skull and down the back of the head and neck in ridges, raised into a crest along the top, plus a short beard of ridges onto the chest;
-     - a fish body that rises out of the waves in an S, the chest pushed forward, in big overlapping scale rows;
-     - a tail curling up behind on the wave base with a fan fin, large pectoral fins and a low dorsal crest;
-     - crested waves on a plinth.
-  2. Voxel-remeshed (2.2 cm) into one 1.6M-triangle sculpt, with the mouth and nostrils carved.
+- **Merlion.** Rebuilt on 05-12-2026 from reference photos of the statue. It is sculpted in Blender, then baked:
+  1. Lofted and swept parts, shaped like the statue:
+     - an upright, pear-shaped fish body that swells out behind low down, in 14 rows round of big fan-shaped scales with radial ribs;
+     - a smooth hood of a mane: three stepped tiers of broad straight fluted locks, each with a crisp flared hem, the crown highest over the brow;
+     - a big face standing out about a metre in front of the hood, with a heavy brow, broad cheeks, a square muzzle and nose pad, small ears, fangs, and the jaw dropped wide open;
+     - a pair of fins raised under the chin;
+     - a scaled tail rising up the front, with fin rays fanning back over each flank and a large curl low on each side;
+     - a mound of waves round the body, rising to a crest ring of three big waves, on a round granite pedestal.
+  2. The statue is voxel-remeshed (2 cm) into a 1M-triangle sculpt, with the open mouth, eye sockets and nostrils carved.
   3. Decimated to 23k (LOD0) and 7.5k (LOD1).
-  4. Albedo, normal, AO and cavity baked from the sculpt in Cycles. The albedo is the Codex concrete tile, box-projected, with a granite plinth.
+  4. Albedo, normal, AO and cavity are baked from the sculpt in Cycles. The occlusion is tinted cool, not grey.
+     - The statue's albedo is the Codex concrete tile, box-projected and tinted a cool off-white, with a near-black throat and dark eyes.
+     - The waves wear the Codex mosaic tile, its stripes running along the waves; the pedestal wears the Codex granite tile.
 - **Esplanade LOD1.** The LOD0 spikes are baked onto a smooth shell in the same way.
 - **Everything else** is built parametrically in the script.
 - **Painted tiles.** Every tile was painted by Codex (`codex exec ... -i <style refs>`), using the districts round's reference tiles as style references. Each prompt below follows its prefix:
@@ -174,6 +178,9 @@ The prompts:
 
 - **merlion-concrete** (refs: stone): "the surface of the Merlion statue in Singapore: creamy off-white cast cement-concrete, warm ivory with very subtle grey-beige mottling, faint trowel marks, tiny pores and a few soft rain-streak weathering marks running downward. Low contrast, no pattern, no scales, no cracks, no shapes."
   - This tile is the bake source only. It ships so the Merlion can be rebuilt without `--src`.
+- **merlion-mosaic** (refs: a crop of the real wave base): "the glazed ceramic mosaic on the wave base of the Merlion statue in Singapore: small square glazed tiles in long level horizontal stripes running straight across the whole image, each stripe a few tiles tall: deep navy blue, rich cobalt blue, bright sky blue, a thin pale grey-white stripe, then cobalt again, repeating evenly top to bottom so the stripes wrap seamlessly. Glossy tiles with soft highlights, thin pale grout lines, slight colour variation from tile to tile. The stripes are perfectly horizontal, no curves, no waves drawn."
+- **merlion-granite** (refs: granite, stone): "the grey granite block wall of the Merlion statue's pedestal at Merlion Park in Singapore: large rough-faced grey granite ashlar blocks in level courses, exactly four courses top to bottom and three blocks across, joints staggered, thin darker mortar joints, speckled grey granite with soft warm and cool flecks."
+  - Both are bake sources only, like the concrete tile.
 - **mbs-glass** (refs: glass-a, esplanade): "the glass curtain wall of a Marina Bay Sands hotel tower in Singapore, a section eight storeys tall and eight bays wide: blue-green reflective glass with a slim white-silver horizontal floor band at every storey (the strongest lines), thinner silver vertical mullions, soft sky and cloud reflections, a few windows a little lighter or darker."
   - It is graded on import to half saturation and 1.12 gain, because MBS's glass is a pale blue-grey.
 - **esplanade-glass** (refs: glass-a, esplanade): "the inner glass skin of the Esplanade theatre domes in Singapore seen from outside up close: dark smoky blue-grey glass panes in a grid of triangular steel frames, with a warm amber-gold glow of interior lights shining through some panes."

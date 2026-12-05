@@ -48,8 +48,8 @@ reset()
 # ---------------------------------------------------------------------------------------------------------- textures
 # the Codex tiles (prompts in docs/skyline-landmarks.md): name -> tile size in metres (width, height)
 HD = {'mbs-glass': (11, 11), 'esplanade-glass': (3.2, 3.2), 'frp': (7, 7), 'fullerton-wall': (2.4, 5.0), 'temple-wall': (8, 4.6), 'temple-roof': (4, 4),
-      'merlion-concrete': (1.6, 1.6)}
-# every tile lives in hd/; merlion-concrete is only the bake's source (the Merlion's own albedo is baked from it), kept so
+      'merlion-concrete': (1.6, 1.6), 'merlion-mosaic': (1.17, 1.2), 'merlion-granite': (3.1, 1.67)}
+# every tile lives in hd/; the merlion-* tiles (concrete, mosaic, granite) are only the bake's sources (the Merlion's own albedo is baked from them), kept so
 # the script reruns without the Codex folder
 GRADE = {'mbs-glass': (0.5, 1.12)}   # MBS's glass is a pale blue-grey, the painting came out teal
 def textures():
@@ -76,7 +76,7 @@ COLOURS = {
     'c-granite': (0.55, 0.53, 0.5), 'c-orange': (0.98, 0.52, 0.12), 'c-purple': (0.48, 0.2, 0.62), 'glass-clear': (0.7, 0.88, 0.95),
     # new this round (names the districts glbs don't use, so the scene's per-name cache can't mix them up)
     'c-alu': (0.64, 0.65, 0.66), 'c-charcoal': (0.2, 0.2, 0.22), 'c-pitch': (0.3, 0.6, 0.28), 'c-seat': (0.78, 0.2, 0.22), 'c-ivory': (0.93, 0.9, 0.84),
-    'c-hull': (0.88, 0.89, 0.9), 'c-glow': (1.0, 0.78, 0.45), 'c-louvre': (0.42, 0.45, 0.5),
+    'c-hull': (0.88, 0.89, 0.9), 'c-glow': (1.0, 0.78, 0.45), 'c-louvre': (0.42, 0.45, 0.5), 'c-jet': (0.9, 0.97, 1.0),
 }
 TILE = {'plaza': (6, 6), 'steel': (6, 2), 'stadium': (14, 14), 'grass': (6, 6), 'stone': (3, 3), 'lotus': (8, 10)}
 TILE.update({'hd-' + k: v for k, v in HD.items()})
@@ -308,7 +308,7 @@ def unwrap(o, margin=0.004):
     bpy.ops.uv.pack_islands(margin=margin); bpy.ops.object.mode_set(mode='OBJECT')
 def img_np(im):
     a = np.empty(im.size[0] * im.size[1] * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(im.size[1], im.size[0], 4)
-def bake_maps(hi, lo, name, size=1024, extrude=0.08, ray=0.25, ao_dist=0.6, cavity=(0.8, 1.1), ao_floor=0.45):
+def bake_maps(hi, lo, name, size=1024, extrude=0.08, ray=0.25, ao_dist=0.6, cavity=(0.8, 1.1), ao_floor=0.45, cool=None):
     """bakes hi onto lo's UVs: base colour x ambient occlusion x cavity (pointiness) into one albedo, and a tangent-space
     normal map. lo gets the material `name` with both, which the glb export embeds as webp."""
     SC.render.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.cycles.samples = 16 if FAST else 64; SC.render.bake.margin = 8
@@ -328,6 +328,7 @@ def bake_maps(hi, lo, name, size=1024, extrude=0.08, ray=0.25, ao_dist=0.6, cavi
     al, ao, cv = img_np(ims['albedo']), img_np(ims['ao'])[..., :1], img_np(ims['cav'])[..., :1]
     lo_, hi_ = np.percentile(cv, 4), np.percentile(cv, 96); cvn = np.clip((cv - lo_) / max(1e-4, hi_ - lo_), 0, 1)
     shade = (ao_floor + (1 - ao_floor) * ao) * (cavity[0] + (cavity[1] - cavity[0]) * cvn)
+    if cool: shade = np.concatenate([shade ** c for c in cool], axis=-1)   # per-channel exponents: the occlusion goes cool, not grey
     out = al.copy(); out[..., :3] = np.clip(al[..., :3] * shade, 0, 1); ims['albedo'].pixels.foreach_set(out.ravel())
     nt.nodes.remove(t)
     ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = ims['albedo']; nt.links.new(ta.outputs['Color'], b.inputs['Base Color'])
@@ -351,212 +352,286 @@ def bake_material(base_rgb_fn):
     return m
 
 # ---------------------------------------------------------------------------------------------------------- the Merlion
-# Real: 8.6 m tall, cement-fibre (Lim Nang Seng, 1972), a lion's head with a curled stone mane on a fish body rising from
-# crested waves, the tail curled behind, water jetting from the mouth into the bay. Here it fits the engine's solid, a
-# cylinder r 3 and 10 high: the plinth r 2.95, the head's top at 10.7 (as before).
-MER_H, MER_R = 10.7, 2.95
+# Real: 8.6 m tall, cement-fibre (Lim Nang Seng, 1972), at Merlion Park since 2002. An upright column: a lion's head in a
+# hood of straight fluted locks that falls in stepped tiers to the chest, the mouth wide open with the jet; a fish body of
+# big fan-shaped scales below, the tail rising up the front with its fin curling into a spiral on each flank and a pair of
+# fins raised under the chin; it stands on a wave base of blue glazed mosaic stripes on a grey granite pedestal.
+# Here it fits the engine's solid, a cylinder r 3 and 10 high: the pedestal r 2.95 and 1.25 m high, the waves up to about
+# 2.1 m, then the statue's 8.6 m to the crown at 10.7 (as before). Built facing +X in metres, turned to -Y at the end.
+MER_H, MER_R, MER_PED = 10.7, 2.95, 1.25
 MERLION_K = [1.0]
-# the head and mane are modelled round a neck at (0.6, 0, 7.7) and set down onto the body's neck at (0.55, 0, 7.15),
-# 1.12 times larger: the statue's head is about a third of its height
-HEAD_T = Matrix.Translation((0.55, 0, 7.15)) @ Matrix.Scale(1.12, 4) @ Matrix.Translation((-0.6, 0, -7.7))   # the uniform scale the sculpt took to fit, shared with the spout
-def scale_rows(a_len, b, sx=0.66, sb=0.44, R=0.62, depth=0.13):
-    """overlapping fish scales: height at (a_len across, b down from the top); the topmost row covering a point wins, so each
-    scale's free edge (its lower rim) lies over the top of the row below"""
+# the face is modelled at the hood's scale, then pushed forward and enlarged with FACE_T: on the statue the face is big
+# and its muzzle stands well out in front of the hood
+FACE_T = Matrix.Translation((0.24, 0, -0.04)) @ Matrix.Translation((0.7, 0, 9.3)) @ Matrix.Scale(1.14, 4) @ Matrix.Translation((-0.7, 0, -9.3))
+MOUTH = FACE_T @ Vector((1.46, 0, 8.98))  # the middle of the open mouth (built frame), where the jet leaves
+EYES = [FACE_T @ Vector((1.2, s * 0.43, 9.8)) for s in (1, -1)]
+def smoothstep(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+def interp(tab, z):
+    """piecewise-linear lookup: tab [(z, a, b, ...)] sorted by z -> the values at z"""
+    if z <= tab[0][0]: return tab[0][1:]
+    for (z0, *a), (z1, *b) in zip(tab, tab[1:]):
+        if z <= z1: f = (z - z0) / (z1 - z0); return tuple(x + (y - x) * f for x, y in zip(a, b))
+    return tab[-1][1:]
+def grid_solid(fn, nt, ns, name, m='c-white', caps=(True, True), uvfn=None):
+    """a closed loft: fn(t, s) -> point for t in 0..1 (ring by ring) and s in 0..1 round each ring, capped with fans;
+    uvfn(t, s) -> (u, v) sets UVs on the sides"""
+    bm = bmesh.new(); rings = [[bm.verts.new(fn(i / nt, j / ns)) for j in range(ns)] for i in range(nt + 1)]
+    lay = bm.loops.layers.uv.verify() if uvfn else None
+    for i in range(nt):
+        for j in range(ns):
+            f = bm.faces.new([rings[i][j], rings[i][(j + 1) % ns], rings[i + 1][(j + 1) % ns], rings[i + 1][j]])
+            if uvfn:
+                for l, (a, b) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))): l[lay].uv = uvfn(a / nt, b / ns)
+    for ring, do, rev in ((rings[0], caps[0], True), (rings[-1], caps[1], False)):
+        if not do: continue
+        c = bm.verts.new(sum((v.co for v in ring), Vector()) / ns)
+        for j in range(ns): bm.faces.new([ring[j], ring[(j + 1) % ns], c][::-1] if rev else [ring[j], ring[(j + 1) % ns], c])
+    bm.normal_update(); return fix_normals(obj_from_bm(bm, name, m))
+def superellipse(th, a_front, a_back, b, p):
+    c, s = math.cos(th), math.sin(th); a = a_front if c > 0 else a_back
+    return 1.0 / ((abs(c) / a) ** p + (abs(s) / b) ** p) ** (1 / p)
+def fan_scale(a, b, sx=0.56, sb=0.4, R=0.37, depth=0.085, ribs=13):
+    """big fan-shaped fish scales in staggered rows: (a across, b down from the top) -> height. Each scale rises from its
+    root, tucked under the row above, to a proud rounded free rim at the bottom, with ribs fanning out from the root"""
     j0 = int(math.floor(b / sb))
-    for j in range(j0 - 2, j0 + 2):
-        off = 0.5 * sx * (j % 2); bc = j * sb + sb * 0.5; c0 = int(math.floor((a_len - off) / sx))
+    for j in range(j0 - 1, j0 + 3):
+        off = 0.5 * sx * (j % 2); bc = j * sb; c0 = int(math.floor((a - off) / sx))
         best = None
-        for c in (c0 - 1, c0, c0 + 1, c0 + 2):
-            ac = c * sx + off + sx / 2; d = math.hypot((a_len - ac) * 1.0, (b - bc) * 1.15)
-            if d <= R and (best is None or d < best[0]): best = (d, b - bc)
+        for c in (c0 - 1, c0, c0 + 1):
+            ac = c * sx + off + sx / 2; d = math.hypot(a - ac, (b - bc) * 1.1)
+            if d <= R and (best is None or d < best[0]): best = (d, b - bc, a - ac)
         if best:
-            d, db = best; t = min(1, max(0, (db + R) / (2 * R)))
-            rim = min(1, (R - d) / (0.1 * R)); rim = rim * rim * (3 - 2 * rim)
-            return depth * (0.15 + 0.85 * t ** 1.6) * rim
+            d, db, da = best; t = min(1.0, max(0.0, (db + R) / (2 * R)))          # 0 at the root, 1 at the rim
+            rim = min(1.0, (R - d) / (0.13 * R)); rim = rim * rim * (3 - 2 * rim)
+            phi = math.atan2(da, db + 0.95 * R); rib = 0.5 + 0.5 * math.cos(phi * ribs)
+            return depth * (0.12 + 0.88 * t ** 1.4) * rim * (1 - 0.22 * rib * smoothstep(0.25, 0.8, t))
     return 0.0
-def scaled_body(spine, radii, seg, rows, name, s_top=None):
-    """a lofted fish body or tail with the scales displaced into it"""
-    P = smooth_path(spine, rows); Rr = lerp_list(radii, len(P))
-    L = [0.0]
-    for i in range(1, len(P)): L.append(L[-1] + (P[i] - P[i - 1]).length)
-    top = L[-1] if s_top is None else s_top
-    def mod(i, k, a):
-        r = (Rr[i][0] + Rr[i][1]) / 2; return 1 + scale_rows(a * 1.45, top - L[i] if s_top is None else L[i]) / r
-    return sweep(P, Rr, seg, 'c-white', mod=mod, name=name)
-def lock(start, out, side, length, width, thick, wave=0.18, curl=1.0, rows=22, seg=10, back=0.0):
-    """one lock of the mane: a flattened tapering strand that leaves the head along `out`, waves sideways and rolls into a
-    curl at its tip; three grooves run along it like carved strands"""
-    out = Vector(out).normalized(); side = Vector(side); side = (side - out * side.dot(out)).normalized(); up = out.cross(side)
+
+BODY_C = [(1.95, -0.3, 0), (3.2, -0.38, 0), (4.6, -0.22, 0), (6.0, -0.05, 0), (7.4, 0.05, 0), (8.9, 0.15, 0)]   # the belly swells out behind
+BODY_R = [(1.95, 1.6, 1.48), (2.8, 1.76, 1.58), (3.9, 1.72, 1.54), (5.0, 1.52, 1.38), (6.2, 1.3, 1.2), (7.3, 1.13, 1.07), (8.9, 0.98, 0.96)]
+def body_at(z, th):
+    """the fish body's surface (no scales) at height z and angle th: (centre x, radius along th)"""
+    cx = interp(BODY_C, z)[0]; rx, ry = interp(BODY_R, z)
+    return cx, superellipse(th, rx, rx, ry, 2.3)
+def body_point(z, th, out=0.0):
+    cx, r = body_at(z, th); return Vector((cx + (r + out) * math.cos(th), (r + out) * math.sin(th), z))
+def merlion_body(nt, ns):
+    z0, z1 = 1.95, 8.9
+    def fn(t, s):
+        z = z0 + t * (z1 - z0); th = 2 * PI * s; cx, r = body_at(z, th)
+        a = (th / (2 * PI)) * 14 * 0.62                                         # 14 scales round the body exactly
+        d = fan_scale(a, (z1 - z) - 0.15, sx=0.62, sb=0.46, R=0.41, depth=0.12) * (1 - smoothstep(7.2, 7.9, z))    # the hood covers the top
+        return Vector((cx + (r + d) * math.cos(th), (r + d) * math.sin(th), z))
+    return grid_solid(fn, nt, ns, 'body')
+HOOD_TOP, HOOD_DOME = 10.7, 9.35
+def merlion_hood(zb, zf, k, nt, ns, grooves=11):
+    """one tier of the hood: a solid of straight fluted locks from the crown down to a hem that is high at the back and
+    low at the front, each lock's tip hanging a little lower than its edges (a scalloped hem), with a rolled lip"""
+    def hem(th):
+        ph = th * grooves / (2 * PI); lock = 0.5 - 0.5 * math.cos(2 * PI * ph)   # 0 at a groove, 1 mid-lock
+        return zf + (zb - zf) * ((1 - math.cos(th)) / 2) ** 1.3
+    def fn(t, s):
+        th = 2 * PI * s; zh = hem(th)
+        if t >= 1.0: z = zh; plug = True
+        else: z = HOOD_TOP - (t / 0.985) * (HOOD_TOP - zh) if t < 0.985 else zh; plug = False
+        z = min(z, HOOD_TOP)
+        if z > HOOD_DOME: f = max(0.0, 1 - ((z - HOOD_DOME) / (HOOD_TOP - HOOD_DOME)) ** 2.2) ** (1 / 2.2)
+        else: f = 1 + 0.16 * ((HOOD_DOME - z) / (HOOD_DOME - 6.4)) ** 1.3
+        r = superellipse(th, 1.1, 1.45, 1.4, 2.6) * f * k
+        cx = -0.3 + 0.28 * smoothstep(HOOD_DOME, HOOD_TOP, z)                   # the crown is highest over the brow and falls away behind
+        ph = th * grooves / (2 * PI); dg = abs(ph - round(ph)) / grooves * 2 * PI   # angle to the nearest groove
+        g = math.exp(-(dg / 0.09) ** 2) * smoothstep(HOOD_TOP - 0.1, HOOD_TOP - 0.6, z)
+        r = r - 0.13 * g + 0.03 * math.cos(2 * PI * ph) * smoothstep(HOOD_TOP - 0.1, HOOD_TOP - 0.6, z)
+        r += 0.1 * smoothstep(zh + 0.5, zh + 0.04, z) ** 1.5                    # each tier flares out to a crisp hem
+        if plug: r *= 0.55
+        return Vector((cx + r * math.cos(th), r * math.sin(th), z))
+    return grid_solid(fn, nt, ns, 'hood', caps=(False, True))
+def merlion_fin(base, tip, side, w=0.26, th=0.085, ridges=4):
+    """a raised fin: a flat paddle from base to tip, thin across `side`, with ridges along it and a curled-over tip"""
+    base, tip = Vector(base), Vector(tip); P = smooth_path([base, base.lerp(tip, 0.45) + Vector((0.06, 0, 0)), tip, tip + Vector((0.12, 0, -0.12))], 6)
+    n = len(P); R = [(w * (0.75 + 0.5 * math.sin(PI * min(1, i / (n - 3)))) * (1 - 0.7 * max(0, (i - n + 4) / 4)), th * (1 - 0.4 * i / n)) for i in range(n)]
+    def mod(i, k, a): return 1 - 0.1 * abs(math.sin(a * ridges)) ** 2 * (1 if abs(math.cos(a)) > 0.3 else 0)
+    return sweep(P, R, 16, 'c-white', hint=lambda i: Vector(side), mod=mod, name='fin')
+def merlion_spiral(c, side, r0=0.56, turns=1.6, tube_r=0.13):
+    """the tail fin's curl on a flank: a tube winding inward in the flank's plane, standing proud of it"""
+    c = Vector(c); n = Vector(side).normalized(); u = Vector((1, 0, 0)); u = (u - n * u.dot(n)).normalized(); v = n.cross(u)
     P, R = [], []
-    for j in range(rows + 1):
-        u = j / rows; s = u * length
-        p = Vector(start) + out * s + side * (wave * math.sin(u * PI * 1.6)) + Vector((-back * u * u, 0, 0))
-        if u > 0.62:   # the curl: roll the strand round the side axis, back towards the head and under
-            c = (u - 0.62) / 0.38; ang = c * PI * 1.15 * curl; rc = length * 0.2 * (1 - 0.45 * c)
-            p = Vector(start) + out * (0.62 * length) + side * (wave * math.sin(u * PI * 1.6)) + Vector((-back * u * u, 0, 0)) + (out * math.sin(ang) - up * (1 - math.cos(ang))) * rc
-        P.append(p); tap = 1 - 0.5 * u ** 1.3; R.append((width * tap, thick * (0.7 + 0.3 * tap)))
-    def mod(i, k, a): return 1 - 0.13 * abs(math.sin(a * 2)) ** 3 * (1 if abs(math.cos(a)) > 0.3 else 0)
-    return sweep(P, R, seg, 'c-white', hint=lambda i: up, mod=mod, name='lock')
-def fin(base, dirs, lens, width=0.17, thick=0.06):
-    """a fan of rays from base (a fin)"""
-    return [sweep([Vector(base) + Vector(d).normalized() * L * u for u in (0, 0.35, 0.7, 1.0)],
-                  [(width, thick), (width * 1.25, thick), (width * 1.1, thick * 0.8), (width * 0.35, thick * 0.5)], 8, 'c-white', name='ray')
-            for d, L in zip(dirs, lens)]
+    for i in range(61):
+        q = i / 60; a = -PI * 0.5 + q * turns * 2 * PI * (1 if side[1] > 0 else -1); r = r0 * (1 - 0.82 * q)
+        P.append(c + (u * math.cos(a) + v * math.sin(a)) * r + n * (0.05 + 0.04 * (1 - q))); rr = tube_r * (1 - 0.6 * q); R.append((rr, rr * 0.8))
+    return sweep(P, R, 10, 'c-white', hint=lambda i: n, name='curl')
+def merlion_statue(fast):
+    """the statue above the waves: body, hood, face, fins, tail, as solids for the voxel remesh"""
+    p = []
+    p.append(merlion_body(140 if fast else 300, 160 if fast else 300))
+    for zb, zf, k in ((6.45, 6.95, 1.0), (7.55, 7.1, 1.06), (8.15, 7.3, 1.12)):
+        p.append(merlion_hood(zb, zf, k, 70 if fast else 150, 192 if fast else 384))
+    # the face (then pushed forward and enlarged by FACE_T): brow, broad cheeks, a square muzzle, the jaw dropped wide open
+    f0 = len(p)
+    p.append(E(0.78, 0.82, 0.62, (0.55, 0, 9.95)))                              # forehead
+    p.append(E(0.72, 0.88, 0.72, (0.72, 0, 9.3)))                               # cheeks
+    p.append(E(0.55, 0.62, 0.36, (1.2, 0, 9.48)))                               # upper muzzle
+    p.append(E(0.55, 0.3, 0.24, (1.1, 0, 9.86), pitch=math.radians(14)))        # nose bridge
+    p.append(E(0.2, 0.33, 0.18, (1.62, 0, 9.6), seg=32, rings=16))              # nose pad
+    for s in (1, -1):
+        p.append(E(0.3, 0.3, 0.27, (1.44, s * 0.28, 9.3), seg=32, rings=16))   # whisker pads
+        brow = smooth_path([(1.3, s * 0.1, 10.0), (1.16, s * 0.5, 10.1), (0.85, s * 0.82, 9.98)], 6)
+        p.append(sweep(brow, lerp_list([(0.12, 0.1), (0.16, 0.13), (0.1, 0.08)], len(brow)), 16, name='brow'))
+        ear = E(0.18, 0.11, 0.3, (0.3, s * 0.66, 10.3), pitch=math.radians(-18), seg=24, rings=12)
+        ear.data.transform(Matrix.Translation((0.3, s * 0.66, 10.3)) @ Matrix.Rotation(s * 0.35, 4, 'X') @ Matrix.Translation((-0.3, -s * 0.66, -10.24))); p.append(ear)
+    p.append(E(0.55, 0.52, 0.24, (1.08, 0, 8.6), pitch=math.radians(-16)))      # lower jaw, dropped wide
+    p.append(E(0.62, 0.72, 0.5, (0.78, 0, 8.55)))                               # chin into the chest
+    for o in p[f0:]: apply(o); o.data.transform(FACE_T)
+    # the pair of fins raised under the chin, and the tail rising up the front with its fin and curls on each flank
+    for s in (1, -1): p.append(merlion_fin((1.0, s * 0.42, 6.85), (1.5, s * 0.44, 8.2), (0, 1, 0)))
+    tail = smooth_path([(0.75, 0, 2.15), (1.25, 0, 2.45), (1.52, 0, 3.15), (1.56, 0, 3.95), (1.42, 0, 4.65), (1.25, 0, 5.05)], 10)
+    nT = len(tail); L = [0.0]
+    for i in range(1, nT): L.append(L[-1] + (tail[i] - tail[i - 1]).length)
+    def tmod(i, k, a): rr = 0.7 - 0.42 * i / (nT - 1); return 1 + fan_scale(a * rr * 1.6, L[-1] - L[i], sx=0.42, sb=0.3, R=0.28, depth=0.07) / rr
+    p.append(sweep(tail, [(0.7 - 0.42 * i / (nT - 1), (0.62 - 0.36 * i / (nT - 1))) for i in range(nT)], 64, 'c-white', hint=lambda i: Vector((1, 0, 0)), mod=tmod, name='tail'))
+    tip = Vector((1.25, 0, 5.05))
+    for s in (1, -1):
+        for j, (zz, ang) in enumerate(((6.7, 0.95), (6.35, 1.1), (5.95, 1.25), (5.55, 1.38), (5.15, 1.48))):   # fin rays fanning up and back over the flank
+            pts = [tip + Vector((0, s * 0.15, 0.05))]
+            for q in (0.33, 0.66, 1.0):
+                th = s * (0.35 + (ang - 0.35) * q); pts.append(body_point(tip.z + (zz - tip.z) * q, th, 0.05))
+            P = smooth_path(pts, 5); n = len(P)
+            p.append(sweep(P, [(0.14 * (1 - 0.5 * i / n) + 0.04, 0.09) for i in range(n)], 10, 'c-white', hint=lambda i, P=P: P[i] - Vector((0, 0, P[i].z)), name='ray'))
+        c = body_point(3.95, s * 1.0, 0.0); p.append(merlion_spiral(c, (math.cos(s * 1.0), math.sin(s * 1.0), 0), r0=0.66, tube_r=0.15))
+    return p
+def merlion_details():
+    """added after the carve: eyeballs in their sockets and the fangs at the corners of the open mouth"""
+    p = []
+    for s in (1, -1):
+        p.append(sweep([(1.66, s * 0.3, 9.16), (1.68, s * 0.3, 8.92)], [(0.05, 0.05), (0.01, 0.01)], 8, name='fang'))
+        p.append(sweep([(1.52, s * 0.28, 8.72), (1.54, s * 0.28, 8.9)], [(0.045, 0.045), (0.008, 0.008)], 8, name='fang'))
+    for o in p: apply(o); o.data.transform(FACE_T)
+    for e in EYES: p.append(E(0.12, 0.14, 0.11, (e.x - 0.05, e.y, e.z), seg=24, rings=12))
+    return p
+def merlion_base():
+    """the wave base: a mound of waves swelling up round the body to a crest ring that rises and falls round the rim in
+    three big waves, each rolling over outward at its peak"""
+    def fn(t, s):
+        th = 2 * PI * s; w = 0.5 + 0.5 * math.sin(3 * th + 0.6); w2 = 0.5 + 0.5 * math.sin(3 * th + 0.6 - 0.9)   # crest height round the rim
+        hc = 1.75 + 1.0 * w ** 1.6                                              # the crest's height here
+        prof = [(1.0, 2.1), (1.7, 2.05), (2.15, 1.95 + 0.3 * w2), (2.45, hc - 0.2), (2.62, hc), (2.8, hc - 0.25 - 0.15 * w), (2.9, 1.7 - 0.05 * w),
+                (2.92, 1.4), (2.92, MER_PED - 0.05), (1.0, MER_PED - 0.05)]
+        u = t * (len(prof) - 1); i = min(int(u), len(prof) - 2); f = u - i
+        f = f * f * (3 - 2 * f) if i < 6 else f
+        r = prof[i][0] + (prof[i + 1][0] - prof[i][0]) * f; z = prof[i][1] + (prof[i + 1][1] - prof[i][1]) * f
+        return Vector((r * math.cos(th), r * math.sin(th), z))
+    return [grid_solid(fn, 120, 512, 'waves', uvfn=lambda t, s: (s * 7, t * 1.7))]   # the mosaic's stripes run along the waves
+def merlion_pedestal():
+    bm = bmesh.new(); seg = 128; rings = []
+    for r, z in [(MER_R, 0), (MER_R, MER_PED - 0.08), (MER_R - 0.06, MER_PED), (2.6, MER_PED)]:
+        rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI), r * math.sin(k / seg * 2 * PI), z)) for k in range(seg)])
+    for i in range(len(rings) - 1):
+        for k in range(seg): bm.faces.new([rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k]])
+    bm.normal_update(); o = obj_from_bm(bm, 'pedestal', 'c-white')
+    for pp in o.data.polygons: pp.use_smooth = True
+    return o
 
 def E(rx, ry, rz, loc, pitch=0.0, seg=48, rings=24):
     """an ellipsoid turned about its own centre (pitch about y), then placed"""
     o = ellipsoid(rx, ry, rz, seg=seg, rings=rings); o.data.transform(Matrix.Rotation(pitch, 4, 'Y')); o.data.transform(Matrix.Translation(Vector(loc))); return o
-def merlion_hi():
-    """the sculpt: every form as dense lofts and ellipsoids, built facing +X, voxel-remeshed into one surface"""
-    p = []
-    # the plinth: a granite drum with a chamfered top
-    prof = [(0, 0), (2.95, 0), (2.95, 0.62), (2.82, 0.8), (0, 0.8)]
-    bm = bmesh.new(); seg = 96; rings = []
-    for r, z in prof: rings.append([bm.verts.new((r * math.cos(k / seg * 2 * PI), r * math.sin(k / seg * 2 * PI), z)) for k in range(seg)])
-    for i in range(len(rings) - 1):
-        for k in range(seg): bm.faces.new([rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k]])
-    bm.normal_update(); p.append(fix_normals(obj_from_bm(bm, 'plinth', 'c-white')))
-    # the water the body rises from: a swelling mound, then two rows of crested waves curling outward
-    p.append(E(2.3, 2.3, 0.85, (0, 0, 0.9), seg=64, rings=24))
-    for k in range(8):   # crested waves: each swells out of the mound, rises and rolls over sideways (all the same way round)
-        a = k / 8 * 2 * PI + 0.2; d = Vector((math.cos(a), math.sin(a), 0)); t = Vector((-d.y, d.x, 0)); h = 0.25 * ((k * 3) % 3)
-        pts = [d * 1.2 + Vector((0, 0, 0.95)), d * 1.85 + Vector((0, 0, 1.45 + h)), d * 2.25 + t * 0.15 + Vector((0, 0, 2.0 + h)),
-               d * 2.35 + t * 0.55 + Vector((0, 0, 2.3 + h)), d * 2.4 + t * 0.95 + Vector((0, 0, 2.1 + h)), d * 2.35 + t * 1.0 + Vector((0, 0, 1.78 + h)),
-               d * 2.3 + t * 0.78 + Vector((0, 0, 1.68 + h))]
-        P = smooth_path(pts, 6); R = lerp_list([(0.75, 0.42), (0.7, 0.36), (0.56, 0.28), (0.42, 0.22), (0.3, 0.16), (0.18, 0.11), (0.08, 0.06)], len(P))
-        p.append(sweep(P, R, 14, hint=lambda i, d=d: d, name='wave'))
-    for k in range(8):   # and the swell between them, lower
-        a = (k + 0.5) / 8 * 2 * PI + 0.2; d = Vector((math.cos(a), math.sin(a), 0)); t = Vector((-d.y, d.x, 0))
-        pts = [d * 1.1 + Vector((0, 0, 1.2)), d * 1.75 + Vector((0, 0, 1.75)), d * 2.15 + t * 0.3 + Vector((0, 0, 1.95)), d * 2.25 + t * 0.65 + Vector((0, 0, 1.75)), d * 2.15 + t * 0.7 + Vector((0, 0, 1.55))]
-        P = smooth_path(pts, 6); R = lerp_list([(0.6, 0.32), (0.52, 0.26), (0.38, 0.2), (0.22, 0.12), (0.08, 0.05)], len(P))
-        p.append(sweep(P, R, 14, hint=lambda i, d=d: d, name='wave'))
-    # the fish body: out of the waves at the back, curving up and forward to a full chest, then back and up into the
-    # neck under the head (an S from the side); big overlapping scales in clear rows
-    body = [(-0.95, 0, 1.3), (-0.5, 0, 2.3), (0.25, 0, 3.3), (0.75, 0, 4.3), (0.72, 0, 5.3), (0.38, 0, 6.2), (0.45, 0, 7.15)]
-    p.append(scaled_body(body, [(1.35, 1.2), (1.4, 1.28), (1.42, 1.38), (1.38, 1.38), (1.26, 1.26), (1.12, 1.1), (1.05, 1.0)], 150, 20, 'body'))
-    # the tail: out of the back of the waves, sweeping back and curling up behind, its fan fin flaring up and back
-    tail = [(-0.9, 0, 1.9), (-1.75, 0, 2.15), (-2.25, 0, 2.9), (-2.35, 0, 3.9), (-2.1, 0, 4.7), (-1.65, 0, 5.05)]
-    p.append(scaled_body(tail, [(0.95, 0.85), (0.8, 0.72), (0.64, 0.58), (0.5, 0.46), (0.38, 0.35), (0.28, 0.26)], 96, 10, 'tail', s_top=0))
-    base = Vector((-1.55, 0, 5.1))
-    p += fin(base, [(-math.cos(a), 0, math.sin(a)) for a in [math.radians(x) for x in (20, 42, 64, 86, 108, 130)]], [0.9, 1.2, 1.4, 1.4, 1.2, 0.9], 0.24, 0.08)
-    p.append(E(0.4, 0.22, 0.4, (base.x, 0, base.z + 0.1), seg=24, rings=12))
-    for s in (1, -1):   # pectoral fins, large, fanned back and down from the chest's sides
-        b0 = Vector((0.75, s * 1.25, 4.1))
-        p += fin(b0, [(-0.2 + 0.2 * j, s * 0.55, -1) for j in range(6)], [1.0, 1.2, 1.3, 1.25, 1.1, 0.85], 0.16, 0.07)
-    # a low dorsal crest of fin rays down the back of the body
-    dors = smooth_path([(-0.55, 0, 6.6), (-0.75, 0, 5.6), (-0.95, 0, 4.6), (-1.1, 0, 3.6)], 4)
-    for q in dors[::2]: p.append(sweep([q, q + Vector((-0.42, 0, 0.18))], [(0.2, 0.06), (0.05, 0.03)], 8, name='dorsal'))
-    head0 = len(p)
-    # the head: big, as on the statue (its mane about 1.4 times the body's width): a broad skull, a heavy brow, a broad
-    # nose, whisker pads, and the open mouth the water leaves
-    p.append(E(1.15, 1.15, 1.12, (0.7, 0, 9.15), seg=64, rings=32))          # skull
-    p.append(E(0.98, 1.15, 0.8, (1.25, 0, 8.6)))                              # cheeks and jowls, broad
-    p.append(E(0.85, 0.92, 0.6, (1.8, 0, 8.72)))                               # the muzzle, strong and square
-    p.append(sweep(smooth_path([(1.78, 0, 9.58), (2.1, 0, 9.28), (2.34, 0, 9.0)], 6), lerp_list([(0.32, 0.2), (0.3, 0.22), (0.34, 0.25)], 13), 16, name='bridge'))
-    p.append(E(0.28, 0.44, 0.26, (2.36, 0, 8.95), seg=32, rings=16))          # nose pad
-    for s in (1, -1):
-        p.append(E(0.38, 0.36, 0.3, (2.15, s * 0.38, 8.62), seg=32, rings=16))  # whisker pads
-        p.append(E(0.44, 0.3, 0.3, (1.95, s * 0.58, 8.42), seg=32, rings=16))  # upper lips hanging at the corners
-        brow = smooth_path([(2.05, s * 0.08, 9.62), (1.95, s * 0.52, 9.8), (1.66, s * 0.98, 9.66)], 6)
-        p.append(sweep(brow, lerp_list([(0.22, 0.17), (0.28, 0.22), (0.17, 0.14)], len(brow)), 16, name='brow'))
-        p.append(E(0.15, 0.15, 0.12, (1.92, s * 0.48, 9.38), seg=24, rings=12))  # eyeballs, set deep under the brow
-        p.append(E(0.24, 0.15, 0.3, (0.75, s * 1.02, 9.95), seg=24, rings=12))   # ears, at the front of the mane
-        p.append(sweep(smooth_path([(1.98, s * 0.12, 9.75), (1.82, s * 0.3, 10.05)], 4), [(0.09, 0.07)] * 5, 10, name='frown'))  # frown furrows
-    p.append(E(0.64, 0.6, 0.3, (1.76, 0, 7.92), pitch=math.radians(-12)))      # the lower jaw, dropped open
-    p.append(E(0.72, 0.78, 0.6, (1.25, 0, 7.75)))                              # chin into the chest
-    for s in (1, -1):                                                          # fangs
-        p.append(sweep([(2.26, s * 0.34, 8.44), (2.27, s * 0.34, 8.2)], [(0.065, 0.065), (0.012, 0.012)], 8, name='fang'))
-        p.append(sweep([(2.2, s * 0.3, 7.98), (2.21, s * 0.3, 8.16)], [(0.055, 0.055), (0.01, 0.01)], 8, name='fang'))
-    # the mane: long wavy locks that leave the rim of the face and sweep back over the skull and down the back of the head
-    # and neck in layered ridges, a raised crest along the top; a short beard of ridges down onto the chest
-    random.seed(7)
-    p.append(E(0.9, 1.3, 1.25, (0.3, 0, 9.0), seg=64, rings=32))             # the mane's mass, under the locks
-    p.append(E(0.7, 1.0, 1.4, (-0.55, 0, 7.7), seg=48, rings=24))            # and its fall down the back of the neck
-    cz = 9.05
-    def mane(x0, r0, a, w, t, wave, dz0=0.0):
-        ca, sa = math.cos(a), math.sin(a); top = max(0.0, sa); lat = Vector((0, -sa, ca))
-        xs = [x0, x0 - 0.55, x0 - 1.2, x0 - 1.75, x0 - 2.1, x0 - 2.3]
-        rs = [r0, r0 + 0.32, r0 + 0.38, r0 + 0.2, r0 * 0.82, r0 * 0.62]
-        dz = [0, 0.05, -0.15, -0.75 - 0.3 * (1 - top), -1.7, -2.6]
-        pts = [Vector((max(-1.95, x), r * ca, cz + dz0 + r * sa * 0.88 + d)) + lat * wave * math.sin(j * 1.7 + a * 3) for j, (x, r, d) in enumerate(zip(xs, rs, dz))]
-        P = smooth_path(pts, 7); n = len(P); C = Vector((0.2, 0, 8.6))
-        R = [(w * (1 - 0.7 * (i / (n - 1)) ** 1.6), t * (1 - 0.55 * i / (n - 1))) for i in range(n)]
-        def mod(i, k, ang): return 1 - 0.16 * abs(math.sin(ang * 1.5)) ** 4 * (1 if math.sin(ang) > 0 else 0)
-        return sweep(P, R, 12, 'c-white', hint=lambda i, P=P, C=C: P[i] - C, mod=mod, name='mane')
-    for L, (x0, r0, n, w, t) in enumerate(((1.2, 1.12, 15, 0.34, 0.27), (0.75, 1.2, 14, 0.36, 0.28), (0.25, 1.24, 13, 0.36, 0.28))):
-        for k in range(n):
-            a = math.radians(-35 + 250 * (k + 0.5 * (L % 2)) / (n - 1 + 0.5 * (L % 2))); crest = math.exp(-((a - PI / 2) / 0.32) ** 2)
-            p.append(mane(x0, r0 + 0.24 * crest, a, w * (0.9 + 0.2 * random.random()) * (1 + 0.25 * crest), t * (1 + 0.6 * crest), 0.12 + 0.08 * random.random()))
-    for k in range(7):   # the beard: short ridges from under the jaw down over the chest, no curls
-        a = -PI / 2 + (k - 3) / 3 * 0.95; ca, sa = math.cos(a), math.sin(a)
-        pts = [Vector((1.15, ca * 0.85, 8.05 + sa * 0.25)), Vector((1.25, ca * 1.0, 7.55)), Vector((1.15, ca * 1.05, 7.05)), Vector((0.95, ca * 0.95, 6.6))]
-        P = smooth_path(pts, 6); n = len(P)
-        p.append(sweep(P, [(0.3 * (1 - 0.6 * i / (n - 1)), 0.16 * (1 - 0.5 * i / (n - 1))) for i in range(n)], 10, 'c-white', hint=lambda i, P=P: P[i] - Vector((0.3, 0, 7.6)), name='beard'))
-    for o in p[head0:]: apply(o); o.data.transform(HEAD_T)
-    return p
-
-
-def merlion_mouth():
-    """where the jet leaves: the middle of the open mouth, after the build's turn and scale (Blender coords)"""
-    return HEAD_T @ Vector((2.24, 0, 8.2))
+def ell_mask(N, L, coord, centre, radii, soft=0.3):
+    """a bake-material factor: 1 inside the ellipsoid (centre, radii), fading to 0 over `soft` of its radius"""
+    sub = N.new('ShaderNodeVectorMath'); sub.operation = 'SUBTRACT'; L.new(coord, sub.inputs[0]); sub.inputs[1].default_value = tuple(centre)
+    mul = N.new('ShaderNodeVectorMath'); mul.operation = 'MULTIPLY'; L.new(sub.outputs[0], mul.inputs[0]); mul.inputs[1].default_value = tuple(1 / r for r in radii)
+    ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L.new(mul.outputs[0], ln.inputs[0])
+    mr = N.new('ShaderNodeMapRange'); L.new(ln.outputs['Value'], mr.inputs['Value']); mr.inputs['From Min'].default_value = 1 - soft; mr.inputs['From Max'].default_value = 1.0
+    mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.0; return mr.outputs['Result']
+def mix_rgb(N, L, fac, a, b, blend='MIX'):
+    m = N.new('ShaderNodeMix'); m.data_type = 'RGBA'; m.blend_type = blend
+    for sock, v in ((m.inputs['Factor'], fac), (m.inputs['A'], a), (m.inputs['B'], b)):
+        if isinstance(v, (int, float)): sock.default_value = v
+        elif isinstance(v, tuple): sock.default_value = v
+        else: L.new(v, sock)
+    return m.outputs['Result']
+def polar_tex(N, L, image, per_turn, height):
+    """an image wrapped round the z axis: per_turn tiles round a full turn (whole, so it meets itself), `height` metres a tile"""
+    tc = N.new('ShaderNodeTexCoord'); sep = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs['Vector'])
+    at = N.new('ShaderNodeMath'); at.operation = 'ARCTAN2'; L.new(sep.outputs['Y'], at.inputs[0]); L.new(sep.outputs['X'], at.inputs[1])
+    u = N.new('ShaderNodeMath'); u.operation = 'MULTIPLY'; L.new(at.outputs[0], u.inputs[0]); u.inputs[1].default_value = per_turn / (2 * PI)
+    v = N.new('ShaderNodeMath'); v.operation = 'MULTIPLY'; L.new(sep.outputs['Z'], v.inputs[0]); v.inputs[1].default_value = 1 / height
+    cv = N.new('ShaderNodeCombineXYZ'); L.new(u.outputs[0], cv.inputs['X']); L.new(v.outputs[0], cv.inputs['Y'])
+    it = N.new('ShaderNodeTexImage'); it.image = bpy.data.images.load(tex_path(image), check_existing=True); it.extension = 'REPEAT'; L.new(cv.outputs['Vector'], it.inputs['Vector'])
+    return it.outputs['Color']
+def merlion_mats():
+    """the three sculpt materials for the bake: the statue's cream concrete (the Codex tile, box-projected) with the mouth
+    and eyes darkened, the waves' blue mosaic stripes and the pedestal's granite blocks (Codex tiles wrapped round)"""
+    def concrete(N, L):
+        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / 1.6,) * 3
+        L.new(tc.outputs['Object'], mp.inputs['Vector']); it = N.new('ShaderNodeTexImage'); it.image = bpy.data.images.load(tex_path('hd-merlion-concrete'), check_existing=True)
+        it.projection = 'BOX'; it.projection_blend = 0.35; L.new(mp.outputs['Vector'], it.inputs['Vector'])
+        col = mix_rgb(N, L, 1.0, it.outputs['Color'], (0.95, 0.96, 0.97, 1), 'MULTIPLY')   # cool off-white
+        co = tc.outputs['Object']
+        col = mix_rgb(N, L, ell_mask(N, L, co, MOUTH + Vector((-0.12, 0, 0)), (0.6, 0.4, 0.24), 0.45), col, (0.07, 0.05, 0.05, 1))   # the throat, near black
+        for e in EYES: col = mix_rgb(N, L, ell_mask(N, L, co, e + Vector((0.08, 0, 0)), (0.08, 0.08, 0.08), 0.4), col, (0.16, 0.1, 0.07, 1))  # the irises
+        return col
+    def mosaic(N, L):
+        tc = N.new('ShaderNodeTexCoord'); it = N.new('ShaderNodeTexImage'); it.image = bpy.data.images.load(tex_path('hd-merlion-mosaic'), check_existing=True)
+        L.new(tc.outputs['UV'], it.inputs['Vector']); return it.outputs['Color']
+    def granite(N, L): return polar_tex(N, L, 'hd-merlion-granite', 6, (MER_PED + 0.42) )
+    return bake_material(concrete), bake_material(mosaic), bake_material(granite)
+def merlion_unwrap(lo):
+    """smart UVs with the pedestal and waves given less of the map than the statue: unwrap a copy with them shrunk, then
+    copy its UVs back (same topology)"""
+    tmp = lo.copy(); tmp.data = lo.data.copy(); link(tmp)
+    for v in tmp.data.vertices:
+        z = v.co.z; k = 0.42 if z < MER_PED + 0.02 else 0.7 if (z < 2.5 and math.hypot(v.co.x - 0.2, v.co.y) > 1.75) else 1.0
+        if k < 1: v.co = Vector((v.co.x * k, v.co.y * k, v.co.z * k))
+    unwrap(tmp)
+    src, dst = tmp.data.uv_layers.active.data, (lo.data.uv_layers.active or lo.data.uv_layers.new()).data
+    buf = np.empty(len(src) * 2, np.float32); src.foreach_get('uv', buf); dst.foreach_set('uv', buf)
+    bpy.data.objects.remove(tmp)
 
 @model('merlion', 'merlion')
 def merlion(lod):
     if lod == 1:   # the far model: the near one, decimated, wearing the same baked maps
         lo = decimate(MODELS['merlion'][1], 7500, 'merlion-lod1'); return lo
-    parts = merlion_hi()
-    if '--debug' in A:
-        for q in parts:
-            apply(q); r = max((math.hypot(v.co.x, v.co.y), v.co.z) for v in q.data.vertices if v.co.z > 0.85) if any(v.co.z > 0.85 for v in q.data.vertices) else (0, 0)
-            if r[0] > 2.9: print('WIDE', q.name, round(r[0], 2), round(r[1], 2))
-    hi = join(parts, 'merlion-hi', smooth=True, auto_uv=False)
-    v = 0.05 if FAST else 0.022
-    remesh(hi, v)
-    cut = [E(0.62, 0.5, 0.2, (2.15, 0, 8.21), pitch=math.radians(8), seg=32, rings=16)] + [E(0.07, 0.06, 0.05, (2.56, s * 0.15, 8.9), seg=16, rings=8) for s in (1, -1)]
-    for c in cut: c.data.transform(HEAD_T)
-    carve(hi, cut)
-    remesh(hi, v, smooth_iter=2)
-    # fit the solid: the plinth r 2.95, the top of the mane 10.7 (uniform scale; the plinth is then set back to its radius)
-    mn = Vector([min(vv.co[i] for vv in hi.data.vertices) for i in range(3)]); mx = Vector([max(vv.co[i] for vv in hi.data.vertices) for i in range(3)])
-    k = MER_H / mx.z; rmax = max(math.hypot(vv.co.x, vv.co.y) for vv in hi.data.vertices if vv.co.z > 0.85)
-    k = min(k, MER_R / rmax); hi.data.transform(Matrix.Scale(k, 4)); MERLION_K[0] = k
-    for vv in hi.data.vertices:   # the plinth keeps r 2.95 and 0.8 m height whatever the scale
-        if vv.co.z < 0.8 * k + 0.02:
-            r = math.hypot(vv.co.x, vv.co.y)
-            if r > 0.5: f = MER_R / (2.95 * k); vv.co.x *= f; vv.co.y *= f
-    hi.data.transform(Matrix.Rotation(-PI / 2, 4, 'Z'))
-    print('MERLION hi', tris(hi), 'k', round(k, 3), flush=True)
-    lo = decimate(hi, 23000, 'merlion'); unwrap(lo)
+    v = 0.035 if FAST else 0.02
+    statue = join(merlion_statue(FAST), 'merlion-statue', smooth=True, auto_uv=False); remesh(statue, v)
+    cut = [E(0.6, 0.4, 0.24, (MOUTH.x - 0.05, 0, MOUTH.z), pitch=math.radians(4), seg=32, rings=16)]            # the open mouth, wide
+    cut += [E(0.15, 0.17, 0.12, (e.x + 0.02, e.y, e.z), seg=24, rings=12) for e in EYES]                         # eye sockets
+    cut += [E(0.07, 0.06, 0.06, tuple(FACE_T @ Vector((1.76, s * 0.14, 9.55))), seg=16, rings=8) for s in (1, -1)]   # nostrils
+    carve(statue, cut)
+    statue = join([statue] + merlion_details(), 'merlion-statue', smooth=True, auto_uv=False); remesh(statue, v, smooth_iter=1)
+    base = join(merlion_base(), 'merlion-waves', smooth=True, auto_uv=False)
+    ped = merlion_pedestal()
+    m_con, m_mos, m_gra = merlion_mats()
+    for o, mm in ((statue, m_con), (base, m_mos), (ped, m_gra)): o.data.materials.clear(); o.data.materials.append(mm)
+    hi = join([statue, base, ped], 'merlion-hi', smooth=True, auto_uv=False)
+    mx = Vector([max(vv.co[i] for vv in hi.data.vertices) for i in range(3)]); rmax = max(math.hypot(vv.co.x, vv.co.y) for vv in hi.data.vertices)
+    k = MER_H / mx.z; MERLION_K[0] = k
+    if abs(k - 1) > 1e-3: hi.data.transform(Matrix.Scale(k, 4))
+    print('MERLION hi', tris(hi), 'k', round(k, 4), 'rmax', round(rmax * k, 3), flush=True)
+    lo = decimate(hi, 23000, 'merlion'); merlion_unwrap(lo)
     for pp in lo.data.polygons: pp.use_smooth = True
-    # the bake: creamy concrete (the Codex tile, box-projected) above the plinth's top, grey granite below
-    def base(N, L):
-        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / 1.6,) * 3
-        L.new(tc.outputs['Object'], mp.inputs['Vector']); it = N.new('ShaderNodeTexImage'); it.image = bpy.data.images.load(tex_path('hd-merlion-concrete'))
-        it.projection = 'BOX'; it.projection_blend = 0.35; L.new(mp.outputs['Vector'], it.inputs['Vector'])
-        tint = N.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
-        L.new(it.outputs['Color'], tint.inputs['A']); tint.inputs['B'].default_value = (1.0, 0.95, 0.85, 1)
-        sep = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs['Vector'])
-        lt = N.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = 0.8 * k + 0.03; L.new(sep.outputs['Z'], lt.inputs[0])
-        mx_ = N.new('ShaderNodeMix'); mx_.data_type = 'RGBA'; L.new(lt.outputs['Value'], mx_.inputs['Factor']); L.new(tint.outputs['Result'], mx_.inputs['A'])
-        gr = N.new('ShaderNodeMix'); gr.data_type = 'RGBA'; gr.blend_type = 'MULTIPLY'; gr.inputs['Factor'].default_value = 1.0
-        L.new(it.outputs['Color'], gr.inputs['A']); gr.inputs['B'].default_value = (0.52, 0.5, 0.48, 1); L.new(gr.outputs['Result'], mx_.inputs['B'])
-        return mx_.outputs['Result']
-    hi.data.materials.clear(); hi.data.materials.append(bake_material(base))
-    bake_maps(hi, lo, 'hd-merlion', 1024, extrude=0.12, ray=0.35, ao_dist=0.5, cavity=(0.72, 1.12), ao_floor=0.3)
+    bake_maps(hi, lo, 'hd-merlion', 1024, extrude=0.1, ray=0.3, ao_dist=0.45, cavity=(0.7, 1.12), ao_floor=0.35, cool=(1.12, 1.0, 0.8))
     bpy.data.objects.remove(hi)
+    lo.data.transform(Matrix.Rotation(-PI / 2, 4, 'Z'))
     return lo
 
+def merlion_mouth():
+    """where the jet leaves, after the fit and the turn (Blender coords)"""
+    m = MOUTH * MERLION_K[0]; return Vector((m.y, -m.x, m.z))
 @model('merlion', 'merlion-spout')
 def spout(lod):
-    # the jet: from the mouth, a long parabola out over the bay (13 m) that thickens and slows as it falls; the scene pulses it
-    k = MERLION_K[0]; m0 = merlion_mouth() * k; m0 = Vector((m0.x, m0.y, m0.z)); L = 13.0; z0 = m0.z; zend = 0.4
-    n = 36 if lod == 0 else 14; P, R = [], []
+    # the jet: from inside the open mouth, a long arc out over the bay (13 m) that rises a little, then falls, swelling and
+    # breaking up as it goes (a ragged, lumpy section); the scene pulses it. Built along +X, turned like the statue.
+    k = MERLION_K[0]; m0 = MOUTH * k; L = 13.0; z0 = m0.z - 0.07; zend = 0.4; x0 = m0.x - 0.14
+    n = 40 if lod == 0 else 14; seg = 12 if lod == 0 else 6; P, R = [], []
     for j in range(n + 1):
-        u = j / n; P.append(Vector((m0.x - 0.05 + u * L, 0, z0 + 2.4 * u - (z0 - zend + 2.4) * u * u))); r = 0.11 + 0.32 * u ** 1.3; R.append((r, r * 0.85))
-    o = sweep(P, R, 10 if lod == 0 else 6, 'c-water', name='spout'); o.data.transform(Matrix.Rotation(-PI / 2, 4, 'Z'))
+        u = j / n; P.append(Vector((x0 + u * L, 0, z0 + 1.6 * u - (z0 - zend + 1.6) * u * u))); r = 0.1 + 0.42 * u ** 1.25; R.append((r, r * 0.8))
+    def mod(i, kk, a):
+        u = i / n; return 1 + (0.22 * u + 0.04) * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, u * 9.0)))
+    o = sweep(P, R, seg, 'c-jet', mod=mod if lod == 0 else None, name='spout'); o.data.transform(Matrix.Rotation(-PI / 2, 4, 'Z'))
     for pp in o.data.polygons: pp.use_smooth = True
     return [o]
 spout.smooth = True
+
 
 # ---------------------------------------------------------------------------------------------------------- Marina Bay Sands
 # Real: three 55-storey hotel towers, 194 m, each two legs that splay apart at the base round an atrium and lean together

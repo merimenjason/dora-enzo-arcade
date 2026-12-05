@@ -8,6 +8,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Skyline Guardians**: Marina Bay Lights. Pick Night on the log's sky picker (L) in Free Flight and the city lights up: lit windows, the Marina Bay Sands SkyPark, the Helix, the Supertrees, the Flyer's rim and a floodlit Merlion, with lamps and their reflections on the bay, a night hush and crickets. Every three minutes or so Marina Bay puts on a fireworks show, and SwarmCo tries to hijack it: fly to the bay, blast the hijackers off the three launch barges before their meters fill, fly the light trail of seven hoops through the bursts, then watch the finale frame the skyline while the camera holds for a photo. Up to 16 stars a show, and the first show unlocks the Marina lights paint job in the Workshop.
 
+### Changed
+
+- **Skyline Guardians**: a new Merlion, rebuilt from photos of the real statue. It stands upright on a fish body of big ribbed scales, with a stepped, fluted mane, a big lion face with its mouth wide open, fins under the chin and the tail curling up the front. The base is now the blue mosaic waves on a grey granite pedestal. The water jet leaves from inside the mouth and looks like water, not a grey pipe. It reads as the Merlion from every side, by day and by night.
+
 ### Fixed
 
 - **Skyline Guardians**: the stage 4 worker catch is fair for a first-timer. The worker falls slower (3 m/s with help on, 4.5 off), and being under them counts as a catch (anywhere within 9 m of them across and up to 14 m below them with help on; 6 m and 9 m off). A shaft of light hangs from them to the ground with a ring where the catch reaches, and it turns gold while you are right under them. The line says "get into their column of light".
