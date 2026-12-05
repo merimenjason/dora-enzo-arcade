@@ -1,14 +1,13 @@
 /**
  * Whiskerwatch: Rodent Bastion — Hand-Painted Storybook 2.5D Canvas Renderer
  *
- * - Uniform aspect-preserving 16:9 viewport (zero sprite distortion on any monitor/phone)
- * - Elastic spring build pop-ins, evolution fireworks, and translucent blueprint ghost previews
- * - Per-species tower animations: Gerbil spinning wheel & wind crescents, Guinea Pig sonic
- *   WHEEEK ripple rings & jagged forked lightning, Capybara steam + golden synergy tethers,
- *   Hamster spinning flaming pinecones + shockwave rings + bubbling sap pools, Chinchilla
- *   feathered directional crossbow bolts
- * - Lively raider gait tilts, aerial wing-bank shadows, burn/slow/stun status VFX, rotating
- *   blazing Hay-Bale roller, RTS hero rally beacons, and biome-specific fireflies/mist/rain
+ * - True foot-Y depth sorting interleaving rocks, barricades, rodent towers, heroes, boulders & raiders
+ * - Smooth rounded quadratic-spline enemy paths with gliding warm chevrons (no wireframe dashed lines)
+ * - Comic tumble-poof KO animations & gleaming golden acorns arcing toward the Acorn medallion
+ * - Parabolic mortar ground shadows, cannon barrel smoke rings, and fading scorch decals
+ * - Wingbeat squash-stretch & drifting feathers on Owls/Condor, gallop stretch on Foxes/Armadillos
+ * - Per-species tower anticipation/recoil, comic rounded "WHEEEK!" speech bubbles, jagged lightning,
+ *   Gerbil cyclone ribbons & leaves, Capybara steam & synergy tethers, and living Title Screen diorama
  */
 
 import {
@@ -26,6 +25,7 @@ import {
   type BuildKind,
   type CellCoord,
   type FlowField,
+  type FoeKind,
   type Game,
   type GameEvent,
 } from './whiskerwatch-game';
@@ -40,7 +40,9 @@ interface Particle {
   life: number;
   maxLife: number;
   gravity?: number;
-  kind?: 'dot' | 'spark' | 'smoke' | 'ring';
+  rot?: number;
+  vrot?: number;
+  kind?: 'dot' | 'spark' | 'smoke' | 'leaf' | 'feather';
 }
 
 interface Shockwave {
@@ -49,6 +51,55 @@ interface Shockwave {
   maxR: number;
   color: string;
   lineWidth: number;
+  life: number;
+  maxLife: number;
+  flat?: boolean;
+}
+
+interface SmokeRing {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+interface ScorchDecal {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+interface DyingFoe {
+  kind: FoeKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  spin: number;
+  life: number;
+  maxLife: number;
+}
+
+interface FlyingAcorn {
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  life: number;
+  maxLife: number;
+  arcH: number;
+}
+
+interface SpeechBubble {
+  x: number;
+  y: number;
+  text: string;
+  accent: string;
   life: number;
   maxLife: number;
 }
@@ -110,6 +161,11 @@ interface ViewportTransform {
   offsetY: number;
 }
 
+interface YDrawable {
+  y: number;
+  draw: () => void;
+}
+
 const INK = '#1a110b';
 
 function spriteKeyForBuild(kind: BuildKind): WwArtKey {
@@ -121,14 +177,44 @@ function elasticPop(t: number): { sx: number; sy: number } {
   if (t >= 1) return { sx: 1, sy: 1 };
   const p = Math.min(1, Math.max(0, t));
   const wave = Math.sin(p * Math.PI * 2.5) * Math.exp(-p * 4.5);
-  const sy = 1 + wave * 0.32 - (1 - p) * 0.25;
-  const sx = 1 - wave * 0.22 + (1 - p) * 0.14;
+  const sy = 1 + wave * 0.34 - (1 - p) * 0.28;
+  const sx = 1 - wave * 0.24 + (1 - p) * 0.16;
   return { sx: Math.max(0.55, sx), sy: Math.max(0.55, sy) };
+}
+
+function sampleSmoothSpline(
+  pts: Array<{ x: number; y: number }>,
+): Array<{ x: number; y: number }> {
+  if (pts.length <= 2) return pts;
+  const out: Array<{ x: number; y: number }> = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const next = pts[i + 1];
+    const m0 = { x: (prev.x + curr.x) * 0.5, y: (prev.y + curr.y) * 0.5 };
+    const m1 = { x: (curr.x + next.x) * 0.5, y: (curr.y + next.y) * 0.5 };
+    const steps = 4;
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const iu = 1 - u;
+      out.push({
+        x: iu * iu * m0.x + 2 * iu * u * curr.x + u * u * m1.x,
+        y: iu * iu * m0.y + 2 * iu * u * curr.y + u * u * m1.y,
+      });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
 }
 
 export class WhiskerwatchScene {
   private particles: Particle[] = [];
   private waves: Shockwave[] = [];
+  private smokeRings: SmokeRing[] = [];
+  private scorches: ScorchDecal[] = [];
+  private dyingFoes: DyingFoe[] = [];
+  private flyingAcorns: FlyingAcorn[] = [];
+  private bubbles: SpeechBubble[] = [];
   private winds: WindArc[] = [];
   private texts: FloatText[] = [];
   private ripples: MoveRipple[] = [];
@@ -153,6 +239,11 @@ export class WhiskerwatchScene {
   reset(): void {
     this.particles = [];
     this.waves = [];
+    this.smokeRings = [];
+    this.scorches = [];
+    this.dyingFoes = [];
+    this.flyingAcorns = [];
+    this.bubbles = [];
     this.winds = [];
     this.texts = [];
     this.ripples = [];
@@ -196,6 +287,7 @@ export class WhiskerwatchScene {
           lineWidth: 2.5,
           life: 0,
           maxLife: 0.34,
+          flat: true,
         });
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * Math.PI * 2;
@@ -204,65 +296,68 @@ export class WhiskerwatchScene {
             x: ev.x,
             y: ev.y + 4,
             vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd * 0.6 - 24,
+            vy: Math.sin(a) * spd * 0.55 - 28,
             size: 3.2 + (i % 3) * 1.4,
             color: i % 2 === 0 ? '#f6d878' : '#e6d3ad',
             life: 0,
-            maxLife: 0.42,
-            gravity: 110,
-            kind: 'dot',
+            maxLife: 0.44,
+            gravity: 135,
+            rot: a,
+            vrot: 6,
+            kind: i % 3 === 0 ? 'leaf' : 'dot',
           });
         }
         if (ev.delta > 0) {
           this.texts.push({
             x: ev.x,
-            y: ev.y - 34,
-            text: `MAZE +${ev.delta} TILES!`,
-            color: '#7ef5b8',
+            y: ev.y - 36,
+            text: `+${ev.delta} PATH`,
+            color: '#88f7bf',
             life: 0,
-            maxLife: 1.05,
+            maxLife: 1.0,
             big: true,
           });
         }
       } else if (ev.k === 'deny') {
         this.texts.push({
           x: ev.x,
-          y: ev.y - 20,
+          y: ev.y - 22,
           text: ev.reason,
-          color: '#ff6e66',
+          color: '#ff7066',
           life: 0,
-          maxLife: 0.95,
+          maxLife: 0.9,
         });
       } else if (ev.k === 'evolve') {
         this.waves.push({
           x: ev.x,
           y: ev.y,
-          maxR: 68,
+          maxR: 72,
           color: '#ffe066',
-          lineWidth: 3.6,
+          lineWidth: 3.8,
           life: 0,
           maxLife: 0.52,
+          flat: true,
         });
-        for (let i = 0; i < 20; i++) {
-          const a = (i / 20) * Math.PI * 2;
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2;
           this.particles.push({
             x: ev.x,
-            y: ev.y - 8,
-            vx: Math.cos(a) * (65 + (i % 4) * 26),
-            vy: Math.sin(a) * 65 - 38,
+            y: ev.y - 10,
+            vx: Math.cos(a) * (68 + (i % 4) * 26),
+            vy: Math.sin(a) * 60 - 44,
             size: 4 + (i % 3) * 1.6,
             color: i % 2 === 0 ? '#ffe678' : '#8cf4ff',
             life: 0,
-            maxLife: 0.62,
-            gravity: 90,
+            maxLife: 0.65,
+            gravity: 105,
             kind: 'spark',
           });
         }
         this.texts.push({
           x: ev.x,
-          y: ev.y - 42,
-          text: `★ ${ev.name.toUpperCase()}`,
-          color: '#ffe27a',
+          y: ev.y - 46,
+          text: `★ ${ev.name}`,
+          color: '#ffe885',
           life: 0,
           maxLife: 1.4,
           big: true,
@@ -271,20 +366,40 @@ export class WhiskerwatchScene {
         this.texts.push({
           x: ev.x,
           y: ev.y - 24,
-          text: `+${ev.refund} ACORNS`,
-          color: '#f7d972',
+          text: `+${ev.refund}`,
+          color: '#ffd966',
           life: 0,
-          maxLife: 0.95,
+          maxLife: 0.9,
         });
+      } else if (ev.k === 'shoot') {
+        if (ev.kind === 'mortar' || ev.kind === 'sunburst') {
+          this.smokeRings.push({
+            x: ev.x + 12,
+            y: ev.y - 34,
+            vx: 8,
+            vy: -38,
+            life: 0,
+            maxLife: 0.55,
+          });
+        }
       } else if (ev.k === 'boom') {
+        this.scorches.push({
+          x: ev.x,
+          y: ev.y + 4,
+          r: Math.max(24, ev.radius * 0.45),
+          life: 0,
+          maxLife: 7.5,
+        });
+        if (this.scorches.length > 16) this.scorches.shift();
         this.waves.push({
           x: ev.x,
           y: ev.y,
-          maxR: Math.max(46, ev.radius * 0.95),
+          maxR: Math.max(48, ev.radius * 0.95),
           color: '#ff9038',
-          lineWidth: 3.4,
+          lineWidth: 3.6,
           life: 0,
           maxLife: 0.36,
+          flat: true,
         });
         for (let i = 0; i < 18; i++) {
           const a = (i / 18) * Math.PI * 2;
@@ -293,50 +408,53 @@ export class WhiskerwatchScene {
             x: ev.x,
             y: ev.y,
             vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd * 0.72 - 30,
+            vy: Math.sin(a) * spd * 0.65 - 36,
             size: 4.5 + (i % 3) * 2,
             color:
               i % 3 === 0 ? '#fff0a8' : i % 2 === 0 ? '#ff6a26' : '#ffb838',
             life: 0,
-            maxLife: 0.44,
-            gravity: 130,
+            maxLife: 0.46,
+            gravity: 145,
             kind: i % 3 === 1 ? 'smoke' : 'spark',
           });
         }
       } else if (ev.k === 'gust') {
         const ang = Math.atan2(ev.ty - ev.y, ev.tx - ev.x);
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < 4; k++) {
           this.winds.push({
             x: ev.x + Math.cos(ang) * (12 + k * 14),
-            y: ev.y - 10 + Math.sin(ang) * (12 + k * 14),
-            vx: Math.cos(ang) * (230 + k * 40),
-            vy: Math.sin(ang) * (230 + k * 40),
+            y: ev.y - 12 + Math.sin(ang) * (12 + k * 14),
+            vx: Math.cos(ang) * (245 + k * 42),
+            vy: Math.sin(ang) * (245 + k * 42),
             angle: ang,
-            life: -k * 0.04,
-            maxLife: 0.34,
+            life: -k * 0.035,
+            maxLife: 0.35,
             volcanic: ev.volcanic,
           });
         }
         for (let i = 0; i < 12; i++) {
-          const spread = ang + ((i - 5.5) / 10) * 0.75;
-          const spd = 130 + (i % 3) * 45;
+          const spread = ang + ((i - 5.5) / 10) * 0.72;
+          const spd = 140 + (i % 3) * 45;
           this.particles.push({
             x: ev.x + Math.cos(ang) * 14,
             y: ev.y - 10 + Math.sin(ang) * 10,
             vx: Math.cos(spread) * spd,
             vy: Math.sin(spread) * spd,
             size: ev.volcanic ? 6.5 : 4.6,
-            color: ev.volcanic ? '#e3d5bc' : '#e0faff',
+            color:
+              i % 3 === 0 ? '#a4cf62' : ev.volcanic ? '#e3d5bc' : '#e0faff',
             life: 0,
-            maxLife: 0.36,
-            kind: 'smoke',
+            maxLife: 0.4,
+            rot: spread,
+            vrot: 11,
+            kind: i % 3 === 0 ? 'leaf' : 'smoke',
           });
         }
       } else if (ev.k === 'wheek') {
         this.waves.push({
           x: ev.x,
-          y: ev.y - 22,
-          maxR: ev.gong ? 135 : 88,
+          y: ev.y - 24,
+          maxR: ev.gong ? 138 : 90,
           color: ev.gong ? '#ffe066' : '#8cf4ff',
           lineWidth: ev.gong ? 4.2 : 2.8,
           life: 0,
@@ -344,31 +462,31 @@ export class WhiskerwatchScene {
         });
         this.waves.push({
           x: ev.x,
-          y: ev.y - 22,
-          maxR: ev.gong ? 90 : 54,
+          y: ev.y - 24,
+          maxR: ev.gong ? 92 : 56,
           color: '#ffffff',
           lineWidth: 2,
           life: 0,
           maxLife: 0.3,
         });
-        this.texts.push({
-          x: ev.x,
-          y: ev.y - 46,
+        this.bubbles.push({
+          x: ev.x + 8,
+          y: ev.y - 68,
           text: ev.gong ? 'GONG WHEEEK!' : 'WHEEEK!',
-          color: ev.gong ? '#ffe066' : '#9cf8ff',
+          accent: ev.gong ? '#e6a825' : '#2d9eb5',
           life: 0,
-          maxLife: 0.72,
-          big: ev.gong,
+          maxLife: 0.74,
         });
       } else if (ev.k === 'smoke') {
         this.waves.push({
           x: ev.x,
           y: ev.y,
-          maxR: 92,
+          maxR: 96,
           color: '#e6dcc8',
-          lineWidth: 3,
+          lineWidth: 3.2,
           life: 0,
           maxLife: 0.5,
+          flat: true,
         });
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
@@ -385,140 +503,169 @@ export class WhiskerwatchScene {
           });
         }
       } else if (ev.k === 'move') {
-        this.ripples.push({ x: ev.x, y: ev.y, life: 0, color: '#7ef5b8' });
+        this.ripples.push({ x: ev.x, y: ev.y, life: 0, color: '#88f7bf' });
       } else if (ev.k === 'bale') {
         this.texts.push({
-          x: ev.x - 125,
-          y: ev.y - 34,
-          text: 'REVERSE-MAZE HAY BALE!',
+          x: ev.x - 115,
+          y: ev.y - 36,
+          text: 'BLAZING HAY BALE!',
           color: '#ffb442',
           life: 0,
-          maxLife: 1.3,
+          maxLife: 1.25,
           big: true,
         });
       } else if (ev.k === 'ko') {
+        // Comic spin-poof KO animation instead of instant vanish!
+        this.dyingFoes.push({
+          kind: ev.kind,
+          x: ev.x,
+          y: ev.y,
+          vx: -48 - Math.random() * 42,
+          vy: -115 - Math.random() * 45,
+          facing: 1,
+          spin: (Math.random() > 0.5 ? 1 : -1) * 9.5,
+          life: 0,
+          maxLife: 0.42,
+        });
+        // Arcing golden acorn coins flying toward the top-left Acorn medallion!
+        const coinCount = ev.kind === 'condor' ? 6 : ev.reward >= 22 ? 2 : 1;
+        for (let c = 0; c < coinCount; c++) {
+          this.flyingAcorns.push({
+            sx: ev.x + (c - (coinCount - 1) * 0.5) * 12,
+            sy: ev.y - 12,
+            tx: 84,
+            ty: 34,
+            life: -c * 0.06,
+            maxLife: 0.68,
+            arcH: 70 + (c % 3) * 28,
+          });
+        }
         this.texts.push({
           x: ev.x,
-          y: ev.y - 22,
+          y: ev.y - 24,
           text: `+${ev.reward}`,
           color: '#ffe078',
           life: 0,
-          maxLife: 0.75,
+          maxLife: 0.72,
         });
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
           this.particles.push({
             x: ev.x,
             y: ev.y - 10,
-            vx: Math.cos(a) * (48 + (i % 3) * 28),
-            vy: Math.sin(a) * 42 - 26,
+            vx: Math.cos(a) * (52 + (i % 3) * 28),
+            vy: Math.sin(a) * 42 - 30,
             size: 3.5 + (i % 3) * 1.4,
             color: i % 2 === 0 ? '#f7ce5e' : '#f2ead8',
             life: 0,
-            maxLife: 0.42,
-            gravity: 115,
-            kind: 'spark',
+            maxLife: 0.44,
+            gravity: 120,
+            kind: i % 4 === 0 ? 'leaf' : 'spark',
           });
         }
       } else if (ev.k === 'hit') {
         this.texts.push({
-          x: ev.x + (Math.random() - 0.5) * 14,
+          x: ev.x + (Math.random() - 0.5) * 16,
           y: ev.y,
           text: ev.crit ? `${ev.dmg}!` : `${ev.dmg}`,
           color: ev.crit ? '#fff18c' : '#f2d9a8',
           life: 0,
-          maxLife: 0.55,
+          maxLife: 0.54,
         });
       } else if (ev.k === 'hero-skill') {
         if (ev.hero === 'dora') {
           this.waves.push({
             x: ev.x,
             y: ev.y - 6,
-            maxR: 125,
+            maxR: 128,
             color: '#ff96b8',
-            lineWidth: 3.6,
+            lineWidth: 3.8,
             life: 0,
             maxLife: 0.48,
+            flat: true,
           });
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * Math.PI * 2;
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
             this.particles.push({
               x: ev.x,
               y: ev.y - 10,
-              vx: Math.cos(a) * 95,
-              vy: Math.sin(a) * 70 - 25,
+              vx: Math.cos(a) * 98,
+              vy: Math.sin(a) * 70 - 28,
               size: 4.5,
               color: i % 2 === 0 ? '#ff98b8' : '#ffe678',
               life: 0,
-              maxLife: 0.52,
+              maxLife: 0.54,
               kind: 'spark',
             });
           }
-          this.texts.push({
+          this.bubbles.push({
             x: ev.x,
-            y: ev.y - 44,
+            y: ev.y - 54,
             text: 'ACORN BARRAGE!',
-            color: '#ffa8c4',
+            accent: '#d9537e',
             life: 0,
-            maxLife: 1.1,
-            big: true,
+            maxLife: 0.95,
           });
         } else {
           this.waves.push({
             x: ev.x,
             y: ev.y,
-            maxR: 145,
+            maxR: 148,
             color: '#ffe278',
-            lineWidth: 4.4,
+            lineWidth: 4.6,
             life: 0,
-            maxLife: 0.52,
+            maxLife: 0.54,
+            flat: true,
           });
           this.waves.push({
             x: ev.x,
             y: ev.y,
-            maxR: 105,
+            maxR: 108,
             color: '#9ad8ff',
-            lineWidth: 2.6,
+            lineWidth: 2.8,
             life: 0,
-            maxLife: 0.36,
+            maxLife: 0.38,
+            flat: true,
           });
-          this.texts.push({
+          this.bubbles.push({
             x: ev.x,
-            y: ev.y - 46,
-            text: 'ENZO DUST SLAM!',
-            color: '#9ce0ff',
+            y: ev.y - 54,
+            text: 'DUST SLAM!',
+            accent: '#3e80b8',
             life: 0,
-            maxLife: 1.15,
-            big: true,
+            maxLife: 0.95,
           });
         }
       } else if (ev.k === 'boss-gale') {
         this.waves.push({
           x: ev.x,
           y: ev.y - 20,
-          maxR: 195,
+          maxR: 205,
           color: '#ff5c44',
-          lineWidth: 4.8,
+          lineWidth: 5,
           life: 0,
-          maxLife: 0.62,
+          maxLife: 0.64,
         });
-        for (let i = 0; i < 20; i++) {
-          const a = (i / 20) * Math.PI * 2;
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
           this.particles.push({
             x: ev.x,
             y: ev.y - 24,
-            vx: Math.cos(a) * (110 + (i % 3) * 40),
-            vy: Math.sin(a) * 90,
+            vx: Math.cos(a) * (110 + (i % 3) * 42),
+            vy: Math.sin(a) * 85 - 20,
             size: 5.5,
-            color: i % 2 === 0 ? '#ff6c3a' : '#584b44',
+            color: i % 2 === 0 ? '#ff6c3a' : '#4a3d36',
             life: 0,
-            maxLife: 0.58,
-            kind: 'spark',
+            maxLife: 0.72,
+            gravity: 65,
+            rot: a,
+            vrot: 7,
+            kind: i % 2 === 0 ? 'spark' : 'feather',
           });
         }
         this.texts.push({
           x: ev.x,
-          y: ev.y - 86,
+          y: ev.y - 90,
           text: ev.phase === 2 ? 'CONDOR FINAL GALE!' : 'IRON GALE SHRIEK!',
           color: '#ff7056',
           life: 0,
@@ -548,6 +695,90 @@ export class WhiskerwatchScene {
     }
   }
 
+  private drawSmoothPath(
+    ctx: CanvasRenderingContext2D,
+    route: Array<{ x: number; y: number }>,
+    isPreview: boolean,
+    time: number,
+  ): void {
+    const smooth = sampleSmoothSpline(route);
+    if (smooth.length < 2) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 1. Soft glowing translucent footpath glaze (organic, never harsh wireframe!)
+    ctx.strokeStyle = isPreview
+      ? 'rgba(110, 245, 178, 0.24)'
+      : 'rgba(255, 214, 118, 0.14)';
+    ctx.lineWidth = isPreview ? 16 : 12;
+    ctx.beginPath();
+    smooth.forEach((pt, idx) =>
+      idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
+    );
+    ctx.stroke();
+
+    // 2. Subtle warm core thread
+    ctx.strokeStyle = isPreview
+      ? 'rgba(136, 250, 194, 0.72)'
+      : 'rgba(255, 226, 138, 0.44)';
+    ctx.lineWidth = isPreview ? 2.6 : 1.8;
+    ctx.beginPath();
+    smooth.forEach((pt, idx) =>
+      idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
+    );
+    ctx.stroke();
+
+    // 3. Gliding directional lantern chevrons marching smoothly along the spline!
+    let totalLen = 0;
+    const segLens: number[] = [];
+    for (let i = 0; i < smooth.length - 1; i++) {
+      const l = Math.hypot(
+        smooth[i + 1].x - smooth[i].x,
+        smooth[i + 1].y - smooth[i].y,
+      );
+      segLens.push(l);
+      totalLen += l;
+    }
+    const spacing = 46;
+    const offset = (time * 42) % spacing;
+    let dist = offset;
+    let segIdx = 0;
+    let acc = 0;
+    while (dist < totalLen - 16 && segIdx < segLens.length) {
+      while (segIdx < segLens.length && acc + segLens[segIdx] < dist) {
+        acc += segLens[segIdx];
+        segIdx++;
+      }
+      if (segIdx >= segLens.length) break;
+      const l = Math.max(0.01, segLens[segIdx]);
+      const u = (dist - acc) / l;
+      const p0 = smooth[segIdx];
+      const p1 = smooth[segIdx + 1];
+      const cx = p0.x + (p1.x - p0.x) * u;
+      const cy = p0.y + (p1.y - p0.y) * u;
+      const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.strokeStyle = isPreview
+        ? 'rgba(148, 255, 202, 0.92)'
+        : 'rgba(255, 232, 152, 0.76)';
+      ctx.lineWidth = isPreview ? 2.4 : 1.9;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -4);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(-4.5, 4);
+      ctx.stroke();
+      ctx.restore();
+
+      dist += spacing;
+    }
+    ctx.restore();
+  }
+
   private drawFeatheredBolt(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -560,19 +791,24 @@ export class WhiskerwatchScene {
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // Subtle motion streak behind bolt
-    ctx.strokeStyle = rose
-      ? 'rgba(255, 168, 198, 0.5)'
-      : harpoon
-        ? 'rgba(255, 224, 102, 0.65)'
-        : 'rgba(255, 240, 178, 0.45)';
-    ctx.lineWidth = harpoon ? 3.5 : 2.2;
+    // Tapered glowing motion ribbon behind bolt
+    const grad = ctx.createLinearGradient(-28, 0, 0, 0);
+    grad.addColorStop(0, 'rgba(255, 240, 178, 0)');
+    grad.addColorStop(
+      1,
+      rose
+        ? 'rgba(255, 158, 194, 0.72)'
+        : harpoon
+          ? 'rgba(255, 224, 102, 0.8)'
+          : 'rgba(255, 242, 182, 0.6)',
+    );
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = harpoon ? 4.2 : 2.6;
     ctx.beginPath();
-    ctx.moveTo(-22, 0);
+    ctx.moveTo(-28, 0);
     ctx.lineTo(-4, 0);
     ctx.stroke();
 
-    // Timber shaft
     ctx.strokeStyle = INK;
     ctx.lineWidth = harpoon ? 4.2 : 3.2;
     ctx.beginPath();
@@ -587,19 +823,17 @@ export class WhiskerwatchScene {
     ctx.lineTo(9, 0);
     ctx.stroke();
 
-    // Broadhead tip
     ctx.fillStyle = rose ? '#ff94b8' : harpoon ? '#fff4b8' : '#e6ebf2';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(13, 0);
-    ctx.lineTo(6, -3.6);
-    ctx.lineTo(6, 3.6);
+    ctx.lineTo(6, -3.8);
+    ctx.lineTo(6, 3.8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Fletching feathers
     ctx.fillStyle = rose ? '#ff85b0' : '#f2c85c';
     ctx.beginPath();
     ctx.moveTo(-11, 0);
@@ -621,13 +855,12 @@ export class WhiskerwatchScene {
   ): void {
     ctx.save();
     ctx.translate(x, y);
-    // Warm flame aura
-    const auraR = sunburst ? 19 : 14;
+    const auraR = sunburst ? 21 : 15;
     const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR);
     grad.addColorStop(0, '#fff4b0');
     grad.addColorStop(
       0.5,
-      sunburst ? 'rgba(255, 190, 48, 0.85)' : 'rgba(255, 114, 38, 0.85)',
+      sunburst ? 'rgba(255, 190, 48, 0.88)' : 'rgba(255, 114, 38, 0.88)',
     );
     grad.addColorStop(1, 'rgba(255, 80, 20, 0)');
     ctx.fillStyle = grad;
@@ -635,7 +868,6 @@ export class WhiskerwatchScene {
     ctx.arc(0, 0, auraR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rotating pinecone shell core
     ctx.rotate(rot);
     ctx.fillStyle = sunburst ? '#f2b832' : '#9c5222';
     ctx.strokeStyle = INK;
@@ -644,8 +876,8 @@ export class WhiskerwatchScene {
     ctx.ellipse(
       0,
       0,
-      sunburst ? 9 : 7.5,
-      sunburst ? 7 : 5.8,
+      sunburst ? 9.5 : 7.8,
+      sunburst ? 7.2 : 6,
       0,
       0,
       Math.PI * 2,
@@ -653,7 +885,6 @@ export class WhiskerwatchScene {
     ctx.fill();
     ctx.stroke();
 
-    // Crosshatch scales
     ctx.strokeStyle = '#ffd56e';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -665,21 +896,109 @@ export class WhiskerwatchScene {
     ctx.restore();
   }
 
+  private drawGoldenAcorn(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    scale = 1,
+  ): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    // Warm glint halo
+    ctx.fillStyle = 'rgba(255, 224, 108, 0.42)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    // Acorn nut body
+    ctx.fillStyle = '#f2b83c';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 5.2, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Acorn cap
+    ctx.fillStyle = '#7c4820';
+    ctx.beginPath();
+    ctx.ellipse(0, -3.2, 6, 3.2, 0, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Specular dot
+    ctx.fillStyle = '#fff8d4';
+    ctx.beginPath();
+    ctx.arc(-1.8, 0.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawComicSpeechBubble(
+    ctx: CanvasRenderingContext2D,
+    b: SpeechBubble,
+  ): void {
+    const u = b.life / b.maxLife;
+    const pop =
+      u < 0.16
+        ? 0.55 + (u / 0.16) * 0.55
+        : u < 0.26
+          ? 1.1 - ((u - 0.16) / 0.1) * 0.1
+          : 1;
+    const alpha = u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(b.x, b.y - u * 18);
+    ctx.scale(pop, pop);
+
+    ctx.font = '700 12.5px Georgia, serif';
+    const tw = ctx.measureText(b.text).width;
+    const pw = tw + 18;
+    const ph = 24;
+    const rx = -pw * 0.5;
+    const ry = -ph;
+
+    // Rounded cream comic pill with pointer tail
+    ctx.fillStyle = '#fbf3de';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pw, ph, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer tail
+    ctx.beginPath();
+    ctx.moveTo(-5, -1);
+    ctx.lineTo(0, 7);
+    ctx.lineTo(5, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cover seam line
+    ctx.fillRect(-4, -3, 8, 3);
+
+    // Accent text
+    ctx.fillStyle = b.accent;
+    ctx.textAlign = 'center';
+    ctx.fillText(b.text, 0, -7.5);
+    ctx.restore();
+  }
+
   private drawAmbientAtmosphere(
     ctx: CanvasRenderingContext2D,
     g: Game,
     time: number,
   ): void {
     if (g.mapId === 'courtyard') {
-      // Soft glowing corner brazier & east sanctuary torch flicker
       const flicker =
         0.88 + Math.sin(time * 9.5) * 0.08 + Math.cos(time * 17) * 0.04;
       const lamps = [
-        { x: 108, y: 50, r: 65 },
-        { x: 1172, y: 50, r: 65 },
-        { x: 108, y: 668, r: 65 },
-        { x: 1172, y: 668, r: 65 },
-        { x: 1150, y: 360, r: 125 },
+        { x: 108, y: 50, r: 72 },
+        { x: 1172, y: 50, r: 72 },
+        { x: 108, y: 668, r: 72 },
+        { x: 1172, y: 668, r: 72 },
+        { x: 1145, y: 360, r: 155 },
       ];
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -692,15 +1011,14 @@ export class WhiskerwatchScene {
           lp.y,
           lp.r * flicker,
         );
-        gr.addColorStop(0, 'rgba(255, 198, 86, 0.24)');
+        gr.addColorStop(0, 'rgba(255, 202, 92, 0.25)');
         gr.addColorStop(1, 'rgba(255, 156, 42, 0)');
         ctx.fillStyle = gr;
         ctx.beginPath();
         ctx.arc(lp.x, lp.y, lp.r * flicker, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Twilight golden fireflies
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 22; i++) {
         const m = this.motes[i];
         const fx = (m.x + time * m.vx + WORLD_W * 4) % WORLD_W;
         const fy =
@@ -717,33 +1035,31 @@ export class WhiskerwatchScene {
       }
       ctx.restore();
     } else if (g.mapId === 'falls') {
-      // Shimmering waterfall spray at painted canyon falls (x~565, y~215) + golden-hour sun motes
       ctx.save();
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 16; i++) {
         const t = (time * 0.8 + i * 0.21) % 1;
-        const mx = 535 + Math.sin(i * 2.7 + time * 2) * 34 + t * 22;
-        const my = 225 - t * 38;
-        ctx.fillStyle = `rgba(255, 250, 236, ${(1 - t) * 0.34})`;
+        const mx = 535 + Math.sin(i * 2.7 + time * 2) * 36 + t * 24;
+        const my = 225 - t * 42;
+        ctx.fillStyle = `rgba(255, 250, 236, ${(1 - t) * 0.36})`;
         ctx.beginPath();
-        ctx.arc(mx, my, 8 + t * 14, 0, Math.PI * 2);
+        ctx.arc(mx, my, 8 + t * 15, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 20; i++) {
         const m = this.motes[i];
         const fx = (m.x + time * 16 + WORLD_W) % WORLD_W;
         const fy =
           (m.y + Math.sin(time * 1.2 + m.phase) * 16 + WORLD_H) % WORLD_H;
-        ctx.fillStyle = 'rgba(255, 228, 152, 0.32)';
+        ctx.fillStyle = 'rgba(255, 228, 152, 0.34)';
         ctx.beginPath();
-        ctx.arc(fx, fy, m.size * 1.3, 0, Math.PI * 2);
+        ctx.arc(fx, fy, m.size * 1.35, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     } else if (g.mapId === 'summit') {
-      // Diagonal silver storm rain streaks + subtle splashing ripples on courtyard flagstones
       ctx.save();
-      ctx.strokeStyle = 'rgba(196, 220, 255, 0.26)';
+      ctx.strokeStyle = 'rgba(196, 220, 255, 0.28)';
       ctx.lineWidth = 1.25;
       for (let i = 0; i < 36; i++) {
         const m = this.motes[i];
@@ -754,7 +1070,6 @@ export class WhiskerwatchScene {
         ctx.lineTo(rx - 10, ry + 22);
         ctx.stroke();
       }
-      // Corner torch flicker on summit bastions
       const fl = 0.86 + Math.sin(time * 13) * 0.12;
       ctx.globalCompositeOperation = 'lighter';
       for (const lp of [
@@ -763,16 +1078,32 @@ export class WhiskerwatchScene {
         { x: 118, y: 582 },
         { x: 1170, y: 584 },
       ]) {
-        const gr = ctx.createRadialGradient(lp.x, lp.y, 3, lp.x, lp.y, 58 * fl);
-        gr.addColorStop(0, 'rgba(255, 184, 68, 0.32)');
+        const gr = ctx.createRadialGradient(lp.x, lp.y, 3, lp.x, lp.y, 64 * fl);
+        gr.addColorStop(0, 'rgba(255, 184, 68, 0.34)');
         gr.addColorStop(1, 'rgba(255, 120, 24, 0)');
         ctx.fillStyle = gr;
         ctx.beginPath();
-        ctx.arc(lp.x, lp.y, 58 * fl, 0, Math.PI * 2);
+        ctx.arc(lp.x, lp.y, 64 * fl, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
+
+    // Subtle cinematic edge vignette framing the painted world cleanly
+    ctx.save();
+    const vig = ctx.createRadialGradient(
+      WORLD_W * 0.5,
+      WORLD_H * 0.5,
+      WORLD_W * 0.34,
+      WORLD_W * 0.5,
+      WORLD_H * 0.5,
+      WORLD_W * 0.66,
+    );
+    vig.addColorStop(0, 'rgba(8, 6, 12, 0)');
+    vig.addColorStop(1, 'rgba(8, 6, 12, 0.36)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
   }
 
   render(
@@ -793,26 +1124,23 @@ export class WhiskerwatchScene {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Track newly placed structures for elastic spring pop-in animation
+    // Step build pop-ins
     g.structures.forEach((_, key) => {
       const prev = this.popTimers.get(key);
-      if (prev === undefined) {
-        this.popTimers.set(key, 0);
-      } else if (prev < 1) {
-        this.popTimers.set(key, Math.min(1, prev + dt * 3.1));
-      }
+      if (prev === undefined) this.popTimers.set(key, 0);
+      else if (prev < 1) this.popTimers.set(key, Math.min(1, prev + dt * 3.1));
     });
     for (const key of this.popTimers.keys()) {
       if (!g.structures.has(key)) this.popTimers.delete(key);
     }
 
-    // Step visual FX
+    // Storm lightning flash
     if (g.mapId === 'summit' && Math.random() < dt * 0.22) {
       this.stormFlash = 1;
     }
     this.stormFlash = Math.max(0, this.stormFlash - dt * 2.6);
 
-    // Emit boulder trail sparks, Capybara rising steam, running hero dust & burning raider embers
+    // Emit ambient combat FX (boulder sparks, capybara steam, hero run dust, Condor drifting feathers)
     for (const b of g.boulders) {
       if (Math.random() < dt * 52) {
         this.particles.push({
@@ -829,29 +1157,29 @@ export class WhiskerwatchScene {
       }
     }
     g.structures.forEach((st) => {
-      if (st.kind === 'capybara' && Math.random() < dt * 5.2) {
+      if (st.kind === 'capybara' && Math.random() < dt * 5.8) {
         const pt = cellCenter(g.map, st.c, st.r);
         this.particles.push({
-          x: pt.x + (Math.random() - 0.5) * 24,
+          x: pt.x + (Math.random() - 0.5) * 26,
           y: pt.y - 28,
           vx: (Math.random() - 0.5) * 10,
-          vy: -20 - Math.random() * 14,
-          size: 5.5 + Math.random() * 4,
-          color: st.evo === 'B' ? '#d9bc96' : '#f7f5eb',
+          vy: -22 - Math.random() * 14,
+          size: 6 + Math.random() * 4.5,
+          color: st.evo === 'B' ? '#d9bc96' : '#f8f6ee',
           life: 0,
-          maxLife: 0.95,
+          maxLife: 1.05,
           kind: 'smoke',
         });
       }
     });
     for (const h of [g.dora, g.enzo]) {
-      if (h.moving && Math.random() < dt * 16) {
+      if (h.moving && Math.random() < dt * 18) {
         this.particles.push({
           x: h.x - h.facing * 8,
-          y: h.y + 2,
-          vx: -h.facing * (12 + Math.random() * 16),
-          vy: -8 - Math.random() * 10,
-          size: 3.5 + Math.random() * 2.2,
+          y: h.y + 3,
+          vx: -h.facing * (14 + Math.random() * 16),
+          vy: -9 - Math.random() * 10,
+          size: 3.6 + Math.random() * 2.2,
           color: '#e0d3b8',
           life: 0,
           maxLife: 0.34,
@@ -861,48 +1189,102 @@ export class WhiskerwatchScene {
     }
     for (const f of g.foes) {
       if (!f.alive) continue;
-      if (f.burn > 0 && Math.random() < dt * 14) {
+      if (f.burn > 0 && Math.random() < dt * 16) {
         this.particles.push({
           x: f.x + (Math.random() - 0.5) * 16,
           y: f.y - 16,
           vx: (Math.random() - 0.5) * 16,
-          vy: -32 - Math.random() * 22,
+          vy: -34 - Math.random() * 22,
           size: 3.4 + Math.random() * 2.5,
           color: Math.random() > 0.4 ? '#ff7024' : '#ffe066',
           life: 0,
-          maxLife: 0.32,
+          maxLife: 0.34,
           kind: 'spark',
         });
       }
-      if (!f.air && !f.engagedByEnzo && f.stun <= 0 && Math.random() < dt * 5) {
+      if (f.kind === 'condor' && Math.random() < dt * 4.5) {
+        this.particles.push({
+          x: f.x - f.facing * 24 + (Math.random() - 0.5) * 26,
+          y: f.y - 52 + (Math.random() - 0.5) * 18,
+          vx: -26 - Math.random() * 18,
+          vy: 22 + Math.random() * 14,
+          size: 5,
+          color: '#3f342f',
+          life: 0,
+          maxLife: 1.1,
+          rot: Math.random() * Math.PI,
+          vrot: 4.5,
+          kind: 'feather',
+        });
+      }
+      if (
+        !f.air &&
+        !f.engagedByEnzo &&
+        f.stun <= 0 &&
+        Math.random() < dt * 5.5
+      ) {
         this.particles.push({
           x: f.x - f.facing * 10,
           y: f.y + 3,
-          vx: -f.facing * 10,
-          vy: -6,
-          size: 2.8,
-          color: 'rgba(218, 202, 174, 0.7)',
+          vx: -f.facing * 12,
+          vy: -7,
+          size: 2.9,
+          color: 'rgba(218, 202, 174, 0.72)',
           life: 0,
-          maxLife: 0.28,
+          maxLife: 0.3,
           kind: 'smoke',
         });
       }
     }
 
+    // Step scene FX lists
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.life += dt;
-      if (pt.life >= pt.maxLife) {
-        this.particles.splice(i, 1);
-      } else {
+      if (pt.life >= pt.maxLife) this.particles.splice(i, 1);
+      else {
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         if (pt.gravity) pt.vy += pt.gravity * dt;
+        if (pt.rot !== undefined && pt.vrot) pt.rot += pt.vrot * dt;
       }
     }
     for (let i = this.waves.length - 1; i >= 0; i--) {
       this.waves[i].life += dt;
       if (this.waves[i].life >= this.waves[i].maxLife) this.waves.splice(i, 1);
+    }
+    for (let i = this.smokeRings.length - 1; i >= 0; i--) {
+      const sr = this.smokeRings[i];
+      sr.life += dt;
+      sr.x += sr.vx * dt;
+      sr.y += sr.vy * dt;
+      if (sr.life >= sr.maxLife) this.smokeRings.splice(i, 1);
+    }
+    for (let i = this.scorches.length - 1; i >= 0; i--) {
+      this.scorches[i].life += dt;
+      if (this.scorches[i].life >= this.scorches[i].maxLife) {
+        this.scorches.splice(i, 1);
+      }
+    }
+    for (let i = this.dyingFoes.length - 1; i >= 0; i--) {
+      const d = this.dyingFoes[i];
+      d.life += dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy += 360 * dt;
+      if (d.life >= d.maxLife) this.dyingFoes.splice(i, 1);
+    }
+    for (let i = this.flyingAcorns.length - 1; i >= 0; i--) {
+      this.flyingAcorns[i].life += dt;
+      if (this.flyingAcorns[i].life >= this.flyingAcorns[i].maxLife) {
+        this.flyingAcorns.splice(i, 1);
+      }
+    }
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      this.bubbles[i].life += dt;
+      if (this.bubbles[i].life >= this.bubbles[i].maxLife) {
+        this.bubbles.splice(i, 1);
+      }
     }
     for (let i = this.winds.length - 1; i >= 0; i--) {
       const w = this.winds[i];
@@ -924,19 +1306,16 @@ export class WhiskerwatchScene {
       if (this.ripples[i].life >= 0.52) this.ripples.splice(i, 1);
     }
 
-    // Clear full backing buffer with deep sanctuary night tone (for letterbox margins if non-16:9)
+    // Clear full backing buffer transparent so CSS sanctuary backdrop shows seamlessly on Frame 0
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0e131f';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Apply uniform aspect-preserving 16:9 viewport transform!
     const vp = this.computeViewport(cw, ch);
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.translate(vp.offsetX, vp.offsetY);
     ctx.scale(vp.scale, vp.scale);
 
-    // Clip cleanly to the 1280x720 world stage
     ctx.beginPath();
     ctx.rect(0, 0, WORLD_W, WORLD_H);
     ctx.clip();
@@ -951,13 +1330,10 @@ export class WhiskerwatchScene {
       );
     }
 
-    // 1. Hand-painted 16:9 Sanctuary Courtyard background
+    // 1. Hand-painted 16:9 Sanctuary background
     const bg = getWhiskerwatchArt(g.map.artKey);
     if (bg) {
       ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
-    } else {
-      ctx.fillStyle = '#1b2438';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     }
 
     if (this.stormFlash > 0.05) {
@@ -967,10 +1343,10 @@ export class WhiskerwatchScene {
 
     const { map } = g;
 
-    // 2. Subtle warm buildable tile grid ONLY when holding a build blueprint
+    // 2. Subtle warm tile guidelines ONLY when holding a build blueprint
     if (ui.buildTool && (g.state === 'READY' || g.state === 'WAVE')) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(252, 238, 198, 0.22)';
+      ctx.strokeStyle = 'rgba(252, 238, 198, 0.17)';
       ctx.lineWidth = 1;
       for (let c = 0; c <= map.cols; c++) {
         const x = map.gridX + c * map.tileW;
@@ -989,17 +1365,33 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // 3. Pulsing Entry Gate markers & East Sanctuary pulse
+    // 3. Fading mortar scorch decals on the courtyard floor
+    for (const sc of this.scorches) {
+      const a = Math.min(1, (1 - sc.life / sc.maxLife) * 2.5) * 0.34;
+      ctx.save();
+      ctx.globalAlpha = a;
+      const sg = ctx.createRadialGradient(sc.x, sc.y, 2, sc.x, sc.y, sc.r);
+      sg.addColorStop(0, '#1a120b');
+      sg.addColorStop(0.65, 'rgba(38, 24, 14, 0.65)');
+      sg.addColorStop(1, 'rgba(38, 24, 14, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, sc.r, sc.r * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Entry Gate markers, Diegetic East Sanctuary Lantern Pips & Organic Curved Spline Flow
     if (g.state !== 'TITLE') {
       const pulse = 0.86 + Math.sin(time * 4.5) * 0.14;
       for (const sp of map.spawns) {
         const pt = cellCenter(map, sp.c, sp.r);
         ctx.save();
-        ctx.fillStyle = 'rgba(186, 46, 32, 0.26)';
-        ctx.strokeStyle = 'rgba(255, 206, 132, 0.7)';
+        ctx.fillStyle = 'rgba(186, 46, 32, 0.24)';
+        ctx.strokeStyle = 'rgba(255, 206, 132, 0.72)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 15 * pulse, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, 14.5 * pulse, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#ffe3a6';
@@ -1009,7 +1401,7 @@ export class WhiskerwatchScene {
         ctx.restore();
       }
 
-      // Diegetic East Sanctuary Lantern Pips (physically dim when raiders breach!)
+      // Diegetic glowing lantern beads along East Sanctuary door
       const gTop = cellCenter(map, map.goals[0].c, map.goals[0].r);
       const gBot = cellCenter(
         map,
@@ -1025,9 +1417,9 @@ export class WhiskerwatchScene {
         const lit = i < litPips;
         if (lit) {
           const fl = 0.85 + Math.sin(time * 8 + i * 1.3) * 0.15;
-          ctx.fillStyle = `rgba(255, 206, 92, ${0.42 * fl})`;
+          ctx.fillStyle = `rgba(255, 206, 92, ${0.44 * fl})`;
           ctx.beginPath();
-          ctx.arc(gx, ly, 9.5 * fl, 0, Math.PI * 2);
+          ctx.arc(gx, ly, 10 * fl, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.fillStyle = lit ? '#ffe278' : '#332820';
@@ -1039,45 +1431,16 @@ export class WhiskerwatchScene {
         ctx.stroke();
       }
       ctx.restore();
-    }
 
-    // 4. Live Dynamic RTS Enemy Flow Routes (re-routes smoothly as you hover or build!)
-    if (g.state !== 'TITLE') {
       const activeFlow =
         ui.previewFlow && ui.previewFlow.valid ? ui.previewFlow : g.flow;
       const isPreview = Boolean(ui.previewFlow && ui.previewFlow.valid);
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      // Soft dark under-stroke for crisp contrast over sunlit flagstones
-      ctx.strokeStyle = 'rgba(20, 14, 8, 0.34)';
-      ctx.lineWidth = isPreview ? 6.8 : 5.4;
-      ctx.setLineDash([7, 11]);
-      ctx.lineDashOffset = -time * 52;
       for (const route of activeFlow.routes) {
-        if (route.length < 2) continue;
-        ctx.beginPath();
-        route.forEach((pt, idx) =>
-          idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
-        );
-        ctx.stroke();
+        this.drawSmoothPath(ctx, route, isPreview, time);
       }
-      ctx.strokeStyle = isPreview
-        ? 'rgba(126, 245, 184, 0.94)'
-        : 'rgba(255, 224, 128, 0.78)';
-      ctx.lineWidth = isPreview ? 4.0 : 3.0;
-      for (const route of activeFlow.routes) {
-        if (route.length < 2) continue;
-        ctx.beginPath();
-        route.forEach((pt, idx) =>
-          idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
-        );
-        ctx.stroke();
-      }
-      ctx.restore();
     }
 
-    // 5. Capybara Steaming Aura Rings + Golden Haste Synergy Tethers + Bubbling Sap Pools
+    // 5. Capybara Ground Auras, Golden Synergy Tethers & Sizzling Sap Pools
     g.structures.forEach((st) => {
       if (st.kind !== 'capybara') return;
       const pt = cellCenter(map, st.c, st.r);
@@ -1088,7 +1451,7 @@ export class WhiskerwatchScene {
         0,
         st.evo === 'B'
           ? 'rgba(176, 126, 68, 0.28)'
-          : 'rgba(136, 236, 214, 0.25)',
+          : 'rgba(136, 236, 214, 0.24)',
       );
       gRad.addColorStop(1, 'rgba(136, 236, 214, 0)');
       ctx.fillStyle = gRad;
@@ -1096,15 +1459,16 @@ export class WhiskerwatchScene {
       ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle =
-        st.evo === 'B' ? 'rgba(224, 174, 96, 0.5)' : 'rgba(148, 244, 224, 0.5)';
-      ctx.lineWidth = 1.6;
+        st.evo === 'B'
+          ? 'rgba(224, 174, 96, 0.45)'
+          : 'rgba(148, 244, 224, 0.45)';
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([7, 7]);
       ctx.lineDashOffset = -time * 18;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Golden synergy link lines to every buffed rodent tower inside the hot-spring aura!
       ctx.setLineDash([]);
       g.structures.forEach((other) => {
         if (
@@ -1116,13 +1480,12 @@ export class WhiskerwatchScene {
         }
         const opt = cellCenter(map, other.c, other.r);
         if (Math.hypot(opt.x - pt.x, opt.y - pt.y) <= r) {
-          ctx.strokeStyle = 'rgba(255, 226, 126, 0.44)';
-          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = 'rgba(255, 226, 126, 0.42)';
+          ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(pt.x, pt.y);
           ctx.lineTo(opt.x, opt.y);
           ctx.stroke();
-          // Traveling golden haste spark along synergy tether
           const u = (time * 0.9 + (other.c * 0.17 + other.r * 0.23)) % 1;
           ctx.fillStyle = '#fff0a6';
           ctx.beginPath();
@@ -1149,13 +1512,12 @@ export class WhiskerwatchScene {
       grad.addColorStop(1, 'rgba(214, 72, 20, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.ellipse(s.x, s.y, s.r, s.r * 0.72, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Animated sizzling sap bubbles
       for (let b = 0; b < 3; b++) {
         const bp = (time * 1.9 + b * 0.37 + s.x * 0.01) % 1;
         const bx = s.x + Math.cos(b * 2.3 + s.y) * s.r * 0.45;
-        const by = s.y + Math.sin(b * 2.3 + s.x) * s.r * 0.35;
+        const by = s.y + Math.sin(b * 2.3 + s.x) * s.r * 0.3;
         ctx.strokeStyle = `rgba(255, 240, 172, ${(1 - bp) * 0.8})`;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -1165,126 +1527,25 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // 6. Hand-Crafted Faceted Storybook Boulders (blended seamlessly with each biome's palette)
-    for (const rk of map.rocks) {
-      const pt = cellCenter(map, rk.c, rk.r);
-      const baseTone =
-        g.mapId === 'falls'
-          ? '#8b5c3d'
-          : g.mapId === 'summit'
-            ? '#495368'
-            : '#62685b';
-      const darkTone =
-        g.mapId === 'falls'
-          ? '#5c3923'
-          : g.mapId === 'summit'
-            ? '#2f3646'
-            : '#40453c';
-      const lightTone =
-        g.mapId === 'falls'
-          ? '#bd8552'
-          : g.mapId === 'summit'
-            ? '#74829c'
-            : '#8c9480';
-      const mossTone =
-        g.mapId === 'falls'
-          ? '#8fa247'
-          : g.mapId === 'summit'
-            ? '#52706b'
-            : '#6c8d45';
-
+    // 6. Ground Move Ripples, Blueprint Hover Preview & Selected Range Ring
+    for (const rip of this.ripples) {
+      const t = rip.life / 0.52;
       ctx.save();
-      ctx.translate(pt.x, pt.y);
-      // Soft grounded shadow
-      ctx.fillStyle = 'rgba(12, 8, 5, 0.42)';
+      ctx.globalAlpha = 1 - t;
+      ctx.strokeStyle = rip.color;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.ellipse(2, 14, 24, 9.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Main faceted rock silhouette
-      ctx.fillStyle = baseTone;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-21, 9);
-      ctx.lineTo(-22, -2);
-      ctx.lineTo(-14, -14);
-      ctx.lineTo(1, -17);
-      ctx.lineTo(16, -11);
-      ctx.lineTo(22, 4);
-      ctx.lineTo(15, 13);
-      ctx.lineTo(-12, 14);
-      ctx.closePath();
-      ctx.fill();
-
-      // Lower-right shaded rock facet
-      ctx.fillStyle = darkTone;
-      ctx.beginPath();
-      ctx.moveTo(-8, 13);
-      ctx.lineTo(4, -2);
-      ctx.lineTo(21, 4);
-      ctx.lineTo(15, 13);
-      ctx.closePath();
-      ctx.fill();
-
-      // Upper-left sunlit beveled stone plane
-      ctx.fillStyle = lightTone;
-      ctx.beginPath();
-      ctx.moveTo(-19, -1);
-      ctx.lineTo(-13, -13);
-      ctx.lineTo(1, -16);
-      ctx.lineTo(4, -4);
-      ctx.lineTo(-9, 1);
-      ctx.closePath();
-      ctx.fill();
-
-      // Crisp storybook ink cracks & outer ink line
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-21, 9);
-      ctx.lineTo(-22, -2);
-      ctx.lineTo(-14, -14);
-      ctx.lineTo(1, -17);
-      ctx.lineTo(16, -11);
-      ctx.lineTo(22, 4);
-      ctx.lineTo(15, 13);
-      ctx.lineTo(-12, 14);
-      ctx.closePath();
+      ctx.ellipse(rip.x, rip.y, 10 + t * 26, 5 + t * 13, 0, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.lineWidth = 1.3;
+      const cy = rip.y - 16 - (1 - t) * 10;
       ctx.beginPath();
-      ctx.moveTo(-10, 1);
-      ctx.lineTo(4, -3);
-      ctx.lineTo(13, 3);
-      ctx.moveTo(4, -3);
-      ctx.lineTo(2, -13);
-      ctx.stroke();
-
-      // Organic moss tuft draping top ridge + small grass blades at base
-      ctx.fillStyle = mossTone;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-12, -11);
-      ctx.quadraticCurveTo(-3, -18, 9, -12);
-      ctx.quadraticCurveTo(4, -6, -3, -8);
-      ctx.quadraticCurveTo(-9, -5, -12, -11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Tiny companion pebble to the right
-      ctx.fillStyle = darkTone;
-      ctx.beginPath();
-      ctx.ellipse(21, 11, 5.5, 3.6, 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(rip.x - 6, cy - 5);
+      ctx.lineTo(rip.x, cy + 2);
+      ctx.lineTo(rip.x + 6, cy - 5);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 7. Hover Build Footprint, Translucent Ghost Sprite, Range & Synergy Preview
     if (
       ui.buildTool &&
       ui.hoverCell &&
@@ -1298,16 +1559,18 @@ export class WhiskerwatchScene {
         Boolean(pf && pf.valid) && g.acorns >= BUILD_DEFS[ui.buildTool].cost;
       ctx.save();
       ctx.fillStyle = canPlace
-        ? 'rgba(126, 245, 184, 0.26)'
-        : 'rgba(235, 74, 74, 0.34)';
+        ? 'rgba(126, 245, 184, 0.24)'
+        : 'rgba(235, 74, 74, 0.32)';
       ctx.strokeStyle = canPlace ? '#7ef5b8' : '#ff5c5c';
-      ctx.lineWidth = 2.4;
-      ctx.fillRect(x + 2, y + 2, map.tileW - 4, map.tileH - 4);
-      ctx.strokeRect(x + 2, y + 2, map.tileW - 4, map.tileH - 4);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 2, map.tileW - 4, map.tileH - 4, 6);
+      ctx.fill();
+      ctx.stroke();
 
       if (BUILD_DEFS[ui.buildTool].range > 0) {
-        ctx.fillStyle = 'rgba(255, 224, 130, 0.09)';
-        ctx.strokeStyle = 'rgba(255, 224, 130, 0.75)';
+        ctx.fillStyle = 'rgba(255, 224, 130, 0.08)';
+        ctx.strokeStyle = 'rgba(255, 224, 130, 0.72)';
         ctx.setLineDash([6, 5]);
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, BUILD_DEFS[ui.buildTool].range, 0, Math.PI * 2);
@@ -1316,7 +1579,6 @@ export class WhiskerwatchScene {
         ctx.setLineDash([]);
       }
 
-      // Translucent ghost preview of the actual painted rodent/haywall sprite!
       const ghostImg = getWhiskerwatchArt(spriteKeyForBuild(ui.buildTool));
       if (ghostImg) {
         const baseH =
@@ -1333,28 +1595,26 @@ export class WhiskerwatchScene {
         ctx.globalAlpha = 1;
       }
 
-      // Live floating +N TILES or SEALED badge right beside hovered tile
       if (pf) {
         const delta = pf.valid ? pf.pathLen - g.flow.pathLen : -1;
         const label = !pf.valid
-          ? 'CANNOT SEAL!'
+          ? 'SEALED!'
           : delta > 0
-            ? `+${delta} TILES`
+            ? `+${delta} PATH`
             : null;
         if (label) {
-          ctx.font = '700 12px "Courier New", monospace';
+          ctx.font = '700 12px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.lineWidth = 3.5;
           ctx.strokeStyle = INK;
-          ctx.strokeText(label, pt.x, y - 6);
-          ctx.fillStyle = pf.valid ? '#7ef5b8' : '#ff6b66';
-          ctx.fillText(label, pt.x, y - 6);
+          ctx.strokeText(label, pt.x, y - 7);
+          ctx.fillStyle = pf.valid ? '#88f7bf' : '#ff6b66';
+          ctx.fillText(label, pt.x, y - 7);
         }
       }
       ctx.restore();
     }
 
-    // Selected structure range ring
     if (ui.selectedCell) {
       const st = g.structures.get(
         tileKey(ui.selectedCell.c, ui.selectedCell.r),
@@ -1366,7 +1626,7 @@ export class WhiskerwatchScene {
             ? 195
             : BUILD_DEFS[st.kind].range;
         ctx.save();
-        ctx.fillStyle = 'rgba(255, 224, 130, 0.11)';
+        ctx.fillStyle = 'rgba(255, 224, 130, 0.1)';
         ctx.strokeStyle = '#ffe070';
         ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 5]);
@@ -1379,409 +1639,649 @@ export class WhiskerwatchScene {
       }
     }
 
-    // 8. Painted Pet Rodent Towers & Hay-Bale Barricades (depth-sorted by row with rich per-species animation!)
-    const structs = [...g.structures.values()].sort((a, b) => a.r - b.r);
-    for (const st of structs) {
-      const pt = cellCenter(map, st.c, st.r);
-      const img = getWhiskerwatchArt(spriteKeyForBuild(st.kind));
-      const pop = elasticPop(this.popTimers.get(tileKey(st.c, st.r)) ?? 1);
-      const seedOff = st.c * 1.3 + st.r * 2.1;
-      const idleBreath =
-        st.kind === 'wall' ? 0 : Math.sin(time * 3.4 + seedOff) * 0.024;
-      const recoilSquash = st.recoil * 0.13;
-      const sx = pop.sx * (1 - idleBreath) * (1 + recoilSquash * 0.85);
-      const sy = pop.sy * (1 + idleBreath) * (1 - recoilSquash);
-
+    // 7. Ground Shadows for Flying Foes & Parabolic Mortar Shells (always on courtyard floor!)
+    for (const f of g.foes) {
+      if (!f.alive || !f.air) continue;
+      const wingCycle = Math.sin(
+        time * (f.kind === 'condor' ? 6.2 : 8.5) + f.id,
+      );
+      const shadowScale = 1 - wingCycle * 0.08;
       ctx.save();
-      ctx.translate(pt.x, pt.y + map.tileH * 0.32);
-
-      // Grounded shadow
-      ctx.fillStyle = 'rgba(12, 8, 5, 0.38)';
-      ctx.beginPath();
-      ctx.ellipse(0, -4, st.kind === 'wall' ? 24 : 26, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Master Evolution rotating halo underneath evolved rodents
-      if (st.evo) {
-        ctx.save();
-        ctx.strokeStyle = st.evo === 'A' ? '#ffd45c' : '#7cf3ff';
-        ctx.lineWidth = 2.8;
-        ctx.setLineDash([10, 5]);
-        ctx.lineDashOffset = -time * 28;
-        ctx.beginPath();
-        ctx.ellipse(0, -6, 30, 14, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Dora Inspire rose-gold haste ring when Acorn Barrage buffs nearby rodents
-      if (
-        st.kind !== 'wall' &&
-        st.kind !== 'capybara' &&
-        g.doraInspireTimer > 0 &&
-        Math.hypot(g.dora.x - pt.x, g.dora.y - pt.y) <= 118
-      ) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255, 160, 198, 0.85)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.ellipse(0, -5, 27 + Math.sin(time * 12) * 2, 12, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Slight attack sway tilt on recoil + directional facing on aiming towers
-      const tilt =
-        st.kind === 'wall'
-          ? 0
-          : st.recoil > 0.05
-            ? Math.sin(st.recoil * Math.PI) * 0.09
-            : st.kind === 'guineapig'
-              ? Math.sin(time * 2.8 + seedOff) * 0.025
-              : 0;
-      const faceDir =
-        st.kind === 'chinchilla' || st.kind === 'hamster' ? st.facing : 1;
-      ctx.rotate(tilt * faceDir);
-      ctx.scale(sx * faceDir, sy);
-
-      const baseH =
-        st.kind === 'wall'
-          ? 56
-          : st.kind === 'capybara'
-            ? 64
-            : st.evo
-              ? 82
-              : 74;
-
-      if (img) {
-        const dw = (img.naturalWidth / img.naturalHeight) * baseH;
-        ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
-      }
-
-      // Floating golden Master Evolution star crest above evolved rodents
-      if (st.evo) {
-        ctx.save();
-        ctx.scale(faceDir, 1);
-        const crestY = -baseH - 4 + Math.sin(time * 4.5 + seedOff) * 2;
-        ctx.font = '700 13px Georgia, serif';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = INK;
-        ctx.strokeText('★', 0, crestY);
-        ctx.fillStyle = st.evo === 'A' ? '#ffe066' : '#8cf6ff';
-        ctx.fillText('★', 0, crestY);
-        ctx.restore();
-      }
-
-      // Per-species animated accent overlays ON TOP of the painted sprite!
-      if (st.kind === 'gerbil') {
-        // Spinning wheel golden kinetic motion arcs (spins 3x faster when firing!)
-        const spin = time * (5.2 + st.recoil * 12) + seedOff;
-        ctx.save();
-        ctx.translate(4, -baseH * 0.54);
-        ctx.strokeStyle =
-          st.recoil > 0.15
-            ? 'rgba(210, 250, 255, 0.82)'
-            : 'rgba(255, 224, 134, 0.45)';
-        ctx.lineWidth = 2.2;
-        for (let k = 0; k < 2; k++) {
-          ctx.beginPath();
-          ctx.arc(0, 0, 19, spin + k * Math.PI, spin + k * Math.PI + 0.9);
-          ctx.stroke();
-        }
-        ctx.restore();
-      } else if (st.kind === 'capybara') {
-        // Gentle concentric water ripple inside the cedar tub
-        const rp = (time * 0.75 + seedOff) % 1;
-        ctx.strokeStyle = `rgba(218, 252, 255, ${(1 - rp) * 0.65})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(
-          0,
-          -baseH * 0.44,
-          10 + rp * 16,
-          4 + rp * 6,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.stroke();
-      } else if (st.kind === 'guineapig' && st.recoil > 0.15) {
-        // Glowing golden chime flare around the hanging brass bell on WHEEEK!
-        ctx.fillStyle = `rgba(255, 240, 148, ${st.recoil * 0.7})`;
-        ctx.beginPath();
-        ctx.arc(14, -baseH * 0.54, 10 + (1 - st.recoil) * 12, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (
-        (st.kind === 'chinchilla' || st.kind === 'hamster') &&
-        st.recoil > 0.45
-      ) {
-        // Crisp muzzle spark flash on shot release
-        ctx.fillStyle = `rgba(255, 232, 132, ${(st.recoil - 0.45) * 1.7})`;
-        ctx.beginPath();
-        ctx.arc(
-          st.kind === 'hamster' ? 20 : 18,
-          -baseH * 0.58,
-          st.kind === 'hamster' ? 12 : 7,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // 9. RTS Ground Move Ripples & Rally Chevron Beacon
-    for (const rip of this.ripples) {
-      const t = rip.life / 0.52;
-      ctx.save();
-      ctx.globalAlpha = 1 - t;
-      ctx.strokeStyle = rip.color;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.ellipse(rip.x, rip.y, 10 + t * 26, 5 + t * 13, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      // Downward bounce rally chevron
-      const cy = rip.y - 16 - (1 - t) * 10;
-      ctx.beginPath();
-      ctx.moveTo(rip.x - 6, cy - 5);
-      ctx.lineTo(rip.x, cy + 2);
-      ctx.lineTo(rip.x + 6, cy - 5);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 10. Free-Roaming Painted Dora & Enzo Heroes with Rotating RTS Selection Rings
-    if (g.state !== 'TITLE') {
-      for (const h of [g.enzo, g.dora]) {
-        const key: WwArtKey =
-          h.id === 'dora'
-            ? h.moving
-              ? 'dora-run'
-              : 'dora-idle'
-            : h.moving
-              ? 'enzo-run'
-              : 'enzo-idle';
-        const img = getWhiskerwatchArt(key);
-        const bob = h.moving
-          ? Math.abs(Math.sin(time * 15)) * 5
-          : Math.sin(time * 4.2) * 1.8;
-        const lean = h.moving ? h.facing * 0.09 : 0;
-
-        ctx.save();
-        ctx.translate(h.x, h.y);
-        if (h.selected) {
-          ctx.save();
-          ctx.strokeStyle = '#7ef5b8';
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.ellipse(0, 4, 23, 10.5, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          // Subtle hero aura ring (Dora speed buff / Enzo melee guard)
-          ctx.strokeStyle =
-            h.id === 'dora'
-              ? 'rgba(255, 152, 176, 0.36)'
-              : 'rgba(126, 200, 255, 0.36)';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([6, 6]);
-          ctx.lineDashOffset = -time * 22;
-          ctx.beginPath();
-          ctx.arc(0, 0, 118, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-        ctx.fillStyle = 'rgba(12, 8, 5, 0.36)';
-        ctx.beginPath();
-        ctx.ellipse(0, 4, 15.5, 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (img) {
-          const dh = 50;
-          const dw = (img.naturalWidth / img.naturalHeight) * dh;
-          ctx.save();
-          ctx.rotate(lean);
-          ctx.scale(h.facing, 1);
-          ctx.drawImage(img, -dw * 0.5, -dh + 4 - bob, dw, dh);
-          ctx.restore();
-        }
-        ctx.restore();
-      }
-    }
-
-    // 11. Painted Raiders & Iron-Winged Condor Boss (with Gait Tilt, Wing-Bank & Status VFX!)
-    const sortedFoes = [...g.foes].sort((a, b) =>
-      a.air !== b.air ? (a.air ? 1 : -1) : a.y - b.y,
-    );
-    for (const f of sortedFoes) {
-      if (!f.alive) continue;
-      const img = getWhiskerwatchArt(`foe-${f.kind}`);
-      const targetH =
-        f.kind === 'condor'
-          ? 128
-          : f.kind === 'owl'
-            ? 58
-            : f.kind === 'armadillo'
-              ? 48
-              : 50;
-      const gaitPhase = time * (f.slow > 0 ? 6.5 : 13) + f.id * 1.7;
-      const hover = f.air
-        ? Math.sin(time * 7.5 + f.id) * 7.5
-        : Math.abs(Math.sin(gaitPhase)) * 3.4;
-      const strideTilt = f.air
-        ? Math.sin(time * 6 + f.id) * 0.08
-        : Math.sin(gaitPhase) * 0.095;
-      const kbLean = Math.max(-0.26, Math.min(0.26, f.kbX * -0.0012));
-
-      ctx.save();
-      ctx.translate(f.x, f.y);
-
-      // Ground shadow (stays firmly on the courtyard floor while flying foes soar above!)
-      const shadowScale = f.air ? 1 - hover * 0.015 : 1 - hover * 0.03;
-      ctx.fillStyle = f.air ? 'rgba(10, 7, 5, 0.24)' : 'rgba(10, 7, 5, 0.38)';
+      ctx.fillStyle = 'rgba(10, 7, 5, 0.25)';
       ctx.beginPath();
       ctx.ellipse(
-        0,
-        f.air ? 34 : 4,
-        (f.kind === 'condor' ? 40 : 16) * shadowScale,
-        (f.kind === 'condor' ? 12 : 6.2) * shadowScale,
+        f.x,
+        f.y + 32,
+        (f.kind === 'condor' ? 44 : 18) * shadowScale,
+        (f.kind === 'condor' ? 14 : 6.5) * shadowScale,
         0,
         0,
         Math.PI * 2,
       );
       ctx.fill();
-
-      // Citrus slow ring beneath slowed raiders
-      if (f.slow > 0) {
-        ctx.strokeStyle = 'rgba(136, 240, 218, 0.65)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 3, 18, 7.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Draw raider sprite elevated by hover + tilted by gait/knockback
+      ctx.restore();
+    }
+    for (const p of g.projectiles) {
+      if (p.t < 0 || (p.kind !== 'mortar' && p.kind !== 'sunburst')) continue;
+      const u = Math.min(1, p.t);
+      const gx = p.sx + (p.tx - p.sx) * u;
+      const gy = p.sy + (p.ty - p.sy) * u + 16;
+      const alt = Math.sin(u * Math.PI);
+      const sr = (p.kind === 'sunburst' ? 11 : 8) * (1.15 - alt * 0.45);
       ctx.save();
-      ctx.translate(0, -hover);
-      ctx.rotate(strideTilt + kbLean);
-      if (img) {
-        const w = (img.naturalWidth / img.naturalHeight) * targetH;
-        ctx.save();
-        ctx.scale(f.facing, 1);
-        ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
-        if (f.hitFlash > 0.12) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
-          ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
-        }
-        ctx.restore();
-      }
+      ctx.fillStyle = `rgba(10, 7, 5, ${0.34 - alt * 0.14})`;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, sr, sr * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-      // Iron-Winged Condor pulsing glowing eye ember aura
-      if (f.kind === 'condor') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const eyePulse = 0.7 + Math.sin(time * 10) * 0.3;
-        const ex = f.facing * 24;
-        const ey = -targetH * 0.72;
-        const eg = ctx.createRadialGradient(ex, ey, 1, ex, ey, 16 * eyePulse);
-        eg.addColorStop(0, 'rgba(255, 190, 60, 0.9)');
-        eg.addColorStop(1, 'rgba(255, 80, 20, 0)');
-        ctx.fillStyle = eg;
-        ctx.beginPath();
-        ctx.arc(ex, ey, 16 * eyePulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+    // 8. TRUE FOOT-Y DEPTH-SORTED WORLD DRAWABLES (Rocks + Towers + Heroes + Ground Foes + Boulders!)
+    const yDrawables: YDrawable[] = [];
 
-      // Stun / Blind orbiting golden dizzy stars above head
-      if (f.stun > 0 || f.blind > 0) {
-        for (let s = 0; s < 3; s++) {
-          const sa = time * 6.5 + (s * Math.PI * 2) / 3;
-          ctx.fillStyle = f.stun > 0 ? '#ffe66d' : '#e6dcc8';
+    // 8a. Layered Storybook Mossy Boulders
+    for (const rk of map.rocks) {
+      const pt = cellCenter(map, rk.c, rk.r);
+      yDrawables.push({
+        y: pt.y + 12,
+        draw: () => {
+          const baseTone =
+            g.mapId === 'falls'
+              ? '#8b5c3d'
+              : g.mapId === 'summit'
+                ? '#495368'
+                : '#62685b';
+          const darkTone =
+            g.mapId === 'falls'
+              ? '#5c3923'
+              : g.mapId === 'summit'
+                ? '#2f3646'
+                : '#40453c';
+          const lightTone =
+            g.mapId === 'falls'
+              ? '#bd8552'
+              : g.mapId === 'summit'
+                ? '#74829c'
+                : '#8c9480';
+          const mossTone =
+            g.mapId === 'falls'
+              ? '#8fa247'
+              : g.mapId === 'summit'
+                ? '#52706b'
+                : '#6c8d45';
+
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.fillStyle = 'rgba(12, 8, 5, 0.42)';
           ctx.beginPath();
-          ctx.arc(
-            Math.cos(sa) * 14,
-            -targetH - 2 + Math.sin(sa) * 4,
-            3,
+          ctx.ellipse(2, 14, 24, 9.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = baseTone;
+          ctx.beginPath();
+          ctx.moveTo(-21, 9);
+          ctx.lineTo(-22, -2);
+          ctx.lineTo(-14, -14);
+          ctx.lineTo(1, -17);
+          ctx.lineTo(16, -11);
+          ctx.lineTo(22, 4);
+          ctx.lineTo(15, 13);
+          ctx.lineTo(-12, 14);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = darkTone;
+          ctx.beginPath();
+          ctx.moveTo(-8, 13);
+          ctx.lineTo(4, -2);
+          ctx.lineTo(21, 4);
+          ctx.lineTo(15, 13);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = lightTone;
+          ctx.beginPath();
+          ctx.moveTo(-19, -1);
+          ctx.lineTo(-13, -13);
+          ctx.lineTo(1, -16);
+          ctx.lineTo(4, -4);
+          ctx.lineTo(-9, 1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-21, 9);
+          ctx.lineTo(-22, -2);
+          ctx.lineTo(-14, -14);
+          ctx.lineTo(1, -17);
+          ctx.lineTo(16, -11);
+          ctx.lineTo(22, 4);
+          ctx.lineTo(15, 13);
+          ctx.lineTo(-12, 14);
+          ctx.closePath();
+          ctx.stroke();
+
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-10, 1);
+          ctx.lineTo(4, -3);
+          ctx.lineTo(13, 3);
+          ctx.moveTo(4, -3);
+          ctx.lineTo(2, -13);
+          ctx.stroke();
+
+          ctx.fillStyle = mossTone;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-12, -11);
+          ctx.quadraticCurveTo(-3, -18, 9, -12);
+          ctx.quadraticCurveTo(4, -6, -3, -8);
+          ctx.quadraticCurveTo(-9, -5, -12, -11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = darkTone;
+          ctx.beginPath();
+          ctx.ellipse(21, 11, 5.5, 3.6, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        },
+      });
+    }
+
+    // 8b. Pet Rodent Towers & Hay-Bale Barricades
+    g.structures.forEach((st) => {
+      const pt = cellCenter(map, st.c, st.r);
+      const footY = pt.y + map.tileH * 0.32;
+      yDrawables.push({
+        y: footY,
+        draw: () => {
+          const img = getWhiskerwatchArt(spriteKeyForBuild(st.kind));
+          const pop = elasticPop(this.popTimers.get(tileKey(st.c, st.r)) ?? 1);
+          const seedOff = st.c * 1.3 + st.r * 2.1;
+          const idleBreath =
+            st.kind === 'wall' ? 0 : Math.sin(time * 3.4 + seedOff) * 0.025;
+          // Anticipation swell right before Hamster/Chinchilla fires!
+          const windup =
+            (st.kind === 'hamster' && st.cd > 0 && st.cd < 0.28) ||
+            (st.kind === 'chinchilla' && st.cd > 0 && st.cd < 0.14)
+              ? 0.075
+              : 0;
+          const recoilSquash = st.recoil * 0.14;
+          const sx =
+            pop.sx * (1 - idleBreath + windup) * (1 + recoilSquash * 0.85);
+          const sy =
+            pop.sy * (1 + idleBreath - windup * 0.5) * (1 - recoilSquash);
+
+          ctx.save();
+          ctx.translate(pt.x, footY);
+
+          // Grounded contact shadow
+          ctx.fillStyle = 'rgba(12, 8, 5, 0.4)';
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            -4,
+            st.kind === 'wall' ? 25 : 27,
+            11,
+            0,
             0,
             Math.PI * 2,
           );
           ctx.fill();
-        }
+
+          if (st.evo) {
+            ctx.save();
+            ctx.strokeStyle = st.evo === 'A' ? '#ffd45c' : '#7cf3ff';
+            ctx.lineWidth = 2.8;
+            ctx.setLineDash([10, 5]);
+            ctx.lineDashOffset = -time * 28;
+            ctx.beginPath();
+            ctx.ellipse(0, -6, 30, 14, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (
+            st.kind !== 'wall' &&
+            st.kind !== 'capybara' &&
+            g.doraInspireTimer > 0 &&
+            Math.hypot(g.dora.x - pt.x, g.dora.y - pt.y) <= 118
+          ) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 160, 198, 0.88)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.ellipse(
+              0,
+              -5,
+              27 + Math.sin(time * 12) * 2,
+              12,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const tilt =
+            st.kind === 'wall'
+              ? Math.sin(time * 2.2 + seedOff) * 0.012
+              : st.recoil > 0.05
+                ? Math.sin(st.recoil * Math.PI) * 0.1
+                : st.kind === 'guineapig'
+                  ? Math.sin(time * 2.8 + seedOff) * 0.025
+                  : 0;
+          const faceDir =
+            st.kind === 'chinchilla' || st.kind === 'hamster' ? st.facing : 1;
+          ctx.rotate(tilt * faceDir);
+          ctx.scale(sx * faceDir, sy);
+
+          const baseH =
+            st.kind === 'wall'
+              ? 56
+              : st.kind === 'capybara'
+                ? 64
+                : st.evo
+                  ? 82
+                  : 74;
+
+          if (img) {
+            const dw = (img.naturalWidth / img.naturalHeight) * baseH;
+            ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
+          }
+
+          if (st.evo) {
+            ctx.save();
+            ctx.scale(faceDir, 1);
+            const crestY = -baseH - 4 + Math.sin(time * 4.5 + seedOff) * 2;
+            ctx.font = '700 13px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = INK;
+            ctx.strokeText('★', 0, crestY);
+            ctx.fillStyle = st.evo === 'A' ? '#ffe066' : '#8cf6ff';
+            ctx.fillText('★', 0, crestY);
+            ctx.restore();
+          }
+
+          if (st.kind === 'gerbil') {
+            const spin = time * (6 + st.recoil * 15) + seedOff;
+            ctx.save();
+            ctx.translate(4, -baseH * 0.54);
+            ctx.strokeStyle =
+              st.recoil > 0.15
+                ? 'rgba(210, 250, 255, 0.88)'
+                : 'rgba(255, 224, 134, 0.48)';
+            ctx.lineWidth = 2.3;
+            for (let k = 0; k < 2; k++) {
+              ctx.beginPath();
+              ctx.arc(0, 0, 19, spin + k * Math.PI, spin + k * Math.PI + 0.95);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (st.kind === 'capybara') {
+            const rp = (time * 0.75 + seedOff) % 1;
+            ctx.strokeStyle = `rgba(218, 252, 255, ${(1 - rp) * 0.68})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(
+              0,
+              -baseH * 0.44,
+              10 + rp * 16,
+              4 + rp * 6,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+          } else if (st.kind === 'guineapig' && st.recoil > 0.15) {
+            ctx.fillStyle = `rgba(255, 240, 148, ${st.recoil * 0.72})`;
+            ctx.beginPath();
+            ctx.arc(
+              14,
+              -baseH * 0.54,
+              10 + (1 - st.recoil) * 12,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+          } else if (
+            (st.kind === 'chinchilla' || st.kind === 'hamster') &&
+            st.recoil > 0.45
+          ) {
+            ctx.fillStyle = `rgba(255, 232, 132, ${(st.recoil - 0.45) * 1.75})`;
+            ctx.beginPath();
+            ctx.arc(
+              st.kind === 'hamster' ? 20 : 18,
+              -baseH * 0.58,
+              st.kind === 'hamster' ? 13 : 7.5,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+          }
+          ctx.restore();
+        },
+      });
+    });
+
+    // 8c. Dora & Enzo RTS Heroes (even on TITLE screen, gently guarding the living courtyard!)
+    for (const h of [g.enzo, g.dora]) {
+      yDrawables.push({
+        y: h.y + 4,
+        draw: () => {
+          const key: WwArtKey =
+            h.id === 'dora'
+              ? h.moving
+                ? 'dora-run'
+                : 'dora-idle'
+              : h.moving
+                ? 'enzo-run'
+                : 'enzo-idle';
+          const img = getWhiskerwatchArt(key);
+          const stepPhase = time * 15;
+          const bob = h.moving
+            ? Math.abs(Math.sin(stepPhase)) * 5.5
+            : Math.sin(time * 4.2 + (h.id === 'dora' ? 0 : 1.5)) * 1.8;
+          const stretchY = h.moving ? 1 + Math.sin(stepPhase * 2) * 0.06 : 1;
+          const lean = h.moving ? h.facing * 0.1 : 0;
+
+          ctx.save();
+          ctx.translate(h.x, h.y);
+          if (h.selected && g.state !== 'TITLE') {
+            ctx.save();
+            ctx.strokeStyle = '#88f7bf';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 4, 23, 10.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle =
+              h.id === 'dora'
+                ? 'rgba(255, 152, 176, 0.34)'
+                : 'rgba(126, 200, 255, 0.34)';
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([6, 6]);
+            ctx.lineDashOffset = -time * 22;
+            ctx.beginPath();
+            ctx.arc(0, 0, 118, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = 'rgba(12, 8, 5, 0.38)';
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 15.5, 6.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (img) {
+            const dh = 52;
+            const dw = (img.naturalWidth / img.naturalHeight) * dh;
+            ctx.save();
+            ctx.rotate(lean);
+            ctx.scale(h.facing / stretchY, stretchY);
+            ctx.drawImage(img, -dw * 0.5, -dh + 4 - bob, dw, dh);
+            ctx.restore();
+          }
+          ctx.restore();
+        },
+      });
+    }
+
+    // 8d. Ground Raiders (Foxes & Armadillos with Gallop Squash-Stretch!)
+    for (const f of g.foes) {
+      if (!f.alive || f.air) continue;
+      yDrawables.push({
+        y: f.y + 4,
+        draw: () => {
+          const img = getWhiskerwatchArt(`foe-${f.kind}`);
+          const targetH = f.kind === 'armadillo' ? 49 : 51;
+          const gaitPhase = time * (f.slow > 0 ? 6.5 : 13.5) + f.id * 1.7;
+          const hop = Math.abs(Math.sin(gaitPhase)) * 3.8;
+          const gallopStretch = 1 + Math.sin(gaitPhase * 2) * 0.06;
+          const strideTilt = Math.sin(gaitPhase) * 0.095;
+          const kbLean = Math.max(-0.28, Math.min(0.28, f.kbX * -0.0012));
+
+          ctx.save();
+          ctx.translate(f.x, f.y);
+
+          const shadowScale = 1 - hop * 0.03;
+          ctx.fillStyle = 'rgba(10, 7, 5, 0.4)';
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            4,
+            16 * shadowScale,
+            6.4 * shadowScale,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+
+          if (f.slow > 0) {
+            ctx.strokeStyle = 'rgba(136, 240, 218, 0.68)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 3, 18, 7.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.save();
+          ctx.translate(0, -hop);
+          ctx.rotate(strideTilt + kbLean);
+          if (img) {
+            const w = (img.naturalWidth / img.naturalHeight) * targetH;
+            ctx.save();
+            ctx.scale(f.facing * gallopStretch, 1 / gallopStretch);
+            ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
+            if (f.hitFlash > 0.12) {
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
+              ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
+            }
+            ctx.restore();
+          }
+
+          if (f.stun > 0 || f.blind > 0) {
+            for (let s = 0; s < 3; s++) {
+              const sa = time * 6.5 + (s * Math.PI * 2) / 3;
+              ctx.fillStyle = f.stun > 0 ? '#ffe66d' : '#e6dcc8';
+              ctx.beginPath();
+              ctx.arc(
+                Math.cos(sa) * 14,
+                -targetH - 2 + Math.sin(sa) * 4,
+                3,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fill();
+            }
+          }
+
+          if (f.hp < f.maxHp) {
+            const bw = 36;
+            ctx.fillStyle = INK;
+            ctx.fillRect(-bw / 2, -targetH - 6, bw, 5.5);
+            ctx.fillStyle = f.burn > 0 ? '#ff7d2e' : '#e24a3e';
+            ctx.fillRect(
+              -bw / 2 + 1,
+              -targetH - 5,
+              (bw - 2) * Math.max(0, f.hp / f.maxHp),
+              3.5,
+            );
+          }
+          if (f.armor >= 0.15) {
+            const sx = 23;
+            const sy = -targetH - 4;
+            ctx.fillStyle = '#c8d4e0';
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 4);
+            ctx.lineTo(sx + 4.5, sy - 2.5);
+            ctx.lineTo(sx + 3.5, sy + 2.5);
+            ctx.lineTo(sx, sy + 5);
+            ctx.lineTo(sx - 3.5, sy + 2.5);
+            ctx.lineTo(sx - 4.5, sy - 2.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.restore();
+        },
+      });
+    }
+
+    // 8e. Reverse-Maze Rolling Blazing Hay-Bale Boulders
+    const hayImg = getWhiskerwatchArt('prop-haywall');
+    for (const b of g.boulders) {
+      yDrawables.push({
+        y: b.y + 8,
+        draw: () => {
+          ctx.save();
+          ctx.translate(b.x, b.y - 10);
+          const fg = ctx.createRadialGradient(0, 0, 12, 0, 0, 36);
+          fg.addColorStop(0, 'rgba(255, 224, 110, 0.88)');
+          fg.addColorStop(0.55, 'rgba(255, 96, 26, 0.74)');
+          fg.addColorStop(1, 'rgba(255, 60, 16, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 36, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.rotate(b.rot);
+          ctx.beginPath();
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.clip();
+          if (hayImg) {
+            ctx.drawImage(hayImg, -26, -26, 52, 52);
+          } else {
+            ctx.fillStyle = '#e0a234';
+            ctx.fillRect(-22, -22, 44, 44);
+          }
+          ctx.restore();
+
+          ctx.strokeStyle = '#ff6a22';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        },
+      });
+    }
+
+    // Sort and paint all grounded entities in true painter's Y-order!
+    yDrawables.sort((a, b) => a.y - b.y);
+    for (const item of yDrawables) {
+      item.draw();
+    }
+
+    // 9. Comic Tumble-Poof Dying Foes
+    for (const d of this.dyingFoes) {
+      const u = d.life / d.maxLife;
+      const img = getWhiskerwatchArt(`foe-${d.kind}`);
+      const h = d.kind === 'condor' ? 120 : 48;
+      ctx.save();
+      ctx.translate(d.x, d.y - 14);
+      ctx.rotate(d.spin * u);
+      const sc = Math.max(0.1, 1 - u * 0.78);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = Math.max(0, 1 - u * 0.95);
+      if (img) {
+        const w = (img.naturalWidth / img.naturalHeight) * h;
+        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+      }
+      ctx.restore();
+    }
+
+    // 10. Aerial Layer: Night Owls & Iron-Winged Condor Boss (soaring ABOVE towers with wingbeat squash-stretch!)
+    const airFoes = g.foes
+      .filter((f) => f.alive && f.air)
+      .sort((a, b) => a.y - b.y);
+    for (const f of airFoes) {
+      const img = getWhiskerwatchArt(`foe-${f.kind}`);
+      const targetH = f.kind === 'condor' ? 132 : 60;
+      const flapFreq = f.kind === 'condor' ? 6.2 : 8.5;
+      const flap = Math.sin(time * flapFreq + f.id);
+      const hover = flap * (f.kind === 'condor' ? 9 : 7);
+      const wingSY = 1 + flap * 0.13;
+      const wingSX = 1 - flap * 0.06;
+      const bank = Math.cos(time * flapFreq + f.id) * 0.075;
+
+      ctx.save();
+      ctx.translate(f.x, f.y - 10 - hover);
+      ctx.rotate(bank);
+
+      // Subtle curved downstroke air swoosh on wingbeat peak
+      if (flap < -0.55) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(232, 240, 255, 0.35)';
+        ctx.lineWidth = f.kind === 'condor' ? 3 : 1.8;
+        ctx.beginPath();
+        ctx.arc(
+          0,
+          -targetH * 0.35,
+          f.kind === 'condor' ? 54 : 26,
+          0.3,
+          Math.PI - 0.3,
+        );
+        ctx.stroke();
+        ctx.restore();
       }
 
-      // Crisp HP bar + silver Armor Shield pip for armored raiders
+      if (img) {
+        const w = (img.naturalWidth / img.naturalHeight) * targetH;
+        ctx.save();
+        ctx.scale(f.facing * wingSX, wingSY);
+        ctx.drawImage(img, -w * 0.5, -targetH + 8, w, targetH);
+        if (f.hitFlash > 0.12) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
+          ctx.drawImage(img, -w * 0.5, -targetH + 8, w, targetH);
+        }
+        ctx.restore();
+      }
+
+      if (f.kind === 'condor') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const eyePulse = 0.72 + Math.sin(time * 10) * 0.28;
+        const ex = f.facing * 25;
+        const ey = -targetH * 0.72;
+        const eg = ctx.createRadialGradient(ex, ey, 1, ex, ey, 17 * eyePulse);
+        eg.addColorStop(0, 'rgba(255, 190, 60, 0.92)');
+        eg.addColorStop(1, 'rgba(255, 80, 20, 0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 17 * eyePulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       if (f.hp < f.maxHp && f.kind !== 'condor') {
         const bw = 36;
         ctx.fillStyle = INK;
-        ctx.fillRect(-bw / 2, -targetH - 6, bw, 5.5);
+        ctx.fillRect(-bw / 2, -targetH - 4, bw, 5.5);
         ctx.fillStyle = f.burn > 0 ? '#ff7d2e' : '#e24a3e';
         ctx.fillRect(
           -bw / 2 + 1,
-          -targetH - 5,
+          -targetH - 3,
           (bw - 2) * Math.max(0, f.hp / f.maxHp),
           3.5,
         );
       }
-      if (f.armor >= 0.15 && f.kind !== 'condor') {
-        const sx = 23;
-        const sy = -targetH - 4;
-        ctx.fillStyle = '#c8d4e0';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy - 4);
-        ctx.lineTo(sx + 4.5, sy - 2.5);
-        ctx.lineTo(sx + 3.5, sy + 2.5);
-        ctx.lineTo(sx, sy + 5);
-        ctx.lineTo(sx - 3.5, sy + 2.5);
-        ctx.lineTo(sx - 4.5, sy - 2.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
       ctx.restore();
     }
 
-    // 12. Reverse-Maze Rotating Blazing Hay-Bale Boulders (uses painted haywall texture!)
-    const hayImg = getWhiskerwatchArt('prop-haywall');
-    for (const b of g.boulders) {
-      ctx.save();
-      ctx.translate(b.x, b.y - 10);
-      // Outer fire halo
-      const fg = ctx.createRadialGradient(0, 0, 12, 0, 0, 34);
-      fg.addColorStop(0, 'rgba(255, 224, 110, 0.85)');
-      fg.addColorStop(0.55, 'rgba(255, 96, 26, 0.72)');
-      fg.addColorStop(1, 'rgba(255, 60, 16, 0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 34, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rotating painted hay-bale core clipped in circular roller silhouette
-      ctx.save();
-      ctx.rotate(b.rot);
-      ctx.beginPath();
-      ctx.arc(0, 0, 21, 0, Math.PI * 2);
-      ctx.clip();
-      if (hayImg) {
-        ctx.drawImage(hayImg, -26, -26, 52, 52);
-      } else {
-        ctx.fillStyle = '#e0a234';
-        ctx.fillRect(-22, -22, 44, 44);
-      }
-      ctx.restore();
-
-      ctx.strokeStyle = '#ff6a22';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 22, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 13. Hand-Crafted Projectiles, Shockwaves, Wind Gust Crescents & Forked Chain Lightning
+    // 11. Projectiles, Cannon Smoke Rings, Shockwaves, Wind Crescents & Jagged Chain Lightning
     for (const p of g.projectiles) {
       if (p.t < 0) continue;
       const ang = Math.atan2(p.ty - p.sy, p.tx - p.sx);
@@ -1805,7 +2305,18 @@ export class WhiskerwatchScene {
       }
     }
 
-    // Expanding shockwaves (build rings, mortar blasts, WHEEEK sonic ripples, evolution bursts)
+    for (const sr of this.smokeRings) {
+      const u = sr.life / sr.maxLife;
+      ctx.save();
+      ctx.globalAlpha = (1 - u) * 0.6;
+      ctx.strokeStyle = '#efe6d5';
+      ctx.lineWidth = 3.2 * (1 - u * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(sr.x, sr.y, 7 + u * 18, 3.5 + u * 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const sw of this.waves) {
       const u = sw.life / sw.maxLife;
       ctx.save();
@@ -1813,12 +2324,23 @@ export class WhiskerwatchScene {
       ctx.strokeStyle = sw.color;
       ctx.lineWidth = sw.lineWidth * (1 - u * 0.55);
       ctx.beginPath();
-      ctx.arc(sw.x, sw.y, 8 + u * sw.maxR, 0, Math.PI * 2);
+      if (sw.flat) {
+        ctx.ellipse(
+          sw.x,
+          sw.y,
+          8 + u * sw.maxR,
+          (8 + u * sw.maxR) * 0.52,
+          0,
+          0,
+          Math.PI * 2,
+        );
+      } else {
+        ctx.arc(sw.x, sw.y, 8 + u * sw.maxR, 0, Math.PI * 2);
+      }
       ctx.stroke();
       ctx.restore();
     }
 
-    // Gerbil Turbine sweeping wind crescents
     for (const w of this.winds) {
       if (w.life < 0) continue;
       const u = w.life / w.maxLife;
@@ -1834,10 +2356,9 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // Jagged crackling chain-lightning bolts with bright white core
     for (const bolt of g.bolts) {
       const a = 1 - bolt.life / bolt.maxLife;
-      const jagged: { x: number; y: number }[] = [];
+      const jagged: Array<{ x: number; y: number }> = [];
       for (let s = 0; s < bolt.pts.length - 1; s++) {
         const p0 = bolt.pts[s];
         const p1 = bolt.pts[s + 1];
@@ -1888,33 +2409,63 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // Particles
+    // 12. Rich Typed Particles (dots, sparks, smoke, tumbling leaves, falling feathers)
     for (const pt of this.particles) {
       const a = 1 - pt.life / pt.maxLife;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, pt.kind === 'smoke' ? a * 0.65 : a);
+      ctx.globalAlpha = Math.max(0, pt.kind === 'smoke' ? a * 0.62 : a);
       ctx.fillStyle = pt.color;
-      const rad =
-        pt.kind === 'smoke'
-          ? pt.size * (0.7 + (1 - a) * 0.75)
-          : pt.size * (0.35 + a * 0.65);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, Math.max(0.8, rad), 0, Math.PI * 2);
-      ctx.fill();
+      if (pt.kind === 'leaf' || pt.kind === 'feather') {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot ?? 0);
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          0,
+          pt.size * (pt.kind === 'feather' ? 1.5 : 1.1),
+          pt.size * 0.48,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      } else {
+        const rad =
+          pt.kind === 'smoke'
+            ? pt.size * (0.7 + (1 - a) * 0.8)
+            : pt.size * (0.35 + a * 0.65);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(0.8, rad), 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // Living Biome Atmosphere (Twilight Fireflies / Waterfall Mist / Storm Rain)
+    // 13. Arcing Golden Acorn Coin Pickups flying into the Acorn Pouch!
+    for (const ac of this.flyingAcorns) {
+      if (ac.life < 0) continue;
+      const u = Math.min(1, ac.life / ac.maxLife);
+      const ease = u * u * (3 - 2 * u);
+      const x = ac.sx + (ac.tx - ac.sx) * ease;
+      const y =
+        ac.sy + (ac.ty - ac.sy) * ease - Math.sin(u * Math.PI) * ac.arcH;
+      this.drawGoldenAcorn(ctx, x, y, 0.92 - u * 0.22);
+    }
+
+    // 14. Living Biome Atmosphere & Edge Vignette
     this.drawAmbientAtmosphere(ctx, g, time);
 
-    // Floating Comic / Ledger Callouts
+    // 15. Hand-Crafted Comic Speech Bubbles & Floating Callouts
+    for (const b of this.bubbles) {
+      this.drawComicSpeechBubble(ctx, b);
+    }
     for (const tx of this.texts) {
       const a = 1 - tx.life / tx.maxLife;
       ctx.save();
       ctx.globalAlpha = Math.max(0, a);
       ctx.font = tx.big
-        ? '700 15px Georgia, serif'
-        : '700 13px "Courier New", monospace';
+        ? '700 15.5px Georgia, serif'
+        : '700 13px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.8;
       ctx.strokeStyle = INK;
@@ -1924,15 +2475,15 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // 14. RTS Drag-Select Marquee Box
+    // 16. RTS Drag-Select Marquee Box
     if (ui.dragBox.active) {
       const x = Math.min(ui.dragBox.x0, ui.dragBox.x1);
       const y = Math.min(ui.dragBox.y0, ui.dragBox.y1);
       const w = Math.abs(ui.dragBox.x1 - ui.dragBox.x0);
       const h = Math.abs(ui.dragBox.y1 - ui.dragBox.y0);
       ctx.save();
-      ctx.fillStyle = 'rgba(126, 245, 184, 0.16)';
-      ctx.strokeStyle = '#7ef5b8';
+      ctx.fillStyle = 'rgba(136, 247, 191, 0.16)';
+      ctx.strokeStyle = '#88f7bf';
       ctx.lineWidth = 2;
       ctx.fillRect(x, y, w, h);
       ctx.strokeRect(x, y, w, h);

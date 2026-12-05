@@ -53,12 +53,13 @@ export function preloadWhiskerwatchArt(): void {
     [WwArtKey, string]
   >) {
     const img = new Image();
-    img.decoding = 'async';
     img.src = src;
-    img.onload = () => {
-      cache.set(key, img);
-    };
+    cache.set(key, img);
   }
+}
+
+if (typeof window !== 'undefined') {
+  preloadWhiskerwatchArt();
 }
 
 export function getWhiskerwatchArt(key: WwArtKey): HTMLImageElement | null {

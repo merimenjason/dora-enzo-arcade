@@ -1,7 +1,7 @@
 'use client';
-// Whiskerwatch: Rodent Bastion — Hand-painted RTS Mazing Tower Defense
-// 3 Andean Sanctuaries, 6 Pet Rodent & Hay-Wall Structures, 10 Master Evolutions,
-// live BFS flow-field path preview, drag-box RTS hero control for Dora & Enzo, and persistent stars.
+// Whiskerwatch: Rodent Bastion — Hand-Painted RTS Mazing Tower Defense
+// Sculpted cedar-and-brass game HUD, illustrated rodent portrait deck, custom SVG game icons,
+// full-bleed animated title screen, active RTS hero skills, target priority & Endless mode.
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -53,6 +53,217 @@ import './whiskerwatch.css';
 
 const SOUND_KEY = 'whiskerwatch-sound-v1';
 
+/* ==================== BESPOKE GAME SVG ICONOGRAPHY ==================== */
+function AcornIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M10 2.5c0.6 0 1.1 0.5 1.1 1.2v0.9c2.5 0.4 4.4 1.9 4.4 3.6H4.5c0-1.7 1.9-3.2 4.4-3.6v-0.9c0-0.7 0.5-1.2 1.1-1.2z"
+        fill="#8c5424"
+        stroke="#120b07"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M5.4 8.2h9.2c0 4.6-2 8.2-4.6 9.3-2.6-1.1-4.6-4.7-4.6-9.3z"
+        fill="#f2bc44"
+        stroke="#120b07"
+        strokeWidth="1.4"
+      />
+      <circle cx="8.2" cy="11.2" r="1.2" fill="#fff4c4" />
+    </svg>
+  );
+}
+
+function LanternIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M6.5 5h7l1.2 10.5H5.3L6.5 5z"
+        fill="#ffcf54"
+        stroke="#120b07"
+        strokeWidth="1.4"
+      />
+      <rect
+        x="6"
+        y="3"
+        width="8"
+        height="2.4"
+        rx="1"
+        fill="#7c5024"
+        stroke="#120b07"
+        strokeWidth="1.2"
+      />
+      <rect
+        x="5"
+        y="15"
+        width="10"
+        height="2.4"
+        rx="1"
+        fill="#7c5024"
+        stroke="#120b07"
+        strokeWidth="1.2"
+      />
+      <ellipse cx="10" cy="10.2" rx="2.1" ry="3.2" fill="#fff7d2" />
+    </svg>
+  );
+}
+
+function WaveIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M4 3v14"
+        stroke="#f0c869"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5 4l11 3.5-11 3.8V4z"
+        fill="#d94a36"
+        stroke="#120b07"
+        strokeWidth="1.3"
+      />
+    </svg>
+  );
+}
+
+function PathIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M3 15h6V6h8"
+        fill="none"
+        stroke="#88f7bf"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14.5 3.5L18 6l-3.5 2.5"
+        fill="none"
+        stroke="#88f7bf"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function HornIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
+      <path
+        d="M3 12.5l11-4.8v6.6L3 12.5zm11-4.8c2.4-1.5 4.2-2.7 5-3.2v13c-.8-.5-2.6-1.7-5-3.2V7.7z"
+        fill="#1c1006"
+      />
+      <path
+        d="M7.5 14.2c.4 1.8 1.5 2.8 3 2.8 1 0 1.8-.4 2.3-1.2"
+        fill="none"
+        stroke="#1c1006"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function FlameIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M10.5 2.2c2.2 2.8 5.2 5.4 5.2 9.2A5.7 5.7 0 0110 17.5a5.7 5.7 0 01-5.7-5.8c0-2.5 1.4-4.7 3-6.2-.1 1.6.6 2.5 1.5 2.8-.4-2.2.3-4.6 1.7-6.1z"
+        fill="#ffd25a"
+        stroke="#120b07"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M10 10.4c1.3 1.3 2.2 2.6 2.2 4a2.2 2.2 0 11-4.4 0c0-1.4.9-2.7 2.2-4z"
+        fill="#fff6c8"
+      />
+    </svg>
+  );
+}
+
+function SoundIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3 7.5h3.5L11 3.8v12.4l-4.5-3.7H3v-5z" fill="currentColor" />
+      {muted ? (
+        <path
+          d="M13.5 7l4 6m0-6l-4 6"
+          stroke="#ff7a6e"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M13.8 6.8a4.5 4.5 0 010 6.4M16 4.6a7.5 7.5 0 010 10.8"
+          fill="none"
+          stroke="#f5ce74"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
+      <rect
+        x="4.5"
+        y="3.5"
+        width="4"
+        height="13"
+        rx="1.2"
+        fill="currentColor"
+      />
+      <rect
+        x="11.5"
+        y="3.5"
+        width="4"
+        height="13"
+        rx="1.2"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function MapGridIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M2.5 4.5l5-1.5 5 1.8 5-1.6v12.3l-5 1.6-5-1.8-5 1.5V4.5z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7.5 3v12.3M12.5 4.8v12.3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+    </svg>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="M3 9.8L10 3.5l7 6.3v6.7h-4.8v-4.2H7.8v4.2H3V9.8z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 interface HudSnapshot {
   state: GameState;
   paused: boolean;
@@ -81,7 +292,7 @@ interface HudSnapshot {
   previewDelta: number | null;
   previewBlocked: boolean;
   baleCd: number;
-  banner: string;
+  whisper: string;
   bossHp: number;
   bossMaxHp: number;
   bossActive: boolean;
@@ -116,6 +327,9 @@ function makeSnapshot(
     ? (g.structures.get(tileKey(selectedCell.c, selectedCell.r)) ?? null)
     : null;
   const boss = g.foes.find((f) => f.alive && f.kind === 'condor');
+  // Only show brief event whispers during active waves/clears (no permanent tutorial bar!)
+  const whisper =
+    g.wave > 0 && g.bannerTimer > 0 && g.bannerTimer < 20 ? g.banner : '';
   return {
     state: g.state,
     paused: g.paused,
@@ -149,7 +363,7 @@ function makeSnapshot(
         : null,
     previewBlocked: Boolean(previewFlow && !previewFlow.valid),
     baleCd: g.baleCd,
-    banner: g.bannerTimer > 0 ? g.banner : '',
+    whisper,
     bossHp: boss?.hp ?? 0,
     bossMaxHp: boss?.maxHp ?? 1,
     bossActive: Boolean(boss),
@@ -182,6 +396,7 @@ export default function WhiskerwatchPage() {
   });
 
   const [selectedMap, setSelectedMap] = useState<MapId>('courtyard');
+  const [hoveredKind, setHoveredKind] = useState<BuildKind | null>(null);
   const [muted, setMuted] = useState(false);
   const [save, setSave] = useState<SaveData>(freshSave);
   const [hud, setHud] = useState<HudSnapshot>(() => ({
@@ -206,7 +421,7 @@ export default function WhiskerwatchPage() {
     previewDelta: null,
     previewBlocked: false,
     baleCd: 0,
-    banner: '',
+    whisper: '',
     bossHp: 0,
     bossMaxHp: 1,
     bossActive: false,
@@ -407,7 +622,6 @@ export default function WhiskerwatchPage() {
     syncHud();
   }, [syncHud]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const g = gameRef.current;
@@ -474,7 +688,7 @@ export default function WhiskerwatchPage() {
     toggleMute,
   ]);
 
-  // Fixed-step 60fps simulation & painted Canvas render loop
+  // Fixed-step 60fps simulation & hand-painted Canvas loop
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
@@ -655,9 +869,19 @@ export default function WhiskerwatchPage() {
   const selDef = hud.selectedStruct
     ? BUILD_DEFS[hud.selectedStruct.kind]
     : null;
+  const hoverDef = hoveredKind ? BUILD_DEFS[hoveredKind] : null;
 
   return (
-    <main className="ww-shell" data-ready="true">
+    <main
+      className="ww-shell"
+      data-ready="true"
+      style={{
+        backgroundImage: `url(/art/whiskerwatch/${MAPS[hud.state === 'TITLE' ? selectedMap : hud.mapId].artKey}.webp)`,
+        backgroundSize: 'contain',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
       <canvas
         ref={canvasRef}
         className="ww-canvas"
@@ -669,42 +893,16 @@ export default function WhiskerwatchPage() {
         style={{ cursor: hud.buildTool ? 'crosshair' : 'default' }}
       />
 
-      {/* TITLE & MAP SELECT BROADSHEET */}
+      {/* FULL-BLEED LIVING TITLE SCREEN */}
       {hud.state === 'TITLE' && (
-        <div className="ww-overlay">
-          <div className="ww-broadsheet ww-parchment">
-            <div className="ww-title-duo">
-              <Image
-                src="/art/iron-whisker/hero-dora-idle.webp"
-                alt="Dora"
-                width={60}
-                height={58}
-                unoptimized
-                style={{ objectFit: 'contain' }}
-              />
-              <div>
-                <p className="ww-kicker">Andean Sanctuary · Line No. 122</p>
-                <h1 className="ww-title-h1">Whiskerwatch: Rodent Bastion</h1>
-              </div>
-              <Image
-                src="/art/iron-whisker/hero-enzo-idle.webp"
-                alt="Enzo"
-                width={60}
-                height={58}
-                unoptimized
-                style={{ objectFit: 'contain', transform: 'scaleX(-1)' }}
-              />
-            </div>
+        <div className="ww-title-stage">
+          <div className="ww-title-crest">
+            <h1 className="ww-title-main">WHISKERWATCH</h1>
+            <div className="ww-title-sub">Rodent Bastion</div>
+          </div>
 
-            <p className="ww-copy">
-              An RTS mazing tower defense starring Dora, Enzo, and an all-star
-              crew of pet rodents. Place Hay-Bale Barricades and 5 rodent towers
-              to bend the enemy horde into twisting killboxes, command Dora
-              &amp; Enzo directly across the courtyard, and stop the{' '}
-              <strong>Iron-Winged Condor</strong>.
-            </p>
-
-            <div className="ww-map-grid">
+          <div className="ww-title-bottom">
+            <div className="ww-map-strip">
               {MAP_ORDER.map((id) => {
                 const m = MAPS[id];
                 const stars = save.cleared[id] ?? 0;
@@ -713,7 +911,7 @@ export default function WhiskerwatchPage() {
                   <button
                     key={id}
                     type="button"
-                    className={`ww-map-card${selectedMap === id ? ' active' : ''}`}
+                    className={`ww-map-seal${selectedMap === id ? ' active' : ''}`}
                     onClick={() => {
                       setSelectedMap(id);
                       gameRef.current.mapId = id;
@@ -723,190 +921,187 @@ export default function WhiskerwatchPage() {
                     <Image
                       src={`/art/whiskerwatch/${m.artKey}.webp`}
                       alt={m.name}
-                      width={220}
-                      height={92}
+                      width={240}
+                      height={98}
                       unoptimized
-                      className="ww-map-thumb"
+                      className="ww-map-img"
                     />
-                    <strong style={{ fontSize: 13.5 }}>{m.name}</strong>
-                    <span style={{ fontSize: 11, color: '#5c4329' }}>
-                      {m.subtitle}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: "'Courier New', monospace",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: stars > 0 ? '#8c5d12' : '#7a6850',
-                      }}
-                    >
-                      {stars > 0
-                        ? `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${endlessBest > 0 ? ` · ENDLESS W${endlessBest}` : ''}`
-                        : 'UNCONQUERED'}
-                    </span>
+                    <div className="ww-map-meta">
+                      <span className="ww-map-name">{m.name}</span>
+                      <span className="ww-map-stars">
+                        {stars > 0
+                          ? `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`
+                          : '☆☆☆'}
+                      </span>
+                    </div>
+                    <div className="ww-map-tag">
+                      {endlessBest > 0
+                        ? `Endless Wave ${endlessBest}`
+                        : `${m.waves.length} Waves · ${m.spawns.length} Gates`}
+                    </div>
                   </button>
                 );
               })}
             </div>
 
-            <div className="ww-row">
+            <div className="ww-title-cta-row">
               <button
                 type="button"
                 id="ww-start"
-                className="ww-btn ww-btn-brass"
+                className="ww-play-btn"
                 onClick={() => handleStartMap(selectedMap)}
               >
-                DEFEND {MAPS[selectedMap].name.toUpperCase()}
+                <HornIcon size={20} />
+                <span>Play {MAPS[selectedMap].name}</span>
               </button>
-              <button type="button" className="ww-btn" onClick={toggleMute}>
-                {muted ? 'SFX OFF' : 'SFX ON'}
+              <button
+                type="button"
+                className="ww-icon-btn"
+                aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+                onClick={toggleMute}
+              >
+                <SoundIcon muted={muted} />
               </button>
-              <Link className="ww-btn" href="/">
-                MAIN ARCADE
+              <Link className="ww-icon-btn" href="/" aria-label="Main Arcade">
+                <HomeIcon />
               </Link>
-            </div>
-
-            <div className="ww-controls-hint">
-              Build: [Q] Wall · [W] Chin · [E] Hamster · [R] Gerbil · [T] Guinea
-              · [Y] Capy · Heroes: Drag-Select or [1]/[2]/[3] + Right-Click ·
-              Skills: [C] Dora Volley · [V] Enzo Slam · [Space/B] Hay Bale ·
-              [Enter] Next Wave
             </div>
           </div>
         </div>
       )}
 
-      {/* TOP RTS INSTRUMENT BAR */}
+      {/* TOP COMPACT RESOURCE MEDALLIONS & BRASS CONTROLS */}
       {(hud.state === 'READY' || hud.state === 'WAVE') && (
         <div className="ww-top">
-          <div className="ww-left-col">
-            <div className="ww-ledger ww-parchment">
-              <div className="ww-ledger-sub">
-                {MAPS[hud.mapId].name} · MAZE: {hud.pathLen} TILES
-                {hud.previewBlocked && (
-                  <span style={{ color: '#c42424', marginLeft: 8 }}>
-                    [CANNOT SEAL PATH]
-                  </span>
-                )}
-                {hud.previewDelta !== null && hud.previewDelta > 0 && (
-                  <span style={{ color: '#1f6b47', marginLeft: 8 }}>
-                    (+{hud.previewDelta} TILES!)
-                  </span>
-                )}
-              </div>
-              <div className="ww-ledger-main">
+          <div className="ww-resources ww-wood">
+            <div className="ww-stat-pill" title="Acorns">
+              <AcornIcon />
+              <span className="ww-stat-val">{hud.acorns}</span>
+            </div>
+            <div className="ww-stat-pill" title="Sanctuary Lanterns">
+              <LanternIcon />
+              <span className="ww-stat-val">{hud.lives}</span>
+            </div>
+            <div className="ww-stat-pill" title="Wave">
+              <WaveIcon />
+              <span className="ww-stat-val">
                 {hud.endless
-                  ? `Endless Wave ${hud.wave}`
-                  : `Wave ${hud.wave}/${hud.totalWaves}`}{' '}
-                · Acorns: {hud.acorns} · Lanterns: {hud.lives}/{hud.maxLives}
-              </div>
+                  ? `∞ ${hud.wave}`
+                  : `${hud.wave}/${hud.totalWaves}`}
+              </span>
             </div>
-
-            <div className="ww-skill-row">
-              <button
-                type="button"
-                id="ww-dora-skill"
-                disabled={hud.doraSkillCd > 0}
-                className={`ww-btn ${hud.doraSkillCd > 0 ? '' : 'ww-btn-verdigris'}`}
-                title="Dora's Acorn Barrage: 6 piercing rose bolts + boosts nearby towers +35% speed"
-                onClick={handleDoraVolley}
-              >
-                {hud.doraSkillCd > 0
-                  ? `VOLLEY ${Math.ceil(hud.doraSkillCd)}S`
-                  : '[C] DORA VOLLEY'}
-              </button>
-              <button
-                type="button"
-                id="ww-enzo-skill"
-                disabled={hud.enzoSkillCd > 0}
-                className={`ww-btn ${hud.enzoSkillCd > 0 ? '' : 'ww-btn-brass'}`}
-                title="Enzo's Dust Slam: Stuns, blinds & strips armor in 145px + repairs nearby barricades"
-                onClick={handleEnzoSlam}
-              >
-                {hud.enzoSkillCd > 0
-                  ? `SLAM ${Math.ceil(hud.enzoSkillCd)}S`
-                  : '[V] ENZO SLAM'}
-              </button>
+            <div className="ww-stat-pill" title="Active Maze Length">
+              <PathIcon />
+              <span className="ww-stat-val">{hud.pathLen}</span>
+              <span className="ww-stat-sub">tiles</span>
             </div>
+            {hud.previewBlocked && (
+              <span className="ww-delta-chip blocked">Sealed</span>
+            )}
+            {hud.previewDelta !== null && hud.previewDelta > 0 && (
+              <span className="ww-delta-chip">+{hud.previewDelta}</span>
+            )}
           </div>
 
           {hud.bossActive && (
-            <div className="ww-boss-box ww-parchment">
-              <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-                BOSS WAVE · IRON-WINGED CONDOR
+            <div className="ww-boss-crest ww-wood">
+              <div className="ww-boss-title">
+                <span>Iron-Winged Condor</span>
               </div>
-              <div className="ww-boss-bar">
+              <div className="ww-boss-track">
                 <div
                   className="ww-boss-fill"
                   style={{
                     width: `${Math.max(0, (hud.bossHp / hud.bossMaxHp) * 100)}%`,
                   }}
                 />
+                <div className="ww-boss-notch" style={{ left: '30%' }} />
+                <div className="ww-boss-notch" style={{ left: '65%' }} />
               </div>
             </div>
           )}
 
-          <div className="ww-actions">
+          <div className="ww-utils">
             <button
               type="button"
-              className="ww-btn"
+              className={`ww-icon-btn${hud.speedMul === 2 ? ' active' : ''}`}
+              title="Toggle Speed [F]"
               onClick={handleToggleSpeed}
             >
               {hud.speedMul}×
             </button>
-            <button type="button" className="ww-btn" onClick={toggleMute}>
-              {muted ? 'SFX OFF' : 'SFX ON'}
+            <button
+              type="button"
+              className="ww-icon-btn"
+              title="Sound [M]"
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+              onClick={toggleMute}
+            >
+              <SoundIcon muted={muted} />
             </button>
             <button
               type="button"
-              className="ww-btn"
+              className="ww-icon-btn"
+              title="Pause [P]"
+              aria-label="Pause"
               onClick={handleTogglePause}
             >
-              PAUSE
+              <PauseIcon />
             </button>
             <button
               type="button"
-              className="ww-btn"
+              className="ww-icon-btn"
+              title="Sanctuary Maps"
+              aria-label="Sanctuary Maps"
               onClick={handleBackToTitle}
             >
-              MAPS
+              <MapGridIcon />
             </button>
-            <Link className="ww-btn" href="/">
-              ARCADE
+            <Link
+              className="ww-icon-btn"
+              href="/"
+              title="Main Arcade"
+              aria-label="Main Arcade"
+            >
+              <HomeIcon />
             </Link>
           </div>
         </div>
       )}
 
-      {/* CONTEXT BANNER */}
-      {hud.banner &&
+      {/* EPHEMERAL EVENT WHISPER (only during wave/boss callouts, never overlapping boss bar) */}
+      {hud.whisper &&
+        !hud.bossActive &&
         (hud.state === 'READY' || hud.state === 'WAVE') &&
-        !hud.paused && (
-          <div className="ww-banner ww-parchment">{hud.banner}</div>
-        )}
+        !hud.paused && <div className="ww-whisper">{hud.whisper}</div>}
 
-      {/* SELECTED RODENT TOWER INSPECTOR & EVOLUTIONS */}
+      {/* SCULPTED TIMBER & BRASS TOWER INSPECTOR */}
       {hud.selectedCell && hud.selectedStruct && selDef && (
-        <div className="ww-inspector ww-parchment">
+        <div className="ww-inspector ww-wood">
           <div className="ww-insp-head">
-            <Image
-              src={buildKindArtSrc(hud.selectedStruct.kind)}
-              alt={selDef.name}
-              width={52}
-              height={52}
-              unoptimized
-              className="ww-insp-thumb"
-            />
+            <div className="ww-insp-alcove">
+              <Image
+                src={buildKindArtSrc(hud.selectedStruct.kind)}
+                alt={selDef.name}
+                width={44}
+                height={44}
+                unoptimized
+                style={{ objectFit: 'contain' }}
+              />
+            </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>{selDef.name}</div>
-              <div style={{ fontSize: 11, color: '#5e452a' }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#ffe396' }}>
+                {selDef.name}
+              </div>
+              <div style={{ fontSize: 11, color: '#cabaa0' }}>
                 {selDef.rodentLabel} · {hud.selectedStruct.kills} KOs
               </div>
             </div>
             <button
               type="button"
-              className="ww-btn"
-              style={{ padding: '2px 7px' }}
+              className="ww-icon-btn"
+              style={{ minWidth: 28, height: 28, padding: 0 }}
+              aria-label="Close inspector"
               onClick={() => {
                 selectedCellRef.current = null;
                 syncHud();
@@ -923,14 +1118,14 @@ export default function WhiskerwatchPage() {
                   <button
                     key={mode}
                     type="button"
-                    className={`ww-target-btn${hud.selectedStruct?.targetMode === mode ? ' active' : ''}`}
+                    className={`ww-target-pill${hud.selectedStruct?.targetMode === mode ? ' active' : ''}`}
                     onClick={() => handleSetTargetMode(mode)}
                   >
                     {mode === 'first'
-                      ? 'TARGET: FIRST'
+                      ? 'First'
                       : mode === 'strong'
-                        ? 'STRONG'
-                        : 'AIR FIRST'}
+                        ? 'Strong'
+                        : 'Air'}
                   </button>
                 ))}
               </div>
@@ -941,8 +1136,8 @@ export default function WhiskerwatchPage() {
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 6,
-                marginBottom: 8,
+                gap: 7,
+                marginBottom: 9,
               }}
             >
               {(['A', 'B'] as const).map((branch) => {
@@ -953,20 +1148,23 @@ export default function WhiskerwatchPage() {
                     key={branch}
                     type="button"
                     disabled={!ok}
-                    className="ww-evo-btn"
-                    style={{
-                      borderColor: branch === 'A' ? '#b87f24' : '#2b6656',
-                    }}
+                    className={`ww-evo-card${branch === 'B' ? ' branch-b' : ''}`}
                     onClick={() => handleEvolve(branch)}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 700 }}>
-                      {evo.name} ({evo.cost} Acorns)
+                    <div className="ww-evo-head">
+                      <span>{evo.name}</span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                        }}
+                      >
+                        <AcornIcon size={13} />
+                        {evo.cost}
+                      </span>
                     </div>
-                    <div
-                      style={{ fontSize: 10.5, color: '#4d3620', marginTop: 2 }}
-                    >
-                      {evo.desc}
-                    </div>
+                    <div className="ww-evo-desc">{evo.desc}</div>
                   </button>
                 );
               })}
@@ -977,12 +1175,12 @@ export default function WhiskerwatchPage() {
             <div
               style={{
                 fontSize: 12,
-                color: '#2b6656',
+                color: '#88f7bf',
                 fontWeight: 700,
-                marginBottom: 8,
+                marginBottom: 9,
               }}
             >
-              Master Evolution Active:{' '}
+              ★{' '}
               {hud.selectedStruct.evo === 'A'
                 ? selDef.evoA?.name
                 : selDef.evoB?.name}
@@ -991,205 +1189,262 @@ export default function WhiskerwatchPage() {
 
           <button
             type="button"
-            className="ww-btn ww-btn-crimson"
-            style={{ width: '100%' }}
+            className="ww-demolish-btn"
             onClick={handleSell}
           >
-            DEMOLISH (+{Math.round(hud.selectedStruct.spent * 0.75)} ACORNS)
+            Demolish (+{Math.round(hud.selectedStruct.spent * 0.75)} Acorns)
           </button>
         </div>
       )}
 
-      {/* BOTTOM RTS RODENT BUILD & HERO DOCK */}
+      {/* BOTTOM HANDCRAFTED RTS COMMAND TRAY */}
       {(hud.state === 'READY' || hud.state === 'WAVE') && !hud.paused && (
-        <div className="ww-dock ww-plate">
-          <button
-            type="button"
-            className={`ww-btn ww-tool-btn ${hud.doraSelected && !hud.buildTool ? 'ww-btn-verdigris' : ''}`}
-            onClick={() => handleSelectHero('dora')}
-            title="Select Dora (Range aura + Crossbow Sniper)"
-          >
-            <Image
-              src="/art/iron-whisker/hero-dora-idle.webp"
-              alt="Dora"
-              width={24}
-              height={24}
-              unoptimized
-              style={{ objectFit: 'contain' }}
-            />
-            <span>[1] DORA</span>
-          </button>
-
-          <button
-            type="button"
-            className={`ww-btn ww-tool-btn ${hud.enzoSelected && !hud.buildTool ? 'ww-btn-verdigris' : ''}`}
-            onClick={() => handleSelectHero('enzo')}
-            title="Select Enzo (Melee choke-blocker + Smoke bomb + Repair)"
-          >
-            <Image
-              src="/art/iron-whisker/hero-enzo-idle.webp"
-              alt="Enzo"
-              width={24}
-              height={24}
-              unoptimized
-              style={{ objectFit: 'contain' }}
-            />
-            <span>[2] ENZO</span>
-          </button>
-
-          <div className="ww-sep" />
-
-          {BUILD_ORDER.map((kind) => {
-            const def = BUILD_DEFS[kind];
-            const active = hud.buildTool === kind;
-            const ok = hud.acorns >= def.cost;
-            return (
+        <div className="ww-tray-wrap">
+          {/* Left: Hero Portraits & Active Skill Crests */}
+          <div className="ww-hero-cluster ww-wood">
+            <div className="ww-hero-pair">
               <button
-                key={kind}
                 type="button"
-                className={`ww-btn ww-tool-btn ${active ? 'ww-btn-brass' : ''}`}
-                style={{ opacity: ok ? 1 : 0.52 }}
-                title={`${def.name} (${def.rodentLabel}, ${def.cost} Acorns): ${def.tagline}`}
-                onClick={() => handlePickTool(kind)}
+                className={`ww-hero-orb${hud.doraSelected && !hud.buildTool ? ' selected' : ''}`}
+                title="Dora [1] · Right-click map to move · Range aura"
+                onClick={() => handleSelectHero('dora')}
               >
+                <span className="ww-keycap">1</span>
                 <Image
-                  src={buildKindArtSrc(kind)}
-                  alt={def.shortName}
-                  width={22}
-                  height={24}
+                  src="/art/iron-whisker/hero-dora-idle.webp"
+                  alt="Dora"
+                  width={36}
+                  height={36}
                   unoptimized
                   style={{ objectFit: 'contain' }}
                 />
-                <span>
-                  [{def.hotkey}] {def.shortName} {def.cost}
-                </span>
               </button>
-            );
-          })}
+              <button
+                type="button"
+                id="ww-dora-skill"
+                disabled={hud.doraSkillCd > 0}
+                className="ww-skill-orb dora"
+                title="Acorn Barrage [C]: 6 piercing bolts + nearby tower haste"
+                onClick={handleDoraVolley}
+              >
+                {hud.doraSkillCd > 0 ? Math.ceil(hud.doraSkillCd) : 'C'}
+              </button>
+            </div>
 
-          <div className="ww-sep" />
+            <div className="ww-hero-pair">
+              <button
+                type="button"
+                className={`ww-hero-orb${hud.enzoSelected && !hud.buildTool ? ' selected' : ''}`}
+                title="Enzo [2] · Right-click map to move · Melee choke-blocker"
+                onClick={() => handleSelectHero('enzo')}
+              >
+                <span className="ww-keycap">2</span>
+                <Image
+                  src="/art/iron-whisker/hero-enzo-idle.webp"
+                  alt="Enzo"
+                  width={36}
+                  height={36}
+                  unoptimized
+                  style={{ objectFit: 'contain' }}
+                />
+              </button>
+              <button
+                type="button"
+                id="ww-enzo-skill"
+                disabled={hud.enzoSkillCd > 0}
+                className="ww-skill-orb enzo"
+                title="Dust Slam [V]: AoE stun, blind, armor shred & barricade repair"
+                onClick={handleEnzoSlam}
+              >
+                {hud.enzoSkillCd > 0 ? Math.ceil(hud.enzoSkillCd) : 'V'}
+              </button>
+            </div>
+          </div>
 
-          <button
-            type="button"
-            disabled={hud.baleCd > 0}
-            className={`ww-btn ${hud.baleCd > 0 ? '' : 'ww-btn-crimson'}`}
-            onClick={handleRollBale}
-          >
-            {hud.baleCd > 0 ? `BALE ${Math.ceil(hud.baleCd)}S` : '[SPC] BALE'}
-          </button>
+          {/* Center: Illustrated Rodent Unit Portrait Deck */}
+          <div className="ww-unit-deck ww-wood">
+            {hoverDef && (
+              <div className="ww-tooltip ww-wood">
+                <div className="ww-tooltip-head">
+                  <span className="ww-tooltip-name">{hoverDef.name}</span>
+                  <span className="ww-tooltip-species">
+                    {hoverDef.rodentLabel}
+                  </span>
+                </div>
+                <div className="ww-tooltip-desc">{hoverDef.tagline}</div>
+              </div>
+            )}
 
-          <button
-            type="button"
-            id="ww-wave-btn"
-            disabled={!hud.canCallWave}
-            className="ww-btn ww-btn-brass"
-            onClick={handleCallWave}
-          >
-            {hud.wave === 0
-              ? 'WAVE 1'
-              : hud.state === 'READY'
-                ? `WAVE ${hud.wave + 1}`
-                : 'NEXT (+20)'}
-          </button>
+            {BUILD_ORDER.map((kind) => {
+              const def = BUILD_DEFS[kind];
+              const active = hud.buildTool === kind;
+              const ok = hud.acorns >= def.cost;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-label={`${def.name} (${def.cost} acorns)`}
+                  className={`ww-unit-card${active ? ' active' : ''}${ok ? '' : ' poor'}`}
+                  onMouseEnter={() => setHoveredKind(kind)}
+                  onMouseLeave={() => setHoveredKind(null)}
+                  onFocus={() => setHoveredKind(kind)}
+                  onBlur={() => setHoveredKind(null)}
+                  onClick={() => handlePickTool(kind)}
+                >
+                  <span className="ww-keycap">{def.hotkey}</span>
+                  <Image
+                    src={buildKindArtSrc(kind)}
+                    alt={def.name}
+                    width={42}
+                    height={44}
+                    unoptimized
+                    style={{ objectFit: 'contain' }}
+                  />
+                  <span className="ww-price-pill">
+                    <AcornIcon size={11} />
+                    {def.cost}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right: Blazing Hay Bale + Carved Brass Wave Horn */}
+          <div className="ww-action-cluster ww-wood">
+            <button
+              type="button"
+              disabled={hud.baleCd > 0}
+              className="ww-bale-btn"
+              title="Reverse-Maze Blazing Hay Bale [Space / B]"
+              onClick={handleRollBale}
+            >
+              <FlameIcon size={20} />
+              <span>
+                {hud.baleCd > 0 ? `${Math.ceil(hud.baleCd)}s` : 'Bale'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="ww-wave-btn"
+              disabled={!hud.canCallWave}
+              className="ww-wave-horn"
+              title="Call Wave [Enter]"
+              onClick={handleCallWave}
+            >
+              <HornIcon size={18} />
+              <span>
+                {hud.wave === 0
+                  ? 'Start'
+                  : hud.state === 'READY'
+                    ? `Wave ${hud.wave + 1}`
+                    : 'Next +20'}
+              </span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* PAUSE OVERLAY */}
+      {/* PAUSE MODAL */}
       {hud.paused && (hud.state === 'READY' || hud.state === 'WAVE') && (
-        <div className="ww-overlay">
-          <div className="ww-broadsheet ww-parchment" style={{ maxWidth: 460 }}>
-            <p className="ww-kicker">Bastion Paused</p>
-            <h2 className="ww-title-h1" style={{ fontSize: 30 }}>
-              Hold the Line
-            </h2>
-            <p className="ww-copy">
-              Current Maze Length: <strong>{hud.pathLen} tiles</strong> ·
-              Raiders Stopped: <strong>{hud.koCount}</strong>
-            </p>
-            <div className="ww-row">
+        <div className="ww-modal-backdrop">
+          <div className="ww-modal-card ww-wood">
+            <p className="ww-modal-kicker">Paused</p>
+            <h2 className="ww-modal-title">Hold the Bastion</h2>
+            <div className="ww-modal-stats">
+              <div className="ww-modal-stat">
+                <strong>{hud.pathLen}</strong>
+                <span>Path Tiles</span>
+              </div>
+              <div className="ww-modal-stat">
+                <strong>{hud.koCount}</strong>
+                <span>Defeated</span>
+              </div>
+              <div className="ww-modal-stat">
+                <strong>{hud.knockbacks}</strong>
+                <span>Pushbacks</span>
+              </div>
+            </div>
+            <div className="ww-modal-actions">
               <button
                 type="button"
-                className="ww-btn ww-btn-brass"
+                className="ww-cta-sm brass"
                 onClick={handleTogglePause}
               >
-                RESUME
+                Resume
               </button>
               <button
                 type="button"
-                className="ww-btn"
+                className="ww-cta-sm"
                 onClick={() => handleStartMap(hud.mapId)}
               >
-                RESTART MAP
+                Restart
               </button>
               <button
                 type="button"
-                className="ww-btn"
+                className="ww-cta-sm"
                 onClick={handleBackToTitle}
               >
-                MAP SELECT
+                Maps
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* VICTORY / DEFEAT OVERLAY */}
+      {/* VICTORY / DEFEAT MODAL */}
       {(hud.state === 'VICTORY' || hud.state === 'DEFEAT') && (
-        <div className="ww-overlay">
-          <div className="ww-broadsheet ww-parchment" style={{ maxWidth: 500 }}>
-            <p className="ww-kicker">
-              {hud.state === 'VICTORY'
-                ? 'Sanctuary Dispatch · Victory'
-                : 'Sanctuary Dispatch · Breached'}
+        <div className="ww-modal-backdrop">
+          <div className="ww-modal-card ww-wood">
+            <p className="ww-modal-kicker">
+              {hud.state === 'VICTORY' ? 'Sanctuary Saved' : 'Bastion Breached'}
             </p>
-            <h2 className="ww-title-h1" style={{ fontSize: 32 }}>
+            <h2 className="ww-modal-title">
               {hud.state === 'VICTORY'
-                ? `${MAPS[hud.mapId].name} Saved!`
+                ? MAPS[hud.mapId].name
                 : 'Lanterns Extinguished'}
             </h2>
-            <p className="ww-copy">
-              {hud.state === 'VICTORY'
-                ? 'Dora, Enzo, and the entire rodent garrison drove off the Iron-Winged Condor!'
-                : 'Snake a longer Hay-Bale switchback maze with Gerbil Fans pushing raiders back into Hamster sap!'}
-            </p>
-            <p
-              style={{
-                fontFamily: "'Courier New', monospace",
-                fontSize: 12.5,
-                fontWeight: 700,
-                marginBottom: 16,
-              }}
-            >
-              MAZE LENGTH: {hud.pathLen} TILES · KOs: {hud.koCount} · GERBIL
-              PUSHBACKS: {hud.knockbacks}
-            </p>
-            <div className="ww-row">
+            <div className="ww-modal-stats">
+              <div className="ww-modal-stat">
+                <strong>{hud.pathLen}</strong>
+                <span>Path Tiles</span>
+              </div>
+              <div className="ww-modal-stat">
+                <strong>{hud.koCount}</strong>
+                <span>Defeated</span>
+              </div>
+              <div className="ww-modal-stat">
+                <strong>{hud.knockbacks}</strong>
+                <span>Pushbacks</span>
+              </div>
+            </div>
+            <div className="ww-modal-actions">
               {hud.state === 'VICTORY' && (
                 <button
                   type="button"
                   id="ww-endless-btn"
-                  className="ww-btn ww-btn-verdigris"
+                  className="ww-cta-sm jade"
                   onClick={handleContinueEndless}
                 >
-                  CONTINUE ENDLESS (+60)
+                  Endless Mode (+60)
                 </button>
               )}
               <button
                 type="button"
-                className="ww-btn ww-btn-brass"
+                className="ww-cta-sm brass"
                 onClick={() => handleStartMap(hud.mapId)}
               >
-                PLAY AGAIN
+                Play Again
               </button>
               <button
                 type="button"
-                className="ww-btn"
+                className="ww-cta-sm"
                 onClick={handleBackToTitle}
               >
-                OTHER MAPS
+                Maps
               </button>
-              <Link className="ww-btn" href="/">
-                MAIN ARCADE
+              <Link className="ww-cta-sm" href="/">
+                Arcade
               </Link>
             </div>
           </div>
