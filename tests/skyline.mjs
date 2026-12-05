@@ -11,7 +11,8 @@ import { CORE, TOKEN_BASE, NEW_DISTRICTS, liveDistricts, districtAt, districtPad
 import { EDGE, edgeOf, inRegion } from '../.checks/skyline-world.js';
 import { TOKEN_KEYS, TOKEN_KEY_MAX } from '../.checks/skyline-free.js';
 import { createHash } from 'node:crypto';
-const hash = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
+// (numbers rounded to 1e-6, so a trig result's last bit, which differs between macOS and Linux, doesn't move a hash)
+const hash = (v) => createHash('sha256').update(JSON.stringify(v, (k, x) => typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x)).digest('hex').slice(0, 16);
 /** the new districts in play (none until packet I): the checks below grow with them */
 const NEW_LIVE = liveDistricts().filter((d) => NEW_DISTRICTS.includes(d.id));
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
@@ -167,7 +168,7 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
   const st = new SkylineGame({ seed: 1 }); ok(!st.free && st.pads === PADS && st.solids === SOLIDS, 'the story keeps its own five pads and its solids');
   // the first five districts' lists are pinned as they were on 05-12-2026: a new district in play only adds after them
   ok(hash(TOKENS.slice(0, 70)) === '68b41cbda8f47cf9' && hash(FREE_PADS.slice(0, 26)) === '0dc4ee926bc2ddc0' && hash(LOOPS.slice(0, 19)) === '3311d21c1793ebc8' && hash(STALLS.slice(0, 5)) === '894571f7d8797c9c' && hash(COURSES.slice(0, 8)) === '839c51d022d4c137', "the first districts' tokens, pads, loops, stalls and courses are as they were, in order");
-  ok(NEW_LIVE.length || (hash(SITES) === '9f802e4f633264f7' && hash(FREE_SOLIDS) === 'b6ed35fcbdf73319'), 'with no new district in play, the calls and the solids are as they were');
+  ok(NEW_LIVE.length || (hash(SITES) === '9f802e4f633264f7' && hash(FREE_SOLIDS) === '0dcc422d1e717d92'), 'with no new district in play, the calls and the solids are as they were');
   ok(TOKEN_KEYS.length === TOKENS.length && TOKEN_KEYS.slice(0, 70).every((k, i) => k === i) && new Set(TOKEN_KEYS).size === TOKEN_KEYS.length && TOKEN_KEYS.every((k) => k < TOKEN_KEY_MAX), 'every token has its own save key, the first seventy their index');
   ok(NEW_DISTRICTS.every((id, i) => TOKEN_BASE[id] === 70 + 10 * i) && TOKEN_KEY_MAX === 120, 'each new district owns ten save keys, fixed whatever order they go ready in (Sentosa 70 ... Changi 110)');
   for (const d of NEW_LIVE) { const i0 = TOKENS.indexOf(d.collectibles[0]); ok(d.collectibles.length === 10 && d.collectibles.every((_, i) => TOKEN_KEYS[i0 + i] === TOKEN_BASE[d.id] + i), `${d.name}'s ten tokens save as ${TOKEN_BASE[d.id]} onwards, whatever else is in play`); }
