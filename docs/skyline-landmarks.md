@@ -16,15 +16,14 @@ The game draws these models: `lib/skyline-districts.ts` points the ten landmarks
 blender -b -P art/blender/skyline_landmarks.py -- --src "$SKYLINE_LANDMARKS_SRC" --sheets /path/to/sheets
 blender -b -P art/blender/skyline_landmarks.py -- --only mbs,helix       # rebuild some GLBs only
 blender -b -P art/blender/skyline_landmarks.py -- --only merlion --from-mesh /path/to/merlion-hf.glb
-blender -b -P art/blender/skyline_landmarks.py -- --only mariamman,buddha-tooth,artscience \
-  --from-mesh mariamman=/path/painted-mariamman.glb,buddha-tooth=/path/painted-buddhatooth.glb,artscience=/path/painted-artscience.glb \
-  --paintings /path/to/paintings
+blender -b -P art/blender/skyline_landmarks.py -- --only mariamman \
+  --from-mesh mariamman=/path/painted-mariamman.glb --paintings /path/to/paintings
 ```
 
 - `--src` is only needed when a `hd/*.webp` tile is missing; it points at the Codex paintings (`<name>.png`).
-- `--from-mesh` gives the generated meshes as `name=path` pairs, for `merlion`, `mariamman`, `buddha-tooth` and `artscience`; a bare path is the Merlion's. Each can also come from `$SKYLINE_<NAME>_MESH` (`SKYLINE_MERLION_MESH`, `SKYLINE_BUDDHA_TOOTH_MESH`, ...). See **The art** for where they come from. A landmark without its mesh is not rebuilt: a full run leaves its GLB as it is, and `--only <name>` stops with a message.
-- `--paintings` (or `$SKYLINE_LANDMARKS_PAINTINGS`) is the folder with the Codex paintings the three untextured meshes were made from (`painted-mariamman.png`, `painted-buddhatooth.png`, `painted-artscience.png`). They are projected back onto the meshes for their colour. It defaults to each mesh's own folder.
-  - `SKYLINE_MERLION_DEBUG=/some/folder` also writes the raw bakes (`bakes.npz`, and `<material>-bakes.npz` for the other three) and the mouth finder's depth map (`mouth-depth.png`) there.
+- `--from-mesh` gives the generated meshes as `name=path` pairs, for `merlion` and `mariamman`; a bare path is the Merlion's. Each can also come from `$SKYLINE_<NAME>_MESH` (`SKYLINE_MERLION_MESH`, `SKYLINE_MARIAMMAN_MESH`). See **The art** for where they come from. A landmark without its mesh is not rebuilt: a full run leaves its GLB as it is, and `--only <name>` stops with a message.
+- `--paintings` (or `$SKYLINE_LANDMARKS_PAINTINGS`) is the folder with the Codex painting the untextured gopuram mesh was made from (`painted-mariamman.png`). It is projected back onto the mesh for its colour. It defaults to each mesh's own folder.
+  - `SKYLINE_MERLION_DEBUG=/some/folder` also writes the raw bakes (`bakes.npz`, and `hd-mariamman-bakes.npz` and `hd-mariamman-far-bakes.npz` for the gopuram) and the mouth finder's depth map (`mouth-depth.png`) there.
 - `--fast` lowers the bake samples, for quick looks.
 - After export, every GLB is loaded back and checked: it decodes, every mesh has UVs, and the node names, materials, triangles and three.js bounds are reported.
 
@@ -39,9 +38,9 @@ Each model is one node with its origin at the middle of its base. Its front face
 | `mbs.glb` | `mbs`, `mbs-lod1` | 5,754 | 1,318 | (-6.25, 0, -44) → (6.25, 63.44, 36) |
 | `esplanade.glb` | `esplanade-dome`, `esplanade-dome-lod1` | 3,416 | 856 | (-1.07, 0, -0.96) → (1.05, 0.79, 0.96) |
 | `helix.glb` | `helix`, `helix-lod1` | 13,780 | 3,716 | (-27.97, 0, -4.34) → (27.97, 10.44, 6.02) |
-| `artscience.glb` | `artscience`, `artscience-lod1` | 11,731 | 2,824 | (-12.8, 0, -12.8) → (12.8, 26.02, 12.8) |
+| `artscience.glb` | `artscience`, `artscience-lod1` | 11,676 | 2,996 | (-12.8, 0, -12.8) → (12.8, 26.03, 12.8) |
 | `fullerton.glb` | `fullerton`, `fullerton-lod1` | 5,802 | 1,026 | (-9.35, 0, -11.35) → (9.35, 19.59, 12.17) |
-| `buddha-tooth.glb` | `buddha-tooth`, `buddha-tooth-lod1` | 6,000 | 1,500 | (-12.55, 0.02, -13.46) → (12.5, 28.06, 15.03) |
+| `buddha-tooth.glb` | `buddha-tooth`, `buddha-tooth-lod1` | 3,658 | 886 | (-12.5, 0, -13.49) → (12.5, 28.02, 15.1) |
 | `mariamman.glb` | `mariamman`, `mariamman-lod1` | 7,510 | 1,832 | (-14, 0, -13.01) → (14, 18.44, 14.98) |
 | `flyer.glb` | `flyer`, `flyer-lod1` | 552 | 240 | (-15.88, -0.45, -3.99) → (15.88, 32, 3.99) |
 | `flyer.glb` | `flyer-wheel` (child of `flyer`), `flyer-wheel-lod1` | 14,672 | 3,072 | (-29.16, 0.92, -2.67) → (29.14, 59.08, 2.67) |
@@ -57,12 +56,14 @@ The scene swaps every material for a toon one by name and caches one material pe
 - **`hd-<tex>`** carries no image. The scene should load `hd/<tex>.webp` (see **Integration**). The UVs are in tile units, like every other tile, with repeat (1, 1).
   - `hd-mbs-glass`: tile 11 × 11 m.
   - `hd-esplanade-glass`: 3.2 m.
+  - `hd-frp`: 7 m, with the seams running along each finger.
   - `hd-fullerton-wall`: 2.4 × 5 m, one bay and two storeys, with the windows centred between the columns.
-  - The `hd-frp`, `hd-temple-wall` and `hd-temple-roof` tiles went with the hand-built ArtScience, Buddha Tooth and gopuram on 05-12-2026 (see **The art**).
+  - `hd-temple-wall`: one storey per tile, four window bays.
+  - `hd-temple-roof`: 4 m, with the tile columns running down the slope.
 - **`hd-merlion`** and **`hd-esplanade`** carry their own embedded WebP images: a baked albedo and a tangent-space normal map.
   - The albedo already has ambient occlusion multiplied in (and, on the Esplanade, cavity), so it reads correctly through the scene's base-colour-only path (`old.map`).
   - `hd-esplanade` is used by `esplanade-dome-lod1` only. Its albedo is the LOD0 spikes, baked down.
-- **`hd-mariamman`**, **`hd-buddha-tooth`** and **`hd-artscience`** (LOD0, 1024) and their **`-far`** twins (LOD1, 512) carry an embedded WebP albedo only, with occlusion in it. Each level has its own material and map: the far level is a separate decimation of the source with its own UVs (see **The art**), so the two can't share one. The names are new, so the per-name cache can't mix them with anything.
+- **`hd-mariamman`** (LOD0, 1024) and its **`-far`** twin (LOD1, 512) carry an embedded WebP albedo only, with occlusion in it. Each level has its own material and map: the far level is a separate decimation of the source with its own UVs (see **The art**), so the two can't share one. The names are new, so the per-name cache can't mix them with anything.
 - **`gopuram`** (the old embedded Sri Mariamman painting) is no longer used by the HD models. The districts' `chinatown.glb` still uses it, so its tile stays.
 - **Names shared with `skyline_city.py`** keep that script's colours exactly: `c-*`, `glass-clear`, `c-water`, `c-light`, `c-glass`, `palm`, `plaza`, `grass` and `skypark-top`.
 - **New flat colours.** No districts GLB uses these names, so the per-name cache can't mix them up. The scene reads every colour from the GLB's own material (`old.color`), so no colour table needs adding:
@@ -78,8 +79,8 @@ The scene swaps every material for a toon one by name and caches one material pe
 ## Integration (what `lib/skyline-city.ts` needs)
 
 1. **Load the new files.** Every landmark's `model` in `lib/skyline-districts.ts` changes from a district file to its `hd/` file, with the node name unchanged. That is all ten: `merlion`, `mbs`, `esplanade-dome`, `helix`, `artscience`, `fullerton`, `buddha-tooth`, `mariamman`, `flyer` (with `flyer-terminal`) and `stadium`. For example, `kallang.glb#stadium` becomes `hd/stadium.glb#stadium`. The `bay.glb#merlion-spout` line in `skyline-city.ts` becomes `hd/merlion.glb#merlion-spout`.
-2. **Texture path for `hd-` names.** Add the `hd-*` tile names to `TEX` (three since 05-12-2026: `hd-mbs-glass`, `hd-esplanade-glass`, `hd-fullerton-wall`). Map a name `hd-x` to `art('hd/x.webp')`, because the current `tex(n)` loads `art(n + '.webp')`.
-   - `hd-merlion`, `hd-esplanade` and the three generated landmarks' materials should *not* go in `TEX`. They bring their own map.
+2. **Texture path for `hd-` names.** Add the six `hd-*` tile names to `TEX`. Map a name `hd-x` to `art('hd/x.webp')`, because the current `tex(n)` loads `art(n + '.webp')`.
+   - `hd-merlion`, `hd-esplanade`, `hd-mariamman` and `hd-mariamman-far` should *not* go in `TEX`. They bring their own map.
    - Their normal maps are optional. Passing `old.normalMap` through to the toon material would add the mesh's fine detail on the Merlion close up, but the baked albedo reads correctly without it.
 3. **LODs.** Add these to `LODS`: `mbs`, `fullerton`, `buddha-tooth`, `mariamman` and `flyer-terminal`. `merlion`, `artscience`, `helix` and `stadium` are already in it.
 4. **Flyer.** The `flyer` LOD needs its wheel child on both levels. `getObjectByName('flyer-wheel')` finds only LOD0's wheel, so the turning code must also turn `flyer-wheel-lod1`, or turn whichever level is visible.
@@ -105,7 +106,8 @@ The scene swaps every material for a toon one by name and caches one material pe
   - It sits at the front (river) edge, its centre 9.4 m from the roof's middle, so it is well outside the pad (r 5.5).
   - The solid block is unchanged, so the lantern is decoration you can fly through.
   - The entrance steps reach 0.8 m in front of the block.
-- **Buddha Tooth.** Since 05-12-2026 a generated mesh, fitted to the old model's bounds: 25 m wide (x), 28.6 m deep and 28 m to the ridge ornaments (the collider box is 24 m high). The mesh was about 1.7 times as deep as wide; the fit keeps the old depth, so the temple is about two-thirds as deep as the mesh against its width. The front stairs reach 2 m in front of the box, as the old porch did. They are not solid.
+- **Buddha Tooth.** The top roof's ridge ornaments reach 28.0 m (the old model reached 28.1 m; the collider box is 24 m).
+  - The front porch and steps reach 2.1 m in front of the box. They are not solid.
 - **Helix.** It is gently bowed in plan, about 0.9 m at mid-span. At mid-span the bow carries the outer helix up to 0.9 m outside the engine's straight capsule (r 3.4) on one side, and leaves the same gap inside it on the other. A hero brushing the bridge at mid-span may touch air or pass slightly into the steel; widening the capsule to r 4.3 would contain it all. At integration the engine's solid became four r 3.5 capsules along the bow, which holds every strand (only the decorative pod struts poke out) and keeps the fly-under tokens at 1.8 m clear; a single r 4.3 capsule would have reached down onto them.
   - The four viewing pods hang 4.6 m off the bay side at deck height, outside the capsule. They are not solid.
 - **MBS.** The plinth band is 12.5 m wide, 0.25 m more than the old ±6.25; the SkyPark edge sets the ±6.5 bounds. The SkyPark keeps the engine's park box (y 56–60, z -14 to 66 world).
@@ -114,7 +116,7 @@ The scene swaps every material for a toon one by name and caches one material pe
   - Each tower is two glass slabs that splay apart to the ground: the west slab leans in straight, the east slab curves, and they meet at 30 m over a gap 5.8 m wide at the base (sky shows through above a 4.5 m lobby). Above 30 m the block is plumb and 8.6 m wide (x -4.4 to 4.2), so it leaves air inside the 12 m solid above the legs. The north and south faces bow out gently, 5 m from the tower's centre line at the middle and 4.5 m at the edges, so the towers stay inside the 10 m depth. White floor bands every 2.75 m (LOD0 only) stand 7 cm proud.
   - At integration the engine's tower boxes stayed the full 12 m wide. A box stepped in to the plumb 8.6 m above 30 m left a pocket under the SkyPark's overhanging lip, and every story bot climbing the tower face wedged there; so a hero can stop up to about 1.7 m off the glass above the legs.
 - **Esplanade.** The shell is no longer a hemisphere. It is pressed lower (0.7 of the unit height), narrower across (0.9) and lopsided: the -x end is fuller and higher and the crown leans 0.1 towards it. It now fills less of the unit dome: the spikes reach 0.79 up and ±0.96 across before the scene's scale, against 1.07 everywhere before. The engine's `dome` solids are still the full ellipsoids (15, 13, 13) and (12, 10, 11), so a hero would now bump into air up to about 2.7 m over the drawn crown. At integration, set the solids to about (15, 10.3, 12.5) and (12, 7.9, 10.6) to match. Done at integration: `ESPLANADE.domes` in `lib/skyline-game.ts` holds those solids, and `ESPLANADE.draw` keeps the scene's (15, 13, 13) and (12, 10, 11) model scale. The kite and fall sites over the domes came down to match.
-- **ArtScience.** Since 05-12-2026 a generated mesh: a wide lotus bowl of ten fingers on a narrow glazed base, scaled evenly in plan to reach r 12.6 (inside the solid's r 13) and to 26 m at its tallest tip. Its shortest fingers (about 19.3 m) already face the SkyPark (+x, -z in three.js), as the old model's did, so it is not turned. The mesh's own cup bottoms out at 13.5–15 m, under the pad (y 19), so the script adds the old model's ivory dish over it: a rim at 19.2 m reaching 8 m out, down to the rain pool at 18 m, with steel ribs on LOD0, and the lily pond (r 12.8). The fingers' inner faces at 19 m stand 8.2–9.6 m out, so a thin ring of the cup shows round the dish.
+- **ArtScience.** Ten broad, gently cupped petals of different lengths, from 17.2 m on the side facing the SkyPark (+x, -z in three.js) to 26 m on the far side. They rise out of the ground ring and lean out to 12 m, inside r 12.8. A slim ivory core flares at the top into a dish, from a rim at 19.2 m down to a rain pool at 18 m, with steel ribs on LOD0. The pad (y 19) sits over the dish. The shortest petals end below the rim, so it shows over them.
 - **Mariamman.** Since 05-12-2026 the gopuram is a generated mesh; the compound (walls, hall, domes, plaza) is still parametric and unchanged. The gopuram keeps the old one's box: 12 m wide, 6 m deep from the front at -15 (three.js z 15) and 18.4 m high including the kalasams (the solid is 18). The mesh's plan was square, so the gopuram is about half as deep as the mesh against its width; from the side it reads as a slab, as the real tower's narrow side does.
 - **Stadium.**
   - The roof's opening over the pitch, 30 × 44 m, is drawn closed in translucent ETFE (`glass-clear`), rimmed, with the retractable panels parked each side. The seats and pitch show through it.
@@ -145,16 +147,16 @@ The scene swaps every material for a toon one by name and caches one material pe
 ## Budgets
 
 - **Triangles, all ten landmarks:**
-  - LOD0: 101,045, of which 23,000 are the Merlion.
-  - LOD1: 28,012.
+  - LOD0: 98,648, of which 23,000 are the Merlion.
+  - LOD1: 27,570.
   - The Stadium's LOD1 is the one above a third: 3,796 against 7,564, because the dome keeps enough rings for its stripes and opening.
-- **GLBs:** 4.7 MB in total, meshopt with embedded WebP.
+- **GLBs:** 4.2 MB in total, meshopt with embedded WebP.
   - The largest is `merlion.glb` at 0.81 MB: 23k + 7.5k triangles plus a 1024 albedo and normal.
-  - The three generated landmarks after it: `mariamman.glb` 0.64 MB, `buddha-tooth.glb` 0.59 MB and `artscience.glb` 0.45 MB, each a 1024 and a 512 albedo. The smallest is `mbs.glb` at 0.2 MB.
-- **Generated landmarks:** LOD0 and LOD1 at most Mariamman's gopuram 7,000 and 1,400 (the compound adds about 500 and 430), the Buddha Tooth 6,000 and 1,500, and ArtScience's lotus 9,500 and 2,400 (the dish, pond and ribs add about 2,200 and 420).
-  - The Buddha Tooth's cap in `tests/skyline-models.mjs` went from 5,000 to 7,500 for the file. At the old 3.7k + 0.9k the generated temple's stacked eaves melt into lumps; 6,000 keeps each roof tier and its upturned corners apart at chase distance. It is still the third-lightest landmark.
+  - `mariamman.glb` is next at 0.64 MB, with its gopuram's 1024 and 512 albedos.
+  - The smallest is `buddha-tooth.glb` at 0.14 MB.
+- **Mariamman's gopuram:** LOD0 at most 7,000 triangles and LOD1 at most 1,400; the compound adds about 500 and 430. The file is 9,342 against the test's 10,000.
   - The far gopuram is remeshed (voxels of 0.3 m) before it is decimated: the mesh's many little openings between figures are each a handle the collapse won't remove, so it stalls at about 2,100. The voxel pass closes them, and at 180 m they don't show.
-- **Tiles:** five WebP in `hd/`, 0.94 MB. `merlion-mosaic.webp` and `merlion-granite.webp` are bake sources only; the scene does not load them.
+- **Tiles:** eight WebP in `hd/`, 1.2 MB. `merlion-mosaic.webp` and `merlion-granite.webp` are bake sources only; the scene does not load them.
 - **Merlion:** LOD0 at most 23,000 triangles, LOD1 at most 7,500, the spout 984 and 180: 31,664 against the test's 32,000 for the file. The script decimates until each level is at or under its budget.
 - **Esplanade spikes:** they stand about 8.5% of the unit radius proud of the shell, about 1 m on the big dome.
 
@@ -184,8 +186,8 @@ Against the brief's limits:
      - **Pedestal.** Below 1.3 m it is the Codex granite tile wrapped round, with the painting's block joints kept as shade.
      - **Occlusion.** The fresh occlusion multiplies over everything, tinted cool.
   7. **The jet** is aimed at the mouth found on the mesh (see **Integration**, step 6).
-- **Sri Mariamman (the gopuram), the Buddha Tooth Relic Temple and ArtScience.** Remade on 05-12-2026 from generated meshes, in the Merlion's way, by the generated-mesh section of the script (`gen_part` and the functions before it):
-  1. **The pictures.** Codex painted each as a museum miniature on white (`painted-mariamman.png`, `painted-buddhatooth.png`, `painted-artscience.png`, 1254 × 1254). Each prompt is a subject line followed by the common suffix:
+- **Sri Mariamman's gopuram.** Remade on 05-12-2026 from a generated mesh, in the Merlion's way, by the generated-mesh section of the script (`gen_part` and the functions before it). The Buddha Tooth and ArtScience were made the same way in the same round and rejected (see below), so their prompts and meshes are listed here too.
+  1. **The pictures.** Codex painted each as a museum miniature on white (`painted-mariamman.png`, and `painted-buddhatooth.png` and `painted-artscience.png` for the rejected two, 1254 × 1254). Each prompt is a subject line followed by the common suffix:
      - mariamman: "Subject: the gopuram entrance tower of the Sri Mariamman Temple in Chinatown, Singapore, with its short entrance base. A tall tapering six-tier Dravidian tower crowded with many small brightly painted sculpted Hindu deity figures, cows and ornamental niches on every tier, topped by a barrel-vault crown with a row of golden finials. Bright pastel colours: blues, pinks, yellows, greens and gold on a cream base."
      - buddhatooth: "Subject: the Buddha Tooth Relic Temple in Chinatown, Singapore. A tall Tang-dynasty style temple building of several stacked storeys with deep sweeping dark-tiled roofs with upturned eaves at every level, deep red columns and walls, gold ornament and trim, white stone base and steps at the front."
      - artscience: "Subject: the ArtScience Museum at Marina Bay, Singapore. The white lotus-flower building: ten curved petal-like 'fingers' of different heights rising from a round base and curving upward and outward, each with a flat glazed tip, smooth white fibreglass-like skin with faint panel seams, sitting on its low round podium."
@@ -195,10 +197,14 @@ Against the brief's limits:
      - `painted-buddhatooth.glb`: `e16a88f056ea0dfeb2f20010713ff65f18a177fc2f313a6efb297c4a1c7ed478`
      - `painted-artscience.glb`: `5440c5a9b3a12cad5277909e8f8b6625d0640330855f9f0a1687315c23d0ebba`
      - A photo-based Mariamman (`DSCF7892-scaled.glb`, `f27ce5c012f354cb08fc8708af5d34a9f31dac52ecbaafe112e2f39f4b270159`) came from the same run. It was not used: it carries a slab of ground and back wall, and has no painting to project.
-  3. **Cleaned and fitted** like the Merlion (welded, floaters dropped). ArtScience's ground slab is cut off first (everything up to the top of its wide rim). Each is fitted to the old model's bounds (see **Deviations**); the three were already facing glTF +z, so none is turned.
-  4. **The painting's camera.** The mesh's orthographic silhouette is matched to the painting's (everything but the white background), over yaw and pitch in 1° steps, by intersection over union; each candidate is framed to the painting by its bounds. The search keeps to the front-right (yaw 5–40° or 15–50°, pitch 8–35°), as the prompt asked, because a symmetric mesh also matches its mirror view. Found: Mariamman yaw 15°, pitch 13° (IoU 0.89); the Buddha Tooth 15°, 8° (0.86); ArtScience 17°, 18° (0.88).
-  5. **Decimated and baked.** LOD0 and LOD1 are each decimated from the 60k mesh and given their own smart UVs. Cycles bakes the 60k mesh onto each: ambient occlusion (2 m and 0.35 m), the position and the object-space normal. The other models are hidden from the bakes, and the low mesh is kept out of the occlusion.
-  6. **Coloured** (`paint_project`, `gen_colour`). Each texel takes the painting's colour where the painting sees it: facing the camera, not hidden behind the rest of the mesh (a depth map cast along the view), and not on the background or the silhouette's rim. The temples also look up their left-right and front-back mirror twins, so the unseen sides and back wear the seen ones. What no view reaches takes the painting's typical (median) colour for its height (1.5 m bands) and facing (up, sideways, down); undersides that are never seen are cream (Mariamman), red (the Buddha Tooth) or ivory (ArtScience). The fingers of ArtScience differ too much to lend each other colour, so its unseen side is coloured by height. The occlusion multiplies over it, softly, because the painting has its own shading. The gopuram's albedo is also lifted (a 0.75 gamma, and softer occlusion): its crowded figures came out darker than the old flat-painted tiers and all but vanished at night.
+  3. **Cleaned and fitted** like the Merlion (welded, floaters dropped), into the old gopuram's box (see **Deviations**). It was already facing glTF +z, so it is not turned.
+  4. **The painting's camera.** The mesh's orthographic silhouette is matched to the painting's (everything but the white background), over yaw and pitch in 1° steps, by intersection over union; each candidate is framed to the painting by its bounds. The search keeps to the front-right (yaw 5–40° or 15–50°, pitch 8–35°), as the prompt asked, because a symmetric mesh also matches its mirror view. Found: yaw 15°, pitch 13° (IoU 0.89).
+  5. **Decimated and baked.** LOD0 and LOD1 are each decimated from the 60k mesh (LOD1 after the voxel pass, see **Budgets**) and given their own smart UVs. Cycles bakes the 60k mesh onto each: ambient occlusion (2 m and 0.35 m), the position and the object-space normal. The other models are hidden from the bakes, and the low mesh is kept out of the occlusion.
+  6. **Coloured** (`paint_project`, `gen_colour`). Each texel takes the painting's colour where the painting sees it: facing the camera, not hidden behind the rest of the mesh (a depth map cast along the view), and not on the background or the silhouette's rim. It also looks up its left-right and front-back mirror twins, so the unseen sides and back wear the seen ones. What no view reaches takes the painting's typical (median) colour for its height (1.5 m bands) and facing (up, sideways, down); undersides that are never seen are cream. The occlusion multiplies over it, softly, because the painting has its own shading. The gopuram's albedo is also lifted (a 0.75 gamma, and softer occlusion): its crowded figures came out darker than the old flat-painted tiers and all but vanished at night.
+- **Buddha Tooth and ArtScience.** Kept hand-built. Both were remade from their generated meshes by the same steps (the Buddha Tooth fitted to the old bounds at 6,000 and 1,500 triangles; ArtScience scaled to r 12.6 and 26 m, its ground slab cut off and the old dish added over its cup) and rejected at review on 05-12-2026:
+  - **ArtScience.** At game distance the generated lotus reads as a chunky pot: the fingers merge into a thick rough bowl and the added dish looks like a lid. The hand-built one is a sleek lotus whose separate fingers read from every side.
+  - **Buddha Tooth.** The generated temple is busy and smeared (the painting's detail projected onto lumpy eaves), and dark at night. The hand-built red pagoda's clean storeys and tiled roofs fit the toon style better.
+  - The `--from-mesh` tooling can still take a mesh for any landmark given a spec in the script; these two have none, and are built as before with their `hd-frp`, `hd-temple-wall` and `hd-temple-roof` tiles.
 - **Esplanade.** Kept as it is. Its generated mesh (`painted-esplanade.glb`, `1fd41a4cd2c1425daea08d452d6a49a9a907c72214d9b3f80b3aef52ffb4f3b3`, same prompt suffix, subject "the Esplanade - Theatres on the Bay, Singapore: its two large rounded glass domes side by side, the bigger and smaller, each covered all over in thousands of triangular pointed aluminium sunshade fins that give a spiky 'durian' texture, silver-grey with a soft champagne tint, on a low curved podium.") came out smooth: the fins are a faint ripple. Cut to the big dome and decimated to the 3.4k budget, it is a soft blob with cut debris at the saddle, while the hand-built dome's spikes are what reads as the Esplanade at every distance. The scene draws one unit dome twice and ignores normal maps, so the spikes can't come from a bake either.
 - **Esplanade LOD1.** The LOD0 spikes are baked onto a smooth shell in the same way.
 - **Everything else** is built parametrically in the script.
@@ -216,8 +222,12 @@ The prompts:
 - **mbs-glass** (refs: glass-a, esplanade): "the glass curtain wall of a Marina Bay Sands hotel tower in Singapore, a section eight storeys tall and eight bays wide: blue-green reflective glass with a slim white-silver horizontal floor band at every storey (the strongest lines), thinner silver vertical mullions, soft sky and cloud reflections, a few windows a little lighter or darker."
   - It is graded on import to half saturation and 1.12 gain, because MBS's glass is a pale blue-grey.
 - **esplanade-glass** (refs: glass-a, esplanade): "the inner glass skin of the Esplanade theatre domes in Singapore seen from outside up close: dark smoky blue-grey glass panes in a grid of triangular steel frames, with a warm amber-gold glow of interior lights shining through some panes."
+- **frp** (refs: lotus): "the white fibre-reinforced-polymer skin of the ArtScience Museum's lotus petals in Singapore: smooth pearly white with a very faint woven fibre sheen, crossed by thin long gently curving stainless-steel seam lines running in one direction about a quarter of the width apart, soft subtle shading."
 - **fullerton-wall** (refs: colonial): "one bay of the Fullerton Hotel's grey-cream granite facade in Singapore, two storeys tall: finely jointed ashlar granite blocks, one tall recessed window per storey with a dark glazed sash, a moulded granite surround and a small cornice ledge over it, no columns."
-- **frp**, **temple-wall** and **temple-roof** (the hand-built ArtScience's and Buddha Tooth's tiles) are retired with those models, and the files are gone from `hd/`; their prompts are in the history of this file.
+- **temple-wall** (refs: colonial): "the wall of the Buddha Tooth Relic Temple in Singapore's Chinatown, Tang dynasty style: deep vermilion-red plastered wall and round red columns, gold trim bands, and dark wooden lattice windows with gold edges, one storey tall, no roof, no eaves. Exactly four identical evenly spaced window bays across, so it repeats seamlessly side to side."
+- **temple-roof** (refs: colonial, TOP prefix): "rows of dark charcoal grey-black glazed clay barrel roof tiles on a Tang-style Chinese temple roof, seen straight on: neat parallel rows of rounded cover tiles with darker channels between them, subtle sheen, slight weathering. Even tone across the whole image, exactly twelve identical tile columns, so it repeats seamlessly."
+
+The first temple wall and roof paintings did not tile and were repainted with the "exactly four" and "exactly twelve" sentences.
 
 ## Not done
 
