@@ -68,8 +68,14 @@ const RIGS = [
   { file: 'rig-kite.glb', min: 2500, cap: 4000, clips: [...BODY, 'sag', ...range('pull', 6)], anchors: ['dock'],
     parts: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`pull-${i}`, [`cable.${i}`, `pin.${i}`]])), body: ['dock', 'idle', 'move', 'windup', 'attack', 'hurt', 'sag'], bodyBones: ['kite', 'core', 'tail.1', 'tail.2'] },
   { file: 'rig-crawler.glb', min: 2500, cap: 4000, clips: BODY, anchors: ['dock', 'muzzle', 'ball'], parts: {} },
-  // packet K2's rigs for chapters 6 to 9 (art/blender/skyline_kaki_rigs2.py): checked by the same rules once they are there
-  ...['lifter', 'ribbon', 'spray', 'bottler'].map((x) => ({ file: `rig-${x}.glb`, min: 2500, cap: 4000, clips: ['dock', 'idle', 'hurt', 'defeat'], anchors: ['dock'], parts: {}, later: true })),
+  // packet K2's rigs for chapters 6 to 9 (art/blender/skyline_kaki_rigs2.py; docs/skyline-chapters-notes/K2.md)
+  { file: 'rig-lifter.glb', min: 2500, cap: 4000, clips: [...BODY, 'drop-1', ...range('pop', 6)], anchors: ['dock', 'muzzle'],
+    parts: { 'drop-1': ['claw'], ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`pop-${i}`, [`pod.${i}`]])) }, body: BODY.slice(0, 6), bodyBones: ['frame', 'cab', 'globe', ...range('rotor', 6).map((x) => x.replace('-', '.'))] },
+  { file: 'rig-ribbon.glb', min: 2500, cap: 4000, clips: [...BODY, ...range('ping', 2), ...range('unwrap', 3)], anchors: ['dock', 'muzzle', 'bulb.1', 'bulb.2'],
+    parts: { ...Object.fromEntries([1, 2].map((i) => [`ping-${i}`, [`antenna.${i}`]])), ...Object.fromEntries([1, 2, 3].map((i) => [`unwrap-${i}`, [`wrap.${i}`]])) }, body: BODY.slice(0, 6), bodyBones: ['frame', 'body', 'cab', 'spool', 'arm.1', 'arm.2'] },
+  { file: 'rig-spray.glb', min: 2500, cap: 4000, clips: [...BODY, 'swap-1'], anchors: ['dock', 'muzzle'], parts: { 'swap-1': ['shield'] }, body: BODY.slice(0, 6), bodyBones: ['body', 'cab', 'can.1', 'can.2', 'nozzle'] },
+  { file: 'rig-bottler.glb', min: 2500, cap: 4000, clips: ['dock', 'idle', 'windup', 'attack', 'hurt', 'defeat', ...range('shut', 6)], anchors: ['dock', 'muzzle', 'mouth'],
+    parts: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`shut-${i}`, [`valve.${i}`]])), body: ['dock', 'idle', 'windup', 'attack', 'hurt'], bodyBones: ['frame', 'bottle', 'funnel', 'cab'] },
 ];
 for (const R of RIGS) {
   const f = art(`kaki/${R.file}`);
@@ -99,6 +105,17 @@ for (const R of RIGS) {
     const uv = m.read(p.attributes.TEXCOORD_0); ok(uv.every((v, k) => v >= -1e-4 && v <= (k % 2 ? 0.5 : 0.25) + 1e-4), `${R.file}: the screen shows the atlas's first cell`);
   }
 }
+// K2: the lifter's gift-wrapped globe is a plain mesh node riding the globe bone, so a drawer can lift it off the rig when
+// it drops; and each K2 rig's extras name its weak spots
+{
+  const { j } = load(art('kaki/rig-lifter.glb')), i = j.nodes.findIndex((q) => q.name === 'globe-gift'), par = j.nodes.find((q) => q.children?.includes(i));
+  ok(i >= 0 && j.nodes[i].mesh !== undefined && j.nodes[i].skin === undefined && par?.name === 'globe', `rig-lifter.glb: globe-gift is a plain mesh on the globe bone (${par?.name})`);
+  for (const x of ['lifter', 'ribbon', 'spray', 'bottler']) {
+    const { j: q } = load(art(`kaki/rig-${x}.glb`)), ex = JSON.parse(q.nodes.find((n) => n.extras?.kaki)?.extras.kaki ?? '{}'), weak = [ex.weak ?? []].flat();
+    ok(q.scenes[q.scene ?? 0].nodes.map((n) => q.nodes[n].name).join() === `${x}-rig`, `rig-${x}.glb: one root, ${x}-rig`);
+    ok(weak.length && weak.every((b) => q.nodes.some((n) => n.name === b)), `rig-${x}.glb: its weak spots are bones (${weak.join(', ')})`);
+  }
+}
 // Kaki's face for each clip, and the atlas's order, travel in the armature's extras
 {
   const { j } = load(art('kaki/kaki.glb')), ex = JSON.parse(j.nodes.find((q) => q.extras?.kaki)?.extras.kaki ?? '{}');
@@ -106,7 +123,7 @@ for (const R of RIGS) {
   for (const c of ['idle', 'move', 'wave', 'pop-out', 'zoom-off', 'sulk']) ok(ex.faces.includes(ex.clipFaces?.[c]), `kaki.glb: ${c} has a face (${ex.clipFaces?.[c]})`);
 }
 // the tiles: Codex paintings as webp, the shared SwarmCo panel K2 builds on, and the face atlas (2048 x 1024)
-for (const t of ['swarm-panel', 'kaki-bag', 'locker', 'kite-sail', 'lantern', 'crate-wood', 'gift-wrap', 'kaki-faces']) {
+for (const t of ['swarm-panel', 'kaki-bag', 'locker', 'kite-sail', 'lantern', 'crate-wood', 'gift-wrap', 'kaki-faces', 'beach-stripe', 'ribbon-satin', 'mural', 'bottle-glass']) {
   const b = readFileSync(art(`kaki/${t}.webp`)); ok(b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP', `kaki/${t}.webp is a webp`);
 }
 {
