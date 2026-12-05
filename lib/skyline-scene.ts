@@ -12,9 +12,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
   BAY, BEAM_RANGE, BEAM_T, BODY_Y, BOSS, BOSS_CLIPS, CAM_BACK, CAM_UP, CRANE, DRONE_CLIPS, GLUTTONS, HERO_CLIPS, HURT_T, KO_T, LAND_T,
-  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, WORLD, fwdOf, insideSolid, padById, rng, type Ev, type Pose, type SkylineGame, type Who,
+  PADS, RINGS, SITE, STAGES, SWITCH_T, TAKEOFF_T, TPS, CORE as WORLD, fwdOf, insideSolid, padById, rng, type Ev, type Pose, type SkylineGame, type Who,
 } from './skyline-game';
-import { COURSES, ROOF_PADS, STALLS, TOKENS, type FreeFlight, type SkyId } from './skyline-free';
+import { COURSES, ROOF_PADS, STALLS, TOKENS, TOKEN_KEYS, type FreeFlight, type SkyId } from './skyline-free';
 import { City } from './skyline-city';
 import { NightScene } from './skyline-night-scene';
 import { SHOW_AT } from './skyline-night';
@@ -407,7 +407,7 @@ export class SkylineScene {
         if (!on) return; const next = run ? i === c.n : g.guide === id || !g.guide; mat.opacity = next ? 1 : 0.35; mat.color.setHex(run ? 0xffffff : 0xffe39a); m.scale.setScalar(next ? 13 + Math.sin(t * 4) * 0.6 : 11);
       });
     });
-    this.tokens.forEach((s, i) => { const on = !g.save.tokens.includes(i) && Math.hypot(TOKENS[i][0] - h.x, TOKENS[i][2] - h.z) < 260; s.visible = on; if (on) { const w = Math.cos(t * 2.4 + i); s.scale.set(2.2 * ASPECT.token * Math.max(0.12, Math.abs(w)), 2.2, 1); s.position.y = TOKENS[i][1] + Math.sin(t * 1.8 + i) * 0.3; } });
+    this.tokens.forEach((s, i) => { const on = !g.save.tokens.includes(TOKEN_KEYS[i]) && Math.hypot(TOKENS[i][0] - h.x, TOKENS[i][2] - h.z) < 260; s.visible = on; if (on) { const w = Math.cos(t * 2.4 + i); s.scale.set(2.2 * ASPECT.token * Math.max(0.12, Math.abs(w)), 2.2, 1); s.position.y = TOKENS[i][1] + Math.sin(t * 1.8 + i) * 0.3; } });
     // the event's figure: stuck (two frames, struggling), falling (fast frames), held in the hero's arms, or in the water
     for (const s of Object.values(this.items)) s.visible = false; this.kid.visible = false; this.callMark.visible = false;
     if (!e) return;

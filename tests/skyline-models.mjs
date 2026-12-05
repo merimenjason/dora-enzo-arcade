@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { HERO_CLIPS, DRONE_CLIPS, BOSS_CLIPS } from '../.checks/skyline-game.js';
-import { DISTRICTS } from '../.checks/skyline-districts.js';
+import { DISTRICTS, NEW_DISTRICTS } from '../.checks/skyline-districts.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };
 function load(file) {
   const b = readFileSync(file); assert.equal(b.toString('latin1', 0, 4), 'glTF', `${file} is a glb`);
@@ -91,11 +91,17 @@ for (const [file, want, parts] of [['drone.glb', Object.values(DRONE_CLIPS), ['b
 // the files stay light enough to draw, and each material is painted (its own image, a webp of its name, hd-x as hd/x.webp) or a flat colour
 const json = (file) => { const b = readFileSync(file); assert.equal(b.toString('latin1', 0, 4), 'glTF', `${file} is a glb`); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); };
 const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', 'buddha-tooth', 'mariamman', 'flyer', 'stadium'];
-const files = {}; for (const f of ['bay', 'river', 'chinatown', 'kallang', 'gardens', 'props', ...HD.map((h) => `hd/${h}`)]) files[f] = json(art(`${f}.glb`));
+// each district's own glb (lib/skyline-districts.ts): a ready one must have it; one not ready yet (its packet still making it) is
+// checked once the file is there, and skipped until then. The first five are pinned, as they were on 05-12-2026
+ok(DISTRICTS.slice(0, 5).map((d) => d.id).join() === 'bay,river,chinatown,kallang,gardens' && DISTRICTS.slice(0, 5).every((d) => d.ready), 'the first five districts, in order, all ready');
+const drawn = DISTRICTS.filter((d) => d.ready || existsSync(art(`${d.id}.glb`))), waiting = DISTRICTS.filter((d) => !drawn.includes(d));
+const files = {}; for (const f of [...drawn.map((d) => d.id), 'props', ...HD.map((h) => `hd/${h}`)]) files[f] = json(art(`${f}.glb`));
 const refs = new Set(['hd/merlion.glb#merlion-spout', 'hd/merlion.glb#merlion-spout-lod1', 'gardens.glb#supertree-crown', 'gardens.glb#supertree-crown-lod1', 'hd/flyer.glb#flyer-wheel', 'hd/flyer.glb#flyer-wheel-lod1']);
 // the city draws these with a far level, the node's -lod1 copy
-const LODS = new Set(['merlion', 'mbs', 'artscience', 'helix', 'anderson', 'fullerton', 'mariamman', 'buddha-tooth', 'flyer', 'flyer-terminal', 'stadium', 'flower-dome', 'cloud-forest']);
-for (const d of DISTRICTS) {
+// (each district lists them in `lods`; the first five's are pinned as they were)
+const LODS = new Set(DISTRICTS.flatMap((d) => d.lods));
+ok(DISTRICTS.slice(0, 5).flatMap((d) => d.lods).join() === 'merlion,mbs,artscience,helix,anderson,fullerton,mariamman,buddha-tooth,flyer,flyer-terminal,stadium,flower-dome,cloud-forest', 'the first five districts\' far levels, as they were');
+for (const d of drawn) {
   for (const l of [...d.landmarks, ...d.fillers]) { refs.add(l.model); if (LODS.has(l.model.split('#')[1])) refs.add(`${l.model}-lod1`); }
   for (const r of d.rows) for (const k of r.looks) refs.add(`props.glb#${k}`);
   for (const t of d.trees) refs.add(`props.glb#${t.kind}`); for (const m of d.movers) refs.add(`props.glb#${m.kind}`);
@@ -103,7 +109,8 @@ for (const d of DISTRICTS) {
 for (const r of refs) { const [f, nm] = r.replace('.glb', '').split('#'); ok(files[f]?.nodes.some((q) => q.name === nm), `${r} is there`); }
 for (const h of HD) ok([...refs].some((r) => r.startsWith(`hd/${h}.glb#`)), `the city uses hd/${h}.glb`);
 for (const nm of ['flyer-wheel', 'flyer-wheel-lod1']) { const j = files['hd/flyer'], i = j.nodes.findIndex((q) => q.name === nm), par = j.nodes.find((q) => q.children?.includes(i)); ok(par?.name === nm.replace('-wheel', ''), `${nm} hangs off ${nm.replace('-wheel', '')}, so it turns with that level`); }
-const CAP = { bay: 30000, river: 12000, chinatown: 8000, kallang: 15000, gardens: 15000, props: 6500,
+// a new district's glb: at most its 70k budget at LOD0 (docs/skyline-chapters.md, "Fog, far plane and culling")
+const CAP = { bay: 30000, river: 12000, chinatown: 8000, kallang: 15000, gardens: 15000, props: 6500, sentosa: 70000, orchard: 70000, rochor: 70000, eastcoast: 70000, changi: 70000,
   'hd/merlion': 32000, 'hd/mbs': 8000, 'hd/esplanade': 5000, 'hd/helix': 18000, 'hd/artscience': 15000, 'hd/fullerton': 7500, 'hd/buddha-tooth': 5000, 'hd/mariamman': 10000, 'hd/flyer': 20000, 'hd/stadium': 12000 };
 for (const [f, j] of Object.entries(files)) {
   ok(j.extensionsUsed?.includes('EXT_meshopt_compression'), `${f}.glb is meshopt-compressed`);
@@ -111,7 +118,8 @@ for (const [f, j] of Object.entries(files)) {
   ok(top.every((q) => !q.rotation && !q.scale && (!q.translation || q.translation.every((v) => Math.abs(v) < 1e-4))), `${f}.glb: every top node is at the origin, unturned`);
   const tris = j.meshes.reduce((s, m) => s + m.primitives.reduce((t, p) => t + j.accessors[p.indices].count / 3, 0), 0);
   ok(tris <= CAP[f], `${f}.glb stays light (${tris} of ${CAP[f]} triangles)`);
-  for (const mt of j.materials) ok(mt.pbrMetallicRoughness?.baseColorTexture || existsSync(art(mt.name.startsWith('hd-') ? `hd/${mt.name.slice(3)}.webp` : `${mt.name}.webp`)) || mt.pbrMetallicRoughness?.baseColorFactor || mt.name.startsWith('c-'), `${f}.glb: ${mt.name} is painted or a flat colour`);
+  // (a new district paints its materials from its own folder: <id>/<material>.webp)
+  for (const mt of j.materials) ok(mt.pbrMetallicRoughness?.baseColorTexture || existsSync(art(mt.name.startsWith('hd-') ? `hd/${mt.name.slice(3)}.webp` : `${mt.name}.webp`)) || (NEW_DISTRICTS.includes(f) && existsSync(art(`${f}/${mt.name}.webp`))) || mt.pbrMetallicRoughness?.baseColorFactor || mt.name.startsWith('c-'), `${f}.glb: ${mt.name} is painted or a flat colour`);
 }
 // the suit upgrades: one meshopt glb per slot. Every part names its bone, slot and tier (the scene attaches by these),
 // every anchor its bone; each material is a painted skin (suit/<name>.webp), the hero's trim, or a flat or glowing colour.
@@ -162,4 +170,4 @@ for (const [f, j] of Object.entries(files)) {
     for (const [name, v] of rest) for (const k of ['gap', 'sink', 'cut', 'clash']) ok(v[k] <= LOOSE[k], `${who}: ${name} ${k} ${v[k].toFixed(3)} (at ${v.at[k]}) is within ${LOOSE[k]} in the other clips`);
   }
 }
-console.log(`skyline models: ${n} checks passed`);
+console.log(`skyline models: ${n} checks passed${waiting.length ? ` (not ready and no glb yet, skipped: ${waiting.map((d) => d.id).join(', ')})` : ''}`);

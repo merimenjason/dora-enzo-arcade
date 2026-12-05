@@ -10,7 +10,7 @@
 import * as T from 'three/webgpu';
 import { texture, uniform, vec3 } from 'three/tsl';
 import { BAY, SUPERTREES, HELIX, MBS, MERLION } from './skyline-game';
-import { DISTRICTS, SUPERTREES_MORE } from './skyline-districts';
+import { SUPERTREES_MORE, liveDistricts } from './skyline-districts';
 import { FLYER, type FreeFlight } from './skyline-free';
 import { BARGES, BARGE_DECK, BARGE_HALF, TRAIL, SHOW_AT } from './skyline-night';
 
@@ -58,7 +58,7 @@ export class NightScene {
     // the glow cards: every light in the city, one instanced quad each, turned to the camera each frame
     const F = this.fixed, lamp = 0xffd58a;
     for (let a = 0; a < PI * 2; a += 9 / ((BAY.rx + BAY.rz) / 2 + 4)) F.push({ x: Math.cos(a) * (BAY.rx + 4), y: 5.5, z: Math.sin(a) * (BAY.rz + 4), s: 2.6, c: lamp });
-    for (const d of DISTRICTS) for (const r of d.roads) for (let i = 1; i < r.pts.length; i++) {
+    for (const d of liveDistricts()) for (const r of d.roads) for (let i = 1; i < r.pts.length; i++) {
       const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
       for (let s = 0; s < L; s += 18) for (const side of [-1, 1]) F.push({ x: ax + ((bx - ax) * s) / L + nx * side * (r.w / 2 + 1.2), y: 6, z: az + ((bz - az) * s) / L + nz * side * (r.w / 2 + 1.2), s: 2.2, c: lamp });
     }

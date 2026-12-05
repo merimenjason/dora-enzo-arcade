@@ -7,16 +7,18 @@
 import * as T from 'three/webgpu';
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DISTRICTS, rowUnits, type Bounds, type DistrictId, type Mover } from './skyline-districts';
+import { liveDistricts, rowUnits, type Bounds, type DistrictId, type Mover } from './skyline-districts';
 import { ESPLANADE, SUPERTREES } from './skyline-game';
 import { FLYER, flyerSpin } from './skyline-free';
 
 const art = (n: string) => `/art/skyline/${n}`;
 /** material names that have a webp of their own (the rest are flat colours, or carry their painting in the glb) */
-const TEX = new Set(['bark', 'bridge-iron', 'bumboat', 'bus', 'canopy', 'car', 'cloud-forest', 'colonial', 'dome-glass', 'esplanade', 'glass-a', 'glass-b', 'glass-c', 'glass-d', 'gopuram', 'grass', 'hawker-roof', 'hdb', 'hd-esplanade-glass', 'hd-frp', 'hd-fullerton-wall', 'hd-mbs-glass', 'hd-temple-roof', 'hd-temple-wall', 'indoor-stadium', 'lotus', 'mbs-facade', 'mrt', 'palm', 'peoples-park', 'pinnacle', 'plaza', 'raintree', 'roof', 'roof-tile', 'scales', 'shophouse-a', 'shophouse-b', 'shophouse-c', 'shophouse-d', 'skypark-top', 'stadium', 'steel', 'stone', 'supertree', 'supertree-lattice', 'temple-red', 'warehouse', 'waterfall']);
+// (each district lists its own in `tex`; Marina Bay's list is the five first districts' together, as this set was)
+const TEX = new Set(liveDistricts().flatMap((d) => d.tex));
 /** leaf cards and the lattice: cut out by the webp's alpha, both sides, and not toon (the outline pass would draw the whole card) */
 const ALPHA = new Set(['raintree', 'palm', 'supertree-lattice']);
-const LODS = new Set(['merlion', 'mbs', 'artscience', 'helix', 'anderson', 'fullerton', 'mariamman', 'buddha-tooth', 'flyer', 'flyer-terminal', 'stadium', 'flower-dome', 'cloud-forest']);
+/** the models drawn with a far level, the node's -lod1 copy (each district lists its own in `lods`) */
+const LODS = new Set(liveDistricts().flatMap((d) => d.lods));
 /** the landmarks round's detailed models, one glb each in hd/ (docs/skyline-landmarks.md) */
 const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', 'buddha-tooth', 'mariamman', 'flyer', 'stadium'];
 export const LOD_AT = 180, CULL_AT = 450;
@@ -48,7 +50,7 @@ export class City {
   constructor(private scene: T.Scene, private loader: GLTFLoader, private toon: Toon, private loadTex: T.TextureLoader) {}
 
   async load() {
-    const names = ['bay', 'river', 'chinatown', 'kallang', 'gardens', 'props', ...HD.map((n) => `hd/${n}`)];
+    const names = [...liveDistricts().map((d) => d.id), 'props', ...HD.map((n) => `hd/${n}`)];
     const got = await Promise.all(names.map((n) => this.loader.loadAsync(art(`${n}.glb`)))); names.forEach((n, i) => (this.files[n] = got[i]));
     this.build();
   }
@@ -89,7 +91,7 @@ export class City {
   }
 
   private build() {
-    for (const d of DISTRICTS) {
+    for (const d of liveDistricts()) {
       const g = new T.Group(); g.name = d.id; this.scene.add(g); this.groups.push({ id: d.id, g, b: d.bounds });
       const bucket = new Map<T.Material, T.BufferGeometry[]>();
       let dome = 0;
@@ -179,7 +181,7 @@ export class City {
     // the river wears the bay's teal water (its own green-teal painting read as a lawn from the air), a touch greener
     const wm = (map: T.Texture, color: number) => new T.MeshStandardNodeMaterial({ map, normalMap: normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.3, metalness: 0.1, color });
     const riverM = wm(riverMap, 0xd0f0ec), basinM = wm(bayMap, 0xd8f4ff), road = this.toon(this.tex('road', true), 0xffffff, 0);
-    for (const d of DISTRICTS) {
+    for (const d of liveDistricts()) {
       const g = this.groups.find((q) => q.id === d.id)!.g;
       for (const w of d.water) {
         if (w.k === 'ellipse') { if (d.id === 'bay') continue; const o = new T.Mesh(new T.CircleGeometry(1, 64).rotateX(-Math.PI / 2), basinM); o.scale.set(w.rx, 1, w.rz); o.position.set(w.x, 0.03, w.z); o.receiveShadow = true; g.add(o); continue; }

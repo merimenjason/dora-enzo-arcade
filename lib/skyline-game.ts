@@ -5,7 +5,8 @@
 // crane-mech. Deterministic, no DOM: a seed replays a run exactly, and the Node tests and the bots drive it directly.
 // The city round the bay (the Singapore River, Chinatown, Kallang and the rest of Gardens by the Bay) is data in
 // lib/skyline-districts.ts: its buildings are solid here too, so a hero can fly anywhere, but the stages stay in Marina Bay.
-import { WORLD, districtAt, districtById, districtSolids, type DistrictId } from './skyline-districts.js';
+import { CORE, WORLD, districtAt, districtById, districtSolids, type Bounds, type DistrictId } from './skyline-districts.js';
+import { EDGE, REGION, edgeOf, edgeWarning } from './skyline-world.js';
 import { ARMOUR_HP, POWER_MAX, POWER_REFILL, REFILL_WAIT, SPEED_MUL, VERBS, VERB_ORDER, worn, type SuitSave, type VerbId } from './skyline-suits.js';
 export const TPS = 60;
 export const DT = 1 / TPS;
@@ -13,9 +14,10 @@ export const SAVE_KEY = 'skyline-run-v1';
 
 /** the world, in metres-ish: x east, y up, z south. The bay is an ellipse round the origin. */
 export const BAY = { rx: 90, rz: 70 };
-/** the flyable world is WORLD (lib/skyline-districts.ts), every district inside it; BOUND is the old Marina Bay square, kept for the bay's own checks */
+/** WORLD (lib/skyline-districts.ts) is the box round every district; where a hero may fly is the region in lib/skyline-world.ts,
+ *  the old world (CORE) plus whatever is ready, with a soft edge. BOUND is the old Marina Bay square, kept for the bay's own checks */
 export const BOUND = 190, CEIL = 120, FLOOR = 0.6;
-export { WORLD }; export type { DistrictId };
+export { CORE, WORLD }; export type { DistrictId };
 /** the hero's body for collisions: a ball this far above the feet, this big */
 export const BODY_Y = 1.0, BODY_R = 1.1;
 export const SPEED = 15, CLIMB = 11, TURN = 2.1;
@@ -48,7 +50,9 @@ export type Shape =
   | { k: 'box'; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
   | { k: 'cyl'; x: number; z: number; r: number; y0: number; y1: number }
   | { k: 'dome'; x: number; z: number; rx: number; ry: number; rz: number }
-  | { k: 'cap'; a: [number, number, number]; b: [number, number, number]; r: number };
+  | { k: 'cap'; a: [number, number, number]; b: [number, number, number]; r: number }
+  /** a hollow ellipsoid round (x, 0, z), `t` thick (Jewel): see DShape in lib/skyline-districts.ts */
+  | { k: 'shell'; x: number; z: number; rx: number; ry: number; rz: number; t: number; hole: number; door?: { yaw: number; w: number; h: number } };
 export interface Pad { id: string; name: string; x: number; y: number; z: number; r: number }
 
 /** every pad a hero can land on; y is the top of the surface */
@@ -112,6 +116,7 @@ export const SOLIDS: Shape[] = [...solidsOf(), ...(districtSolids() as Shape[])]
 /** a coarse grid over a list of solids (32 m cells), so a ball only checks the few solids near it; one per list */
 const CELL = 32, grids = new WeakMap<Shape[], Map<string, number[]>>();
 const extent = (s: Shape): [number, number, number, number] => s.k === 'box' ? [s.x0, s.x1, s.z0, s.z1] : s.k === 'cyl' ? [s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r] : s.k === 'dome' ? [s.x - s.rx, s.x + s.rx, s.z - s.rz, s.z + s.rz]
+  : s.k === 'shell' ? [s.x - s.rx - s.t, s.x + s.rx + s.t, s.z - s.rz - s.t, s.z + s.rz + s.t]
   : [Math.min(s.a[0], s.b[0]) - s.r, Math.max(s.a[0], s.b[0]) + s.r, Math.min(s.a[2], s.b[2]) - s.r, Math.max(s.a[2], s.b[2]) + s.r];
 function gridOf(S: Shape[]) {
   let g = grids.get(S); if (g) return g; g = new Map();
@@ -173,6 +178,8 @@ export interface Drone {
   stun?: number; armour?: boolean; kind?: 'storm' | 'speedy' | 'drill' | 'balloon' | 'hijack';
   /** a storm drone's charged shell: blasts and rockets glance off it; only its own bolt, bounced back off the shield, breaks it */
   shell?: boolean;
+  /** a chapter's own kind of drone (a carrier, a rider, a rig's weak spot ...): the chapter's rules tick and draw it by this */
+  tag?: string;
 }
 /** a mini-rocket from the shoulder pods: homes in on its target (a drone's id, 0 the crane-mech's cab, null straight on) */
 export interface Rocket { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; to: number | null; t: number }
@@ -208,7 +215,14 @@ export type Ev =
   // (an atlas cell and a radius in metres), a launch barge saved or lost to the hijackers
   | { k: 'show'; phase: string; text: string } | { k: 'burst'; x: number; y: number; z: number; kind: number; size: number } | { k: 'barge'; i: number; saved: boolean }
   | { k: 'showdone'; stars: number; first: boolean }
-  | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string };
+  | { k: 'course'; id: string } | { k: 'hoop'; n: number; of: number } | { k: 'finish'; id: string; ticks: number; best: boolean; stars: number } | { k: 'quit'; id: string } | { k: 'unlock'; name: string }
+  // the chapters round (lib/skyline-story.ts, lib/skyline-mrt.ts): the page handles these four generically, whatever raised them.
+  // A toast (Kaki's delivery-app notification, or a plain line), a chapter's meter changing (null hides it), a suit power
+  // lent for the story from this stage on, and the MRT card: opened on a station, a ride begun, arrived, or cancelled
+  | { k: 'toast'; text: string; from: 'kaki' | 'info' }
+  | { k: 'meter'; id: string; label: string; v: number | null; max: number; warn: boolean }
+  | { k: 'lend'; verb: VerbId }
+  | { k: 'ride'; phase: 'open' | 'go' | 'arrive' | 'cancel'; at: string; to: string | null };
 
 export function rng(seed: number) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -246,9 +260,24 @@ export function pushOut(p: { x: number; y: number; z: number }, s: Shape, R: num
     if (d >= 1 || p.y < 0) return false;
     const k = d < 1e-6 ? 1 : 1 / d; p.x = s.x + ux * k * (s.rx + R); p.y = Math.max(p.y, uy * k * (s.ry + R)); p.z = s.z + uz * k * (s.rz + R); return true;
   }
+  if (s.k === 'shell') return pushShell(p, s, R);
   const [ax, ay, az] = s.a, [bx, by, bz] = s.b, ex = bx - ax, ey = by - ay, ez = bz - az, L = ex * ex + ey * ey + ez * ez;
   const t = clamp(((p.x - ax) * ex + (p.y - ay) * ey + (p.z - az) * ez) / L, 0, 1), cx = ax + ex * t, cy = ay + ey * t, cz = az + ez * t, dx = p.x - cx, dy = p.y - cy, dz = p.z - cz, d = Math.hypot(dx, dy, dz);
   if (d >= s.r + R) return false; if (d < 1e-6) { p.y += s.r + R; return true; } const k = (s.r + R - d) / d; p.x += dx * k; p.y += dy * k; p.z += dz * k; return true;
+}
+/** a shell's wall, measured along the ray from its middle (near enough for a squat dome): a ball closer to the wall than
+ * half its thickness plus R is pushed off it, out if it was outside and in if inside; nothing in the oculus or the door */
+function pushShell(p: { x: number; y: number; z: number }, s: Extract<Shape, { k: 'shell' }>, R: number): boolean {
+  if (p.y < -R) return false;
+  const dx = p.x - s.x, dz = p.z - s.z, flat = Math.hypot(dx, dz);
+  if (flat < s.hole && p.y > s.ry * 0.5) return false;
+  if (s.door) { const fx = Math.sin(s.door.yaw), fz = Math.cos(s.door.yaw), along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (along > 0 && side < s.door.w / 2 && p.y < s.door.h) return false; }
+  const ux = dx / s.rx, uy = Math.max(0, p.y) / s.ry, uz = dz / s.rz, q = Math.hypot(ux, uy, uz); if (q < 1e-6) return false;
+  const wx = s.x + (ux / q) * s.rx, wy = (uy / q) * s.ry, wz = s.z + (uz / q) * s.rz, ox = p.x - wx, oy = p.y - wy, oz = p.z - wz, d = Math.hypot(ox, oy, oz), need = s.t / 2 + R;
+  if (d >= need) return false;
+  // the way off the wall: along the ray, outward from outside and inward from inside
+  const rx = wx - s.x, ry = wy, rz = wz - s.z, L = Math.hypot(rx, ry, rz) || 1, sg = q >= 1 ? 1 : -1;
+  p.x = wx + (rx / L) * need * sg; p.y = wy + (ry / L) * need * sg; p.z = wz + (rz / L) * need * sg; return true;
 }
 /** is a point inside any solid (for tests and for placing things) */
 export const insideSolid = (x: number, y: number, z: number, R = 0.01, solids: Shape[] = SOLIDS) => solidsNear(solids, x, z, R + 1).some((s) => { const p = { x, y, z }; return pushOut(p, s, R); });
@@ -261,7 +290,7 @@ export interface Run extends Stats { full: boolean }
 export interface Opts { seed?: number; assist?: boolean; stage?: number; who?: Who; run?: Run | null; suit?: SuitSave | null }
 
 export class SkylineGame {
-  readonly seed: number; readonly assist: boolean; private r: () => number;
+  readonly seed: number; readonly assist: boolean; protected r: () => number;
   t = 0; who: Who = 'dora'; hp: number; maxHp: number; stage = 0; active = true; won = false; failed = ''; failT = 0;
   hero: Hero; rings = 0; landed: string[] = []; drones: Drone[] = []; shots: Shot[] = []; worker: Worker | null = null; carrying = false; boss: Boss | null = null;
   stolen = 0; spawned = 0; downed = 0; beam = 0; beamHits: number[] = []; hold = 0; cd = 0; swapCd = 0; invuln = 0; blastT = 0; charged = false;
@@ -270,7 +299,7 @@ export class SkylineGame {
   /** the district the hero is over (lib/skyline-districts.ts): the HUD names it on the way in */
   district: DistrictId = 'bay';
   pose: Pose = 'stand'; stageT = 0; stats: Stats = { rings: 0, drones: 0, hits: 0, kos: 0, misses: 0, time: 0 }; full = true;
-  private ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
+  protected ids = 1; private last: Input = NONE; private prevFire = false; private prevSwap = false;
   // ---- the suit (lib/skyline-suits.ts): nothing here runs unless an upgrade is worn, so a plain run is the same tick for tick
   suit: SuitSave | null = null; thrust = 0; armour = 0; cells = 0; verbs: VerbId[] = [];
   /** the power bar the four verbs draw on, and how long since one last drew on it */
@@ -303,9 +332,7 @@ export class SkylineGame {
 
   /** start stage n where the hero is (from its beacon), or put the hero at its start (a retry) */
   begin(n: number, place: boolean) {
-    this.stage = n; this.active = true; this.failed = ''; this.failT = 0; this.stageT = 0; this.drones = []; this.shots = []; this.worker = null; this.carrying = false; this.boss = null; this.beam = 0; this.hold = 0; this.charged = false;
-    this.hp = this.maxHp; this.invuln = 0;
-    if (this.verbs.length) { this.power = this.powerMax; this.shieldOn = false; this.tow = null; this.rockets = []; this.dashT = 0; }
+    this.stage = n; this.resetStage();
     if (place) { const [x, y, z, yaw] = STAGES[n].start; Object.assign(this.hero, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, state: n === 0 ? 'stand' : 'fly', t: 0, pad: n === 0 ? 'merlion' : null, padFrom: null, left: null }); }
     if (n === 0) this.rings = 0;
     if (n === 1) this.landed = [];
@@ -314,6 +341,12 @@ export class SkylineGame {
     if (n === 4) { const max = this.assist ? 18 : 32; this.boss = { hp: max, max, phase: 0, state: 'rise', t: 0, attack: 'slam', tx: 0, tz: 0, ty: 0, face: 0, cd: 120, n: 0, hurtT: 0, safeT: 0, open: 0 }; }
     // flying into a beacon opens the stage card; behind it the hero turns to face the stage's first goal, so no stage starts looking away
     if (!place && n > 0) { const q = this.goal(), dx = q.x - this.hero.x, dz = q.z - this.hero.z; if (Math.hypot(dx, dz) > 1) this.hero.yaw = Math.atan2(-dx, -dz); }
+  }
+  /** what every stage starts with, whichever it is: on, nothing in the air, full energy and power (ChapterGame shares it) */
+  protected resetStage() {
+    this.active = true; this.failed = ''; this.failT = 0; this.stageT = 0; this.drones = []; this.shots = []; this.worker = null; this.carrying = false; this.boss = null; this.beam = 0; this.hold = 0; this.charged = false;
+    this.hp = this.maxHp; this.invuln = 0;
+    if (this.verbs.length) { this.power = this.powerMax; this.shieldOn = false; this.tow = null; this.rockets = []; this.dashT = 0; }
   }
   /** a retry puts the hero back at the stage's start; after a knock-out they shake it off first */
   retry() { const ko = this.hero.state === 'ko'; this.begin(this.stage, true); if (ko) { this.hero.state = 'recover'; this.hero.t = 0; } }
@@ -384,10 +417,12 @@ export class SkylineGame {
     this.tickShots(ev);
     if (this.rockets.length) this.tickRockets(ev);
     this.tickMode(ev);
-    const dn = districtAt(h.x, h.z); if (dn !== this.district) { this.district = dn; ev.push({ k: 'district', id: dn, name: districtById(dn).name }); }
+    const dn = this.whereIs(h.x, h.z); if (dn !== this.district) { this.district = dn; ev.push({ k: 'district', id: dn, name: districtById(dn).name }); }
     this.pose = this.poseOf(inp);
     return ev;
   }
+  /** the district a point is in, for the HUD's banner (a chapter also knows its own district before it is ready) */
+  protected whereIs(x: number, z: number): DistrictId { return districtAt(x, z); }
   /** what the mode does each tick after the hero has moved and fired: the story's beacon and stages */
   protected tickMode(ev: Ev[]) {
     const h = this.hero;
@@ -400,7 +435,7 @@ export class SkylineGame {
   /** a knock-out has played out: the story fails the stage */
   protected knockedOut(ev: Ev[]) { this.failed = this.stage === 4 ? 'The crane-mech knocked you out of the sky.' : 'Knocked out.'; ev.push({ k: 'fail', why: this.failed }); }
 
-  private moveHero(inp: Input, ev: Ev[]) {
+  protected moveHero(inp: Input, ev: Ev[]) {
     const h = this.hero; h.t++;
     // turning is always the player's: keys or mouse, never anything else
     if (h.state !== 'ko') h.yaw = wrap(h.yaw - inp.turn * TURN * DT - inp.look);
@@ -433,6 +468,7 @@ export class SkylineGame {
     const [fx, fz] = fwdOf(h.yaw), [rx, rz] = rightOf(h.yaw); let mx = inp.mx, sx = inp.sx; const n = Math.hypot(mx, sx); if (n > 1) { mx /= n; sx /= n; }
     const boost = inp.boost && (n > 0 || inp.up || inp.down) ? BOOST[this.who] : 1, sp = SPEED * boost * (this.carrying ? 0.85 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1) * this.load;
     h.vx = (fx * mx + rx * sx) * sp; h.vz = (fz * mx + rz * sx) * sp; h.vy = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * CLIMB * (boost > 1 ? 1.4 : 1) * (this.thrust ? SPEED_MUL[this.thrust] : 1);
+    this.softEdge();
     // the pad just left can't catch the hero again until they have flown off it (pressing C to head down to the next one must not re-land)
     if (h.left) { const q = this.padOf(h.left); if (Math.hypot(q.x - h.x, q.z - h.z) > this.landReach(q) + 0.5) h.left = null; }
     // pressing down over a pad lands on it
@@ -440,20 +476,38 @@ export class SkylineGame {
     h.x += h.vx * DT; h.y += h.vy * DT; h.z += h.vz * DT;
     this.collide(ev);
   }
-  private collide(ev: Ev[]) {
+  protected collide(ev: Ev[]) {
     const h = this.hero, c = { x: h.x, y: h.y + BODY_Y, z: h.z }; let hit = false;
     const S = solidsNear(this.solids, c.x, c.z, BODY_R + 8); for (let pass = 0; pass < 2; pass++) for (const s of S) if (pushOut(c, s, BODY_R)) hit = true;
     if (this.boss && this.boss.state !== 'defeat') { const s: Shape = { k: 'cap', a: [BOSS.x, 0, BOSS.z], b: [BOSS.x, BOSS.cab + 4, BOSS.z], r: BOSS.r }; if (pushOut(c, s, BODY_R)) hit = true; }
-    h.x = clamp(c.x, WORLD.x0, WORLD.x1); h.z = clamp(c.z, WORLD.z0, WORLD.z1); h.y = clamp(c.y - BODY_Y, FLOOR, CEIL);
+    // the backstop: only a dash pointed straight out gets this far past the soft edge
+    const e = edgeOf(c.x, c.z, this.region); if (e.d > EDGE.back) { c.x += e.n[0] * (e.d - EDGE.back); c.z += e.n[1] * (e.d - EDGE.back); }
+    h.x = c.x; h.z = c.z; h.y = clamp(c.y - BODY_Y, FLOOR, CEIL);
     if (hit && this.t % 20 === 0) ev.push({ k: 'bump' });
   }
+  /** where a hero may fly (lib/skyline-world.ts): the old world plus whatever is ready */
+  get region(): Bounds[] { return REGION; }
+  /** the soft edge, on the key velocity just set: past the line, the part of it heading further out fades to nothing at
+   * EDGE.stop, and with no key pushing out the hero drifts back in (a nudge on position, like the landing glide: no inertia,
+   * and nothing turns the hero) */
+  private softEdge() {
+    const h = this.hero, e = edgeOf(h.x, h.z, this.region); if (e.d <= 0) return;
+    const [nx, nz] = e.n, out = -(h.vx * nx + h.vz * nz);
+    if (out > 0) { const k = Math.max(0, 1 - e.d / EDGE.stop); h.vx += nx * out * (1 - k); h.vz += nz * out * (1 - k); return; }
+    // already heading in: the keys bring them back at full speed, with nothing added
+    if (out < -1e-9) return;
+    const back = Math.min(e.d, EDGE.drift * Math.min(1, (e.d + EDGE.slack) / EDGE.ramp) * DT); h.x += nx * back; h.z += nz * back;
+  }
+  /** the goal line's warning near the edge of the flyable world ("Open sea ahead: turn back"), or null: the page shows it
+   * over the goal line, the scene thickens the fog */
+  get edgeWarn(): string | null { return edgeWarning(this.hero.x, this.hero.z, this.region); }
   protected onLanded(p: Pad, ev: Ev[]) {
     ev.push({ k: 'land', pad: p.id });
     if (!this.active) return;
     if (this.stage === 1 && LAND_ORDER[this.landed.length] === p.id) { this.landed.push(p.id); if (this.landed.length === LAND_ORDER.length) this.clear(ev); }
     if (this.stage === 3 && this.carrying) { this.carrying = false; this.worker!.state = 'safe'; ev.push({ k: 'deliver', pad: p.id }); this.clear(ev); }
   }
-  private clear(ev: Ev[]) {
+  protected clear(ev: Ev[]) {
     ev.push({ k: 'clear', n: this.stage });
     if (this.stage === STAGES.length - 1) { this.won = true; this.hero.state = 'cheer'; this.hero.t = 0; ev.push({ k: 'win' }); return; }
     this.stage++; this.active = false; this.drones = this.drones.filter((d) => d.state === 'defeat');
@@ -554,7 +608,7 @@ export class SkylineGame {
   }
 
   /** the blast: a tap fires a homing palm blast at once; holding charges, and letting go when charged fires a beam */
-  private fire(inp: Input, ev: Ev[]) {
+  protected fire(inp: Input, ev: Ev[]) {
     const h = this.hero, can = h.state === 'fly' || h.state === 'switch', press = inp.fire && !this.prevFire; this.prevFire = inp.fire;
     if (this.beam > 0) { this.beam--; return; }
     if (!can || this.carrying) { this.hold = 0; this.charged = false; return; }
@@ -636,13 +690,13 @@ export class SkylineGame {
     const h = this.hero; if (this.rings >= RINGS.length) return; const [x, y, z] = RINGS[this.rings];
     if (Math.hypot(h.x - x, h.y + BODY_Y - y, h.z - z) < this.ringR) { this.rings++; this.stats.rings++; ev.push({ k: 'ring', n: this.rings }); if (this.rings === RINGS.length) this.clear(ev); }
   }
-  private spawnDrone(boss: boolean): Drone {
+  protected spawnDrone(boss: boolean): Drone {
     const r = this.r;
     if (boss) { const a = r() * Math.PI * 2; return { id: this.ids++, x: BOSS.x + Math.cos(a) * 6, y: BOSS.cab + 4, z: BOSS.z + Math.sin(a) * 6, hp: 2, state: 'windup', t: 0, satay: false, ex: 0, ey: 0, ez: 0, boss: true, face: 0, prev: 'windup' }; }
     const gx = GLUTTONS.x0 + r() * (GLUTTONS.x1 - GLUTTONS.x0), gz = (GLUTTONS.z0 + GLUTTONS.z1) / 2, a = Math.PI * (1.1 + r() * 0.8), far = 95;
     return { id: this.ids++, x: gx, y: GLUTTONS.h + 3 + r() * 2, z: gz, hp: 2, state: 'idle', t: 0, satay: true, ex: gx + Math.cos(a) * far, ey: 26 + r() * 14, ez: gz + Math.sin(a) * far * 0.8, boss: false, face: 0, prev: 'idle' };
   }
-  private tickDrone(d: Drone, ev: Ev[]) {
+  protected tickDrone(d: Drone, ev: Ev[]) {
     d.t++;
     if (d.state === 'defeat') return;
     if (d.state === 'hurt') { if (d.t >= 14) { d.state = d.prev === 'hurt' ? 'move' : d.prev; d.t = 0; } return; }

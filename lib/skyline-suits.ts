@@ -144,24 +144,30 @@ export interface SuitSave {
   off: SlotId[];
   /** story stages cleared at least once, and whether a whole run has been */
   story: number[]; full: boolean;
+  /** chapters 2 to 9 whose boss has been beaten (5 stars each, as `full` pays for chapter 1); added 05-12-2026, [] in older saves.
+   *  `story` holds their stages too: chapter c's stage s (from 0) is c * 100 + s (lib/skyline-story-kit.ts, stageKey) */
+  chapters: number[];
 }
-export const freshSuit = (): SuitSave => ({ v: 1, spent: 0, owned: {}, trained: [], paint: 'stock', off: [], story: [], full: false });
+export const freshSuit = (): SuitSave => ({ v: 1, spent: 0, owned: {}, trained: [], paint: 'stock', off: [], story: [], full: false, chapters: [] });
 const SLOT_IDS = SLOTS.map((x) => x.id);
+/** a story stage's key: chapter 1's 0 to 4, or c * 100 + s for chapter c (2 to 99) and stage s (0 to 9) */
+const storyKey = (i: number) => Number.isInteger(i) && ((i >= 0 && i < 5) || (i >= 200 && i < 10000 && i % 100 < 10));
 export function parseSuit(raw: string | null): SuitSave {
   const f = freshSuit(); let s: Partial<SuitSave> | null = null; try { s = JSON.parse(raw ?? ''); } catch { /* a bad save */ }
   if (!s || typeof s !== 'object' || s.v !== 1) return f;
   const n = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0);
   f.spent = n(s.spent);
   for (const x of SLOTS) { const t = Math.min(x.tiers.length, n((s.owned as Record<string, unknown> | undefined)?.[x.id])); if (t) f.owned[x.id] = t; }
-  f.trained = Array.isArray(s.trained) ? VERB_ORDER.filter((v) => (s!.trained as unknown[]).includes(v) && f.owned[v]) : [];
+  f.trained = Array.isArray(s.trained) ? VERB_ORDER.filter((v) => (s!.trained as unknown[]).includes(v)) : [];
   f.paint = PAINTS.some((p) => p.id === s!.paint) ? s.paint as PaintId : 'stock';
   f.off = Array.isArray(s.off) ? SLOT_IDS.filter((id) => (s!.off as unknown[]).includes(id) && f.owned[id]) : [];
-  f.story = Array.isArray(s.story) ? [...new Set(s.story.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 5))].sort() : [];
+  f.story = Array.isArray(s.story) ? [...new Set(s.story.map(Number).filter(storyKey))].sort((a, b) => a - b) : [];
+  f.chapters = Array.isArray(s.chapters) ? [...new Set(s.chapters.map(Number).filter((c) => Number.isInteger(c) && c >= 2 && c <= 99))].sort((a, b) => a - b) : [];
   f.full = s.full === true;
   return f;
 }
 /** the stars the story has paid */
-export const storyStars = (s: SuitSave) => s.story.length * STORY_STARS + (s.full ? FULL_STARS : 0);
+export const storyStars = (s: SuitSave) => s.story.length * STORY_STARS + (s.full ? FULL_STARS : 0) + s.chapters.length * FULL_STARS;
 /** every star ever earned: Free Flight's lifetime total (FreeSave.stars, which the jet colours read) and the story's */
 export const lifetime = (freeStars: number, s: SuitSave) => freeStars + storyStars(s);
 /** stars left to spend: every star earned minus what the Workshop has taken */
