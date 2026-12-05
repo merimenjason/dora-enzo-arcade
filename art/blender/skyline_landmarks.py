@@ -5,22 +5,26 @@
 #   mbs.glb           mbs, mbs-lod1
 #   esplanade.glb     esplanade-dome (spikes as geometry), esplanade-dome-lod1 (a smooth shell, the spikes baked in)
 #   helix.glb         helix, helix-lod1
-#   artscience.glb    artscience, artscience-lod1
+#   artscience.glb    artscience, artscience-lod1                 (from a generated mesh, baked albedo, embedded)
 #   fullerton.glb     fullerton, fullerton-lod1
-#   buddha-tooth.glb  buddha-tooth, buddha-tooth-lod1
-#   mariamman.glb     mariamman, mariamman-lod1
+#   buddha-tooth.glb  buddha-tooth, buddha-tooth-lod1             (from a generated mesh, baked albedo, embedded)
+#   mariamman.glb     mariamman, mariamman-lod1                   (the gopuram from a generated mesh, baked albedo, embedded)
 #   flyer.glb         flyer (child flyer-wheel), flyer-lod1 (child flyer-wheel-lod1), flyer-terminal, flyer-terminal-lod1
 #   stadium.glb       stadium, stadium-lod1
 #
 #   blender -b -P art/blender/skyline_landmarks.py -- [--src DIR] [--out public/art/skyline/hd] [--only merlion,mbs]
-#                                                     [--sheets DIR] [--fast] [--from-mesh merlion.glb]
+#                                                     [--sheets DIR] [--fast] [--from-mesh name=mesh.glb,...] [--paintings DIR]
 # --src     the Codex paintings (<name>.png, see docs/skyline-landmarks.md); they are turned into 1024 webp tiles in --out
 #           when the webp is missing. Defaults to $SKYLINE_LANDMARKS_SRC.
 # --sheets  renders every landmark, new and old, from the re-imported glbs, from six views (four turntable angles, one at
 #           game distance, 120 m, and one from the chase camera close up), into DIR/renders/, with check.json.
 # --fast    lower bake samples, for quick looks.
-# --from-mesh  the generated Merlion (Hunyuan3D-2.1 glb, see docs/skyline-landmarks.md; or $SKYLINE_MERLION_MESH). Without it
-#           the Merlion is not rebuilt and hd/merlion.glb is left as it is (and --only merlion stops with a message).
+# --from-mesh  the generated meshes (Hunyuan3D-2.1 glbs, see docs/skyline-landmarks.md), as name=path pairs for merlion,
+#           mariamman, buddha-tooth and artscience; a bare path is the Merlion's. Each may also come from
+#           $SKYLINE_<NAME>_MESH (SKYLINE_BUDDHA_TOOTH_MESH, ...). A landmark without its mesh is not rebuilt and its glb is
+#           left as it is (and --only naming it stops with a message).
+# --paintings  the folder with the Codex paintings the meshes were made from (painted-mariamman.png, ...), projected back
+#           onto them for their colour; defaults to $SKYLINE_LANDMARKS_PAINTINGS, then each mesh's own folder.
 # Every glb is loaded back after export and checked: it decodes, every mesh has UVs, the node names and materials are
 # as the contract says; the report is printed (CHECK ...) and written to the sheets folder as check.json when --sheets is given.
 #
@@ -30,7 +34,8 @@
 #   RepeatWrapping and repeat (1, 1), the UVs being in tile units like every other tile.
 # - hd-merlion and hd-esplanade carry their baked albedo (ambient occlusion (and cavity) already multiplied in, so it reads
 #   with the base colour map alone) and a tangent-space normal map, embedded as webp.
-# - Other names (c-*, glass-clear, c-water, c-light, palm, plaza, steel, stadium, skypark-top, gopuram) mean what they
+# - hd-mariamman, hd-buddha-tooth and hd-artscience (LOD0) and their -far twins (LOD1) carry an embedded albedo only.
+# - Other names (c-*, glass-clear, c-water, c-light, palm, plaza, steel, stadium, skypark-top) mean what they
 #   mean in skyline_city.py, with the same colours, since the scene caches one material per name across every glb.
 import bpy, bmesh, math, os, sys, json, random, time
 from mathutils import Vector, Matrix, noise
@@ -40,6 +45,19 @@ def arg(k, d=None): return A[A.index(k) + 1] if k in A else d
 HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.normpath(os.path.join(HERE, '..', '..', 'public', 'art', 'skyline'))
 OUT = arg('--out', os.path.join(TEX, 'hd')); SRC = arg('--src', os.environ.get('SKYLINE_LANDMARKS_SRC')); SHEETS = arg('--sheets')
 ONLY = set(arg('--only', '').split(',')) - {''}; FAST = '--fast' in A
+GENERATED = ('merlion', 'mariamman', 'buddha-tooth', 'artscience')   # the landmarks made from a generated mesh
+def mesh_sources():
+    """name -> generated mesh, from --from-mesh (name=path pairs; a bare path is the Merlion's) and $SKYLINE_<NAME>_MESH"""
+    out = {}
+    for part in (arg('--from-mesh') or '').split(','):
+        if part: k, p = part.split('=', 1) if '=' in part else ('merlion', part); out[k] = p
+    for k in GENERATED:
+        e = os.environ.get('SKYLINE_' + k.upper().replace('-', '_') + '_MESH')
+        if e and k not in out: out[k] = e
+    bad = set(out) - set(GENERATED)
+    if bad: raise SystemExit(f'--from-mesh: no generated landmark called {sorted(bad)}')
+    return out
+SOURCES = mesh_sources(); PAINTINGS = arg('--paintings', os.environ.get('SKYLINE_LANDMARKS_PAINTINGS'))
 PI = math.pi
 os.makedirs(OUT, exist_ok=True)
 def reset():
@@ -49,7 +67,7 @@ reset()
 
 # ---------------------------------------------------------------------------------------------------------- textures
 # the Codex tiles (prompts in docs/skyline-landmarks.md): name -> tile size in metres (width, height)
-HD = {'mbs-glass': (11, 11), 'esplanade-glass': (3.2, 3.2), 'frp': (7, 7), 'fullerton-wall': (2.4, 5.0), 'temple-wall': (8, 4.6), 'temple-roof': (4, 4),
+HD = {'mbs-glass': (11, 11), 'esplanade-glass': (3.2, 3.2), 'fullerton-wall': (2.4, 5.0),
       'merlion-mosaic': (1.17, 1.2), 'merlion-granite': (3.1, 1.67)}
 # every tile lives in hd/; the merlion-* tiles (mosaic, granite) are only the bake's sources (the Merlion's own albedo is graded with them), kept so
 # the script reruns without the Codex folder
@@ -82,7 +100,7 @@ COLOURS = {
 }
 TILE = {'plaza': (6, 6), 'steel': (6, 2), 'stadium': (14, 14), 'grass': (6, 6), 'stone': (3, 3), 'lotus': (8, 10)}
 TILE.update({'hd-' + k: v for k, v in HD.items()})
-EMBED = {'gopuram', 'hd-merlion', 'hd-esplanade'}
+EMBED = {'hd-merlion', 'hd-esplanade'} | {f'hd-{k}{f}' for k in ('mariamman', 'buddha-tooth', 'artscience') for f in ('', '-far')}   # baked here, embedded in the glb
 MATS = {}
 def mat(name, uv='box', axis='y'):
     """a material named for its texture or colour; uv: box (tiles), fit (a painting once over the faces), keep (set by hand)"""
@@ -95,7 +113,7 @@ def mat(name, uv='box', axis='y'):
             b.inputs['Alpha'].default_value = 0.35 if name == 'glass-clear' else 0.7; m.surface_render_method = 'BLENDED'
         if name == 'c-light':
             b.inputs['Emission Color'].default_value = (*COLOURS[name], 1); b.inputs['Emission Strength'].default_value = 2.5
-    elif name in ('hd-merlion', 'hd-esplanade'):
+    elif name in EMBED:
         pass   # the bake fills these in
     else:
         im = bpy.data.images.load(tex_path(name), check_existing=True); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im
@@ -334,6 +352,209 @@ def bake_maps(hi, lo, name, size=1024, extrude=0.08, ray=0.25, ao_dist=0.6, cavi
     for k in ('ao', 'cav'): bpy.data.images.remove(ims[k])
     SC.render.engine = 'BLENDER_EEVEE'
     return m
+# ---------------------------------------------------------------------------------------------------------- generated meshes
+# The Merlion, Sri Mariamman's gopuram, the Buddha Tooth Relic Temple and the ArtScience Museum are made from generated
+# meshes: a Codex painting of each, turned into a mesh by Hunyuan3D-2.1 (docs/skyline-landmarks.md). The Merlion's mesh
+# came with its own texture. The other three are untextured, so their colour is their painting, projected back onto them
+# from the view it was painted from (found by matching the mesh's silhouette to the painting's), mirrored or turned onto
+# the sides the painting doesn't show, over colour zones by height and slope for what no view reaches.
+PAINTED = {'mariamman': 'painted-mariamman.png', 'buddha-tooth': 'painted-buddhatooth.png', 'artscience': 'painted-artscience.png'}
+def gen_import(path, name, cut=None):
+    """a generated mesh: imported (the glTF importer turns it Z-up, glTF's front, +z, on -Y), welded and its floating bits
+    dropped (any loose part under 2% of the main one's vertices). cut(co) -> a mask of vertices to delete first"""
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]; ms = [o for o in new if o.type == 'MESH']
+    for o in ms: o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
+    for o in new:
+        if o.type != 'MESH': bpy.data.objects.remove(o)
+    hi = join(ms, name, smooth=True, auto_uv=False) if len(ms) > 1 else ms[0]; hi.name = name
+    me = hi.data
+    if me.has_custom_normals: sel([hi]); bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)   # the UV seams split it
+    if cut:
+        co = np.array([v.co[:] for v in bm.verts]); bm.verts.ensure_lookup_table(); m = cut(co)
+        bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(m)[0]], context='VERTS'); print(name, 'cut', int(m.sum()), 'verts', flush=True)
+    parts, seen = [], set()
+    for v in bm.verts:
+        if v in seen: continue
+        st, part = [v], []; seen.add(v)
+        while st:
+            x = st.pop(); part.append(x)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y not in seen: seen.add(y); st.append(y)
+        parts.append(part)
+    parts.sort(key=len, reverse=True); drop = [v for p in parts[1:] if len(p) < 0.02 * len(parts[0]) for v in p]
+    if drop: bmesh.ops.delete(bm, geom=drop, context='VERTS')
+    print(name, 'source', len(parts), 'parts,', len(parts) - 1 - sum(1 for p in parts[1:] if len(p) >= 0.02 * len(parts[0])), 'floating bits dropped', flush=True)
+    bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    return hi
+def gen_fit(hi, yaw=0.0, box=None, r=None, h=1.0):
+    """turns hi by yaw (degrees about Z; the importer leaves glTF's front on -Y), then scales each axis to fill box
+    (x0, x1, y0, y1) in plan, or a circle of radius r round the origin, its foot at 0 and its top at h. Returns the fit:
+    q, the mesh turned and centred in its own units (the painting's camera is found there), lands at q * S + off"""
+    me = hi.data; co = np.empty(len(me.vertices) * 3, np.float64); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    a = math.radians(yaw); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]); q = co @ R.T
+    mn, mx = q.min(0), q.max(0); q = q - ((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, mn[2])
+    if r:
+        s = r / np.hypot(q[:, 0], q[:, 1]).max(); S = np.array([s, s, h / q[:, 2].max()]); off = np.zeros(3)
+    else:
+        S = np.array([(box[1] - box[0]) / (mx[0] - mn[0]), (box[3] - box[2]) / (mx[1] - mn[1]), h / (mx[2] - mn[2])]); off = np.array([(box[0] + box[1]) / 2, (box[2] + box[3]) / 2, 0])
+    me.vertices.foreach_set('co', (q * S + off).astype(np.float32).ravel()); me.update()
+    print(hi.name, 'fit', 'scale', [round(float(x), 2) for x in S], 'yaw', yaw, flush=True)
+    return {'q': q, 'S': S, 'off': off}
+def paint_np(key):
+    """the painting (rows from the top, sRGB) the mesh was made from"""
+    path = os.path.join(PAINTINGS or os.path.dirname(SOURCES[key]), PAINTED[key])
+    if not os.path.exists(path): raise SystemExit(f'{path} is missing: pass --paintings with the Codex paintings (docs/skyline-landmarks.md)')
+    im = bpy.data.images.load(path); a = img_np(im)[::-1, :, :3].copy(); bpy.data.images.remove(im); return a
+def paint_mask(px, n=256):
+    """the painting's subject at n x n: all but the white background reached from the edges"""
+    s = px[((np.arange(n) + 0.5) * px.shape[0] / n).astype(int)][:, ((np.arange(n) + 0.5) * px.shape[1] / n).astype(int)]; light = s.min(-1) > 0.9
+    bg = np.zeros_like(light); st = [(i, j) for i in (0, n - 1) for j in range(n)] + [(i, j) for j in (0, n - 1) for i in range(n)]; st = [p for p in st if light[p]]
+    for p in st: bg[p] = True
+    while st:
+        i, j = st.pop()
+        for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= a < n and 0 <= b < n and light[a, b] and not bg[a, b]: bg[a, b] = True; st.append((a, b))
+    return ~bg
+def cam_basis(yaw, pitch):
+    """an orthographic view: yaw about Z (0 from the front, -Y; positive from the front-right), pitch down from level.
+    Returns (right, up, view direction)"""
+    y, p = math.radians(yaw), math.radians(pitch)
+    d = np.array([-math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), -math.sin(p)]); r = np.array([math.cos(y), math.sin(y), 0.0]); return r, np.cross(r, d), d
+def paint_camera(q, px, yaws, pitches, n=96):
+    """the view the painting was made from: the yaw and pitch in the given ranges (degrees, 1 apart) whose silhouette of
+    q best matches the painting's (intersection over union), each framed to the painting's by its bounds"""
+    M = paint_mask(px); n0 = M.shape[0]; ys, xs = np.nonzero(M)
+    mc = np.array([(xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2]); ms = max(xs.max() - xs.min(), ys.max() - ys.min()) * 1.02
+    yy, xx = np.mgrid[0:n, 0:n]; MG = M[np.clip((((yy + 0.5) / n - 0.5) * ms + mc[1]).astype(int), 0, n0 - 1), np.clip((((xx + 0.5) / n - 0.5) * ms + mc[0]).astype(int), 0, n0 - 1)]
+    def frame(r, u):
+        uv = np.stack([q @ r, -(q @ u)], -1); lo, hi = uv.min(0), uv.max(0); return uv, (lo + hi) / 2, (hi - lo).max() * 1.02
+    best = (-1.0, 0, 0)
+    for yaw in range(yaws[0], yaws[1] + 1):
+        for pitch in range(pitches[0], pitches[1] + 1):
+            r, u, d = cam_basis(yaw, pitch); uv, c, s = frame(r, u); g = np.clip(((uv - c) / s + 0.5) * n, 0, n - 1).astype(int)
+            S = np.zeros((n, n), bool); S[g[:, 1], g[:, 0]] = True; S = S | np.roll(S, 1, 0) | np.roll(S, 1, 1) | np.roll(S, -1, 0) | np.roll(S, -1, 1)
+            iou = (S & MG).sum() / (S | MG).sum()
+            if iou > best[0]: best = (float(iou), yaw, pitch)
+    r, u, d = cam_basis(best[1], best[2]); _, c, s = frame(r, u)
+    print('PAINTING camera', 'yaw', best[1], 'pitch', best[2], 'iou', round(best[0], 3), flush=True)
+    return {'r': r, 'u': u, 'd': d, 'c': c, 's': s, 'mc': mc, 'ms': ms, 'n0': n0, 'wh': np.array([px.shape[1], px.shape[0]])}
+def cam_px(cam, q):
+    """where points q land on the painting, in pixels (x, y from the top left)"""
+    uv = np.stack([q @ cam['r'], -(q @ cam['u'])], -1); return (((uv - cam['c']) / cam['s']) * cam['ms'] + cam['mc']) / cam['n0'] * cam['wh']
+def paint_depth(cam, q, faces, n=384):
+    """the depth along the view of the nearest surface of q (faces) behind each of n x n cells over the painting"""
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromPolygons([Vector(p) for p in q], faces); r, u, d = cam['r'], cam['u'], cam['d']; Z = np.full((n, n), np.inf)
+    j, i = np.meshgrid(np.arange(n), np.arange(n)); P = np.stack([(j + 0.5) / n, (i + 0.5) / n], -1) * cam['n0']
+    uv = ((P - cam['mc']) / cam['ms']) * cam['s'] + cam['c']; O = uv[..., :1] * r - uv[..., 1:] * u - d * 10; D = Vector(d)
+    for a in range(n):
+        for b in range(n):
+            h = bvh.ray_cast(Vector(O[a, b]), D)
+            if h[0] is not None: Z[a, b] = h[0].dot(D)
+    return Z
+def paint_project(cam, Z, px, q, nq, twins, tol):
+    """the painting's colour at points q (normals nq), each taken where it, or one of its symmetric twins (3x3 maps), is
+    seen best; and how well (0..1: facing the camera and not hidden behind the rest)"""
+    n = Z.shape[0]; H, W = px.shape[:2]; d = cam['d']; col = np.zeros(q.shape[:-1] + (3,), np.float32); best = np.zeros(q.shape[:-1], np.float32)
+    bg = ~paint_mask(px, 512); nb = bg.shape[0]
+    for _ in range(3): bg = bg | np.roll(bg, 1, 0) | np.roll(bg, -1, 0) | np.roll(bg, 1, 1) | np.roll(bg, -1, 1)   # the background, and the silhouette's rim
+    for T in twins:
+        q2, n2 = q @ T.T, nq @ T.T; P = cam_px(cam, q2)
+        f = np.clip((-(n2 @ d) - 0.08) / 0.35, 0, 1)
+        zi = Z[np.clip((P[..., 1] / H * n).astype(int), 0, n - 1), np.clip((P[..., 0] / W * n).astype(int), 0, n - 1)]
+        w = f * ((q2 @ d) <= zi + tol) * ~bg[np.clip((P[..., 1] / H * nb).astype(int), 0, nb - 1), np.clip((P[..., 0] / W * nb).astype(int), 0, nb - 1)]; take = w > best + 1e-3
+        col[take] = px[np.clip(P[..., 1].astype(int), 0, H - 1), np.clip(P[..., 0].astype(int), 0, W - 1)][take]; best = np.maximum(best, w)
+    return col, best
+MIRRORS = [np.diag(v).astype(float) for v in ((1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1))]   # left-right and front-back
+def gen_bake(hi, lo, name, size=1024, ao=(2.0, 0.35), ray=0.4):
+    """bakes ambient occlusion (broad and fine, ao in metres), the position and the object-space normal from hi onto lo's
+    UVs; lo gets the material `name`. Returns the bakes"""
+    SC.render.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.cycles.samples = 16 if FAST else 64; SC.render.bake.margin = 8
+    SC.world = SC.world or bpy.data.worlds.new('w')
+    hm = bpy.data.materials.new(name + '-src'); hm.use_nodes = True; N, L = hm.node_tree.nodes, hm.node_tree.links; b = N['Principled BSDF']
+    tc = N.new('ShaderNodeTexCoord'); L.new(tc.outputs['Object'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.0
+    hi.data.materials.clear(); hi.data.materials.append(hm)
+    m = mat(name, uv='keep'); nt = m.node_tree; ims = {}
+    for k in ('ao', 'aof', 'pos', 'nob'):
+        ims[k] = bpy.data.images.new(f'{name}-{k}', size, size, alpha=False, float_buffer=True); ims[k].colorspace_settings.name = 'Non-Color'
+    lo.data.materials.clear(); lo.data.materials.append(m)
+    tb = nt.nodes.new('ShaderNodeTexImage')
+    def run(kind, key, **kw):
+        tb.image = ims[key]; nt.nodes.active = tb; sel([hi, lo], lo)
+        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=0.15, max_ray_distance=ray, margin=8, **kw)
+    t0 = time.time(); others = [o for o in SC.objects if o not in (hi, lo) and not o.hide_render]   # the models built before stand at the origin too
+    for o in others: o.hide_render = True
+    lo.visible_shadow = lo.visible_diffuse = False   # the occlusion is the source's own, not the cage's
+    SC.world.light_settings.distance = ao[0]; run('AO', 'ao'); SC.world.light_settings.distance = ao[1]; run('AO', 'aof')
+    run('EMIT', 'pos'); run('NORMAL', 'nob', normal_space='OBJECT')
+    for o in others: o.hide_render = False
+    lo.visible_shadow = lo.visible_diffuse = True
+    print('BAKED', name, f'{time.time() - t0:.0f}s', flush=True)
+    out = {'ao': img_np(ims['ao'])[..., 0], 'aof': img_np(ims['aof'])[..., 0], 'pos': img_np(ims['pos'])[..., :3].astype(np.float64), 'nob': img_np(ims['nob'])[..., :3] * 2 - 1}
+    nt.nodes.remove(tb)
+    for k in ims: bpy.data.images.remove(ims[k])
+    bpy.data.materials.remove(hm); SC.render.engine = 'BLENDER_EEVEE'
+    return out
+def gen_albedo(lo, name, al, size=1024):
+    """the albedo (sRGB) as the material's embedded base colour"""
+    m = lo.data.materials[0]; nt = m.node_tree
+    im = bpy.data.images.new(name + '-albedo', size, size, alpha=False); im.pixels.foreach_set(np.concatenate([np.clip(al, 0, 1), np.ones_like(al[..., :1])], -1).astype(np.float32).ravel())
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; nt.links.new(t.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color']); im.file_format = 'PNG'; im.pack()
+def sat(c, k):
+    g = c.mean(-1, keepdims=True); return np.clip(g + (c - g) * k, 0, 1)
+GEN = {}   # key -> the fitted source, its painting and the painting's camera, kept from the near model for the far one
+def gen_part(key, spec, lod):
+    """a generated landmark's mesh part: imported, fitted (spec: yaw, box or r, h, cut), decimated to spec's lod0 (lod1),
+    unwrapped, baked and coloured (spec['colour'](proj, seen, bakes, q, nq) -> sRGB) into its material, spec's mat (the far
+    one's mat-far, at half the size: its own unwrap, as decimating the near one stalls at its UV seams)"""
+    if lod == 0:
+        hi = gen_import(SOURCES[key], key + '-hi', spec.get('cut'))
+        while hi.data.uv_layers: hi.data.uv_layers.remove(hi.data.uv_layers[0])   # its texture's seams would stall the decimation
+        fit = gen_fit(hi, spec['yaw'], spec.get('box'), spec.get('r'), spec['h'])
+        px = paint_np(key); cam = paint_camera(fit['q'], px, spec['cam_yaw'], spec['cam_pitch'])
+        GEN[key] = (hi, fit, px, cam, paint_depth(cam, fit['q'], [p.vertices[:] for p in hi.data.polygons]))
+    hi, fit, px, cam, Z = GEN[key]; name = spec['mat'] + ('-far' if lod else ''); size = 512 if lod else 1024
+    src = hi
+    if lod and spec.get('far_voxel'):   # a voxel remesh first, closing the little holes (each a handle the collapse won't undo)
+        src = hi.copy(); src.data = hi.data.copy(); link(src); sel([src]); m = src.modifiers.new('v', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = spec['far_voxel']
+        bpy.ops.object.modifier_apply(modifier='v')
+    lo = decimate_to(src, spec['lod1' if lod else 'lod0'], key + ('-far' if lod else '-near')); unwrap(lo, 0.006 if lod else 0.003)
+    if src is not hi: bpy.data.objects.remove(src)
+    for pp in lo.data.polygons: pp.use_smooth = True
+    B = gen_bake(hi, lo, name, size, ray=0.8 if lod else 0.4)   # the far model strays further from the source
+    q = (B['pos'] - fit['off']) / fit['S']; nq = B['nob'] * fit['S']; nq /= np.maximum(1e-6, np.linalg.norm(nq, axis=-1, keepdims=True))
+    proj, seen = paint_project(cam, Z, px, q, nq, spec['twins'], 0.012 * np.ptp(fit['q'], 0).max())
+    if DEBUG: np.savez_compressed(os.path.join(DEBUG, f'{name}-bakes.npz'), proj=proj, seen=seen, q=q, nq=nq, **B)
+    gen_albedo(lo, name, spec['colour'](proj, seen, B, q, nq), size)
+    if lod: bpy.data.objects.remove(hi); del GEN[key]
+    return lo
+def gen_colour(proj, seen, B, down, ao=(0.7, 0.85)):
+    """the albedo: the projected painting where it is seen, and under it, where it isn't, the painting's typical colour for
+    the height (1.5 m bands) and the facing (up, sideways, down; `down`, the undersides no view reaches, given), all
+    under the ambient occlusion (broad, fine: their floors)"""
+    nz, z = B['nob'][..., 2], B['pos'][..., 2]; cls = np.where(nz > 0.45, 1, np.where(nz < -0.35, 2, 0)); band = np.floor(z / 1.5).astype(int)
+    good = seen > 0.5; fb = np.zeros_like(proj); allc = np.median(proj[good], 0) if good.any() else np.array(down)
+    for c in (0, 1, 2):
+        med = {b: np.median(proj[good & (cls == c) & (band == b)], 0) for b in np.unique(band) if (good & (cls == c) & (band == b)).sum() > 40}
+        for b in np.unique(band[cls == c]):
+            if med: fb[(cls == c) & (band == b)] = med[min(med, key=lambda x: abs(x - b))]
+            else: fb[(cls == c) & (band == b)] = down if c == 2 else allc
+    w = np.clip((seen - 0.1) / 0.4, 0, 1)[..., None]; al = proj * w + fb * (1 - w)
+    sh = (ao[0] + (1 - ao[0]) * B['ao']) * (ao[1] + (1 - ao[1]) * B['aof']); return al * sh[..., None]
+def gen_join(parts, lo, name, smooth=False):
+    """the parametric parts joined, then the generated mesh joined to them, keeping its smooth shading"""
+    o = join(parts, name, smooth); lo.data.uv_layers[0].name = o.data.uv_layers[0].name   # one UV map, not two
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free()   # here, not on export (whose n-gon split varies from run to run)
+    sel([o, lo], o); bpy.ops.object.join(); o = C.view_layer.objects.active; o.name = name; o.data.name = name; return o
+def gen_model(file, node, key, fn):
+    """registers a landmark made from a generated mesh, like the Merlion: only when its mesh is given"""
+    if key in SOURCES: model(file, node)(fn)
+    elif key in ONLY: raise SystemExit(f'{key} is made from its generated mesh: pass --from-mesh {key}=<glb> (docs/skyline-landmarks.md)')
+    elif not ONLY: print(f'SKIP {key}: no --from-mesh, so hd/{file}.glb is kept as it is', flush=True)
 # ---------------------------------------------------------------------------------------------------------- the Merlion
 # Real: 8.6 m tall, cement-fibre (Lim Nang Seng, 1972), at Merlion Park since 2002: a lion's head in a hood of fluted
 # locks, the mouth wide open with the jet, on a fish body of big scales; it stands on a wave base of blue glazed mosaic on
@@ -350,36 +571,13 @@ MER_PED = 1.3      # the pedestal's top (m), after the fit
 MER_WAVES = 3.4    # the waves reach no higher than this; above it is all statue
 MER_LIMIT = (2.6, 2.98)   # a soft radial limit above the pedestal: nothing pokes out past the engine's solid
 LOD0, LOD1 = 23000, 7500
-MESH = arg('--from-mesh', os.environ.get('SKYLINE_MERLION_MESH'))
+MESH = SOURCES.get('merlion')
 DEBUG = os.environ.get('SKYLINE_MERLION_DEBUG')   # a folder for the raw bakes and the mouth's depth map
 MOUTH = [None]     # the middle of the open mouth (Blender coords, after the fit), measured on the mesh
 def merlion_source(path):
-    """the generated mesh: imported (the glTF importer turns it Z-up, the face on -Y), welded, its floating bits dropped,
-    then fitted: the pedestal's rim made a circle of r MER_R round the origin, its foot at 0 and the crown at MER_H"""
-    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
-    new = [o for o in bpy.data.objects if o not in before]; ms = [o for o in new if o.type == 'MESH']
-    for o in ms: o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
-    for o in new:
-        if o.type != 'MESH': bpy.data.objects.remove(o)
-    hi = join(ms, 'merlion-hi', smooth=True, auto_uv=False) if len(ms) > 1 else ms[0]; hi.name = 'merlion-hi'
-    me = hi.data
-    if me.has_custom_normals: sel([hi]); bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)   # the UV seams split it
-    parts, seen = [], set()
-    for v in bm.verts:
-        if v in seen: continue
-        st, part = [v], []; seen.add(v)
-        while st:
-            x = st.pop(); part.append(x)
-            for e in x.link_edges:
-                y = e.other_vert(x)
-                if y not in seen: seen.add(y); st.append(y)
-        parts.append(part)
-    parts.sort(key=len, reverse=True); drop = [v for p in parts[1:] if len(p) < 0.02 * len(parts[0]) for v in p]
-    if drop: bmesh.ops.delete(bm, geom=drop, context='VERTS')
-    print('MERLION source', len(parts), 'parts,', len(parts) - 1 - sum(1 for p in parts[1:] if len(p) >= 0.02 * len(parts[0])), 'floating bits dropped', flush=True)
-    bm.to_mesh(me); bm.free()
-    for p in me.polygons: p.use_smooth = True
+    """the generated mesh (gen_import), fitted: the pedestal's rim made a circle of r MER_R round the origin, its foot at 0
+    and the crown at MER_H"""
+    hi = gen_import(path, 'merlion-hi'); me = hi.data
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     z0, z1 = co[:, 2].min(), co[:, 2].max(); foot = co[co[:, 2] < z0 + 0.02 * (z1 - z0)]
     cx, cy = (foot[:, 0].min() + foot[:, 0].max()) / 2, (foot[:, 1].min() + foot[:, 1].max()) / 2
@@ -734,83 +932,36 @@ def helix(lod):
 # ---------------------------------------------------------------------------------------------------------- ArtScience Museum
 # Real: 2011, Moshe Safdie; ten 'fingers' of a lotus rising from a round base, their skins of fibre-reinforced polymer
 # with stainless-steel seams, skylights at the tips, and a dished roof that channels rain down through the middle into a
-# pool. Here: inside the engine's r 13; the roof's dish and pool at 18 (the pad at 19 lands on it), the tips to 26.
-AS_TIPS = []
-for _k in range(10):   # (angle, tip height, reach): the tallest fingers on the far side from the SkyPark, the shortest
-    _a = _k / 10 * 2 * PI + 0.16; _c = 0.5 - 0.5 * math.cos(_a - 0.61)          # facing it, so the dish shows over them
-    _t = max(17.2, min(26.0, 17.2 + 8.8 * _c ** 0.9 + 0.9 * ((_k * 7) % 3 - 1))); AS_TIPS.append((_a, _t, 10.6 + 1.3 * (_t - 17.2) / 8.8))
-def as_centre(s, tip, reach): return 4.3 + (reach - 4.3) * s ** 1.05, 2.6 + (tip - 2.6) * s ** 1.35     # (radius, height): out, then up
-def as_petal(a, tip, reach, S, nu, lod):
-    """one finger: a broad petal, cupped (its edges curling in towards the middle), thick at the root and thinning out,
-    widening from 2.7 m at the base to near touching its neighbours, its end rounded; FRP up to 89%, the skylight glass
-    after it. Returns (frp, glass)"""
-    d = Vector((math.cos(a), math.sin(a), 0)); tg = Vector((-d.y, d.x, 0)); tw = HD['frp'][0]; n0 = round(0.89 * S)
-    C = [Vector(tuple(d * as_centre(j / S, tip, reach)[0])[:2] + (as_centre(j / S, tip, reach)[1],)) for j in range(S + 1)]
-    out = []
-    for j in range(S + 1):   # the outward normal: the centre line's tangent turned out from the axis
-        t = (C[min(S, j + 1)] - C[max(0, j - 1)]).normalized(); out.append((d - t * d.dot(t)).normalized())
-    arc = [0.0]
-    for j in range(1, S + 1): arc.append(arc[-1] + (C[j] - C[j - 1]).length)
-    def sec(j):
-        s_ = j / S; r = as_centre(s_, tip, reach)[0]; wmax = min(3.0, r * math.sin(PI / 10) * 0.76)
-        w = (1.3 + (wmax - 1.3) * min(1, s_ / 0.7) ** 0.7) * (1 - s_ ** 9) ** 0.3 + 0.08; th = 0.75 * (1 - s_) + 0.24; cup = (0.2 + 0.22 * s_) * w
-        pts = []
-        for side, sg in ((1, 1), (-1, -1)):   # the outer face across, then the inner face back
-            us = [-1 + 2 * i / nu for i in range(nu + 1)]
-            if side < 0: us = us[::-1]
-            for u in us:
-                lens = (1 - abs(u) ** 3) ** 0.5
-                pts.append((C[j] + tg * (u * w) + out[j] * (-cup * u * u + sg * th / 2 * max(0.12, lens)), (u + 1) / 2 * 2 * w / tw, arc[j] / tw))
-        return pts
-    def build(j0, j1, m, uv_scale):
-        bm = bmesh.new(); lay = bm.loops.layers.uv.verify(); rings = [sec(j) for j in range(j0, j1 + 1)]; V = [[bm.verts.new(q[0]) for q in rg] for rg in rings]; n = len(V[0])
-        for i in range(len(V) - 1):
-            for k in range(n):
-                f = bm.faces.new([V[i][k], V[i][(k + 1) % n], V[i + 1][(k + 1) % n], V[i + 1][k]])
-                for l, (ii, kk) in zip(f.loops, ((i, k), (i, (k + 1) % n), (i + 1, (k + 1) % n), (i + 1, k))):
-                    l[lay].uv = (rings[ii][kk][1], rings[ii][kk][2]) if uv_scale else (kk / n, ii / max(1, len(V) - 1))
-        if j1 == S:
-            c = bm.verts.new(sum((v.co for v in V[-1]), Vector()) / n)
-            for k in range(n): bm.faces.new([V[-1][k], V[-1][(k + 1) % n], c])
-        bm.normal_update(); o = fix_normals(obj_from_bm(bm, 'finger', mat(m, uv='keep') if uv_scale else m))
-        for pg in o.data.polygons: pg.use_smooth = True
-        return o
-    return build(0, n0, 'hd-frp', True), build(n0, S, 'c-glass', False)
-@model('artscience', 'artscience')
+# pool. Here the generated mesh (see the generated-mesh section), slab cut off, inside the engine's r 13 and up to 26; the
+# roof's dish and pool at 18 to 19.2 added over its deep cup (the pad at 19 lands on it).
+AS_R, AS_H = 12.6, 26.0     # the lotus's reach and its tallest tip
+def as_slab(co):   # the generated mesh's ground slab: all up to the top of its wide rim
+    return co[:, 2] < co[np.hypot(co[:, 0], co[:, 1]) > 0.8][:, 2].max() + 0.01
+AS_SPEC = {'yaw': 0.0, 'r': AS_R, 'h': AS_H, 'cut': as_slab, 'cam_yaw': (5, 40), 'cam_pitch': (8, 35), 'mat': 'hd-artscience', 'lod0': 9500, 'lod1': 2400,
+           'twins': MIRRORS[:1],   # the fingers differ too much to lend each other colour: the unseen ones take the painting's by height
+           'colour': lambda proj, seen, B, q, nq: gen_colour(proj, seen, B, COLOURS['c-ivory'])}
+AS_DISH = [(7.6, 18.5), (8.0, 19.2), (6.6, 18.95), (5.2, 18.6), (3.8, 18.3), (2.5, 18.1)]   # (radius, height) from the lip in
 def artscience(lod):
-    S = 22 if lod == 0 else 9; nu = 8 if lod == 0 else 4; rs = 48 if lod == 0 else 24
-    # the core, a goblet well inside the fingers' cupped inner faces (so each petal stands clear), and the roof's dish: a broad ivory bowl from a rim at 19.2 down
-    # to the rain pool at 18, ribbed with steel on the near model, so it reads from the air and over the short fingers
-    prof = []
-    for j in range(12):
-        z = 1.0 + 18.0 * j / 11; rmin = 99.0
-        for a_, t_, R_ in AS_TIPS:
-            if z > t_ - 0.3: continue
-            s_ = max(0.0, (z - 2.6) / (t_ - 2.6)) ** (1 / 1.35); r_ = as_centre(s_, t_, R_)[0]; w_ = min(3.0, r_ * math.sin(PI / 10) * 0.76)
-            rmin = min(rmin, r_ - (0.75 * (1 - s_) + 0.24) / 2 - (0.2 + 0.22 * s_) * w_ - 0.25)
-        prof.append((max(3.4, min(rmin, 4.6 + 3.0 * max(0.0, (z - 8) / 11) ** 2.2)), z))   # a goblet: a slim stem, the dish's rim flaring out at the top, sky between the petals
-    dish = [(prof[-1][0] + 0.2, 19.2), (6.6, 18.95), (5.2, 18.6), (3.8, 18.3), (2.5, 18.1)]
-    bm = bmesh.new(); rings_ = []
-    for r, z in [(5.6, 0.0), (5.9, 0.9), (5.4, 2.0)] + prof + dish:
-        rings_.append([bm.verts.new((r * math.cos(k / rs * 2 * PI), r * math.sin(k / rs * 2 * PI), z)) for k in range(rs)])
+    # the generated lotus (its shortest fingers already face the SkyPark, +x +y), and the roof's dish over its deep cup: a
+    # broad ivory bowl from a rim at 19.2 down to the rain pool at 18 (the pad at 19 lands on it), ribbed with steel near
+    lo = gen_part('artscience', AS_SPEC, lod); rs = 48 if lod == 0 else 24
+    bm = bmesh.new(); rings_ = [[bm.verts.new((r * math.cos(k / rs * 2 * PI), r * math.sin(k / rs * 2 * PI), z)) for k in range(rs)] for r, z in AS_DISH]
     for i in range(len(rings_) - 1):
         for k in range(rs): bm.faces.new([rings_[i][k], rings_[i][(k + 1) % rs], rings_[i + 1][(k + 1) % rs], rings_[i + 1][k]])
-    core = fix_normals(obj_from_bm(bm, 'core', 'c-ivory'))
-    for pg in core.data.polygons: pg.use_smooth = True
-    p = [core, cyl(2.5, 2.5, 0.08, rs, z=18.06, m='c-water', caps=True)]
+    dish = fix_normals(obj_from_bm(bm, 'dish', 'c-ivory'))
+    p = [dish, cyl(2.5, 2.5, 0.08, rs, z=18.06, m='c-water', caps=True)]
     if lod == 0:   # steel ribs down the dish into the pool
         for k in range(20):
             a = k / 20 * 2 * PI; u = Vector((math.cos(a), math.sin(a), 0))
-            p.append(tube([u * r + Vector((0, 0, z + 0.06)) for r, z in dish], 0.06, 4, 'c-steel'))
-    for a, tip, reach in AS_TIPS: p += list(as_petal(a, tip, reach, S, nu, lod))
+            p.append(tube([u * r + Vector((0, 0, z + 0.06)) for r, z in AS_DISH[1:]], 0.06, 4, 'c-steel'))
     p.append(cyl(12.8, 12.8, 0.25, rs, m='c-water'))                                   # the lily pond
     if lod == 0:
         for k in range(16):
             a = k * 2.4; r = 9.6 + (k * 5 % 3); p.append(cyl(0.9, 0.9, 0.05, 10, r * math.cos(a), r * math.sin(a), 0.26, m='c-leaf'))
-    return p
-artscience.smooth = True
+    return gen_join(p, lo, 'artscience', True)
+gen_model('artscience', 'artscience', 'artscience', artscience)
 
-# ---------------------------------------------------------------------------------------------------------- shared: walls and roofs
+# ---------------------------------------------------------------------------------------------------------- shared: walls
 def wall_ring(w, d, z0, h, m, tw, th=None, y=0.0, sides=(0, 1, 2, 3)):
     """the four walls of a w by d storey from z0, h high, UVs by hand: each face a whole number of tw-wide bays,
     v = (z - z0) / th (th None: the tile once over the storey)"""
@@ -821,46 +972,6 @@ def wall_ring(w, d, z0, h, m, tw, th=None, y=0.0, sides=(0, 1, 2, 3)):
         f = bm.faces.new(vs); top = 1.0 if th is None else h / th
         for l, uv_ in zip(f.loops, ((0, 0), (n, 0), (n, top), (0, top))): l[lay].uv = uv_
     bm.normal_update(); return obj_from_bm(bm, 'wall', mat(m, uv='keep') if isinstance(m, str) else m)
-def eave_roof(w, d, z, over, rise, inset, lift, m='hd-temple-roof', n=6, rings=5, y=0.0, fascia='c-gold', soffit='c-red', ridge='c-charcoal'):
-    """a curved tiled roof skirt over a w by d storey: from the eave line (over out, at z) up a concave curve to an inner
-    rectangle inset from the wall and rise higher; the corners swept up by lift (the upturned eaves); a gold fascia,
-    a red soffit under it, dark hip ridges"""
-    hw, hd = w / 2 + over, d / 2 + over; iw, id_ = w / 2 - inset, d / 2 - inset
-    unit = []
-    for (ax, ay), (bx, by) in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
-        for j in range(n): t = j / n; unit.append((ax + (bx - ax) * t, ay + (by - ay) * t, abs(2 * t - 1)))
-    bm = bmesh.new(); lay = bm.loops.layers.uv.verify(); R = []
-    for r in range(rings + 1):
-        t = r / rings; W_, D_ = hw + (iw - hw) * t, hd + (id_ - hd) * t; zz = z + rise * t ** 1.7
-        R.append([bm.verts.new((ux * W_, uy * D_ + y, zz + lift * s ** 3.5 * (1 - t) ** 2)) for ux, uy, s in unit])
-    per = [0.0]
-    for j in range(1, len(unit) + 1): a, b = R[0][j - 1].co, R[0][j % len(unit)].co; per.append(per[-1] + (b - a).length)
-    sl = [0.0]
-    for r in range(1, rings + 1): sl.append(sl[-1] + (R[r][0].co - R[r - 1][0].co).length)
-    N = len(unit)
-    for r in range(rings):
-        for j in range(N):
-            f = bm.faces.new([R[r][j], R[r][(j + 1) % N], R[r + 1][(j + 1) % N], R[r + 1][j]])
-            for l, (rr, jj) in zip(f.loops, ((r, j), (r, j + 1), (r + 1, j + 1), (r + 1, j))): l[lay].uv = (per[jj] / 4, sl[rr] / 4)
-    if inset > 0 or True:
-        f = bm.faces.new(R[-1]); [setattr(l[lay], 'uv', (l.vert.co.x / 4, l.vert.co.y / 4)) for l in f.loops]
-    Rc = [[v.co.copy() for v in ring] for ring in R]
-    bm.normal_update(); o = fix_normals(obj_from_bm(bm, 'roof', mat(m, uv='keep'))); p = [o]
-    # the fascia: a band down from the eave line, and the soffit back to the wall
-    bm = bmesh.new(); top = Rc[0]; a = [bm.verts.new(c) for c in top]; b = [bm.verts.new(c - Vector((0, 0, 0.32))) for c in top]
-    wl = [bm.verts.new((ux * w / 2, uy * d / 2 + y, z - 0.5)) for ux, uy, s in unit]
-    fas = []
-    for j in range(N): fas.append(bm.faces.new([a[j], a[(j + 1) % N], b[(j + 1) % N], b[j]]))
-    sof = [bm.faces.new([b[j], b[(j + 1) % N], wl[(j + 1) % N], wl[j]]) for j in range(N)]
-    for f in sof: f.material_index = 1
-    bm.normal_update(); q = fix_normals(obj_from_bm(bm, 'eave', [fascia, soffit])); p.append(q)
-    if ridge:
-        for ux, uy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            j = next(i for i, (a_, b_, s) in enumerate(unit) if a_ == ux and b_ == uy)
-            pts = [Rc[r][j] + Vector((0, 0, 0.12)) for r in range(rings + 1)]
-            p.append(tube(pts, 0.16, 5, ridge))
-            p.append(tube([pts[0], pts[0] + (pts[0] - pts[1]).normalized() * 0.5 + Vector((0, 0, 0.45))], [0.16, 0.05], 5, 'c-gold'))
-    return p
 
 # ---------------------------------------------------------------------------------------------------------- Fullerton
 # Real: The Fullerton Building (1928, now the hotel), Palladian, faced in grey granite, a giant order of Doric columns
@@ -906,50 +1017,20 @@ def fullerton(lod):
 
 # ---------------------------------------------------------------------------------------------------------- Buddha Tooth Relic Temple
 # Real: 2007, Tang-dynasty style, four storeys of vermilion walls and lattice windows with gold trim under dark grey
-# tiled roofs whose eaves sweep up at the corners, a hip-and-gable roof on top. Here the engine's box 24 (x) by 26 (y) by
-# 24, the front (-Y) to South Bridge Road; the old model topped out at 28.1, this one at about 27.
-@model('buddha-tooth', 'buddha-tooth')
-def buddha_tooth(lod):
-    p, z = [], 0.0; n = 6 if lod == 0 else 3; rings = 5 if lod == 0 else 2
-    p += [box(24, 26, 0.9, m='c-granite', top='c-granite'), box(25, 3.0, 0.3, 0, -13.6, 0, m='c-granite'), box(24.4, 1.4, 0.6, 0, -13.2, 0.3, m='c-granite')]
-    z = 0.9
-    storeys = ((20.4, 22.4, 5.4, 1.9, 1.6, 2.2), (17.2, 19.2, 4.2, 1.6, 1.3, 1.6), (14.0, 16.0, 4.2, 1.5, 1.2, 1.5), (10.4, 12.0, 3.8, 1.5, 0.9, 0))
-    for k, (w, d, h, over, rise, inset) in enumerate(storeys):
-        p.append(wall_ring(w, d, z, h, 'hd-temple-wall', 8.0 * w / 20.4 if k else 8.0))
-        p.append(box(w + 0.3, d + 0.3, 0.35, z=z + h - 0.35, m='c-gold'))                   # the gilt beam under the eaves
-        if lod == 0:
-            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)): p.append(cyl(0.35, 0.35, h, 8, sx * (w / 2 + 0.05), sy * (d / 2 + 0.05), z, m='c-red'))
-            if k < 3:   # the balcony railing round the next storey
-                p.append(box(storeys[k + 1][0] + 1.6, storeys[k + 1][1] + 1.6, 0.12, z=z + h + rise + 0.6, m='c-red'))
-        z += h
-        if k < 3:
-            p += eave_roof(w, d, z, over, rise, inset, 1.0, n=n, rings=rings, ridge='c-charcoal' if lod == 0 else None)
-            z += rise * 0.75
-        else:
-            p += eave_roof(w, d, z, over, 1.8, 2.2, 1.1, n=n, rings=rings, ridge='c-charcoal' if lod == 0 else None)
-            # the hip-and-gable top: a steep gable roof along x, the ridge with upturned gold ends
-            zg = z + 1.8; gw, gd = w - 4.4 + 1.0, d - 4.4 + 0.4
-            o = prism([(-gd / 2 - 0.6, zg - 0.2), (gd / 2 + 0.6, zg - 0.2), (0, zg + 3.2)], gw + 1.6, 'x', m=mat('hd-temple-roof', uv='box'), caps='c-red'); p.append(o)
-            p.append(box(gw + 1.8, 0.5, 0.6, 0, 0, zg + 3.05, m='c-charcoal'))
-            for s in (-1, 1): p.append(tube([(s * (gw / 2 + 0.9), 0, zg + 3.5), (s * (gw / 2 + 1.5), 0, zg + 4.2), (s * (gw / 2 + 1.2), 0, zg + 4.6)], [0.3, 0.22, 0.08], 5, 'c-gold'))
-            p.append(cyl(0.35, 0.15, 1.0, 8, 0, 0, zg + 3.3, m='c-gold'))
-    # the front: a gilt doorway and two red columns under a porch roof
-    p += [box(4.4, 0.3, 4.2, 0, -11.25, 0.9, m='c-gold'), box(3.2, 0.32, 3.6, 0, -11.27, 0.9, m='c-red')]
-    for s in (-1, 1): p.append(cyl(0.45, 0.45, 4.6, 10, s * 3.4, -12.6, 0.9, m='c-red'))
-    p += eave_roof(8.4, 3.0, 5.5, 0.9, 0.9, 0.6, 0.6, n=4, rings=2, y=-12.2, ridge=None)
-    return p
+# tiled roofs whose eaves sweep up at the corners, a hip-and-gable roof on top. Here the generated mesh, fitted to the
+# old model's bounds (the engine's box is 24 high), the front (-Y) to South Bridge Road.
+BT_SPEC = {'yaw': 0.0, 'box': (-12.5, 12.5, -15.1, 13.49), 'h': 28.0, 'cam_yaw': (5, 40), 'cam_pitch': (8, 35), 'mat': 'hd-buddha-tooth', 'lod0': 6000, 'lod1': 1500,
+           'twins': MIRRORS, 'colour': lambda proj, seen, B, q, nq: gen_colour(proj, seen, B, COLOURS['c-red'])}
+def buddha_tooth(lod): return gen_part('buddha-tooth', BT_SPEC, lod)
+gen_model('buddha-tooth', 'buddha-tooth', 'buddha-tooth', buddha_tooth)
 
 # ---------------------------------------------------------------------------------------------------------- Sri Mariamman
 # Real: Singapore's oldest Hindu temple (1827; the gopuram 1925), its six-tier gopuram crowded with painted plaster
 # figures of deities, stepping in at every tier under a projecting cornice, a barrel-vaulted crown with kalasams. The
-# compound as the old model (28 by 26, the striped wall, the hall's small domes); the gopuram 12 wide by 6 deep at the
-# front (-Y), 18 high to its crown (kalasams to 19.6), the painting kept.
-FIG_COLS = ('c-gold', 'c-teal', 'c-pink', 'c-yellow', 'c-red', 'c-purple', 'c-orange')
-def figure(x, y, z, h, col, face=-1):
-    """a little painted plaster figure: body, head, crown"""
-    return [ellipsoid(0.17 * h, 0.13 * h, 0.32 * h, x, y, z + 0.32 * h, 6, 4, col), ellipsoid(0.11 * h, 0.11 * h, 0.12 * h, x, y, z + 0.74 * h, 6, 4, 'c-cream'),
-            cyl(0.08 * h, 0.01, 0.2 * h, 5, x, y, z + 0.84 * h, m='c-gold')]
-@model('mariamman', 'mariamman')
+# compound as the old model (28 by 26, the striped wall, the hall's small domes); the gopuram the generated mesh in the
+# old one's box, 12 wide by 6 deep at the front (-Y), 18.4 high to its kalasams.
+SM_SPEC = {'yaw': 0.0, 'box': (-6.0, 6.0, -15.0, -9.0), 'h': 18.4, 'cam_yaw': (15, 50), 'cam_pitch': (8, 35), 'mat': 'hd-mariamman', 'lod0': 7000, 'lod1': 1400, 'far_voxel': 0.3,
+           'twins': MIRRORS, 'colour': lambda proj, seen, B, q, nq: np.clip(gen_colour(proj, seen, B, COLOURS['c-cream'], (0.8, 0.9)), 0, 1) ** 0.75}   # lifted: the crowded figures read dark, at night most
 def mariamman(lod):
     W, D, p = 28, 26, []
     for s in (-1, 1): p += [box(W, 0.6, 5, 0, s * D / 2 - s * 0.3, m='c-cream', top='c-red'), box(0.6, D, 5, s * W / 2 - s * 0.3, 0, m='c-cream', top='c-red')]
@@ -958,29 +1039,8 @@ def mariamman(lod):
     for x, y in ((-4, -2), (4, -2), (0, 6)):
         p += [cyl(1.6, 1.6, 1.2, 10, x, y, 7.6, m='c-yellow'), ellipsoid(1.6, 1.6, 2.2, x, y, 8.8, 10 if lod == 0 else 8, 6 if lod == 0 else 4, 'c-gold', half=True)]
     p.append(box(W - 2, D - 2, 0.2, m='plaza'))
-    gm = mat('gopuram', uv='fit', axis='y'); gy = -D / 2 + 1
-    # the base: two plain storeys with the great doorway
-    p += [box(12, 6, 6, 0, gy, 0, m=gm), box(3.0, 0.2, 4.4, 0, gy - 3.02, 0, m='c-dark'), box(12.5, 6.5, 0.5, 0, gy, 5.6, m='c-cream')]
-    # six tiers, each set back on all sides, each a painted band under a projecting cornice with figures along its ledge
-    z = 6.1
-    for k in range(6):
-        w, d, h = 11.0 - 1.3 * k, 5.4 - 0.45 * k, 1.36
-        p.append(box(w, d, h, 0, gy, z, m=gm))
-        p += [box(w + 0.6, d + 0.6, 0.2, 0, gy, z + h, m='c-cream'), box(w + 0.35, d + 0.35, 0.12, 0, gy, z + h + 0.2, m='c-red')]
-        if lod == 0:
-            nf = max(3, int(w / 0.95)); hf = 1.0 - 0.05 * k
-            for j in range(nf):
-                x = -w / 2 + 0.55 + j * (w - 1.1) / (nf - 1)
-                p += figure(x, gy - d / 2 - 0.12, z + 0.05, hf, FIG_COLS[(j + k * 3) % len(FIG_COLS)])
-                if j % 2 == 0: p += figure(x, gy + d / 2 + 0.12, z + 0.05, hf, FIG_COLS[(j + k) % len(FIG_COLS)])
-            for s in (-1, 1): p += figure(s * (w / 2 + 0.12), gy, z + 0.05, hf, FIG_COLS[(k + 2) % len(FIG_COLS)])
-        z += h + 0.32
-    # the crown: a barrel vault along x with horseshoe gable ends and five gold kalasams
-    zc = z; bw = 11.0 - 1.3 * 6 + 0.6
-    arc_ = [(math.cos(a) * 1.2, zc + math.sin(a) * 1.2) for a in [k / 10 * PI for k in range(11)]]
-    p.append(prism(arc_, bw, 'x', y=gy, m='c-orange', caps='c-yellow'))
-    for j in range(5): x = -bw / 2 + 0.35 + j * (bw - 0.7) / 4; p += [cyl(0.2, 0.2, 0.22, 6, x, gy, zc + 1.15, m='c-gold'), ellipsoid(0.18, 0.18, 0.26, x, gy, zc + 1.6, 6, 4, 'c-gold'), cyl(0.05, 0.01, 0.45, 5, x, gy, zc + 1.8, m='c-gold')]
-    return p
+    return gen_join(p, gen_part('mariamman', SM_SPEC, lod), 'mariamman')   # the gopuram, 12 wide by 6 deep at the front (-Y), 18.4 high
+gen_model('mariamman', 'mariamman', 'mariamman', mariamman)
 
 # ---------------------------------------------------------------------------------------------------------- Singapore Flyer
 # Real: 2008, 165 m, a white tubular truss rim on cable spokes, 28 air-conditioned capsules hung outside the rim, the
