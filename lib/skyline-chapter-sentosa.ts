@@ -279,7 +279,8 @@ const rules: ChapterRules = {
     if (s.globe) {
       const gl = s.globe;
       if (s.caught) {
-        if (h.state === 'stand' || h.state === 'land') return at([PLINTH.x, PLINTH.y, PLINTH.z], 'Setting the globe down…', 'pad');
+        if ((h.state === 'stand' || h.state === 'land') && h.pad === PLINTH.id) return at([PLINTH.x, PLINTH.y, PLINTH.z], 'Setting the globe down…', 'pad');
+        if (h.state === 'stand' || h.state === 'land') return at([PLINTH.x, PLINTH.y, PLINTH.z], 'Not this roof: Space to take off, then fly the globe to its gold plinth', 'pad');
         if (g.padUnder()?.id === PLINTH.id) return at([PLINTH.x, PLINTH.y, PLINTH.z], 'Hold C to set the globe down on its plinth', 'pad');
         return at([PLINTH.x, PLINTH.y, PLINTH.z], 'Caught! Fly the globe home to its gold plinth', 'pad');
       }
@@ -419,7 +420,7 @@ function tickLifter(g: ChapterGame, s: St, ev: Ev[], a: boolean) {
   const gl = s.globe; scrub(ev, gl); scrub(ev, gl, 'deflect'); calm(gl); dropReeled(ev);
   if (s.caught) {
     if (heldBy(g, gl)) g.power = Math.min(g.powerMax, g.power + VERBS.tractor.drain * DT);
-    if (h.state === 'land' || h.state === 'stand') { gl.x = GLOBE.x; gl.z = GLOBE.z; gl.y = Math.max(GLOBE.y, gl.y - 6 * DT); }
+    if ((h.state === 'land' || h.state === 'stand') && h.pad === PLINTH.id) { gl.x = GLOBE.x; gl.z = GLOBE.z; gl.y = Math.max(GLOBE.y, gl.y - 6 * DT); }
     else {
       const tx = h.x, ty = Math.max(GLOBE.r, h.y + BODY_Y - HANG), tz = h.z, dx = tx - gl.x, dy = ty - gl.y, dz = tz - gl.z, Ld = Math.hypot(dx, dy, dz), sp = 16 * DT;
       if (Ld <= sp) { gl.x = tx; gl.y = ty; gl.z = tz; } else { gl.x += dx / Ld * sp; gl.y += dy / Ld * sp; gl.z += dz / Ld * sp; }

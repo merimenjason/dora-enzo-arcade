@@ -108,6 +108,21 @@ const face = (g, x, z) => { g.hero.yaw = Math.atan2(-(x - g.hero.x), -(z - g.her
   ok(inBall(stageGame(1, true)), '6.2: the ball is solid in the other stages');
   ok(g.padOf(PLINTH.id) || g.pads.some((p) => p.id === PLINTH.id), '6.4: the plinth is a pad');
 }
+{
+  // 6.4: landing on another roof with the globe doesn't set it down (only the plinth does), and says so
+  const g = stageGame(3, true);
+  for (const id of view(g).pods) g.drones.find((d) => d.id === id).state = 'defeat';
+  run(g, 1, NONE); const gl = view(g).globe; ok(!!gl, '6.4: the globe drops once the pods are gone');
+  Object.assign(g.hero, { x: gl.x + 6, y: gl.y - BODY_Y, z: gl.z, vx: 0, vy: 0, vz: 0 });
+  run(g, 120, (q) => { face(q, gl.x, gl.z); return { ...NONE, tractor: true }; });
+  ok(view(g).caught, '6.4: holding the beam on it catches the globe');
+  const p = g.padOf(STATION.id); Object.assign(g.hero, { x: p.x, y: p.y + 6, z: p.z, vx: 0, vy: 0, vz: 0 });
+  run(g, 240, { ...NONE, down: true });
+  const v = view(g), L = g.goal().label;
+  ok(g.hero.state === 'stand' && g.hero.pad === STATION.id, '6.4: landed on Sentosa station with the globe');
+  ok(!g.won && !v.home && Math.hypot(v.globe.x - GLOBE.x, v.globe.z - GLOBE.z) > 20, '6.4: the globe is not set down on the wrong roof');
+  ok(L.startsWith('Not this roof'), `6.4: the goal line says to take off again (${L})`);
+}
 
 // 3. the confetti cannon: a player who never dodges still wins with help on (and the cannon does hit them)
 if (!ONLY) {
