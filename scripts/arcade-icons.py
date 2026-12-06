@@ -1,12 +1,10 @@
-# Builds the arcade menu's game icons: public/arcade/icons/<slug>.png, usually 64x64 with a hard alpha edge.
-# HIGH_RES_SINGLES keep 512x512 detail and smooth alpha edges for high-density displays.
+# Builds every arcade game icon at 512x512 with smooth transparent edges.
 #
-# Source: art/arcade-icons/sheet.webp, a 4x4 sheet of the first sixteen cabinets in arcade order. Its pixel grid is
-# about 5.4 sheet pixels per art pixel, so 64x64 is close to the art's own resolution. Each icon is cut out along the
-# sheet's transparent gutters, centred on a square canvas, scaled to 64x64, cut to a hard alpha edge and reduced to
-# a small palette so no soft, antialiased colours are left.
+# Source: the original sheets and individual illustrations in art/arcade-icons. Cut at source resolution, remove
+# transparent gutter haze and specks, then centre and resize with Lanczos. Do not reduce icons to the menu chrome's
+# 64-pixel drawing grid, quantize their colours, or harden their alpha: those steps discard illustration detail.
 #
-# Some sheet pictures did not match their game, so they are corrected here at 64x64, pixel by pixel:
+# Four formerly pixel-corrected icons now have their own high-resolution illustrations in HIGH_RES_SINGLES:
 #  - Night Survivors: predators' eyes glow in the dark around Enzo.
 #  - Paw Buster X: Dora has the buster and Enzo the saber, so the blaster becomes a whisker saber.
 #  - Dusty Hollow: a cosy seaside village, not a cave: Dora fishing off a jetty below the cottages.
@@ -29,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHEET = ROOT / 'art/arcade-icons/sheet.webp'
 OUT = ROOT / 'public/arcade/icons'
 N = 64
+ICON_SIZE = 512
 
 # Sheet rows (y ranges) and the x ranges of the four icons in each, found from the transparent gutters.
 ROWS = [(13, 268), (274, 539), (543, 807), (817, 1077)]
@@ -107,6 +106,10 @@ SINGLES = {
  'skyline': 'single-skyline.webp',
 }
 HIGH_RES_SINGLES = {
+ 'survival': 'single-survival.png',
+ 'paw-buster': 'single-paw-buster.png',
+ 'dusty-hollow': 'single-dusty-hollow.png',
+ 'fluff-forge': 'single-fluff-forge.png',
  'iron-whisker': 'single-iron-whisker.png',
  'whiskerwatch': 'single-whiskerwatch.png',
 }
@@ -131,21 +134,21 @@ P = {
 
 
 def cut(i):
-  """Icon i from the sheet, trimmed, on a square transparent canvas with a little air, at N x N."""
+  """Icon i from the first sheet, trimmed at source resolution before resizing."""
   r, c = divmod(i, 4)
   (y0, y1), (x0, x1) = ROWS[r], COLS[r][c]
-  crop = Image.open(SHEET).convert('RGBA').crop((x0, y0, x1, y1))
-  return square(crop.crop(crop.getbbox()))
+  img = Image.open(SHEET).convert('RGBA')
+  return cut_cell(img, solid_mask(img), x0, y0, x1, y1)
 
 
 def square(crop):
-  """A trimmed picture on a square transparent canvas with a little air, at N x N."""
+  """A trimmed source picture on a square transparent canvas, with a little air, at ICON_SIZE."""
   w, h = crop.size
   s = round(max(w, h) * 1.06)
   sq = Image.new('RGBA', (s, s), (0, 0, 0, 0))
   sq.paste(crop, ((s - w) // 2, (s - h) // 2))
   # Premultiply before scaling so transparent pixels don't bleed dark fringes into the edge.
-  return sq.resize((N, N), Image.BOX, reducing_gap=None)
+  return sq.resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS)
 
 
 # The sheets' gutters carry an invisible haze (alpha under 16, the first sheet's too), so that counts as clear.
@@ -220,7 +223,7 @@ def open_art(name):
 
 
 def cut_sheet(name, slugs):
-  """Every icon on an extra sheet, found by its gutters, as {slug: N x N image}."""
+  """Every icon on an extra sheet, found by its gutters, as {slug: ICON_SIZE x ICON_SIZE image}."""
   img = open_art(name)
   mask = solid_mask(img)
   cols = min(4, len(slugs))
@@ -780,14 +783,9 @@ def build():
   OUT.mkdir(parents=True, exist_ok=True)
   icons = {}
   for i, slug in enumerate(SLUGS):
-    if slug == 'dusty-hollow':
-      c = make_dusty_hollow()
-    else:
-      c = Canvas(harden(cut(i)))
-      if slug == 'survival': fix_survival(c)
-      if slug == 'paw-buster': fix_paw_buster(c)
-      if slug == 'fluff-forge': fix_fluff_forge(c)
-    img = c.image()
+    if slug in HIGH_RES_SINGLES:
+      continue
+    img = cut(i)
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
   cells = {}
@@ -798,12 +796,12 @@ def build():
     if slug in LEFT_OUT:
       (OUT / f'{slug}.png').unlink(missing_ok=True)
       continue
-    img = Canvas(harden(cell)).image()
+    img = cell
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
   for slug, name in HIGH_RES_SINGLES.items():
     img = Image.open(ROOT / 'art/arcade-icons' / name).convert('RGBA')
-    img = img.resize((512, 512), Image.Resampling.LANCZOS)
+    img = img.resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS)
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
   print(f'wrote {len(icons)} icons to {OUT.relative_to(ROOT)}')
@@ -817,17 +815,9 @@ def preview(icons, only=None):
   rows = (len(names) + cols - 1) // cols
   sheet = Image.new('RGBA', (cols * (N * z + 16) + 16, rows * (N * z + 16) + 16), (42, 30, 52, 255))
   for k, n in enumerate(names):
-    big = icons[n].resize((N * z, N * z), Image.NEAREST)
+    big = icons[n].resize((N * z, N * z), Image.Resampling.LANCZOS)
     x, y = 16 + (k % cols) * (N * z + 16), 16 + (k // cols) * (N * z + 16)
-    if only:  # an 8-pixel grid to place edits by
-      g = Image.new('RGBA', big.size, (0, 0, 0, 0))
-      ga = np.array(g)
-      for t in range(0, N, 8):
-        ga[:, t * z] = (90, 200, 255, 120); ga[t * z, :] = (90, 200, 255, 120)
-      g = Image.fromarray(ga)
-      sheet.paste(big, (x, y), big); sheet.paste(g, (x, y), g)
-    else:
-      sheet.paste(big, (x, y), big)
+    sheet.alpha_composite(big, (x, y))
   dest = ROOT / '.checks' / ('arcade-icons-zoom.png' if only else 'arcade-icons.png')
   dest.parent.mkdir(exist_ok=True)
   sheet.save(dest)

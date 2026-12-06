@@ -1,5 +1,5 @@
-// The arcade menu's game icons. Each lives at public/arcade/icons/<slug>.png, usually 64x64; Iron Whisker and
-// Whiskerwatch use 512x512 illustrations so their detail stays sharp on high-density screens. <slug> is the
+// The arcade menu's game icons. Each lives at public/arcade/icons/<slug>.png, a 512x512 transparent illustration
+// displayed with smooth scaling so its detail stays sharp on high-density screens. <slug> is the
 // game's route without the slash; scripts/arcade-icons.py draws them from the pictures in art/arcade-icons. A game not
 // listed here (or whose file fails to load) shows the shared cabinet frame with its emoji instead, so a new game
 // needs nothing here until its icon exists. To add one: draw public/arcade/icons/<slug>.png and add the slug below.

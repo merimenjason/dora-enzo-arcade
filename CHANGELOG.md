@@ -6,7 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Fixed
 
-- **Iron Whisker Express** and **Whiskerwatch: Rodent Bastion**: replaced the low-resolution arcade icons with detailed 512×512 illustrations and smooth scaling, keeping both pictures sharp on high-density screens.
+- **The arcade menu**: all 122 game icons now use consistent 512×512 illustrations and smooth scaling. The original source artwork keeps its full colour and soft edges; Night Survivors, Paw Buster X, Dusty Hollow and Fluff Forge have new detailed drawings that preserve their corrected game themes. Iron Whisker Express and Whiskerwatch: Rodent Bastion also have new high-resolution icons.
 
 ## 05-12-2026
 
