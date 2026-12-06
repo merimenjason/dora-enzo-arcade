@@ -10,11 +10,11 @@ import { createHash } from 'node:crypto';
 import { DISTRICT as D } from '../.checks/skyline-district-sentosa.js';
 const ID = 'sentosa';
 // the design's node names (docs/skyline-chapters.md, "Models"), the ones with a -lod1, and its tiles
-const NODES = ['faber', 'vivocity', 'cable-tower', 'cable-cabin', 'imbiah', 'uss-globe', 'uss-ring', 'hardrock', 'crockfords', 'rws-canopy', 'skywalk', 'lifeguard', 'beach-hut'];
+const NODES = ['faber', 'vivocity', 'cable-tower', 'cable-cabin', 'imbiah', 'uss-globe', 'uss-ring', 'hardrock', 'crockfords', 'rws-canopy', 'skywalk', 'lifeguard', 'beach-hut', 'siloso-sand', 'cable-span'];
 const LOD1 = ['faber', 'cable-tower', 'imbiah', 'uss-globe', 'skywalk'];
 const TILES = ['vivocity', 'hardrock', 'crockfords', 'sand', 'beach-hut', 'cabin-red', 'uss-band'];
 /** nodes no landmark places: the scene draws them */
-const UNPLACED = { 'cable-cabin': 'the cablecar movers', 'uss-ring': "uss-globe's child, turned by the scene" };
+const UNPLACED = { 'cable-cabin': 'the cablecar movers', 'uss-ring': "uss-globe's child, turned by the scene", 'cable-span': 'the cables, stretched along the lines by the city' };
 /** props.glb nodes it may reuse */
 const PROPS = [];
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; };

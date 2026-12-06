@@ -195,7 +195,7 @@ export interface Input {
 }
 export const NONE: Input = { mx: 0, sx: 0, up: false, down: false, boost: false, turn: 0, look: 0, fire: false, swap: false };
 export type Ev =
-  | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'miss'; x: number; y: number; z: number } | { k: 'charged' } | { k: 'beam'; hits: number }
+  | { k: 'takeoff' } | { k: 'land'; pad: string } | { k: 'ring'; n: number; at?: [number, number, number] } | { k: 'bump' } | { k: 'blast'; to: number | null } | { k: 'miss'; x: number; y: number; z: number } | { k: 'charged' } | { k: 'beam'; hits: number }
   | { k: 'hit'; x: number; y: number; z: number; kill: boolean; boss: boolean } | { k: 'drone' } | { k: 'stolen'; left: number } | { k: 'slip' } | { k: 'catch' } | { k: 'splash' }
   | { k: 'deliver'; pad: string } | { k: 'hurt'; hp: number } | { k: 'ko' } | { k: 'switch'; who: Who } | { k: 'stage'; n: number } | { k: 'clear'; n: number }
   | { k: 'phase'; n: number } | { k: 'windup'; a: BossAttack } | { k: 'strike'; a: BossAttack } | { k: 'win' } | { k: 'fail'; why: string } | { k: 'armor'; x?: number; y?: number; z?: number }

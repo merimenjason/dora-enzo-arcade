@@ -37,7 +37,7 @@ const landmarks: Landmark[] = [
     solids: [{ k: 'dome', x: -385, z: -225, rx: 35, ry: 16, rz: 30 }] },
   // the Istana faces south over its lawn to the gate on Orchard Road
   { id: 'istana', name: 'The Istana', model: 'orchard.glb#istana', x: -425, y: 0, z: -405, yaw: 0,
-    solids: [box(-442, -408, -415, -395, 14), box(-429, -421, -409, -401, 22)] },
+    solids: [box(-442, -408, -415, -395, 14), box(-429, -422, -406, -399, 22.5)] }, // the cupola tower as the model has it (A-orchard)
   { id: 'istana-gate', name: 'The Istana gate', model: 'orchard.glb#istana-gate', x: -395, y: 0, z: -318, yaw: 0, solids: [box(-403, -387, -319.5, -316.5, 7)] },
   { id: 'plaza-sing', name: 'Plaza Singapura', model: 'orchard.glb#plaza-sing', x: -430, y: 0, z: -275, yaw: PI, solids: [box(-455, -405, -290, -260, 18)] },
   { id: 'mandarin', name: 'Mandarin Orchard', model: 'orchard.glb#mandarin', x: -475, y: 0, z: -345, yaw: 0, solids: [box(-486, -464, -356, -334, 50)] },
@@ -52,7 +52,8 @@ const landmarks: Landmark[] = [
   // Wisma Atria 2 m west of the design's spot, apart from Ngee Ann City
   { id: 'wisma', name: 'Wisma Atria', model: 'orchard.glb#wisma', x: -607, y: 0, z: -270, yaw: PI, solids: [box(-622, -592, -282, -258, 12)] },
   { id: 'tangs', name: 'Tangs and the Marriott', model: 'orchard.glb#tangs', x: -610, y: 0, z: -345, yaw: 0,
-    solids: [box(-624, -596, -356, -334, 12), box(-619, -601, -354, -336, 34), { k: 'cyl', x: -610, z: -345, r: 6, y0: 34, y1: 40 }] },
+    // the Marriott tower stands at the back left of the store, as the model has it (A-orchard): no wall over the store's front roof
+    solids: [box(-624, -596, -356, -334, 12), box(-622.5, -612.1, -355.4, -345.8, 34), { k: 'cyl', x: -617.3, z: -350.6, r: 4, y0: 34, y1: 40 }] },
   { id: 'ion', name: 'ION Orchard', model: 'orchard.glb#ion', x: -655, y: 0, z: -345, yaw: 0,
     solids: [box(-683, -627, -362, -328, 14), { k: 'cyl', x: -668, z: -350, r: 9, y0: 0, y1: 70 }] },
   { id: 'newton', name: 'Newton Food Centre', model: 'orchard.glb#newton', x: -430, y: 0, z: -452, yaw: 0, solids: [box(-450, -410, -463, -441, 6)] },

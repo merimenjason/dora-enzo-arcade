@@ -2,9 +2,9 @@
 // file; lib/skyline-story-scene.ts lists it, and packet S calls it from the scene. Drawing only: it reads the game, never
 // changes it. The contract is in docs/skyline-chapters.md, "P0 contracts".
 //
-// Kaki's art (packet K1) is not in yet, so Kaki, the roof-crawler rig and the match-ball crate are simple placeholder
-// shapes here, each a group named as its GLB node will be ('kaki', 'rig-crawler', 'match-ball-crate'): when ctx.model()
-// returns the real node, it is used instead and nothing else changes. Everything else is set-piece drawing that stays:
+// Kaki, the roof-crawler rig and the match-ball crate are packet K1/K2's models ('kaki/kaki.glb#kaki-rig',
+// 'kaki/rig-crawler.glb#crawler-rig', and props-story's ball-crate with its match-ball on top), the rigs' clips played on
+// one AnimationMixer each; each falls back to a simple placeholder shape if its glb is missing. Everything else is set-piece drawing that stays:
 //  - 5.1: the eight gold hoops round the Kallang Basin (the next one bright, the passed ones gone) and Kaki's rider, with
 //    its name tag and a trail;
 //  - 5.2: a crate slung under each hauler, and gold lock brackets on each one the rockets would lock;
@@ -14,6 +14,7 @@
 import * as T from 'three/webgpu';
 import type { ChapterDrawer, DrawCtx } from './skyline-story-scene';
 import type { ChapterGame } from './skyline-story';
+import { rigMixer } from './skyline-rig-mixer';
 import { HOOPS, ROOF, STADIUM, WHEEL, view } from './skyline-chapter-kallang';
 
 const PI = Math.PI, GOLD = 0xffc24a, ORANGE = 0xff7a1a, TEAL = 0x3ae8d0, RED = 0xff3a2a;
@@ -44,7 +45,7 @@ export const SCENE: ChapterDrawer = {
     const geo = <G extends T.BufferGeometry>(g: G) => { geos.push(g); return g; };
     const mesh = (g: T.BufferGeometry, m: T.Material, parent: T.Object3D = root) => { const o = new T.Mesh(g, m); parent.add(o); return o; };
     /** a model from the loaded GLBs by node name, or the placeholder built here */
-    const node = (name: string, make: () => T.Object3D) => { const o = ctx.model(name) ?? make(); o.name = name; root.add(o); return o; };
+    const node = (model: string, name: string, make: () => T.Object3D) => { const o = ctx.model(model) ?? make(); o.name = name; root.add(o); return o; };
 
     // ---- Kaki (placeholder): a round rider drone, an insulated orange food bag for a body, a screen face ----
     const kakiShape = () => {
@@ -55,7 +56,7 @@ export const SCENE: ChapterDrawer = {
       for (const s of [-1, 1]) for (const f of [-1, 1]) { const r = mesh(geo(new T.CylinderGeometry(0.45, 0.45, 0.06, 12)), mat(0x2a2f36, { opacity: 0.6 }), k); r.position.set(s * 1.05, 0.75, f * 0.7); }
       return k;
     };
-    const kaki = node('kaki', kakiShape);
+    const kaki = node('kaki/kaki.glb#kaki-rig', 'kaki', kakiShape), kakiMx = rigMixer(kaki); kakiMx?.play('idle');
 
     // ---- 5.1: hoops and the rider ----
     const hoopM = mat(GOLD, { glow: true }), hoopDim = mat(GOLD, { glow: true, opacity: 0.35 }), hoopG = geo(new T.TorusGeometry(5.5, 0.35, 8, 40));
@@ -68,7 +69,8 @@ export const SCENE: ChapterDrawer = {
     // ---- 5.2: crates under the haulers, lock brackets ----
     const crateShape = () => { const c = new T.Group(); mesh(geo(new T.BoxGeometry(1.6, 1.2, 1.6)), mat(0xe8e2d0), c); const b = mesh(geo(new T.SphereGeometry(0.5, 10, 8)), mat(0xffffff), c); b.position.y = 0.85; const p = mesh(geo(new T.SphereGeometry(0.2, 5, 4)), mat(0x111111), c); p.position.set(0, 1.25, 0); return c; };
     const crates: T.Object3D[] = [], locks: T.Sprite[] = [];
-    for (let i = 0; i < 6; i++) { crates.push(node('match-ball-crate', crateShape)); const l = brackets(); root.add(l); locks.push(l); }
+    const crateOf = () => { const c = ctx.model('kaki/props-story.glb#ball-crate'), b = ctx.model('kaki/props-story.glb#match-ball'); if (!c) return crateShape(); if (b) { b.position.y = 1.1; c.add(b); } return c; };
+    for (let i = 0; i < 6; i++) { const c = crateOf(); c.name = 'match-ball-crate'; root.add(c); crates.push(c); const l = brackets(); root.add(l); locks.push(l); }
 
     // ---- 5.3: the marked capsule, its landing ring, the engineer ----
     const capsule = new T.Group(); capsule.name = 'flyer-capsule'; root.add(capsule);
@@ -91,8 +93,9 @@ export const SCENE: ChapterDrawer = {
       for (const s of [-1, 1]) { const rv = mesh(geo(new T.SphereGeometry(0.18, 6, 4)), mat(0x9aa0a8), r); rv.position.set(s * 2.6, -0.85, 1.6); }
       return r;
     };
-    const rig = node('rig-crawler', rigShape);
-    let won = 0;
+    const rig = node('kaki/rig-crawler.glb#crawler-rig', 'rig-crawler', rigShape), rigMx = rigMixer(rig), dock = rig.getObjectByName('dock');
+    rigMx?.play('idle'); const at = new T.Vector3();
+    let won = 0, sprayed = false, hurtT = 0;
 
     return {
       frame(g: ChapterGame, dt: number) {
@@ -129,15 +132,26 @@ export const SCENE: ChapterDrawer = {
           if (v.spray) { spray.position.set(v.spray.x, STADIUM.ry / 2, v.spray.z); (spray.material as T.MeshBasicNodeMaterial).opacity = 0.25 + 0.2 * Math.abs(Math.sin(now * 12)); }
         }
         if (boss && v.crawler) {
-          const c = v.crawler; rig.position.set(c.x, c.y + 0.6, c.z); rig.rotation.y = c.face; rig.rotation.z = c.state === 'hurt' ? Math.sin(now * 40) * 0.08 : 0;
-          if (!g.won) { won = 0; kaki.visible = true; kaki.position.set(c.x, c.y + 2, c.z); kaki.rotation.y = c.face; }
+          const c = v.crawler; rig.position.set(c.x, c.y + 0.6, c.z); rig.rotation.y = c.face; rig.rotation.z = !rigMx && c.state === 'hurt' ? Math.sin(now * 40) * 0.08 : 0;
+          if (rigMx) {
+            // its clips: windup while the spray warns, attack as it lands, hurt on a hit, defeat on the win, else idle
+            if (c.state === 'hurt') hurtT = 0.5; else hurtT = Math.max(0, hurtT - dt);
+            if (sprayed && !v.spray) rigMx.play('attack', true);
+            else if (g.won || c.state === 'defeat') rigMx.solo('defeat');
+            else if (hurtT > 0) rigMx.play('hurt', true);
+            else if (v.spray) rigMx.play('windup', true);
+            else if (!rigMx.busy()) rigMx.play('idle');
+            sprayed = !!v.spray; rigMx.update(dt); rig.updateMatrixWorld(true);
+          }
+          if (!g.won) { won = 0; kaki.visible = true; if (dock) { dock.getWorldPosition(at); kaki.position.copy(at); } else kaki.position.set(c.x, c.y + 2, c.z); kaki.rotation.y = c.face; kakiMx?.play('idle'); }
         }
         // the win: Kaki pops out of the cab, blinks, and zooms off south over the city ("Rerouting to: Sentosa")
         if (g.won && g.stage === 3 && v.crawler) {
           won += dt; const c = v.crawler, k = Math.max(0, won - 1.2);
-          kaki.visible = won < 6; kaki.position.set(c.x - k * 4, c.y + 2 + Math.min(1, won) * 3 + k * k * 3, c.z + k * k * 9); kaki.rotation.y = PI;
+          kaki.visible = won < 6; kaki.position.set(c.x - k * 4, c.y + 2 + Math.min(1, won) * 3 + k * k * 3, c.z + k * k * 9); kaki.rotation.y = PI; kakiMx?.play(won < 1.2 ? 'pop-out' : 'zoom-off', true);
           rig.position.y = Math.max(1, c.y + 0.6 - won * 4);
         } else if (!boss) kaki.visible = false;
+        if (kaki.visible) kakiMx?.update(dt);
       },
       dispose() { for (const m of mats) { const mm = m as T.SpriteNodeMaterial; mm.map?.dispose(); m.dispose(); } for (const g of geos) g.dispose(); for (const o of [name, ...locks]) { o.material.map?.dispose(); o.material.dispose(); } },
     };

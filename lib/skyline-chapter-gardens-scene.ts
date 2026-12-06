@@ -10,6 +10,7 @@
 import * as T from 'three/webgpu';
 import type { ChapterDrawer, DrawCtx } from './skyline-story-scene';
 import type { ChapterGame } from './skyline-story';
+import { rigMixer } from './skyline-rig-mixer';
 import { BODY_Y } from './skyline-game';
 import { SWITCHES, DOME_PAD, RIG, gardensOf, bandHalf, beamWouldTake } from './skyline-chapter-gardens';
 
@@ -49,6 +50,8 @@ export const SCENE: ChapterDrawer = {
   id: 'gardens',
   create(ctx) {
     const root = ctx.root, kaki = prop(ctx, 'kaki/kaki.glb#kaki-rig', 'kaki', kakiShape), rig = prop(ctx, 'kaki/rig-kite.glb#kite-rig', 'rig-kite', rigShape, fitKite);
+    const kakiMx = rigMixer(kaki), rigMx = rigMixer(rig), dock = rig.getObjectByName('dock'), at = new T.Vector3();
+    kakiMx?.play('idle'); rigMx?.play('idle');
     const switches = SWITCHES.map(([x, y, z]) => { const o = prop(ctx, 'grove-switch', 'switch', switchShape); o.position.set(x, o.getObjectByName('bulb') ? y : y - 1, z); return o; });
     const litM = toon(0xfff27a, 0xffd23a), offM = toon(0x8a7a4a);
     const crate = prop(ctx, 'orchid-crate', 'orchid-crate', crateShape);
@@ -58,15 +61,28 @@ export const SCENE: ChapterDrawer = {
     band.position.set(RIG.x, 0, RIG.z); root.add(band);
     const core = new T.Mesh(new T.SphereGeometry(1.6, 16, 12), toon(0xff5a3a, 0xff3010)); root.add(core);
     const aimM = new T.LineDashedNodeMaterial({ color: 0x7ef0ff, dashSize: 0.6, gapSize: 0.5 }), aimGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), aim = new T.Line(aimGeo, aimM); root.add(aim);
-    let t = 0;
+    let t = 0, downT = 0;
     return {
       frame(g: ChapterGame, dt: number) {
         t += dt; const s = gardensOf(g), n = g.stage, r = s.rig;
         // Kaki on the rig in the boss, otherwise on a perch above the Cloud Forest
-        rig.visible = !!r && r.state !== 'down'; kaki.visible = true;
-        if (r) { rig.position.set(RIG.x, r.y + Math.sin(t * 1.3) * 0.3, RIG.z); rig.rotation.y = t * 0.25; kaki.position.set(RIG.x, r.y + RIG.h * 0.5 + 1.2, RIG.z); }
+        // (the rig stays up 3 s once beaten, for its defeat clip, as Kaki pops out and zooms off)
+        downT = r?.state === 'down' ? downT + dt : 0;
+        rig.visible = !!r && (r.state !== 'down' || (!!rigMx && downT < 3)); kaki.visible = downT < 5;
+        if (r) { rig.position.set(RIG.x, r.y + Math.sin(t * 1.3) * 0.3 - Math.max(0, downT - 1) * 4, RIG.z); rig.rotation.y = t * 0.25; rig.updateMatrixWorld(true); if (dock && rigMx) dock.getWorldPosition(at); else at.set(RIG.x, r.y + RIG.h * 0.5 + 1.2, RIG.z); kaki.position.copy(at); }
         else kaki.position.set(RIG.x, 62 + Math.sin(t * 2) * 0.4, RIG.z);
-        kaki.rotation.y = Math.atan2(g.hero.x - kaki.position.x, g.hero.z - kaki.position.z);
+        if (downT > 0) { const k = Math.max(0, downT - 1.2); kaki.position.set(RIG.x - k * 4, (r?.y ?? RIG.y) + Math.min(1, downT) * 3 + k * k * 3, RIG.z + k * k * 9); }
+        kaki.rotation.y = downT > 1.2 ? Math.PI : Math.atan2(g.hero.x - kaki.position.x, g.hero.z - kaki.position.z);
+        if (kakiMx) { kakiMx.play(downT > 1.2 ? 'zoom-off' : downT > 0 ? 'pop-out' : 'idle', downT > 0); kakiMx.update(dt); }
+        if (rigMx && r) {
+          // its clips: windup while the band warns, attack as it sweeps, sag once its pins are out, hurt on the core's hits, defeat when down;
+          // each pin being pulled (held by the tractor) plays its pull-<n>, and a pin pulled out keeps its pose
+          const cd = r.core != null ? g.drones.find((d) => d.id === r.core) : undefined;
+          const clip = r.state === 'down' ? 'defeat' : r.state === 'warn' ? 'windup' : r.state === 'sweep' ? 'attack' : r.state === 'sag' ? 'sag' : cd?.state === 'hurt' ? 'hurt' : rigMx.busy() ? '' : 'idle';
+          if (clip === 'defeat') rigMx.solo(clip); else rigMx.play(clip, clip !== 'idle');
+          if (r.state !== 'down') s.pins.forEach((p, i) => { if (p.hold > 0 || p.out) rigMx.part(`pull-${i + 1}`); else rigMx.stop(`pull-${i + 1}`); });
+          rigMx.update(dt);
+        }
         // the switches: only in 4.1, lit gold once touched
         switches.forEach((o, i) => { o.visible = n === 0; const b = o.getObjectByName('bulb') as T.Mesh | undefined; if (b) b.material = s.lit[i] ? litM : offM; const lever = o.getObjectByName('grove-switch-lever'); if (lever) lever.rotation.x = s.lit[i] ? -0.7 : 0.7; o.scale.setScalar(s.lit[i] ? 1 : 1 + Math.sin(t * 4 + i) * 0.08); });
         // the orchid crate and the gold pad: 4.3

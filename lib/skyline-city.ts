@@ -34,10 +34,9 @@ const HD = ['merlion', 'mbs', 'esplanade', 'helix', 'artscience', 'fullerton', '
 /** where a shophouse-row look is modelled: Rochor's murals are in its own glb, the rest in props.glb */
 const rowLook = (look: string) => (look.startsWith('mural-') ? `rochor.glb#${look}` : `props.glb#${look}`);
 const MOVER_NODE: Partial<Record<Mover['kind'], string>> = { cablecar: 'sentosa.glb#cable-cabin', plane: 'changi.glb#jet', bike: 'eastcoast.glb#bike' };
-/** the chapters' rigs and props in public/art/skyline/kaki/ that have landed (docs/skyline-chapters.md, "Art list": kaki,
- *  props-story, rig-tug, rig-locker, rig-kite, rig-crawler, rig-lifter, rig-ribbon, rig-spray, rig-bottler). Listed by hand
- *  as each lands: asking for a glb that is not there logs a 404, which the browser checks count as a page error */
-const KAKI: string[] = [];
+/** the chapters' rigs and props in public/art/skyline/kaki/ (packets K1 and K2), by bare name: `file` adds the .glb itself,
+ *  so 'kaki.glb' would ask for kaki.glb.glb (a quiet 404, as these are optional) */
+const KAKI = ['kaki', 'props-story', 'rig-tug', 'rig-locker', 'rig-kite', 'rig-crawler', 'rig-lifter', 'rig-ribbon', 'rig-spray', 'rig-bottler'];
 export const LOD_AT = 180, CULL_AT = 450;
 type Toon = (map: T.Texture | null, color: number, rim: number, extra?: Partial<T.MeshToonNodeMaterialParameters>) => T.Material;
 type Run = { m: Mover; parts: T.InstancedMesh[]; pts: T.Vector3[]; cum: number[]; len: number; boat: boolean };
@@ -63,7 +62,7 @@ export class City {
   groups: Cell[] = [];
   private files: Record<string, GLTF | null> = {}; private mats = new Map<string, T.Material>(); private texs = new Map<string, T.Texture>();
   private runs: Run[] = []; private crowns: { near: T.InstancedMesh[]; far: T.InstancedMesh[]; at: [number, number, number, number][] } = { near: [], far: [], at: [] };
-  private wheels: T.Object3D[] = []; private spout: T.Object3D | null = null; private ripples: T.Texture[] = [];
+  private wheels: T.Object3D[] = []; private spinners: T.Object3D[] = []; private vortex: T.Texture | null = null; private spout: T.Object3D | null = null; private ripples: T.Texture[] = [];
   private built = new Set<DistrictId>(); private shown = new Set<DistrictId>(); private waterKit: { riverM: T.Material; basinM: T.Material; road: T.Material } | null = null;
   /** the shells (Jewel's dome) a loaded model draws, so the scene doesn't draw them again */
   modelled = new Set<DShape>();
@@ -169,14 +168,24 @@ export class City {
         if (nm === 'merlion') { const s = this.dress(this.placed('hd/merlion.glb#merlion-spout', l.x, l.y, l.z, l.yaw)); g.add(s); this.spout = s; }
         // the Flyer's wheel is a child on both levels: turn both, so it keeps turning from afar
         if (nm === 'flyer') for (const w of [near.getObjectByName('flyer-wheel'), far.getObjectByName('flyer-wheel-lod1')]) if (w) this.wheels.push(w);
+        // the Universal Studios globe's ring turns on both levels too
+        if (nm === 'uss-globe') for (const r of [near.getObjectByName('uss-ring'), far.getObjectByName('uss-ring-lod1')]) if (r) this.spinners.push(r);
         continue;
       }
       this.bake(this.placed(l.model, l.x, l.y, l.z, l.yaw), bucket);
     }
+    // a district's cables (the cable cars' lines): its glb's 1 m 'cable-span' stretched along each span, point to point
+    const span = `${d.id}.glb#cable-span`;
+    for (const line of d.cables ?? []) if (this.exists(span)) for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]], o = this.node(span); o.position.set(...a); o.lookAt(b[0], b[1], b[2]); o.scale.z = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      this.bake(o, buckets[cellOf((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)]);
+    }
     for (const r of d.rows) for (const u of rowUnits(r)) { const lm = rowLook(u.look); if (!isNew || has(lm)) this.bake(this.placed(lm, u.x, 0, u.z, u.yaw), buckets[cellOf(u.x, u.z)]); }
     for (const tr of d.trees) tr.at.forEach(([x, z], i) => this.bake(this.placed(`props.glb#${tr.kind}`, x, 0, z, i * 2.1 + x * 0.1), buckets[cellOf(x, z)]));
     buckets.forEach((bucket, c) => { for (const [m, gs2] of bucket) { const me = new T.Mesh(mergeGeometries(gs2), m); me.receiveShadow = true; gs[c].add(me); for (const q of gs2) q.dispose(); } });
-    for (const m of d.movers) { const mid = m.path[Math.floor(m.path.length / 2)]; this.mover(m, gs[cellOf(mid[0], mid[2])]); }
+    // a mover whose path crosses cells goes in the district-wide group, so it isn't hidden with one cell while it is in another
+    for (const m of d.movers) { const cs = new Set(m.path.map(([x, , z]) => cellOf(x, z))); this.mover(m, cs.size > 1 ? this.wide(d) : gs[[...cs][0]]); }
+    if (d.id === 'changi') { const v = this.mats.get('changi/vortex-water') as T.MeshStandardMaterial | undefined; this.vortex = v?.map ?? null; }
     if (d.id === 'gardens') this.crownsIn(gs[0]);
     if (missing.length) console.warn(`skyline city: ${d.id} is drawn without ${missing.length} model(s) not in its glb yet (${[...new Set(missing)].slice(0, 6).join(', ')})`);
   }
@@ -266,9 +275,14 @@ export class City {
       }
     }
     for (const w of this.wheels) w.rotation.z = flyerSpin(ticks);
+    for (const r of this.spinners) r.rotation.y = t * 0.4;
+    // the Rain Vortex falls: its water tile scrolls down (chapter 9's drawer takes it over while the bottler drinks it)
+    if (this.vortex && !this.vortexHeld) this.vortex.offset.y = -t * 0.5;
     if (this.spout) { const k = 1 + Math.sin(t * 5) * 0.04; this.spout.scale.set(k, 1, 1 + Math.sin(t * 5 + 1) * 0.03); }
     for (const [i, r] of this.ripples.entries()) { r.offset.x = t * (i ? 0.006 : 0.01); r.offset.y = t * (i ? -0.004 : 0.007); }
   }
+  /** a chapter's drawer that scrolls the Rain Vortex itself sets this while it does */
+  vortexHeld = false;
   /** how many groups are drawn now, and their names (for the checks) */
   cells() { return this.groups.map((d) => ({ name: d.g.name, on: d.g.visible })); }
   /** the Singapore River as a ribbon along its centre line, the Kallang Basin, and the roads */

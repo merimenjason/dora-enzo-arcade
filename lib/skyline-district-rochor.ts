@@ -62,6 +62,10 @@ const fillers: Landmark[] = [
   block('raffles', 'Raffles Hotel', 'rochor.glb#raffles', -62, -22, -216, -194, 14, PI),
   block('bugis-junction', 'Bugis Junction', 'rochor.glb#bugis-junction', -15, 35, -245, -215, 16, PI),
   block('national-library', 'the National Library', 'props.glb#tower-c', -55, -25, -260, -240, 50),
+  // drawn only, no solids: the Deepavali light arches across Serangoon Road (the kite call's arch is the one at x -200), and
+  // Haji Lane's bunting under the eaves
+  ...[-150, -175, -200, -225, -250, -275].map((x, i): Landmark => ({ id: `rochor-arch-${i}`, name: 'a Serangoon Road light arch', model: 'rochor.glb#rochor-arch', x, y: 0, z: serangoonZ(x), yaw: -0.151, solids: [] })),
+  ...[-70, -55, -40].map((x, i): Landmark => ({ id: `rochor-bunting-${i}`, name: 'Haji Lane bunting', model: 'rochor.glb#rochor-bunting', x, y: 9, z: HAJI_LANE.z, yaw: 0, solids: [] })),
 ];
 
 const movers: Mover[] = [
