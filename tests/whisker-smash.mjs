@@ -4,11 +4,18 @@ import {
   DT,
   GEAR_DEFS,
   KITCHEN_DEPTH,
+  MAX_GEAR_LEVEL,
   NET_X,
   VENUE_ORDER,
   advanceDialogue,
+  buyGearInShop,
+  computeMatchReward,
   emptyInput,
+  equipGearInShop,
   freshSave,
+  getEffectiveGearStats,
+  getGearLevel,
+  getGearUpgradeCost,
   isInKitchen,
   newGame,
   parseSave,
@@ -16,6 +23,7 @@ import {
   skipDialogue,
   startMatch,
   step,
+  upgradeGearInShop,
 } from '../.checks/whisker-smash-game.js';
 
 // 1. All 5 Story Chapters & Gear definitions sanity
@@ -268,6 +276,98 @@ import {
   );
 }
 
+// 13. Golden Acorns match rewards & legacy save migration
+{
+  const g = newGame('hawker', 'story', 606);
+  startMatch(g, 'hawker', 'story', 'starter', false, 606);
+  g.scoreL = 7;
+  g.scoreR = 4;
+  g.parryCount = 2;
+  g.longestRally = 12;
+  const winRew = computeMatchReward(g, true);
+  assert.equal(winRew.base, 85); // 60 + chIdx(1)*25
+  assert.equal(winRew.parryBonus, 16); // 2 * 8
+  assert.equal(winRew.rallyBonus, 24); // 12 * 2
+  assert.equal(winRew.total, 125);
+
+  const loseRew = computeMatchReward(g, false);
+  assert.equal(loseRew.base, 55); // 20 + scoreL(7)*5
+  assert.equal(loseRew.total, 55 + 16 + 24);
+
+  const startSave = freshSave();
+  assert.equal(startSave.acorns, 45);
+  const afterWin = recordSave(startSave, g, true);
+  assert.equal(afterWin.acorns, 45 + winRew.total);
+
+  // Legacy save without acorns/gearLevels migrates cleanly
+  const legacy = parseSave(
+    JSON.stringify({
+      clearedChapters: ['rooftop'],
+      unlockedGear: ['starter', 'cedar-spin'],
+      equippedGear: 'cedar-spin',
+      wins: 3,
+      bestStreak: 14,
+      parries: 5,
+    }),
+  );
+  assert.ok(legacy);
+  assert.equal(legacy.acorns, 45 + 3 * 40);
+  assert.equal(getGearLevel(legacy, 'cedar-spin'), 1);
+}
+
+// 14. Pro Shop early unlock, Lv.1->Lv.5 upgrades & live gameplay stat scaling
+{
+  let s = { ...freshSave(), acorns: 800 };
+  // Cannot upgrade locked gear
+  assert.equal(upgradeGearInShop(s, 'cedar-spin'), null);
+
+  // Buy cedar-spin early in shop
+  const bought = buyGearInShop(s, 'cedar-spin');
+  assert.ok(bought);
+  assert.equal(bought.acorns, 800 - GEAR_DEFS['cedar-spin'].buyCost);
+  assert.ok(bought.unlockedGear.includes('cedar-spin'));
+  assert.equal(bought.equippedGear, 'cedar-spin');
+  // Buying again returns null
+  assert.equal(buyGearInShop(bought, 'cedar-spin'), null);
+
+  // Upgrade cedar-spin all the way from Lv.1 to Lv.5 MAX
+  s = bought;
+  for (let lv = 1; lv < MAX_GEAR_LEVEL; lv++) {
+    const cost = getGearUpgradeCost('cedar-spin', lv);
+    assert.ok(cost !== null && cost > 0);
+    const next = upgradeGearInShop(s, 'cedar-spin');
+    assert.ok(next, `upgrade to Lv.${lv + 1} should succeed`);
+    assert.equal(next.acorns, s.acorns - cost);
+    assert.equal(getGearLevel(next, 'cedar-spin'), lv + 1);
+    s = next;
+  }
+  assert.equal(getGearUpgradeCost('cedar-spin', MAX_GEAR_LEVEL), null);
+  assert.equal(upgradeGearInShop(s, 'cedar-spin'), null);
+
+  // Equip starter and verify Lv.5 gear scales speed & power over Lv.1 in simulation
+  const eq = equipGearInShop(s, 'starter');
+  assert.ok(eq && eq.equippedGear === 'starter');
+  const st1 = getEffectiveGearStats('cedar-spin', 1);
+  const st5 = getEffectiveGearStats('cedar-spin', 5);
+  assert.ok(st5.speedMul > st1.speedMul);
+  assert.ok(st5.powerMul > st1.powerMul);
+  assert.ok(st5.parryBonus > st1.parryBonus);
+  assert.ok(st5.spiritBonus > st1.spiritBonus);
+
+  const g1 = newGame('rooftop', 'arcade', 707, 'cedar-spin', false, 1);
+  const g5 = newGame('rooftop', 'arcade', 707, 'cedar-spin', false, 5);
+  startMatch(g1, 'rooftop', 'arcade', 'cedar-spin', false, 707, 1);
+  startMatch(g5, 'rooftop', 'arcade', 'cedar-spin', false, 707, 5);
+  for (let i = 0; i < 15; i++) {
+    step(g1, { ...emptyInput(), right: true }, null, DT);
+    step(g5, { ...emptyInput(), right: true }, null, DT);
+  }
+  assert.ok(
+    g5.dora.x > g1.dora.x + 6,
+    `Lv.5 gear should move Dora faster (${g5.dora.x.toFixed(1)} vs ${g1.dora.x.toFixed(1)})`,
+  );
+}
+
 console.log(
-  'whisker-smash.mjs: all 12 deterministic anime pickleball tests passed.',
+  'whisker-smash.mjs: all 14 deterministic anime pickleball tests passed.',
 );

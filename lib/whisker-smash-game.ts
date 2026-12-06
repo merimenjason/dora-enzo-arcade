@@ -85,10 +85,23 @@ export interface ChapterDef {
   };
 }
 
+export const MAX_GEAR_LEVEL = 5;
+
+export const GEAR_ORDER: GearId[] = [
+  'starter',
+  'cedar-spin',
+  'kopi-band',
+  'yuzu-grip',
+  'volt-paddle',
+  'gourd-crown',
+];
+
 export interface GearDef {
   id: GearId;
   name: string;
   tagline: string;
+  tier: number;
+  buyCost: number;
   speedMul: number;
   powerMul: number;
   parryBonus: number;
@@ -100,6 +113,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'starter',
     name: 'Andean Cedar Paddle',
     tagline: 'Balanced starter paddle crafted for Dora & Enzo.',
+    tier: 0,
+    buyCost: 0,
     speedMul: 1.0,
     powerMul: 1.0,
     parryBonus: 0,
@@ -109,6 +124,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'cedar-spin',
     name: 'Cedar Spin Paddle',
     tagline: '+10% shot power & sharper cross-court curves.',
+    tier: 1,
+    buyCost: 75,
     speedMul: 1.02,
     powerMul: 1.1,
     parryBonus: 0.02,
@@ -118,6 +135,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'kopi-band',
     name: 'Cyber-Kopi Headband',
     tagline: '+14% footwork speed & faster Velvet Hop recovery.',
+    tier: 2,
+    buyCost: 110,
     speedMul: 1.14,
     powerMul: 1.04,
     parryBonus: 0.02,
@@ -127,6 +146,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'yuzu-grip',
     name: 'Yuzu Zen Grip',
     tagline: 'Wider Just-Frame Clash Parry window & +4 Spirit per hit.',
+    tier: 3,
+    buyCost: 145,
     speedMul: 1.05,
     powerMul: 1.06,
     parryBonus: 0.07,
@@ -136,6 +157,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'volt-paddle',
     name: 'Volt-Bell Carbon',
     tagline: '+16% smash velocity & crackling serve pace.',
+    tier: 4,
+    buyCost: 185,
     speedMul: 1.08,
     powerMul: 1.16,
     parryBonus: 0.03,
@@ -145,6 +168,8 @@ export const GEAR_DEFS: Record<GearId, GearDef> = {
     id: 'gourd-crown',
     name: 'Golden Gourd Legend',
     tagline: 'Champion relic: +12% speed, +18% power & +6 Spirit gain!',
+    tier: 5,
+    buyCost: 260,
     speedMul: 1.12,
     powerMul: 1.18,
     parryBonus: 0.06,
@@ -472,10 +497,19 @@ export type SmashEvent =
   | { k: 'point'; winner: Side; reason: string; scoreL: number; scoreR: number }
   | { k: 'match-end'; won: boolean; chapter: VenueId };
 
+export interface MatchReward {
+  base: number;
+  parryBonus: number;
+  rallyBonus: number;
+  total: number;
+}
+
 export interface SmashSave {
   clearedChapters: VenueId[];
   unlockedGear: GearId[];
   equippedGear: GearId;
+  acorns: number;
+  gearLevels: Record<GearId, number>;
   wins: number;
   bestStreak: number;
   parries: number;
@@ -491,6 +525,7 @@ export interface SmashGame {
   chapter: ChapterDef;
   dialogueIdx: number;
   gear: GearId;
+  gearLevel: number;
   activeHero: 'dora' | 'enzo';
   scoreL: number;
   scoreR: number;
@@ -533,11 +568,113 @@ export function emptyInput(): InputState {
   };
 }
 
+export function defaultGearLevels(): Record<GearId, number> {
+  return {
+    starter: 1,
+    'cedar-spin': 1,
+    'kopi-band': 1,
+    'yuzu-grip': 1,
+    'volt-paddle': 1,
+    'gourd-crown': 1,
+  };
+}
+
+export function getGearLevel(save: SmashSave, id: GearId): number {
+  const raw = save.gearLevels?.[id];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1;
+  return Math.max(1, Math.min(MAX_GEAR_LEVEL, Math.floor(raw)));
+}
+
+export function getEffectiveGearStats(
+  id: GearId,
+  level = 1,
+): GearDef & { level: number } {
+  const base = GEAR_DEFS[id] ?? GEAR_DEFS.starter;
+  const lv = Math.max(1, Math.min(MAX_GEAR_LEVEL, Math.floor(level || 1)));
+  const extra = lv - 1;
+  return {
+    ...base,
+    level: lv,
+    speedMul: Number((base.speedMul + extra * 0.035).toFixed(3)),
+    powerMul: Number((base.powerMul + extra * 0.045).toFixed(3)),
+    parryBonus: Number((base.parryBonus + extra * 0.015).toFixed(3)),
+    spiritBonus: Math.round(base.spiritBonus + extra * 1.5),
+  };
+}
+
+export function getGearUpgradeCost(id: GearId, level: number): number | null {
+  const lv = Math.max(1, Math.floor(level || 1));
+  if (lv >= MAX_GEAR_LEVEL) return null;
+  const baseStep = [35, 55, 85, 120][lv - 1] ?? 120;
+  const tier = GEAR_DEFS[id]?.tier ?? 0;
+  return baseStep + tier * (10 + (lv - 1) * 5);
+}
+
+export function computeMatchReward(g: SmashGame, won: boolean): MatchReward {
+  const base = won ? 60 + g.chapter.index * 25 : 20 + g.scoreL * 5;
+  const parryBonus = g.parryCount * 8;
+  const rallyBonus = Math.min(40, g.longestRally * 2);
+  return {
+    base,
+    parryBonus,
+    rallyBonus,
+    total: base + parryBonus + rallyBonus,
+  };
+}
+
+export function buyGearInShop(save: SmashSave, id: GearId): SmashSave | null {
+  const def = GEAR_DEFS[id];
+  if (!def) return null;
+  if (save.unlockedGear.includes(id)) return null;
+  if (save.acorns < def.buyCost) return null;
+  return {
+    ...save,
+    acorns: save.acorns - def.buyCost,
+    unlockedGear: [...save.unlockedGear, id],
+    equippedGear: id,
+    gearLevels: {
+      ...defaultGearLevels(),
+      ...save.gearLevels,
+      [id]: Math.max(1, getGearLevel(save, id)),
+    },
+  };
+}
+
+export function upgradeGearInShop(
+  save: SmashSave,
+  id: GearId,
+): SmashSave | null {
+  if (!save.unlockedGear.includes(id)) return null;
+  const curLv = getGearLevel(save, id);
+  const cost = getGearUpgradeCost(id, curLv);
+  if (cost === null || save.acorns < cost) return null;
+  return {
+    ...save,
+    acorns: save.acorns - cost,
+    gearLevels: {
+      ...defaultGearLevels(),
+      ...save.gearLevels,
+      [id]: curLv + 1,
+    },
+  };
+}
+
+export function equipGearInShop(save: SmashSave, id: GearId): SmashSave | null {
+  if (!save.unlockedGear.includes(id)) return null;
+  if (save.equippedGear === id) return save;
+  return {
+    ...save,
+    equippedGear: id,
+  };
+}
+
 export function freshSave(): SmashSave {
   return {
     clearedChapters: [],
     unlockedGear: ['starter'],
     equippedGear: 'starter',
+    acorns: 45,
+    gearLevels: defaultGearLevels(),
     wins: 0,
     bestStreak: 0,
     parries: 0,
@@ -558,14 +695,35 @@ export function parseSave(raw: string | null): SmashSave | null {
       : ['starter'];
     if (!unlocked.includes('starter')) unlocked.unshift('starter');
     const equipped =
-      d.equippedGear && validGears.has(d.equippedGear)
+      d.equippedGear &&
+      validGears.has(d.equippedGear) &&
+      unlocked.includes(d.equippedGear as GearId)
         ? (d.equippedGear as GearId)
         : 'starter';
+    const wins = Math.max(0, Number(d.wins) || 0);
+    const acorns =
+      typeof d.acorns === 'number' && Number.isFinite(d.acorns)
+        ? Math.max(0, Math.floor(d.acorns))
+        : 45 + wins * 40;
+    const gearLevels = defaultGearLevels();
+    if (d.gearLevels && typeof d.gearLevels === 'object') {
+      for (const gid of GEAR_ORDER) {
+        const val = d.gearLevels[gid];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          gearLevels[gid] = Math.max(
+            1,
+            Math.min(MAX_GEAR_LEVEL, Math.floor(val)),
+          );
+        }
+      }
+    }
     return {
       clearedChapters: cleared,
       unlockedGear: unlocked,
       equippedGear: equipped,
-      wins: Math.max(0, Number(d.wins) || 0),
+      acorns,
+      gearLevels,
+      wins,
       bestStreak: Math.max(0, Number(d.bestStreak) || 0),
       parries: Math.max(0, Number(d.parries) || 0),
     };
@@ -589,10 +747,13 @@ export function recordSave(
       equipped = g.chapter.unlockGear;
     }
   }
+  const reward = computeMatchReward(g, won);
   return {
     clearedChapters: [...cleared],
     unlockedGear: [...unlocked],
     equippedGear: equipped,
+    acorns: prev.acorns + reward.total,
+    gearLevels: { ...defaultGearLevels(), ...prev.gearLevels },
     wins: prev.wins + (won ? 1 : 0),
     bestStreak: Math.max(prev.bestStreak, g.longestRally),
     parries: prev.parries + g.parryCount,
@@ -683,6 +844,7 @@ export function newGame(
   seed = 12301,
   gear: GearId = 'starter',
   twoPlayerCoop = false,
+  gearLevel = 1,
 ): SmashGame {
   const chapter = getChapter(venue);
   const g: SmashGame = {
@@ -695,6 +857,10 @@ export function newGame(
     chapter,
     dialogueIdx: 0,
     gear,
+    gearLevel: Math.max(
+      1,
+      Math.min(MAX_GEAR_LEVEL, Math.floor(gearLevel || 1)),
+    ),
     activeHero: 'dora',
     scoreL: 0,
     scoreR: 0,
@@ -760,8 +926,16 @@ export function startMatch(
   gear: GearId = g.gear,
   twoPlayerCoop = false,
   seed?: number,
+  gearLevel = g.gearLevel,
 ): void {
-  const fresh = newGame(venue, mode, seed ?? g.seed + 31, gear, twoPlayerCoop);
+  const fresh = newGame(
+    venue,
+    mode,
+    seed ?? g.seed + 31,
+    gear,
+    twoPlayerCoop,
+    gearLevel,
+  );
   Object.assign(g, fresh);
   g.state = mode === 'story' ? 'STORY_INTRO' : 'SERVE';
 }
@@ -883,7 +1057,7 @@ function executePlayerShot(
   aimY: number,
   forceSuper = false,
 ): boolean {
-  const gear = GEAR_DEFS[g.gear];
+  const gear = getEffectiveGearStats(g.gear, g.gearLevel);
   const side = athlete.side;
   const dir = side === 'left' ? 1 : -1;
   const b = g.ball;
@@ -1212,7 +1386,7 @@ function stepPartnerAI(
     if (dy < -8) aiInp.up = true;
     if (dy > 8) aiInp.down = true;
   }
-  const gear = GEAR_DEFS[g.gear];
+  const gear = getEffectiveGearStats(g.gear, g.gearLevel);
   stepAthleteMovement(g, partner, aiInp, dt, gear.speedMul * 0.94);
 
   // Partner auto-returns if ball is right in their strike zone and leader isn't swinging
@@ -1387,7 +1561,7 @@ export function step(
     g.enzo.human = g.activeHero === 'enzo';
   }
 
-  const gear = GEAR_DEFS[g.gear];
+  const gear = getEffectiveGearStats(g.gear, g.gearLevel);
   const leader = g.activeHero === 'dora' ? g.dora : g.enzo;
   const partner = g.activeHero === 'dora' ? g.enzo : g.dora;
 

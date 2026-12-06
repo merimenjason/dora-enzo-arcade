@@ -48,6 +48,15 @@ export class WhiskerSmashSound {
     o.stop(t + dur + 0.02);
   }
 
+  playShopChime(isMax = false): void {
+    if (this.muted) return;
+    this.tone(587.3, 880, 0.09, 'triangle', 0.1, 0);
+    this.tone(880, 1174.7, 0.12, 'triangle', 0.11, 0.07);
+    if (isMax) {
+      this.tone(1174.7, 1760, 0.24, 'sine', 0.12, 0.14);
+    }
+  }
+
   playEvents(events: SmashEvent[]): void {
     if (this.muted || events.length === 0) return;
     for (const ev of events) {

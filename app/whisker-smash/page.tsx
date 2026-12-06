@@ -11,20 +11,30 @@ import {
   CHAPTERS,
   DT,
   GEAR_DEFS,
+  GEAR_ORDER,
+  MAX_GEAR_LEVEL,
   SAVE_KEY,
   advanceDialogue,
+  buyGearInShop,
+  computeMatchReward,
   emptyInput,
+  equipGearInShop,
   freshSave,
   getChapter,
+  getEffectiveGearStats,
+  getGearLevel,
+  getGearUpgradeCost,
   newGame,
   parseSave,
   recordSave,
   skipDialogue,
   startMatch,
   step,
+  upgradeGearInShop,
   type GameMode,
   type GearId,
   type InputState,
+  type MatchReward,
   type MatchState,
   type SmashGame,
   type SmashSave,
@@ -56,6 +66,7 @@ interface HudView {
   pointBanner: string;
   pointSub: string;
   gear: GearId;
+  gearLevel: number;
 }
 
 function readSave(): SmashSave {
@@ -95,6 +106,7 @@ function makeHud(g: SmashGame): HudView {
     pointBanner: g.pointBanner,
     pointSub: g.pointSub,
     gear: g.gear,
+    gearLevel: g.gearLevel,
   };
 }
 
@@ -131,6 +143,8 @@ export default function WhiskerSmashPage() {
   const [equippedGear, setEquippedGear] = useState<GearId>('starter');
   const [muted, setMuted] = useState(false);
   const [save, setSave] = useState<SmashSave>(freshSave);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [lastReward, setLastReward] = useState<MatchReward | null>(null);
   const [hud, setHud] = useState<HudView>(() => ({
     state: 'TITLE',
     paused: false,
@@ -151,6 +165,7 @@ export default function WhiskerSmashPage() {
     pointBanner: '',
     pointSub: '',
     gear: 'starter',
+    gearLevel: 1,
   }));
 
   const syncHud = useCallback(() => {
@@ -189,13 +204,57 @@ export default function WhiskerSmashPage() {
     }
   }, []);
 
+  const applyShopSave = useCallback((next: SmashSave, isMax = false) => {
+    saveRef.current = next;
+    writeSave(next);
+    setSave(next);
+    setEquippedGear(next.equippedGear);
+    gameRef.current.gear = next.equippedGear;
+    gameRef.current.gearLevel = getGearLevel(next, next.equippedGear);
+    soundRef.current?.playShopChime(isMax);
+  }, []);
+
+  const handleShopBuy = useCallback(
+    (gid: GearId) => {
+      const next = buyGearInShop(saveRef.current, gid);
+      if (next) applyShopSave(next, false);
+    },
+    [applyShopSave],
+  );
+
+  const handleShopUpgrade = useCallback(
+    (gid: GearId) => {
+      const next = upgradeGearInShop(saveRef.current, gid);
+      if (next) {
+        const newLv = getGearLevel(next, gid);
+        applyShopSave(next, newLv >= MAX_GEAR_LEVEL);
+      }
+    },
+    [applyShopSave],
+  );
+
+  const handleShopEquip = useCallback((gid: GearId) => {
+    const next = equipGearInShop(saveRef.current, gid);
+    if (next) {
+      saveRef.current = next;
+      writeSave(next);
+      setSave(next);
+      setEquippedGear(next.equippedGear);
+      gameRef.current.gear = next.equippedGear;
+      gameRef.current.gearLevel = getGearLevel(next, next.equippedGear);
+    }
+  }, []);
+
   const handleLaunch = useCallback(
     (venue: VenueId, mode: GameMode, isCoop: boolean, gear: GearId) => {
       setSelectedVenue(venue);
       setSelectedMode(mode);
       setCoop2p(isCoop);
+      setShopOpen(false);
+      setLastReward(null);
       sceneRef.current.reset();
-      startMatch(gameRef.current, venue, mode, gear, isCoop);
+      const lv = getGearLevel(saveRef.current, gear);
+      startMatch(gameRef.current, venue, mode, gear, isCoop, undefined, lv);
       syncHud();
     },
     [syncHud],
@@ -234,6 +293,10 @@ export default function WhiskerSmashPage() {
         return;
       }
       if ((ev.code === 'KeyP' || ev.code === 'Escape') && !ev.repeat) {
+        if (shopOpen) {
+          setShopOpen(false);
+          return;
+        }
         handleTogglePause();
         return;
       }
@@ -300,7 +363,7 @@ export default function WhiskerSmashPage() {
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [handleAdvanceStory, handleTogglePause, toggleMute]);
+  }, [handleAdvanceStory, handleTogglePause, shopOpen, toggleMute]);
 
   // Fixed-step 60fps simulation & anime Canvas render loop
   useEffect(() => {
@@ -391,6 +454,7 @@ export default function WhiskerSmashPage() {
           ) {
             savedMatchEnd = true;
             const won = g.state === 'MATCH_WIN';
+            setLastReward(computeMatchReward(g, won));
             const next = recordSave(saveRef.current, g, won);
             saveRef.current = next;
             writeSave(next);
@@ -425,6 +489,12 @@ export default function WhiskerSmashPage() {
       : null;
   const currentLine =
     activeChapter.introLines[hud.dialogueIdx] ?? activeChapter.introLines[0];
+  const canAffordShopAction = GEAR_ORDER.some((gid) => {
+    const owned = save.unlockedGear.includes(gid);
+    if (!owned) return save.acorns >= GEAR_DEFS[gid].buyCost;
+    const cost = getGearUpgradeCost(gid, getGearLevel(save, gid));
+    return cost !== null && save.acorns >= cost;
+  });
 
   return (
     <main className="ws-shell" data-ready="true">
@@ -577,10 +647,25 @@ export default function WhiskerSmashPage() {
                 >
                   {save.unlockedGear.map((gid) => (
                     <option key={gid} value={gid}>
-                      Gear: {GEAR_DEFS[gid].name}
+                      {GEAR_DEFS[gid].name} (Lv. {getGearLevel(save, gid)})
                     </option>
                   ))}
                 </select>
+
+                <div className="ws-acorn-pill" title="Golden Acorns">
+                  <span>✦</span>
+                  <span>{save.acorns} Acorns</span>
+                </div>
+
+                <button
+                  type="button"
+                  id="ws-shop-btn"
+                  className="ws-shop-trigger"
+                  onClick={() => setShopOpen(true)}
+                >
+                  Pro Shop
+                  {canAffordShopAction && <span className="ws-shop-dot" />}
+                </button>
 
                 <button
                   type="button"
@@ -904,7 +989,8 @@ export default function WhiskerSmashPage() {
               Match Paused
             </h2>
             <p style={{ margin: '0 0 14px', fontSize: 13, color: '#b4bed6' }}>
-              Gear: {GEAR_DEFS[hud.gear].name} — {GEAR_DEFS[hud.gear].tagline}
+              Gear: {GEAR_DEFS[hud.gear].name} (Lv. {hud.gearLevel}) —{' '}
+              {GEAR_DEFS[hud.gear].tagline}
             </p>
             <div
               style={{
@@ -992,6 +1078,20 @@ export default function WhiskerSmashPage() {
               </div>
             )}
 
+            {lastReward && (
+              <div className="ws-reward-box">
+                <div className="ws-reward-head">
+                  <span>✦ +{lastReward.total} Golden Acorns Earned!</span>
+                  <span>Wallet: {save.acorns}</span>
+                </div>
+                <div className="ws-reward-sub">
+                  <span>Match: +{lastReward.base}</span>
+                  <span>Parries: +{lastReward.parryBonus}</span>
+                  <span>Rally Bonus: +{lastReward.rallyBonus}</span>
+                </div>
+              </div>
+            )}
+
             <div className="ws-stat-grid">
               <div className="ws-stat-tile">
                 <div style={{ fontSize: 20, fontWeight: 900 }}>
@@ -1038,7 +1138,7 @@ export default function WhiskerSmashPage() {
                         nextChapter.id,
                         'story',
                         hud.twoPlayerCoop,
-                        activeChapter.unlockGear,
+                        equippedGear,
                       )
                     }
                   >
@@ -1047,10 +1147,24 @@ export default function WhiskerSmashPage() {
                 )}
               <button
                 type="button"
+                className="ws-shop-trigger"
+                style={{ height: 42 }}
+                onClick={() => setShopOpen(true)}
+              >
+                Pro Shop ({save.acorns}✦)
+                {canAffordShopAction && <span className="ws-shop-dot" />}
+              </button>
+              <button
+                type="button"
                 className="ws-btn-sm"
                 style={{ height: 42, padding: '0 16px' }}
                 onClick={() =>
-                  handleLaunch(hud.venue, hud.mode, hud.twoPlayerCoop, hud.gear)
+                  handleLaunch(
+                    hud.venue,
+                    hud.mode,
+                    hud.twoPlayerCoop,
+                    equippedGear,
+                  )
                 }
               >
                 Rematch
@@ -1072,6 +1186,270 @@ export default function WhiskerSmashPage() {
               </Link>
             </div>
           </div>
+        </div>
+      )}
+      {/* ==================== ENZO'S COURT PRO SHOP MODAL ==================== */}
+      {shopOpen && (
+        <div className="ws-shop-overlay">
+          <dialog
+            open
+            aria-label="Enzo's Court Pro Shop"
+            className="ws-shop-card"
+          >
+            <div className="ws-shop-head">
+              <div className="ws-shop-brand">
+                <Image
+                  src={portraitSrc('portrait-enzo')}
+                  alt="Enzo Pro Shop Keeper"
+                  width={56}
+                  height={56}
+                  unoptimized
+                  className="ws-shop-portrait"
+                />
+                <div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 900,
+                      letterSpacing: '0.14em',
+                      color: '#66f2ff',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Gear Forge &amp; Locker
+                  </div>
+                  <h2
+                    style={{
+                      margin: '2px 0 0',
+                      fontSize: 22,
+                      fontWeight: 900,
+                      color: '#ffe066',
+                    }}
+                  >
+                    Enzo&apos;s Court Pro Shop
+                  </h2>
+                  <div style={{ fontSize: 12, color: '#b4bed6' }}>
+                    Upgrade paddles up to Lv. {MAX_GEAR_LEVEL} or unlock rival
+                    gear early with Golden Acorns!
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className="ws-acorn-pill">
+                  <span>✦</span>
+                  <span>{save.acorns} Acorns</span>
+                </div>
+                <button
+                  type="button"
+                  className="ws-btn-sm"
+                  onClick={() => setShopOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            <div className="ws-shop-grid">
+              {GEAR_ORDER.map((gid) => {
+                const def = GEAR_DEFS[gid];
+                const owned = save.unlockedGear.includes(gid);
+                const equipped = save.equippedGear === gid;
+                const lv = getGearLevel(save, gid);
+                const stats = getEffectiveGearStats(gid, lv);
+                const nextStats =
+                  lv < MAX_GEAR_LEVEL
+                    ? getEffectiveGearStats(gid, lv + 1)
+                    : null;
+                const upgCost = getGearUpgradeCost(gid, lv);
+                const isMax = lv >= MAX_GEAR_LEVEL;
+                const unlockCh = CHAPTERS.find((c) => c.unlockGear === gid);
+
+                const spdPct = Math.min(
+                  100,
+                  Math.round((stats.speedMul - 0.9) * 230),
+                );
+                const pwrPct = Math.min(
+                  100,
+                  Math.round((stats.powerMul - 0.9) * 200),
+                );
+                const pryPct = Math.min(
+                  100,
+                  Math.round((stats.parryBonus / 0.14) * 100),
+                );
+                const sprPct = Math.min(
+                  100,
+                  Math.round((stats.spiritBonus / 13) * 100),
+                );
+
+                return (
+                  <div
+                    key={gid}
+                    className={`ws-gear-tile${equipped ? ' equipped' : ''}${!owned ? ' locked' : ''}`}
+                  >
+                    <div>
+                      <div className="ws-gear-top">
+                        <div
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 900,
+                            color: equipped ? '#ffe066' : '#f8f3e8',
+                          }}
+                        >
+                          {def.name}
+                        </div>
+                        <span
+                          className={`ws-gear-lv${!owned ? ' locked' : isMax ? ' max' : ''}`}
+                        >
+                          {!owned
+                            ? 'LOCKED'
+                            : isMax
+                              ? `Lv. ${lv} ★ MAX`
+                              : `Lv. ${lv} / ${MAX_GEAR_LEVEL}`}
+                        </span>
+                      </div>
+                      <p
+                        style={{
+                          margin: '5px 0 8px',
+                          fontSize: 11.5,
+                          lineHeight: 1.35,
+                          color: '#b4bed6',
+                        }}
+                      >
+                        {def.tagline}
+                        {!owned && unlockCh && (
+                          <span
+                            style={{
+                              display: 'block',
+                              color: '#88f7bf',
+                              marginTop: 2,
+                            }}
+                          >
+                            Free on {unlockCh.numLabel} Clear · or Buy Early
+                          </span>
+                        )}
+                      </p>
+
+                      <div className="ws-gear-stats">
+                        <div className="ws-stat-row">
+                          <span>Speed</span>
+                          <div className="ws-stat-bar">
+                            <div
+                              className="ws-stat-fill"
+                              style={{ width: `${spdPct}%` }}
+                            />
+                          </div>
+                          <span
+                            style={{ textAlign: 'right', color: '#f8f3e8' }}
+                          >
+                            {Math.round(stats.speedMul * 100)}%
+                            {owned && nextStats && (
+                              <span style={{ color: '#88f7bf' }}>
+                                +
+                                {Math.round(
+                                  (nextStats.speedMul - stats.speedMul) * 100,
+                                )}
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="ws-stat-row">
+                          <span>Power</span>
+                          <div className="ws-stat-bar">
+                            <div
+                              className="ws-stat-fill"
+                              style={{ width: `${pwrPct}%` }}
+                            />
+                          </div>
+                          <span
+                            style={{ textAlign: 'right', color: '#f8f3e8' }}
+                          >
+                            {Math.round(stats.powerMul * 100)}%
+                            {owned && nextStats && (
+                              <span style={{ color: '#88f7bf' }}>
+                                +
+                                {Math.round(
+                                  (nextStats.powerMul - stats.powerMul) * 100,
+                                )}
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="ws-stat-row">
+                          <span>Parry</span>
+                          <div className="ws-stat-bar">
+                            <div
+                              className="ws-stat-fill"
+                              style={{ width: `${pryPct}%` }}
+                            />
+                          </div>
+                          <span
+                            style={{ textAlign: 'right', color: '#f8f3e8' }}
+                          >
+                            +{Math.round(stats.parryBonus * 1000)}ms
+                          </span>
+                        </div>
+                        <div className="ws-stat-row">
+                          <span>Spirit</span>
+                          <div className="ws-stat-bar">
+                            <div
+                              className="ws-stat-fill"
+                              style={{ width: `${sprPct}%` }}
+                            />
+                          </div>
+                          <span
+                            style={{ textAlign: 'right', color: '#f8f3e8' }}
+                          >
+                            +{stats.spiritBonus}
+                            {owned &&
+                              nextStats &&
+                              nextStats.spiritBonus > stats.spiritBonus && (
+                                <span style={{ color: '#88f7bf' }}>
+                                  +{nextStats.spiritBonus - stats.spiritBonus}
+                                </span>
+                              )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="ws-gear-actions">
+                      {!owned ? (
+                        <button
+                          type="button"
+                          className="ws-gear-btn buy"
+                          disabled={save.acorns < def.buyCost}
+                          onClick={() => handleShopBuy(gid)}
+                        >
+                          Unlock · {def.buyCost}✦
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={`ws-gear-btn ${equipped ? 'equipped' : 'equip'}`}
+                            disabled={equipped}
+                            onClick={() => handleShopEquip(gid)}
+                          >
+                            {equipped ? 'Equipped ✓' : 'Equip'}
+                          </button>
+                          <button
+                            type="button"
+                            className="ws-gear-btn upgrade"
+                            disabled={upgCost === null || save.acorns < upgCost}
+                            onClick={() => handleShopUpgrade(gid)}
+                          >
+                            {upgCost === null
+                              ? 'MAX ★'
+                              : `Upgrade · ${upgCost}✦`}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </dialog>
         </div>
       )}
     </main>
