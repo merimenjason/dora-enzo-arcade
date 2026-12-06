@@ -1,7 +1,8 @@
 /**
- * Whiskerwatch: Rodent Bastion — Painted Storybook Art Loader
- * Preloads all 17 hand-painted gouache `.webp` assets (3 maps, 6 rodent structures,
- * 4 raiders/boss, and 4 Dora & Enzo hero sprites).
+ * Whiskerwatch: Rodent Bastion — Painted Storybook Art & Multi-Frame Animation Loader
+ * Preloads 3 painted sanctuary maps, portrait icons, 9 multi-frame animation strips
+ * (fox, armadillo, owl, condor, chinchilla, hamster, gerbil, guineapig, capybara),
+ * and 8 Dora & Enzo hero idle/run/sprint/skill frames.
  */
 
 export type WwArtKey =
@@ -18,10 +19,35 @@ export type WwArtKey =
   | 'foe-armadillo'
   | 'foe-owl'
   | 'foe-condor'
+  | 'anim-fox'
+  | 'anim-armadillo'
+  | 'anim-owl'
+  | 'anim-condor'
+  | 'anim-chinchilla'
+  | 'anim-hamster'
+  | 'anim-gerbil'
+  | 'anim-guineapig'
+  | 'anim-capybara'
   | 'dora-idle'
   | 'dora-run'
+  | 'dora-sprint'
+  | 'dora-volley'
   | 'enzo-idle'
-  | 'enzo-run';
+  | 'enzo-run'
+  | 'enzo-charge'
+  | 'enzo-slam';
+
+export const ANIM_FRAME_COUNTS: Partial<Record<WwArtKey, number>> = {
+  'anim-fox': 4,
+  'anim-armadillo': 4,
+  'anim-owl': 4,
+  'anim-condor': 4,
+  'anim-chinchilla': 3,
+  'anim-hamster': 4,
+  'anim-gerbil': 4,
+  'anim-guineapig': 4,
+  'anim-capybara': 4,
+};
 
 const SOURCES: Record<WwArtKey, string> = {
   'map-courtyard': '/art/whiskerwatch/map-courtyard.webp',
@@ -37,10 +63,23 @@ const SOURCES: Record<WwArtKey, string> = {
   'foe-armadillo': '/art/whiskerwatch/foe-armadillo.webp',
   'foe-owl': '/art/whiskerwatch/foe-owl.webp',
   'foe-condor': '/art/whiskerwatch/foe-condor.webp',
+  'anim-fox': '/art/whiskerwatch/anim-fox.webp',
+  'anim-armadillo': '/art/whiskerwatch/anim-armadillo.webp',
+  'anim-owl': '/art/whiskerwatch/anim-owl.webp',
+  'anim-condor': '/art/whiskerwatch/anim-condor.webp',
+  'anim-chinchilla': '/art/whiskerwatch/anim-chinchilla.webp',
+  'anim-hamster': '/art/whiskerwatch/anim-hamster.webp',
+  'anim-gerbil': '/art/whiskerwatch/anim-gerbil.webp',
+  'anim-guineapig': '/art/whiskerwatch/anim-guineapig.webp',
+  'anim-capybara': '/art/whiskerwatch/anim-capybara.webp',
   'dora-idle': '/art/iron-whisker/hero-dora-idle.webp',
   'dora-run': '/art/iron-whisker/hero-dora-run.webp',
+  'dora-sprint': '/art/whiskerwatch/hero-dora-sprint.webp',
+  'dora-volley': '/art/whiskerwatch/hero-dora-volley.webp',
   'enzo-idle': '/art/iron-whisker/hero-enzo-idle.webp',
   'enzo-run': '/art/iron-whisker/hero-enzo-run.webp',
+  'enzo-charge': '/art/whiskerwatch/hero-enzo-charge.webp',
+  'enzo-slam': '/art/whiskerwatch/hero-enzo-slam.webp',
 };
 
 const cache = new Map<WwArtKey, HTMLImageElement>();

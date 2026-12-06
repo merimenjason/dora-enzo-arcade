@@ -11,6 +11,7 @@
  */
 
 import {
+  ANIM_FRAME_COUNTS,
   getWhiskerwatchArt,
   preloadWhiskerwatchArt,
   type WwArtKey,
@@ -219,6 +220,9 @@ export class WhiskerwatchScene {
   private texts: FloatText[] = [];
   private ripples: MoveRipple[] = [];
   private popTimers = new Map<string, number>();
+  private wheelPhases = new Map<string, number>();
+  private doraActionTimer = 0;
+  private enzoActionTimer = 0;
   private motes: AmbientMote[] = [];
   private stormFlash = 0;
 
@@ -248,7 +252,45 @@ export class WhiskerwatchScene {
     this.texts = [];
     this.ripples = [];
     this.popTimers.clear();
+    this.wheelPhases.clear();
+    this.doraActionTimer = 0;
+    this.enzoActionTimer = 0;
     this.stormFlash = 0;
+  }
+
+  private drawStripFrame(
+    ctx: CanvasRenderingContext2D,
+    stripKey: WwArtKey,
+    fallbackKey: WwArtKey,
+    frameIdx: number,
+    targetH: number,
+    yBottom: number,
+  ): void {
+    const strip = getWhiskerwatchArt(stripKey);
+    const count = ANIM_FRAME_COUNTS[stripKey] ?? 1;
+    if (strip && count > 1) {
+      const fw = strip.naturalWidth / count;
+      const fh = strip.naturalHeight;
+      const idx = ((Math.floor(frameIdx) % count) + count) % count;
+      const dw = (fw / fh) * targetH;
+      ctx.drawImage(
+        strip,
+        idx * fw,
+        0,
+        fw,
+        fh,
+        -dw * 0.5,
+        yBottom - targetH,
+        dw,
+        targetH,
+      );
+      return;
+    }
+    const img = getWhiskerwatchArt(fallbackKey);
+    if (img) {
+      const dw = (img.naturalWidth / img.naturalHeight) * targetH;
+      ctx.drawImage(img, -dw * 0.5, yBottom - targetH, dw, targetH);
+    }
   }
 
   private computeViewport(cw: number, ch: number): ViewportTransform {
@@ -372,6 +414,9 @@ export class WhiskerwatchScene {
           maxLife: 0.9,
         });
       } else if (ev.k === 'shoot') {
+        if (ev.kind === 'dora-bolt') {
+          this.doraActionTimer = Math.max(this.doraActionTimer, 0.28);
+        }
         if (ev.kind === 'mortar' || ev.kind === 'sunburst') {
           this.smokeRings.push({
             x: ev.x + 12,
@@ -574,6 +619,7 @@ export class WhiskerwatchScene {
         });
       } else if (ev.k === 'hero-skill') {
         if (ev.hero === 'dora') {
+          this.doraActionTimer = 0.85;
           this.waves.push({
             x: ev.x,
             y: ev.y - 6,
@@ -607,6 +653,7 @@ export class WhiskerwatchScene {
             maxLife: 0.95,
           });
         } else {
+          this.enzoActionTimer = 0.85;
           this.waves.push({
             x: ev.x,
             y: ev.y,
@@ -1124,14 +1171,24 @@ export class WhiskerwatchScene {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Step build pop-ins
-    g.structures.forEach((_, key) => {
+    // Step build pop-ins & Gerbil continuous wheel-spin phases
+    this.doraActionTimer = Math.max(0, this.doraActionTimer - dt);
+    this.enzoActionTimer = Math.max(0, this.enzoActionTimer - dt);
+    g.structures.forEach((st, key) => {
       const prev = this.popTimers.get(key);
       if (prev === undefined) this.popTimers.set(key, 0);
       else if (prev < 1) this.popTimers.set(key, Math.min(1, prev + dt * 3.1));
+      if (st.kind === 'gerbil') {
+        const curPhase = this.wheelPhases.get(key) ?? 0;
+        const speedFps = st.recoil > 0.05 ? 15 : g.state === 'WAVE' ? 8.5 : 5.5;
+        this.wheelPhases.set(key, curPhase + dt * speedFps);
+      }
     });
     for (const key of this.popTimers.keys()) {
-      if (!g.structures.has(key)) this.popTimers.delete(key);
+      if (!g.structures.has(key)) {
+        this.popTimers.delete(key);
+        this.wheelPhases.delete(key);
+      }
     }
 
     // Storm lightning flash
@@ -1886,14 +1943,57 @@ export class WhiskerwatchScene {
             st.kind === 'wall'
               ? 56
               : st.kind === 'capybara'
-                ? 64
+                ? 68
                 : st.evo
-                  ? 82
-                  : 74;
+                  ? 84
+                  : 76;
 
-          if (img) {
-            const dw = (img.naturalWidth / img.naturalHeight) * baseH;
-            ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
+          if (st.kind === 'wall') {
+            if (img) {
+              const dw = (img.naturalWidth / img.naturalHeight) * baseH;
+              ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
+            }
+          } else {
+            let frameIdx = 0;
+            const sKey = tileKey(st.c, st.r);
+            if (st.kind === 'chinchilla') {
+              // 3 frames: 0=alert idle, 1=aim/load, 2=blast recoil
+              if (st.recoil > 0.32) frameIdx = 2;
+              else if (
+                st.recoil > 0.04 ||
+                (g.foes.length > 0 && st.cd < 0.28)
+              ) {
+                frameIdx = 1;
+              } else {
+                frameIdx = Math.sin(time * 1.4 + seedOff) > 0.65 ? 1 : 0;
+              }
+            } else if (st.kind === 'hamster') {
+              // 4 frames: 0=hold acorns, 1=load pinecone, 2=cannon blast, 3=happy bounce
+              if (st.recoil > 0.45) frameIdx = 2;
+              else if (st.recoil > 0.06) frameIdx = 3;
+              else if (g.foes.length > 0 && st.cd < 0.5) frameIdx = 1;
+              else frameIdx = Math.sin(time * 2.1 + seedOff) > 0.55 ? 3 : 0;
+            } else if (st.kind === 'gerbil') {
+              // 4 frames: continuous wheel spoke rotation & bellows pump!
+              frameIdx = Math.floor(this.wheelPhases.get(sKey) ?? time * 6);
+            } else if (st.kind === 'guineapig') {
+              // 4 frames: 0=sit, 1=inhale, 2=WHEEEK sing + bell sparks, 3=popcorn hop
+              if (st.recoil > 0.45) frameIdx = 2;
+              else if (st.recoil > 0.05) frameIdx = 3;
+              else if (g.foes.length > 0 && st.cd < 0.36) frameIdx = 1;
+              else frameIdx = Math.sin(time * 1.8 + seedOff) > 0.6 ? 1 : 0;
+            } else if (st.kind === 'capybara') {
+              // 4 frames: continuous cozy hot-spring soak, splash, yuzu bounce & steam exhale!
+              frameIdx = Math.floor(time * 2.6 + seedOff);
+            }
+            this.drawStripFrame(
+              ctx,
+              `anim-${st.kind}`,
+              spriteKeyForBuild(st.kind),
+              frameIdx,
+              baseH,
+              0,
+            );
           }
 
           if (st.evo) {
@@ -1971,19 +2071,28 @@ export class WhiskerwatchScene {
       });
     });
 
-    // 8c. Dora & Enzo RTS Heroes (even on TITLE screen, gently guarding the living courtyard!)
+    // 8c. Dora & Enzo RTS Heroes (multi-frame sprint + dedicated Volley & Dust Slam action poses!)
     for (const h of [g.enzo, g.dora]) {
       yDrawables.push({
         y: h.y + 4,
         draw: () => {
+          const runTick = Math.floor(time * 8) % 2 === 0;
           const key: WwArtKey =
             h.id === 'dora'
-              ? h.moving
-                ? 'dora-run'
-                : 'dora-idle'
-              : h.moving
-                ? 'enzo-run'
-                : 'enzo-idle';
+              ? this.doraActionTimer > 0
+                ? 'dora-volley'
+                : h.moving
+                  ? runTick
+                    ? 'dora-sprint'
+                    : 'dora-run'
+                  : 'dora-idle'
+              : this.enzoActionTimer > 0
+                ? 'enzo-slam'
+                : h.moving
+                  ? runTick
+                    ? 'enzo-charge'
+                    : 'enzo-run'
+                  : 'enzo-idle';
           const img = getWhiskerwatchArt(key);
           const stepPhase = time * 15;
           const bob = h.moving
@@ -2032,18 +2141,26 @@ export class WhiskerwatchScene {
       });
     }
 
-    // 8d. Ground Raiders (Foxes & Armadillos with Gallop Squash-Stretch!)
+    // 8d. Ground Raiders (4-frame Fox Gallop & Armored Armadillo March!)
     for (const f of g.foes) {
       if (!f.alive || f.air) continue;
       yDrawables.push({
         y: f.y + 4,
         draw: () => {
-          const img = getWhiskerwatchArt(`foe-${f.kind}`);
-          const targetH = f.kind === 'armadillo' ? 49 : 51;
+          const targetH = f.kind === 'armadillo' ? 52 : 54;
+          const fps =
+            f.stun > 0 || f.engagedByEnzo
+              ? 2
+              : f.slow > 0
+                ? f.kind === 'armadillo'
+                  ? 4.2
+                  : 5.5
+                : f.kind === 'armadillo'
+                  ? 7.8
+                  : 10.5;
+          const frameIdx = Math.floor(time * fps + f.id * 1.7);
           const gaitPhase = time * (f.slow > 0 ? 6.5 : 13.5) + f.id * 1.7;
-          const hop = Math.abs(Math.sin(gaitPhase)) * 3.8;
-          const gallopStretch = 1 + Math.sin(gaitPhase * 2) * 0.06;
-          const strideTilt = Math.sin(gaitPhase) * 0.095;
+          const hop = Math.abs(Math.sin(gaitPhase)) * 2.2;
           const kbLean = Math.max(-0.28, Math.min(0.28, f.kbX * -0.0012));
 
           ctx.save();
@@ -2055,8 +2172,8 @@ export class WhiskerwatchScene {
           ctx.ellipse(
             0,
             4,
-            16 * shadowScale,
-            6.4 * shadowScale,
+            17 * shadowScale,
+            6.6 * shadowScale,
             0,
             0,
             Math.PI * 2,
@@ -2067,25 +2184,36 @@ export class WhiskerwatchScene {
             ctx.strokeStyle = 'rgba(136, 240, 218, 0.68)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(0, 3, 18, 7.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 3, 19, 7.8, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
           ctx.save();
           ctx.translate(0, -hop);
-          ctx.rotate(strideTilt + kbLean);
-          if (img) {
-            const w = (img.naturalWidth / img.naturalHeight) * targetH;
-            ctx.save();
-            ctx.scale(f.facing * gallopStretch, 1 / gallopStretch);
-            ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
-            if (f.hitFlash > 0.12) {
-              ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
-              ctx.drawImage(img, -w * 0.5, -targetH + 6, w, targetH);
-            }
-            ctx.restore();
+          ctx.rotate(kbLean);
+          ctx.save();
+          ctx.scale(f.facing, 1);
+          this.drawStripFrame(
+            ctx,
+            `anim-${f.kind}`,
+            `foe-${f.kind}`,
+            frameIdx,
+            targetH,
+            6,
+          );
+          if (f.hitFlash > 0.12) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
+            this.drawStripFrame(
+              ctx,
+              `anim-${f.kind}`,
+              `foe-${f.kind}`,
+              frameIdx,
+              targetH,
+              6,
+            );
           }
+          ctx.restore();
 
           if (f.stun > 0 || f.blind > 0) {
             for (let s = 0; s < 3; s++) {
@@ -2202,26 +2330,28 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
-    // 10. Aerial Layer: Night Owls & Iron-Winged Condor Boss (soaring ABOVE towers with wingbeat squash-stretch!)
+    // 10. Aerial Layer: 4-Frame Flapping Night Owls & Iron-Winged Condor Boss!
     const airFoes = g.foes
       .filter((f) => f.alive && f.air)
       .sort((a, b) => a.y - b.y);
+    const condorCycle = [0, 1, 2, 3, 2, 1];
     for (const f of airFoes) {
-      const img = getWhiskerwatchArt(`foe-${f.kind}`);
-      const targetH = f.kind === 'condor' ? 132 : 60;
-      const flapFreq = f.kind === 'condor' ? 6.2 : 8.5;
+      const targetH = f.kind === 'condor' ? 142 : 68;
+      const flapFreq = f.kind === 'condor' ? 6.4 : 9.0;
       const flap = Math.sin(time * flapFreq + f.id);
-      const hover = flap * (f.kind === 'condor' ? 9 : 7);
-      const wingSY = 1 + flap * 0.13;
-      const wingSX = 1 - flap * 0.06;
-      const bank = Math.cos(time * flapFreq + f.id) * 0.075;
+      const hover = flap * (f.kind === 'condor' ? 8 : 6);
+      const bank = Math.cos(time * flapFreq + f.id) * 0.055;
+      const frameIdx =
+        f.kind === 'condor'
+          ? condorCycle[Math.floor(time * 6.5 + f.id) % condorCycle.length]
+          : Math.floor(time * 8.8 + f.id * 1.3) % 4;
 
       ctx.save();
       ctx.translate(f.x, f.y - 10 - hover);
       ctx.rotate(bank);
 
-      // Subtle curved downstroke air swoosh on wingbeat peak
-      if (flap < -0.55) {
+      // Curved downstroke air swoosh on downstroke frame
+      if (frameIdx === 2) {
         ctx.save();
         ctx.strokeStyle = 'rgba(232, 240, 255, 0.35)';
         ctx.lineWidth = f.kind === 'condor' ? 3 : 1.8;
@@ -2237,18 +2367,29 @@ export class WhiskerwatchScene {
         ctx.restore();
       }
 
-      if (img) {
-        const w = (img.naturalWidth / img.naturalHeight) * targetH;
-        ctx.save();
-        ctx.scale(f.facing * wingSX, wingSY);
-        ctx.drawImage(img, -w * 0.5, -targetH + 8, w, targetH);
-        if (f.hitFlash > 0.12) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
-          ctx.drawImage(img, -w * 0.5, -targetH + 8, w, targetH);
-        }
-        ctx.restore();
+      ctx.save();
+      ctx.scale(f.facing, 1);
+      this.drawStripFrame(
+        ctx,
+        `anim-${f.kind}`,
+        `foe-${f.kind}`,
+        frameIdx,
+        targetH,
+        10,
+      );
+      if (f.hitFlash > 0.12) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.68, f.hitFlash * 0.65);
+        this.drawStripFrame(
+          ctx,
+          `anim-${f.kind}`,
+          `foe-${f.kind}`,
+          frameIdx,
+          targetH,
+          10,
+        );
       }
+      ctx.restore();
 
       if (f.kind === 'condor') {
         ctx.save();
