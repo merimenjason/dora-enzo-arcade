@@ -9,6 +9,18 @@ Every game in the arcade menu (`GAMES` in `app/page.tsx`) must be documented in 
 
 `npm test` runs `tests/readme.mjs`, which fails when the README and `GAMES` disagree. Describe controls and numbers from the game's code or its `docs/` file, not from memory.
 
+## Icons for new games
+
+Every new game added to the arcade menu must ship with an icon matching the collection:
+
+- Deliver a **512×512 transparent RGBA PNG** at `public/arcade/icons/<route-slug>.png`. Use the original high-resolution artwork or redraw it; enlarging a 64×64 icon does not restore detail.
+- Keep the source in `art/arcade-icons/` and register it in `scripts/arcade-icons.py`, so rebuilding preserves the icon. Prefer a square source of at least 1024×1024 for new standalone illustrations. `HIGH_RES_SINGLES` accepts already padded standalone sources; `SINGLES` trims and centres individual artwork, and the sheet maps support collections.
+- Match the warm colours, dark outlines and cute chinchillas. Dora is ivory with ruby eyes and pink inner ears; Enzo is grey with dark eyes and pink inner ears. Use a transparent background, leave room around ears, tails and effects, and avoid text. Reference artwork and prompts: [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md).
+- Add the route slug to `ICONS` in `app/arcade-icons.ts`. Keep `ICON_SIZE = 512`, full colour, smooth alpha and Lanczos resizing in the generator. All `.arcade-icon` images use smooth browser scaling; the surrounding pixel-art chrome remains separate.
+- Rebuild with `python3 scripts/arcade-icons.py --preview`, review the diff, and inspect the new icon at both 128×128 and 64×64 in the menu. Verify the output is 512×512 RGBA with real transparency. Run `node tests/readme.mjs` and, with the dev server running, `node tests/e2e/arcade-navigation.mjs` to check registration, loading, scaling and fallback behaviour. Report any check that could not run.
+
+The cabinet/emoji fallback is for missing or failed assets, not the finished artwork for a newly released menu game. The complete game checklist is in [`README.md#adding-a-game`](README.md#adding-a-game).
+
 ## Changelog
 
 Every user-visible change (new games or features, gameplay or balance changes, fixes, deployment or tooling changes) gets an entry in `CHANGELOG.md` in the same commit. Add it under today's date heading (`## DD-MM-YYYY`, newest first; create the heading if missing; Markdown files in this repo write dates as dd-mm-yyyy) in the **Added**, **Changed**, **Fixed** or **Documentation** subsection. Write for players, naming the game in bold, and fold several commits for one feature into one entry. Internal refactors and test-only changes don't need an entry.
