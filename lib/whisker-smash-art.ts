@@ -1,5 +1,5 @@
 /**
- * Whisker Smash: Pickleball Overdrive — Painted Anime Art & Cut-In Portrait Loader
+ * Whisker Smash: Pickleball Overdrive — Painted Anime Art, Cut-In Portraits & 40-Frame Sprite Strip Loader
  */
 
 export type WsArtKey =
@@ -10,7 +10,24 @@ export type WsArtKey =
   | 'portrait-hawker'
   | 'portrait-onsen'
   | 'portrait-bellspire'
-  | 'portrait-skydome';
+  | 'portrait-skydome'
+  | 'anim-dora'
+  | 'anim-enzo'
+  | 'anim-rooftop'
+  | 'anim-hawker'
+  | 'anim-onsen'
+  | 'anim-bellspire'
+  | 'anim-skydome';
+
+export const WS_ANIM_FRAMES: Partial<Record<WsArtKey, number>> = {
+  'anim-dora': 8,
+  'anim-enzo': 8,
+  'anim-rooftop': 4,
+  'anim-hawker': 4,
+  'anim-onsen': 4,
+  'anim-bellspire': 4,
+  'anim-skydome': 8,
+};
 
 const SOURCES: Record<WsArtKey, string> = {
   'portrait-dora': '/art/whisker-smash/portrait-dora.webp',
@@ -21,6 +38,13 @@ const SOURCES: Record<WsArtKey, string> = {
   'portrait-onsen': '/art/whisker-smash/portrait-onsen.webp',
   'portrait-bellspire': '/art/whisker-smash/portrait-bellspire.webp',
   'portrait-skydome': '/art/whisker-smash/portrait-skydome.webp',
+  'anim-dora': '/art/whisker-smash/anim-dora.webp',
+  'anim-enzo': '/art/whisker-smash/anim-enzo.webp',
+  'anim-rooftop': '/art/whisker-smash/anim-rooftop.webp',
+  'anim-hawker': '/art/whisker-smash/anim-hawker.webp',
+  'anim-onsen': '/art/whisker-smash/anim-onsen.webp',
+  'anim-bellspire': '/art/whisker-smash/anim-bellspire.webp',
+  'anim-skydome': '/art/whisker-smash/anim-skydome.webp',
 };
 
 const cache = new Map<WsArtKey, HTMLImageElement>();

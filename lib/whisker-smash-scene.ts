@@ -10,6 +10,7 @@
  */
 
 import {
+  WS_ANIM_FRAMES,
   getWhiskerSmashArt,
   preloadWhiskerSmashArt,
   type WsArtKey,
@@ -635,179 +636,126 @@ export class WhiskerSmashScene {
     ctx.restore();
   }
 
+  private drawStripFrame(
+    ctx: CanvasRenderingContext2D,
+    key: WsArtKey,
+    frameIdx: number,
+    targetH: number,
+    yBottom: number,
+  ): boolean {
+    const strip = getWhiskerSmashArt(key);
+    const count = WS_ANIM_FRAMES[key] ?? 1;
+    if (!strip || count < 1) return false;
+    const fw = strip.naturalWidth / count;
+    const fh = strip.naturalHeight;
+    const idx = ((Math.floor(frameIdx) % count) + count) % count;
+    const dw = (fw / fh) * targetH;
+    ctx.drawImage(
+      strip,
+      idx * fw,
+      0,
+      fw,
+      fh,
+      -dw * 0.5,
+      yBottom - targetH,
+      dw,
+      targetH,
+    );
+    return true;
+  }
+
   private drawChinchilla(
     ctx: CanvasRenderingContext2D,
     a: Athlete,
+    g: SmashGame,
     isActive: boolean,
     time: number,
   ): void {
     const p = project(a.x, a.y);
     const isDora = a.id === 'dora';
-    const fur = isDora ? '#f2eadc' : '#8d95a6';
-    const furDark = isDora ? '#cbbda6' : '#5e6678';
-    const band = isDora ? '#e8528d' : '#2884d6';
-    const eyeCol = isDora ? '#a81c3a' : '#11131f';
-    const glow = isDora
-      ? 'rgba(255, 134, 184, 0.85)'
-      : 'rgba(110, 232, 255, 0.85)';
-
     const speed = Math.hypot(a.vx, a.vy);
-    const bob =
-      speed > 20
-        ? Math.abs(Math.sin(time * 15)) * 7.5
-        : Math.abs(Math.sin(time * 5 + (isDora ? 0 : 1.6))) * 3;
-    const sw = a.swingTimer > 0 ? a.swingTimer / 0.24 : 0;
+    const ballNear =
+      g.state === 'RALLY' &&
+      g.ball.inPlay &&
+      g.ball.vx < 0 &&
+      Math.hypot(g.ball.x - a.x, g.ball.y - a.y) < 175;
+
+    // 8 hand-painted anime frames:
+    // 0=ready A, 1=ready bounce B, 2=sprint A, 3=sprint B,
+    // 4=windup, 5=forehand crescent slash, 6=Velvet Hop lunge, 7=Overdrive jump smash
+    let frameIdx = 0;
+    let airLift = 0;
+    if (a.swingTimer > 0) {
+      if (a.swingKind?.startsWith('super-')) {
+        frameIdx = 7;
+        airLift = 22 * Math.sin((a.swingTimer / 0.24) * Math.PI);
+      } else if (a.swingTimer > 0.16) {
+        frameIdx = 4;
+      } else {
+        frameIdx = 5;
+      }
+    } else if (a.dashTimer > 0) {
+      frameIdx = 6;
+      airLift = 8;
+    } else if (speed > 26) {
+      const sprintCycle = [2, 1, 3, 1];
+      frameIdx = sprintCycle[Math.floor(time * 11.5) % sprintCycle.length];
+      airLift = Math.abs(Math.sin(time * 16)) * 5.5;
+    } else if (ballNear) {
+      frameIdx = 4;
+    } else {
+      frameIdx = Math.floor(time * 3.8 + (isDora ? 0 : 1)) % 2;
+      airLift = Math.abs(Math.sin(time * 5.2 + (isDora ? 0 : 1.5))) * 2.5;
+    }
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.s, p.s);
 
-    // Active Player Selection Ring
     if (isActive) {
       ctx.save();
       ctx.strokeStyle = isDora ? '#ff8ec0' : '#7cf3ff';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.ellipse(0, 6, 30 + Math.sin(time * 8) * 2, 11.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 6, 36 + Math.sin(time * 8) * 2, 13.5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Contact shadow
-    ctx.fillStyle = 'rgba(10, 12, 24, 0.42)';
+    const shScale = Math.max(0.65, 1 - airLift * 0.014);
+    ctx.fillStyle = 'rgba(10, 12, 24, 0.44)';
     ctx.beginPath();
-    ctx.ellipse(0, 6, 23, 8.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 6, 28 * shScale, 10 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(0, -bob);
-    if (a.dashTimer > 0) ctx.rotate(0.18 * a.facing);
-    ctx.scale(a.facing, 1);
-
-    // Fluffy curled chinchilla tail
-    ctx.fillStyle = furDark;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.moveTo(-14, -12);
-    ctx.quadraticCurveTo(-38, -22, -30, -42);
-    ctx.quadraticCurveTo(-18, -48, -16, -26);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Round body
-    ctx.fillStyle = fur;
-    ctx.beginPath();
-    ctx.ellipse(0, -20, 19, 21, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Jersey band
-    ctx.fillStyle = band;
-    ctx.beginPath();
-    ctx.roundRect(-15, -26, 30, 12, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    // Big rounded chinchilla ears with pink inner ears!
-    for (const [ex, ey, er] of [
-      [-12, -48, -0.35],
-      [9, -50, 0.25],
-    ]) {
-      ctx.save();
-      ctx.translate(ex, ey);
-      ctx.rotate(er);
-      ctx.fillStyle = fur;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 11, 13.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#f5b2c2';
-      ctx.beginPath();
-      ctx.ellipse(1, 1, 6, 7.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Head
-    ctx.fillStyle = fur;
-    ctx.beginPath();
-    ctx.arc(1, -37, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Fluttering anime headband + tails
-    ctx.fillStyle = band;
-    ctx.beginPath();
-    ctx.roundRect(-14, -47, 30, 7, 3);
-    ctx.fill();
-    ctx.stroke();
-    const wave = Math.sin(time * 16 + (isDora ? 0 : 2)) * 5.5;
-    ctx.beginPath();
-    ctx.moveTo(-14, -44);
-    ctx.quadraticCurveTo(-27, -50 + wave, -37, -41 + wave);
-    ctx.lineTo(-31, -35 + wave);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Expressive anime eye + glint (ruby for Dora, dark for Enzo)
-    ctx.fillStyle = eyeCol;
-    ctx.beginPath();
-    ctx.ellipse(9, -36, 3.6, 4.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(10.2, -37.8, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Whiskers
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(14, -33);
-    ctx.lineTo(24, -35);
-    ctx.moveTo(14, -31);
-    ctx.lineTo(24, -30);
-    ctx.stroke();
-
-    // Pickleball Paddle + Anime Swing Slash Arc!
-    const swAng = -0.35 + sw * 1.65 + Math.sin(time * 6) * 0.06;
+    const targetH = 126;
     ctx.save();
-    ctx.translate(17, -22);
-    ctx.rotate(swAng);
-    if (sw > 0.12) {
-      ctx.strokeStyle = glow;
-      ctx.lineWidth = 7 * sw;
+    ctx.translate(0, -airLift);
+    const drawn = this.drawStripFrame(
+      ctx,
+      isDora ? 'anim-dora' : 'anim-enzo',
+      frameIdx,
+      targetH,
+      12,
+    );
+    if (!drawn) {
+      ctx.fillStyle = isDora ? '#f2eadc' : '#8d95a6';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 32, -1.25, 0.75);
+      ctx.ellipse(0, -36, 22, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = '#2d2420';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.roundRect(-2, -2.5, 13, 5, 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = band;
-    ctx.beginPath();
-    ctx.roundRect(9, -12, 22, 24, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.fillRect(12, -9, 6, 18);
     ctx.restore();
 
-    // Tiny hero name tag for clarity in 1P/2P
-    ctx.scale(a.facing, 1);
-    ctx.font = '800 11px sans-serif';
+    ctx.font = '800 12px sans-serif';
     ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.strokeStyle = INK;
-    ctx.strokeText(isDora ? 'DORA' : 'ENZO', 0, -68);
+    ctx.strokeText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - airLift);
     ctx.fillStyle = isDora ? '#ffadd0' : '#9eeeff';
-    ctx.fillText(isDora ? 'DORA' : 'ENZO', 0, -68);
+    ctx.fillText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - airLift);
 
     ctx.restore();
   }
@@ -815,139 +763,102 @@ export class WhiskerSmashScene {
   private drawRival(
     ctx: CanvasRenderingContext2D,
     a: Athlete,
-    ch: ChapterDef,
+    g: SmashGame,
     time: number,
   ): void {
+    const ch = g.chapter;
     const p = project(a.x, a.y);
     const speed = Math.hypot(a.vx, a.vy);
-    const bob =
-      speed > 20
-        ? Math.abs(Math.sin(time * 13)) * 7
-        : Math.abs(Math.sin(time * 4.5)) * 3.5;
-    const sw = a.swingTimer > 0 ? a.swingTimer / 0.24 : 0;
+    const ballNear =
+      g.state === 'RALLY' &&
+      g.ball.inPlay &&
+      g.ball.vx > 0 &&
+      Math.hypot(g.ball.x - a.x, g.ball.y - a.y) < 185;
+
+    let frameIdx = 0;
+    let airLift = 0;
+    if (ch.id === 'skydome') {
+      // Lord Iron-Beak: 8 painted winged boss frames!
+      if (a.swingTimer > 0) {
+        frameIdx =
+          a.swingKind === 'super-boss' ? 7 : a.swingTimer > 0.16 ? 4 : 5;
+        airLift = 14 + Math.sin(time * 9) * 5;
+      } else if (a.dashTimer > 0) {
+        frameIdx = 6;
+        airLift = 12;
+      } else if (speed > 75) {
+        frameIdx = 3;
+        airLift = 18 + Math.sin(time * 10) * 5;
+      } else if (ballNear) {
+        frameIdx = 4;
+        airLift = 10;
+      } else {
+        const hover = [0, 1, 2, 1];
+        frameIdx = hover[Math.floor(time * 7.5) % hover.length];
+        airLift = 16 + Math.sin(time * 6.5) * 7;
+      }
+    } else {
+      // 4 painted rival frames (0=idle, 1=run/hop, 2=windup, 3=signature smash)
+      if (a.swingTimer > 0) {
+        frameIdx = a.swingTimer > 0.17 ? 2 : 3;
+        airLift = 6;
+      } else if (ballNear) {
+        frameIdx = 2;
+      } else if (speed > 26) {
+        frameIdx = Math.floor(time * 9) % 2;
+        airLift = Math.abs(Math.sin(time * 14)) * 5;
+      } else {
+        frameIdx = Math.floor(time * 3.4) % 2;
+        airLift = Math.abs(Math.sin(time * 4.8)) * 2.5;
+      }
+    }
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.s, p.s);
 
-    // Shadow
+    const shScale = Math.max(0.6, 1 - airLift * 0.012);
     ctx.fillStyle = 'rgba(10, 12, 24, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(0, 7, 26, 9.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.translate(0, -bob);
-    // Boss aura
-    ctx.strokeStyle = ch.palette.rivalAccent;
-    ctx.lineWidth = 2.5;
-    ctx.globalAlpha = 0.5 + Math.sin(time * 7) * 0.2;
-    ctx.beginPath();
-    ctx.ellipse(0, -28, 30, 35, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = ch.palette.rivalMain;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-
-    // Distinct silhouette touches per rival species!
-    if (ch.id === 'skydome') {
-      // Lord Iron-Beak: dramatic flapping wings behind body!
-      const flap = Math.sin(time * 11) * 14;
-      ctx.fillStyle = '#382e2e';
-      ctx.beginPath();
-      ctx.moveTo(8, -32);
-      ctx.quadraticCurveTo(44, -64 + flap, 52, -26 + flap);
-      ctx.quadraticCurveTo(32, -16, 12, -18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = ch.palette.rivalMain;
-    }
-
-    // Body
-    ctx.beginPath();
-    ctx.ellipse(0, -24, 22, 25, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Head
-    ctx.beginPath();
-    ctx.arc(-2, -48, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Species signature headgear
-    if (ch.id === 'onsen') {
-      // Master Yuzu: golden yuzu fruit perched serenely on top of head!
-      ctx.fillStyle = '#ffd845';
-      ctx.beginPath();
-      ctx.arc(-2, -69, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#5ea844';
-      ctx.beginPath();
-      ctx.ellipse(4, -77, 5, 2.5, -0.4, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (ch.id === 'bellspire') {
-      // DJ Wheek: oversized gold headphones!
-      ctx.strokeStyle = '#ffd24d';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.arc(-2, -52, 18, Math.PI * 1.05, Math.PI * 1.95);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd24d';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(14, -48, 6, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Sleek anime rival visor/bandana
-      ctx.fillStyle = ch.palette.rivalAccent;
-      ctx.beginPath();
-      ctx.moveTo(-19, -53);
-      ctx.lineTo(13, -58);
-      ctx.lineTo(9, -46);
-      ctx.lineTo(-17, -47);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Determined anime rival eye
-    ctx.fillStyle = ch.id === 'onsen' ? INK : '#fff5a8';
-    ctx.beginPath();
     ctx.ellipse(
-      -9,
-      -49,
-      4.2,
-      ch.id === 'onsen' ? 1.5 : 3,
-      -0.15,
+      0,
+      7,
+      (ch.id === 'skydome' ? 36 : 30) * shScale,
+      11 * shScale,
+      0,
       0,
       Math.PI * 2,
     );
     ctx.fill();
 
-    // Rival oversized paddle
     ctx.save();
-    ctx.translate(-18, -24);
-    ctx.rotate(0.4 - sw * 1.65);
-    if (sw > 0.12) {
-      ctx.strokeStyle = ch.palette.rivalAccent;
-      ctx.lineWidth = 6 * sw;
+    ctx.strokeStyle = ch.palette.rivalAccent;
+    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.45 + Math.sin(time * 7) * 0.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 7, ch.id === 'skydome' ? 42 : 34, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    const targetH = ch.id === 'skydome' ? 156 : ch.id === 'onsen' ? 134 : 126;
+    ctx.save();
+    ctx.translate(0, -airLift);
+    const drawn = this.drawStripFrame(
+      ctx,
+      `anim-${ch.id}`,
+      frameIdx,
+      targetH,
+      12,
+    );
+    if (!drawn) {
+      ctx.fillStyle = ch.palette.rivalMain;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 32, Math.PI - 0.75, Math.PI + 1.25);
+      ctx.ellipse(0, -40, 26, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = ch.palette.rivalAccent;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(-30, -13, 24, 26, 6);
-    ctx.fill();
-    ctx.stroke();
     ctx.restore();
 
     ctx.restore();
@@ -1148,10 +1059,10 @@ export class WhiskerSmashScene {
     const athletes = [g.dora, g.enzo, g.rival].sort((a, b) => a.y - b.y);
     for (const a of athletes) {
       if (a.id === 'rival') {
-        this.drawRival(ctx, a, g.chapter, time);
+        this.drawRival(ctx, a, g, time);
       } else {
         const isActive = g.twoPlayerCoop || g.activeHero === a.id;
-        this.drawChinchilla(ctx, a, isActive, time);
+        this.drawChinchilla(ctx, a, g, isActive, time);
       }
     }
 
