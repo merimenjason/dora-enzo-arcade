@@ -79,7 +79,7 @@ try {
   await page.close();
  }
  {
-  // Every custom icon loads as a 64x64 pixel-art picture; the rest show the cabinet frame with their emoji.
+  // Pixel-art icons stay 64x64; the two detailed illustrations retain 512x512 source detail.
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20000);
   await page.goto('http://localhost:3000/');
@@ -87,12 +87,20 @@ try {
   const icons = page.locator('.arcade-grid .arcade-icon');
   assert.equal(await icons.count(), ICON_COUNT);
   for (const img of await icons.all()) await img.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => [...document.querySelectorAll('.arcade-grid .arcade-icon')].every((i) => i.complete && i.naturalWidth === 64 && i.naturalHeight === 64));
+  await page.waitForFunction(() => [...document.querySelectorAll('.arcade-grid .arcade-icon')].every((i) => {
+    const detailed = /\/(iron-whisker|whiskerwatch)\.png$/.test(i.getAttribute('src'));
+    const size = detailed ? 512 : 64;
+    return i.complete && i.naturalWidth === size && i.naturalHeight === size;
+  }));
+  for (const slug of ['iron-whisker', 'whiskerwatch']) {
+    const icon = page.locator(`.arcade-grid .arcade-card[href="/${slug}"] .arcade-icon`);
+    assert.equal(await icon.evaluate((i) => getComputedStyle(i).imageRendering), 'auto', `${slug} scales smoothly`);
+  }
   assert.equal(await page.locator('.arcade-grid .arcade-cabinet').count(), GAME_COUNT - ICON_COUNT);
   assert.equal(await page.locator('.arcade-card[href="/dusty-hollow"] img').getAttribute('src'), '/arcade/icons/dusty-hollow.png');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(wide, 'no sideways scroll on a desktop screen');
-  console.log(`PASS ${ICON_COUNT} pixel-art icons load at 64x64 and the other ${GAME_COUNT - ICON_COUNT} games show the cabinet fallback`);
+  console.log(`PASS ${ICON_COUNT} icons load at their intended resolution and the other ${GAME_COUNT - ICON_COUNT} games show the cabinet fallback`);
   // A game whose icon fails to load falls back to the cabinet with its emoji on the screen.
   // Fighter's icon fails before the page hydrates, Durian Runtuh's only when it is scrolled into view.
   for (const [slug, emoji] of [['fighter', null], ['durian-runtuh', /🌰/]]) {

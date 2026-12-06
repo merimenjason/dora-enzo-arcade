@@ -1,4 +1,5 @@
-# Builds the arcade menu's game icons: public/arcade/icons/<slug>.png, 64x64 with a hard alpha edge.
+# Builds the arcade menu's game icons: public/arcade/icons/<slug>.png, usually 64x64 with a hard alpha edge.
+# HIGH_RES_SINGLES keep 512x512 detail and smooth alpha edges for high-density displays.
 #
 # Source: art/arcade-icons/sheet.webp, a 4x4 sheet of the first sixteen cabinets in arcade order. Its pixel grid is
 # about 5.4 sheet pixels per art pixel, so 64x64 is close to the art's own resolution. Each icon is cut out along the
@@ -104,6 +105,10 @@ SINGLES = {
  'still-warm': 'single-still-warm.webp',
  'chope': 'single-chope.webp',
  'skyline': 'single-skyline.webp',
+}
+HIGH_RES_SINGLES = {
+ 'iron-whisker': 'single-iron-whisker.png',
+ 'whiskerwatch': 'single-whiskerwatch.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
@@ -794,6 +799,11 @@ def build():
       (OUT / f'{slug}.png').unlink(missing_ok=True)
       continue
     img = Canvas(harden(cell)).image()
+    img.save(OUT / f'{slug}.png', optimize=True)
+    icons[slug] = img
+  for slug, name in HIGH_RES_SINGLES.items():
+    img = Image.open(ROOT / 'art/arcade-icons' / name).convert('RGBA')
+    img = img.resize((512, 512), Image.Resampling.LANCZOS)
     img.save(OUT / f'{slug}.png', optimize=True)
     icons[slug] = img
   print(f'wrote {len(icons)} icons to {OUT.relative_to(ROOT)}')

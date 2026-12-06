@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 06-12-2026
+
+### Fixed
+
+- **Iron Whisker Express** and **Whiskerwatch: Rodent Bastion**: replaced the low-resolution arcade icons with detailed 512×512 illustrations and smooth scaling, keeping both pictures sharp on high-density screens.
+
 ## 05-12-2026
 
 ### Added
