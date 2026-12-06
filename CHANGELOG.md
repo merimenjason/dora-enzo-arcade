@@ -2,11 +2,13 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 06-12-2026
+## 07-12-2026
 
 ### Documentation
 
 - **The arcade menu**: updated the handover, agent instructions and new-game checklist so future releases include matching 512×512 icons, reproducible source artwork, menu registration and validation.
+
+## 06-12-2026
 
 ### Fixed
 

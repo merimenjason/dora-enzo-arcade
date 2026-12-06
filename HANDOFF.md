@@ -1,10 +1,10 @@
-# Handoff · 06-12-2026
+# Handoff · 07-12-2026
 
 Where Dora & Enzo's Arcade stands, how the newest games fit together, how to check your work, and what is worth doing next. For the arcade as a whole, start with [`README.md`](README.md); for how the code is laid out and the traps to avoid, [`CLAUDE.md`](CLAUDE.md); for the documentation and changelog rules, [`AGENTS.md`](AGENTS.md).
 
 This file replaces the handover of 26-09-2026 (`HANDOVER.md`), whose notes are folded in below.
 
-## Current handover · 06-12-2026
+## Current handover · 07-12-2026
 
 The arcade has **122 games**, ending with **Iron Whisker Express** (`/iron-whisker`, 121) and **Whiskerwatch: Rodent Bastion** (`/whiskerwatch`, 122). The current game list, guides and controls are in [`README.md`](README.md). Older dated sections below preserve the history of individual games; their branch names, open-PR notes, game counts and deployment status are snapshots, not a live release record. Check GitHub for current status.
 
