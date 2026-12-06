@@ -2,7 +2,7 @@
 // detail"). Packet D-eastcoast owns this file and fills it in: landmarks with solids, rows, fillers, trees, movers, pads,
 // tokens (exactly ten), the course's hoops, the Free Flight calls, stalls and loops. Packet A-eastcoast makes
 // public/art/skyline/eastcoast.glb with a node for every `model` named here, and lists its tiles in `tex` and its far levels
-// in `lods`. It stays `ready: false` (data only, met nowhere in play) until packet I turns it on. The contract is in
+// in `lods`. Packet I turned it on (`ready: true`). The contract is in
 // docs/skyline-chapters.md, "P0 contracts". Same frame as lib/skyline-districts.ts: metres, x east, z south, y up.
 //
 // From north to south: Marine Parade's HDB slabs (z -11..1), East Coast Parkway (z 30), the park strip with its shelters,
@@ -49,7 +49,7 @@ const movers: Mover[] = [
 ];
 
 export const DISTRICT: District = {
-  id: 'eastcoast', name: 'East Coast Park', bounds: { x0: 293, x1: 920, z0: -40, z1: 300 }, gate: [600, 14, 10, PI], ready: false,
+  id: 'eastcoast', name: 'East Coast Park', bounds: { x0: 293, x1: 920, z0: -40, z1: 300 }, gate: [600, 14, 10, PI], ready: true,
   station: { id: 'marine-parade-mrt', name: 'Marine Parade station', line: 'Thomson-East Coast', x: 600, y: 4, z: 20, r: 5 },
   cells: [{ x0: 293, x1: 503, z0: -40, z1: 300 }, { x0: 503, x1: 713, z0: -40, z1: 300 }, { x0: 713, x1: 920, z0: -40, z1: 300 }],
   water: [],

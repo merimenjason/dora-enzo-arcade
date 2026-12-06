@@ -2,7 +2,7 @@
 // detail"). Packet D-changi owns this file and fills it in: landmarks with solids, rows, fillers, trees, movers, pads,
 // tokens (exactly ten), the course's hoops, the Free Flight calls, stalls and loops. Packet A-changi makes
 // public/art/skyline/changi.glb with a node for every `model` named here, and lists its tiles in `tex` and its far levels
-// in `lods`. It stays `ready: false` (data only, met nowhere in play) until packet I turns it on. The contract is in
+// in `lods`. Packet I turned it on (`ready: true`). The contract is in
 // docs/skyline-chapters.md, "P0 contracts". Same frame as lib/skyline-districts.ts: metres, x east, z south, y up.
 //
 // Jewel's glass doughnut stands east of Changi Airport station, its door facing the station (west); inside, the Rain
@@ -60,7 +60,7 @@ const movers: Mover[] = [
 ];
 
 export const DISTRICT: District = {
-  id: 'changi', name: 'Jewel Changi', bounds: { x0: 921, x1: 1180, z0: -260, z1: 300 }, gate: [980, 14, 40, -PI / 2], ready: false,
+  id: 'changi', name: 'Jewel Changi', bounds: { x0: 921, x1: 1180, z0: -260, z1: 300 }, gate: [980, 14, 40, -PI / 2], ready: true,
   station: { id: 'changi-airport-mrt', name: 'Changi Airport station', line: 'East West', x: 980, y: 4, z: 40, r: 5 },
   cells: [{ x0: 921, x1: 1180, z0: -60, z1: 300 }, { x0: 921, x1: 1180, z0: -260, z1: -60 }],
   water: [],

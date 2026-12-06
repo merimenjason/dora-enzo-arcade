@@ -6,9 +6,9 @@
 // Pure numbers, no DOM.
 import { DISTRICTS, liveDistricts, type DistrictId, type Station } from './skyline-districts.js';
 
-/** Free Flight has the MRT (station pads, canopies, the ride card): off until the page draws the card (packet U) and the
- *  scene the canopies (packet S); packet I turns it on. Tests turn it on per game with FreeOpts.mrt */
-export const MRT_ON = false;
+/** Free Flight has the MRT (station pads, canopies, the ride card): on since packet I (the page draws the card, packet U,
+ *  and the scene the canopies, packet S). Tests turn it on per game with FreeOpts.mrt */
+export const MRT_ON = true;
 /** how long the ride takes, in ticks (60 a second) */
 export const RIDE_T = 180;
 /** the stations of the districts in play, in DISTRICTS order */

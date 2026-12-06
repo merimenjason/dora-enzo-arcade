@@ -44,16 +44,22 @@ The page (`app/skyline/page.tsx`) adds the show panel with the three barge meter
 
 ## Frame rate
 
-Measured by `tests/e2e/skyline-night.mjs` (muted Chromium on an Apple-silicon Mac, Metal, 1280x720) while flying in each district at night:
+Measured on 06-12-2026 with all ten districts switched on, in muted Chromium on an Apple-silicon Mac (Metal, 1280x720), flying and turning in each district by day and at night the way `tests/e2e/skyline-night.mjs` does (it checks the night column at the spots in its `DIST`):
 
-| Where | fps | Draw calls | Triangles |
-| --- | --- | --- | --- |
-| Marina Bay | 60.0 | 259 | 438,781 |
-| Singapore River | 60.0 | 343 | 374,405 |
-| Chinatown | 60.0 | 507 | 474,913 |
-| Kallang | 60.0 | 168 | 290,695 |
-| Gardens by the Bay | 60.0 | 175 | 341,475 |
-| The finale | 60.0 | | |
+| Where | Day fps | Day draw calls | Day triangles | Night fps | Night draw calls | Night triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| Marina Bay | 60.0 | 555 | 491,359 | 60.0 | 559 | 492,237 |
+| Singapore River | 60.0 | 683 | 434,923 | 59.0 | 741 | 443,033 |
+| Chinatown | 60.0 | 850 | 533,863 | 60.0 | 868 | 536,131 |
+| Kallang | 60.0 | 328 | 322,989 | 60.0 | 330 | 324,975 |
+| Gardens by the Bay | 60.0 | 419 | 390,447 | 60.0 | 416 | 392,355 |
+| Sentosa | 60.0 | 544 | 406,315 | 60.0 | 576 | 409,303 |
+| Orchard Road | 60.0 | 574 | 394,025 | 60.0 | 601 | 405,759 |
+| Little India & Kampong Glam | 60.0 | 396 | 327,115 | 60.0 | 398 | 329,101 |
+| East Coast Park | 60.0 | 371 | 327,278 | 60.0 | 373 | 329,264 |
+| Jewel Changi | 60.0 | 164 | 285,525 | 60.0 | 166 | 287,511 |
+
+The draw calls are higher than in the five-district table this replaces (Chinatown drew 507 at night then); the extra calls have not been traced to one source yet. On a heavily loaded machine (load average over 20) the Chinatown check in `tests/e2e/skyline-suits.mjs` read 33 to 38 fps; on a quiet one every district holds 60.
 
 ## Tests
 
