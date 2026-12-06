@@ -80,9 +80,21 @@ export class WhiskerwatchSound {
         case 'deny':
           this.tone(170, 110, 0.14, 'sawtooth', 0.07);
           break;
+        case 'upgrade':
+          this.tone(392, 587, 0.1, 'triangle', 0.085, 0);
+          this.tone(587, 880, 0.14, 'triangle', 0.085, 0.07);
+          break;
         case 'evolve':
           this.tone(440, 660, 0.12, 'triangle', 0.09, 0);
           this.tone(660, 990, 0.16, 'triangle', 0.09, 0.09);
+          break;
+        case 'quills':
+          this.tone(920, 420, 0.09, 'sawtooth', 0.055, 0);
+          this.tone(1180, 560, 0.07, 'triangle', 0.045, 0.03);
+          break;
+        case 'income':
+          this.tone(784, 1175, 0.09, 'sine', 0.06, 0);
+          this.tone(1046, 1568, 0.11, 'sine', 0.05, 0.06);
           break;
         case 'sell':
           this.tone(520, 740, 0.1, 'sine', 0.07);

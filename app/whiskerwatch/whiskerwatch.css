@@ -336,15 +336,15 @@
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 5px;
+  padding: 5px 7px;
   border-radius: 14px;
 }
 
 .ww-unit-card {
   position: relative;
-  width: 58px;
-  height: 64px;
+  width: 52px;
+  height: 60px;
   border-radius: 9px;
   border: 2px solid #593e22;
   background:
@@ -353,7 +353,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 2px 12px;
+  padding: 2px 2px 11px;
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 224, 156, 0.2),
@@ -592,6 +592,72 @@
   background: linear-gradient(180deg, #3b8d72 0%, #245c4b 100%);
   border-color: #88f7bf;
   color: #f4fff9;
+}
+
+.ww-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(16, 10, 7, 0.72);
+  border: 1px solid rgba(212, 162, 74, 0.4);
+  color: var(--cream-dim);
+}
+
+.ww-rank-pill.tier-2 {
+  border-color: rgba(186, 224, 255, 0.68);
+  color: #cfe8ff;
+}
+
+.ww-rank-pill.tier-3 {
+  border-color: rgba(136, 247, 191, 0.72);
+  color: #88f7bf;
+}
+
+.ww-rank-pill.tier-4 {
+  background: linear-gradient(180deg, rgba(166, 114, 22, 0.52), rgba(78, 48, 10, 0.8));
+  border-color: #ffe270;
+  color: #ffe878;
+}
+
+.ww-upgrade-card {
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(154, 224, 255, 0.68);
+  background: linear-gradient(180deg, rgba(38, 62, 82, 0.92), rgba(20, 34, 46, 0.96));
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.ww-upgrade-card .ww-evo-head {
+  color: #cdeaff;
+}
+
+.ww-upgrade-card.apex {
+  border-color: #ffe270;
+  background: linear-gradient(180deg, rgba(114, 78, 22, 0.92), rgba(56, 34, 10, 0.96));
+  box-shadow: 0 0 14px rgba(255, 224, 110, 0.25);
+}
+
+.ww-upgrade-card.apex .ww-evo-head {
+  color: #ffe878;
+}
+
+.ww-upgrade-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.ww-upgrade-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ww-evo-card {

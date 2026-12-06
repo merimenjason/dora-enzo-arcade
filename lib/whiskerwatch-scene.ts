@@ -116,6 +116,17 @@ interface WindArc {
   volcanic: boolean;
 }
 
+interface QuillShard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 interface FloatText {
   x: number;
   y: number;
@@ -217,6 +228,7 @@ export class WhiskerwatchScene {
   private flyingAcorns: FlyingAcorn[] = [];
   private bubbles: SpeechBubble[] = [];
   private winds: WindArc[] = [];
+  private quills: QuillShard[] = [];
   private texts: FloatText[] = [];
   private ripples: MoveRipple[] = [];
   private popTimers = new Map<string, number>();
@@ -249,6 +261,7 @@ export class WhiskerwatchScene {
     this.flyingAcorns = [];
     this.bubbles = [];
     this.winds = [];
+    this.quills = [];
     this.texts = [];
     this.ripples = [];
     this.popTimers.clear();
@@ -368,6 +381,100 @@ export class WhiskerwatchScene {
           color: '#ff7066',
           life: 0,
           maxLife: 0.9,
+        });
+      } else if (ev.k === 'upgrade') {
+        const isApex = ev.tier === 4;
+        this.waves.push({
+          x: ev.x,
+          y: ev.y,
+          maxR: isApex ? 82 : 58,
+          color: isApex ? '#ffe066' : '#d6e8ff',
+          lineWidth: isApex ? 4.2 : 3,
+          life: 0,
+          maxLife: 0.48,
+          flat: true,
+        });
+        for (let i = 0; i < (isApex ? 24 : 14); i++) {
+          const a = (i / (isApex ? 24 : 14)) * Math.PI * 2;
+          this.particles.push({
+            x: ev.x,
+            y: ev.y - 10,
+            vx: Math.cos(a) * (58 + (i % 3) * 24),
+            vy: Math.sin(a) * 48 - 38,
+            size: 3.6 + (i % 3) * 1.4,
+            color: isApex
+              ? i % 2 === 0
+                ? '#ffe478'
+                : '#fff8d4'
+              : i % 2 === 0
+                ? '#c8e4ff'
+                : '#88f7bf',
+            life: 0,
+            maxLife: 0.56,
+            gravity: 110,
+            kind: 'spark',
+          });
+        }
+        this.texts.push({
+          x: ev.x,
+          y: ev.y - 44,
+          text: isApex ? `★★★ ${ev.label}` : `▲ ${ev.label}`,
+          color: isApex ? '#ffe885' : '#cce8ff',
+          life: 0,
+          maxLife: 1.25,
+          big: true,
+        });
+      } else if (ev.k === 'quills') {
+        const ringColor = ev.steel
+          ? '#d6e6ff'
+          : ev.ember
+            ? '#ff9238'
+            : '#f0df78';
+        this.waves.push({
+          x: ev.x,
+          y: ev.y + 4,
+          maxR: ev.steel ? 155 : 122,
+          color: ringColor,
+          lineWidth: 2.6,
+          life: 0,
+          maxLife: 0.28,
+          flat: true,
+        });
+        for (let q = 0; q < ev.count; q++) {
+          const ang = (q / ev.count) * Math.PI * 2 + 0.14;
+          const spd = ev.steel ? 430 : 360;
+          this.quills.push({
+            x: ev.x + Math.cos(ang) * 12,
+            y: ev.y + Math.sin(ang) * 8,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            angle: ang,
+            color: ringColor,
+            life: 0,
+            maxLife: 0.34,
+          });
+        }
+      } else if (ev.k === 'income') {
+        const coins = Math.min(4, Math.max(1, Math.round(ev.amount / 12)));
+        for (let c = 0; c < coins; c++) {
+          this.flyingAcorns.push({
+            sx: ev.x + (c - (coins - 1) * 0.5) * 10,
+            sy: ev.y,
+            tx: 84,
+            ty: 34,
+            life: -c * 0.06,
+            maxLife: 0.72,
+            arcH: 76 + c * 18,
+          });
+        }
+        this.texts.push({
+          x: ev.x,
+          y: ev.y - 16,
+          text: `+${ev.amount} ACORNS`,
+          color: '#ffe878',
+          life: 0,
+          maxLife: 1.05,
+          big: ev.amount >= 20,
         });
       } else if (ev.k === 'evolve') {
         this.waves.push({
@@ -1259,6 +1366,19 @@ export class WhiskerwatchScene {
           kind: 'spark',
         });
       }
+      if (f.poison > 0 && Math.random() < dt * 10) {
+        this.particles.push({
+          x: f.x + (Math.random() - 0.5) * 16,
+          y: f.y - 14,
+          vx: (Math.random() - 0.5) * 12,
+          vy: -24 - Math.random() * 14,
+          size: 2.8 + Math.random() * 1.8,
+          color: Math.random() > 0.45 ? '#66f5df' : '#8ef778',
+          life: 0,
+          maxLife: 0.42,
+          kind: 'dot',
+        });
+      }
       if (f.kind === 'condor' && Math.random() < dt * 4.5) {
         this.particles.push({
           x: f.x - f.facing * 24 + (Math.random() - 0.5) * 26,
@@ -1351,6 +1471,13 @@ export class WhiskerwatchScene {
         w.y += w.vy * dt;
       }
       if (w.life >= w.maxLife) this.winds.splice(i, 1);
+    }
+    for (let i = this.quills.length - 1; i >= 0; i--) {
+      const q = this.quills[i];
+      q.life += dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      if (q.life >= q.maxLife) this.quills.splice(i, 1);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const tx = this.texts[i];
@@ -1584,6 +1711,37 @@ export class WhiskerwatchScene {
       ctx.restore();
     }
 
+    for (const cal of g.caltrops) {
+      const a = Math.min(1, (1 - cal.life / cal.maxLife) * 2.2);
+      ctx.save();
+      ctx.globalAlpha = a * 0.9;
+      const cg = ctx.createRadialGradient(cal.x, cal.y, 4, cal.x, cal.y, cal.r);
+      cg.addColorStop(0, 'rgba(255, 118, 36, 0.34)');
+      cg.addColorStop(0.7, 'rgba(130, 42, 18, 0.22)');
+      cg.addColorStop(1, 'rgba(60, 20, 10, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cal.x, cal.y, cal.r, cal.r * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let k = 0; k < 8; k++) {
+        const ang = k * 0.78 + (cal.x % 1);
+        const dist = (k % 3 === 0 ? 0.28 : 0.64) * cal.r;
+        const sx = cal.x + Math.cos(ang) * dist;
+        const sy = cal.y + Math.sin(ang) * dist * 0.65;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(sx - 5, sy + 2);
+        ctx.lineTo(sx, sy - 6);
+        ctx.lineTo(sx + 5, sy + 2);
+        ctx.stroke();
+        ctx.strokeStyle = k % 2 === 0 ? '#ffb84d' : '#ff6b26';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // 6. Ground Move Ripples, Blueprint Hover Preview & Selected Range Ring
     for (const rip of this.ripples) {
       const t = rip.life / 0.52;
@@ -1676,15 +1834,37 @@ export class WhiskerwatchScene {
       const st = g.structures.get(
         tileKey(ui.selectedCell.c, ui.selectedCell.r),
       );
-      if (st && st.kind !== 'wall') {
+      if (st && (st.kind !== 'wall' || st.tier >= 2)) {
         const pt = cellCenter(map, st.c, st.r);
-        const r =
-          st.kind === 'capybara' && st.evo === 'A'
-            ? 195
-            : BUILD_DEFS[st.kind].range;
+        const tierRangeMul =
+          st.kind === 'capybara'
+            ? st.tier === 4
+              ? 1.18
+              : st.tier === 2
+                ? 1.1
+                : 1
+            : st.tier === 4
+              ? 1.12
+              : st.tier === 2
+                ? 1.1
+                : 1;
+        const baseR =
+          st.kind === 'wall'
+            ? st.tier >= 3
+              ? 78
+              : 64
+            : st.kind === 'capybara' && st.evo === 'A'
+              ? 195
+              : st.kind === 'hedgehog' && st.evo === 'A'
+                ? 170
+                : BUILD_DEFS[st.kind].range;
+        const r = baseR * (st.kind === 'wall' ? 1 : tierRangeMul);
         ctx.save();
-        ctx.fillStyle = 'rgba(255, 224, 130, 0.1)';
-        ctx.strokeStyle = '#ffe070';
+        ctx.fillStyle =
+          st.kind === 'wall'
+            ? 'rgba(130, 224, 128, 0.12)'
+            : 'rgba(255, 224, 130, 0.1)';
+        ctx.strokeStyle = st.kind === 'wall' ? '#88e882' : '#ffe070';
         ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 5]);
         ctx.lineDashOffset = -time * 24;
@@ -1891,7 +2071,27 @@ export class WhiskerwatchScene {
           );
           ctx.fill();
 
-          if (st.evo) {
+          if (st.tier === 4) {
+            ctx.save();
+            ctx.strokeStyle = '#ffe270';
+            ctx.lineWidth = 3.4;
+            ctx.setLineDash([12, 5]);
+            ctx.lineDashOffset = -time * 38;
+            ctx.beginPath();
+            ctx.ellipse(0, -6, 34, 16, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle =
+              st.evo === 'A'
+                ? 'rgba(255, 232, 136, 0.7)'
+                : 'rgba(136, 248, 255, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.lineDashOffset = time * 26;
+            ctx.beginPath();
+            ctx.ellipse(0, -6, 28, 12.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else if (st.evo) {
             ctx.save();
             ctx.strokeStyle = st.evo === 'A' ? '#ffd45c' : '#7cf3ff';
             ctx.lineWidth = 2.8;
@@ -1899,6 +2099,22 @@ export class WhiskerwatchScene {
             ctx.lineDashOffset = -time * 28;
             ctx.beginPath();
             ctx.ellipse(0, -6, 30, 14, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else if (st.tier === 2 && st.kind !== 'wall') {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(210, 232, 255, 0.78)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.ellipse(0, -6, 28, 12.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else if (st.kind === 'wall' && st.tier >= 2) {
+            ctx.save();
+            ctx.strokeStyle = st.tier >= 3 ? '#f4c856' : '#78bd52';
+            ctx.lineWidth = st.tier >= 3 ? 3 : 2.4;
+            ctx.beginPath();
+            ctx.ellipse(0, -5, 28, 12.5, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
@@ -1935,23 +2151,88 @@ export class WhiskerwatchScene {
                   ? Math.sin(time * 2.8 + seedOff) * 0.025
                   : 0;
           const faceDir =
-            st.kind === 'chinchilla' || st.kind === 'hamster' ? st.facing : 1;
+            st.kind === 'chinchilla' ||
+            st.kind === 'hamster' ||
+            st.kind === 'glider'
+              ? st.facing
+              : 1;
           ctx.rotate(tilt * faceDir);
           ctx.scale(sx * faceDir, sy);
 
           const baseH =
             st.kind === 'wall'
-              ? 56
+              ? st.tier >= 3
+                ? 60
+                : 56
               : st.kind === 'capybara'
-                ? 68
-                : st.evo
-                  ? 84
-                  : 76;
+                ? st.tier === 4
+                  ? 76
+                  : 68
+                : st.tier === 4
+                  ? 88
+                  : st.evo
+                    ? 84
+                    : st.tier === 2
+                      ? 80
+                      : 76;
 
           if (st.kind === 'wall') {
             if (img) {
               const dw = (img.naturalWidth / img.naturalHeight) * baseH;
               ctx.drawImage(img, -dw * 0.5, -baseH, dw, baseH);
+            }
+            if (st.tier >= 2) {
+              // Thorny green bramble garland wrapped around upgraded Hay Wall
+              ctx.save();
+              ctx.strokeStyle = '#3f6e27';
+              ctx.lineWidth = 4.2;
+              ctx.beginPath();
+              ctx.moveTo(-21, -14);
+              ctx.quadraticCurveTo(0, -24, 21, -14);
+              ctx.moveTo(-18, -32);
+              ctx.quadraticCurveTo(0, -40, 18, -32);
+              ctx.stroke();
+              ctx.strokeStyle = '#89c754';
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+              for (const [tx, ty] of [
+                [-16, -20],
+                [-5, -24],
+                [7, -23],
+                [17, -18],
+                [-10, -36],
+                [10, -36],
+              ]) {
+                ctx.fillStyle = st.tier >= 3 ? '#f5cf64' : '#b7e676';
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(tx - 3, ty + 2);
+                ctx.lineTo(tx, ty - 6);
+                ctx.lineTo(tx + 3, ty + 2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+            if (st.tier >= 3) {
+              // Bastion Palisade golden corner rivets & shield crest
+              ctx.save();
+              ctx.fillStyle = '#f2c14e';
+              ctx.strokeStyle = INK;
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(0, -baseH - 8);
+              ctx.lineTo(8, -baseH - 4);
+              ctx.lineTo(6, -baseH + 4);
+              ctx.lineTo(0, -baseH + 8);
+              ctx.lineTo(-6, -baseH + 4);
+              ctx.lineTo(-8, -baseH - 4);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
             }
           } else {
             let frameIdx = 0;
@@ -1985,6 +2266,18 @@ export class WhiskerwatchScene {
             } else if (st.kind === 'capybara') {
               // 4 frames: continuous cozy hot-spring soak, splash, yuzu bounce & steam exhale!
               frameIdx = Math.floor(time * 2.6 + seedOff);
+            } else if (st.kind === 'glider') {
+              // 4 frames: 0=perch idle, 1=wings spread wide, 2=swoop throw + coin, 3=hug golden acorn
+              if (st.recoil > 0.42) frameIdx = 2;
+              else if (st.recoil > 0.05) frameIdx = 3;
+              else if (g.foes.length > 0 && st.cd < 0.34) frameIdx = 1;
+              else frameIdx = Math.sin(time * 1.7 + seedOff) > 0.55 ? 3 : 0;
+            } else if (st.kind === 'hedgehog') {
+              // 4 frames: 0=alert idle, 1=spiky curl windup, 2=360° quill-nova burst, 3=happy bounce
+              if (st.recoil > 0.42) frameIdx = 2;
+              else if (st.recoil > 0.05) frameIdx = 3;
+              else if (g.foes.length > 0 && st.cd < 0.4) frameIdx = 1;
+              else frameIdx = Math.sin(time * 1.9 + seedOff) > 0.62 ? 3 : 0;
             }
             this.drawStripFrame(
               ctx,
@@ -1996,17 +2289,28 @@ export class WhiskerwatchScene {
             );
           }
 
-          if (st.evo) {
+          if (st.kind !== 'wall' && st.tier >= 2) {
             ctx.save();
             ctx.scale(faceDir, 1);
             const crestY = -baseH - 4 + Math.sin(time * 4.5 + seedOff) * 2;
-            ctx.font = '700 13px Georgia, serif';
+            const badge = st.tier === 4 ? '★★★' : st.tier === 3 ? '★' : 'II';
+            ctx.font =
+              st.tier === 4
+                ? '700 12px Georgia, serif'
+                : '700 13px Georgia, serif';
             ctx.textAlign = 'center';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 3.2;
             ctx.strokeStyle = INK;
-            ctx.strokeText('★', 0, crestY);
-            ctx.fillStyle = st.evo === 'A' ? '#ffe066' : '#8cf6ff';
-            ctx.fillText('★', 0, crestY);
+            ctx.strokeText(badge, 0, crestY);
+            ctx.fillStyle =
+              st.tier === 4
+                ? '#ffe878'
+                : st.tier === 3
+                  ? st.evo === 'A'
+                    ? '#ffe066'
+                    : '#8cf6ff'
+                  : '#d4e8ff';
+            ctx.fillText(badge, 0, crestY);
             ctx.restore();
           }
 
@@ -2434,6 +2738,28 @@ export class WhiskerwatchScene {
           time * 12 + p.sx,
           p.kind === 'sunburst',
         );
+      } else if (p.kind === 'frost-dart') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = p.freeze
+          ? 'rgba(180, 250, 255, 0.52)'
+          : 'rgba(92, 245, 224, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(-4, 0, 12, 4.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.freeze ? '#e6ffff' : '#66f7e2';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(-2, -4.2);
+        ctx.lineTo(-8, 0);
+        ctx.lineTo(-2, 4.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       } else {
         this.drawFeatheredBolt(
           ctx,
@@ -2444,6 +2770,27 @@ export class WhiskerwatchScene {
           p.kind === 'harpoon',
         );
       }
+    }
+
+    for (const q of this.quills) {
+      const a = 1 - q.life / q.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.translate(q.x, q.y);
+      ctx.rotate(q.angle);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.stroke();
+      ctx.strokeStyle = q.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(11, 0);
+      ctx.stroke();
+      ctx.restore();
     }
 
     for (const sr of this.smokeRings) {

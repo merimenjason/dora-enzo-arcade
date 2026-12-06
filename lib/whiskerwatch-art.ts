@@ -1,8 +1,8 @@
 /**
  * Whiskerwatch: Rodent Bastion — Painted Storybook Art & Multi-Frame Animation Loader
- * Preloads 3 painted sanctuary maps, portrait icons, 9 multi-frame animation strips
- * (fox, armadillo, owl, condor, chinchilla, hamster, gerbil, guineapig, capybara),
- * and 8 Dora & Enzo hero idle/run/sprint/skill frames.
+ * Preloads 3 painted sanctuary maps, portrait icons, 11 multi-frame animation strips
+ * (fox, armadillo, owl, condor, chinchilla, hamster, gerbil, guineapig, capybara,
+ * glider, hedgehog), and 8 Dora & Enzo hero idle/run/sprint/skill frames.
  */
 
 export type WwArtKey =
@@ -14,6 +14,8 @@ export type WwArtKey =
   | 'rodent-gerbil'
   | 'rodent-guineapig'
   | 'rodent-capybara'
+  | 'rodent-glider'
+  | 'rodent-hedgehog'
   | 'prop-haywall'
   | 'foe-fox'
   | 'foe-armadillo'
@@ -28,6 +30,8 @@ export type WwArtKey =
   | 'anim-gerbil'
   | 'anim-guineapig'
   | 'anim-capybara'
+  | 'anim-glider'
+  | 'anim-hedgehog'
   | 'dora-idle'
   | 'dora-run'
   | 'dora-sprint'
@@ -47,6 +51,8 @@ export const ANIM_FRAME_COUNTS: Partial<Record<WwArtKey, number>> = {
   'anim-gerbil': 4,
   'anim-guineapig': 4,
   'anim-capybara': 4,
+  'anim-glider': 4,
+  'anim-hedgehog': 4,
 };
 
 const SOURCES: Record<WwArtKey, string> = {
@@ -58,6 +64,8 @@ const SOURCES: Record<WwArtKey, string> = {
   'rodent-gerbil': '/art/whiskerwatch/rodent-gerbil.webp',
   'rodent-guineapig': '/art/whiskerwatch/rodent-guineapig.webp',
   'rodent-capybara': '/art/whiskerwatch/rodent-capybara.webp',
+  'rodent-glider': '/art/whiskerwatch/rodent-glider.webp',
+  'rodent-hedgehog': '/art/whiskerwatch/rodent-hedgehog.webp',
   'prop-haywall': '/art/whiskerwatch/prop-haywall.webp',
   'foe-fox': '/art/whiskerwatch/foe-fox.webp',
   'foe-armadillo': '/art/whiskerwatch/foe-armadillo.webp',
@@ -72,6 +80,8 @@ const SOURCES: Record<WwArtKey, string> = {
   'anim-gerbil': '/art/whiskerwatch/anim-gerbil.webp',
   'anim-guineapig': '/art/whiskerwatch/anim-guineapig.webp',
   'anim-capybara': '/art/whiskerwatch/anim-capybara.webp',
+  'anim-glider': '/art/whiskerwatch/anim-glider.webp',
+  'anim-hedgehog': '/art/whiskerwatch/anim-hedgehog.webp',
   'dora-idle': '/art/iron-whisker/hero-dora-idle.webp',
   'dora-run': '/art/iron-whisker/hero-dora-run.webp',
   'dora-sprint': '/art/whiskerwatch/hero-dora-sprint.webp',
@@ -109,7 +119,15 @@ export function getWhiskerwatchArt(key: WwArtKey): HTMLImageElement | null {
 }
 
 export function buildKindArtSrc(
-  kind: 'wall' | 'chinchilla' | 'hamster' | 'gerbil' | 'guineapig' | 'capybara',
+  kind:
+    | 'wall'
+    | 'chinchilla'
+    | 'hamster'
+    | 'gerbil'
+    | 'guineapig'
+    | 'capybara'
+    | 'glider'
+    | 'hedgehog',
 ): string {
   if (kind === 'wall') return SOURCES['prop-haywall'];
   return SOURCES[`rodent-${kind}`];

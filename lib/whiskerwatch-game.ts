@@ -3,9 +3,10 @@
  *
  * - 3 hand-painted Andean sanctuaries (Cedar Courtyard, Terrace Falls, Stormy Summit)
  * - Free-build open grid with live BFS flow-field pathfinding & zero seal-off validation
- * - 6 movement-shaping structures: Hay-Bale Barricade + 5 pet rodent towers (Black Velvet
- *   Chinchilla, Golden Syrian Hamster, Chilean Degu/Gerbil Turbine, Tri-Color Guinea Pig
- *   Wheek-Belfry, Yuzu Capybara Hot-Spring), each with 2 Master Evolutions
+ * - 8 movement-shaping structures: upgradeable Hay-Bale Barricades (Bramble Wall →
+ *   Bastion Palisade) + 7 pet rodent towers (Black Velvet Chinchilla, Golden Syrian Hamster,
+ *   Chilean Degu/Gerbil Turbine, Tri-Color Guinea Pig Wheek-Belfry, Yuzu Capybara Hot-Spring,
+ *   Sugar Glider Alchemist, Pygmy Hedgehog Bramble-Spiker) with 4-tier upgrades & 14 Master Evolutions
  * - Direct RTS Hero Duo (Dora & Enzo) with selection, free movement, melee choke-holding,
  *   kiting, tower buff auras, dust smoke bombs, and Reverse-Maze Burning Hay-Bale Roller
  */
@@ -17,9 +18,12 @@ export type BuildKind =
   | 'hamster'
   | 'gerbil'
   | 'guineapig'
-  | 'capybara';
+  | 'capybara'
+  | 'glider'
+  | 'hedgehog';
 export type RodentKind = Exclude<BuildKind, 'wall'>;
 export type EvoBranch = 'A' | 'B';
+export type StructureTier = 1 | 2 | 3 | 4;
 export type TargetMode = 'first' | 'strong' | 'air';
 export type FoeKind = 'fox' | 'armadillo' | 'owl' | 'condor';
 export type HeroId = 'dora' | 'enzo';
@@ -81,10 +85,18 @@ export interface BuildDef {
   evoB?: EvoDef;
 }
 
+export interface UpgradeInfo {
+  nextTier: StructureTier;
+  name: string;
+  cost: number;
+  desc: string;
+}
+
 export interface Structure {
   c: number;
   r: number;
   kind: BuildKind;
+  tier: StructureTier;
   evo: EvoBranch | null;
   targetMode: TargetMode;
   facing: 1 | -1;
@@ -92,6 +104,7 @@ export interface Structure {
   maxHp: number;
   cd: number;
   recoil: number;
+  shots: number;
   totalSpent: number;
   kills: number;
 }
@@ -110,6 +123,7 @@ export interface Foe {
   speed: number;
   reward: number;
   burn: number;
+  poison: number;
   slow: number;
   blind: number;
   stun: number;
@@ -137,7 +151,13 @@ export interface HeroUnit {
 
 export interface Projectile {
   id: number;
-  kind: 'needle' | 'harpoon' | 'mortar' | 'sunburst' | 'dora-bolt';
+  kind:
+    | 'needle'
+    | 'harpoon'
+    | 'mortar'
+    | 'sunburst'
+    | 'dora-bolt'
+    | 'frost-dart';
   x: number;
   y: number;
   sx: number;
@@ -151,6 +171,7 @@ export interface Projectile {
   splash: number;
   burn: number;
   pierce: number;
+  freeze?: boolean;
   targetId: number;
   sourceKey: string | null;
   sourceEvo: EvoBranch | null;
@@ -167,6 +188,15 @@ export interface SapZone {
   x: number;
   y: number;
   r: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface CaltropZone {
+  x: number;
+  y: number;
+  r: number;
+  dps: number;
   life: number;
   maxLife: number;
 }
@@ -190,9 +220,19 @@ export interface FlowField {
 export type GameEvent =
   | { k: 'build'; x: number; y: number; kind: BuildKind; delta: number }
   | { k: 'deny'; x: number; y: number; reason: string }
+  | { k: 'upgrade'; x: number; y: number; tier: StructureTier; label: string }
   | { k: 'evolve'; x: number; y: number; name: string }
   | { k: 'sell'; x: number; y: number; refund: number }
   | { k: 'shoot'; kind: Projectile['kind']; x: number; y: number }
+  | {
+      k: 'quills';
+      x: number;
+      y: number;
+      count: number;
+      steel: boolean;
+      ember: boolean;
+    }
+  | { k: 'income'; x: number; y: number; amount: number }
   | { k: 'boom'; x: number; y: number; radius: number }
   | {
       k: 'gust';
@@ -356,6 +396,54 @@ export const BUILD_DEFS: Record<BuildKind, BuildDef> = {
       desc: 'Heavy 60% slow mire + melts Armadillo armor!',
     },
   },
+  glider: {
+    kind: 'glider',
+    name: 'Sugar Glider Alchemist',
+    shortName: 'Glider',
+    rodentLabel: 'Sugar Glider',
+    hotkey: 'U',
+    cost: 80,
+    range: 215,
+    rate: 1.05,
+    damage: 22,
+    hp: 240,
+    tagline:
+      'Hurls frost-venom darts (hits air!) & mints +16 bonus acorns each wave.',
+    evoA: {
+      name: 'Acorn Mint-Vault',
+      cost: 125,
+      desc: 'Mints +36 acorns/wave & showers nearby KOs with +6 bonus acorns!',
+    },
+    evoB: {
+      name: 'Glacier Glider-Sniper',
+      cost: 125,
+      desc: 'Fires 3-dart frost-venom fan that freezes foes every 3rd volley!',
+    },
+  },
+  hedgehog: {
+    kind: 'hedgehog',
+    name: 'Hedgehog Bramble-Spiker',
+    shortName: 'Spiker',
+    rodentLabel: 'Pygmy Hedgehog',
+    hotkey: 'I',
+    cost: 65,
+    range: 135,
+    rate: 1.35,
+    damage: 24,
+    hp: 270,
+    tagline:
+      '360° quill-nova specialist — shreds packed raiders around maze corners!',
+    evoA: {
+      name: 'Iron-Quill Fortress',
+      cost: 120,
+      desc: '14 armor-shredding steel quills across a 170px ring + bleeding!',
+    },
+    evoB: {
+      name: 'Ember-Spine Caltrops',
+      cost: 120,
+      desc: 'Scatters burning ember caltrops that sear & slow the hairpin!',
+    },
+  },
 };
 
 export const BUILD_ORDER: BuildKind[] = [
@@ -365,6 +453,8 @@ export const BUILD_ORDER: BuildKind[] = [
   'gerbil',
   'guineapig',
   'capybara',
+  'glider',
+  'hedgehog',
 ];
 
 function makeWaves(count: number, gates: number): SpawnEntry[][] {
@@ -659,6 +749,7 @@ export interface Game {
   projectiles: Projectile[];
   bolts: LightningBolt[];
   saps: SapZone[];
+  caltrops: CaltropZone[];
   boulders: HayBoulder[];
   spawnQueue: SpawnEntry[];
   waveClock: number;
@@ -769,13 +860,14 @@ export function newGame(mapId: MapId = 'courtyard', seed = 12201): Game {
     projectiles: [],
     bolts: [],
     saps: [],
+    caltrops: [],
     boulders: [],
     spawnQueue: [],
     waveClock: 0,
     baleCd: 0,
     doraInspireTimer: 0,
     banner:
-      'Build Hay Walls [Q] & Rodent Towers [W–Y] to shape a maze · Drag-select or [1]/[2] + Right-Click to move Dora & Enzo!',
+      'Build Hay Walls [Q] & Rodent Towers [W–I] to shape a maze · Drag-select or [1]/[2] + Right-Click to move Dora & Enzo!',
     bannerTimer: 99,
     dora: {
       id: 'dora',
@@ -862,19 +954,91 @@ export function placeStructure(
     c,
     r,
     kind,
+    tier: 1,
     evo: null,
-    targetMode: kind === 'chinchilla' ? 'air' : 'first',
+    targetMode: kind === 'chinchilla' || kind === 'glider' ? 'air' : 'first',
     facing: 1,
     hp: def.hp,
     maxHp: def.hp,
     cd: 0.15,
     recoil: 0,
+    shots: 0,
     totalSpent: def.cost,
     kills: 0,
   });
   g.flow = nextFlow;
   if (nextFlow.pathLen > g.maxMazeLen) g.maxMazeLen = nextFlow.pathLen;
   g.events.push({ k: 'build', x: pt.x, y: pt.y, kind, delta });
+  return true;
+}
+
+export function getEvoCost(st: Structure, branch: EvoBranch): number {
+  const def = BUILD_DEFS[st.kind];
+  const evo = branch === 'A' ? def.evoA : def.evoB;
+  if (!evo) return 0;
+  // Veteran Rank II towers get a 25% discount when promoting to Tier III Master Evolution
+  return st.tier === 2 ? Math.round(evo.cost * 0.75) : evo.cost;
+}
+
+export function getUpgradeInfo(st: Structure): UpgradeInfo | null {
+  if (st.kind === 'wall') {
+    if (st.tier === 1) {
+      return {
+        nextTier: 2,
+        name: 'Bramble Wall',
+        cost: 30,
+        desc: 'Thorny brambles sear & slow adjacent passing raiders!',
+      };
+    }
+    if (st.tier === 2) {
+      return {
+        nextTier: 3,
+        name: 'Bastion Palisade',
+        cost: 45,
+        desc: 'Stronger thorns + grants +15% damage to adjacent rodent towers!',
+      };
+    }
+    return null;
+  }
+
+  const def = BUILD_DEFS[st.kind];
+  if (st.tier === 1 && !st.evo) {
+    return {
+      nextTier: 2,
+      name: 'Veteran Rank II',
+      cost: Math.round(def.cost * 0.65),
+      desc: '+35% power, +15% speed & +10% range (and 25% off Master Evo)!',
+    };
+  }
+  if (st.tier === 3 && st.evo) {
+    return {
+      nextTier: 4,
+      name: 'Apex Capstone ★★★',
+      cost: 155,
+      desc: '+40% power, +20% speed & +12% range with radiant Apex crown!',
+    };
+  }
+  return null;
+}
+
+export function upgradeStructure(g: Game, c: number, r: number): boolean {
+  const st = g.structures.get(tileKey(c, r));
+  if (!st) return false;
+  const info = getUpgradeInfo(st);
+  if (!info || g.acorns < info.cost) return false;
+  g.acorns -= info.cost;
+  st.tier = info.nextTier;
+  st.maxHp += st.kind === 'wall' ? 75 : 55;
+  st.hp = st.maxHp;
+  st.totalSpent += info.cost;
+  const pt = cellCenter(g.map, c, r);
+  g.events.push({
+    k: 'upgrade',
+    x: pt.x,
+    y: pt.y,
+    tier: st.tier,
+    label: info.name,
+  });
   return true;
 }
 
@@ -888,10 +1052,13 @@ export function evolveStructure(
   if (!st || st.kind === 'wall' || st.evo) return false;
   const def = BUILD_DEFS[st.kind];
   const evo = branch === 'A' ? def.evoA : def.evoB;
-  if (!evo || g.acorns < evo.cost) return false;
-  g.acorns -= evo.cost;
+  const cost = getEvoCost(st, branch);
+  if (!evo || g.acorns < cost) return false;
+  g.acorns -= cost;
   st.evo = branch;
-  st.totalSpent += evo.cost;
+  st.tier = 3;
+  st.maxHp += 50;
+  st.totalSpent += cost;
   st.hp = st.maxHp;
   const pt = cellCenter(g.map, c, r);
   g.events.push({ k: 'evolve', x: pt.x, y: pt.y, name: evo.name });
@@ -1197,6 +1364,7 @@ function damageFoe(
           speed: 84,
           reward: 18,
           burn: 0,
+          poison: 0,
           slow: 0,
           blind: 0,
           stun: 0,
@@ -1225,6 +1393,20 @@ function damageFoe(
     if (sourceKey) {
       const st = g.structures.get(sourceKey);
       if (st) st.kills += 1;
+    }
+    // Sugar Glider Acorn Mint-Vault showers bonus acorns on nearby KOs!
+    let mintBonus = 0;
+    g.structures.forEach((st) => {
+      if (st.kind === 'glider' && st.evo === 'A') {
+        const pt = cellCenter(g.map, st.c, st.r);
+        if (Math.hypot(pt.x - f.x, pt.y - f.y) <= 215) {
+          mintBonus += st.tier === 4 ? 9 : 6;
+        }
+      }
+    });
+    if (mintBonus > 0) {
+      g.acorns += mintBonus;
+      g.events.push({ k: 'income', x: f.x, y: f.y - 16, amount: mintBonus });
     }
     g.events.push({
       k: 'ko',
@@ -1269,6 +1451,7 @@ function spawnFoe(g: Game, kind: FoeKind, gateIdx: number): void {
     speed: spec.speed,
     reward: spec.reward,
     burn: 0,
+    poison: 0,
     slow: 0,
     blind: 0,
     stun: 0,
@@ -1427,7 +1610,8 @@ export function step(g: Game, dt = DT): void {
     });
   }
 
-  // 3. Capybara Hot-Spring Aura (slows nearby raiders & buffs nearby rodent towers!)
+  // 3. Wall Thorns, Bastion Palisade Auras & Capybara Hot-Spring Auras
+  const bastionWalls: Array<{ c: number; r: number }> = [];
   const capyAuras: Array<{
     x: number;
     y: number;
@@ -1435,25 +1619,41 @@ export function step(g: Game, dt = DT): void {
     speedBonus: number;
     mire: boolean;
   }> = [];
-  g.structures.forEach((st) => {
+  g.structures.forEach((st, sKey) => {
+    if (st.kind === 'wall' && st.tier >= 2) {
+      const pt = cellCenter(g.map, st.c, st.r);
+      const isBastion = st.tier >= 3;
+      if (isBastion) bastionWalls.push({ c: st.c, r: st.r });
+      const thornDps = isBastion ? 18 : 10;
+      for (const f of g.foes) {
+        if (!f.alive || f.air) continue;
+        if (Math.hypot(f.x - pt.x, f.y - pt.y) <= 64) {
+          f.slow = Math.max(f.slow, isBastion ? 0.65 : 0.4);
+          damageFoe(g, f, thornDps * dt, false, sKey);
+        }
+      }
+      return;
+    }
     if (st.kind !== 'capybara') return;
     const pt = cellCenter(g.map, st.c, st.r);
     const isSpa = st.evo === 'A';
     const isMire = st.evo === 'B';
-    const r = isSpa ? 195 : BUILD_DEFS.capybara.range;
+    const tierRangeMul = st.tier === 4 ? 1.18 : st.tier === 2 ? 1.1 : 1;
+    const tierBonus = st.tier === 4 ? 0.18 : st.tier === 2 ? 0.1 : 0;
+    const r = (isSpa ? 195 : BUILD_DEFS.capybara.range) * tierRangeMul;
     capyAuras.push({
       x: pt.x,
       y: pt.y,
       r,
-      speedBonus: isSpa ? 0.55 : 0.35,
+      speedBonus: (isSpa ? 0.55 : 0.35) + tierBonus,
       mire: isMire,
     });
     for (const f of g.foes) {
       if (!f.alive || f.air) continue;
       if (Math.hypot(f.x - pt.x, f.y - pt.y) <= r) {
-        f.slow = Math.max(f.slow, isMire ? 0.85 : 0.45);
+        f.slow = Math.max(f.slow, isMire ? 0.95 : st.tier >= 2 ? 0.6 : 0.45);
         if (isMire) {
-          f.armor = Math.max(0, f.armor - 0.18 * dt);
+          f.armor = Math.max(0, f.armor - (st.tier === 4 ? 0.28 : 0.18) * dt);
           f.blind = Math.max(f.blind, 0.35);
         }
       }
@@ -1467,6 +1667,9 @@ export function step(g: Game, dt = DT): void {
     const def = BUILD_DEFS[st.kind];
     const doraNear = Math.hypot(g.dora.x - pt.x, g.dora.y - pt.y) <= 118;
     const enzoNear = Math.hypot(g.enzo.x - pt.x, g.enzo.y - pt.y) <= 118;
+    const nearBastion = bastionWalls.some(
+      (bw) => Math.abs(bw.c - st.c) <= 1 && Math.abs(bw.r - st.r) <= 1,
+    );
     let capyBoost = 0;
     for (const aura of capyAuras) {
       if (Math.hypot(aura.x - pt.x, aura.y - pt.y) <= aura.r) {
@@ -1474,16 +1677,26 @@ export function step(g: Game, dt = DT): void {
       }
     }
 
-    const range = def.range * (doraNear ? 1.22 : 1);
+    const tierRangeMul = st.tier === 4 ? 1.12 : st.tier === 2 ? 1.1 : 1;
+    const tierRateMul = st.tier === 4 ? 1.2 : st.tier === 2 ? 1.15 : 1;
+    const tierDmgMul = st.tier === 4 ? 1.4 : st.tier === 2 ? 1.35 : 1;
+    const dmgMul = tierDmgMul * (nearBastion ? 1.15 : 1);
+
+    const baseRange =
+      st.kind === 'hedgehog' && st.evo === 'A' ? 170 : def.range;
+    const range = baseRange * tierRangeMul * (doraNear ? 1.22 : 1);
     const inspireBoost = doraNear && g.doraInspireTimer > 0 ? 0.35 : 0;
-    const rateMul = 1 + (enzoNear ? 0.35 : 0) + capyBoost + inspireBoost;
+    const rateMul =
+      (1 + (enzoNear ? 0.35 : 0) + capyBoost + inspireBoost) * tierRateMul;
     st.recoil = Math.max(0, st.recoil - dt * 5);
     st.cd -= dt * rateMul;
     if (st.cd > 0) return;
 
     const inRange = g.foes.filter((f) => {
       if (!f.alive) return false;
-      if (st.kind === 'hamster' && f.air) return false;
+      if ((st.kind === 'hamster' || st.kind === 'hedgehog') && f.air) {
+        return false;
+      }
       if (st.kind === 'gerbil' && f.air && st.evo !== 'B') return false;
       return Math.hypot(f.x - pt.x, f.y - pt.y) <= range;
     });
@@ -1509,6 +1722,7 @@ export function step(g: Game, dt = DT): void {
     });
     const primary = inRange[0];
     st.facing = primary.x >= pt.x ? 1 : -1;
+    st.shots += 1;
 
     if (st.kind === 'chinchilla') {
       const isHarpoon = st.evo === 'A';
@@ -1533,7 +1747,7 @@ export function step(g: Game, dt = DT): void {
         t: 0,
         dur: 0.2,
         arcH: 14,
-        damage: isHarpoon ? 56 : isRepeater ? 22 : def.damage,
+        damage: (isHarpoon ? 56 : isRepeater ? 22 : def.damage) * dmgMul,
         splash: 0,
         burn: 0,
         pierce: isHarpoon ? 3 : 0,
@@ -1558,7 +1772,8 @@ export function step(g: Game, dt = DT): void {
         t: 0,
         dur: 0.46,
         arcH: 88,
-        damage: st.evo === 'B' ? 84 : st.evo === 'A' ? 50 : def.damage,
+        damage:
+          (st.evo === 'B' ? 84 : st.evo === 'A' ? 50 : def.damage) * dmgMul,
         splash: st.evo === 'B' ? 115 : st.evo === 'A' ? 92 : 76,
         burn: st.evo === 'A' ? 4.5 : 2.5,
         pierce: 0,
@@ -1585,7 +1800,7 @@ export function step(g: Game, dt = DT): void {
           tgt.slow = Math.max(tgt.slow, 3.6);
           tgt.blind = Math.max(tgt.blind, 3.6);
           tgt.armor = Math.max(0, tgt.armor - 0.16);
-          damageFoe(g, tgt, 22, true, sKey);
+          damageFoe(g, tgt, 22 * dmgMul, true, sKey);
         } else {
           const rev = flowDirAt(g, tgt.x, tgt.y, true);
           const force = isTurbo ? 380 : 250;
@@ -1593,7 +1808,7 @@ export function step(g: Game, dt = DT): void {
           tgt.kbY = rev.dy * force;
           tgt.slow = Math.max(tgt.slow, 1.5);
           g.knockbacks += 1;
-          damageFoe(g, tgt, isTurbo ? 24 : def.damage, true, sKey);
+          damageFoe(g, tgt, (isTurbo ? 24 : def.damage) * dmgMul, true, sKey);
         }
       }
     } else if (st.kind === 'guineapig') {
@@ -1615,7 +1830,13 @@ export function step(g: Game, dt = DT): void {
           curr.armor = Math.max(0, curr.armor - 0.25);
           curr.stun = Math.max(curr.stun, 1.0);
         }
-        damageFoe(g, curr, isChoir ? 40 : isGong ? 44 : def.damage, true, sKey);
+        damageFoe(
+          g,
+          curr,
+          (isChoir ? 40 : isGong ? 44 : def.damage) * dmgMul,
+          true,
+          sKey,
+        );
         let nxt: Foe | null = null;
         let bestD = jumpR;
         for (const cand of g.foes) {
@@ -1634,6 +1855,73 @@ export function step(g: Game, dt = DT): void {
         maxLife: 0.28,
         color: isGong ? '#ffe066' : '#7cf3ff',
       });
+    } else if (st.kind === 'glider') {
+      const isSniper = st.evo === 'B';
+      st.cd = isSniper ? 0.92 : def.rate;
+      st.recoil = 1;
+      g.events.push({ k: 'shoot', kind: 'frost-dart', x: pt.x, y: pt.y });
+      const dartTargets = isSniper ? inRange.slice(0, 3) : [primary];
+      const shouldFreeze = isSniper && st.shots % 3 === 0;
+      const baseDmg = isSniper ? 26 : st.evo === 'A' ? 28 : def.damage;
+      for (let dIdx = 0; dIdx < dartTargets.length; dIdx++) {
+        const tgt = dartTargets[dIdx];
+        g.projectiles.push({
+          id: g.nextId++,
+          kind: 'frost-dart',
+          x: pt.x,
+          y: pt.y - 26,
+          sx: pt.x,
+          sy: pt.y - 26,
+          tx: tgt.x,
+          ty: tgt.y - 8,
+          t: -dIdx * 0.06,
+          dur: 0.22,
+          arcH: 18 + dIdx * 5,
+          damage: baseDmg * dmgMul,
+          splash: 0,
+          burn: 0,
+          pierce: 0,
+          freeze: shouldFreeze,
+          targetId: tgt.id,
+          sourceKey: sKey,
+          sourceEvo: st.evo,
+        });
+      }
+    } else if (st.kind === 'hedgehog') {
+      const isSteel = st.evo === 'A';
+      const isEmber = st.evo === 'B';
+      st.cd = isSteel ? 1.18 : isEmber ? 1.28 : def.rate;
+      st.recoil = 1;
+      const quillCount = isSteel ? 14 : isEmber ? 12 : 10;
+      g.events.push({
+        k: 'quills',
+        x: pt.x,
+        y: pt.y - 8,
+        count: quillCount,
+        steel: isSteel,
+        ember: isEmber,
+      });
+      const quillDmg = (isSteel ? 38 : isEmber ? 30 : def.damage) * dmgMul;
+      for (const tgt of inRange) {
+        if (isSteel) {
+          tgt.armor = Math.max(0, tgt.armor - 0.14);
+          tgt.poison = Math.max(tgt.poison, 3.0);
+        } else if (isEmber) {
+          tgt.burn = Math.max(tgt.burn, 3.2);
+          tgt.slow = Math.max(tgt.slow, 1.4);
+        }
+        damageFoe(g, tgt, quillDmg, isSteel, sKey);
+      }
+      if (isEmber) {
+        g.caltrops.push({
+          x: primary.x,
+          y: primary.y,
+          r: st.tier === 4 ? 72 : 58,
+          dps: 18 * dmgMul,
+          life: 0,
+          maxLife: 4.8,
+        });
+      }
     }
   });
 
@@ -1670,7 +1958,19 @@ export function step(g: Game, dt = DT): void {
           maxLife: isNapalm ? 5.5 : 3.6,
         });
       } else if (target) {
-        damageFoe(g, target, p.damage, p.kind === 'harpoon', p.sourceKey);
+        if (p.kind === 'frost-dart') {
+          target.slow = Math.max(target.slow, p.sourceEvo === 'B' ? 2.8 : 2.1);
+          target.poison = Math.max(target.poison, 3.4);
+          if (p.freeze) {
+            target.stun = Math.max(
+              target.stun,
+              target.kind === 'condor' ? 0.55 : 1.05,
+            );
+          }
+          damageFoe(g, target, p.damage, true, p.sourceKey);
+        } else {
+          damageFoe(g, target, p.damage, p.kind === 'harpoon', p.sourceKey);
+        }
         if (p.pierce > 0) {
           let left = p.pierce - 1;
           for (const other of g.foes) {
@@ -1693,7 +1993,7 @@ export function step(g: Game, dt = DT): void {
     }
   }
 
-  // 6. Step Sap Pools
+  // 6. Step Sap Pools & Ember Caltrop Traps
   for (let i = g.saps.length - 1; i >= 0; i--) {
     const s = g.saps[i];
     s.life += dt;
@@ -1706,6 +2006,22 @@ export function step(g: Game, dt = DT): void {
       if (Math.hypot(f.x - s.x, f.y - s.y) <= s.r) {
         f.slow = Math.max(f.slow, 0.5);
         f.burn = Math.max(f.burn, 1.2);
+      }
+    }
+  }
+  for (let i = g.caltrops.length - 1; i >= 0; i--) {
+    const c = g.caltrops[i];
+    c.life += dt;
+    if (c.life >= c.maxLife) {
+      g.caltrops.splice(i, 1);
+      continue;
+    }
+    for (const f of g.foes) {
+      if (!f.alive || f.air) continue;
+      if (Math.hypot(f.x - c.x, f.y - c.y) <= c.r) {
+        f.slow = Math.max(f.slow, 0.55);
+        f.burn = Math.max(f.burn, 1.0);
+        damageFoe(g, f, c.dps * dt, true, null);
       }
     }
   }
@@ -1754,6 +2070,11 @@ export function step(g: Game, dt = DT): void {
     if (f.burn > 0) {
       f.burn = Math.max(0, f.burn - dt);
       damageFoe(g, f, 15 * dt, true, null);
+      if (!f.alive) continue;
+    }
+    if (f.poison > 0) {
+      f.poison = Math.max(0, f.poison - dt);
+      damageFoe(g, f, 12 * dt, true, null);
       if (!f.alive) continue;
     }
 
@@ -1810,12 +2131,30 @@ export function step(g: Game, dt = DT): void {
       g.bannerTimer = 99;
       g.events.push({ k: 'victory', stars });
     } else {
-      const bonus = g.endless ? 45 + Math.min(40, g.wave * 2) : 40;
+      const baseBonus = g.endless ? 45 + Math.min(40, g.wave * 2) : 40;
+      let gliderBonus = 0;
+      g.structures.forEach((st) => {
+        if (st.kind !== 'glider') return;
+        const amt =
+          st.evo === 'A'
+            ? st.tier === 4
+              ? 52
+              : 36
+            : st.tier === 4
+              ? 30
+              : st.tier >= 2
+                ? 22
+                : 16;
+        gliderBonus += amt;
+        const pt = cellCenter(g.map, st.c, st.r);
+        g.events.push({ k: 'income', x: pt.x, y: pt.y - 24, amount: amt });
+      });
+      const bonus = baseBonus + gliderBonus;
       g.state = 'READY';
       g.acorns += bonus;
       g.banner = g.endless
-        ? `Endless Wave ${g.wave} Cleared! +${bonus} Acorns — brace for Wave ${g.wave + 1}!`
-        : `Wave ${g.wave} Cleared! +${bonus} Acorns — expand your maze or call Wave ${g.wave + 1}!`;
+        ? `Endless Wave ${g.wave} Cleared! +${bonus} Acorns${gliderBonus > 0 ? ` (incl. +${gliderBonus} Glider Mint!)` : ''} — brace for Wave ${g.wave + 1}!`
+        : `Wave ${g.wave} Cleared! +${bonus} Acorns${gliderBonus > 0 ? ` (incl. +${gliderBonus} Glider Mint!)` : ''} — expand your maze or call Wave ${g.wave + 1}!`;
       g.bannerTimer = 5;
       g.events.push({ k: 'wave-clear', wave: g.wave, bonus });
     }

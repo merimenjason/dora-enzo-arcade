@@ -11,6 +11,8 @@ import {
   continueEndless,
   evolveStructure,
   freshSave,
+  getEvoCost,
+  getUpgradeInfo,
   newGame,
   parseSave,
   placeStructure,
@@ -24,6 +26,7 @@ import {
   tileKey,
   triggerDoraVolley,
   triggerEnzoSlam,
+  upgradeStructure,
 } from '../.checks/whiskerwatch-game.js';
 
 // 1. Initial state & 3 maps validation
@@ -72,19 +75,28 @@ import {
   assert.equal(g.flow.valid, true);
 }
 
-// 3. All 5 pet rodent towers build, evolve (A/B), and sell for 75% refund
+// 3. All 7 pet rodent towers build, evolve (A/B), and sell for 75% refund
 {
   const g = newGame('courtyard', 77);
   startMap(g, 'courtyard', 77);
-  g.acorns = 5000;
-  const kinds = ['chinchilla', 'hamster', 'gerbil', 'guineapig', 'capybara'];
+  g.acorns = 8000;
+  const kinds = [
+    'chinchilla',
+    'hamster',
+    'gerbil',
+    'guineapig',
+    'capybara',
+    'glider',
+    'hedgehog',
+  ];
   kinds.forEach((kind, idx) => {
-    const c = 4 + idx * 2;
+    const c = 2 + idx * 2;
     const r = 1;
     assert.equal(placeStructure(g, c, r, kind), true, `place ${kind}`);
     const st = g.structures.get(tileKey(c, r));
     assert.ok(st);
     assert.equal(st.kind, kind);
+    assert.equal(st.tier, 1);
     const branch = idx % 2 === 0 ? 'A' : 'B';
     assert.equal(
       evolveStructure(g, c, r, branch),
@@ -92,16 +104,17 @@ import {
       `evolve ${kind} -> ${branch}`,
     );
     assert.equal(st.evo, branch);
+    assert.equal(st.tier, 3);
     // Double evolution must be rejected
     assert.equal(evolveStructure(g, c, r, branch === 'A' ? 'B' : 'A'), false);
   });
 
   // Sell chinchilla and verify 75% refund
   const before = g.acorns;
-  const spent = g.structures.get(tileKey(4, 1)).totalSpent;
-  assert.equal(sellStructure(g, 4, 1), true);
+  const spent = g.structures.get(tileKey(2, 1)).totalSpent;
+  assert.equal(sellStructure(g, 2, 1), true);
   assert.equal(g.acorns, before + Math.round(spent * 0.75));
-  assert.equal(g.structures.has(tileKey(4, 1)), false);
+  assert.equal(g.structures.has(tileKey(2, 1)), false);
 }
 
 // 4. Combat mechanics: Chinchilla shots, Hamster sap pools, Gerbil pushback, Guinea Pig chain-wheek, Capybara aura
@@ -238,9 +251,9 @@ import {
   );
 }
 
-// 9. Sanity check all 6 BuildDefs exist with hotkeys
+// 9. Sanity check all 8 BuildDefs exist with hotkeys
 {
-  assert.equal(Object.keys(BUILD_DEFS).length, 6);
+  assert.equal(Object.keys(BUILD_DEFS).length, 8);
   for (const [k, def] of Object.entries(BUILD_DEFS)) {
     assert.ok(def.cost > 0, `${k} cost > 0`);
     if (k !== 'wall') {
@@ -361,4 +374,123 @@ import {
   assert.equal(legacy.bestEndlessWave.courtyard, 0);
 }
 
-console.log('whiskerwatch.mjs: all 12 deterministic RTS mazing tests passed.');
+// 13. Multi-tier upgrades: Hay Wall -> Bramble Wall -> Bastion Palisade & Rodent Tier 1 -> 2 -> 3 (25% off) -> 4 Apex
+{
+  const g = newGame('courtyard', 1301);
+  startMap(g, 'courtyard', 1301);
+  g.acorns = 2000;
+
+  assert.equal(placeStructure(g, 2, 2, 'wall'), true);
+  const wall = g.structures.get(tileKey(2, 2));
+  assert.equal(wall.tier, 1);
+  assert.equal(getUpgradeInfo(wall)?.name, 'Bramble Wall');
+  assert.equal(upgradeStructure(g, 2, 2), true);
+  assert.equal(wall.tier, 2);
+  assert.equal(getUpgradeInfo(wall)?.name, 'Bastion Palisade');
+  assert.equal(upgradeStructure(g, 2, 2), true);
+  assert.equal(wall.tier, 3);
+  assert.equal(getUpgradeInfo(wall), null, 'Bastion Wall is max tier 3');
+  assert.equal(upgradeStructure(g, 2, 2), false);
+
+  // Rodent 4-tier progression with 25% Veteran Master Evolution discount
+  assert.equal(placeStructure(g, 3, 2, 'chinchilla'), true);
+  const chin = g.structures.get(tileKey(3, 2));
+  assert.equal(chin.tier, 1);
+  const fullEvoCost = getEvoCost(chin, 'A');
+  assert.equal(upgradeStructure(g, 3, 2), true);
+  assert.equal(chin.tier, 2);
+  assert.equal(
+    getEvoCost(chin, 'A'),
+    Math.round(fullEvoCost * 0.75),
+    'Veteran Rank II should discount Master Evolution by 25%',
+  );
+  assert.equal(
+    getUpgradeInfo(chin),
+    null,
+    'Tier 2 promotes via Master Evolution',
+  );
+  assert.equal(evolveStructure(g, 3, 2, 'A'), true);
+  assert.equal(chin.tier, 3);
+  assert.equal(getUpgradeInfo(chin)?.nextTier, 4);
+  assert.equal(upgradeStructure(g, 3, 2), true);
+  assert.equal(chin.tier, 4);
+  assert.equal(getUpgradeInfo(chin), null, 'Apex Tier 4 is max rank');
+
+  // Verify Bramble/Bastion wall passively damages & slows nearby ground raiders (remove sniper so foxes reach wall)
+  assert.equal(sellStructure(g, 3, 2), true);
+  assert.equal(callNextWave(g), true);
+  let sawThornSlow = false;
+  for (let i = 0; i < 60 * 5; i++) {
+    step(g, DT);
+    if (g.foes.some((f) => f.alive && f.slow > 0)) sawThornSlow = true;
+  }
+  assert.ok(sawThornSlow, 'Bastion Wall thorns should slow adjacent raiders');
+}
+
+// 14. Sugar Glider Alchemist: frost-venom darts, Glacier freeze & Acorn Mint-Vault wave economy
+{
+  const g = newGame('courtyard', 1402);
+  startMap(g, 'courtyard', 1402);
+  g.acorns = 3000;
+  assert.equal(placeStructure(g, 3, 2, 'glider'), true);
+  assert.equal(placeStructure(g, 3, 6, 'glider'), true);
+  assert.equal(placeStructure(g, 5, 3, 'guineapig'), true);
+  assert.equal(evolveStructure(g, 3, 2, 'A'), true); // Acorn Mint-Vault (+36/wave + nearby KO bonus)
+  assert.equal(evolveStructure(g, 3, 6, 'B'), true); // Glacier Glider-Sniper (3-dart fan + freeze)
+  assert.equal(evolveStructure(g, 5, 3, 'A'), true);
+
+  assert.equal(callNextWave(g), true);
+  let sawFrostDart = false;
+  let sawPoison = false;
+  let sawIncome = false;
+  let clearBonus = 0;
+  for (let i = 0; i < 60 * 24 && g.state === 'WAVE'; i++) {
+    step(g, DT);
+    if (g.projectiles.some((p) => p.kind === 'frost-dart')) sawFrostDart = true;
+    if (g.foes.some((f) => f.alive && f.poison > 0)) sawPoison = true;
+    if (g.events.some((e) => e.k === 'income')) sawIncome = true;
+    const wc = g.events.find((e) => e.k === 'wave-clear');
+    if (wc && wc.k === 'wave-clear') clearBonus = wc.bonus;
+  }
+  assert.ok(sawFrostDart, 'Sugar Glider should launch frost-dart projectiles');
+  assert.ok(sawPoison, 'Frost-venom darts should inflict poison DoT');
+  assert.ok(
+    sawIncome,
+    'Acorn Mint-Vault should emit bonus acorn income events',
+  );
+  assert.ok(
+    clearBonus >= 40 + 36 + 22,
+    `Wave clear bonus should include both Glider mints (>= 98), got ${clearBonus}`,
+  );
+}
+
+// 15. Pygmy Hedgehog Bramble-Spiker: 360° quill-nova & Ember-Spine Caltrops
+{
+  const g = newGame('courtyard', 1503);
+  startMap(g, 'courtyard', 1503);
+  g.acorns = 3000;
+  assert.equal(placeStructure(g, 2, 2, 'hedgehog'), true);
+  assert.equal(placeStructure(g, 2, 6, 'hedgehog'), true);
+  assert.equal(evolveStructure(g, 2, 2, 'A'), true); // Iron-Quill Fortress
+  assert.equal(evolveStructure(g, 2, 6, 'B'), true); // Ember-Spine Caltrops
+
+  assert.equal(callNextWave(g), true);
+  let sawQuills = false;
+  let sawCaltrop = false;
+  for (let i = 0; i < 60 * 14 && g.state === 'WAVE'; i++) {
+    step(g, DT);
+    if (g.events.some((e) => e.k === 'quills')) sawQuills = true;
+    if (g.caltrops.length > 0) sawCaltrop = true;
+  }
+  assert.ok(sawQuills, 'Pygmy Hedgehog should fire 360° quill-nova bursts');
+  assert.ok(
+    sawCaltrop,
+    'Ember-Spine Caltrops should deploy burning caltrop zones',
+  );
+  assert.ok(
+    g.koCount > 0,
+    'Hedgehog spikers should defeat wave 1 ground raiders',
+  );
+}
+
+console.log('whiskerwatch.mjs: all 15 deterministic RTS mazing tests passed.');

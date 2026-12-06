@@ -8,6 +8,8 @@ import {
   computeFlowField,
   continueEndless,
   evolveStructure,
+  getEvoCost,
+  getUpgradeInfo,
   newGame,
   placeStructure,
   rollHayBale,
@@ -17,6 +19,7 @@ import {
   tileKey,
   triggerDoraVolley,
   triggerEnzoSlam,
+  upgradeStructure,
 } from '../.checks/whiskerwatch-game.js';
 
 const QUICK = process.argv.includes('--quick');
@@ -113,20 +116,23 @@ function playMap(mapId, seed) {
   const g = newGame(mapId, seed);
   startMap(g, mapId, seed);
 
-  // Build order: shape a switchback with Hay Walls + drop all 5 pet rodent species
+  // Build order: shape a switchback with Hay Walls + drop all 7 pet rodent species
   const plan = [
     'wall',
     'wall',
     'chinchilla',
-    'hamster',
+    'hedgehog',
     'wall',
+    'glider',
+    'hamster',
     'capybara',
     'gerbil',
     'guineapig',
     'wall',
     'chinchilla',
-    'hamster',
+    'hedgehog',
     'guineapig',
+    'glider',
     'chinchilla',
     'gerbil',
     'capybara',
@@ -156,23 +162,40 @@ function playMap(mapId, seed) {
         }
       }
 
-      // Evolve existing rodent towers once core squad is online
+      // Evolve & upgrade existing rodent towers + Bramble/Bastion walls once core squad is online
       if (!built && planIdx >= 6) {
         for (const st of g.structures.values()) {
-          if (st.kind === 'wall' || st.evo) continue;
-          const branch =
-            st.kind === 'capybara' || st.kind === 'gerbil'
-              ? 'A'
-              : st.kind === 'chinchilla'
-                ? 'B'
-                : 'A';
-          const evo =
-            branch === 'A'
-              ? BUILD_DEFS[st.kind].evoA
-              : BUILD_DEFS[st.kind].evoB;
-          if (evo && g.acorns >= evo.cost) {
-            evolveStructure(g, st.c, st.r, branch);
-            break;
+          if (st.kind === 'wall') {
+            const up = getUpgradeInfo(st);
+            if (up && g.acorns >= up.cost + 70) {
+              upgradeStructure(g, st.c, st.r);
+              built = true;
+              break;
+            }
+            continue;
+          }
+          if (!st.evo) {
+            const branch =
+              st.kind === 'capybara' ||
+              st.kind === 'gerbil' ||
+              st.kind === 'glider'
+                ? 'A'
+                : st.kind === 'chinchilla'
+                  ? 'B'
+                  : 'A';
+            const cost = getEvoCost(st, branch);
+            if (cost > 0 && g.acorns >= cost) {
+              evolveStructure(g, st.c, st.r, branch);
+              built = true;
+              break;
+            }
+          } else if (st.tier === 3) {
+            const up = getUpgradeInfo(st);
+            if (up && g.acorns >= up.cost) {
+              upgradeStructure(g, st.c, st.r);
+              built = true;
+              break;
+            }
           }
         }
       }

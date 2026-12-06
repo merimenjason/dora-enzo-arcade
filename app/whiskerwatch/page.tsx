@@ -20,6 +20,8 @@ import {
   continueEndless,
   evolveStructure,
   freshSave,
+  getEvoCost,
+  getUpgradeInfo,
   inGrid,
   isReserved,
   isRock,
@@ -36,6 +38,7 @@ import {
   tileKey,
   triggerDoraVolley,
   triggerEnzoSlam,
+  upgradeStructure,
   worldToCell,
   type BuildKind,
   type CellCoord,
@@ -45,7 +48,9 @@ import {
   type GameState,
   type MapId,
   type SaveData,
+  type StructureTier,
   type TargetMode,
+  type UpgradeInfo,
 } from '@/lib/whiskerwatch-game';
 import { WhiskerwatchScene } from '@/lib/whiskerwatch-scene';
 import { WhiskerwatchSound } from './sound';
@@ -279,7 +284,11 @@ interface HudSnapshot {
   selectedCell: CellCoord | null;
   selectedStruct: {
     kind: BuildKind;
+    tier: StructureTier;
     evo: EvoBranch | null;
+    upgrade: UpgradeInfo | null;
+    evoACost: number;
+    evoBCost: number;
     targetMode: TargetMode;
     spent: number;
     kills: number;
@@ -346,7 +355,11 @@ function makeSnapshot(
     selectedStruct: st
       ? {
           kind: st.kind,
+          tier: st.tier,
           evo: st.evo,
+          upgrade: getUpgradeInfo(st),
+          evoACost: getEvoCost(st, 'A'),
+          evoBCost: getEvoCost(st, 'B'),
           targetMode: st.targetMode,
           spent: st.totalSpent,
           kills: st.kills,
@@ -584,6 +597,17 @@ export default function WhiskerwatchPage() {
     [syncHud],
   );
 
+  const handleUpgrade = useCallback(() => {
+    const sc = selectedCellRef.current;
+    if (!sc) return;
+    const g = gameRef.current;
+    if (upgradeStructure(g, sc.c, sc.r)) {
+      sceneRef.current.handleEvents(g.events);
+      soundRef.current?.playEvents(g.events);
+      syncHud();
+    }
+  }, [syncHud]);
+
   const handleEvolve = useCallback(
     (branch: EvoBranch) => {
       const sc = selectedCellRef.current;
@@ -650,6 +674,9 @@ export default function WhiskerwatchPage() {
       else if (ev.code === 'KeyR') handlePickTool('gerbil');
       else if (ev.code === 'KeyT') handlePickTool('guineapig');
       else if (ev.code === 'KeyY') handlePickTool('capybara');
+      else if (ev.code === 'KeyU') handlePickTool('glider');
+      else if (ev.code === 'KeyI') handlePickTool('hedgehog');
+      else if (ev.code === 'KeyG' && !ev.repeat) handleUpgrade();
       else if (ev.code === 'Digit1') handleSelectHero('dora');
       else if (ev.code === 'Digit2') handleSelectHero('enzo');
       else if (ev.code === 'Digit3') handleSelectHero('both');
@@ -684,6 +711,7 @@ export default function WhiskerwatchPage() {
     handleSelectHero,
     handleTogglePause,
     handleToggleSpeed,
+    handleUpgrade,
     syncHud,
     toggleMute,
   ]);
@@ -1090,10 +1118,38 @@ export default function WhiskerwatchPage() {
               />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#ffe396' }}>
-                {selDef.name}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span
+                  style={{ fontSize: 13.5, fontWeight: 700, color: '#ffe396' }}
+                >
+                  {selDef.name}
+                </span>
+                <span
+                  className={`ww-rank-pill tier-${hud.selectedStruct.tier}`}
+                >
+                  {hud.selectedStruct.kind === 'wall'
+                    ? hud.selectedStruct.tier === 3
+                      ? 'Bastion III'
+                      : hud.selectedStruct.tier === 2
+                        ? 'Bramble II'
+                        : 'Tier I'
+                    : hud.selectedStruct.tier === 4
+                      ? 'Apex ★★★'
+                      : hud.selectedStruct.tier === 3
+                        ? 'Master ★'
+                        : hud.selectedStruct.tier === 2
+                          ? 'Veteran II'
+                          : 'Tier I'}
+                </span>
               </div>
-              <div style={{ fontSize: 11, color: '#cabaa0' }}>
+              <div style={{ fontSize: 11, color: '#cabaa0', marginTop: 2 }}>
                 {selDef.rodentLabel} · {hud.selectedStruct.kills} KOs
               </div>
             </div>
@@ -1131,6 +1187,36 @@ export default function WhiskerwatchPage() {
               </div>
             )}
 
+          {hud.selectedStruct.upgrade && (
+            <button
+              type="button"
+              id="ww-upgrade-btn"
+              disabled={hud.acorns < hud.selectedStruct.upgrade.cost}
+              className={`ww-upgrade-card${hud.selectedStruct.upgrade.nextTier === 4 ? ' apex' : ''}`}
+              onClick={handleUpgrade}
+            >
+              <div className="ww-evo-head">
+                <span>
+                  ▲ {hud.selectedStruct.upgrade.name}{' '}
+                  <small style={{ opacity: 0.75 }}>[G]</small>
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                >
+                  <AcornIcon size={13} />
+                  {hud.selectedStruct.upgrade.cost}
+                </span>
+              </div>
+              <div className="ww-evo-desc">
+                {hud.selectedStruct.upgrade.desc}
+              </div>
+            </button>
+          )}
+
           {!hud.selectedStruct.evo && selDef.evoA && selDef.evoB && (
             <div
               style={{
@@ -1142,7 +1228,12 @@ export default function WhiskerwatchPage() {
             >
               {(['A', 'B'] as const).map((branch) => {
                 const evo = branch === 'A' ? selDef.evoA! : selDef.evoB!;
-                const ok = hud.acorns >= evo.cost;
+                const cost =
+                  branch === 'A'
+                    ? hud.selectedStruct!.evoACost
+                    : hud.selectedStruct!.evoBCost;
+                const ok = hud.acorns >= cost;
+                const discounted = hud.selectedStruct!.tier === 2;
                 return (
                   <button
                     key={branch}
@@ -1161,7 +1252,12 @@ export default function WhiskerwatchPage() {
                         }}
                       >
                         <AcornIcon size={13} />
-                        {evo.cost}
+                        {cost}
+                        {discounted && (
+                          <small style={{ color: '#88f7bf', fontSize: 10 }}>
+                            (-25%)
+                          </small>
+                        )}
                       </span>
                     </div>
                     <div className="ww-evo-desc">{evo.desc}</div>
@@ -1175,12 +1271,12 @@ export default function WhiskerwatchPage() {
             <div
               style={{
                 fontSize: 12,
-                color: '#88f7bf',
+                color: hud.selectedStruct.tier === 4 ? '#ffe878' : '#88f7bf',
                 fontWeight: 700,
                 marginBottom: 9,
               }}
             >
-              ★{' '}
+              {hud.selectedStruct.tier === 4 ? '★★★ ' : '★ '}
               {hud.selectedStruct.evo === 'A'
                 ? selDef.evoA?.name
                 : selDef.evoB?.name}
@@ -1295,8 +1391,8 @@ export default function WhiskerwatchPage() {
                   <Image
                     src={buildKindArtSrc(kind)}
                     alt={def.name}
-                    width={42}
-                    height={44}
+                    width={38}
+                    height={40}
                     unoptimized
                     style={{ objectFit: 'contain' }}
                   />
