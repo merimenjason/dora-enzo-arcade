@@ -70,9 +70,12 @@ export const DISTRICT: District = {
   id: 'sentosa', name: 'Sentosa', bounds: { x0: -560, x1: -120, z0: 186, z1: 540 }, gate: [-380, 14, 196, PI], ready: false,
   station: { id: 'harbourfront-mrt', name: 'HarbourFront station', line: 'North East', x: -380, y: 4, z: 195, r: 5 },
   cells: [{ x0: -560, x1: -120, z0: 186, z1: 300 }, { x0: -560, x1: -120, z0: 300, z1: 540 }],
+  cables: [FABER_LINE, SENTOSA_LINE],
   water: [{ k: 'river', pts: [[-560, 275], [-120, 275]], w: 50 }],
   roads: [{ pts: [[-520, 462], [-330, 445], [-215, 425]], w: 6 }],
-  landmarks, rows: [], fillers: [],
+  landmarks, rows: [],
+  // Siloso Beach's sand under the palms, huts and lifeguard tower (drawn only)
+  fillers: [{ id: 'siloso-sand', name: 'Siloso Beach', model: 'sentosa.glb#siloso-sand', x: -470, y: 0, z: 497, yaw: 0, solids: [] }],
   trees: [
     { kind: 'palm', at: SILOSO_PALMS },
     { kind: 'raintree', at: [...ring(-330, 400, 30, 24, 10).map(([x, , z]): [number, number] => [x, z]), ...ring(-470, 215, 34, 22, 10).map(([x, , z]): [number, number] => [x, z])] },
@@ -102,7 +105,7 @@ export const DISTRICT: District = {
   free: {
     cat: [[-430, 37, 228, 'a Mount Faber Line cabin'], [-159.5, 20, 405, 'the Crockfords Tower ledge'], [-526, 17.6, 396, 'the Fort Siloso Skywalk bridge']],
     kite: [[palm(8)[0], 10, palm(8)[1], 'a Siloso Beach palm'], [palm(14)[0], 10, palm(14)[1], 'a Siloso Beach palm'], [palm(24)[0], 10, palm(24)[1], 'a Siloso Beach palm'],
-      [-182, 21.5, 362, 'the Hard Rock Hotel roof edge'], [-390, 41, 245, 'the cable car tower crossbar']],
+      [-182, 21.5, 362, 'the Hard Rock Hotel roof edge'], [-393, 41, 243, 'the cable car tower crossbar']],
     fall: [[-470, 33, 208.5, "Faber Peak's lookout"], [-512, 16, 375.5, 'the Fort Siloso Skywalk'], [-200, 18, 358.5, 'the Hard Rock Hotel roof'],
       [-330, 28, 392.5, 'Sentosa station at Imbiah']],
     // the design's Malaysian Food Street, plus two more so a raid is never far off on this big map: the food court in VivoCity

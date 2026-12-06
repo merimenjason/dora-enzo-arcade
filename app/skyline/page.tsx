@@ -11,10 +11,10 @@ import { ALL_KINDS, COURSES, SUIT_KINDS, EVENT_NAMES, FREE_KEY, FREE_KEY_V1, FRE
 import type { Mark, SkylineScene } from '@/lib/skyline-scene';
 import { PAINTS, SLOTS, SUIT_KEY, TRAINING, VERBS, VERB_ORDER, blocked, buy, equip, freshSuit, lifetime, nextUp, paintOpen, parseSuit, storyStars, tierOf, untrained, wallet, worn, STORY_STARS, FULL_STARS, type SlotId, type SuitSave, type VerbId } from '@/lib/skyline-suits';
 import { SHOW, TRAIL } from '@/lib/skyline-night';
-import { ChapterGame, type Meter } from '@/lib/skyline-story';
+import { ChapterGame, savedName, type Meter } from '@/lib/skyline-story';
 import { CHAPTERS, CHAPTER_ONE, KAKI_ONE } from '@/lib/skyline-chapters';
 import { SAVE_KEY_V2, chapterStars, creditStage, parseSaveV2, recordV2, toV1, type SaveV2 } from '@/lib/skyline-story-save';
-import { stageKey, type Chapter } from '@/lib/skyline-story-kit';
+import { NO_PIP, stageKey, type Chapter } from '@/lib/skyline-story-kit';
 import { RIDE_T, districtOfStation, stationById } from '@/lib/skyline-mrt';
 import { districtById } from '@/lib/skyline-districts';
 import { SkylineSound } from './sound';
@@ -36,12 +36,11 @@ interface ListCard { n: number; name: string; district: string; stages: number; 
 interface ChapterHud { n: number; name: string; stage: number; of: number; title: string; time: number | null; meters: (Meter & { id: string })[]; lent: VerbId[] }
 /** the MRT card (standing on a station) or the ride (the train moving) */
 interface RideHud { phase: 'card' | 'ride'; at: string; to: string | null; list: string[]; k: number }
-/** a suit worn in a chapter: the owned suit with the story's lent powers on top (ChapterGame keeps its own rewear private,
- *  and a Workshop change or a stage's stars must not take a lent power off) */
-const wearStory = (g: ChapterGame, s: SuitSave) => {
-  g.owned = s; if (!g.lent.length) { g.wear(s); return; }
-  const owned = { ...s.owned }; for (const v of g.lent) owned[v] = Math.max(1, owned[v] ?? 0);
-  g.wear({ ...s, owned, off: s.off.filter((x) => !g.lent.includes(x as VerbId)) });
+/** the MRT ride card's game: Free Flight's, or a chapter that runs its own hop (chapter 9's 9.2, its rules' `ride`) */
+const rideOf = (g: SkylineGame | null) => {
+  if (g instanceof FreeFlight) return { now: g.ride, list: g.rides, to: (id: string) => g.rideTo(id) };
+  const r = g instanceof ChapterGame ? g.chapter.rules.ride : undefined;
+  return r && g instanceof ChapterGame ? { now: r.now(g), list: r.list(g), to: (id: string) => r.to(g, id) } : null;
 };
 const stationName = (id: string | null) => (id ? stationById(id)?.name ?? id : '');
 const stationLine = (id: string | null) => (id ? stationById(id)?.line ?? '' : '');
@@ -71,7 +70,7 @@ const POWER_KEY: Record<string, VerbId> = { KeyK: 'shield', KeyI: 'tractor', Key
 const dronePips = (g: SkylineGame, sc: { screen(x: number, y: number, z: number): Mark; droneShown(id: number): boolean }) => {
   const q = g.goal(), out: { x: number; y: number; a: number }[] = [];
   for (const d of g.drones) {
-    if (d.state === 'defeat' || d.kind === 'drill' || Math.hypot(d.x - q.x, d.y - q.y, d.z - q.z) < 0.5 || Math.hypot(d.x - g.hero.x, d.z - g.hero.z) > 120) continue;
+    if (d.state === 'defeat' || d.kind === 'drill' || (d.tag && NO_PIP.has(d.tag)) || Math.hypot(d.x - q.x, d.y - q.y, d.z - q.z) < 0.5 || Math.hypot(d.x - g.hero.x, d.z - g.hero.z) > 120) continue;
     const m = sc.screen(d.x, d.y, d.z), a = Math.atan2(m.y - 0.5, m.x - 0.5); if (m.on && sc.droneShown(d.id)) continue;
     out.push(m.on ? { x: m.x, y: m.y, a: Math.PI / 2 } : { x: Math.min(0.95, Math.max(0.05, 0.5 + Math.cos(a) * 0.62)), y: Math.min(0.8, Math.max(0.2, 0.5 + Math.sin(a) * 0.62)), a });
     if (out.length >= 8) break;
@@ -105,7 +104,7 @@ export default function SkylinePage() {
   const [free, setFreeS] = useState<FreeSave>(() => parseFree(null)), freeRef = useRef(free), [logOpen, setLogS] = useState(false), logRef = useRef(false);
   // the suit: shared by both heroes, saved under skyline-suit-v1; the Workshop is drawn instead of the city while open
   const [suit, setSuitS] = useState<SuitSave>(() => freshSuit()), suitRef = useRef(suit), [shop, setShopS] = useState<Who | null>(null), shopRef = useRef<Who | null>(null), podTap = useRef(false), dashTap = useRef(false);
-  const setSuit = (x: SuitSave) => { suitRef.current = x; setSuitS(x); sceneRef.current?.setSuit(x); { const g = gameRef.current; if (g instanceof ChapterGame) wearStory(g, x); else g?.wear(x); } try { localStorage.setItem(SUIT_KEY, JSON.stringify(x)); } catch { /* private window */ } };
+  const setSuit = (x: SuitSave) => { suitRef.current = x; setSuitS(x); sceneRef.current?.setSuit(x); { const g = gameRef.current; if (g instanceof ChapterGame) g.rewear(x); else g?.wear(x); } try { localStorage.setItem(SUIT_KEY, JSON.stringify(x)); } catch { /* private window */ } };
   /** stars Free Flight has earned (the running game's count if one is on) */
   const freeStars = () => { const g = gameRef.current; return g instanceof FreeFlight ? g.save.stars : freeRef.current.stars; };
   const freeShows = () => { const g = gameRef.current; return g instanceof FreeFlight ? g.save.shows : freeRef.current.shows; };
@@ -248,6 +247,7 @@ export default function SkylinePage() {
     }
     if (g instanceof ChapterGame) {
       const c = g.chapter;
+      if (e.k === 'ride') { if (e.phase === 'open') setRideSel(0); return; } // the hop's card (rideOf): the chapter says the rest
       if (e.k === 'stage') { setIntro(e.n); sceneRef.current?.setSky(c.stages[e.n]?.sky ?? 'day'); setPops((p) => p.filter((x) => !x.text.startsWith('Fly into the golden beacon'))); }
       else if (e.k === 'clear') {
         // stars the first time (and the chapter's +5 for its last stage), a lent power marked trained, Continue moved on
@@ -302,7 +302,8 @@ export default function SkylinePage() {
         acc += dt; let n = 0;
         while (acc >= 1 / TPS && n++ < 8) { acc -= 1 / TPS; const h = g.hero; prev.x = h.x; prev.y = h.y; prev.z = h.z; prev.yaw = h.yaw; prev.g = g; const inp = input(); for (const e of g.step(inp)) onEvent(e, g); inp.look = 0; }
         if (g.failed && g.failT > 60 && !failRef.current) { setFail(g.failed); soundRef.current?.event({ k: 'fail', why: g.failed }); if (document.pointerLockElement) document.exitPointerLock(); }
-        if (g.won && winT.current > 0 && now - winT.current > 3200 && screenRef.current === 'play') { const cg = g instanceof ChapterGame ? g : null, cn = cg ? cg.chapter.n : 1; setStory(recordV2(storyRef.current, g, cn, cg ? cg.chapter.stages.length : STAGES.length)); setResult({ ...g.stats, full: g.full, chapter: cn }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
+        // the results card, 3.2 s after the win (chapter 9 holds it 9 s, while Kaki's cargo jet takes off)
+        if (g.won && winT.current > 0 && now - winT.current > (g instanceof ChapterGame && g.chapter.n === 9 ? 9000 : 3200) && screenRef.current === 'play') { const cg = g instanceof ChapterGame ? g : null, cn = cg ? cg.chapter.n : 1; setStory(recordV2(storyRef.current, g, cn, cg ? cg.chapter.stages.length : STAGES.length)); setResult({ ...g.stats, full: g.full, chapter: cn }); setScreen('results'); if (document.pointerLockElement) document.exitPointerLock(); }
       } else acc = 0;
       if (g) soundRef.current?.fan(screenRef.current === 'play' && !pausedRef.current && g.hero.state !== 'stand', g.pose === 'boost' ? 1 : g.pose === 'hover' ? 0.1 : 0.5); else soundRef.current?.fan(false, 0);
       if (sc && shopRef.current) sc.shop(shopRef.current, dt);
@@ -328,7 +329,7 @@ export default function SkylinePage() {
         const count = cg || !g.active ? '' : st === 0 ? `${g.rings}/${RINGS.length}` : st === 1 ? `${g.landed.length}/${LAND_ORDER.length}` : st === 2 ? `${g.droneCount - g.downed - g.stolen} left · stolen ${g.stolen}/${g.satayLimit}` : st === 3 ? (g.carrying ? 'carrying' : g.worker?.state === 'fall' ? 'falling!' : 'on the hook') : '';
         const fresh = untrained(g.suit), power = g.verbs.length ? { now: g.power, max: g.powerMax, list: VERB_ORDER.filter((v) => g.has(v)).map((v) => ({ verb: v, key: VERBS[v].label, on: v === 'shield' ? g.shieldOn : v === 'tractor' ? !!g.tow : v === 'dash' ? g.dashT > 0 : g.podT > 0, ready: v === 'pods' ? 1 - g.podCd / VERBS.pods.cooldown : v === 'dash' ? 1 - g.dashCd / VERBS.dash.cooldown : 1, fresh: v === fresh && !lent.includes(v), lent: lent.includes(v) })) } : null;
         const ch: ChapterHud | null = cg ? { n: cg.chapter.n, name: cg.chapter.name, stage: st, of: cg.chapter.stages.length, title: cg.stageDef.name, time: cg.active && !cg.won ? cg.timeLeft : null, meters: Object.entries(cg.meters).map(([id, q]) => ({ id, ...q })), lent } : null;
-        const rd = fg?.ride ?? null, ride: RideHud | null = rd ? { phase: rd.phase, at: rd.at, to: rd.to, list: fg!.rides, k: rd.phase === 'ride' ? Math.min(1, rd.t / RIDE_T) : 0 } : null;
+        const rg = rideOf(g), rd = rg?.now ?? null, ride: RideHud | null = rd ? { phase: rd.phase, at: rd.at, to: rd.to, list: rg!.list, k: rd.phase === 'ride' ? Math.min(1, rd.t / RIDE_T) : 0 } : null;
         setHud({ chapter: ch, edge: g.edgeWarn, ride, power, label: goal.label, kind: goal.kind, mark: sc.screen(goal.x, goal.y, goal.z), hp: g.hp, max: g.maxHp, who: g.who, stage: st, active: g.active, count, icon: cg ? KIND_ICON[goal.kind] ?? 'hud-alert.webp' : ICON[st], boss: b ? b.hp / b.max : 0, keys: fg ? (g.t < 14 * TPS && !fg.showOn ? FREE_KEYS : '') : g.active && g.stageT < 12 * TPS ? g.stageDef.keys : '', warn: g.inDanger || goal.label.startsWith('Drones') || goal.label.startsWith('A worker') || goal.label.startsWith('Catch') || !!ch?.meters.some((q) => q.warn) || (ch?.time != null && ch.time <= 10), air: g.hero.state !== 'stand', near: goal.kind === 'pad' ? !!g.padUnder() || Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 8 : Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) < 14, free: fh, top, floor: hudFloor(), goalB: ((r) => (r && r.height > 0 ? r.bottom / window.innerHeight : 0))(document.querySelector('.sg-goal')?.getBoundingClientRect()), goalW: goalRoom(), pips: dronePips(g, sc), land: g.hero.state === 'fly' ? padCue(g) : null, hd: Math.hypot(goal.x - g.hero.x, goal.y - g.hero.y, goal.z - g.hero.z), flat: Math.hypot(goal.x - g.hero.x, goal.z - g.hero.z) });
         // once the cab opens or a red warning starts, a 'cab is shut: wait' note from a blast a moment ago would contradict the line above it
         if (g.bossOpen || g.boss?.state === 'windup') setPops((p) => (p.some((x) => x.text.startsWith('Clang')) ? p.filter((x) => !x.text.startsWith('Clang')) : p));
@@ -386,12 +387,12 @@ export default function SkylinePage() {
       if (pausedRef.current) { if (c === 'KeyR' && !isFree) { setPaused(false); retry(); } else if (c === 'KeyG' && !logRef.current) setShop(gameRef.current?.who ?? saveRef.current.who); return; }
       if (c === 'KeyG') { if (!gameRef.current?.won) { setPaused(true); setShop(gameRef.current?.who ?? saveRef.current.who); shopResume.current = true; } return; }
       // the MRT card: the arrow keys (or 1 to 9) pick a station and Enter rides; Space or a move key takes off, which cancels it
-      { const g = gameRef.current; if (g instanceof FreeFlight && g.ride) {
-        if (g.ride.phase === 'ride') { if (c in MOVE || c === 'Space' || c === 'Enter') return; }
-        else { const n = g.rides.length, i = rideSelRef.current;
+      { const r = rideOf(gameRef.current); if (r?.now) {
+        if (r.now.phase === 'ride') { if (c in MOVE || c === 'Space' || c === 'Enter') return; }
+        else { const n = r.list.length, i = rideSelRef.current;
           if (c === 'ArrowUp' || c === 'ArrowDown') { if (n) setRideSel((i + (c === 'ArrowUp' ? n - 1 : 1)) % n); return; }
-          if (c === 'Enter') { if (n) g.rideTo(g.rides[Math.min(i, n - 1)]); return; }
-          if (/^Digit[1-9]$/.test(c)) { const k = Number(c.slice(5)) - 1; if (k < n) g.rideTo(g.rides[k]); return; } } } }
+          if (c === 'Enter') { if (n) r.to(r.list[Math.min(i, n - 1)]); return; }
+          if (/^Digit[1-9]$/.test(c)) { const k = Number(c.slice(5)) - 1; if (k < n) r.to(r.list[k]); return; } } } }
       { const v = POWER_KEY[c], g = gameRef.current; if (v && g?.has(v) && g.hero.state === 'stand') pop(`Take off first (Space): the ${POWER_NAME[v].toLowerCase()} works in the air`, 'info', 2200); }
       if (c === 'Tab') swapRef.current = true; else if (c === 'KeyJ') { fireRef.current = true; tapRef.current = true; } else { held.current.add(c); if (c === 'KeyU') podTap.current = true; if (c === 'KeyX') dashTap.current = true; }
     };
@@ -474,7 +475,7 @@ export default function SkylinePage() {
         {hud.land && <div className="sg-landcue" role="status"><kbd>C</kbd><span>Hold to land: {hud.land}</span></div>}
         {kaki.length > 0 && <div className="sg-kakis" role="status">{kaki.map((k) => <KakiNote key={k.id} text={k.text} />)}</div>}
         {hud.ride?.phase === 'card' && <div className="sg-mrt" role="dialog" aria-label="Ride the MRT"><div className="sg-mrthead"><i className="sg-mrtlogo" style={{ borderColor: LINE_COLOUR[stationLine(hud.ride.at)] ?? '#17b3a6' }}>M</i><div><b>Ride the MRT</b><small>{stationName(hud.ride.at)} · {stationLine(hud.ride.at)} line</small></div></div>
-          {hud.ride.list.length ? <ul>{hud.ride.list.map((id, i) => <li key={id}><button className={i === Math.min(rideSel, hud.ride!.list.length - 1) ? 'on' : ''} data-station={id} onClick={() => { const g = gameRef.current; if (g instanceof FreeFlight) g.rideTo(id); blur(); }}><i style={{ background: LINE_COLOUR[stationLine(id)] ?? '#17b3a6' }} /><span>{i + 1}. {stationName(id)}<small>{stationWhere(id)}</small></span></button></li>)}</ul>
+          {hud.ride.list.length ? <ul>{hud.ride.list.map((id, i) => <li key={id}><button className={i === Math.min(rideSel, hud.ride!.list.length - 1) ? 'on' : ''} data-station={id} onClick={() => { rideOf(gameRef.current)?.to(id); blur(); }}><i style={{ background: LINE_COLOUR[stationLine(id)] ?? '#17b3a6' }} /><span>{i + 1}. {stationName(id)}<small>{stationWhere(id)}</small></span></button></li>)}</ul>
             : <p className="sg-mrtnone">No other stations yet. Land on a station in another district and it joins this list.</p>}
           <p className="sg-mrtkeys">{hud.ride.list.length > 0 && <><span><kbd>↑</kbd> <kbd>↓</kbd> pick</span><span><kbd>Enter</kbd> ride</span></>}<span><kbd>Space</kbd> take off</span></p></div>}
         {hud.ride?.phase === 'ride' && <div className="sg-train" role="status" style={{ ['--line' as string]: LINE_COLOUR[stationLine(hud.ride.to)] ?? '#17b3a6' }}><div className="sg-window"><i className="sg-blur" /></div>
@@ -506,7 +507,7 @@ export default function SkylinePage() {
             <span className="sg-chnum">{c.n}</span><span className="sg-chbody"><b>{c.n === 10 ? 'Chapter 10: coming soon' : c.name}</b><small>{c.district}</small><em>{state}</em></span>{c.n <= 9 && c.ready && <span className="sg-chstars"><img src={art('hud-star.webp')} alt="" />{got}/{max}</span>}</button>; })}</div>
         <div className="sg-row"><button className="sg-go" disabled={!listCards()[listSel] || !playable(listCards()[listSel])} onClick={() => { const c = listCards()[listSel]; if (c && playable(c)) startChapter(c.n, story.chapter === c.n ? story.stage : 0); blur(); }}>Play (Enter)</button><button onClick={() => { setList(false); blur(); }}>Back (Esc)</button></div>
         <p className="sg-small"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> pick a chapter · <kbd>Enter</kbd> play · <kbd>Esc</kbd> back</p></div></section>}
-      {screen === 'results' && result && result.chapter > 1 && (() => { const c = chapterOf(result.chapter), d = c ? districtById(c.district).name : '', secs = Math.round(result.time / TPS), on = nextReady(result.chapter); return <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
+      {screen === 'results' && result && result.chapter > 1 && (() => { const c = chapterOf(result.chapter), d = c ? savedName(c) : '', secs = Math.round(result.time / TPS), on = nextReady(result.chapter); return <section className="sg-card"><img className="sg-cardart" src={art('results.webp')} alt="" />
         <div className="sg-panel sg-panel-results"><h2>{d} is safe!</h2><p className="sg-kicker">Chapter {result.chapter}: {c?.name}</p>
           <KakiNote text={c?.kaki.done ?? ''} /><KakiNote text={on ? c?.kaki.next ?? '' : RESCHEDULED} />
           <p className="sg-big">{fmt(secs)}</p>{result.full ? story.best[result.chapter] === secs && <p className="sg-best">Best time!</p> : <p className="sg-small">Continued from a save: only a run from Stage 1 sets a best time</p>}

@@ -224,7 +224,7 @@ function beginMech(g: ChapterGame, s: Orchard) {
   const ids = [0, 1].map((i) => { const [x, y, z] = bulbAt(yaw, i); return g.addDrone(x, y, z, { tag: 'bulb', hp: BULB_HP, state: 'defeat', face: yaw }).id; }) as [number, number];
   s.mech = { state: 'dock', t: 0, yaw, layers: RIBBON.layers, bulbs: ids, pinged: [false, false], window: 0, windowMax: RIBBON.window[A(g)], band: 'off', bt: 0, bandY: 0, lit: false };
   g.meter('ribbon', 'Ribbon layers left', RIBBON.layers, RIBBON.layers);
-  g.pop('Order update: your rider is docking into the ribbon-mech 😊', 'kaki');
+  g.pop('Order update: your rider is docking into the ribbon-mech', 'kaki');
 }
 function tickMech(g: ChapterGame, s: Orchard, ev: Ev[]) {
   const m = s.mech!, h = g.hero, a = A(g); m.t++;

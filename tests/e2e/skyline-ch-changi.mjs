@@ -138,7 +138,7 @@ await until("return S.boss.state === 'down'", 'J on the cab beats the bottler');
 await G('Object.assign(g.hero, { x: C.JEWEL.x + 26, y: 22, z: C.JEWEL.z + 10 }); g.hero.yaw = ' + face('C.JEWEL.x', 'C.JEWEL.z'));
 await wait(900); await shot('4-ending-kaki-pops-out');
 await until('return g.won', 'chapter 9 is won', 10000);
-await until("return !!document.querySelector('.sg-panel-results')", 'the results card shows', 10000); await wait(400);
+await until("return !!document.querySelector('.sg-panel-results')", 'the results card shows (held 9 s while the jet leaves)', 16000); await wait(400);
 const res = await p.evaluate(() => document.querySelector('.sg-panel-results').innerText);
 ok(res.includes('Chapter 10: coming soon') && (res.includes('Order rescheduled') || res.includes('soon lah')), `the results card says Chapter 10 is coming soon (${res.replace(/\s+/g, ' ').slice(0, 160)})`);
 ok(!/the end\b|finale/i.test(await p.evaluate(() => document.body.innerText)), 'nothing on the page calls it the end');
