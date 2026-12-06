@@ -1,10 +1,24 @@
-# Handoff · 11-11-2026
+# Handoff · 06-12-2026
 
 Where Dora & Enzo's Arcade stands, how the newest games fit together, how to check your work, and what is worth doing next. For the arcade as a whole, start with [`README.md`](README.md); for how the code is laid out and the traps to avoid, [`CLAUDE.md`](CLAUDE.md); for the documentation and changelog rules, [`AGENTS.md`](AGENTS.md).
 
 This file replaces the handover of 26-09-2026 (`HANDOVER.md`), whose notes are folded in below.
 
-## Start here (11-11-2026)
+## Current handover · 06-12-2026
+
+The arcade has **122 games**, ending with **Iron Whisker Express** (`/iron-whisker`, 121) and **Whiskerwatch: Rodent Bastion** (`/whiskerwatch`, 122). The current game list, guides and controls are in [`README.md`](README.md). Older dated sections below preserve the history of individual games; their branch names, open-PR notes, game counts and deployment status are snapshots, not a live release record. Check GitHub for current status.
+
+**Menu icon migration is shipped.** Commit `c1278273f7762f4ef74a4ed6070ced67b34705aa` rebuilt the first 120 icons to match games 121 and 122: all game icons are now **512×512 transparent RGBA PNGs**, displayed with smooth browser scaling. Full source colour and alpha are preserved. Night Survivors, Paw Buster X, Dusty Hollow and Fluff Forge received new high-resolution drawings because their corrected versions existed only as 64×64 pixel art. The production build, all eight CI test shards and Cloudflare deployment passed on 06-12-2026. Local browser checks could not launch in that session; image dimensions, alpha, colour depth and menu-size contact sheets were checked separately. See [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md) for source artwork and prompts.
+
+**For every new menu game:**
+
+1. Follow [`README.md#adding-a-game`](README.md#adding-a-game): page/engine/scene, `GAMES`, genre mapping, guide, game documentation, tests, counts and changelog. Keep this current handover's game count and latest-game summary up to date too.
+2. Include a matching 512×512 transparent icon at `public/arcade/icons/<route-slug>.png`. Start from high-resolution artwork, preferably a standalone square source of at least 1024×1024, rather than enlarging a 64×64 export. Keep the source under `art/arcade-icons/` and register it in the icon generator and `ICONS` in `app/arcade-icons.ts`.
+3. Follow [`AGENTS.md#icons-for-new-games`](AGENTS.md#icons-for-new-games) for the visual style and rebuild checks. The generator keeps `ICON_SIZE = 512`, Lanczos resizing, full colour and smooth alpha. `HIGH_RES_SINGLES` preserves the framing of already padded square illustrations; `SINGLES` trims and centres individual artwork. The logo, cabinet and genre/mascot pixel art use a separate drawing grid.
+4. Inspect the new icon at 128×128 and 64×64. Verify its PNG dimensions and transparency, run `node tests/readme.mjs`, the new game's tests/bot, typecheck and build, and run `node tests/e2e/arcade-navigation.mjs` with the dev server running. The menu suite checks every registered icon's 512×512 dimensions and smooth scaling, along with loading and failure fallback.
+5. Keep the source, generated icon, registration and documentation in the same change. A cabinet/emoji fallback is not the finished icon for a released menu game. Update this current handover when a new game ships or the collection's shared conventions change.
+
+## Historical snapshot · 11-11-2026
 
 **Last shipped:** `33e83a7` on `main`. Everything below is merged; no pull requests are open.
 
