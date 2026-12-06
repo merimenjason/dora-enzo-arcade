@@ -112,6 +112,7 @@ HIGH_RES_SINGLES = {
  'fluff-forge': 'single-fluff-forge.png',
  'iron-whisker': 'single-iron-whisker.png',
  'whiskerwatch': 'single-whiskerwatch.png',
+ 'whisker-smash': 'single-whisker-smash.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

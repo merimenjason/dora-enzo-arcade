@@ -1,0 +1,501 @@
+/* Whisker Smash: Pickleball Overdrive — Neo-Shonen Sports Broadcast UI */
+
+.ws-shell {
+  --ink: #11131f;
+  --panel: rgba(15, 20, 38, 0.92);
+  --panel-hi: rgba(28, 36, 68, 0.94);
+  --gold: #ffe066;
+  --pink: #ff6ea8;
+  --cyan: #66f2ff;
+  --cream: #f8f3e8;
+  --dim: #b4bed6;
+
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0d1224;
+  color: var(--cream);
+  font-family: 'Trebuchet MS', 'Avenir Next', 'Segoe UI', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ws-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Broadcast Top HUD */
+.ws-hud-top {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 16;
+}
+
+.ws-hud-top > * {
+  pointer-events: auto;
+}
+
+.ws-spirit-box {
+  width: 224px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 rgba(7, 9, 18, 0.9);
+}
+
+.ws-spirit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+
+.ws-bar-track {
+  position: relative;
+  height: 11px;
+  border-radius: 999px;
+  background: #1b223a;
+  border: 1.5px solid #090c17;
+  overflow: hidden;
+}
+
+.ws-bar-fill {
+  height: 100%;
+  transition: width 0.09s linear;
+}
+
+.ws-bar-fill.left {
+  background: linear-gradient(90deg, #ff5e9e 0%, #ff9b54 55%, #ffe066 100%);
+}
+
+.ws-bar-fill.right {
+  background: linear-gradient(90deg, #ff5247 0%, #ffb347 100%);
+}
+
+.ws-bar-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.ws-skill-tags {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ws-skill-pill {
+  flex: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dim);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.ws-skill-pill.ready {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(255, 224, 102, 0.28), rgba(232, 136, 40, 0.28));
+  color: #fff6cc;
+  box-shadow: 0 0 12px rgba(255, 224, 102, 0.35);
+}
+
+/* Center Skewed Anime Scoreboard */
+.ws-scoreboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 20px 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(24, 32, 62, 0.95), rgba(11, 15, 30, 0.96));
+  border: 2.5px solid var(--gold);
+  box-shadow:
+    0 4px 0 rgba(8, 10, 20, 0.95),
+    0 10px 24px rgba(0, 0, 0, 0.5);
+  min-width: 270px;
+}
+
+.ws-score-names {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.ws-score-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-score-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dim);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ws-utils {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #2b3760 0%, #171e38 100%);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(7, 9, 18, 0.92);
+}
+
+.ws-btn-sm:hover {
+  filter: brightness(1.14);
+}
+
+/* Bottom Compact Controls Bar */
+.ws-controls-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 32, 0.88);
+  border: 1.5px solid rgba(255, 224, 102, 0.42);
+  font-size: 11.5px;
+  color: var(--dim);
+  z-index: 16;
+  max-width: calc(100vw - 24px);
+}
+
+.ws-controls-bar strong {
+  color: var(--gold);
+}
+
+/* Point / Serve Center Callout Pill */
+.ws-center-banner {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-8deg);
+  padding: 8px 24px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffe066 0%, #e69d24 100%);
+  border: 2.5px solid var(--ink);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(9, 11, 22, 0.92);
+  pointer-events: none;
+  z-index: 18;
+}
+
+.ws-center-banner > div {
+  transform: skewX(8deg);
+}
+
+/* ==================== TITLE SCREEN ==================== */
+.ws-title-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 18px 20px;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 13, 28, 0.78) 0%,
+    rgba(9, 13, 28, 0.25) 38%,
+    rgba(9, 13, 28, 0.48) 66%,
+    rgba(9, 13, 28, 0.92) 100%
+  );
+  z-index: 30;
+}
+
+.ws-logo-plate {
+  text-align: center;
+  padding: 12px 32px 14px;
+  border-radius: 14px;
+  transform: skewX(-6deg);
+  background: linear-gradient(180deg, rgba(26, 36, 72, 0.95), rgba(13, 18, 36, 0.96));
+  border: 3px solid var(--gold);
+  box-shadow:
+    0 6px 0 rgba(8, 10, 20, 0.95),
+    0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
+.ws-logo-plate > * {
+  transform: skewX(6deg);
+}
+
+.ws-logo-title {
+  margin: 0;
+  font-size: clamp(28px, 4.5vw, 48px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff7cc 0%, #ffe066 56%, #ff8f36 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 #11131f);
+}
+
+.ws-logo-sub {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.ws-title-deck {
+  width: min(96vw, 920px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ws-chapter-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.ws-chapter-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--panel);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.ws-chapter-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.ws-chapter-card.active {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+  background: var(--panel-hi);
+  box-shadow: 0 0 18px rgba(255, 224, 102, 0.34);
+}
+
+.ws-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.ws-mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ws-pill {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ws-pill.active {
+  background: linear-gradient(180deg, #2d7cd6 0%, #1d4e94 100%);
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+
+.ws-play-cta {
+  padding: 11px 28px;
+  border-radius: 11px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffe378 0%, #f0a126 100%);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow:
+    0 4px 0 rgba(8, 10, 20, 0.95),
+    0 0 22px rgba(255, 224, 102, 0.36);
+}
+
+.ws-play-cta:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+/* ==================== STORY DIALOGUE BOX ==================== */
+.ws-story-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  background: linear-gradient(180deg, rgba(10, 14, 30, 0.15), rgba(10, 14, 30, 0.84));
+  z-index: 28;
+}
+
+.ws-story-stage {
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.ws-story-portraits {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 20px;
+  margin-bottom: -14px;
+  pointer-events: none;
+}
+
+.ws-story-box {
+  position: relative;
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(22, 30, 58, 0.96), rgba(12, 16, 32, 0.98));
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+}
+
+.ws-speaker-tag {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 6px;
+  background: var(--pink);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.ws-speaker-tag.right {
+  background: #e0533c;
+}
+
+/* ==================== MODAL (PAUSE / WIN / LOSE) ==================== */
+.ws-modal-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 11, 24, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 35;
+}
+
+.ws-modal-card {
+  width: min(92vw, 460px);
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1d274a 0%, #10162c 100%);
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+  text-align: center;
+}
+
+.ws-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.ws-stat-tile {
+  padding: 9px 6px;
+  border-radius: 10px;
+  background: rgba(9, 12, 24, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 760px) {
+  .ws-chapter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ws-spirit-box {
+    width: 150px;
+  }
+  .ws-scoreboard {
+    min-width: 190px;
+    padding: 5px 12px;
+  }
+}

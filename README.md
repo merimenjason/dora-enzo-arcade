@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -132,6 +132,7 @@ Listed in arcade-menu order.
 | 120 | Skyline Guardians | `/skyline` | 3D superhero flying |
 | 121 | Iron Whisker Express | `/iron-whisker` | Train-synergy roguelite |
 | 122 | Whiskerwatch: Rodent Bastion | `/whiskerwatch` | RTS mazing tower defence |
+| 123 | Whisker Smash: Pickleball Overdrive | `/whisker-smash` | Anime sports pickleball |
 
 ## Run
 
@@ -1913,6 +1914,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:whiskerwatch` runs 15 deterministic RTS engine tests covering all 3 sanctuary maps, live BFS path lengthening, anti-seal-off rejection, all 7 pet rodent towers and 14 Master Evolutions, 4-tier tower upgrades (`Veteran II`, 25%-discounted evolution, `Apex ★★★`), upgradeable Bramble/Bastion walls with passive thorns & damage aura, Sugar Glider frost-venom & acorn-mint economy, Pygmy Hedgehog 360° quill-nova & ember caltrops, tower target priority (`FIRST`/`STRONG`/`AIR`), Gerbil knockback, Hamster sap pools, Guinea Pig chain-wheek bolts, RTS hero movement and active skills (`Dora Volley`, `Enzo Dust Slam`), Iron-Winged Condor boss phase shrieks, Endless Sanctuary continuation, legacy save parsing, and seed determinism. `npm run bot:whiskerwatch` runs an automated RTS mazing strategy bot across all 3 maps (2 maps under `--quick` in `npm test`) verifying switchback maze construction, victory on every map, Endless mode wave clearing, and defeat when standing idle.
 
 **Docs:** engine rules in [`lib/whiskerwatch-game.ts`](lib/whiskerwatch-game.ts), painted asset loader in [`lib/whiskerwatch-art.ts`](lib/whiskerwatch-art.ts), and hand-painted Canvas renderer in [`lib/whiskerwatch-scene.ts`](lib/whiskerwatch-scene.ts).
+
+### 123 · Whisker Smash: Pickleball Overdrive (`/whisker-smash`)
+
+**Play:** a neo-shonen cel-shaded sports anime pickleball game starring Dora (ivory chinchilla curve/dink specialist) and Enzo (cool-grey chinchilla smash/parry specialist) across a **5-Chapter Story Mode ("Road to the Golden Gourd Cup")** plus Quick Match, 2P Co-op Doubles, and Local 1v1 Versus. Battle **Pip & Squeak** (*Cedar Rooftop*), **Kopi Gerbil** (*Neon Night Court*), **Master Yuzu** (*Yuzu Onsen Pavilion*), **DJ Wheek** (*Bellspire Storm Arena*), and **Lord Iron-Beak** (*Grand Andes Sky-Dome*) to unlock tactical paddles and grips (*Cedar Spin Paddle*, *Cyber-Kopi Headband*, *Yuzu Zen Grip*, *Volt-Bell Carbon*, *Golden Gourd Legend*). Master authentic arcade pickleball mechanics including the glowing **Non-Volley Kitchen**, soft dinks, drives, overhead smashes, lobs, Velvet Hop dash-saves, and **Just-Frame Clash Parries** that charge your Overdrive Spirit Gauge (`0–100%`) to unleash full-screen manga cut-in superpowers: Dora's **Velvet Mirage Dink** (`50%`), Enzo's **Dust-Storm Meteor** (`50%`), and the tandem **Twin Whisker Nova** (`100%`). Progress and unlocked gear save in `localStorage` under `whisker-smash-v1`.
+
+**Controls:** `W` `A` `S` `D` (or Arrow Keys in 1P) move; `J` Dink / Kitchen Drop; `K` Drive / Overhead Smash; `L` Lob; `Space` / `Left Shift` Velvet Hop Dash; `U` Solo Anime Superpower (`50%` Spirit); `I` Twin Whisker Nova Duo Overdrive (`100%` Spirit); `Q` / `Tab` swap between Dora & Enzo; `M` mute; `P` / `Esc` pause. Local 2P (Co-op Doubles or 1v1 Versus): Arrow Keys move, `N` Dink, `M` / `,` Drive, `.` Lob, `Right Shift` / `/` Dash, `;` / `Enter` Superpower.
+
+**Tests:** `npm run test:whisker-smash` runs 12 deterministic engine tests covering all 5 Story chapters, dialogue progression, serving and rally physics, Non-Volley Kitchen fault detection, Dink/Drive/Lob trajectory variety, Just-Frame Clash Parries, Dora's Velvet Mirage Dink, Enzo's Dust-Storm Meteor, Twin Whisker Nova Duo Overdrive, all 5 Rival Boss Superpowers, 1P hero swapping & 2P Co-op/Versus inputs, save-data gear unlocking, and seed determinism. `npm run bot:whisker-smash` runs an automated player bot across all 5 Story Mode chapters (2 chapters under `--quick` in `npm test`) verifying Story victories, gear progression, superpower triggers, and idle defeat.
+
+**Docs:** engine rules in [`lib/whisker-smash-game.ts`](lib/whisker-smash-game.ts), painted anime portrait loader in [`lib/whisker-smash-art.ts`](lib/whisker-smash-art.ts), and cel-shaded 2.5D Canvas renderer in [`lib/whisker-smash-scene.ts`](lib/whisker-smash-scene.ts).
 
 ## Validation
 

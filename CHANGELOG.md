@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 07-12-2026
 
+### Added
+
+- **Whisker Smash: Pickleball Overdrive** (`/whisker-smash`, game 123): a neo-shonen cel-shaded sports anime pickleball game starring Dora and Enzo across a 5-chapter Story Mode (*Road to the Golden Gourd Cup*: Cedar Rooftop vs Pip & Squeak, Neon Night Court vs Kopi Gerbil, Yuzu Onsen Pavilion vs Master Yuzu, Bellspire Storm Arena vs DJ Wheek, Grand Andes Sky-Dome vs Lord Iron-Beak) plus Quick Match, 2P Co-op Doubles, and Local 1v1 Versus. Features glowing Non-Volley Kitchen rules, Dink/Drive/Lob + spin curves, Velvet Hop dashes, Just-Frame Clash Parries, full-screen manga cut-in superpowers (*Velvet Mirage Dink*, *Dust-Storm Meteor*, *Twin Whisker Nova*, and 5 unique rival boss skills) with 8 hand-painted anime bust portraits, unlockable tactical gear, procedural Web Audio SFX, a 512×512 arcade menu icon, and persistent saves (`whisker-smash-v1`).
+
 ### Documentation
 
 - **The arcade menu**: updated the handover, agent instructions and new-game checklist so future releases include matching 512×512 icons, reproducible source artwork, menu registration and validation.
