@@ -22,7 +22,7 @@ const I = (o = {}) => ({ ...NONE, ...o });
 const hash = (v) => createHash('sha256').update(JSON.stringify(v, (k, x) => typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x)).digest('hex').slice(0, 16);
 
 // ---- the data, as shipped (not in play) ----
-ok(D.id === ID && D.ready === false, `${D.name} stays out of play (ready: false) until packet I turns it on`);
+ok(D.id === ID && D.ready === true, `${D.name} is in play (ready: true, switched on by packet I)`);
 const placed = [...D.landmarks, ...D.fillers];
 ok(new Set(placed.map((l) => l.id)).size === placed.length, 'every landmark and filler has its own id');
 for (const l of placed) { const [f, nd] = l.model.split('#'); ok(f === `${ID}.glb` ? NODES.includes(nd) : PROPS.includes(l.model), `${l.name}: ${l.model} is a node in the design's list`); }
@@ -86,7 +86,7 @@ for (const [i, [x, y, z]] of D.course.entries()) ok(ringClear(x, y, z) && inRegi
 // tokens: in open air, at least eight in its own bounds, saved as TOKEN_BASE onwards
 for (const [x, y, z] of D.collectibles) ok(clear(x, y, z, 1.2) && inRegion(x, z, REGION), `token at ${x}, ${y}, ${z} is in open air`);
 ok(D.collectibles.filter(([x, , z]) => districtAt(x, z) === ID).length >= 8, 'at least eight tokens lie in its bounds');
-{ const i0 = TOKENS.indexOf(D.collectibles[0]); ok(i0 === 70 && D.collectibles.every((t, i) => TOKENS[i0 + i] === t && TOKEN_KEYS[i0 + i] === TOKEN_BASE[ID] + i), `its ten tokens save as ${TOKEN_BASE[ID]} onwards`); }
+{ const i0 = TOKENS.indexOf(D.collectibles[0]); ok(i0 === TOKEN_BASE[ID] && D.collectibles.every((t, i) => TOKENS[i0 + i] === t && TOKEN_KEYS[i0 + i] === TOKEN_BASE[ID] + i), `its ten tokens save as ${TOKEN_BASE[ID]} onwards`); }
 // calls: in open air, a pad within 70 m to carry to; loops in open air; its stall
 const F = D.free;
 for (const k of ['cat', 'kite', 'fall']) for (const [x, y, z, w] of F[k]) {

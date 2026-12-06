@@ -2,7 +2,7 @@
 // picker (L), the city lit (the facades' night paintings, the lights), the show announced, the hijackers blasted off the
 // three barges (J), the light trail flown through its hoops (W), the finale's bursts, the photo (the camera holds in front
 // of the hero, who poses; the HUD fades), the stars, and the Marina lights paint job unlocked and worn from the Workshop
-// (G). Then the frame rate at night in all five districts and through a finale, with draw calls and triangles. Fails on any
+// (G). Then the frame rate at night in all ten districts and through a finale, with draw calls and triangles. Fails on any
 // page error or hard-to-read text. Needs `npm run dev` (or BASE_URL) and Playwright.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -103,7 +103,7 @@ await p.keyboard.press('g'); await until('return !d.shop', 'G goes back to fligh
 await G("localStorage.setItem('skyline-free-v3', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyline-free-v3')), shows: 0 }))");
 
 // ---- the frame rate at night in every district, both heroes ----
-const DIST = { bay: [40, 30, 40], river: [-250, 25, -110], chinatown: [-240, 25, 60], kallang: [100, 30, -210], gardens: [200, 30, 50] }, rows = [];
+const DIST = { bay: [40, 30, 40], river: [-250, 25, -110], chinatown: [-240, 25, 60], kallang: [100, 30, -210], gardens: [200, 30, 50], sentosa: [-300, 30, 330], orchard: [-540, 30, -330], rochor: [-150, 30, -400], eastcoast: [600, 30, 120], changi: [1080, 30, 60] }, rows = [];
 for (const [id, at] of Object.entries(DIST)) {
   await G('g.drones = []; g.cancelEvent()'); await place(...at, 0.6); await wait(800);
   const f = await fpsOver(2600, async () => { await p.keyboard.down('w'); await hold('e', 900); }); await p.keyboard.up('w');

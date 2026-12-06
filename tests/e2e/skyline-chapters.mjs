@@ -1,6 +1,6 @@
 // Skyline Guardians, the chapters in the browser, muted (packet U): the chapter list, Continue, the MRT card, Kaki's toasts,
 // the "New:" line, lent-power tiles, meters, the timer, the soft-edge cue and the "coming soon" end, every action clicked
-// or keyed. Chapters are not live yet (LIVE is empty, MRT_ON false), so this test brings its own: two fixture chapters
+// or keyed. Rather than lean on the live chapters, this test brings its own: two fixture chapters
 // (2 and 3, over the ready river and Chinatown) handed to the page with window.__skyline().chapters([...]), and Free
 // Flight with `?mrt=1`. Without them the start card must be exactly as before. Fails on any page error or hard-to-read
 // text. Needs `npm run dev` (or BASE_URL) and Playwright; SHOTS=<dir> saves screenshots.
@@ -68,16 +68,18 @@ const fixtures = () => p.evaluate(() => {
     { n: 3, id: 'chinatown', district: 'chinatown', name: 'Lantern night', station: 'chinatown-mrt', ready: true, rules: three,
       kaki: { open: 'Order placed! Every lantern on Pagoda Street.', done: 'Order failed.', next: 'Rerouting to: Gardens by the Bay.' },
       stages: [S({ id: 'chinatown-1', name: 'One lantern', idea: 'Lanterns', beacon: [-205, 34, 30], start: [-205, 34, 30, 0] })] },
+    // chapters 4 to 9 are live since packet I: the fixtures hold them back (not ready) so chapter 3 is the last one built here
+    ...[[4, 'gardens'], [5, 'kallang'], [6, 'sentosa'], [7, 'orchard'], [8, 'rochor'], [9, 'eastcoast']].map(([n, d]) => ({ n, id: `held-${n}`, district: d, name: `Held ${n}`, station: 'bayfront-mrt', ready: false, rules: three, stages: [] })),
   ]);
 });
 
-// ---- without the chapters on, the start card is as it always was (and the soft edge shows in chapter 1) ----
+// ---- with the chapters live (packet I), the start card has the chapter list and plays chapter 1 (and the soft edge shows in it) ----
 await p.goto(`${base}/skyline?seed=7&mrt=1`); await ready();
 await p.evaluate(() => { for (const k of ['skyline-run-v1', 'skyline-run-v2', 'skyline-free-v3', 'skyline-suit-v1']) localStorage.removeItem(k); }); await p.reload(); await ready();
-ok(!(await G('return d.chapterOn')) && !(await has('.sg-chbtn')) && (await text('.sg-panel-start')).includes('Play from Stage 1 (Space)'), 'with no chapter live: no chapter list, the start card as before');
-await p.keyboard.press('c'); await until("return d.screen === 'play' && d.intro === 0 && !d.list", 'C still starts the story, as before');
+ok((await G('return d.chapterOn')) && (await has('.sg-chbtn')) && (await text('.sg-panel-start')).includes('Play Chapter 1 (Space)'), 'with the chapters live: the chapter list and Play Chapter 1');
+await p.keyboard.press('Space'); await until("return d.screen === 'play' && d.intro === 0 && !d.list", 'Space starts chapter 1');
 await p.keyboard.press('Space'); await until('return d.intro === -1', 'the stage card closes');
-await place(-345, 20, 0, Math.PI / 2); await until("return document.querySelector('.sg-goal .sg-edge')?.textContent === 'Haze ahead: turn back'", 'near the old west edge the goal box warns of haze');
+await place(-700, 20, -300, Math.PI / 2); await until("return document.querySelector('.sg-goal .sg-edge')?.textContent === 'Haze ahead: turn back'", 'near the west edge (past Orchard Road) the goal box warns of haze');
 ok((await text('.sg-goal p')).length > 0, 'and the goal line is still there under the warning'); await readable('edge warning'); await shot('01-edge-haze');
 await place(0, 20, 0); await until("return !document.querySelector('.sg-edge')", 'back in the bay the warning goes');
 await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the start card');
