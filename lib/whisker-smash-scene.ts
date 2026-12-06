@@ -50,9 +50,45 @@ interface Particle {
 interface AfterImage {
   x: number;
   y: number;
+  s: number;
+  key: WsArtKey;
+  frameIdx: number;
+  targetH: number;
   color: string;
   life: number;
   maxLife: number;
+}
+
+interface AnimRig {
+  svx: number;
+  svy: number;
+  runPhase: number;
+  runBlend: number;
+  lean: number;
+  sx: number;
+  sy: number;
+  lift: number;
+  dustCd: number;
+  wingPhase: number;
+  dashGhostCd: number;
+}
+
+interface BallHole3D {
+  x: number;
+  y: number;
+  z: number;
+}
+
+// 14 evenly distributed pickleball perforations on a unit sphere (Fibonacci lattice)
+const PICKLEBALL_HOLES: BallHole3D[] = Array.from({ length: 14 }, (_, i) => {
+  const y = 1 - (i / 13) * 2;
+  const r = Math.sqrt(Math.max(0, 1 - y * y));
+  const theta = i * 2.399963229728653; // golden angle
+  return { x: Math.cos(theta) * r, y, z: Math.sin(theta) * r };
+});
+
+function damp(cur: number, target: number, lambda: number, dt: number): number {
+  return cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 }
 
 interface CalloutStamp {
@@ -103,6 +139,10 @@ export class WhiskerSmashScene {
   private afterImages: AfterImage[] = [];
   private stamps: CalloutStamp[] = [];
   private trail: TrailPt[] = [];
+  private rigs = new Map<string, AnimRig>();
+  private ballRoll = 0;
+  private ballPitch = 0;
+  private ballBounceSquash = 0;
   private flash = 0;
 
   constructor() {
@@ -114,7 +154,32 @@ export class WhiskerSmashScene {
     this.afterImages = [];
     this.stamps = [];
     this.trail = [];
+    this.rigs.clear();
+    this.ballRoll = 0;
+    this.ballPitch = 0;
+    this.ballBounceSquash = 0;
     this.flash = 0;
+  }
+
+  private getRig(id: string): AnimRig {
+    let rig = this.rigs.get(id);
+    if (!rig) {
+      rig = {
+        svx: 0,
+        svy: 0,
+        runPhase: id === 'enzo' ? 1.4 : 0,
+        runBlend: 0,
+        lean: 0,
+        sx: 1,
+        sy: 1,
+        lift: 0,
+        dustCd: 0,
+        wingPhase: 0,
+        dashGhostCd: 0,
+      };
+      this.rigs.set(id, rig);
+    }
+    return rig;
   }
 
   handleEvents(events: SmashEvent[]): void {
@@ -178,6 +243,7 @@ export class WhiskerSmashScene {
         }
       } else if (ev.k === 'bounce') {
         const pt = project(ev.x, ev.y, 0);
+        this.ballBounceSquash = ev.crater ? 1 : 0.72;
         this.particles.push({
           x: pt.x,
           y: pt.y,
@@ -240,13 +306,21 @@ export class WhiskerSmashScene {
         });
       } else if (ev.k === 'dash') {
         const pt = project(ev.x, ev.y, 0);
-        this.afterImages.push({
-          x: pt.x,
-          y: pt.y,
-          color: ev.side === 'left' ? '#ff9cc6' : '#ffb866',
-          life: 0,
-          maxLife: 0.34,
-        });
+        for (let i = 0; i < 6; i++) {
+          const ang = Math.PI + (Math.random() - 0.5) * 1.4;
+          const sp = 60 + Math.random() * 90;
+          this.particles.push({
+            x: pt.x,
+            y: pt.y + 4,
+            vx: (ev.side === 'left' ? -1 : 1) * Math.abs(Math.cos(ang)) * sp,
+            vy: -12 - Math.random() * 28,
+            size: 5 + Math.random() * 4,
+            color: ev.side === 'left' ? '#ffd6e8' : '#ffe4b8',
+            life: 0,
+            maxLife: 0.34,
+            kind: 'smoke',
+          });
+        }
       } else if (ev.k === 'fault') {
         const pt = project(ev.x, ev.y, 20);
         this.stamps.push({
@@ -664,49 +738,179 @@ export class WhiskerSmashScene {
     return true;
   }
 
+  private spawnFootDust(
+    x: number,
+    y: number,
+    vx: number,
+    color = 'rgba(246, 240, 224, 0.72)',
+  ): void {
+    const pt = project(x, y, 0);
+    for (let i = 0; i < 2; i++) {
+      this.particles.push({
+        x: pt.x + (Math.random() - 0.5) * 10,
+        y: pt.y + 4,
+        vx: -vx * 0.14 + (Math.random() - 0.5) * 26,
+        vy: -14 - Math.random() * 18,
+        size: 4 + Math.random() * 3,
+        color,
+        life: 0,
+        maxLife: 0.32,
+        kind: 'smoke',
+      });
+    }
+  }
+
+  private drawSwingSmear(
+    ctx: CanvasRenderingContext2D,
+    side: 'left' | 'right',
+    kind: Athlete['swingKind'],
+    progress: number,
+  ): void {
+    const alpha = Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * 0.65;
+    if (alpha <= 0.04) return;
+    const isSuper = Boolean(kind?.startsWith('super-'));
+    const col =
+      kind === 'super-dora'
+        ? '#ff85bc'
+        : kind === 'super-enzo'
+          ? '#7cf3ff'
+          : kind === 'super-duo'
+            ? '#ffe066'
+            : kind === 'super-boss'
+              ? '#ff6b42'
+              : side === 'left'
+                ? '#fff0a8'
+                : '#ffd18c';
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isSuper ? 10 : 5.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (side === 'left') {
+      ctx.arc(16, -46, isSuper ? 56 : 44, -1.15, 0.78);
+    } else {
+      ctx.arc(-16, -46, isSuper ? 56 : 44, Math.PI - 0.78, Math.PI + 1.15);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = isSuper ? 3.5 : 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawChinchilla(
     ctx: CanvasRenderingContext2D,
     a: Athlete,
     g: SmashGame,
     isActive: boolean,
     time: number,
+    dt: number,
   ): void {
     const p = project(a.x, a.y);
     const isDora = a.id === 'dora';
-    const speed = Math.hypot(a.vx, a.vy);
-    const ballNear =
-      g.state === 'RALLY' &&
-      g.ball.inPlay &&
-      g.ball.vx < 0 &&
-      Math.hypot(g.ball.x - a.x, g.ball.y - a.y) < 175;
+    const artKey: WsArtKey = isDora ? 'anim-dora' : 'anim-enzo';
+    const rig = this.getRig(a.id);
+
+    // Smooth velocity & motion state for silky 60fps animation
+    rig.svx = damp(rig.svx, a.vx, 14, dt);
+    rig.svy = damp(rig.svy, a.vy, 14, dt);
+    const speed = Math.hypot(rig.svx, rig.svy);
+    const moving = speed > 28;
+    rig.runBlend = damp(rig.runBlend, moving ? 1 : 0, 12, dt);
+    rig.dustCd = Math.max(0, rig.dustCd - dt);
+    rig.dashGhostCd = Math.max(0, rig.dashGhostCd - dt);
+
+    if (moving) {
+      rig.runPhase += Math.min(speed, 460) * dt * 0.042;
+      if (rig.dustCd <= 0 && a.dashTimer <= 0) {
+        this.spawnFootDust(a.x, a.y, rig.svx);
+        rig.dustCd = 0.22;
+      }
+    }
 
     // 8 hand-painted anime frames:
-    // 0=ready A, 1=ready bounce B, 2=sprint A, 3=sprint B,
+    // 0=ready paddle stance (clean idle!), 2 & 3=matched running stride A/B (no paddle blink!),
     // 4=windup, 5=forehand crescent slash, 6=Velvet Hop lunge, 7=Overdrive jump smash
     let frameIdx = 0;
-    let airLift = 0;
+    let targetLift = 0;
+    let targetSx = 1;
+    let targetSy = 1;
+    let targetLean = Math.max(-0.11, Math.min(0.11, rig.svx / 3200));
+
     if (a.swingTimer > 0) {
+      const u = 1 - a.swingTimer / 0.24; // 0 -> 1 through swing
       if (a.swingKind?.startsWith('super-')) {
         frameIdx = 7;
-        airLift = 22 * Math.sin((a.swingTimer / 0.24) * Math.PI);
-      } else if (a.swingTimer > 0.16) {
+        targetLift = 24 * Math.sin(u * Math.PI);
+        targetSx = 1 + Math.sin(u * Math.PI) * 0.1;
+        targetSy = 1 + Math.sin(u * Math.PI) * 0.06;
+        targetLean = 0.08;
+      } else if (a.swingTimer > 0.165) {
+        // Phase 1: Coiled windup anticipation
         frameIdx = 4;
+        targetSx = 1.07;
+        targetSy = 0.93;
+        targetLean = -0.07;
       } else {
+        // Phase 2 & 3: Explosive follow-through slash + elastic snap
         frameIdx = 5;
+        const snap = Math.sin(((0.165 - a.swingTimer) / 0.165) * Math.PI);
+        targetLift = snap * 5;
+        targetSx = 1 + snap * 0.1;
+        targetSy = 1 - snap * 0.06;
+        targetLean = 0.1 * snap;
       }
     } else if (a.dashTimer > 0) {
       frameIdx = 6;
-      airLift = 8;
-    } else if (speed > 26) {
-      const sprintCycle = [2, 1, 3, 1];
-      frameIdx = sprintCycle[Math.floor(time * 11.5) % sprintCycle.length];
-      airLift = Math.abs(Math.sin(time * 16)) * 5.5;
-    } else if (ballNear) {
-      frameIdx = 4;
+      const du = 1 - a.dashTimer / 0.2;
+      targetLift = Math.sin(du * Math.PI) * 14 + 3;
+      targetSx = 1.12;
+      targetSy = 0.9;
+      targetLean = Math.max(-0.16, Math.min(0.16, rig.svx / 1800)) || 0.1;
+      if (rig.dashGhostCd <= 0) {
+        this.afterImages.push({
+          x: p.x,
+          y: p.y - rig.lift * p.s,
+          s: p.s,
+          key: artKey,
+          frameIdx: 6,
+          targetH: 126,
+          color: isDora ? '#ff9cc6' : '#7cf3ff',
+          life: 0,
+          maxLife: 0.24,
+        });
+        rig.dashGhostCd = 0.045;
+      }
+    } else if (rig.runBlend > 0.35) {
+      // Smooth matched stride alternation [2, 3] driven by distance covered
+      frameIdx = Math.floor(rig.runPhase) % 2 === 0 ? 2 : 3;
+      const bounce = Math.abs(Math.sin(rig.runPhase * Math.PI));
+      const plant = Math.cos(rig.runPhase * Math.PI * 2);
+      targetLift = bounce * 6.5 * rig.runBlend;
+      targetSx = 1 - plant * 0.045 * rig.runBlend;
+      targetSy = 1 + plant * 0.05 * rig.runBlend;
     } else {
-      frameIdx = Math.floor(time * 3.8 + (isDora ? 0 : 1)) % 2;
-      airLift = Math.abs(Math.sin(time * 5.2 + (isDora ? 0 : 1.5))) * 2.5;
+      // Cohesive Frame 0 ready stance with silky 60fps breathing squash/stretch & micro-sway!
+      frameIdx = 0;
+      const breathPhase = time * 4.4 + (isDora ? 0 : 1.3);
+      const breath = Math.sin(breathPhase);
+      const ballComing =
+        g.state === 'RALLY' &&
+        g.ball.inPlay &&
+        g.ball.vx < 0 &&
+        Math.hypot(g.ball.x - a.x, g.ball.y - a.y) < 220;
+      const crouch = ballComing ? 0.045 : 0;
+      targetLift = Math.max(0, breath) * 2.2;
+      targetSx = 1 + breath * 0.024 + crouch;
+      targetSy = 1 - breath * 0.026 - crouch;
+      targetLean = Math.sin(time * 2.2 + (isDora ? 0 : 1.1)) * 0.022;
     }
+
+    rig.lift = damp(rig.lift, targetLift, 18, dt);
+    rig.sx = damp(rig.sx, targetSx, 18, dt);
+    rig.sy = damp(rig.sy, targetSy, 18, dt);
+    rig.lean = damp(rig.lean, targetLean, 16, dt);
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -715,14 +919,15 @@ export class WhiskerSmashScene {
     if (isActive) {
       ctx.save();
       ctx.strokeStyle = isDora ? '#ff8ec0' : '#7cf3ff';
-      ctx.lineWidth = 2.8;
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = 0.85;
       ctx.beginPath();
-      ctx.ellipse(0, 6, 36 + Math.sin(time * 8) * 2, 13.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 6, 36 + Math.sin(time * 6) * 1.8, 13, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    const shScale = Math.max(0.65, 1 - airLift * 0.014);
+    const shScale = Math.max(0.65, 1 - rig.lift * 0.014);
     ctx.fillStyle = 'rgba(10, 12, 24, 0.44)';
     ctx.beginPath();
     ctx.ellipse(0, 6, 28 * shScale, 10 * shScale, 0, 0, Math.PI * 2);
@@ -730,14 +935,10 @@ export class WhiskerSmashScene {
 
     const targetH = 126;
     ctx.save();
-    ctx.translate(0, -airLift);
-    const drawn = this.drawStripFrame(
-      ctx,
-      isDora ? 'anim-dora' : 'anim-enzo',
-      frameIdx,
-      targetH,
-      12,
-    );
+    ctx.translate(0, -rig.lift);
+    ctx.rotate(rig.lean);
+    ctx.scale(rig.sx, rig.sy);
+    const drawn = this.drawStripFrame(ctx, artKey, frameIdx, targetH, 12);
     if (!drawn) {
       ctx.fillStyle = isDora ? '#f2eadc' : '#8d95a6';
       ctx.strokeStyle = INK;
@@ -747,15 +948,23 @@ export class WhiskerSmashScene {
       ctx.fill();
       ctx.stroke();
     }
+    if (a.swingTimer > 0 && a.swingTimer <= 0.165) {
+      this.drawSwingSmear(
+        ctx,
+        'left',
+        a.swingKind,
+        (0.165 - a.swingTimer) / 0.165,
+      );
+    }
     ctx.restore();
 
     ctx.font = '800 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = INK;
-    ctx.strokeText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - airLift);
+    ctx.strokeText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - rig.lift);
     ctx.fillStyle = isDora ? '#ffadd0' : '#9eeeff';
-    ctx.fillText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - airLift);
+    ctx.fillText(isDora ? 'DORA' : 'ENZO', 0, -targetH + 4 - rig.lift);
 
     ctx.restore();
   }
@@ -765,59 +974,140 @@ export class WhiskerSmashScene {
     a: Athlete,
     g: SmashGame,
     time: number,
+    dt: number,
   ): void {
     const ch = g.chapter;
     const p = project(a.x, a.y);
-    const speed = Math.hypot(a.vx, a.vy);
-    const ballNear =
-      g.state === 'RALLY' &&
-      g.ball.inPlay &&
-      g.ball.vx > 0 &&
-      Math.hypot(g.ball.x - a.x, g.ball.y - a.y) < 185;
+    const artKey: WsArtKey = `anim-${ch.id}`;
+    const rig = this.getRig(`rival-${ch.id}`);
 
-    let frameIdx = 0;
-    let airLift = 0;
-    if (ch.id === 'skydome') {
-      // Lord Iron-Beak: 8 painted winged boss frames!
-      if (a.swingTimer > 0) {
-        frameIdx =
-          a.swingKind === 'super-boss' ? 7 : a.swingTimer > 0.16 ? 4 : 5;
-        airLift = 14 + Math.sin(time * 9) * 5;
-      } else if (a.dashTimer > 0) {
-        frameIdx = 6;
-        airLift = 12;
-      } else if (speed > 75) {
-        frameIdx = 3;
-        airLift = 18 + Math.sin(time * 10) * 5;
-      } else if (ballNear) {
-        frameIdx = 4;
-        airLift = 10;
-      } else {
-        const hover = [0, 1, 2, 1];
-        frameIdx = hover[Math.floor(time * 7.5) % hover.length];
-        airLift = 16 + Math.sin(time * 6.5) * 7;
-      }
-    } else {
-      // 4 painted rival frames (0=idle, 1=run/hop, 2=windup, 3=signature smash)
-      if (a.swingTimer > 0) {
-        frameIdx = a.swingTimer > 0.17 ? 2 : 3;
-        airLift = 6;
-      } else if (ballNear) {
-        frameIdx = 2;
-      } else if (speed > 26) {
-        frameIdx = Math.floor(time * 9) % 2;
-        airLift = Math.abs(Math.sin(time * 14)) * 5;
-      } else {
-        frameIdx = Math.floor(time * 3.4) % 2;
-        airLift = Math.abs(Math.sin(time * 4.8)) * 2.5;
+    rig.svx = damp(rig.svx, a.vx, 14, dt);
+    rig.svy = damp(rig.svy, a.vy, 14, dt);
+    const speed = Math.hypot(rig.svx, rig.svy);
+    const moving = speed > 36;
+    rig.runBlend = damp(rig.runBlend, moving ? 1 : 0, 11, dt);
+    rig.dustCd = Math.max(0, rig.dustCd - dt);
+    rig.dashGhostCd = Math.max(0, rig.dashGhostCd - dt);
+    rig.wingPhase += dt * (moving ? 9.5 : 6.2);
+
+    if (moving && ch.id !== 'skydome') {
+      rig.runPhase += Math.min(speed, 460) * dt * 0.04;
+      if (rig.dustCd <= 0) {
+        this.spawnFootDust(a.x, a.y, rig.svx, 'rgba(255, 232, 186, 0.65)');
+        rig.dustCd = 0.24;
       }
     }
+
+    let frameIdx = 0;
+    let targetLift = 0;
+    let targetSx = 1;
+    let targetSy = 1;
+    let targetLean = Math.max(-0.1, Math.min(0.1, rig.svx / 3200));
+    const targetH = ch.id === 'skydome' ? 156 : ch.id === 'onsen' ? 134 : 126;
+
+    if (ch.id === 'skydome') {
+      // Lord Iron-Beak: smooth wingbeat hover [1, 2], swoop glide [3], windup [4], slash [5], lunge [6], super [7]
+      if (a.swingTimer > 0) {
+        if (a.swingKind === 'super-boss') {
+          frameIdx = 7;
+          targetLift = 24 + Math.sin(rig.wingPhase) * 6;
+          targetSx = 1.08;
+          targetSy = 1.04;
+        } else if (a.swingTimer > 0.165) {
+          frameIdx = 4;
+          targetLift = 12;
+          targetSx = 1.06;
+          targetSy = 0.94;
+          targetLean = 0.06;
+        } else {
+          frameIdx = 5;
+          const snap = Math.sin(((0.165 - a.swingTimer) / 0.165) * Math.PI);
+          targetLift = 14 + snap * 6;
+          targetSx = 1 + snap * 0.1;
+          targetSy = 1 - snap * 0.05;
+          targetLean = -0.1 * snap;
+        }
+      } else if (a.dashTimer > 0) {
+        frameIdx = 6;
+        targetLift = 14;
+        targetSx = 1.12;
+        targetSy = 0.91;
+        targetLean = -0.12;
+        if (rig.dashGhostCd <= 0) {
+          this.afterImages.push({
+            x: p.x,
+            y: p.y - rig.lift * p.s,
+            s: p.s,
+            key: artKey,
+            frameIdx: 6,
+            targetH,
+            color: ch.palette.rivalAccent,
+            life: 0,
+            maxLife: 0.24,
+          });
+          rig.dashGhostCd = 0.05;
+        }
+      } else if (speed > 95) {
+        frameIdx = 3;
+        targetLift = 18 + Math.sin(rig.wingPhase) * 6;
+        targetSx = 1.04;
+        targetSy = 0.97;
+        targetLean = Math.max(-0.14, Math.min(0.14, rig.svx / 2200));
+      } else {
+        // Cohesive paddleless wingbeat hover [1, 2] (never flickers paddle!)
+        const flap = Math.sin(rig.wingPhase);
+        frameIdx = flap >= 0 ? 1 : 2;
+        targetLift = 16 + flap * 7.5;
+        targetSx = 1 - flap * 0.03;
+        targetSy = 1 + flap * 0.035;
+        targetLean = Math.sin(time * 2.1) * 0.03;
+      }
+    } else {
+      // 4 painted rival frames: 0=ready stance, 1=dedicated sprint/glide, 2=windup, 3=smash
+      if (a.swingTimer > 0) {
+        if (a.swingTimer > 0.165) {
+          frameIdx = 2;
+          targetSx = 1.07;
+          targetSy = 0.93;
+          targetLean = 0.07;
+        } else {
+          frameIdx = 3;
+          const snap = Math.sin(((0.165 - a.swingTimer) / 0.165) * Math.PI);
+          targetLift = snap * 7;
+          targetSx = 1 + snap * 0.1;
+          targetSy = 1 - snap * 0.06;
+          targetLean = -0.1 * snap;
+        }
+      } else if (rig.runBlend > 0.4) {
+        // Stay cleanly on sprint Frame 1 with silky stride bob + squash/stretch (no 9Hz strobe!)
+        frameIdx = 1;
+        const bounce = Math.abs(Math.sin(rig.runPhase * Math.PI));
+        const plant = Math.cos(rig.runPhase * Math.PI * 2);
+        targetLift = bounce * 7 * rig.runBlend;
+        targetSx = 1 - plant * 0.05 * rig.runBlend;
+        targetSy = 1 + plant * 0.055 * rig.runBlend;
+        targetLean = Math.max(-0.12, Math.min(0.12, rig.svx / 2600));
+      } else {
+        // Cohesive Frame 0 ready stance with smooth breathing squash/stretch (never strobes!)
+        frameIdx = 0;
+        const breath = Math.sin(time * 4.0 + 0.8);
+        targetLift = Math.max(0, breath) * 2.2;
+        targetSx = 1 + breath * 0.028;
+        targetSy = 1 - breath * 0.028;
+        targetLean = Math.sin(time * 2.0) * 0.022;
+      }
+    }
+
+    rig.lift = damp(rig.lift, targetLift, 16, dt);
+    rig.sx = damp(rig.sx, targetSx, 16, dt);
+    rig.sy = damp(rig.sy, targetSy, 16, dt);
+    rig.lean = damp(rig.lean, targetLean, 14, dt);
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.s, p.s);
 
-    const shScale = Math.max(0.6, 1 - airLift * 0.012);
+    const shScale = Math.max(0.6, 1 - rig.lift * 0.012);
     ctx.fillStyle = 'rgba(10, 12, 24, 0.45)';
     ctx.beginPath();
     ctx.ellipse(
@@ -834,22 +1124,17 @@ export class WhiskerSmashScene {
     ctx.save();
     ctx.strokeStyle = ch.palette.rivalAccent;
     ctx.lineWidth = 2.2;
-    ctx.globalAlpha = 0.45 + Math.sin(time * 7) * 0.2;
+    ctx.globalAlpha = 0.45 + Math.sin(time * 5.5) * 0.16;
     ctx.beginPath();
     ctx.ellipse(0, 7, ch.id === 'skydome' ? 42 : 34, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
-    const targetH = ch.id === 'skydome' ? 156 : ch.id === 'onsen' ? 134 : 126;
     ctx.save();
-    ctx.translate(0, -airLift);
-    const drawn = this.drawStripFrame(
-      ctx,
-      `anim-${ch.id}`,
-      frameIdx,
-      targetH,
-      12,
-    );
+    ctx.translate(0, -rig.lift);
+    ctx.rotate(rig.lean);
+    ctx.scale(rig.sx, rig.sy);
+    const drawn = this.drawStripFrame(ctx, artKey, frameIdx, targetH, 12);
     if (!drawn) {
       ctx.fillStyle = ch.palette.rivalMain;
       ctx.strokeStyle = INK;
@@ -858,6 +1143,14 @@ export class WhiskerSmashScene {
       ctx.ellipse(0, -40, 26, 36, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    }
+    if (a.swingTimer > 0 && a.swingTimer <= 0.165) {
+      this.drawSwingSmear(
+        ctx,
+        'right',
+        a.swingKind,
+        (0.165 - a.swingTimer) / 0.165,
+      );
     }
     ctx.restore();
 
@@ -968,8 +1261,16 @@ export class WhiskerSmashScene {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Step scene FX
+    // Step scene FX & 3D pickleball spin
     this.flash = Math.max(0, this.flash - dt * 2.6);
+    this.ballBounceSquash = Math.max(0, this.ballBounceSquash - dt * 5.8);
+    if (g.state === 'RALLY' && g.ball.inPlay) {
+      this.ballRoll += (g.ball.vx * 0.014 + (g.ball.isSuper ? 14 : 4)) * dt;
+      this.ballPitch += (g.ball.vy * 0.012 + g.ball.spinVy * 0.025) * dt;
+    } else {
+      this.ballRoll += dt * 1.4;
+      this.ballPitch += dt * 0.6;
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.life += dt;
@@ -978,6 +1279,11 @@ export class WhiskerSmashScene {
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         if (pt.kind === 'spark' || pt.kind === 'petal') pt.vy += 280 * dt;
+        if (pt.kind === 'smoke') {
+          pt.vx *= 0.94;
+          pt.vy *= 0.94;
+          pt.size += dt * 6;
+        }
         if (pt.rot !== undefined && pt.vrot) pt.rot += pt.vrot * dt;
       }
     }
@@ -1043,15 +1349,14 @@ export class WhiskerSmashScene {
     this.drawBackdrop(ctx, g.chapter, time);
     this.drawCourt(ctx, g, time);
 
-    // Dash afterimages
+    // True painted sprite-ghost dash afterimages
     for (const ai of this.afterImages) {
       const a = 1 - ai.life / ai.maxLife;
       ctx.save();
-      ctx.globalAlpha = a * 0.45;
-      ctx.fillStyle = ai.color;
-      ctx.beginPath();
-      ctx.ellipse(ai.x, ai.y - 24, 22, 26, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.translate(ai.x, ai.y);
+      ctx.scale(ai.s, ai.s);
+      ctx.globalAlpha = a * 0.34;
+      this.drawStripFrame(ctx, ai.key, ai.frameIdx, ai.targetH, 12);
       ctx.restore();
     }
 
@@ -1059,39 +1364,90 @@ export class WhiskerSmashScene {
     const athletes = [g.dora, g.enzo, g.rival].sort((a, b) => a.y - b.y);
     for (const a of athletes) {
       if (a.id === 'rival') {
-        this.drawRival(ctx, a, g, time);
+        this.drawRival(ctx, a, g, time, dt);
       } else {
         const isActive = g.twoPlayerCoop || g.activeHero === a.id;
-        this.drawChinchilla(ctx, a, g, isActive, time);
+        this.drawChinchilla(ctx, a, g, isActive, time, dt);
       }
     }
 
-    // Ball comet trail
-    for (let i = 1; i < this.trail.length; i++) {
-      const p0 = this.trail[i - 1];
-      const p1 = this.trail[i];
-      const a = Math.max(0, 1 - p1.life / 0.28);
+    // Smooth tapered anime comet ribbon trail!
+    if (this.trail.length >= 2) {
+      const leftPts: Array<{ x: number; y: number }> = [];
+      const rightPts: Array<{ x: number; y: number }> = [];
+      const n = this.trail.length;
+      for (let i = 0; i < n; i++) {
+        const cur = this.trail[i];
+        const prev = this.trail[Math.max(0, i - 1)];
+        const next = this.trail[Math.min(n - 1, i + 1)];
+        let dx = next.x - prev.x;
+        let dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len;
+        dy /= len;
+        const nx = -dy;
+        const ny = dx;
+        const t = i / (n - 1);
+        const lifeA = Math.max(0, 1 - cur.life / 0.28);
+        const halfW = cur.w * 0.55 * t * t * lifeA;
+        leftPts.push({ x: cur.x + nx * halfW, y: cur.y + ny * halfW });
+        rightPts.push({ x: cur.x - nx * halfW, y: cur.y - ny * halfW });
+      }
+      const headCol = this.trail[n - 1].color;
+      const tail = this.trail[0];
+      const head = this.trail[n - 1];
       ctx.save();
-      ctx.globalAlpha = a * 0.72;
-      ctx.strokeStyle = p1.color;
-      ctx.lineWidth = p1.w * (i / this.trail.length);
-      ctx.lineCap = 'round';
+      const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      grad.addColorStop(0.55, headCol);
+      grad.addColorStop(1, '#ffffff');
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.stroke();
+      ctx.moveTo(leftPts[0].x, leftPts[0].y);
+      for (let i = 1; i < n; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
-    // Perforated Pickleball (+ shadow & Condor Mirage Balls!)
+    // High-Craft 3D Spinning Perforated Anime Pickleball!
     if (g.state !== 'TITLE') {
       const b = g.ball;
       const gnd = project(b.x, b.y, 0);
       const bp = project(b.x, b.y, b.z);
-      ctx.fillStyle = 'rgba(10, 12, 24, 0.36)';
+      const altFade = Math.max(0.28, 1 - b.z / 280);
+      const shRx = (12.5 + b.z * 0.04) * gnd.s;
+      const shRy = (5.4 + b.z * 0.018) * gnd.s;
+      const shGrad = ctx.createRadialGradient(
+        gnd.x,
+        gnd.y + 3,
+        1,
+        gnd.x,
+        gnd.y + 3,
+        shRx,
+      );
+      shGrad.addColorStop(0, `rgba(8, 10, 22, ${0.52 * altFade})`);
+      shGrad.addColorStop(0.7, `rgba(8, 10, 22, ${0.25 * altFade})`);
+      shGrad.addColorStop(1, 'rgba(8, 10, 22, 0)');
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
-      ctx.ellipse(gnd.x, gnd.y + 3, 10 * gnd.s, 4.5 * gnd.s, 0, 0, Math.PI * 2);
+      ctx.ellipse(gnd.x, gnd.y + 3, shRx, shRy, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      const spd = Math.hypot(b.vx, b.vy);
+      const velAng = Math.atan2(b.vy * 0.65 - b.vz * 0.45, b.vx);
+      const velStretch = b.inPlay ? Math.min(0.22, (spd / 1350) * 0.22) : 0;
+      const bSq = this.ballBounceSquash;
+      const superGlowCol =
+        b.shotKind === 'super-dora'
+          ? '#ff75b5'
+          : b.shotKind === 'super-enzo'
+            ? '#6bf2ff'
+            : b.shotKind === 'super-duo'
+              ? '#ffe066'
+              : '#ff6b42';
 
       const drawPickleball = (
         bx: number,
@@ -1101,38 +1457,158 @@ export class WhiskerSmashScene {
       ) => {
         ctx.save();
         ctx.globalAlpha = alpha;
+        ctx.translate(bx, by);
+
+        // Superpower energy corona & spinning anime flare ring
         if (b.isSuper) {
-          ctx.fillStyle = 'rgba(255, 232, 120, 0.45)';
+          const aura = ctx.createRadialGradient(
+            0,
+            0,
+            rad * 0.5,
+            0,
+            0,
+            rad * 2.5,
+          );
+          aura.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          aura.addColorStop(0.45, `${superGlowCol}88`);
+          aura.addColorStop(1, `${superGlowCol}00`);
+          ctx.fillStyle = aura;
           ctx.beginPath();
-          ctx.arc(bx, by, rad * 1.9, 0, Math.PI * 2);
+          ctx.arc(0, 0, rad * 2.5, 0, Math.PI * 2);
           ctx.fill();
+
+          ctx.save();
+          ctx.rotate(time * 10);
+          ctx.strokeStyle = superGlowCol;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([7, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, rad * 1.48, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
-        ctx.fillStyle = '#d8ff3b';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.4;
+
+        // Apply elastic bounce squash OR high-speed velocity stretch
+        if (bSq > 0.05) {
+          ctx.scale(1 + bSq * 0.28, 1 - bSq * 0.24);
+        } else if (velStretch > 0.02) {
+          ctx.rotate(velAng);
+          ctx.scale(1 + velStretch, 1 - velStretch * 0.45);
+          ctx.rotate(-velAng);
+        }
+
+        // 1. Rich 3D Spherical Body Gradient (specular highlight -> chartreuse -> deep shaded rim)
+        const bodyGrad = ctx.createRadialGradient(
+          -rad * 0.34,
+          -rad * 0.36,
+          rad * 0.08,
+          0,
+          0,
+          rad * 1.08,
+        );
+        bodyGrad.addColorStop(0, '#f9ffb8');
+        bodyGrad.addColorStop(0.28, '#ddff3d');
+        bodyGrad.addColorStop(0.68, '#a6db16');
+        bodyGrad.addColorStop(0.92, '#5a8208');
+        bodyGrad.addColorStop(1, '#395705');
+        ctx.fillStyle = bodyGrad;
         ctx.beginPath();
-        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
-        // Signature pickleball holes!
-        ctx.fillStyle = '#6e8c12';
-        for (const [hx, hy] of [
-          [-3, -2.2],
-          [3, -1.6],
-          [0, 3.2],
-        ]) {
+
+        // Clip interior details strictly inside the sphere
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, rad - 0.5, 0, Math.PI * 2);
+        ctx.clip();
+
+        // 2. Subtle warm bounce-light reflection along bottom rim
+        const rimGrad = ctx.createRadialGradient(
+          rad * 0.2,
+          rad * 0.72,
+          1,
+          0,
+          rad * 0.65,
+          rad * 0.85,
+        );
+        rimGrad.addColorStop(0, 'rgba(235, 255, 160, 0.38)');
+        rimGrad.addColorStop(1, 'rgba(235, 255, 160, 0)');
+        ctx.fillStyle = rimGrad;
+        ctx.fillRect(-rad, -rad, rad * 2, rad * 2);
+
+        // 3. True 3D-Rotated Perforated Pickleball Holes (foreshortened recessed ellipses + bevel highlight!)
+        const cR = Math.cos(this.ballRoll);
+        const sR = Math.sin(this.ballRoll);
+        const cP = Math.cos(this.ballPitch);
+        const sP = Math.sin(this.ballPitch);
+        for (const h of PICKLEBALL_HOLES) {
+          // Rotate around Y (roll) then X (pitch)
+          const x1 = h.x * cR + h.z * sR;
+          const z1 = -h.x * sR + h.z * cR;
+          const y2 = h.y * cP - z1 * sP;
+          const z2 = h.y * sP + z1 * cP;
+          if (z2 <= 0.14) continue; // Back hemisphere occluded
+
+          const px = x1 * rad * 0.86;
+          const py = y2 * rad * 0.86;
+          const holeR = rad * 0.175;
+          const rot = Math.atan2(py, px);
+          const foreshorten = Math.max(0.28, z2);
+
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rot);
+          // Bright sunlit bottom inner rim bevel
+          ctx.fillStyle = 'rgba(246, 255, 185, 0.65)';
           ctx.beginPath();
-          ctx.arc(bx + hx, by + hy, 1.6, 0, Math.PI * 2);
+          ctx.ellipse(0.5, 0.5, holeR * foreshorten, holeR, 0, 0, Math.PI * 2);
           ctx.fill();
+          // Recessed dark-olive hollow interior
+          ctx.fillStyle = z2 > 0.6 ? '#2e4706' : '#3d5c09';
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            0,
+            holeR * 0.9 * foreshorten,
+            holeR * 0.9,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+          ctx.restore();
         }
+
+        // 4. Crisp glossy anime specular highlight crescent (top-left)
+        ctx.fillStyle = 'rgba(255, 255, 245, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(
+          -rad * 0.34,
+          -rad * 0.36,
+          rad * 0.28,
+          rad * 0.14,
+          -0.65,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+        ctx.restore();
+
+        // 5. Crisp cel-ink outer contour
+        ctx.strokeStyle = b.isSuper ? '#fff8cc' : INK;
+        ctx.lineWidth = b.isSuper ? 2.4 : 2.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.restore();
       };
 
-      drawPickleball(bp.x, bp.y, 10 * bp.s, 1);
+      drawPickleball(bp.x, bp.y, 11.5 * bp.s, 1);
       if (b.mirageCount > 0) {
         for (const dy of [-76, 76]) {
           const mp = project(b.x, b.y + dy, b.z);
-          drawPickleball(mp.x, mp.y, 9.5 * mp.s, 0.72);
+          drawPickleball(mp.x, mp.y, 10.5 * mp.s, 0.68);
         }
       }
     }
@@ -1154,6 +1630,12 @@ export class WhiskerSmashScene {
         ctx.fillStyle = pt.color;
         ctx.beginPath();
         ctx.ellipse(0, 0, pt.size * 1.3, pt.size * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.kind === 'smoke') {
+        ctx.globalAlpha = Math.max(0, (1 - u) * 0.45);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(1.5, pt.size), 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = pt.color;

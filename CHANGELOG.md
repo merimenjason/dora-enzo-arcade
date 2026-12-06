@@ -8,6 +8,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Whisker Smash: Pickleball Overdrive** (`/whisker-smash`, game 123): a neo-shonen cel-shaded sports anime pickleball game starring Dora and Enzo across a 5-chapter Story Mode (*Road to the Golden Gourd Cup*: Cedar Rooftop vs Pip & Squeak, Neon Night Court vs Kopi Gerbil, Yuzu Onsen Pavilion vs Master Yuzu, Bellspire Storm Arena vs DJ Wheek, Grand Andes Sky-Dome vs Lord Iron-Beak) plus Quick Match, 2P Co-op Doubles, and Local 1v1 Versus. Features glowing Non-Volley Kitchen rules, Dink/Drive/Lob + spin curves, Velvet Hop dashes, Just-Frame Clash Parries, full-screen manga cut-in superpowers (*Velvet Mirage Dink*, *Dust-Storm Meteor*, *Twin Whisker Nova*, and 5 unique rival boss skills), **40 hand-painted character animation frames** across 7 foot-aligned WebP sprite strips (8 frames each for Dora, Enzo, and Lord Iron-Beak; 4 frames each for Pip, Kopi Gerbil, Master Yuzu, and DJ Wheek) plus 8 painted anime bust portraits, **Enzo's Court Pro Shop** with **Golden Acorns** match rewards, early gear unlocks, and **Lv. 1–5 ★ MAX** gear upgrades, procedural Web Audio SFX, a 512×512 arcade menu icon, and persistent saves (`whisker-smash-v1`).
 
+### Fixed
+
+- **Whisker Smash: Pickleball Overdrive**: replaced jarring frame-alternating idle/run states with spring-damped 60 FPS character kinematics (cohesive ready-stance breathing, distance-driven matched stride cycles without paddle flickering, directional lean, footfall dust puffs, 3-phase swing smears, and painted sprite-ghost dash afterimages) and upgraded the pickleball from a flat circle to a 3D-lit spinning perforated sphere with 14 perspective-projected rotating holes, velocity squash-and-stretch, altitude-responsive soft shadow, and a smooth tapered comet ribbon trail.
+
 ### Documentation
 
 - **The arcade menu**: updated the handover, agent instructions and new-game checklist so future releases include matching 512×512 icons, reproducible source artwork, menu registration and validation.
