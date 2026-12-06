@@ -381,6 +381,7 @@ const rules: ChapterRules = {
   solids(g, n) { return n === 3 && st(g).boss && st(g).boss!.state !== 'down' ? BOT_SOLIDS : NOSOLIDS; },
   knockedOut(g, n) { return n === 3 ? 'The bottler\'s funnel gulped you out of the sky.' : 'Knocked out.'; },
   bot: (m, seed) => changiBot(m, seed),
+  ride: { now: (g) => changiOf(g)?.hop ?? null, list: rides, to: (g, id) => rideTo(g, id) },
 };
 
 // ---- the human-delay bot ----

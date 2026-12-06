@@ -79,6 +79,8 @@ export interface District {
   station: Station | null;
   /** culling cells for a district longer than 320 m (the scene hides each beyond CULL_AT); empty: one cell, its bounds */
   cells: Bounds[];
+  /** cable lines the city draws from point to point with the district glb's 1 m 'cable-span' (Sentosa's cable cars) */
+  cables?: [number, number, number][][];
 }
 
 const PI = Math.PI;

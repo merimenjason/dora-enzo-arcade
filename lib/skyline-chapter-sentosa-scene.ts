@@ -20,6 +20,7 @@
 import * as T from 'three/webgpu';
 import type { ChapterDrawer, DrawCtx } from './skyline-story-scene';
 import type { ChapterGame } from './skyline-story';
+import { rigMixer } from './skyline-rig-mixer';
 import { BODY_Y } from './skyline-game';
 import { GLOBE, KITES, LIFTER, LINES, PLINTH, TOW, cabinAt, lineOf, view } from './skyline-chapter-sentosa';
 
@@ -48,7 +49,7 @@ export const SCENE: ChapterDrawer = {
       for (const s of [-1, 1]) for (const f of [-1, 1]) { const r = mesh(geo(new T.CylinderGeometry(0.45, 0.45, 0.06, 12)), mat(0x2a2f36, { opacity: 0.6 }), k); r.position.set(s * 1.05, 0.75, f * 0.7); }
       return k;
     };
-    const kaki = node('kaki/kaki.glb#kaki-rig', 'kaki', kakiShape).o;
+    const kaki = node('kaki/kaki.glb#kaki-rig', 'kaki', kakiShape).o, kakiMx = rigMixer(kaki); kakiMx?.play('idle');
 
     // ---- 6.1: the jammed cabin and the dock ring ----
     const cabin = new T.Group(); cabin.name = 'jammed-cabin'; root.add(cabin);
@@ -108,7 +109,8 @@ export const SCENE: ChapterDrawer = {
     }
     const lifter = node('kaki/rig-lifter.glb#lifter-rig', 'lifter-rig', rigShape), rig = lifter.o;
     const podBones = LIFTER.pods.map((_, i) => rig.getObjectByName(`pod.${i + 1}`)), rigGift = rig.getObjectByName('globe-gift');
-    const cabNode = rig.getObjectByName('cab');
+    const cabNode = rig.getObjectByName('cab'), dockNode = rig.getObjectByName('dock'), rigMx = rigMixer(rig); rigMx?.play('idle');
+    let shot = false;
     const dropped = node('kaki/rig-lifter.glb#globe-gift', 'globe-dropped', giftShape).o;
     if (dropped.parent !== root) root.add(dropped); dropped.position.set(0, 0, 0);
     const column = mesh(geo(new T.CylinderGeometry(LIFTER.R, LIFTER.R, 80, 24, 1, true)), mat(RED, { glow: true, opacity: 0.35, side: T.DoubleSide }));
@@ -171,10 +173,21 @@ export const SCENE: ChapterDrawer = {
           const n = g.assist ? LIFTER.n.assist : LIFTER.n.strict;
           podBones.forEach((b, i) => {
             if (!b) return; const id = v.pods[i], d = id === undefined ? null : g.drones.find((q) => q.id === id);
-            b.scale.setScalar(i >= n || !d || d.state === 'defeat' ? 1e-4 : d.state === 'hurt' ? 1.15 : 1);
+            // with the rig's clips: a pod out of play (5 and 6 with help on) is popped to its end at once, a beaten one plays
+            // its pop; without them (the placeholder) it is scaled away
+            if (rigMx && !g.won) { if (i >= n) rigMx.part(`pop-${i + 1}`, true); else if (!d || d.state === 'defeat') rigMx.part(`pop-${i + 1}`); else { rigMx.stop(`pop-${i + 1}`); b.scale.setScalar(d.state === 'hurt' ? 1.15 : 1); } return; }
+            if (!rigMx) b.scale.setScalar(i >= n || !d || d.state === 'defeat' ? 1e-4 : d.state === 'hurt' ? 1.15 : 1);
           });
+          if (rigMx) {
+            // the body: windup while the confetti column warns, attack as it fires, hurt while it reels, defeat alone on the
+            // win; drop-1 opens the claw once the globe has gone
+            if (g.won) rigMx.solo('defeat');
+            else { if (shot && !v.shot) rigMx.play('attack', true); else if (v.shot) rigMx.play('windup', true); else if (v.safe > 0) rigMx.play('hurt', true); else if (!rigMx.busy()) rigMx.play('idle'); }
+            if (v.globe && !g.won) rigMx.part('drop-1'); else if (!v.globe && !g.won) rigMx.stop('drop-1');
+            shot = !!v.shot; rigMx.update(dt); rig.updateMatrixWorld(true);
+          }
           if (rigGift) rigGift.visible = !v.globe;
-          if (!g.won) { won = 0; kaki.visible = true; const c = cabNode ? cabNode.getWorldPosition(new T.Vector3()) : new T.Vector3(L.x, L.y + 2.2, L.z); kaki.position.set(c.x, c.y + 1.6, c.z); kaki.rotation.y = L.yaw; kaki.scale.setScalar(0.8); }
+          if (!g.won) { won = 0; kaki.visible = true; kakiMx?.play('idle'); if (dockNode) { dockNode.getWorldPosition(kaki.position); kaki.scale.setScalar(1); } else { const c = cabNode ? cabNode.getWorldPosition(new T.Vector3()) : new T.Vector3(L.x, L.y + 2.2, L.z); kaki.position.set(c.x, c.y + 1.6, c.z); kaki.scale.setScalar(0.8); } kaki.rotation.y = L.yaw; }
         }
         if (column.visible && v.shot) { column.position.set(v.shot.x, 40, v.shot.z); (column.material as T.MeshBasicNodeMaterial).opacity = 0.25 + 0.2 * Math.abs(Math.sin(now * (v.shot.t < 30 ? 24 : 10))); }
         dropped.visible = boss && !!v.globe && !v.home;
@@ -187,7 +200,7 @@ export const SCENE: ChapterDrawer = {
         // the win: Kaki pops out of the cab and zooms off north, for Orchard ("Rerouting to: Orchard Road")
         if (g.won && g.stage === 3) {
           won += dt; const L = v.lift, k = Math.max(0, won - 1.2);
-          kaki.visible = won < 6; kaki.position.set(L.x + k * 2, L.y + 4 + Math.min(1, won) * 3 + k * k * 3, L.z - k * k * 9); kaki.rotation.y = PI;
+          kaki.visible = won < 6; kaki.position.set(L.x + k * 2, L.y + 4 + Math.min(1, won) * 3 + k * k * 3, L.z - k * k * 9); kaki.rotation.y = PI; kakiMx?.play(won < 1.2 ? 'pop-out' : 'zoom-off', true);
         } else if (!boss) {
           // Kaki watches the other stages from close by
           kaki.scale.setScalar(1);
@@ -196,6 +209,7 @@ export const SCENE: ChapterDrawer = {
           else if (s === 2) { kaki.visible = true; kaki.position.set(-470, 16 + Math.sin(now * 1.5) * 0.6, 530); kaki.rotation.y = Math.atan2(h.x + 470, h.z - 530); }
           else kaki.visible = false;
         }
+        if (kaki.visible) kakiMx?.update(dt);
       },
       dispose() { for (const o of homeGlobes) o.visible = true; for (const m of mats) m.dispose(); for (const g of geos) g.dispose(); },
     };

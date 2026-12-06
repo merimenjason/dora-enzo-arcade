@@ -157,7 +157,7 @@ ok(JEWEL.x === JEWEL_D.x && JEWEL.z === JEWEL_D.z, "Jewel's middle matches lib/s
   cd.hp = 3; run(c, {}, 1); ok(cb.half && cb.state === 'pause', 'at half its hits, a safe pause');
   run(c, {}, BOTTLER.pause + 2); cd.hp = 0; cd.state = 'defeat'; ev = run(c, {}, 2); ok(cb.state === 'down' && c.goal().label.includes('Rain Vortex pours'), 'down: the Rain Vortex pours again');
   ev = run(c, {}, BOTTLER.down); ok(ev.some((e) => e.k === 'clear') && c.won, 'and the chapter is won');
-  ok(c.goal().label.includes('is safe'), `after the win the line reads "${c.goal().label}"`);
+  ok(c.goal().label === 'Jewel Changi is safe!', `after the win the line reads "${c.goal().label}"`);
   // a retry resets the stage
   const r = stage(3); run(r, {}, BOTTLER.rise + 30); changiOf(r).boss.valves[0].shut = true; r.fail('test', []); r.retry(); run(r, {}, 1);
   ok(changiOf(r).boss.valves.every((v) => !v.shut) && changiOf(r).boss.state === 'rise' && r.hp === r.maxHp, 'a retry: a fresh bottler and full energy'); }

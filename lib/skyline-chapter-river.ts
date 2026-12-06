@@ -199,7 +199,7 @@ function beginTug(g: ChapterGame) {
   const [x, y, z] = hatchAt(yaw), d = g.addDrone(x, y, z, { tag: 'hatch', hp: k.hp, state: 'idle', face: yaw + PI });
   S.tug = { yaw, hp: k.hp, max: k.hp, phase: 0, state: 'rise', t: 0, cd: 60, tx: 0, tz: 0, hatch: d.id, clangT: 0, exposed: false };
   g.meter('tug', 'Tug-locker', k.hp, k.hp, false);
-  g.pop('Rider: me 😊 Now docking into: Tug-locker', 'kaki');
+  g.pop('Rider: me. Now docking into: Tug-locker', 'kaki');
 }
 function tickTug(g: ChapterGame, ev: Ev[]) {
   const S = st(g), t = S.tug!, k = tugBoss(g), h = g.hero; t.t++; if (t.clangT > 0) t.clangT--;

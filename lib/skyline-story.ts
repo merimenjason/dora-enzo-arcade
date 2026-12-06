@@ -24,6 +24,8 @@ export interface Meter { label: string; v: number; max: number; warn: boolean }
 
 const BLANK: StageSpec = { id: 'none', name: 'Coming soon', idea: '', news: '', keys: '', beacon: [0, 20, 0], start: [0, 20, 0, 0] };
 
+/** the place a won chapter has saved: the last district it reaches (chapter 9 ends in Jewel Changi, not East Coast) */
+export const savedName = (c: Chapter) => districtById(c.also?.length ? c.also[c.also.length - 1] : c.district).name;
 export class ChapterGame extends SkylineGame {
   /** set in the constructor's body: SkylineGame's constructor calls begin() before it is, and gets SkylineGame's own */
   readonly chapter!: Chapter;
@@ -34,7 +36,7 @@ export class ChapterGame extends SkylineGame {
   /** ticks left on a timed stage, or null */
   timer: number | null = null;
   private queued: Ev[] = [];
-  private basePads: Pad[] = []; private baseSolids: Shape[] = []; private where: Bounds[] = [];
+  private basePads: Pad[] = []; private baseSolids: Shape[] = []; private citySolids: Shape[] | null = null; private where: Bounds[] = [];
 
   constructor(o: ChapterOpts) {
     super({ seed: o.seed, assist: o.assist, who: o.who, stage: 0, suit: o.suit ?? null });
@@ -99,7 +101,7 @@ export class ChapterGame extends SkylineGame {
   override goal(): Goal {
     if (!this.chapter) return super.goal();
     const h = this.hero;
-    if (this.won) return { x: h.x, y: h.y, z: h.z, label: `${districtById(this.chapter.district).name} is safe!`, kind: 'none' };
+    if (this.won) return { x: h.x, y: h.y, z: h.z, label: `${savedName(this.chapter)} is safe!`, kind: 'none' };
     if (!this.active) return super.goal();
     return this.chapter.rules.goal(this, this.stage);
   }
@@ -145,13 +147,18 @@ export class ChapterGame extends SkylineGame {
   lend(v: VerbId) {
     if (this.lent.includes(v)) return; this.lent.push(v); this.rewear(); this.queued.push({ k: 'lend', verb: v });
   }
-  /** the owned suit with the lent powers on (tier 1 if not owned, and on even if taken off in the Workshop) */
-  private rewear() {
+  /** the owned suit with the lent powers on (tier 1 if not owned, and on even if taken off in the Workshop). The page calls it
+   *  after a Workshop change or a stage's stars, so a lent power stays on */
+  rewear(suit: SuitSave | null = this.owned) {
+    this.owned = suit;
     if (!this.lent.length) { this.wear(this.owned); return; }
     const s = this.owned ?? freshSuit(), owned = { ...s.owned };
     for (const v of this.lent) owned[v] = Math.max(1, owned[v] ?? 0);
     this.wear({ ...s, owned, off: s.off.filter((x) => !this.lent.includes(x as VerbId)) });
   }
+  /** swap some of the city's solids, for this game only: `f` maps the city's own list (a dome for an open shell, a solid
+   *  taken out), and null puts it back. The swap keeps the list's other entries, so the solids' grid stays valid */
+  swapSolids(f: ((city: readonly Shape[]) => Shape[]) | null) { const city = (this.citySolids ??= this.baseSolids); this.baseSolids = f ? f(city) : city; }
   /** a drone of the chapter's own (its rules move it; blasts, beams, rockets and dashes hit it as any other) */
   addDrone(x: number, y: number, z: number, o: Partial<Drone> = {}): Drone {
     const d: Drone = { id: this.ids++, x, y, z, hp: 2, state: 'idle', t: 0, satay: false, ex: x, ey: y, ez: z, boss: false, face: 0, prev: 'idle', ...o };

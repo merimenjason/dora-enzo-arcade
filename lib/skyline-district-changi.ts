@@ -47,8 +47,10 @@ const landmarks: Landmark[] = [
     solids: [{ k: 'cyl', x: 1120, z: -140, r: 3, y0: 0, y1: 38 }, { k: 'cyl', x: 1120, z: -140, r: 7, y0: 38, y1: 45 }] },
   // the Skytrain tube from T1 to Jewel at 8 m
   { id: 'skytrain', name: 'the Skytrain link', model: 'changi.glb#skytrain', x: 1030, y: 8, z: -61, yaw: 0, solids: [{ k: 'cap', a: [1030, 8, -97], b: [1030, 8, -25], r: 2 }] },
-  ...GATES.map((x, i): Landmark => ({ id: `jet-${i}`, name: 'a Singapore Airlines jet', model: 'changi.glb#jet', x, y: 0, z: -164, yaw: PI,
+  ...GATES.map((x, i): Landmark => ({ id: `jet-${i}`, name: 'a Singapore Airlines jet', model: 'changi.glb#jet', x, y: 0, z: -164, yaw: -PI / 2,
     solids: [{ k: 'cap', a: [x, 3, -148], b: [x, 3, -180], r: 2.6 }] })),
+  // the runway along the east shore, under the plane mover's path (drawn only)
+  { id: 'changi-runway', name: 'the runway', model: 'changi.glb#changi-runway', x: 1157, y: 0, z: 20, yaw: 0, solids: [] },
 ];
 
 const movers: Mover[] = [

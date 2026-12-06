@@ -54,7 +54,14 @@ export const DISTRICT: District = {
   cells: [{ x0: 293, x1: 503, z0: -40, z1: 300 }, { x0: 503, x1: 713, z0: -40, z1: 300 }, { x0: 713, x1: 920, z0: -40, z1: 300 }],
   water: [],
   roads: [{ pts: [[293, 30], [920, 30]], w: 12 }, { pts: [[293, 108], [920, 108]], w: 4 }],
-  landmarks, rows: [], fillers: [],
+  landmarks, rows: [],
+  // drawn only, no solids: casuarinas along the back of the beach (clear of the jetty, the lagoon and the play tower), and the
+  // sand itself in five 120 m lengths
+  fillers: [
+    ...line([320, 98], [910, 98], 36).filter(([x]) => Math.abs(x - 700) > 8 && (x < 836 || x > 884) && Math.abs(x - 520) > 10)
+      .map(([x, z], i): Landmark => ({ id: `casuarina-${i}`, name: 'a casuarina', model: 'eastcoast.glb#eastcoast-casuarina', x, y: 0, z, yaw: i * 1.3, solids: [] })),
+    ...[360, 480, 600, 720, 840].map((x, i): Landmark => ({ id: `beach-${i}`, name: 'East Coast beach', model: 'eastcoast.glb#eastcoast-beach', x, y: 0, z: 118, yaw: 0, solids: [] })),
+  ],
   trees: [
     { kind: 'palm', at: [...KITES, ...line([300, 118], [915, 118], 22).filter(([x]) => KITES.every(([k]) => Math.abs(k - x) > 8) && Math.abs(x - 700) > 6),
       ...line([305, 48], [915, 48], 24)] },

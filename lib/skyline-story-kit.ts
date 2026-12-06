@@ -46,7 +46,12 @@ export interface ChapterRules {
   /** a human-delay bot that clears the chapter (goalBot in lib/skyline-story.ts when left out: it flies to goal(), holds C
    *  over a pad goal and taps fire at a drone goal) */
   bot?(mind: Mind, seed: number): ChapterBot;
+  /** an MRT hop the chapter runs itself (chapter 9's 9.2), for the page to draw Free Flight's ride card: the ride now
+   *  (null when not on a platform), the stations on its card, and boarding one (false if it can't) */
+  ride?: { now(g: ChapterGame): ChapterRide | null; list(g: ChapterGame): string[]; to(g: ChapterGame, id: string): boolean };
 }
+/** a chapter's MRT hop as the page reads it (the same shape as Free Flight's Ride) */
+export interface ChapterRide { phase: 'card' | 'ride'; at: string; to: string | null; t: number }
 export interface Chapter {
   /** 2 to 9 (chapter 1 is SkylineGame's own story) */
   n: number; id: string;
@@ -69,3 +74,8 @@ export const NO_RULES: ChapterRules = {
 };
 /** the suit save's key for a story stage: chapter 1's are 0 to 4, chapter c's stage s (from 0) is c * 100 + s */
 export const stageKey = (c: number, s: number) => (c === 1 ? s : c * 100 + s);
+/** drone tags a chapter's drawer draws itself (a crate, a pin, a cabin, a bulb, a valve, a rig's cab): the scene draws no
+ *  stock SwarmCo drone for them, and the page puts no edge pip on them */
+export const DRAWN_BY_CHAPTER: ReadonlySet<string> = new Set(['crate', 'pin', 'core', 'cabin', 'globe', 'bulb', 'valve', 'cab']);
+/** drone tags with no edge pip: those, and chapter 9's real deliveries (the stage says to leave them alone) */
+export const NO_PIP: ReadonlySet<string> = new Set([...DRAWN_BY_CHAPTER, 'friend']);

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { DISTRICT as D } from '../.checks/skyline-district-rochor.js';
 const ID = 'rochor';
 // the design's node names (docs/skyline-chapters.md, "Models"), the ones with a -lod1, and its tiles
-const NODES = ['sultan-mosque', 'raffles', 'bugis-junction', 'tekka', 'ihc', 'tan-teng-niah', 'heritage'];
+const NODES = ['sultan-mosque', 'raffles', 'bugis-junction', 'tekka', 'ihc', 'tan-teng-niah', 'heritage', 'rochor-arch', 'rochor-bunting'];
 const LOD1 = ['sultan-mosque', 'raffles', 'tan-teng-niah'];
 const TILES = ['mural-a', 'mural-b', 'mural-c', 'mural-d', 'mural-e', 'mural-f', 'tekka', 'ihc-lattice', 'tan-teng-niah', 'raffles', 'heritage'];
 /** nodes no landmark places: the scene draws them */

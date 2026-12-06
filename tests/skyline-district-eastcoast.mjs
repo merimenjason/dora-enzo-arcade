@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { DISTRICT as D } from '../.checks/skyline-district-eastcoast.js';
 const ID = 'eastcoast';
 // the design's node names (docs/skyline-chapters.md, "Models"), the ones with a -lod1, and its tiles
-const NODES = ['hdb-slab', 'shelter', 'jetty', 'lagoon', 'ship', 'playtower'];
+const NODES = ['hdb-slab', 'shelter', 'jetty', 'lagoon', 'ship', 'playtower', 'eastcoast-casuarina', 'eastcoast-beach'];
 const LOD1 = ['ship'];
 const TILES = ['hdb-slab', 'casuarina', 'ship-hull', 'containers', 'jetty-deck'];
 /** nodes no landmark places: the scene draws them (the cyclists are the bike movers, props.glb#bike) */
