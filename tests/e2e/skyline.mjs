@@ -59,7 +59,7 @@ await p.keyboard.press('m'); ok(await G('return d.save.muted'), 'M mutes'); awai
 ok(!(await p.locator('text=Continue').count()), 'no Continue before anything is saved');
 
 // ---- stage 1: the intro card, take-off, every key ----
-await p.click('text=Play from Stage 1'); await until("return d.screen === 'play' && d.intro === 0", 'Play opens stage 1 with its card'); await readable('stage card'); await shot('2-intro');
+await p.click('text=Play Chapter 1'); await until("return d.screen === 'play' && d.intro === 0", 'Play opens stage 1 with its card'); await readable('stage card'); await shot('2-intro');
 ok((await text('.sg-intro')).includes('Take off') && (await text('.sg-intro')).includes('WASD'), 'the card names the stage and its keys');
 const t0 = await G('return g.t'); await wait(300); ok((await G('return g.t')) === t0, 'nothing moves behind the card'); await p.click('text=Go!'); await until('return d.intro === -1', 'Go! starts it');
 await until("return g.hero.state === 'stand' && d.playing.hero === 'sk-stand'", 'she stands on the Merlion pad with the stand clip'); await line('Press Space to take off', 'the line says how to take off');
@@ -182,10 +182,10 @@ await ko(); await until("return document.querySelector('.sg-fail') !== null", 'a
 
 // ---- the save: Continue after a reload ----
 ok((await G('return d.save.stage')) === 4, 'the cleared stages are saved'); await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
-ok((await text('.sg-panel-start')).includes('Continue: Stage 5'), 'after a reload the start card offers Continue'); await p.click('text=Continue: Stage 5'); await until("return d.screen === 'play' && g.stage === 4 && !g.active", 'Continue starts by the stage 5 beacon');
+ok((await text('.sg-panel-start')).includes('Continue: Chapter 1, Stage 5'), 'after a reload the start card offers Continue'); await p.click('text=Continue: Chapter 1, Stage 5'); await until("return d.screen === 'play' && g.stage === 4 && !g.active", 'Continue starts by the stage 5 beacon');
 await line('beacon', 'and the line says to fly into it'); await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'the pause Menu button goes back');
 await p.keyboard.press('n'); await until("return d.screen === 'play' && g.stage === 0 && d.intro === 0", 'N on the start card starts a new run from stage 1'); await p.keyboard.press('Escape'); await until("return d.screen === 'start'", 'Esc on the stage card goes back');
-await p.click('text=New run from Stage 1'); await until("return d.screen === 'play' && g.stage === 0 && d.intro === 0", 'so does the New run button'); await p.click('.sg-intro >> text=Menu'); await until("return d.screen === 'start'", 'and Menu goes back');
+await p.click('text=Chapter 1 from Stage 1'); await until("return d.screen === 'play' && g.stage === 0 && d.intro === 0", 'so does the New run button'); await p.click('.sg-intro >> text=Menu'); await until("return d.screen === 'start'", 'and Menu goes back');
 await G('localStorage.setItem("skyline-run-v1", JSON.stringify(d.save))'); ok((await G('return d.save.stage')) === 4, 'starting over does not throw the saved stage away until a stage is cleared');
 await p.keyboard.press('Space'); await until("return d.screen === 'play' && g.stage === 4", 'with a save, Space on the start card continues');
 
@@ -195,7 +195,9 @@ await until("return d.playing.hero === 'sk-cheer'", 'and she cheers'); await unt
 ok((await G('return d.save.clears')) === 1 && (await G('return d.save.stage')) === 0, 'the clear is saved and the next run starts at stage 1');
 await p.click('text=Fly again'); await until("return d.screen === 'play' && g.stage === 0 && d.intro === 0", 'Fly again starts over'); await p.click('.sg-intro >> text=Menu'); await until("return d.screen === 'start'", 'the card\'s Menu button goes back');
 ok((await text('.sg-panel-start')).includes('Cleared 1 time'), 'the start card shows the clear');
-await p.keyboard.press('Space'); await until('return d.intro === 0', 'Space starts a fresh run'); await p.keyboard.press('Space'); await until('return d.intro === -1', '');
+// with the chapters live, Space would go on to chapter 2: chapter 1 again is picked from the chapter list
+await p.keyboard.press('c'); await until('return d.list && d.listSel === 1', 'C opens the chapter list on chapter 2, the next one'); await p.keyboard.press('ArrowLeft'); await until('return d.listSel === 0', 'the left arrow picks chapter 1');
+await p.keyboard.press('Enter'); await until('return d.intro === 0 && !g.chapter', 'Enter starts chapter 1 again from stage 1'); await p.keyboard.press('Space'); await until('return d.intro === -1', '');
 await G('g.begin(4, true); g.boss.state = "attack"; g.boss.hp = 1; g.drones = []'); await place(0, 26, 45, 0); await p.keyboard.press('j'); await until("return d.screen === 'results'", 'a second win', 15000);
 await p.click('.sg-panel-results >> text=Menu'); await until("return d.screen === 'start'", 'the results Menu button goes back'); ok((await text('.sg-panel-start')).includes('Cleared 2 times'), 'and counts both clears');
 
@@ -209,13 +211,14 @@ await p.keyboard.press('f'); await until("return d.screen === 'play' && d.mode =
 // the pops start below the goal box, its start help wrapped to two or three lines and all (they drew over its last line)
 for (const [width, height] of [[1280, 720], [1024, 640]]) {
   await p.setViewportSize({ width, height }); await wait(300);
-  const r = await p.evaluate(() => { const g = document.querySelector('.sg-goal'), k = g?.querySelector('small, p, span:last-child'), gb = g?.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(k ?? g).lineHeight) || 18; return { gb: gb ? gb.bottom : 0, lines: k ? Math.round(k.getBoundingClientRect().height / lh) : 0, tops: [...document.querySelectorAll('.sg-pops .sg-pop')].map((q) => q.getBoundingClientRect().top), hits: ['.sg-who', '.sg-tally', '.sg-now'].filter((c) => { const b = document.querySelector(c)?.getBoundingClientRect(); return b && gb && b.width > 0 && b.top < gb.bottom && gb.top < b.bottom && b.left < gb.right && gb.left < b.right; }) }; });
+  // the HUD reflows after a resize over a frame or two (longer on a loaded machine): read it until it settles, up to 3 s
+  let r; for (let k = 0; k < 10; k++) { r = await p.evaluate(() => { const g = document.querySelector('.sg-goal'), k = g?.querySelector('small, p, span:last-child'), gb = g?.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(k ?? g).lineHeight) || 18; return { gb: gb ? gb.bottom : 0, lines: k ? Math.round(k.getBoundingClientRect().height / lh) : 0, tops: [...document.querySelectorAll('.sg-pops .sg-pop')].map((q) => q.getBoundingClientRect().top), hits: ['.sg-who', '.sg-tally', '.sg-now'].filter((c) => { const b = document.querySelector(c)?.getBoundingClientRect(); return b && gb && b.width > 0 && b.top < gb.bottom && gb.top < b.bottom && b.left < gb.right && gb.left < b.right; }) }; }); if (r.tops.length && r.tops.every((t) => t >= r.gb) && !r.hits.length) break; await wait(300); }
   ok(r.tops.length > 0 && r.tops.every((t) => t >= r.gb), `at ${width}×${height} the pops start below the goal box (its bottom ${r.gb.toFixed(0)} px, help ${r.lines} lines; pops at ${r.tops.map((t) => t.toFixed(0)).join(', ')} px)`);
   ok(!r.hits.length, `at ${width}×${height} the goal box keeps off the corner panels (${r.hits.join(', ') || 'clear'})`);
   await shot(`15-free-pops-${width}`);
 }
 await p.setViewportSize({ width: 1280, height: 720 }); await wait(200);
-await until("return document.querySelector('.sg-tally')?.textContent.includes('0/70') && document.querySelector('.sg-tally')?.textContent.includes('0/25')", 'the HUD counts stars, tokens and rooftops');
+await until("return document.querySelector('.sg-tally')?.textContent.includes('0/120') && document.querySelector('.sg-tally')?.textContent.includes('0/57')", 'the HUD counts stars, tokens and rooftops');
 ok(!(await p.locator('.sg-stage').count()), 'and has no stage box'); await line('Fly anywhere', 'the line says what Free Flight is');
 await until('return !!g.event', 'a call pops up within a few seconds', 10000); await until("return d.log.includes('call')", 'with a sound and a call line'); await readable('Free Flight HUD'); await shot('16-free-hud');
 // fps in free play, flying about
@@ -272,13 +275,13 @@ const runCourse = async (id, name, f) => {
 await runCourse('cbd', 'CBD tower slalom', '22-course');
 // a golden token: fly into it
 { const t = await G('return d.tokens[0]'); await place(t[0] + 8, t[1] - 1, t[2]); await face(t[0], t[2]); await p.keyboard.down('w'); await until('return d.free.tokens.includes(0)', 'flying into a golden token picks it up'); await p.keyboard.up('w');
-  await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/70`) && d.free.tokens.length >= 1", 'and the HUD counts it'); }
+  await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/120`) && d.free.tokens.length >= 1", 'and the HUD counts it'); }
 // a first rooftop landing: Guoco Tower
 { const r0 = await G('return d.free.roofs.length'), pd = await G("const p = g.padOf('guoco'); return [p.x, p.y, p.z]"); await place(pd[0], pd[1] + 4, pd[2]); await p.keyboard.down('c'); await until("return g.hero.state === 'stand' && g.hero.pad === 'guoco'", 'C lands on the Guoco Tower roof'); await p.keyboard.up('c');
-  await until(`return d.free.roofs.length === ${r0} + 1 && d.free.roofs.includes('guoco')`, 'a first landing there counts'); await until(`return document.querySelector('.sg-tally')?.textContent.includes('${r0 + 1}/25')`, 'and the HUD shows it'); await shot('23-roof'); await hold('Space', 400); }
+  await until(`return d.free.roofs.length === ${r0} + 1 && d.free.roofs.includes('guoco')`, 'a first landing there counts'); await until(`return document.querySelector('.sg-tally')?.textContent.includes('${r0 + 1}/57')`, 'and the HUD shows it'); await shot('23-roof'); await hold('Space', 400); }
 // the log: L opens it, every section filled in; pick a jet colour; Show me a course; L closes it
 await p.keyboard.press('l'); await until('return d.logOpen && d.paused', 'L opens the Free Flight log and pauses'); await readable('Free Flight log'); await shot('24-log');
-{ const lt = await text('.sg-log'), tk = await G('return d.free.tokens.length'); for (const s of ['Satay snatchers', 'Runaway drone', 'Stuck cat', 'Stuck kite', 'Falling tourist', 'CBD tower slalom', 'best', '✓ Guoco Tower roof', `${tk}/70`, 'Sky', 'Golden hour']) ok(lt.includes(s), `the log lists ${s}`); }
+{ const lt = await text('.sg-log'), tk = await G('return d.free.tokens.length'); for (const s of ['Satay snatchers', 'Runaway drone', 'Stuck cat', 'Stuck kite', 'Falling tourist', 'CBD tower slalom', 'best', '✓ Guoco Tower roof', `${tk}/120`, 'Sky', 'Golden hour']) ok(lt.includes(s), `the log lists ${s}`); }
 if ((await G('return d.free.stars')) >= 15) { await p.click('.sg-jets button:has-text("Gold jets")'); await until("return d.free.jet === 'gold' && g.jetColor === 0xffd45a", 'an unlocked jet colour can be picked'); }
 ok(await p.locator('.sg-jets button:has-text("Violet jets")').isDisabled(), 'a locked one cannot');
 await p.click('.sg-jets button:has-text("Golden hour")'); await until("return d.free.sky === 'golden' && d.skyNow === 'golden'", 'the log picks a golden hour sky'); await readable('Free Flight log, golden hour'); await shot('24-log-golden');
@@ -328,7 +331,7 @@ for (let k = 0; k < 4; k++) { const i = 30 + k * 10, t = await G(`return d.token
   await place(t[0], t[1] + 4, t[2]); await p.keyboard.down('c'); const got = await p.waitForFunction(`window.__skyline().free.tokens.includes(${i})`, null, { timeout: 3000, polling: 30 }).then(() => true, () => false); await p.keyboard.up('c');
   if (!got) { await place(t[0] + 8, t[1] - 1, t[2]); await face(t[0], t[2]); await p.keyboard.down('w'); await until(`return d.free.tokens.includes(${i})`, `token ${i}`); await p.keyboard.up('w'); } else ok(true, `token ${i}`);
 }
-await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/70`) && d.free.tokens.length >= 5", 'the district tokens count on the HUD');
+await until("return document.querySelector('.sg-tally')?.textContent.includes(`${d.free.tokens.length}/120`) && d.free.tokens.length >= 5", 'the district tokens count on the HUD');
 // a rooftop in each district: C lands on it
 for (const rid of ['clarke-quay', 'pinnacle', 'flyer', 'tree-east']) { const pd = await G(`const p = g.padOf('${rid}'); return [p.x, p.y, p.z, p.name]`); await place(pd[0], pd[1] + 4, pd[2]); await p.keyboard.down('c'); await until(`return g.hero.state === 'stand' && g.hero.pad === '${rid}'`, `C lands on ${pd[3]}`); await p.keyboard.up('c');
   await until(`return d.free.roofs.includes('${rid}')`, `and ${pd[3]} counts as a rooftop`); await hold('Space', 400); }
@@ -372,7 +375,7 @@ await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="tru
 const after = await G('return d.free'); ok(JSON.stringify({ ...after, at: null }) === JSON.stringify({ ...JSON.parse(before), at: null }) && after.at && after.stars > 0 && after.tokens.includes(0) && after.roofs.includes('guoco') && after.bests.cbd > 0, `after a reload the Free Flight log is all still there (${after.stars} stars)`);
 ok((await G("return JSON.parse(localStorage.getItem('skyline-run-v1')).clears")) === 2, 'and the story save is untouched');
 ok((await G("return JSON.parse(localStorage.getItem('skyline-free-v3')).v")) === 3 && (await G("return localStorage.getItem('skyline-free-v1') === null && localStorage.getItem('skyline-free-v2') === null")), 'Free Flight saves under skyline-free-v3 only');
-ok((await text('.sg-saved')).includes(`${after.stars} ★`) && / from /.test(await text('.sg-saved')) && (await text('.sg-panel-start')).includes('Continue Free Flight'), 'the start card shows the saved Free Flight progress and where it carries on'); await readable('start card with a Free Flight save');
+ok((await text('button:has-text("Continue Free Flight") .sg-saved')).includes(`${after.stars} ★`) && / from /.test(await text('button:has-text("Continue Free Flight") .sg-saved')) && (await text('.sg-panel-start')).includes('Continue Free Flight'), 'the start card shows the saved Free Flight progress and where it carries on'); await readable('start card with a Free Flight save');
 await p.click('text=Free Flight (F)'); await until("return d.mode === 'free' && g.save.stars === " + after.stars + ' && g.save.tokens.includes(0)', 'the Free Flight button carries on with it');
 await until(`return document.querySelector('.sg-tally')?.textContent.includes('${after.stars}')`, 'and the HUD shows the stars'); await until("return d.skyNow === 'golden'", 'under the golden hour sky it was left in');
 await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start' && d.skyNow === 'day'", 'and back to the menu, where the sky is day again');
@@ -391,7 +394,7 @@ ok((await G('return d.free.stars')) === 0 && (await G('return d.free.v')) === 3,
   const had = await G('return g.save.tokens.length'); ok(had === 1, 'a token earned mid-flight'); await G('d.manual(false)');
   await harvest(); await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 }); await record();
   const f = await G('return d.free'); ok(f.tokens.length === 1 && f.at && Math.hypot(f.at.x - (pad.x + 7), f.at.z - (pad.z + 3)) < 3, `a reload mid-flight keeps the token and where the hero was (${JSON.stringify(f.at)})`);
-  ok(/Fullerton Hotel/.test(await text('.sg-saved')), 'the start card says Free Flight carries on from the Fullerton Hotel roof'); await shot('39-free-saved');
+  ok(/Fullerton Hotel/.test(await text('button:has-text("Continue Free Flight") .sg-saved')), 'the start card says Free Flight carries on from the Fullerton Hotel roof'); await shot('39-free-saved');
   await p.keyboard.press('f'); await until(`return d.mode === 'free' && g.hero.pad === 'fullerton-hotel' && g.hero.state === 'stand'`, 'Free Flight carries on standing on the pad nearest where it was left');
   await p.keyboard.press('Escape'); await p.click('.sg-pause >> text=Menu'); await until("return d.screen === 'start'", 'back to the menu'); }
 

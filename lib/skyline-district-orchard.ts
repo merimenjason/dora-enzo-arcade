@@ -2,7 +2,7 @@
 // detail"). Packet D-orchard owns this file and fills it in: landmarks with solids, rows, fillers, trees, movers, pads,
 // tokens (exactly ten), the course's hoops, the Free Flight calls, stalls and loops. Packet A-orchard makes
 // public/art/skyline/orchard.glb with a node for every `model` named here, and lists its tiles in `tex` and its far levels
-// in `lods`. It stays `ready: false` (data only, met nowhere in play) until packet I turns it on. The contract is in
+// in `lods`. Packet I turned it on (`ready: true`). The contract is in
 // docs/skyline-chapters.md, "P0 contracts". Same frame as lib/skyline-districts.ts: metres, x east, z south, y up.
 //
 // Orchard Road runs west from Dhoby Ghaut (x -370) to ION (x -710), kinking at Somerset. North of it (z more negative): the
@@ -66,7 +66,7 @@ const both = (kind: Mover['kind'], speed: number, count: number, off: number): M
 ];
 
 export const DISTRICT: District = {
-  id: 'orchard', name: 'Orchard Road', bounds: { x0: -720, x1: -351, z0: -470, z1: -186 }, gate: [-575, 14, -293, PI / 2], ready: false,
+  id: 'orchard', name: 'Orchard Road', bounds: { x0: -720, x1: -351, z0: -470, z1: -186 }, gate: [-575, 14, -293, PI / 2], ready: true,
   // beside the Christmas tree, not under it: the design's spot (-560, -300) is inside the tree's lowest ring
   station: { id: 'orchard-mrt', name: 'Orchard station', line: 'North South', x: -575, y: 4, z: -293, r: 5 },
   cells: [{ x0: -500, x1: -351, z0: -470, z1: -186 }, { x0: -720, x1: -500, z0: -470, z1: -186 }],

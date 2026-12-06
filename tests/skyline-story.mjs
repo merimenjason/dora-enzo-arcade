@@ -1,5 +1,5 @@
 // Skyline Guardians: ChapterGame (lib/skyline-story.ts), the kit's contract, and the MRT hop (lib/skyline-mrt.ts), run
-// with a fixture chapter set in East Coast Park (not ready, so this also checks a chapter sees its own district before it
+// with a fixture chapter set in East Coast Park (taken out of play in memory, so this also checks a chapter sees its own district before it
 // is in play). Four stages: fly to a point from the station; a timed stage that lends the shield and puts up a meter while
 // two drones are blasted; land on a moving boat; fly in through a dome's door. A bot clears it, a seed replays it, a timer
 // running out is "Try again", and a retry resets the stage. Runs against .checks/.
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { NONE, BODY_Y, SkylineGame, insideSolid } from '../.checks/skyline-game.js';
 import { FreeFlight, FREE_PADS, STATION_PADS } from '../.checks/skyline-free.js';
 import { districtById } from '../.checks/skyline-districts.js';
-import { REGION, edgeOf } from '../.checks/skyline-world.js';
+import { edgeOf, regionFor } from '../.checks/skyline-world.js';
 import { MRT_ON, RIDE_T, liveStations, stationById, arrival } from '../.checks/skyline-mrt.js';
 import { MINDS } from '../.checks/skyline-ai.js';
 import { ChapterGame, playChapter } from '../.checks/skyline-story.js';
@@ -19,7 +19,8 @@ const run = (g, o, ticks) => { const ev = []; for (let k = 0; k < ticks; k++) ev
 const near = (g, [x, y, z], r) => Math.hypot(g.hero.x - x, g.hero.y + BODY_Y - y, g.hero.z - z) < r;
 
 // ---- the fixture: East Coast gets a rooftop and a kiosk (in memory only), and a four-stage chapter ----
-const ec = districtById('eastcoast'); ok(!ec.ready, 'East Coast is not ready yet (the fixture needs a district that is not)');
+const ec = districtById('eastcoast'); ok(ec.ready, 'East Coast is in play (switched on by packet I)'); ec.ready = false; // the fixture takes it out again, in memory only, so a chapter must still bring its own district
+
 ec.pads.push({ id: 'fx-roof', name: 'the fixture roof', x: 660, y: 12, z: 0, r: 4 });
 ec.landmarks.push({ id: 'fx-kiosk', name: 'kiosk', model: 'fx', x: 640, z: 80, rot: 0, solids: [{ k: 'box', x0: 636, x1: 644, y0: 0, y1: 6, z0: 76, z1: 84 }] });
 const POINT = [640, 30, 40], DOOR = [700, 4, 150], MID = [700, 5, 122];
@@ -53,8 +54,8 @@ const FX = { n: 9, id: 'fixture', district: 'eastcoast', name: 'Fixture', statio
   rules };
 
 // ---- the registry and the stubs ----
-ok(CHAPTERS.length === 8 && CHAPTERS.every((c, i) => c.n === i + 2 && !c.ready) && chapterByN(2).id === 'river' && chapterByN(9).district === 'eastcoast' && chapterByN(9).also.join() === 'changi', 'chapters 2 to 9 are listed in order, none ready yet');
-ok(CARDS.length === 9 && CARDS[0].n === 1 && CARDS[0].ready && CARDS.slice(1).every((c) => !c.ready), 'the chapter list: Marina Bay, then eight "Coming soon"');
+ok(CHAPTERS.length === 8 && CHAPTERS.every((c, i) => c.n === i + 2 && c.ready) && chapterByN(2).id === 'river' && chapterByN(9).district === 'eastcoast' && chapterByN(9).also.join() === 'changi', 'chapters 2 to 9 are listed in order, all ready');
+ok(CARDS.length === 9 && CARDS[0].n === 1 && CARDS[0].ready && CARDS.slice(1).every((c) => c.ready), 'the chapter list: Marina Bay, then all eight chapters ready');
 for (const c of CHAPTERS) ok(stationById(c.station) && districtById(c.district).station?.id === c.station, `chapter ${c.n} starts on ${c.station}, its district's station`);
 { const g = new ChapterGame({ seed: 1, chapter: CHAPTERS[0] }); run(g, {}, 30); ok(!g.failed && !g.won && g.goal().label.startsWith('Fly into the beacon'), 'a stub chapter runs without falling over'); }
 
@@ -65,7 +66,7 @@ for (const c of CHAPTERS) ok(stationById(c.station) && districtById(c.district).
   ok(ev.some((e) => e.k === 'district' && e.id === 'eastcoast') && g.district === 'eastcoast', 'and the banner names East Coast Park, ready or not');
   ok(g.goal().kind === 'beacon' && g.goal().label === 'Fly into the beacon to start Stage 1: Stage 1' && g.stageDef.verb === 'an idea', 'the goal is the beacon; the card has the stage\'s idea');
   ok(g.pads.some((p) => p.id === 'fx-roof') && insideSolid(640, 3, 80, 0.5, g.solids) && !FREE_PADS.some((p) => p.id === 'fx-roof'), 'the chapter flies over its own district\'s pads and solids (Free Flight does not)');
-  ok(edgeOf(800, 200, g.region).d === 0 && edgeOf(800, 200, REGION).d > 0, 'its district is flyable for the chapter, though not in Free Flight yet');
+  ok(edgeOf(800, 200, g.region).d === 0 && edgeOf(800, 200, regionFor((id) => districtById(id).ready)).d > 0, 'its district is flyable for the chapter, though not in Free Flight\'s region without it');
   ok(g.key === stageKey(9, 0) && g.key === 900, 'the stage\'s stars key'); }
 
 // ---- a bot clears the whole chapter, and a seed replays it exactly ----
@@ -110,9 +111,9 @@ for (const assist of [true, false]) for (const mind of ['casual', 'steady']) {
   Object.assign(w.hero, { x: 712, y: 3, z: 120, yaw: Math.PI / 2, state: 'fly' }); run(w, { mx: -1 }, 120); ok(w.hero.x < 716 && w.hero.x > 700, 'flying out through the side wall: held inside');
   Object.assign(w.hero, { x: 700, y: 8, z: 120, state: 'fly' }); run(w, { up: true }, 180); ok(w.hero.y > 16 && Math.abs(w.hero.x - 700) < 1e-6 && Math.abs(w.hero.z - 120) < 1e-6, 'and straight up out through the oculus'); }
 
-// ---- the MRT (off in Free Flight until packet I; on per game) ----
-{ ok(MRT_ON === false && !FREE_PADS.some((p) => p.id.endsWith('-mrt')) && !new FreeFlight({ seed: 1 }).pads.some((p) => p.id.endsWith('-mrt')), 'Free Flight has no stations yet, as before');
-  ok(STATION_PADS.length === 5 && liveStations().every((s) => s.line && s.y === 4 && !insideSolid(s.x, s.y + BODY_Y, s.z, 1.0, new FreeFlight({ seed: 1, mrt: true }).solids)), 'the five stations in play each have a line and are clear to stand on');
+// ---- the MRT (on in Free Flight since packet I; still on or off per game) ----
+{ ok(MRT_ON === true && new FreeFlight({ seed: 1 }).pads.some((p) => p.id.endsWith('-mrt')) && !new FreeFlight({ seed: 1, mrt: false }).pads.some((p) => p.id.endsWith('-mrt')), 'Free Flight has the stations (MRT_ON), and a game made with mrt: false has none');
+  ok(STATION_PADS.length === 10 && liveStations().every((s) => s.line && s.y === 4 && !insideSolid(s.x, s.y + BODY_Y, s.z, 1.0, new FreeFlight({ seed: 1, mrt: true }).solids)), 'the ten stations in play each have a line and are clear to stand on');
   const g = new FreeFlight({ seed: 1, mrt: true }); g.gap = 1e9; ok(g.pads.some((p) => p.id === 'bayfront-mrt'), 'with the MRT on, the stations are pads');
   const land = (id) => { const p = g.padOf(id); Object.assign(g.hero, { x: p.x, y: p.y + 3, z: p.z, state: 'fly', pad: null, left: null }); return run(g, { down: true }, 90); };
   let ev = land('bayfront-mrt'); ok(g.ride?.phase === 'card' && ev.some((e) => e.k === 'ride' && e.phase === 'open' && e.at === 'bayfront-mrt') && g.save.stations.includes('bayfront-mrt'), 'landing on Bayfront opens the ride card');

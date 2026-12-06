@@ -15,7 +15,7 @@ import { CHAPTER as changi } from './skyline-chapter-changi.js';
 
 /** the chapters turned on (packet I adds an id here once its chapter, district and art are in; a chapter file leaves its
  *  own `ready` false, and this list decides) */
-const LIVE: string[] = [];
+const LIVE: string[] = ['river', 'chinatown', 'gardens', 'kallang', 'sentosa', 'orchard', 'rochor', 'changi'];
 /** chapters 2 to 9, in order */
 export const CHAPTERS: Chapter[] = [river, chinatown, gardens, kallang, sentosa, orchard, rochor, changi].map((c) => ({ ...c, ready: LIVE.includes(c.id) }));
 export const chapterByN = (n: number): Chapter | null => CHAPTERS.find((c) => c.n === n) ?? null;
