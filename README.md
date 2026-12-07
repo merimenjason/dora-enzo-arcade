@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -134,6 +134,9 @@ Listed in arcade-menu order.
 | 122 | Whiskerwatch: Rodent Bastion | `/whiskerwatch` | RTS mazing tower defence |
 | 123 | Whisker Smash: Pickleball Overdrive | `/whisker-smash` | Anime sports pickleball |
 | 124 | Critter Cup: Rodent Rumble | `/critter-cup` | Auto-battler |
+| 125 | Velvet Drift: Touge Downhill | `/velvet-drift` | 3D touge drift racing |
+| 126 | Bullet Slice: Neon Dojo | `/bullet-slice` | 1-hit slow-mo action |
+| 127 | Gourd Fever: Clockwork Pegs | `/gourd-fever` | Peggle × Balatro roguelike |
 
 ## Run
 
@@ -1935,6 +1938,36 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:critter-cup` runs 12 deterministic auto-battler engine tests covering all 24 fighters, 12 snacks, 6 shop tiers, Dora & Enzo starter duo, buying/selling/rerolling with frozen slot preservation, duplicate merging to Lv. 2/3 & bonus next-tier spawns, squad-to-squad reordering/merging, stat/perk/XP/team snacks, battle choreography step emission, Cedar Shield/Velvet Dust/Thorns/Chili Splash triggers, backline frost snipes & Mochi Hop bonus acorns, 10-win Cup victory & Endless Champion Mode transition, Trophy Codex save parsing, and seed determinism. `npm run bot:critter-cup` plays full automated draft-and-battle tournament runs across multiple seeds verifying competitive 10-trophy Cup victories and clean defeat when neglecting upgrades.
 
 **Docs:** deterministic auto-battler engine in [`lib/critter-cup-game.ts`](lib/critter-cup-game.ts), painted 4-frame WebP sprite loader in [`lib/critter-cup-art.ts`](lib/critter-cup-art.ts), and 60 FPS animated Canvas arena renderer in [`lib/critter-cup-scene.ts`](lib/critter-cup-scene.ts).
+
+### 125 · Velvet Drift: Touge Downhill (`/velvet-drift`)
+
+**Play:** a Three.js 3D downhill mountain drifting game starring Dora and Enzo in a souped-up Kei-Drift truck across four banked 3D circuits (*Andes Twilight Pass*, *Marina Night Expressway*, *Bamboo Mist Ridge*, *Cloud Summit Hairpins*). Kick the tail out through sweeping hairpins with slip-angle counter-steering, hug inner red-and-white curbs for spark-showering **2× Apex Clip Bonuses**, chain up to **5× Drift Combos** to charge your **Nitro Surge**, race a live translucent **3D Ghost Truck** of your best time, and spend earned Drift Coins in **Enzo's Touge Garage** to upgrade **Grip Tires**, **Twin Turbo**, and **Coilover Suspension** (`Lv. 1–5`) plus unlock 4 custom paint liveries (*Rose Chinchilla*, *Midnight Azure*, *Golden Gourd*, *Neon Sakura*). Best times, ghosts, coins, and garage upgrades save in `localStorage` under `velvet-drift-v1`.
+
+**Controls:** `W` / `Up` throttle; `S` / `Down` brake; `A` / `D` or `Left` / `Right` steer & counter-steer; `Shift` handbrake drift initiation; `Space` Nitro Surge; `R` quick restart; `M` mute; `P` / `Esc` pause. On-screen touch steer, drift, and Nitro controls included.
+
+**Tests:** `npm run test:velvet-drift` runs 12 deterministic engine tests covering all 4 3D spline circuits, save parsing & migration, throttle/brake dynamics, handbrake slip-angle drifting, drift chaining/combos, 2× Apex Clip detection, Nitro Surge speed boost, guardrail rebound, Ghost Racer sampling/interpolation, run reward payout, Garage upgrades/liveries, and seed determinism. `npm run bot:velvet-drift` runs a lookahead apex-clipping racing bot across all 4 circuits (2 circuits under `--quick` in `npm test`) verifying Gold-medal finishes plus an idle-car DNF check.
+
+**Docs:** 3D spline & drift physics engine in [`lib/velvet-drift-game.ts`](lib/velvet-drift-game.ts), Three.js 3D touge world & Kei-truck renderer in [`lib/velvet-drift-scene.ts`](lib/velvet-drift-scene.ts), and RPM-coupled engine synth in [`app/velvet-drift/sound.ts`](app/velvet-drift/sound.ts).
+
+### 126 · Bullet Slice: Neon Dojo (`/bullet-slice`)
+
+**Play:** a 1-hit slow-mo synth-noir action game (*Katana ZERO × Superhot*) across **15 hand-crafted neon rooftop stages** in three acts (*Neon Alleys*, *Sky-Rail Express*, and *Lord Iron-Beak's Penthouse*, ending in a 3-phase **Samurai Iron-Beak Boss** duel). Hold to bend time down to **12% Chromatic Slow-Mo**, aim a razor dash-slash through enemies, shatterable glass panes, and pulsing laser gates, and **deflect enemy bullets straight back into shooters** with an `85ms` hit-stop parry freeze and `+40%` Focus refund. Swap freely between **Dora** (*Rose-Silk Katana*: longer dash & wider deflection arc) and **Enzo** (*Azure Twin-Blade*: faster Focus regen & direct Armadillo shield shatter). Every cleared stage immediately plays back your run at **1× real-time movie speed** with `S / A / B` rank par medals saved under `bullet-slice-v1`.
+
+**Controls:** `W` `A` `S` `D` / Arrow Keys move; **Hold Left-Click** (or `Space` / `Shift`) bend time & aim katana dash, **Release** to slash & deflect bullets; `Q` / `Tab` swap Dora & Enzo; `R` instant `0.1s` restart; `Space` / `Enter` advance from Replay; `M` mute; `Esc` stage select.
+
+**Tests:** `npm run test:bullet-slice` runs 12 deterministic engine tests covering all 15 rooms, Focus slow-mo dilation & regen, wall-clipped dashes, shatterable glass, 1-hit kills, bullet deflection & return-to-sender hits, Dora vs Enzo shield mechanics, laser gate timing, 1-hit death & instant restart, real-time 1× replay recording, 3-phase Samurai Condor Boss victory, and `bullet-slice-v1` save parsing. `npm run bot:bullet-slice` runs a BFS-routing ninja bot across all 15 stages (5 stages under `--quick` in `npm test`) verifying S-rank clears, boss defeat, replay playback, and 1-hit death.
+
+**Docs:** 1-hit slow-mo engine & replay recorder in [`lib/bullet-slice-game.ts`](lib/bullet-slice-game.ts), synth-noir Canvas renderer in [`lib/bullet-slice-scene.ts`](lib/bullet-slice-scene.ts), and procedural parry/slash audio in [`app/bullet-slice/sound.ts`](app/bullet-slice/sound.ts).
+
+### 127 · Gourd Fever: Clockwork Pegs (`/gourd-fever`)
+
+**Play:** a kinetic brass-and-velvet *Peggle × Balatro* clockwork pegboard roguelike across **10 escalating Antes** plus **Endless Fever Mode**. Aim and fire **6 Specialty Orbs** (*Andean Brass*, *Twin Split-Seed*, *Enzo's Meteor*, *Dora's Velvet Ghost*, *Volt Acorn*, *Gravity Plum*) into sub-stepped rigid-body boards packed with spinning brass gear wheels (`+1 Mult`), paired warp portals, emerald Bomb pegs, cyan `×2` Mult pegs, amber **Fever Pegs**, and a gliding bottom **Free-Ball Catch Bucket** (`+1 Orb` & `+2 Mult`). Every bounce climbs a pentatonic marimba scale while stacking exponential **Chips × Mult** combos—triggering **dramatic slow-mo camera zoom** on the final Fever Pegs and a rainbow **FEVER TIME! ×3** eruption on clear. Between Antes, spend Gourd Coins in **Enzo's Relic Vault** to draft up to 6 active rule-breaking **Relics** from a pool of 18 (*Twin Launcher*, *Echo Prism*, *Acorn Storm*, *Glass Monocle*, *Overclock Gear*, *Golden Bucket*, and more). High scores, victories, and unlocked Relics save under `gourd-fever-v1`.
+
+**Controls:** Move mouse (or `A`/`D` / `Left`/`Right`) to aim launcher; **Click** or `Space` / `Enter` launch orb; `1–6` or `Q`/`E` switch Specialty Orb; `M` mute; `R` new run.
+
+**Tests:** `npm run test:gourd-fever` runs 12 deterministic physics & roguelike engine tests covering all 10 boards, 6 specialty orbs, 18 relics, sub-stepped trajectory & elastic rebounds, anti-stall auto-shatter, spinning gear boost & *Overclock Gear*, portal teleportation, Free-Ball bucket catch, peg types & relic multipliers, specialty orb triggers, dramatic slow-mo Fever zoom, `FEVER TIME!` board clear, Enzo's Relic Vault shop & Endless Mode, and `gourd-fever-v1` save parsing. `npm run bot:gourd-fever` runs a lookahead pegboard bot across Antes 1–10 (Antes 1–4 under `--quick` in `npm test`) verifying full 10-Ante victory, Endless Ante 11 progression, and failed-Ante `RUN_OVER`.
+
+**Docs:** sub-stepped physics & relic engine in [`lib/gourd-fever-game.ts`](lib/gourd-fever-game.ts), brass clockwork Canvas renderer in [`lib/gourd-fever-scene.ts`](lib/gourd-fever-scene.ts), and rising pentatonic marimba synth in [`app/gourd-fever/sound.ts`](app/gourd-fever/sound.ts).
 
 ## Validation
 
