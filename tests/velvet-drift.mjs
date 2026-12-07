@@ -55,6 +55,18 @@ test('4 circuits compile with valid 3D downhill splines & target times', () => {
         Number.isFinite(world.y) &&
         Number.isFinite(world.z),
     );
+    // Ensure non-adjacent track sections never loop back and clip their cliff aprons
+    for (let i = 0; i < compiled.samples.length; i += 4) {
+      const a = compiled.samples[i];
+      for (let j = i + 45; j < compiled.samples.length; j += 4) {
+        const b = compiled.samples[j];
+        const xz = Math.hypot(a.x - b.x, a.z - b.z);
+        assert.ok(
+          xz >= 45,
+          `${def.id} spline self-overlap at s=${a.s} & s=${b.s} (xz=${xz.toFixed(1)}m)`,
+        );
+      }
+    }
   }
 });
 

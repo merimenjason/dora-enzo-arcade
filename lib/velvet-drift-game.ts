@@ -212,15 +212,15 @@ export const TRACKS: readonly TrackDef[] = [
     },
     segments: [
       { len: 140, curvature: 0.0, grade: -0.04, banking: 0.0 },
-      { len: 170, curvature: 0.011, grade: -0.06, banking: 0.06 },
-      { len: 110, curvature: 0.0, grade: -0.05, banking: 0.0 },
-      { len: 185, curvature: -0.014, grade: -0.07, banking: -0.08 },
-      { len: 100, curvature: 0.006, grade: -0.05, banking: 0.03 },
-      { len: 190, curvature: 0.0185, grade: -0.08, banking: 0.1 },
-      { len: 120, curvature: 0.0, grade: -0.05, banking: 0.0 },
-      { len: 195, curvature: -0.0175, grade: -0.07, banking: -0.09 },
-      { len: 130, curvature: 0.01, grade: -0.06, banking: 0.05 },
-      { len: 140, curvature: 0.0, grade: -0.03, banking: 0.0 },
+      { len: 155, curvature: 0.0115, grade: -0.06, banking: 0.06 },
+      { len: 115, curvature: 0.0, grade: -0.05, banking: 0.0 },
+      { len: 165, curvature: -0.014, grade: -0.07, banking: -0.08 },
+      { len: 120, curvature: 0.005, grade: -0.05, banking: 0.03 },
+      { len: 150, curvature: 0.0165, grade: -0.08, banking: 0.1 },
+      { len: 130, curvature: 0.0, grade: -0.05, banking: 0.0 },
+      { len: 160, curvature: -0.0165, grade: -0.07, banking: -0.09 },
+      { len: 145, curvature: 0.011, grade: -0.06, banking: 0.05 },
+      { len: 200, curvature: 0.0, grade: -0.03, banking: 0.0 },
     ],
   },
   {
@@ -261,16 +261,16 @@ export const TRACKS: readonly TrackDef[] = [
     },
     segments: [
       { len: 150, curvature: 0.0, grade: -0.03, banking: 0.0 },
-      { len: 190, curvature: -0.013, grade: -0.05, banking: -0.07 },
-      { len: 160, curvature: 0.0155, grade: -0.06, banking: 0.08 },
-      { len: 120, curvature: 0.0, grade: -0.04, banking: 0.0 },
-      { len: 170, curvature: 0.0205, grade: -0.07, banking: 0.11 },
-      { len: 145, curvature: -0.0195, grade: -0.07, banking: -0.1 },
-      { len: 110, curvature: 0.004, grade: -0.04, banking: 0.02 },
-      { len: 210, curvature: -0.015, grade: -0.06, banking: -0.08 },
-      { len: 185, curvature: 0.019, grade: -0.08, banking: 0.1 },
-      { len: 110, curvature: -0.01, grade: -0.05, banking: -0.05 },
-      { len: 130, curvature: 0.0, grade: -0.02, banking: 0.0 },
+      { len: 160, curvature: -0.013, grade: -0.05, banking: -0.07 },
+      { len: 155, curvature: 0.0155, grade: -0.06, banking: 0.08 },
+      { len: 130, curvature: 0.0, grade: -0.04, banking: 0.0 },
+      { len: 140, curvature: 0.0185, grade: -0.07, banking: 0.11 },
+      { len: 145, curvature: -0.0185, grade: -0.07, banking: -0.1 },
+      { len: 130, curvature: 0.004, grade: -0.04, banking: 0.02 },
+      { len: 165, curvature: -0.0145, grade: -0.06, banking: -0.08 },
+      { len: 155, curvature: 0.0175, grade: -0.08, banking: 0.1 },
+      { len: 140, curvature: -0.011, grade: -0.05, banking: -0.05 },
+      { len: 210, curvature: 0.0, grade: -0.02, banking: 0.0 },
     ],
   },
   {
@@ -311,17 +311,18 @@ export const TRACKS: readonly TrackDef[] = [
     },
     segments: [
       { len: 130, curvature: 0.0, grade: -0.05, banking: 0.0 },
-      { len: 165, curvature: 0.018, grade: -0.08, banking: 0.09 },
-      { len: 155, curvature: -0.021, grade: -0.08, banking: -0.1 },
-      { len: 95, curvature: 0.0, grade: -0.06, banking: 0.0 },
-      { len: 175, curvature: 0.023, grade: -0.09, banking: 0.11 },
-      { len: 120, curvature: -0.012, grade: -0.06, banking: -0.06 },
-      { len: 180, curvature: -0.0225, grade: -0.09, banking: -0.11 },
-      { len: 100, curvature: 0.0, grade: -0.05, banking: 0.0 },
-      { len: 170, curvature: 0.022, grade: -0.08, banking: 0.1 },
-      { len: 160, curvature: -0.02, grade: -0.08, banking: -0.09 },
-      { len: 190, curvature: 0.014, grade: -0.07, banking: 0.07 },
-      { len: 160, curvature: 0.0, grade: -0.04, banking: 0.0 },
+      { len: 130, curvature: 0.0175, grade: -0.08, banking: 0.09 },
+      { len: 145, curvature: -0.0195, grade: -0.08, banking: -0.1 },
+      { len: 120, curvature: 0.0, grade: -0.06, banking: 0.0 },
+      { len: 135, curvature: 0.0205, grade: -0.09, banking: 0.11 },
+      { len: 145, curvature: -0.016, grade: -0.06, banking: -0.08 },
+      { len: 120, curvature: -0.011, grade: -0.08, banking: -0.06 },
+      { len: 140, curvature: 0.0195, grade: -0.08, banking: 0.1 },
+      { len: 145, curvature: -0.019, grade: -0.08, banking: -0.1 },
+      { len: 150, curvature: 0.017, grade: -0.08, banking: 0.09 },
+      { len: 150, curvature: -0.012, grade: -0.06, banking: -0.06 },
+      { len: 140, curvature: 0.012, grade: -0.06, banking: 0.06 },
+      { len: 150, curvature: 0.0, grade: -0.04, banking: 0.0 },
     ],
   },
   {
@@ -362,17 +363,18 @@ export const TRACKS: readonly TrackDef[] = [
     },
     segments: [
       { len: 140, curvature: 0.0, grade: -0.06, banking: 0.0 },
-      { len: 185, curvature: -0.017, grade: -0.09, banking: -0.09 },
-      { len: 180, curvature: 0.0225, grade: -0.1, banking: 0.11 },
-      { len: 110, curvature: 0.0, grade: -0.07, banking: 0.0 },
-      { len: 190, curvature: -0.024, grade: -0.1, banking: -0.12 },
-      { len: 165, curvature: 0.021, grade: -0.09, banking: 0.1 },
-      { len: 130, curvature: -0.011, grade: -0.06, banking: -0.05 },
-      { len: 185, curvature: 0.0245, grade: -0.1, banking: 0.12 },
-      { len: 175, curvature: -0.022, grade: -0.09, banking: -0.11 },
-      { len: 155, curvature: 0.016, grade: -0.08, banking: 0.08 },
-      { len: 185, curvature: -0.018, grade: -0.08, banking: -0.09 },
-      { len: 180, curvature: 0.0, grade: -0.04, banking: 0.0 },
+      { len: 145, curvature: -0.0165, grade: -0.09, banking: -0.09 },
+      { len: 150, curvature: 0.0205, grade: -0.1, banking: 0.11 },
+      { len: 135, curvature: 0.0, grade: -0.07, banking: 0.0 },
+      { len: 145, curvature: -0.0215, grade: -0.1, banking: -0.12 },
+      { len: 155, curvature: 0.0195, grade: -0.09, banking: 0.1 },
+      { len: 140, curvature: -0.011, grade: -0.06, banking: -0.05 },
+      { len: 145, curvature: 0.0215, grade: -0.1, banking: 0.12 },
+      { len: 155, curvature: -0.0205, grade: -0.09, banking: -0.11 },
+      { len: 165, curvature: 0.0165, grade: -0.08, banking: 0.08 },
+      { len: 165, curvature: -0.0155, grade: -0.08, banking: -0.08 },
+      { len: 165, curvature: 0.015, grade: -0.07, banking: 0.08 },
+      { len: 175, curvature: 0.0, grade: -0.04, banking: 0.0 },
     ],
   },
 ];
@@ -552,7 +554,8 @@ export function trackToWorld(
   heightOffset = 0,
 ): { x: number; y: number; z: number; sample: SplineSample } {
   const sample = sampleTrackAt(track, s);
-  const bankLift = lateral * Math.sin(sample.banking) * 0.45;
+  // Inward-banked touge camber: outside of turn rises, inside dips
+  const bankLift = -lateral * Math.sin(sample.banking) * 0.45;
   return {
     x: sample.x + sample.rightX * lateral,
     y: sample.y + bankLift + heightOffset,
@@ -1511,8 +1514,8 @@ export function stepGame(
   state.suspensionRoll +=
     (targetRoll - state.suspensionRoll) * Math.min(1, dt * 10);
 
-  // Guardrail Collision & Sparks (never gets stuck!)
-  const wallLimit = track.def.roadHalfWidth - 0.68;
+  // Guardrail Collision & Sparks (never gets stuck, keeps full drifted chassis inside rails!)
+  const wallLimit = track.def.roadHalfWidth - 0.95;
   if (state.wallScrapeTimer > 0) {
     state.wallScrapeTimer = Math.max(0, state.wallScrapeTimer - dt);
     if (state.wallScrapeTimer === 0) state.sparkSide = 0;
