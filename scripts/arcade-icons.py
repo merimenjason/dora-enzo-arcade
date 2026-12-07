@@ -117,6 +117,7 @@ HIGH_RES_SINGLES = {
  'velvet-drift': 'single-velvet-drift.png',
  'bullet-slice': 'single-bullet-slice.png',
  'gourd-fever': 'single-gourd-fever.png',
+ 'andes-wings': 'single-andes-wings.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

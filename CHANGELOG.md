@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 08-12-2026
+
+### Added
+
+- **Andes Wings: Skyline Gliders** (`/andes-wings`, game 128): a Three.js 3D open-sky Andean wingsuit & glider odyssey starring **Dora** and **Enzo** flying side-by-side (active pilot + live 3D AI wingman in formation, instant mid-flight tag-swap with `Q`). Features a shared analytic continuous Andean heightfield (zero terrain/ring/camera clipping), 4 open-sky 3D worlds (*Sunlit Cloudspire*, *Sakura Wind-Canyon*, *Starlight Aurora Peak* with a custom GLSL animated Northern Lights shader sky, and *Emerald Mist Archipelago* with turning brass windmills), dive-to-swoop aerodynamics, swirling Updraft Thermals, Whisker Graze proximity combos (×1–×5), 360° Barrel Rolls, Jet-Puff Boost, Expedition Run (12 Sky Rings → Summit Sanctuary landing) + Zen Free-Flight Mode, Enzo's Sky-Loft Workshop (Lv. 1–5 upgrades + 4 Silk Wing Styles), speed-coupled alpine wind & pentatonic harp Web Audio synth, 512×512 arcade icon, and persistent saves (`andes-wings-v1`).
+
 ## 07-12-2026
 
 ### Added

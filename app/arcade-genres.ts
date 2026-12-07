@@ -141,4 +141,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/velvet-drift': ['sports', 'action'],
  '/bullet-slice': ['action', 'arcade'],
  '/gourd-fever': ['roguelite', 'arcade'],
+ '/andes-wings': ['adventure', 'cozy'],
 };

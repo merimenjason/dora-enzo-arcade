@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -137,6 +137,7 @@ Listed in arcade-menu order.
 | 125 | Velvet Drift: Touge Downhill | `/velvet-drift` | 3D touge drift racing |
 | 126 | Bullet Slice: Neon Dojo | `/bullet-slice` | 1-hit slow-mo action |
 | 127 | Gourd Fever: Clockwork Pegs | `/gourd-fever` | Peggle × Balatro roguelike |
+| 128 | Andes Wings: Skyline Gliders | `/andes-wings` | 3D Andean wingsuit glider |
 
 ## Run
 
@@ -1968,6 +1969,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:gourd-fever` runs 12 deterministic physics & roguelike engine tests covering all 10 boards, 6 specialty orbs, 18 relics, sub-stepped trajectory & elastic rebounds, anti-stall auto-shatter, spinning gear boost & *Overclock Gear*, portal teleportation, Free-Ball bucket catch, peg types & relic multipliers, specialty orb triggers, dramatic slow-mo Fever zoom, `FEVER TIME!` board clear, Enzo's Relic Vault shop & Endless Mode, and `gourd-fever-v1` save parsing. `npm run bot:gourd-fever` runs a lookahead pegboard bot across Antes 1–10 (Antes 1–4 under `--quick` in `npm test`) verifying full 10-Ante victory, Endless Ante 11 progression, and failed-Ante `RUN_OVER`.
 
 **Docs:** sub-stepped physics & relic engine in [`lib/gourd-fever-game.ts`](lib/gourd-fever-game.ts), brass clockwork Canvas renderer in [`lib/gourd-fever-scene.ts`](lib/gourd-fever-scene.ts), and rising pentatonic marimba synth in [`app/gourd-fever/sound.ts`](app/gourd-fever/sound.ts).
+
+### 128 · Andes Wings: Skyline Gliders (`/andes-wings`)
+
+**Play:** a Three.js 3D open-sky Andean wingsuit & glider odyssey starring **Dora** and **Enzo** flying side-by-side (active pilot + live 3D AI wingman in formation!). Launch off the Cloudspire wooden dock across **4 handcrafted 3D open-sky worlds** (*Sunlit Cloudspire*, *Sakura Wind-Canyon* with floating lanterns & crimson torii sky-gates, *Starlight Aurora Peak* with a live GLSL Northern Lights shader sky, and *Emerald Mist Archipelago* with turning brass windmills). Pitch down to fold your silk wings and dive for thrilling speed, pull up to swoop over alpine valleys, ride towering swirling **Updraft Thermals**, skim cliffs & stone arches for **Whisker Graze ×5** proximity combos, pull 360° **Barrel Rolls**, thread **12 Sky Rings** & Golden Rosehip trails, and touch down on the glowing **Summit Sanctuary** for Gold/Silver/Bronze medals & **Sky Feathers** — or relax infinitely in **Zen Free-Flight Mode**. Spend Sky Feathers in **Enzo's Sky-Loft Workshop** to upgrade **Andean Silk Wings**, **Thermal Whiskers**, and **Jet-Puff Breeze** (`Lv. 1–5`) and unlock 4 custom Silk Wing Styles (*Rose-Silk Classic*, *Cobalt Starlight*, *Golden Condor*, *Sakura Prism*) saved under `andes-wings-v1`.
+
+**Controls:** `W` / `S` (or `Up` / `Down`) climb / dive (`I` toggles Natural vs Flight-Sim pitch); `A` / `D` (or `Left` / `Right`) roll & carve; `Space` / `Shift` Jet-Puff Boost; `E` Barrel Roll; `Q` tag-swap Dora & Enzo mid-flight; `P` pause; `R` restart flight.
+
+**Tests:** `npm run test:andes-wings` runs 14 deterministic 3D flight engine tests covering all 4 worlds, strict mathematical terrain-clearance verification (zero clipping for all Sky Rings, Rosehips & Sanctuaries), save parsing, dive-to-swoop aerodynamics, roll-coupled carving, Jet-Puff Boost, Updraft Thermals, Whisker Graze proximity combos, Sky Ring & Rosehip scoring, Dora/Enzo tag-swap & Barrel Rolls, Velvet Dust-Bath Poof safe recovery, Summit Sanctuary landings, Enzo's Sky-Loft upgrades & Wing Styles, and Zen Free-Flight determinism. `npm run bot:andes-wings` flies an autonomous 3D autopilot across all 4 worlds (2 worlds under `--quick` in `npm test`) threading all 12 Sky Rings and landing cleanly at the Summit Sanctuary plus verifying Zen Free-Flight.
+
+**Docs:** 3D flight & shared heightfield engine in [`lib/andes-wings-game.ts`](lib/andes-wings-game.ts), Three.js GLSL Aurora/Andean world & dual-chinchilla renderer in [`lib/andes-wings-scene.ts`](lib/andes-wings-scene.ts), and speed-coupled alpine wind & harp synth in [`app/andes-wings/sound.ts`](app/andes-wings/sound.ts).
 
 ## Validation
 
