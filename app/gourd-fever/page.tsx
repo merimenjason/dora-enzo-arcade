@@ -122,6 +122,164 @@ function writeSave(s: GourdFeverSave): void {
   }
 }
 
+function ChinchillaPortrait({
+  who,
+  size = 54,
+}: {
+  who: 'dora' | 'enzo';
+  size?: number;
+}) {
+  const isDora = who === 'dora';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      className={`gf-portrait gf-portrait-${who}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id={`gf-bg-${who}`} cx="50%" cy="40%" r="55%">
+          <stop offset="0%" stopColor={isDora ? '#7a2048' : '#2a2252'} />
+          <stop offset="100%" stopColor="#1b091c" />
+        </radialGradient>
+        <radialGradient id={`gf-fur-${who}`} cx="38%" cy="35%" r="62%">
+          <stop offset="0%" stopColor={isDora ? '#fffdf8' : '#d5dae4'} />
+          <stop offset="65%" stopColor={isDora ? '#efe1ce' : '#83899a'} />
+          <stop offset="100%" stopColor={isDora ? '#c2ab93' : '#4a4f5e'} />
+        </radialGradient>
+      </defs>
+      <circle
+        cx="32"
+        cy="32"
+        r="30"
+        fill={`url(#gf-bg-${who})`}
+        stroke="#e8b954"
+        strokeWidth="2.5"
+      />
+      {/* Big velvety round chinchilla ears */}
+      <ellipse
+        cx="16"
+        cy="20"
+        rx="10"
+        ry="12"
+        transform="rotate(-22 16 20)"
+        fill={isDora ? '#f4eadc' : '#73798a'}
+        stroke="#2c1718"
+        strokeWidth="1.8"
+      />
+      <ellipse
+        cx="16"
+        cy="21"
+        rx="6"
+        ry="7.5"
+        transform="rotate(-22 16 21)"
+        fill={isDora ? '#f7a6ba' : '#b797a8'}
+      />
+      <ellipse
+        cx="48"
+        cy="20"
+        rx="10"
+        ry="12"
+        transform="rotate(22 48 20)"
+        fill={isDora ? '#f4eadc' : '#73798a'}
+        stroke="#2c1718"
+        strokeWidth="1.8"
+      />
+      <ellipse
+        cx="48"
+        cy="21"
+        rx="6"
+        ry="7.5"
+        transform="rotate(22 48 21)"
+        fill={isDora ? '#f7a6ba' : '#b797a8'}
+      />
+      {/* Fluffy head */}
+      <ellipse
+        cx="32"
+        cy="36"
+        rx="20"
+        ry="17"
+        fill={`url(#gf-fur-${who})`}
+        stroke="#2c1718"
+        strokeWidth="2"
+      />
+      {/* Muzzle & rosy cheeks */}
+      <ellipse
+        cx="32"
+        cy="42"
+        rx="11"
+        ry="7"
+        fill={isDora ? '#fffaf3' : '#e6e8f0'}
+      />
+      <ellipse cx="21" cy="40" rx="4" ry="2.4" fill="rgba(255,126,162,0.45)" />
+      <ellipse cx="43" cy="40" rx="4" ry="2.4" fill="rgba(255,126,162,0.45)" />
+      <ellipse cx="32" cy="39.5" rx="3.2" ry="2.1" fill="#ec839e" />
+      {/* Glossy eyes */}
+      <circle cx="24.5" cy="34.5" r="3.4" fill="#180d18" />
+      <circle cx="23.5" cy="33.3" r="1.3" fill="#ffffff" />
+      <circle cx="39.5" cy="34.5" r="3.4" fill="#180d18" />
+      <circle cx="38.5" cy="33.3" r="1.3" fill="#ffffff" />
+      {isDora ? (
+        <>
+          {/* Dora's brass steampunk aviator goggles */}
+          <line
+            x1="15"
+            y1="24"
+            x2="49"
+            y2="24"
+            stroke="#73430e"
+            strokeWidth="3"
+          />
+          <circle
+            cx="24.5"
+            cy="23.5"
+            r="6.2"
+            fill="#4de4ff"
+            stroke="#f5cf72"
+            strokeWidth="2.4"
+          />
+          <circle
+            cx="39.5"
+            cy="23.5"
+            r="6.2"
+            fill="#4de4ff"
+            stroke="#f5cf72"
+            strokeWidth="2.4"
+          />
+          <circle cx="22.8" cy="21.8" r="1.8" fill="rgba(255,255,255,0.8)" />
+          <circle cx="37.8" cy="21.8" r="1.8" fill="rgba(255,255,255,0.8)" />
+        </>
+      ) : (
+        <>
+          {/* Enzo's brass monocle & ruby velvet bowtie */}
+          <circle
+            cx="39.5"
+            cy="34.5"
+            r="6"
+            fill="rgba(125,249,255,0.22)"
+            stroke="#ffd970"
+            strokeWidth="2"
+          />
+          <polygon
+            points="32,52 22,47 22,57"
+            fill="#d92662"
+            stroke="#ffd970"
+            strokeWidth="1.2"
+          />
+          <polygon
+            points="32,52 42,47 42,57"
+            fill="#d92662"
+            stroke="#ffd970"
+            strokeWidth="1.2"
+          />
+          <circle cx="32" cy="52" r="2.6" fill="#ffd970" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export default function GourdFeverPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameRef = useRef<GourdFeverGame | null>(null);
@@ -591,16 +749,27 @@ export default function GourdFeverPage() {
             {/* Title Modal */}
             {hud.state === 'TITLE' && (
               <dialog open className="gf-dialog" aria-label="Gourd Fever Title">
-                <h2>Gourd Fever</h2>
+                <div className="gf-title-hero">
+                  <div className="gf-duo-portraits">
+                    <ChinchillaPortrait who="dora" size={56} />
+                    <ChinchillaPortrait who="enzo" size={56} />
+                  </div>
+                  <div>
+                    <span className="gf-duo-kicker">
+                      Dora &amp; Enzo’s Clockwork Cabinet
+                    </span>
+                    <h2>Gourd Fever</h2>
+                  </div>
+                </div>
                 <p className="gf-dialog-sub">
-                  Clockwork Peggle × Balatro Roguelike! Aim weighted specialty
-                  orbs across 10 spinning-gear boards, stack 18 rule-breaking
-                  Relics in Enzo’s Vault, and clear all Amber Fever Pegs for
-                  slow-mo <strong>FEVER TIME! ×3</strong>.
+                  Aim Dora’s brass chinchilla cannon across 10 spinning-gear
+                  boards, catch Free Orbs in Enzo’s gliding cart, stack 18
+                  Relics in Enzo’s Vault, and clear all Glowing Acorn Fever Pegs
+                  for slow-mo <strong>FEVER TIME! ×3</strong>.
                 </p>
                 <div className="gf-legend-grid">
                   <div className="gf-legend-item">
-                    <strong>Amber Fever Pegs</strong>
+                    <strong>Amber Acorn Fever Pegs</strong>
                     +50 Chips · Clear all for ×3 Fever Clear!
                   </div>
                   <div className="gf-legend-item">
@@ -608,12 +777,12 @@ export default function GourdFeverPage() {
                     Doubles live shot Multiplier!
                   </div>
                   <div className="gf-legend-item">
-                    <strong>Emerald Bombs & Gears</strong>
-                    Chain explosions & spinning +Mult cogs!
+                    <strong>Paw-Coins &amp; Gears</strong>
+                    Spend at Enzo’s Vault · Spinning +Mult cogs!
                   </div>
                   <div className="gf-legend-item">
-                    <strong>Free-Ball Bucket</strong>
-                    Catch orbs for +1 Free Orb & +2 Mult!
+                    <strong>Enzo’s Catch Cart</strong>
+                    Catch orbs for +1 Free Orb &amp; +2 Mult!
                   </div>
                 </div>
                 <div className="gf-save-strip">
@@ -648,12 +817,15 @@ export default function GourdFeverPage() {
                 aria-label="Enzo's Relic Vault Shop"
               >
                 <div className="gf-shop-header">
-                  <div>
-                    <h2>Enzo’s Relic Vault</h2>
-                    <p className="gf-dialog-sub" style={{ marginBottom: 0 }}>
-                      Ante {hud.ante} Cleared! Equip rule-breaking Relics before
-                      Ante {hud.ante + 1}.
-                    </p>
+                  <div className="gf-shop-keeper">
+                    <ChinchillaPortrait who="enzo" size={50} />
+                    <div>
+                      <h2>Enzo’s Relic Vault</h2>
+                      <p className="gf-dialog-sub" style={{ marginBottom: 0 }}>
+                        Ante {hud.ante} Cleared! Pick rule-breaking Relics
+                        before Ante {hud.ante + 1}.
+                      </p>
+                    </div>
                   </div>
                   <span className="gf-shop-coins">${hud.coins}</span>
                 </div>

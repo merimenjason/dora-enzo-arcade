@@ -70,13 +70,34 @@ function drawClockworkBackground(
     ctx.stroke();
   }
 
-  // Subtle Golden Gourd emblem silhouette in center felt
+  // Engraved Twin-Chinchilla & Golden Gourd Royal Crest in center felt
   ctx.rotate(-g.time * 0.08);
-  ctx.fillStyle = 'rgba(232, 185, 84, 0.045)';
+  ctx.fillStyle = 'rgba(232, 185, 84, 0.055)';
+  ctx.strokeStyle = 'rgba(232, 185, 84, 0.09)';
+  ctx.lineWidth = 1.6;
+  // Center Golden Gourd silhouette
   ctx.beginPath();
-  ctx.arc(0, 18, 44, 0, Math.PI * 2);
-  ctx.arc(0, -24, 24, 0, Math.PI * 2);
+  ctx.arc(0, 22, 34, 0, Math.PI * 2);
+  ctx.arc(0, -14, 20, 0, Math.PI * 2);
   ctx.fill();
+  // Flanking Dora (left) & Enzo (right) chinchilla crests
+  for (const sx of [-1, 1]) {
+    ctx.save();
+    ctx.translate(sx * 74, 8);
+    // Round chinchilla head & big velvety ears silhouette
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-15, -20, 12, 14, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(15, -20, 12, 14, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle gold crest ring around each silhouette
+    ctx.beginPath();
+    ctx.arc(0, -4, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 
   // Rainbow FEVER TIME! background celebration rays
@@ -129,7 +150,7 @@ function drawCabinetFrame(
   ctx.fillRect(0, 0, BOARD_W, WALL_TOP);
 
   // Brass rivets along side rails
-  for (let y = 44; y < BOARD_H - 20; y += 54) {
+  for (let y = 58; y < BOARD_H - 20; y += 54) {
     for (const rx of [14, BOARD_W - 14]) {
       ctx.beginPath();
       ctx.arc(rx, y, 4.2, 0, Math.PI * 2);
@@ -140,6 +161,23 @@ function drawCabinetFrame(
       ctx.fillStyle = '#ffe599';
       ctx.fill();
     }
+  }
+
+  // Ornate brass Chinchilla Medallions at top-left & top-right cabinet corners
+  for (const cx of [14, BOARD_W - 14]) {
+    ctx.save();
+    ctx.translate(cx, 13);
+    ctx.fillStyle = '#5c370b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8dd8c';
+    ctx.beginPath();
+    ctx.arc(0, 1.5, 5.2, 0, Math.PI * 2);
+    ctx.arc(-4.2, -4.5, 3.2, 0, Math.PI * 2);
+    ctx.arc(4.2, -4.5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // Bottom velvet gutter shadow
@@ -432,7 +470,7 @@ function drawPegs(ctx: CanvasRenderingContext2D, g: GourdFeverGame): void {
     );
     ctx.fill();
 
-    // Crisp symbol badges on special pegs
+    // Crisp symbol badges on special pegs (Chinchilla Paw-Coins & Rosehip/Acorn Fever Treats!)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (peg.kind === 'mult') {
@@ -440,18 +478,46 @@ function drawPegs(ctx: CanvasRenderingContext2D, g: GourdFeverGame): void {
       ctx.font = '900 10px ui-monospace, SFMono-Regular, monospace';
       ctx.fillText(monocle ? '×2.5' : '×2', peg.x, peg.y + 0.5);
     } else if (peg.kind === 'coin') {
+      // Cute 3-toe chinchilla paw-coin stamp!
       ctx.fillStyle = '#5c3400';
-      ctx.font = '900 11px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillText('$', peg.x, peg.y + 1);
+      ctx.beginPath();
+      ctx.ellipse(peg.x, peg.y + 2.2, 3.8, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const [tx, ty] of [
+        [-3.4, -2.2],
+        [0, -3.5],
+        [3.4, -2.2],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(peg.x + tx, peg.y + ty, 1.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (peg.kind === 'bomb') {
       ctx.fillStyle = '#042e18';
       ctx.font = '900 11px ui-sans-serif, system-ui, sans-serif';
       ctx.fillText('✹', peg.x, peg.y + 0.5);
     } else if (peg.kind === 'fever') {
-      ctx.fillStyle = 'rgba(255, 252, 224, 0.9)';
+      // Sculpted golden-acorn cap & tiny stem (Dora & Enzo's favorite glowing treat!)
+      ctx.fillStyle = peg.hit ? '#ffe599' : '#6e2806';
       ctx.beginPath();
-      ctx.arc(peg.x, peg.y, 2.5, 0, Math.PI * 2);
+      ctx.arc(
+        peg.x,
+        peg.y - r * 0.18,
+        r * 0.88,
+        Math.PI * 1.12,
+        Math.PI * 1.88,
+      );
+      ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = peg.hit ? '#fff7d6' : '#f7b249';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = '#5c2205';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(peg.x, peg.y - r * 0.92);
+      ctx.lineTo(peg.x + 1.5, peg.y - r * 1.22);
+      ctx.stroke();
     }
   }
 }
@@ -484,6 +550,137 @@ function drawBucket(ctx: CanvasRenderingContext2D, g: GourdFeverGame): void {
     ctx.fill();
   }
 
+  // Enzo the Vaultkeeper peeking out behind the gliding Catch Cart!
+  const catchBounce =
+    g.bucketFlash > 0.05 ? Math.sin(g.bucketFlash * Math.PI) * 9 : 0;
+  const earTilt = -Math.sign(g.bucketVx) * 0.14;
+  const feverHop = g.feverTimeActive ? Math.abs(Math.sin(g.time * 10)) * 5 : 0;
+  const enzoY = top - 11 - catchBounce - feverHop;
+
+  ctx.save();
+  ctx.translate(g.bucketX, enzoY);
+
+  // Big velvety charcoal-silver chinchilla ears bobbing with cart velocity
+  for (const sx of [-1, 1]) {
+    ctx.save();
+    ctx.translate(sx * 13, -11);
+    ctx.rotate(sx * 0.36 + earTilt);
+    ctx.fillStyle = '#6c7282';
+    ctx.strokeStyle = '#1f2330';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8.2, 10.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b494a4';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.8, 4.8, 6.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Round fluffy silver-charcoal chinchilla head
+  const enzoHead = ctx.createRadialGradient(-4, -5, 2, 0, 0, 17);
+  enzoHead.addColorStop(0, '#cfd4de');
+  enzoHead.addColorStop(0.55, '#7c8292');
+  enzoHead.addColorStop(1, '#434754');
+  ctx.fillStyle = enzoHead;
+  ctx.strokeStyle = '#1d202b';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 16.5, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream belly-muzzle puff & cute pink nose
+  ctx.fillStyle = '#e5e7ef';
+  ctx.beginPath();
+  ctx.ellipse(0, 4.5, 9.5, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e690a4';
+  ctx.beginPath();
+  ctx.ellipse(0, 2.2, 2.8, 1.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive eyes tracking incoming falling orbs (happy arcs on catch!)
+  let lookX = 0;
+  let lookY = -1.2;
+  const activeOrb = g.orbs.find((o) => o.alive);
+  if (activeOrb) {
+    const dx = activeOrb.x - g.bucketX;
+    const dy = activeOrb.y - enzoY;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    lookX = (dx / d) * 1.8;
+    lookY = (dy / d) * 1.6;
+  }
+
+  if (g.bucketFlash > 0.15 || g.feverTimeActive) {
+    ctx.strokeStyle = '#11131c';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(sx * 5.8, -1.5, 3.2, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+  } else {
+    for (const sx of [-1, 1]) {
+      ctx.fillStyle = '#0f1320';
+      ctx.beginPath();
+      ctx.arc(sx * 5.8 + lookX * 0.4, -2 + lookY * 0.4, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(
+        sx * 5.8 + lookX * 0.6 - 0.8,
+        -3 + lookY * 0.4,
+        1.0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+
+  // Enzo's signature brass monocle on his right eye!
+  ctx.strokeStyle = '#ffd970';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(5.8, -2, 4.9, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(125, 249, 255, 0.22)';
+  ctx.fill();
+
+  // Tiny ruby velvet bowtie & paws gripping the bucket rim
+  ctx.fillStyle = '#d92662';
+  ctx.strokeStyle = '#ffd970';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 10);
+  ctx.lineTo(-7, 7);
+  ctx.lineTo(-7, 13);
+  ctx.closePath();
+  ctx.moveTo(0, 10);
+  ctx.lineTo(7, 7);
+  ctx.lineTo(7, 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  if (g.bucketFlash > 0.15 || g.feverTimeActive) {
+    // Cheering raised chinchilla paws!
+    ctx.fillStyle = '#c5cbd8';
+    ctx.strokeStyle = '#232633';
+    ctx.lineWidth = 1.3;
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(sx * 21, -5 - catchBounce * 0.4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
   // Bucket trapezoid body
   const bodyGrad = ctx.createLinearGradient(left, top, left, bot);
   if (golden) {
@@ -507,15 +704,28 @@ function drawBucket(ctx: CanvasRenderingContext2D, g: GourdFeverGame): void {
   ctx.lineWidth = 2.4;
   ctx.stroke();
 
+  // Little paws gripping top edge of cart when cruising
+  if (g.bucketFlash <= 0.15 && !g.feverTimeActive) {
+    ctx.fillStyle = '#c5cbd8';
+    ctx.strokeStyle = '#232633';
+    ctx.lineWidth = 1.2;
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(g.bucketX + sx * 19, top + 1, 4.4, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   // Label inside bucket
   ctx.fillStyle = golden ? '#382000' : '#ffe699';
   ctx.font = '800 10px ui-monospace, SFMono-Regular, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    golden ? 'FREE ORB +6M' : 'FREE ORB +2M',
+    golden ? 'ENZO · +1 ORB +6M' : 'ENZO · +1 ORB +2M',
     g.bucketX,
-    top + BUCKET_H * 0.56,
+    top + BUCKET_H * 0.58,
   );
 
   // Left & Right elastic brass rim bumpers
@@ -591,6 +801,25 @@ function drawLauncherAndPreview(
   ctx.strokeRect(LAUNCHER_BARREL - 3, -13, 6, 26);
   ctx.restore();
 
+  // Sculpted brass Chinchilla Ears crowning the Clockwork Cannon Dome!
+  for (const sx of [-1, 1]) {
+    ctx.save();
+    ctx.translate(sx * 19, -18);
+    ctx.rotate(sx * 0.42);
+    ctx.fillStyle = '#c99338';
+    ctx.strokeStyle = '#2b1605';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffe599';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.5, 4.2, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Turret dome housing
   const domeGrad = ctx.createRadialGradient(-8, -10, 4, 0, 0, 28);
   domeGrad.addColorStop(0, '#ffe89e');
@@ -616,6 +845,206 @@ function drawLauncherAndPreview(
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
   ctx.lineWidth = 1.2;
   ctx.stroke();
+
+  ctx.restore();
+
+  // Dora the Clockwork Cannoneer perched right beside the turret!
+  drawDoraCannoneer(ctx, g);
+}
+
+function drawDoraCannoneer(
+  ctx: CanvasRenderingContext2D,
+  g: GourdFeverGame,
+): void {
+  const bx = LAUNCHER_X - 66;
+  const excitedHop = g.feverTimeActive
+    ? Math.abs(Math.sin(g.time * 11)) * 6
+    : g.shotMult >= 4
+      ? Math.abs(Math.sin(g.time * 8)) * 3
+      : Math.sin(g.time * 3.2) * 1.4;
+  const by = LAUNCHER_Y - 2 - excitedHop;
+
+  ctx.save();
+  ctx.translate(bx, by);
+
+  // Brass-and-velvet gunner balcony pod
+  const podGrad = ctx.createLinearGradient(0, 6, 0, 22);
+  podGrad.addColorStop(0, '#9e2850');
+  podGrad.addColorStop(1, '#3b0c20');
+  ctx.fillStyle = podGrad;
+  ctx.strokeStyle = '#e8b954';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-24, 8, 48, 14, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny brass cannon aiming lever on Dora's right side
+  const leverTilt = (g.aimAngle - Math.PI * 0.5) * 0.45;
+  ctx.save();
+  ctx.translate(18, 10);
+  ctx.rotate(leverTilt);
+  ctx.strokeStyle = '#f5d682';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(6, -13);
+  ctx.stroke();
+  ctx.fillStyle = '#ff6e42';
+  ctx.beginPath();
+  ctx.arc(6, -14, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Dora's plush velvety cream-white chinchilla ears!
+  for (const sx of [-1, 1]) {
+    ctx.save();
+    ctx.translate(sx * 14, -14);
+    ctx.rotate(
+      sx * 0.34 + (g.feverTimeActive ? Math.sin(g.time * 18) * 0.14 : 0),
+    );
+    ctx.fillStyle = '#f7efe3';
+    ctx.strokeStyle = '#4a2e22';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8.8, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f7a6ba';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 5.2, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Dora's round creamy chinchilla head
+  const headGrad = ctx.createRadialGradient(-4, -5, 2, 0, 0, 18);
+  headGrad.addColorStop(0, '#fffdf9');
+  headGrad.addColorStop(0.65, '#f2e5d5');
+  headGrad.addColorStop(1, '#c9b29b');
+  ctx.fillStyle = headGrad;
+  ctx.strokeStyle = '#3b2419';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 17, 14.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rosy chinchilla cheeks + tiny whiskers
+  ctx.fillStyle = 'rgba(255, 130, 165, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(-9.5, 3, 3.6, 2.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(9.5, 3, 3.6, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f2859d';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 2.7, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eye tracking: watches live orb during flight or tracks aim direction!
+  let lx = Math.cos(g.aimAngle) * 2.1;
+  let ly = Math.sin(g.aimAngle) * 1.8;
+  const liveOrb = g.orbs.find((o) => o.alive);
+  if (liveOrb) {
+    const dx = liveOrb.x - bx;
+    const dy = liveOrb.y - by;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    lx = (dx / d) * 2.2;
+    ly = (dy / d) * 2.0;
+  }
+
+  if (g.feverTimeActive) {
+    // Sparkling star-happy eyes during Fever Time!
+    ctx.fillStyle = '#ffe066';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(sx * 5.8, -1.5, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    for (const sx of [-1, 1]) {
+      ctx.fillStyle = '#24101c';
+      ctx.beginPath();
+      ctx.arc(sx * 5.8 + lx * 0.45, -1.8 + ly * 0.4, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(
+        sx * 5.8 + lx * 0.65 - 0.9,
+        -2.8 + ly * 0.4,
+        1.15,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+
+  // Cute brass steampunk aviator goggles perched on Dora's brow!
+  ctx.strokeStyle = '#6e400b';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-15, -10);
+  ctx.lineTo(15, -10);
+  ctx.stroke();
+
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = '#ffd970';
+    ctx.strokeStyle = '#4a2805';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(sx * 6.5, -10.5, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.zoomAmount > 0.15 ? '#ffaa2b' : '#4de4ff';
+    ctx.beginPath();
+    ctx.arc(sx * 6.5, -10.5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.arc(sx * 6.5 - 1, -11.5, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cheer paws up during Fever Time or high Mult!
+  if (g.feverTimeActive || g.shotMult >= 4) {
+    ctx.fillStyle = '#fff5e8';
+    ctx.strokeStyle = '#4a2e22';
+    ctx.lineWidth = 1.3;
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(sx * 19, 1 - excitedHop * 0.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Live Peggle-Master reaction speech pill from Dora!
+  let cheerText: string | null = null;
+  if (g.feverTimeActive) {
+    cheerText = 'FEVER!!';
+  } else if (g.zoomAmount > 0.2) {
+    cheerText = 'SO CLOSE!';
+  } else if (g.shotMult >= 4 && g.state === 'FIRING') {
+    cheerText = `×${g.shotMult} COMBO!`;
+  }
+  if (cheerText) {
+    ctx.fillStyle = 'rgba(22, 8, 28, 0.9)';
+    ctx.strokeStyle = '#ffe066';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-94, -14, 68, 20, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffe482';
+    ctx.font = '900 10px ui-monospace, SFMono-Regular, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cheerText, -60, -4);
+  }
 
   ctx.restore();
 }
@@ -676,14 +1105,22 @@ function drawOrbs(ctx: CanvasRenderingContext2D, orbs: LiveOrb[]): void {
     ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rotating equatorial brass engraving line
+    // Rotating equatorial brass engraving line (or cute chinchilla spirit ears inside Dora's Ghost Orb!)
     ctx.save();
-    ctx.rotate(orb.angle);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, orb.r * 0.65, 0.2, Math.PI - 0.2);
-    ctx.stroke();
+    if (orb.type === 'ghost-orb') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.beginPath();
+      ctx.arc(-orb.r * 0.34, -orb.r * 0.38, orb.r * 0.24, 0, Math.PI * 2);
+      ctx.arc(orb.r * 0.34, -orb.r * 0.38, orb.r * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.rotate(orb.angle);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, orb.r * 0.65, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
     ctx.restore();
 
     ctx.strokeStyle = '#1f0f08';

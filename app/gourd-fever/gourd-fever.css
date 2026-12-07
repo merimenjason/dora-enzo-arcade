@@ -3,11 +3,24 @@
 .gf-root {
   min-height: 100dvh;
   background:
-    radial-gradient(circle at 22% 16%, rgba(164, 52, 92, 0.28), transparent 45%),
-    radial-gradient(circle at 82% 80%, rgba(232, 185, 84, 0.16), transparent 48%),
+    radial-gradient(
+      circle at 22% 16%,
+      rgba(164, 52, 92, 0.28),
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 82% 80%,
+      rgba(232, 185, 84, 0.16),
+      transparent 48%
+    ),
     linear-gradient(160deg, #130714 0%, #1d0c1f 48%, #0c050e 100%);
   color: #f9edd2;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -34,7 +47,11 @@
 
 /* Left Balatro Telemetry Panel */
 .gf-panel {
-  background: linear-gradient(180deg, rgba(44, 18, 40, 0.94) 0%, rgba(23, 9, 25, 0.96) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(44, 18, 40, 0.94) 0%,
+    rgba(23, 9, 25, 0.96) 100%
+  );
   border: 2px solid #b88430;
   border-radius: 16px;
   box-shadow:
@@ -63,7 +80,9 @@
   border-radius: 8px;
   border: 1px solid rgba(232, 185, 84, 0.35);
   background: rgba(232, 185, 84, 0.08);
-  transition: background 140ms ease, border-color 140ms ease;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
 }
 
 .gf-back-link:hover {
@@ -85,7 +104,9 @@
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 100ms ease, background 120ms ease;
+  transition:
+    transform 100ms ease,
+    background 120ms ease;
 }
 
 .gf-icon-btn:hover {
@@ -98,7 +119,11 @@
 
 /* Ante Header Plate */
 .gf-ante-card {
-  background: linear-gradient(135deg, rgba(84, 24, 52, 0.85), rgba(38, 12, 34, 0.92));
+  background: linear-gradient(
+    135deg,
+    rgba(84, 24, 52, 0.85),
+    rgba(38, 12, 34, 0.92)
+  );
   border: 1px solid rgba(242, 207, 120, 0.45);
   border-radius: 12px;
   padding: 10px 12px;
@@ -319,7 +344,10 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  transition: transform 100ms ease, border-color 120ms ease, background 120ms ease;
+  transition:
+    transform 100ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .gf-orb-btn:hover:not(:disabled) {
@@ -389,7 +417,11 @@
 .gf-relic-slot.filled {
   border-style: solid;
   border-color: #d9a441;
-  background: linear-gradient(145deg, rgba(120, 48, 72, 0.85), rgba(45, 16, 40, 0.95));
+  background: linear-gradient(
+    145deg,
+    rgba(120, 48, 72, 0.85),
+    rgba(45, 16, 40, 0.95)
+  );
 }
 
 .gf-relic-slot.triggered {
@@ -452,7 +484,11 @@
   width: min(92%, 530px);
   max-height: 92%;
   overflow-y: auto;
-  background: linear-gradient(180deg, rgba(40, 14, 38, 0.98), rgba(18, 6, 22, 0.98));
+  background: linear-gradient(
+    180deg,
+    rgba(40, 14, 38, 0.98),
+    rgba(18, 6, 22, 0.98)
+  );
   color: #fdf1d6;
   border: 2.5px solid #e0a938;
   border-radius: 18px;
@@ -541,7 +577,9 @@
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(217, 148, 30, 0.32);
-  transition: transform 100ms ease, filter 120ms ease;
+  transition:
+    transform 100ms ease,
+    filter 120ms ease;
 }
 
 .gf-primary-btn:hover {
@@ -572,7 +610,47 @@
   cursor: not-allowed;
 }
 
-/* Enzo's Relic Vault Shop */
+/* Enzo's Relic Vault Shop & Chinchilla Portraits */
+.gf-title-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.gf-duo-portraits {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.gf-duo-portraits .gf-portrait-enzo {
+  margin-left: -12px;
+}
+
+.gf-portrait {
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.gf-duo-kicker {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #f4b6d2;
+  margin-bottom: 2px;
+}
+
+.gf-shop-keeper {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
 .gf-shop-header {
   display: flex;
   align-items: center;
@@ -606,7 +684,11 @@
 }
 
 .gf-offer-card {
-  background: linear-gradient(180deg, rgba(64, 24, 54, 0.9), rgba(26, 10, 28, 0.95));
+  background: linear-gradient(
+    180deg,
+    rgba(64, 24, 54, 0.9),
+    rgba(26, 10, 28, 0.95)
+  );
   border: 1.5px solid rgba(232, 185, 84, 0.42);
   border-radius: 12px;
   padding: 10px;
