@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -133,6 +133,7 @@ Listed in arcade-menu order.
 | 121 | Iron Whisker Express | `/iron-whisker` | Train-synergy roguelite |
 | 122 | Whiskerwatch: Rodent Bastion | `/whiskerwatch` | RTS mazing tower defence |
 | 123 | Whisker Smash: Pickleball Overdrive | `/whisker-smash` | Anime sports pickleball |
+| 124 | Critter Cup: Rodent Rumble | `/critter-cup` | Auto-battler |
 
 ## Run
 
@@ -1924,6 +1925,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:whisker-smash` runs 14 deterministic engine tests covering all 5 Story chapters, dialogue progression, serving and rally physics, Non-Volley Kitchen fault detection, Dink/Drive/Lob trajectory variety, Just-Frame Clash Parries, Dora's Velvet Mirage Dink, Enzo's Dust-Storm Meteor, Twin Whisker Nova Duo Overdrive, all 5 Rival Boss Superpowers, 1P hero swapping & 2P Co-op/Versus inputs, save-data gear unlocking, Golden Acorns match rewards & legacy save migration, Enzo's Court Pro Shop early unlocks & Lv. 1–5 gear stat scaling, and seed determinism. `npm run bot:whisker-smash` runs an automated player bot across all 5 Story Mode chapters (2 chapters under `--quick` in `npm test`) verifying Story victories, gear progression, superpower triggers, and idle defeat.
 
 **Docs:** engine rules in [`lib/whisker-smash-game.ts`](lib/whisker-smash-game.ts), painted anime portrait loader in [`lib/whisker-smash-art.ts`](lib/whisker-smash-art.ts), and cel-shaded 2.5D Canvas renderer in [`lib/whisker-smash-scene.ts`](lib/whisker-smash-scene.ts).
+
+### 124 · Critter Cup: Rodent Rumble (`/critter-cup`)
+
+**Play:** a storybook-anime tournament auto-battler starring **Dora** (in an Andean silk scarf & golden bell sash) and **Enzo** (in champion headband & brawler wraps) alongside **24 unique rodent fighters** across **6 Shop Tiers** (*Pip Mortar, Mochi Hop, Pygmy Spike, Onsen Capy, Dora Ribbon, Enzo Brawler, Kopi Gerbil, Sugar Glider, Master Yuzu, DJ Wheek, Capt. Marmot, Acorn Bomber, Dora Mirage, Enzo Meteor, Iron-Quill, Glacier Glider, Red Fox Ace, Yuzu Sensei, Mochi Master, Paladin Marmot, Golden Dora, Apex Enzo, Lord Iron-Beak, DJ Supernova*). Spend **10 Golden Acorns** per round to draft teammates, reorder frontline tanks & backline snipers directly on the 60 FPS painted Canvas arena, freeze shop slots across rounds, feed **12 Snacks & Equippable Battle Perks** (*Cedar Shield*, *Velvet Dust*, *Chili Pepper*, *Quill Cloak*, *Star Cookie*, *Gourd Tea*, *Gourd Crown*), merge duplicates into **Lv. 2 ★★ / Lv. 3 ★★★ Golden Evolutions** (unlocking free bonus next-tier recruits), and wire **6 Team Synergies** (*Chinchilla Duo, Onsen Zen, Spiky Vanguard, Aero Snipers, Kopi Rush, Royal Crown*) to conquer a **10-Round Championship Cup** and unlock **Endless Champion Mode**. Cup victories and Trophy Codex ribbons save in `localStorage` under `critter-cup-v1`.
+
+**Controls:** Click any shop critter or snack then click an arena medallion (or bottom quick-slot) to recruit, merge, or feed; click two squad slots to reorder or merge teammates; click `❄️` on any shop card to freeze/unfreeze; `R` Reroll Shop (`1✦`); `S` Sell Selected Unit (`+Lv✦`); `Space` / `Enter` Fight Round (or Skip Clash playback); `F` Toggle `1×`/`2×` battle speed; `M` Mute; `Esc` cancel selection or close Trophy Codex.
+
+**Tests:** `npm run test:critter-cup` runs 12 deterministic auto-battler engine tests covering all 24 fighters, 12 snacks, 6 shop tiers, Dora & Enzo starter duo, buying/selling/rerolling with frozen slot preservation, duplicate merging to Lv. 2/3 & bonus next-tier spawns, squad-to-squad reordering/merging, stat/perk/XP/team snacks, battle choreography step emission, Cedar Shield/Velvet Dust/Thorns/Chili Splash triggers, backline frost snipes & Mochi Hop bonus acorns, 10-win Cup victory & Endless Champion Mode transition, Trophy Codex save parsing, and seed determinism. `npm run bot:critter-cup` plays full automated draft-and-battle tournament runs across multiple seeds verifying competitive 10-trophy Cup victories and clean defeat when neglecting upgrades.
+
+**Docs:** deterministic auto-battler engine in [`lib/critter-cup-game.ts`](lib/critter-cup-game.ts), painted 4-frame WebP sprite loader in [`lib/critter-cup-art.ts`](lib/critter-cup-art.ts), and 60 FPS animated Canvas arena renderer in [`lib/critter-cup-scene.ts`](lib/critter-cup-scene.ts).
 
 ## Validation
 

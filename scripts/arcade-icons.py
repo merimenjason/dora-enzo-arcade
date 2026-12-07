@@ -113,6 +113,7 @@ HIGH_RES_SINGLES = {
  'iron-whisker': 'single-iron-whisker.png',
  'whiskerwatch': 'single-whiskerwatch.png',
  'whisker-smash': 'single-whisker-smash.png',
+ 'critter-cup': 'single-critter-cup.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

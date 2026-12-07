@@ -18,7 +18,7 @@ export const ICONS = new Set([
  'rulebook', 'snowball', 'league', 'misprint', 'clinic', 'bellspire', 'overclock', 'cloudsteel',
  'salt-dust', 'brinelight', 'above-and-below', 'every-creature', 'after-dark', 'highburrow', 'cloudpop', 'straits',
  'jade-street', 'tembusu', 'lookout-ridge', 'kopi', 'dragon-playground', 'moth-hoop', 'tambak', 'neon-lane',
- 'jong', 'squall', 'durian-runtuh', 'cosmic-odyssey', 'lapis', 'still-warm', 'chope', 'skyline', 'iron-whisker', 'whiskerwatch', 'whisker-smash',
+ 'jong', 'squall', 'durian-runtuh', 'cosmic-odyssey', 'lapis', 'still-warm', 'chope', 'skyline', 'iron-whisker', 'whiskerwatch', 'whisker-smash', 'critter-cup',
 ]);
 
 export const slugOf = (href: string) => href.replace(/^\//, '');
