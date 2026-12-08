@@ -88,10 +88,10 @@ The muted e2e passed (70 checks). Headless Chromium on the Mac ran 61 fps inside
   Look at it once the glbs are listed.
 - **The vortex water.** The drawer finds the `vortex-water` material's map in the scene and scrolls it: up while the
   funnel drinks, down once the bottler is beaten. It puts the offset back on dispose.
-- **The win line.** After the win, the goal line and results card read "East Coast Park is safe!" (the chapter's
-  district). "Jewel Changi is safe!" may read better for this chapter.
+- **The win line.** After the win, the goal line and results card read "Jewel Changi is safe!": packet I names the last
+  district a chapter reaches (`savedName` in `lib/skyline-story.ts`).
 - **The ending.** It plays from the bottler going down: Kaki pops out, blinks, zooms up through the oculus and onto a
-  cargo jet on the runway (x 1157), and the jet climbs out east. The results card comes up 2.5 s in, over most of it.
-  Holding the card a few seconds longer for chapter 9 would show the jet leave. The page then shows "Chapter 10: coming
+  cargo jet on the runway (x 1157), and the jet climbs out east. Packet I holds the results card for 9 s for chapter 9
+  (3.2 s for the others), so the jet is seen leaving. The page then shows "Chapter 10: coming
   soon. Kaki will be back." Nothing says "the end".
 - **The CHANGELOG entry** for chapter 9 is yours, with the move into `LIVE`.
