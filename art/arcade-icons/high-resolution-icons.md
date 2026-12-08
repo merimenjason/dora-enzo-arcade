@@ -59,3 +59,75 @@ Source: [single-fluff-forge.png](single-fluff-forge.png). Output: [fluff-forge.p
 Use case: style-transfer. Asset type: transparent arcade menu icon. Image 1 is the edit target, an old 64x64 game icon; image 2 is a high-resolution style reference ONLY, do not copy its train or costumes. Recreate image 1 as a genuinely high-resolution, finely detailed storybook game illustration matching image 2's cute characters, warm materials, dark brown outlines, softly shaded colour and clean smooth edges. No coarse pixel blocks. Dora is an ivory chinchilla with ruby eyes, pink inner ears and a small pink bow; Enzo is a cool grey chinchilla with black eyes and big round pink inner ears. They are chinchillas, with fluffy tails, not mice. One compact centred vignette, all its parts fully inside a square image with at least 6% transparent padding on all sides; transparent background; no text, letters, numbers or watermark. Keep the game theme and silhouette legible at 128px. Fluff Forge, a platform course-building game: Dora wearing little brass builder's goggles and holding a small hammer beside a short course of red and golden bricks, a coiled spring, a floating gold coin and a white cloud. Clearly a playful level builder, not a blacksmith: no furnace, no anvil.
 ```
 
+
+## Games 123–129 repaint
+
+Painted with the Codex built-in `image_gen` tool on 08-12-2026, replacing the first sources: six opaque full-bleed scene cards and one small, flat vignette. Each request attached two images. Image 1 was [`single-iron-whisker.png`](single-iron-whisker.png), the style and character reference. Image 2 was the game's own art, used for outfit and props only (listed per game). Outfits follow each game's own art or drawing code; Dora gets no default bow. Codex returned 1254×1254 transparent PNGs. Each painting was trimmed to its painted area, scaled down uniformly to leave about 6% transparent padding, and centred, with nothing redrawn. Every source was then gated: corners at alpha 0, 40–60% opaque coverage, and a bounding box clear of the edges. 6 of the 18 paintings were used. Re-rolls replaced a generic SUV, a white-faced Enzo, a ring that framed the whole icon or read as a halo, and wide compositions with too little coverage.
+
+### Shared prompt (games 123–129)
+
+```text
+Use case: new illustration in an existing style. Asset type: transparent arcade menu icon. Image 1 is the STYLE and CHARACTER reference: match its cute big-headed chibi chinchillas, bold dark charcoal-brown outlines, warm softly shaded colours, clean smooth edges and compact storybook vignette. Do not copy its train, hats or costumes. Image 2 is a reference for this game's content, outfits and props ONLY; do not copy its drawing style, proportions, thin lines or background. Paint a genuinely high-resolution, finely detailed storybook game illustration. Dora is an ivory/cream-white chinchilla with ruby-red eyes and pink inner ears; Enzo is a cool grey chinchilla with dark eyes and big round pink inner ears. They are chinchillas with big round ears and fluffy tails, not mice. Give them NO bows or extra accessories beyond the outfit described. Faces large, expressive and readable at 64px. One compact centred vignette, every part (ears, tails, effects) fully inside the square with at least 8% fully transparent padding on all sides; transparent background; no frame, no card, no box, no backdrop panel, no sky or scenery fill, no ground plane beyond a small prop base; no text, letters, numbers or watermark. Keep the game theme and silhouette legible at 128px and 64px.
+```
+
+### whisker-smash
+
+Source: [single-whisker-smash.png](single-whisker-smash.png). Output: [whisker-smash.png](../../public/arcade/icons/whisker-smash.png). Image 2: `public/art/whisker-smash/anim-dora.webp` and `anim-enzo.webp` (first frames).
+
+```text
+Whisker Smash: Pickleball Overdrive (anime sports pickleball). Dora and Enzo leaping together mid-smash in a dynamic diagonal pose, both swinging paddles at one big glowing yellow pickleball (a perforated ball with holes) in the upper centre that bursts with a small star-shaped impact spark and a few anime speed streaks. Dora wears a hot-pink headband with flowing tails and a white sleeveless sports vest with pink side panels, holding a pink pickleball paddle; Enzo wears a royal-blue headband with tails and a white sports jersey with blue panels, holding a blue paddle. Determined, grinning shonen faces. No net, no court.
+
+Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and stand close together, large, filling most of the frame; no wide empty gaps between elements.
+```
+
+### critter-cup
+
+Source: [single-critter-cup.png](single-critter-cup.png). Output: [critter-cup.png](../../public/arcade/icons/critter-cup.png). Image 2: `public/art/critter-cup/anim-dora.webp` and `anim-enzo.webp` (first frames).
+
+```text
+Critter Cup: Rodent Rumble (tournament auto-battler). Dora and Enzo, standing shoulder to shoulder, jointly hoisting one big shiny golden two-handled trophy cup overhead in victory, with a few golden sparkles and three tiny confetti pieces. Dora wears a rose-pink scarf around her neck with flowing ends and a pink sash with two small golden bells at her hip; Enzo is a brawler with a royal-blue headband with tails, blue boxing hand wraps and a braided blue belt with a square gold buckle. Triumphant cheering faces, mouths open. Short golden podium block under their feet.
+```
+
+### velvet-drift
+
+Source: [single-velvet-drift.png](single-velvet-drift.png). Output: [velvet-drift.png](../../public/arcade/icons/velvet-drift.png). Image 2: a screenshot of the title screen truck.
+
+```text
+Velvet Drift: Touge Downhill (mountain drift racing). A small chunky toy-like crimson-red Japanese kei mini truck (tiny boxy cab-over pickup with a short flat cargo bed) with an OPEN-TOP cab and no roof, a black roll bar, a small rear spoiler wing and round glowing headlights, seen from a front three-quarter view while drifting sideways with its rear kicked out, chunky black tyres, a few puffy cream tyre-smoke clouds billowing behind and a small blue nitro flame from the exhaust. The truck is small and the chinchillas are big: Dora (cream-white, ruby eyes) sits in the driver seat on the right gripping a small steering wheel with a thrilled grin; Enzo (mid-grey, dark eyes) rides in the passenger seat on the left with one paw raised, cheering. Their heads, shoulders and big ears rise well above the low windshield. They wear no clothing, helmets or accessories. A short curved strip of grey asphalt with a white edge line under the wheels.
+```
+
+### bullet-slice
+
+Source: [single-bullet-slice.png](single-bullet-slice.png). Output: [bullet-slice.png](../../public/arcade/icons/bullet-slice.png). Image 2: a screenshot of the title screen.
+
+```text
+Bullet Slice: Neon Dojo (slow-motion katana action). Dora and Enzo as cute chinchilla shinobi side by side in a dramatic dash pose, both faces fully visible, uncovered and large. Dora (cream-white fur face, ruby eyes, whiskers) wears a deep plum shinobi tunic, a crimson hachimaki headband with a small silver front plate, and a long flowing hot-pink silk scarf; she swings a katana with a glowing rose-pink blade, leaving one bright pink crescent slash arc that cleanly cuts a small brass bullet into two halves. Enzo (clearly MID-GREY fur on his face, body and tail, dark eyes, whiskers) wears a dark navy shinobi tunic and a sky-blue hachimaki headband with a silver plate, holding two short reverse-grip daggers with glowing cyan blades. No hoods, no masks covering faces. Neon pink and cyan glows only on the blades and slash, small and contained; characters keep warm dark brown outlines. Focused, confident faces.
+```
+
+### gourd-fever
+
+Source: [single-gourd-fever.png](single-gourd-fever.png). Output: [gourd-fever.png](../../public/arcade/icons/gourd-fever.png). Image 2: a screenshot of the pegboard.
+
+```text
+Gourd Fever: Clockwork Pegs (brass pegboard pinball roguelike). Dora wearing brass steampunk aviator goggles pushed up on her brow, sitting astride a small ornate brass clockwork cannon with a big cog wheel on its side, which has just fired a glowing golden orb upward. Around the orb float five round glowing pegs in amber, teal, magenta and green, and one small brass gear. Enzo peeks up beside the cannon wearing a round brass monocle on his right eye and a ruby-red velvet bowtie, holding a small brass-trimmed catch basket. Excited, delighted faces. Warm brass, ruby velvet and gold palette.
+```
+
+### andes-wings
+
+Source: [single-andes-wings.png](single-andes-wings.png). Output: [andes-wings.png](../../public/arcade/icons/andes-wings.png). Image 2: a screenshot of a flight.
+
+```text
+Andes Wings: Skyline Gliders (wingsuit gliding adventure). Dora and Enzo gliding together close side by side, one slightly above and behind the other, both faces fully visible and large, arms spread wide. Dora (cream-white, ruby eyes) wears outstretched rose-pink silk glider wings with cream trim attached from wrist to ankle, brass aviator goggles pushed up on her forehead and a coral-rose silk scarf fluttering behind; Enzo (mid-grey, dark eyes) wears royal-blue silk glider wings with sky-blue trim, brass aviator goggles on his forehead, a cyan silk scarf fluttering, and a tiny brass propeller backpack. Joyful wind-swept faces, ears swept back, fluffy tails streaming. Below them, a small snow-capped Andean mountain peak poking up through a puffy white cloud, and a few curving golden wind streaks trailing behind them. No rings, no halos, nothing above their heads. Clearly flying high above the mountain, not standing.
+
+Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and fly close together, large, filling most of the frame; no wide empty gaps between elements.
+```
+
+### ancient-gourd
+
+Source: [single-ancient-gourd.png](single-ancient-gourd.png). Output: [ancient-gourd.png](../../public/arcade/icons/ancient-gourd.png). Image 2: a screenshot of a battle.
+
+```text
+Defense of the Ancient Gourd (3v3 fantasy battle arena). Dora and Enzo as fantasy heroes guarding a small glowing golden gourd relic set atop a short carved mossy stone pedestal between them, with a soft teal magic sparkle around the gourd. Dora, the Velvet Windranger, wears a deep plum hooded ranger cloak with pink trim and draws a curved golden longbow with a glowing acorn-tipped arrow. Enzo, the Dust Shaker, wears a dark navy cloak with sky-blue trim and stone shoulder guards, gripping a heavy carved stone totem club resting on his shoulder. Brave heroic fighting stances, determined faces.
+
+Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and stand close together, large, filling most of the frame; no wide empty gaps between elements.
+```
