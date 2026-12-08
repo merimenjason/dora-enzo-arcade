@@ -2,31 +2,32 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 // The menu's own checks read the arcade's size from GAMES in app/page.tsx (the same way tests/readme.mjs does).
+const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const GAME_COUNT = [...readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8').matchAll(/href:'(\/[\w-]+)'/g)].length;
 const ICON_COUNT = (readFileSync(new URL('../../app/arcade-icons.ts', import.meta.url), 'utf8').match(/ICONS = new Set\(\[([^\]]*)\]/)[1].match(/'[\w-]+'/g) ?? []).length;
 const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const words = (n) => n >= 100 ? ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' and ' + words(n % 100) : '') : n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--mute-audio'] });
 try {
  for (const route of ['chin-x-pit','fighter','escape','kart','hop','soccer','survival','adventure','checkpoint','checkpoint-remake','dust-bath','mountain-retreat','paw-buster','fluff-forge','fluffstevania','express','moonlight','pinball','detectives','hunt','putt','roll','pawhaven']) {
   const page = await browser.newPage();
   page.setDefaultTimeout(20000);
-  await page.goto(`http://localhost:3000/${route}`);
+  await page.goto(`${BASE}/${route}`);
   const link = page.getByRole('link', { name: /MAIN ARCADE|← ARCADE/ });
   assert.equal(await link.count(), 1, route);
   assert.equal(await link.getAttribute('href'), '/');
   await link.click();
   await page.waitForSelector('.arcade-grid');
-  assert.equal(await page.locator('.arcade-card').count(),123);
-  console.log(`PASS ${route} → main arcade (120 game cards)`);
+  assert.equal(await page.locator('.arcade-card').count(), GAME_COUNT);
+  console.log(`PASS ${route} → main arcade (${GAME_COUNT} game cards)`);
   await page.close();
  }
  {
   // The genre buttons filter the cards, the choice goes in the address, and it survives a reload.
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(20000);
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
   const puzzle = page.locator('.arcade-filter button[data-genre="puzzle"]');
   const want = Number(await puzzle.locator('span').textContent());
@@ -40,7 +41,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.arcade-card').length < 86);
   assert.equal(await page.locator('.arcade-card').count(), want);
   await page.locator('.arcade-filter button', { hasText: 'All' }).click();
-  assert.equal(await page.locator('.arcade-card').count(), 123);
+  assert.equal(await page.locator('.arcade-card').count(), GAME_COUNT);
   assert.ok(!page.url().includes('genre'));
   console.log(`PASS the genre filter (${want} puzzle games), kept in the address`);
   await page.close();
@@ -49,7 +50,7 @@ try {
   // Search narrows the cards by title, genre or description, goes in the address, and can be cleared.
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(20000);
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
   const hero = await page.locator('.arcade-hero').textContent();
   const spelled = words(GAME_COUNT);
@@ -65,14 +66,14 @@ try {
   await page.locator('.arcade-empty .arcade-reset').click();
   assert.equal(await page.locator('.arcade-card').count(), GAME_COUNT);
   assert.ok(!page.url().includes('q='));
-  await page.goto('http://localhost:3000/?genre=cozy&q=snow');
+  await page.goto(`${BASE}/?genre=cozy&q=snow`);
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(() => document.querySelectorAll('.arcade-card').length < 20);
   assert.equal(await page.locator('#arcade-search').inputValue(), 'snow', 'a shared search link fills the box');
   assert.equal(await page.locator('.arcade-filter button[data-genre="cozy"]').getAttribute('aria-pressed'), 'true');
   console.log('PASS search filters by title, genre and description, kept in the address, with an empty state');
   // "/" jumps to the search box.
-  await page.goto('http://localhost:3000/'); await page.waitForLoadState('networkidle');
+  await page.goto(`${BASE}/`); await page.waitForLoadState('networkidle');
   await page.keyboard.press('/');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'arcade-search');
   console.log('PASS "/" focuses the search box');
@@ -82,7 +83,7 @@ try {
   // Every game illustration retains 512x512 source detail and uses smooth browser scaling.
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20000);
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
   const icons = page.locator('.arcade-grid .arcade-icon');
   assert.equal(await icons.count(), ICON_COUNT);
@@ -123,7 +124,7 @@ try {
   // On a phone the genre shelf is a row of chips, cards fit the screen and nothing scrolls sideways.
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(20000);
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
   const first = await page.locator('.arcade-card').first().boundingBox();
@@ -137,12 +138,12 @@ try {
   // Picking a cabinet puts it at the top of the menu next time.
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(20000);
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
   assert.equal(await page.locator('.arcade-continue').count(), 0);
   await page.locator('.arcade-card[href="/hayloft"]').click();
   await page.waitForURL('**/hayloft');
-  await page.goto('http://localhost:3000/');
+  await page.goto(`${BASE}/`);
   const go = page.locator('.arcade-continue');
   await go.waitFor();
   assert.equal(await go.getAttribute('href'), '/hayloft');
@@ -152,10 +153,10 @@ try {
   await page.screenshot({ path: process.env.SHOT ?? '/dev/null' }).catch(() => {});
   console.log('PASS the last game picked shows as Continue playing at the top');
   // Heading home through a game's own arcade link remembers that game too.
-  await page.goto('http://localhost:3000/parade');
+  await page.goto(`${BASE}/parade`);
   await page.locator('main[data-ready="true"]').waitFor();
   await page.locator('a[href="/"]').first().click();
-  await page.waitForURL('http://localhost:3000/');
+  await page.waitForURL(`${BASE}/`);
   await page.waitForFunction(() => document.querySelector('.arcade-continue')?.getAttribute('href') === '/parade');
   console.log('PASS heading home from a game makes it the Continue playing game');
   await page.waitForFunction(() => document.querySelectorAll('.arcade-earlier a').length === 1);
