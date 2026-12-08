@@ -114,6 +114,8 @@ await until("return window.__pops.some((t) => t.includes('Bounced off'))", 'J on
 ok(await G("return g.drones.filter((o) => o.tag === 'rider').every((o) => o.state !== 'defeat')"), 'blasts alone take no rider down');
 for (let l = 0; l < 3; l++) {
   const L = await G(`const n = g.assist ? S.LINES.n.assist : S.LINES.n.strict; return S.lineOf(${l}, n)`);
+  // a player waits for the dash to cool and the power to refill after the last line's blasts (it costs 30)
+  await until('return g.dashCd === 0 && g.power >= 30', `the dash is ready for line ${l + 1}`, 8000);
   await before(L.tail[0], L.tail[1], L.tail[2], 1.5, [L.head[0], L.head[2]]);
   await line('tap X to dash through', `line ${l + 1}: at the arrow's start, "tap X to dash through!"`);
   if (l === 0) { await readable('dash HUD'); await shot('2b-arrow'); }

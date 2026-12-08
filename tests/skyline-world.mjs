@@ -22,10 +22,10 @@ for (const d of DISTRICTS) ok(FULL.some((b) => b.x0 <= d.bounds.x0 && b.x1 >= d.
 for (const d of DISTRICTS) if (d.station) ok(inRegion(d.station.x, d.station.z, FULL), `${d.station.name} is in the finished map`);
 ok(FLY.every((f) => f.needs.every((id) => NEW_DISTRICTS.includes(id))), 'each FLY rectangle waits only on new districts');
 { const R = regionFor((id) => id === 'sentosa'); ok(inRegion(-380, 400, R) && !inRegion(600, 100, R), 'Sentosa ready: its island is flyable, East Coast is not yet'); }
-// edgeOf: inside, outside, along the inward normal
-{ const c = edgeOf(0, 0); ok(c.d === 0 && Math.abs(c.inner - Math.min(0 - CORE.x0, CORE.x1, 0 - CORE.z0, CORE.z1)) < 1e-9, 'the middle of the bay: inside, the nearest edge the south one');
-  const o = edgeOf(0, CORE.z0 - 12); ok(Math.abs(o.d - 12) < 1e-9 && o.inner === 0 && o.n[1] === 1, '12 m north of the line: 12 m out, inward is south');
-  const corner = edgeOf(CORE.x1 + 3, CORE.z1 + 4); ok(Math.abs(corner.d - 5) < 1e-9, 'past a corner: measured to the corner'); }
+// edgeOf against the old world's box alone: inside, outside, along the inward normal
+{ const c = edgeOf(0, 0, [CORE]); ok(c.d === 0 && Math.abs(c.inner - Math.min(0 - CORE.x0, CORE.x1, 0 - CORE.z0, CORE.z1)) < 1e-9, 'the middle of the bay: inside, the nearest edge the south one');
+  const o = edgeOf(0, CORE.z0 - 12, [CORE]); ok(Math.abs(o.d - 12) < 1e-9 && o.inner === 0 && o.n[1] === 1, '12 m north of the line: 12 m out, inward is south');
+  const corner = edgeOf(CORE.x1 + 3, CORE.z1 + 4, [CORE]); ok(Math.abs(corner.d - 5) < 1e-9, 'past a corner: measured to the corner'); }
 // no seams inside the finished map: wherever a point is, just past its nearest edge point is outside the union
 { let bad = 0, tried = 0;
   for (let x = WORLD.x0 + 3; x < WORLD.x1; x += 9.7) for (let z = WORLD.z0 + 3; z < WORLD.z1; z += 9.7) {
@@ -38,15 +38,17 @@ ok(FLY.every((f) => f.needs.every((id) => NEW_DISTRICTS.includes(id))), 'each FL
 // ---- land and sea ----
 ok(onLand(0, -300) && !onLand(0, 300) && onLand(-380, 400), 'the mainland, the Strait, and Sentosa');
 ok(isWater(0, 0) && !isWater(-150, -280), 'Marina Bay is water; Bras Basah is not');
-ok(edgeKind(0, CORE.z1 - 5) === 'sea' && edgeKind(0, CORE.z0 + 5) === 'haze', 'south of the old world is open sea; north is haze');
-ok(edgeWarning(0, 0) === null && edgeWarning(0, CORE.z1 - 30) === 'Open sea ahead: turn back' && edgeWarning(0, CORE.z0 + 10) === 'Haze ahead: turn back', 'the goal line warns within 40 m of the edge, naming what lies past it');
+ok(edgeKind(0, CORE.z1 - 5, [CORE]) === 'sea' && edgeKind(0, CORE.z0 + 5, [CORE]) === 'haze', 'south of the old world is open sea; north is haze');
+ok(edgeWarning(0, 0, [CORE]) === null && edgeWarning(0, CORE.z1 - 30, [CORE]) === 'Open sea ahead: turn back' && edgeWarning(0, CORE.z0 + 10, [CORE]) === 'Haze ahead: turn back', 'the goal line warns within 40 m of the edge, naming what lies past it');
 
 // ---- the soft edge in flight ----
+// the north edge above the bay is wherever the region ends (the old world's line, or further north once Little India & Kampong Glam is in)
+const NORTH = (() => { let z = CORE.z0; while (inRegion(10, z - 1, REGION) && inRegion(0, z - 1, REGION)) z -= 1; return z; })();
 // inside, nothing changes: full speed straight across the middle
 { const g = free(); air(g, 0, 40, 0, Math.PI / 2); const x0 = g.hero.x; for (let k = 0; k < 60; k++) g.step(I({ mx: 1 })); ok(Math.abs((x0 - g.hero.x) - SPEED) < 1e-6, 'well inside, a second\'s flight covers SPEED metres'); }
 // holding forward out of the north edge (boosting): slows to a stop about 30 m past it, no turn, no wall
 for (const [name, make] of [['Free Flight', () => free()], ['the story', () => { const g = new SkylineGame({ seed: 2 }); g.begin(2, true); g.drones = []; g.spawned = 99; return g; }]]) {
-  const g = make(); air(g, 10, 40, CORE.z0 + 20, 0); const yaw = g.hero.yaw; let most = 0, at20 = -1;
+  const g = make(); air(g, 10, 40, NORTH + 20, 0); const yaw = g.hero.yaw; let most = 0, at20 = -1;
   for (let k = 0; k < 60 * 20; k++) { g.step(I({ mx: 1, boost: true })); const d = edgeOf(g.hero.x, g.hero.z).d; most = Math.max(most, d); if (at20 < 0 && d >= 20) at20 = k; }
   ok(most <= EDGE.stop + 2 && most >= 20 && at20 > 0 && g.hero.yaw === yaw, `${name}: holding W out of the north edge stops ${most.toFixed(1)} m past it (never past ${EDGE.stop + 2}), facing the same way`);
   ok(Math.abs(g.hero.x - 10) < 1e-6, `${name}: and nothing pushes the hero sideways`);
@@ -55,13 +57,13 @@ for (const [name, make] of [['Free Flight', () => free()], ['the story', () => {
   let fastest = 0, t = 0; for (; t < 60 * 20 && edgeOf(g.hero.x, g.hero.z).d > 0; t++) { const z0 = g.hero.z; g.step(I()); fastest = Math.max(fastest, (g.hero.z - z0) * 60); }
   ok(edgeOf(g.hero.x, g.hero.z).d === 0 && fastest <= EDGE.drift + 1e-6, `${name}: letting go drifts back inside in ${(t / 60).toFixed(1)} s, never faster than ${EDGE.drift} m/s`);
   // flying back in is never slowed
-  air(g, 10, 40, CORE.z0 - 25, Math.PI); const z1 = g.hero.z; g.step(I({ mx: 1 })); ok(Math.abs((g.hero.z - z1) * 60 - SPEED) < 1e-6, `${name}: flying back in from past the edge is full speed`);
+  air(g, 10, 40, NORTH - 25, Math.PI); const z1 = g.hero.z; g.step(I({ mx: 1 })); ok(Math.abs((g.hero.z - z1) * 60 - SPEED) < 1e-6, `${name}: flying back in from past the edge is full speed`);
   // sliding along the edge while past it: the along-edge part of the keys is kept
-  air(g, 10, 40, CORE.z0 - 15, Math.PI / 4); const xs = g.hero.x; for (let k = 0; k < 30; k++) g.step(I({ mx: 1 })); ok(xs - g.hero.x > 5, `${name}: flying along the edge past it still goes along it`);
+  air(g, 10, 40, NORTH - 15, Math.PI / 4); const xs = g.hero.x; for (let k = 0; k < 30; k++) g.step(I({ mx: 1 })); ok(xs - g.hero.x > 5, `${name}: flying along the edge past it still goes along it`);
 }
 // a dash pointed straight out stops at the backstop
 { const s = { v: 1, spent: 0, owned: { dash: 1 }, trained: ['dash'], paint: 'stock', off: [], story: [], full: false, chapters: [] };
-  const g = free({ suit: s }); air(g, 0, 40, CORE.z0 - 29, 0); let most = 0;
+  const g = free({ suit: s }); air(g, 0, 40, NORTH - 29, 0); let most = 0;
   for (let k = 0; k < 600; k++) { g.power = g.powerMax; g.step(I({ mx: 1, dash: k % 20 === 0 })); most = Math.max(most, edgeOf(g.hero.x, g.hero.z).d); }
   ok(most <= EDGE.back + 1e-6 && most > EDGE.stop, `dashing out again and again: never more than ${EDGE.back} m past the edge (${most.toFixed(1)} m)`); }
 
