@@ -99,7 +99,7 @@ const rules: ChapterRules = {
     if (n === 3) {
       for (const [x, y, z] of pinSpots(PIN_COUNT[a])) s.pins.push({ id: g.addDrone(x, y, z, { tag: 'pin', hp: 999 }).id, x, y, z, hold: 0, out: false });
       s.rig = { state: 'idle', t: 0, bandY: 0, y: RIG.y, core: null, coreMax: CORE_HP[a] };
-      g.meter('pins', 'Kite-rig pins left', s.pins.length, s.pins.length); g.pop('Order update: your rider is docking into the kite-rig 😊', 'kaki');
+      g.meter('pins', 'Kite-rig pins left', s.pins.length, s.pins.length); g.pop('Order update: your rider is docking into the kite-rig', 'kaki');
     }
   },
   tick(g, n, ev) {

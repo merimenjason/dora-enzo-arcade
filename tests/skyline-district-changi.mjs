@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { DISTRICT as D } from '../.checks/skyline-district-changi.js';
 const ID = 'changi';
 // the design's node names (docs/skyline-chapters.md, "Models"), the ones with a -lod1, and its tiles
-const NODES = ['jewel', 'vortex', 'forest-valley', 'canopy-park', 'terminal', 'tower', 'skytrain', 'jet'];
+const NODES = ['jewel', 'vortex', 'forest-valley', 'canopy-park', 'terminal', 'tower', 'skytrain', 'jet', 'changi-runway'];
 const LOD1 = ['jewel', 'forest-valley', 'jet'];
 const TILES = ['jewel-glass', 'vortex-water', 'terminal', 'tower', 'jet-sia', 'runway'];
 /** nodes no landmark places: the scene draws them */

@@ -22,6 +22,7 @@ import { EDGE, LAND, REGION, edgeOf, inRegion } from './skyline-world';
 import { ALL_STATIONS } from './skyline-mrt';
 import { districtById, type Bounds, type DistrictId } from './skyline-districts';
 import { drawerFor, type ChapterDraw } from './skyline-story-scene';
+import { DRAWN_BY_CHAPTER } from './skyline-story-kit';
 import type { ChapterGame } from './skyline-story';
 import { ANCHORS, PACK, SLOTS, TRIM, VERBS, paintFiles, partsOn, worn, type PaintId, type SuitSave } from './skyline-suits';
 
@@ -577,7 +578,7 @@ export class SkylineScene {
   event(e: Ev, g: SkylineGame) {
     const h = g.hero;
     if (e.k === 'burst') { this.night.burst(e.x, e.y, e.z, e.kind, e.size); return; }
-    if (e.k === 'ring') { const [x, y, z] = RINGS[e.n - 1]; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), this.rings[e.n - 1].rotation.y)); }
+    if (e.k === 'ring') { const [x, y, z] = e.at ?? RINGS[e.n - 1], turn = e.at ? h.yaw : this.rings[e.n - 1].rotation.y; for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', x, y, z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 9, Math.sin(k * 0.63) * 9, 0).applyAxisAngle(new T.Vector3(0, 1, 0), turn)); }
     else if (e.k === 'hit') { if (e.kill) { this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 9 : 6, 0.7); this.shake = e.boss ? 0.5 : 0.2; } else { this.puff('fx-spark.webp', e.x, e.y, e.z, e.boss ? 6 : 4, 0.45); this.puff('fx-boom.webp', e.x, e.y, e.z, e.boss ? 3 : 2, 0.25); this.shake = Math.max(this.shake, 0.08); } }
     else if (e.k === 'armor') { if (e.x !== undefined) this.puff('fx-spark.webp', e.x, e.y!, e.z!, 2, 0.25); else this.puff('fx-spark.webp', BOSS.x, BOSS.cab, BOSS.z + 4, 3, 0.25); }
     else if (e.k === 'miss') { this.puff('fx-dust.webp', e.x, e.y, e.z, 2.2, 0.5, new T.Vector3(0, 0.6, 0), 1.6); this.puff('fx-spark.webp', e.x, e.y, e.z, 1, 0.2); }
@@ -601,7 +602,7 @@ export class SkylineScene {
     else if (e.k === 'splash') { const w = g.free ? (g as FreeFlight).event : g.worker; if (w) this.puff('fx-thrust.webp', w.x, 1, w.z, 5, 0.7, new T.Vector3(0, 3, 0)); }
     else if (e.k === 'hoop' || e.k === 'course' || e.k === 'finish') { for (let k = 0; k < 10; k++) this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 2, 0.7, new T.Vector3(Math.cos(k * 0.63) * 8, Math.sin(k * 0.63) * 8, 0).applyAxisAngle(new T.Vector3(0, 1, 0), h.yaw)); }
     else if (e.k === 'token' || e.k === 'roof') for (let k = 0; k < 8; k++) this.puff('fx-spark.webp', h.x, h.y + BODY_Y, h.z, 1.2, 0.6, new T.Vector3(Math.cos(k * 0.8) * 4, 3, Math.sin(k * 0.8) * 4));
-    else if (e.k === 'strike' && e.a === 'slam') { this.shake = 0.6; const b = g.boss!; for (let k = 0; k < 8; k++) this.puff('fx-thrust.webp', b.tx, 1, b.tz, 5, 0.8, new T.Vector3(Math.cos(k * 0.8) * 9, 6, Math.sin(k * 0.8) * 9)); }
+    else if (e.k === 'strike' && e.a === 'slam') { this.shake = 0.6; const b = g.boss; if (b) for (let k = 0; k < 8; k++) this.puff('fx-thrust.webp', b.tx, 1, b.tz, 5, 0.8, new T.Vector3(Math.cos(k * 0.8) * 9, 6, Math.sin(k * 0.8) * 9)); }
     else if (e.k === 'phase') { this.shake = 0.6; this.slam.visible = false; this.sweep.visible = false; this.puff('fx-boom.webp', BOSS.x, BOSS.cab, BOSS.z, 12, 0.8); }
     else if (e.k === 'win') { this.shake = 0.8; for (let k = 0; k < 6; k++) this.puff('fx-boom.webp', BOSS.x + Math.cos(k) * 6, 10 + k * 4, BOSS.z + Math.sin(k) * 6, 10, 1 + k * 0.15); }
   }
@@ -731,6 +732,7 @@ export class SkylineScene {
     // a dash kicks the view wider for a moment (with the page's speed lines), so the burst reads as speed
     if (this.fovKick > 0 || this.cam.fov !== this.baseFov) { this.fovKick = Math.max(0, this.fovKick - dt * 2.2); this.cam.fov = this.baseFov + 14 * this.fovKick * this.fovKick; this.cam.updateProjectionMatrix(); }
     const sa = SKIES[this.sky].sunAt; this.sun.position.set(h.x + sa[0], h.y + sa[1], h.z + sa[2]); this.sun.target.position.set(h.x, h.y, h.z); this.sun.target.updateMatrixWorld();
+    this.city3.vortexHeld = ch?.chapter.district === 'changi'; // chapter 9's drawer runs the vortex's water
     this.city3.update(g.t, t, this.cam.position);
     // the sky rides with the camera (its far wall always 1000 m off), the sea a whole ripple period at a time
     const cp = this.cam.position; this.skyMesh.position.set(cp.x, 170, cp.z); this.capMesh.position.set(cp.x, 660, cp.z);
@@ -861,6 +863,7 @@ export class SkylineScene {
   private drawDrones(g: SkylineGame, dt: number) {
     const seen = new Set<number>();
     for (const d of g.drones) {
+      if (d.tag && DRAWN_BY_CHAPTER.has(d.tag)) continue; // the chapter's drawer draws it
       seen.add(d.id); let o = this.drones.get(d.id);
       if (!o) { o = this.bot(this.droneG, 2.2); const sat = this.sprite('satay.webp', 1.6); sat.position.set(0, -0.62, 0); o.root.add(sat); o.satay = sat; const par = this.art('parcel', 1.5); par.position.set(0, -0.7, 0); o.root.add(par); o.parcel = par; const gl = this.sprite('fx-warn.webp', 1.6, 0xffffff, true); gl.position.set(0, 0, 0.5); o.root.add(gl); o.glow = gl; this.drones.set(d.id, o); }
       if (d.armour || d.stun || d.kind) this.droneBits(o, d, dt);

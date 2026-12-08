@@ -287,7 +287,7 @@ ok(Object.keys(HERO_CLIPS).length === 25 && new Set(Object.values(HERO_CLIPS)).s
       const ev3 = run(g3, {}, 120); ok(!ev3.some((e) => e.k === 'roof' || e.k === 'land') && g3.hero.state === 'stand', 'standing there again is not a new landing');
       Object.assign(g3.hero, { x: 10, z: 20, yaw: -0.5 }); const now = g3.saveNow; ok(now.at.x === 10 && now.at.z === 20 && now.at.yaw === -0.5 && now.stars === 3 && g3.save.at !== now.at, 'saveNow is the save with where the hero is now');
       const gf = new FreeFlight({ seed: 1, save: freshFree() }); ok(gf.hero.pad === 'merlion', 'a fresh save still starts at Merlion Park'); }
-    const junk = parseFree(JSON.stringify({ v: 1, stars: -4, tokens: [1, 1, 99, 'x'], roofs: ['skypark', 'mars'], bests: { helix: 300, nope: 5 }, finished: ['helix', 'zz'], events: { cat: 2.4, dog: 3 } }));
+    const junk = parseFree(JSON.stringify({ v: 1, stars: -4, tokens: [1, 1, 999, 'x'], roofs: ['skypark', 'mars'], bests: { helix: 300, nope: 5 }, finished: ['helix', 'zz'], events: { cat: 2.4, dog: 3 } }));
     ok(junk.stars === 0 && junk.tokens.join() === '1' && junk.roofs.join() === 'skypark' && junk.bests.helix === 300 && !('nope' in junk.bests) && junk.finished.join() === 'helix' && junk.events.cat === 2, 'junk in a save is dropped');
     const g2 = new FreeFlight({ seed: 1, save: back }); ok(g2.save.tokens.includes(0) && g2.tokensLeft === TOKENS.length - 1 && g2.save !== back, 'a new Free Flight picks up the saved progress (as a copy)');
     ok(JETS[0].stars === 0 && JETS.every((j, i) => !i || j.stars > JETS[i - 1].stars), 'jet colours unlock in order'); }

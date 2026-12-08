@@ -79,7 +79,7 @@ export const GAP: [number, number, number] = [STADIUM.x, STADIUM.ry, STADIUM.z];
 interface St {
   hoop: number; rider: number; done: boolean;
   aboard: boolean; capsule: Pad;
-  shell: Extract<Shape, { k: 'shell' }>; base: Shape[] | null; crawler: Drone | null; spray: { t: number; x: number; z: number } | null; sprayCd: number; safe: number; phase: number;
+  shell: Extract<Shape, { k: 'shell' }>; crawler: Drone | null; spray: { t: number; x: number; z: number } | null; sprayCd: number; safe: number; phase: number;
   capsuleList?: Pad[];
 }
 const ST = new WeakMap<ChapterGame, St>();
@@ -87,7 +87,7 @@ const st = (g: ChapterGame): St => {
   let s = ST.get(g);
   if (!s) {
     s = { hoop: 0, rider: 0, done: false, aboard: false, capsule: { id: 'flyer-capsule', name: 'the marked Flyer capsule', x: 0, y: 0, z: 0, r: CAPSULE.assist },
-      shell: { k: 'shell', x: STADIUM.x, z: STADIUM.z, rx: STADIUM.rx, ry: STADIUM.ry, rz: STADIUM.rz, t: 1.2, hole: 0 }, base: null, crawler: null, spray: null, sprayCd: 0, safe: 0, phase: 0 };
+      shell: { k: 'shell', x: STADIUM.x, z: STADIUM.z, rx: STADIUM.rx, ry: STADIUM.ry, rz: STADIUM.rz, t: 1.2, hole: 0 }, crawler: null, spray: null, sprayCd: 0, safe: 0, phase: 0 };
     ST.set(g, s);
   }
   return s;
@@ -97,12 +97,9 @@ const A = (g: ChapterGame) => g.assist;
 // ---- the roof: ChapterGame flies the chapter over Free Flight's solids, which have the stadium as a solid dome. In the
 // boss stage the dome is swapped for a hollow shell (its oculus is the roof's gap), on the game's own copy of the list, and
 // swapped back for every other stage and after the win. Nothing outside this game sees it.
-type Bases = { baseSolids: Shape[] };
 const isDome = (s: Shape) => s.k === 'dome' && s.x === STADIUM.x && s.z === STADIUM.z;
 function roofIn(g: ChapterGame, on: boolean) {
-  const s = st(g), b = g as unknown as Bases;
-  if (!s.base) s.base = b.baseSolids;
-  b.baseSolids = on ? s.base.map((q) => (isDome(q) ? s.shell : q)) : s.base;
+  const s = st(g); g.swapSolids(on ? (city) => city.map((q) => (isDome(q) ? s.shell : q)) : null);
 }
 /** ticks into the roof's cycle: open in its last `open` seconds */
 export function roofOf(assist: boolean, t: number) {
@@ -166,7 +163,7 @@ const rules: ChapterRules = {
       if (!s.done) s.rider += (A(g) ? RIDER.assist : RIDER.strict) * DT;
       const [x, y, z] = HOOPS[s.hoop];
       if (Math.hypot(h.x - x, h.y + BODY_Y - y, h.z - z) < (A(g) ? HOOP_R.assist : HOOP_R.strict)) {
-        s.hoop++; g.stats.rings++; g.pop(`Hoop ${s.hoop} of ${HOOPS.length}`); // not a 'ring' event: the page and scene read that as chapter 1's RINGS
+        s.hoop++; g.stats.rings++; ev.push({ k: 'ring', n: s.hoop, at: [x, y, z] }); g.pop(`Hoop ${s.hoop} of ${HOOPS.length}`); // a ring with its spot: the scene sparks there, the page leaves it to the toast
         if (s.hoop === HOOPS.length) { s.done = true; g.clear(ev); return; }
       }
       if (s.rider >= LANE_LEN) { s.done = true; g.fail('So close! Kaki\'s rider got there first. Again?', ev); }
@@ -195,7 +192,7 @@ const rules: ChapterRules = {
       c.x = CRAWLER[0] + Math.sin(g.stageT / 70) * 3; c.z = CRAWLER[2] + Math.cos(g.stageT / 90) * 4; c.face = yawTo(c.x, c.z, h.x, h.z) + PI;
       const hp = c.hp, max = A(g) ? ROOF.hits.assist : ROOF.hits.strict, ph = hp <= max / 3 ? 2 : hp <= (max * 2) / 3 ? 1 : 0;
       g.meter('crawler', 'Roof-crawler', Math.max(0, hp), max, ph === 2, ev);
-      if (ph > s.phase) { s.phase = ph; s.safe = ROOF.safe; s.spray = null; s.sprayCd = Math.round((A(g) ? ROOF.spray.assist : ROOF.spray.strict) * TPS); ev.push({ k: 'phase', n: ph }); g.pop(ph === 1 ? 'Delivery delayed. Rider is upset 😠' : 'Your rider is almost out of battery!', 'kaki'); }
+      if (ph > s.phase) { s.phase = ph; s.safe = ROOF.safe; s.spray = null; s.sprayCd = Math.round((A(g) ? ROOF.spray.assist : ROOF.spray.strict) * TPS); ev.push({ k: 'phase', n: ph }); g.pop(ph === 1 ? 'Delivery delayed. Rider is upset' : 'Your rider is almost out of battery!', 'kaki'); }
       // shut (or shutting) with a hero inside: the crawler sprays a red column where they are, and strikes after the warning
       if (s.spray) {
         if (--s.spray.t <= 0) { ev.push({ k: 'strike', a: 'slam' }); if (Math.hypot(h.x - s.spray.x, h.z - s.spray.z) < ROOF.sprayR + 1.1 && inBowl(h.x, h.y + BODY_Y, h.z)) g.hurtHero(ev); s.spray = null; }

@@ -145,7 +145,7 @@ interface St {
   lift: { m: number; dir: number; x: number; y: number; z: number; yaw: number; turned: number };
   pods: number[]; popped: number; phase: number; safe: number; shot: { t: number; x: number; z: number } | null; shotCd: number;
   globe: Drone | null; caught: boolean; home: boolean;
-  base: Shape[] | null; plinthList: Pad[];
+  plinthList: Pad[];
 }
 const ST = new WeakMap<ChapterGame, St>();
 const st = (g: ChapterGame): St => {
@@ -153,7 +153,7 @@ const st = (g: ChapterGame): St => {
   if (!s) {
     s = { cabin: { t: TOW.from, held: false, d: null }, riders: [], stunned: new Set(), bounce: 0, tailAt: null, kite: 0, carrying: false, lastGust: -1,
       lift: { m: LIFT_AT[1], dir: 1, x: LIFT_PATH[1][0], y: LIFT_PATH[1][1], z: LIFT_PATH[1][2], yaw: 0, turned: 0 }, pods: [], popped: 0, phase: 0, safe: 0, shot: null, shotCd: 0,
-      globe: null, caught: false, home: false, base: null, plinthList: [PLINTH] };
+      globe: null, caught: false, home: false, plinthList: [PLINTH] };
     ST.set(g, s);
   }
   return s;
@@ -161,11 +161,8 @@ const st = (g: ChapterGame): St => {
 
 /** the globe lifted off its plinth (6.4 only): the district's ball solid comes out of this game's own copy of the city's
  *  solids, and goes back for every other stage and on the win. Nothing outside this game sees it (as Kallang's roof) */
-type Bases = { baseSolids: Shape[] };
 function globeOff(g: ChapterGame, off: boolean) {
-  const s = st(g), b = g as unknown as Bases;
-  if (!s.base) s.base = b.baseSolids;
-  b.baseSolids = off ? s.base.filter((q) => !isGlobeSolid(q)) : s.base;
+  g.swapSolids(off ? (city) => city.filter((q) => !isGlobeSolid(q)) : null);
 }
 /** blasts that hit the chapter's own props (the cabin, the globe): no sparks, no damage */
 const scrub = (ev: Ev[], d: Drone | null, k: Ev['k'] = 'hit') => {
@@ -217,20 +214,20 @@ const rules: ChapterRules = {
     if (n === 0) {
       const [x, y, z] = cabinAt(TOW.from); s.cabin.d = g.addDrone(q3(x), q3(y), q3(z), { tag: 'cabin', hp: 999 });
       g.meter('cabin', 'Cabin to Sentosa station', 0, 1);
-      g.pop('Your cable car is delayed. Reason: Kaki parked on the line 😊', 'kaki');
+      g.pop('Your cable car is delayed. Reason: Kaki parked on the line', 'kaki');
     }
     if (n === 1) {
       const k = a ? LINES.n.assist : LINES.n.strict;
       for (let l = 0; l < LINES.at.length; l++) for (const [x, y, z] of lineOf(l, k).riders) s.riders.push({ id: g.addDrone(q3(x), q3(y), q3(z), { tag: 'rider', hp: 2, armour: true }).id, line: l });
       g.meter('riders', 'Riders', s.riders.length, s.riders.length);
-      g.pop('Unbolting your globe… riders standing in neat lines 😊', 'kaki');
+      g.pop('Unbolting your globe… riders standing in neat lines', 'kaki');
     }
     if (n === 2) { g.meter('kites', 'Kites back', 0, KITES.length); g.pop('Weather alert: gusty at Siloso Beach. Your delivery may be blown off course.', 'kaki'); }
     if (n === 3) {
       const k = a ? LIFTER.n.assist : LIFTER.n.strict, [x, y, z] = LIFT_PATH[1];
       for (let i = 0; i < k; i++) { const [px, py, pz] = podAt(i, x, y, z, 0); s.pods.push(g.addDrone(q3(px), q3(py), q3(pz), { tag: 'pod', hp: pick(g, LIFTER.hp), armour: !a }).id); }
       g.meter('pods', 'Rotor pods', k, k);
-      g.pop('Order picked up! 1 × globe, gift-wrapped. Rider: me 😊', 'kaki');
+      g.pop('Order picked up! 1 × globe, gift-wrapped. Rider: me', 'kaki');
     }
   },
   tick(g, n, ev) {
@@ -363,7 +360,7 @@ function tickGuard(g: ChapterGame, s: St, ev: Ev[]) {
   // the arrow's start: close enough to dash from (and a little more to leave it)
   const L = lines[lineNow(s, g)], dt = Math.hypot(h.x - L.tail[0], h.y + BODY_Y - L.tail[1], h.z - L.tail[2]), r = pick(g, LINES.near);
   if (s.tailAt === null && dt < r) s.tailAt = g.stageT; else if (s.tailAt !== null && dt > r + 4) s.tailAt = null;
-  if (!left) { g.pop('Unbolting cancelled. Riders all stunned 😵', 'kaki'); g.clear(ev); }
+  if (!left) { g.pop('Unbolting cancelled. Riders all stunned', 'kaki'); g.clear(ev); }
 }
 
 /** 6.3: the gusts push a flying hero; flying into the bright kite frees it */
@@ -397,7 +394,7 @@ function tickLifter(g: ChapterGame, s: St, ev: Ev[], a: boolean) {
     if (left < k - s.popped) {
       const was = s.popped; s.popped = k - left;
       const ph = s.popped >= (2 * k) / 3 ? 2 : s.popped >= k / 3 ? 1 : 0;
-      if (left && ph > s.phase) { s.phase = ph; s.safe = LIFTER.safe; s.shot = null; ev.push({ k: 'phase', n: ph }); g.pop(ph === 1 ? 'Rotor pod down. Delivery delayed 😠' : 'Running on hope lah! Please stop popping my pods', 'kaki'); }
+      if (left && ph > s.phase) { s.phase = ph; s.safe = LIFTER.safe; s.shot = null; ev.push({ k: 'phase', n: ph }); g.pop(ph === 1 ? 'Rotor pod down. Delivery delayed' : 'Running on hope lah! Please stop popping my pods', 'kaki'); }
       else if (left && s.popped > was) ev.push({ k: 'toast', text: `Pop! ${left} pod${left === 1 ? '' : 's'} to go`, from: 'info' });
     }
     if (s.safe > 0) s.safe--;
@@ -412,7 +409,7 @@ function tickLifter(g: ChapterGame, s: St, ev: Ev[], a: boolean) {
     if (!left) {
       // the last pod: the claw springs open and the globe drops
       s.shot = null; const gl = g.addDrone(q3(L.x), q3(L.y - LIFTER.below), q3(L.z), { tag: 'globe', hp: 999 }); s.globe = gl;
-      g.meter('pods', '', null, 1, false, ev); ev.push({ k: 'phase', n: 3 }); g.pop('Package dropped! Please catch 😬', 'kaki');
+      g.meter('pods', '', null, 1, false, ev); ev.push({ k: 'phase', n: 3 }); g.pop('Package dropped! Please catch', 'kaki');
     }
     return;
   }
