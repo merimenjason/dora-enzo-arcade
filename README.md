@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and twenty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -138,6 +138,7 @@ Listed in arcade-menu order.
 | 126 | Bullet Slice: Neon Dojo | `/bullet-slice` | 1-hit slow-mo action |
 | 127 | Gourd Fever: Clockwork Pegs | `/gourd-fever` | Peggle × Balatro roguelike |
 | 128 | Andes Wings: Skyline Gliders | `/andes-wings` | 3D Andean wingsuit glider |
+| 129 | Defense of the Ancient Gourd | `/ancient-gourd` | 2.5D 3v3 chinchilla MOBA |
 
 ## Run
 
@@ -1979,6 +1980,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:andes-wings` runs 14 deterministic 3D flight engine tests covering all 4 worlds, strict mathematical terrain-clearance verification (zero clipping for all Sky Rings, Rosehips & Sanctuaries), save parsing, dive-to-swoop aerodynamics, roll-coupled carving, Jet-Puff Boost, Updraft Thermals, Whisker Graze proximity combos, Sky Ring & Rosehip scoring, Dora/Enzo tag-swap & Barrel Rolls, Velvet Dust-Bath Poof safe recovery, Summit Sanctuary landings, Enzo's Sky-Loft upgrades & Wing Styles, and Zen Free-Flight determinism. `npm run bot:andes-wings` flies an autonomous 3D autopilot across all 4 worlds (2 worlds under `--quick` in `npm test`) threading all 12 Sky Rings and landing cleanly at the Summit Sanctuary plus verifying Zen Free-Flight.
 
 **Docs:** 3D flight & shared heightfield engine in [`lib/andes-wings-game.ts`](lib/andes-wings-game.ts), Three.js GLSL Aurora/Andean world & dual-chinchilla renderer in [`lib/andes-wings-scene.ts`](lib/andes-wings-scene.ts), and speed-coupled alpine wind & harp synth in [`app/andes-wings/sound.ts`](app/andes-wings/sound.ts).
+
+### 129 · Defense of the Ancient Gourd (`/ancient-gourd`)
+
+**Play:** a 2.5D top-down 3v3 Dota 2-inspired chinchilla MOBA across Top, Mid, and Bot lanes split by the Andean River. Draft from **6 distinct Rodent Heroes** — **Dora** (*Velvet Windranger*: Shackle-Silk, Powershot Acorn, Windrun Fluff, Focus Flurry), **Enzo** (*Dust Shaker*: Fissure Burrow rock-wall, Omnislice Whirl, Dust Aftershock, unit-multiplying Echo Slam), **Master Yuzu** (*Onsen Storm Sage* with global Thunder Wrath), **Pygmy Spike** (*Brambleback* quill stacks), **Sugar Glider** (*Anti-Owl* blink & mana void), and **Captain Marmot** (*Alpine Tide* Ravage). Features authentic **Last-Hitting** (`+Gold`), true **Dota Denying** (`! DENY` on `<= 50%` HP allied creeps), dynamic **Fog of War** with **Observer Wards**, **Neutral Jungle Camps**, **River Power Runes** (*Double Damage, Haste, Regen, Arcane*), the **Roshan Iron-Condor Pit** dropping the reviving **Aegis of the Golden Acorn**, an 8-item **Secret Shop** (*Velvet Treads, Blink Acorn, Black Dust Bar BKB, Daedalus Rosehip, Aghanim's Gourd, Heart of Capybara, Shiva's Frost-Bell, Observer Ward*), smart 3v3 AI teammates & opponents (`Breezy` / `Classic` / `Immortal`), and persistent career records (`ancient-gourd-v1`).
+
+**Controls:** `Left-Click` or `Right-Click` on the battlefield or minimap to move & attack (or `Arrow Keys` for trackpad-friendly movement); `Q` / `W` / `E` / `R` cast hero abilities toward cursor; `D` or `A` deny low-HP allied creeps; `1`–`6` activate items; `B` toggle Secret Shop; `S` stop; `Space` snap camera to hero; `P` pause.
+
+**Tests:** `npm run test:ancient-gourd` runs 14 deterministic MOBA engine tests covering 3v3 6-hero drafting, all 24 hero abilities across all 6 heroes, last-hitting & leveling, true Dota denying, Secret Shop purchasing & active items (Blink, BKB, Shiva, Ward), Fog of War visibility, River Power Runes, Roshan Aegis revival, Enzo Fissure/Echo Slam & Master Yuzu global ult, tower & Ancient Gourd collapse, movement/bounds, difficulty scaling, save persistence, and determinism. `npm run bot:ancient-gourd` plays an autonomous Radiant Mid hero (`dora` in `--quick`, `dora` + `enzo` in full mode) farming creeps, buying Dota items, casting combos, and pushing through Dire Mid towers to destroy the Dire Ancient Gourd for full Radiant Victory.
+
+**Docs:** Pure zero-DOM 3v3 MOBA simulation in [`lib/ancient-gourd-game.ts`](lib/ancient-gourd-game.ts), offscreen-cached 2.5D Andean Valley & Fog of War renderer in [`lib/ancient-gourd-scene.ts`](lib/ancient-gourd-scene.ts), and procedural Dota SFX synth in [`app/ancient-gourd/sound.ts`](app/ancient-gourd/sound.ts).
 
 ## Validation
 

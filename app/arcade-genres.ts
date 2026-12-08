@@ -142,4 +142,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/bullet-slice': ['action', 'arcade'],
  '/gourd-fever': ['roguelite', 'arcade'],
  '/andes-wings': ['adventure', 'cozy'],
+ '/ancient-gourd': ['action', 'strategy'],
 };
