@@ -205,6 +205,24 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   }
   eq(SETS.normal, { T: 1.05, peak: 3.2, read: 1, stuff: 1, dig: 1 }, 'the normal set is the old set');
 }
+/* season two: the same seven clubs come back sharper once the Geckos are beaten, pays 35, keeps its own bests */
+{
+  const { SEASON2, ALL_CLUBS } = await import('../.checks/takraw-data.js');
+  eq(SEASON2.map((c) => c.id), CLUBS.map((c) => c.id + '2'), 'season two is the same seven clubs, in order');
+  ok(SEASON2.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && STORY[c.id].title.startsWith('Season two')), 'every season two week has a chapter');
+  ok(SEASON2.every((c, i) => c.twist !== CLUBS[i].twist && c.spr === CLUBS[i].spr), 'new twists, same players');
+  const known = new Set(CLUBS.flatMap((c) => Object.keys(c.p)));
+  ok(SEASON2.every((c) => Object.keys(c.p).every((k) => known.has(k))), 'no new rules: only tricks season one already taught');
+  const pre = { ...freshSave(), beaten: Object.fromEntries(CLUBS.slice(0, 6).map((c) => [c.id, true])) };
+  ok(!fresh(5, pre).chapterOpen(7), 'season two is locked until the Geckos are beaten');
+  const save = { ...pre, beaten: { ...pre.beaten, gecko: true } }, g = fresh(5, save);
+  ok(g.chapterOpen(7) && !g.chapterOpen(8), 'beating the Geckos opens season two week 1, and only that');
+  eq(ALL_CLUBS[7].id, 'monitor2');
+  g.startMatch(SEASON2[0], true); for (let i = 0; i < 21; i++) g.point(true, 'x'); run(g, 3);
+  const r = drain(g).find((e) => e.type === 'result'); ok(r.won && r.firstWin && g.P.beaten.monitor2, 'a season two win is its own week');
+  eq(g.P.coins, 42 + 35, 'season two win bonus 35'); ok(g.chapterOpen(8), 'and opens the next one');
+  const back = parseSave(JSON.stringify(g.P)); ok(back.bests.monitor2 && back.beaten.monitor2, 'season two bests and wins survive a reload');
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

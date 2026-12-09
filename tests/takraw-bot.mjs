@@ -1,10 +1,12 @@
 // Takraw bots: a human-ish player drives the compiled engine in Node, quick matches against every club, with the same
 // casual and idle logic as the prototype's browser bot (reaction delay, timing noise, position noise, late blocks
 // against fakes, random aim). Run by `npm test` with --quick.
-//   node tests/takraw-bot.mjs [--quick] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
+//   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS } from '../.checks/takraw-data.js';
+import { CLUBS as S1, SEASON2 } from '../.checks/takraw-data.js';
+
+const season2 = process.argv.includes('--season2'), CLUBS = season2 ? SEASON2 : S1;
 
 export const PROF = { casual: { react: .35, sd: .085, pos: .35, lateBlock: .6 }, good: { react: .22, sd: .045, pos: .2, lateBlock: .85 }, idle: null };
 
@@ -64,7 +66,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // the prototype's baseline: a casual player beats the first six clubs and finds the Geckos close; standing still loses
   if (profile === 'casual') for (const [id, rows] of Object.entries(res)) {
     const won = rows.filter((r) => r.us > r.them).length / rows.length;
-    if (id === 'gecko') assert.ok(won >= .2 && won <= .95, `the Geckos are close for a casual player (${won})`);
+    if (id.startsWith('gecko')) assert.ok(won >= .2 && won <= .95, `the Geckos are close for a casual player (${won})`);
     else assert.ok(won >= (quick ? .5 : .75), `a casual player beats the ${id} (${won})`);
   }
   if (profile === 'idle') for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 5, `standing still loses to the ${id} (${r.us}–${r.them})`);

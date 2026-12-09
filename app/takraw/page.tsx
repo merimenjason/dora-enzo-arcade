@@ -4,7 +4,7 @@
 // lib/takraw-data.ts. Test hooks: window.__tk() reads the game, window.__tkBot runs at the start of every sim step,
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
+import { ALL_CLUBS, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
 import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, parseSave, type Takraw, type Best, type Stats, type View } from '@/lib/takraw-game';
 import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
@@ -61,7 +61,7 @@ export default function TakrawPage() {
   const league = () => setOver({ k: 'league' });
   const quick = () => setOver({ k: 'quick' });
   const talk = (lines: Line[], done: () => void, twist = '') => setOver({ k: 'talk', lines, i: 0, twist, done });
-  const chapter = (i: number) => { const c = CLUBS[i]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist); };
+  const chapter = (i: number) => { const c = ALL_CLUBS[i]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist); };
   const need4 = (c: Club) => [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : k))];
   const startMatch = async (club: Club, story: boolean) => {
     audioOn();
@@ -168,8 +168,8 @@ export default function TakrawPage() {
     if (!over || !G || !P) return null;
     switch (over.k) {
       case 'menu': {
-        const next = CLUBS.findIndex((c) => !P.beaten[c.id]);
-        const prog = next < 0 ? 'Champions! Replay any week' : `Week ${next + 1} of 7: ${CLUBS[next].name}`;
+        const next = ALL_CLUBS.findIndex((c) => !P.beaten[c.id]), n = CLUBS.length;
+        const prog = next < 0 ? 'Champions twice over! Replay any week' : next < n ? `Week ${next + 1} of 7: ${CLUBS[next].name}` : `Season two · Week ${next - n + 1} of 7: ${ALL_CLUBS[next].name}`;
         return <><h2>Takraw</h2><p>Three-a-side sepak takraw at Toa Payoh CC. Dora and Enzo, two chinchillas, and a third teammate take on the night league.</p>
           <div className="tk-modes">
             <button className="tk-mode tk-go" id="mStory" type="button" onClick={() => { audioOn(); league(); }}><strong>Night league</strong><small>{prog}</small><em>Story</em></button>
@@ -177,10 +177,20 @@ export default function TakrawPage() {
             <button className="tk-mode" id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.drills ? 'Done. Run the drills again any time.' : 'Six short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
           </div></>;
       }
-      case 'league': return <><h2>Night league</h2><p>Seven clubs, one a week. Each plays a different way.{P.drills ? '' : ' New to it? Try Training from the menu first.'}</p>
-        <div className="tk-modes">{CLUBS.map((c, i) => { const open = G.chapterOpen(i), done = !!P.beaten[c.id];
-          return <button key={c.id} className={`tk-mode${open && !done && !CLUBS.slice(0, i).some((x) => !P.beaten[x.id]) ? ' tk-go' : ''}`} type="button" data-c={i} disabled={!open} onClick={() => chapter(i)}><strong>{STORY[c.id].title}</strong><small>{c.name}{open ? '' : ' · beat the week before first'}</small><em>{done ? 'Won ✓' : open ? 'Play' : 'Locked'}</em></button>; })}</div>
-        <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
+      case 'league': {
+        const goAt = ALL_CLUBS.findIndex((c) => !P.beaten[c.id]), s2 = !!P.beaten.gecko;
+        const week = (c: Club, i: number) => { const open = G.chapterOpen(i), done = !!P.beaten[c.id];
+          return <button key={c.id} className={`tk-mode${i === goAt && open ? ' tk-go' : ''}`} type="button" data-c={i} disabled={!open} onClick={() => chapter(i)}><strong>{STORY[c.id].title}</strong><small>{c.name}{open ? '' : ' · beat the week before first'}</small><em>{done ? 'Won ✓' : open ? 'Play' : 'Locked'}</em></button>; };
+        const one = <div className="tk-modes">{CLUBS.map((c, i) => week(c, i))}</div>;
+        /* once it opens, season two goes first so a champion lands on the new weeks, not seven ticks */
+        if (s2) return <><h2 id="s2h">Night league · Season two</h2><p>The same seven clubs, sharper, mixing the tricks you already know. 35 coins a win.</p>
+          <div className="tk-modes">{SEASON2.map((c, i) => week(c, CLUBS.length + i))}</div>
+          <h2>Season one</h2>{one}
+          <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
+        return <><h2>Night league</h2><p>Seven clubs, one a week. Each plays a different way.{P.drills ? '' : ' New to it? Try Training from the menu first.'}</p>
+          {one}<p id="s2lock">Season two opens once you beat the Geckos.</p>
+          <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
+      }
       case 'quick': return <><h2>Quick match</h2><p>First to 21, win by two. The team that scores serves.</p>
         <div className="tk-modes">{CLUBS.map((c, i) => <button key={c.id} className="tk-mode" type="button" data-c={i} onClick={() => startMatch(CLUBS[i], false)}><strong>{c.name}</strong><small>{c.twist}</small><em>Play</em></button>)}</div>
         <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
@@ -224,7 +234,7 @@ export default function TakrawPage() {
             <div className={`tk-stage${replay ? ' tk-rp' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { if (replayRef.current) endReplay(); }}>
               <canvas id="cv" ref={cvRef} width={1536} height={1024} aria-label="The court from behind your baseline: your regu near, the rival club beyond the net" />
               <div className="tk-bug" id="bug" hidden={!bug}>
-                <div className="tk-top" id="bugTop">{gs ? (gs.story ? 'Night league · ' + STORY[gs.club.id].title.split('·')[0].trim() : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
+                <div className="tk-top" id="bugTop">{gs ? (gs.story ? (gs.club.id.endsWith('2') ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, gs.club.id.endsWith('2') ? 2 : 1).join(' · ') : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
                 <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">Dora · Enzo · {gs?.mateNow.name ?? 'Tupai'}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} /><b id="usS">{gs?.us ?? 0}</b></div>
                 <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs?.club.name ?? 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} /><b id="thS">{gs?.them ?? 0}</b></div>
                 <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
