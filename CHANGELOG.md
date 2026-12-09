@@ -8,6 +8,14 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
 
+### Changed
+
+- **Arcade menu**: the icons for games 123 to 130 (Whisker Smash, Critter Cup, Velvet Drift, Bullet Slice, Gourd Fever, Andes Wings, Defense of the Ancient Gourd and Takraw) are repainted to match Iron Whisker Express and Whiskerwatch. They now have the same small storybook chinchillas, built around one game prop.
+
+### Documentation
+
+- `AGENTS.md` has an icon style spec for game 123 onwards, linked from `CLAUDE.md`. Both reference icons go to the image generator, and every result is compared with them at 128×128.
+
 ## 08-12-2026
 
 ### Added
