@@ -1,0 +1,573 @@
+// Takraw engine: court mapping, rally, AI, story progress, drills, kit and the save. No DOM: the page in
+// app/takraw/page.tsx owns input, the loop, overlays, sound and drawing. Ported from the prototype's game.js with the
+// sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
+// The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
+// the page shows over the court.
+import { CALL, CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type CallKind, type Club, type Mate } from './takraw-data.js';
+
+/* ---------- seeded randomness ---------- */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/* ---------- save (this browser only) ---------- */
+export const SAVE_KEY = 'takraw-save-1';
+export interface Save { coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean }
+export const freshSave = (): Save => ({ coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true });
+/** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
+export function parseSave(raw: string | null | undefined): Save {
+  const P = freshSave() as unknown as Record<string, unknown>;
+  try {
+    const s = JSON.parse(raw || '{}');
+    if (s && typeof s === 'object') for (const k in P) if (k in s && typeof s[k] === typeof P[k] && s[k] !== null) P[k] = s[k];
+  } catch { /* unreadable: start fresh */ }
+  const Q = P as unknown as Save;
+  if (!MATES.some((m) => m.id === Q.mate)) Q.mate = 'tupai';
+  for (const k of ['shoes', 'shoesOn'] as const) Q[k] = clamp(Math.floor(+Q[k] || 0), 0, SHOES.length - 1);
+  for (const k of ['knees', 'tape', 'ball'] as const) Q[k] = clamp(Math.floor(+Q[k] || 0), 0, 3);
+  Q.shoesOn = Math.min(Q.shoesOn, Q.shoes); Q.coins = Math.max(0, Math.floor(+Q.coins || 0));
+  if (!Q.beaten || typeof Q.beaten !== 'object' || Array.isArray(Q.beaten)) Q.beaten = {};
+  return Q;
+}
+
+/* ---------- court mapping, measured from the painting (1536×1024) ---------- */
+export const CW = 6.1, CL = 13.4, NZ = 6.7, LANES = [1.0, 3.05, 5.1];
+const ZY = [[0, 983], [2.45, 796], [6.7, 600], [10.95, 442], [13.4, 393]];
+export function zy(z: number) {
+  z = clamp(z, -1.5, CL + 1);
+  for (let i = 1; i < ZY.length; i++) { const [a, ya] = ZY[i - 1], [b, yb] = ZY[i]; if (z <= b || i === ZY.length - 1) return ya + (yb - ya) * (z - a) / (b - a); }
+  return 393;
+}
+const xl = (y: number) => 413 + (y - 393) * -.692, xr = (y: number) => 1118 + (y - 393) * .6915;
+export function proj(x: number, z: number, h = 0) { const y = zy(z), L = xl(y), R = xr(y), ppm = (R - L) / CW; return { x: L + x / CW * (R - L), y: y - h * ppm * .45, ppm }; }
+
+export const PERF = .05;
+export const HOME: Record<string, [number, number]> = { dora: [4.3, 5.3], enzo: [1.8, 5.3], mate: [3.05, 2.45], o1: [1.8, 8.1], o2: [4.3, 8.1], o3: [3.05, 10.95] };
+export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
+export const POSES = ['ready', 'run1', 'run2', 'kick', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
+export const GAMEKEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+export interface Actor { k: string; x: number; z: number; h: number; vh: number; them: boolean; tx: number; tz: number; act: string | null; actUntil: number; air: string | null; flip: number; dist: number; moving: boolean; land: number; snap: { x: number; z: number; until: number } | null; ph: number }
+export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean }
+export interface Threat { x: number; Ts: number; jumped: number; drop: boolean; fake: boolean; switched: boolean; done: boolean; hitter: Actor }
+interface Flight { x0: number; z0: number; h0: number; x1: number; z1: number; h1: number; t0: number; T: number; peak: number; then?: () => void }
+export interface Fx { x: number; z: number; h?: number; r?: number; vr?: number; life: number; t: number; col?: string; ring?: boolean }
+export interface ActorView { k: string; spr: string; hm: number; x: number; z: number; h: number; pose: string; flip: number; sq: number; bob: number; me: boolean }
+export interface View { actors: ActorView[]; ball: { x: number; z: number; h: number; spin: number; on: boolean }; trail: string | null; t: number }
+export type Sfx = 'kick' | 'spike' | 'block' | 'bounce' | 'net' | 'whiff' | 'jump' | 'perfect' | 'cheer' | 'groan' | 'whistle' | 'coin';
+export type TkEvent =
+  | { type: 'sfx'; n: Sfx; q?: number }
+  | { type: 'save' }
+  | { type: 'hud' }
+  | { type: 'replay' }
+  | { type: 'endReplay' }
+  | { type: 'result'; won: boolean; firstWin: boolean }
+  | { type: 'drillComplete'; i: number }
+  | { type: 'drillIntro'; i: number }
+  | { type: 'drillsDone'; first: boolean; skipped: boolean };
+export interface G { mode: 'menu' | 'match' | 'drill'; club: Club; story: boolean; us: number; them: number; serve: 'us' | 'them'; run: boolean; paused: boolean; over: boolean;
+  meter: number; rally: number; log: string[]; lastRally: number; drill: { i: number; id: string; got: number; goal: number; target: number | null } | null; mateNow: Mate; earned: number; meterTold: boolean; skipped: boolean }
+
+export type Takraw = ReturnType<typeof createTakraw>;
+
+/** one engine for the page's lifetime, like the prototype's module: clock, ball and flight carry across matches */
+export function createTakraw(opts: { seed?: number; save?: Save; random?: () => number } = {}) {
+  const rnd = opts.random ?? rng(opts.seed ?? 1), rr = (a: number, b: number) => a + rnd() * (b - a), pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+  const P: Save = opts.save ?? freshSave();
+  const events: TkEvent[] = [];
+  const emit = (e: TkEvent) => { events.push(e); };
+  const save = () => emit({ type: 'save' });
+  const sfx = (n: Sfx, q?: number) => emit({ type: 'sfx', n, q });
+  const hud = () => emit({ type: 'hud' });
+
+  /* ---------- game state ---------- */
+  const mateSel = () => MATES.find((m) => m.id === P.mate) || MATES[0];
+  const G: G = { mode: 'menu', club: CLUBS[1], story: false, us: 0, them: 0, serve: 'us', run: false, paused: false, over: false,
+    meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: mateSel(), earned: 0, meterTold: false, skipped: false };
+  const shoe = () => SHOES[P.shoesOn];
+  const winOf = (kind: string) => ((P.assist ? .2 : .14) + P.tape * .025) * (kind === 'dig' ? (.85 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 : 0)) : 1);
+  const reachOf = (kind: string) => .8 + (kind === 'dig' ? .1 + P.knees * .15 : 0);
+  const blockReach = () => .6 + (G.mateNow.id === 'kopi' ? .6 : G.mateNow.id === 'boon' ? .35 : 0);
+  const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
+
+  /* ---------- actors ---------- */
+  const A: Record<string, Actor> = {};
+  function makeActors() { for (const [k, [x, z]] of Object.entries(HOME)) A[k] = { k, x, z, h: 0, vh: 0, them: k[0] === 'o', tx: x, tz: z, act: null, actUntil: 0, air: null, flip: 1, dist: 0, moving: false, land: -9, snap: null, ph: rnd() * 6 }; }
+  makeActors();
+  const sprOf = (a: Actor) => a.them ? G.club.spr : a.k === 'mate' ? G.mateNow.spr : a.k;
+  const hmOf = (a: Actor) => a.them ? G.club.hm : a.k === 'mate' ? G.mateNow.hm : 1.25;
+  const speedOf = (a: Actor) => a.them ? G.club.p.spd : (4.4 + shoe().spd) * (G.mateNow.id === 'boon' ? .9 : 1);
+  function act(a: Actor, name: string, dur: number, flip?: number) { a.act = name; a.actUntil = clock + dur; if (flip) a.flip = flip; }
+  function jump(a: Actor, kind: string, v?: number) { if (a.h > 0) return; a.vh = v || (a.them ? 4.4 : 4.4 + shoe().jump); a.h = .001; a.air = kind; }
+  function poseOf(a: Actor) {
+    if (a.h > 0) return a.air || 'spike';
+    if (a.act && clock < a.actUntil) return a.act;
+    if (a.moving) return (Math.floor(a.dist / .55) % 2) ? 'run2' : 'run1';
+    return 'ready';
+  }
+  const touchPose = () => G.club.p.header ? 'head' : 'kick';
+
+  /* ---------- engine state ---------- */
+  let clock = 0, B: Flight | null = null, lastB: Flight | null = null, need: Need | null = null, threat: Threat | null = null, ctrl: string | null = null, touch = 0, timers: { t: number; f: () => void }[] = [];
+  const ball = { x: 3, z: 2, h: 0, spin: 0 };
+  let ballOn = false, trailKind: string | null = null, fx: Fx[] = [], shake = 0, callT = 0, tickT = 0;
+  let call = '', ticker: { head: string; text: string } | null = null;
+  const hist: View[] = [];
+  const K: Record<string, boolean> = {};
+  let beforeStep: (() => void) | null = null;
+  const after = (t: number, f: () => void) => timers.push({ t: clock + t, f });
+  function fly(to: { x: number; z: number; h?: number }, T: number, peak: number, then?: () => void) { B = { x0: ball.x, z0: ball.z, h0: ball.h, x1: to.x, z1: to.z, h1: to.h || 0, t0: clock, T: Math.max(.05, T), peak, then }; ballOn = true; }
+  function say(t: string, d = 1.4) { call = t; callT = clock + d; }
+  function tick(t: string, d = 3.2) { ticker = t ? { head: 'Uncle Lim, on the mic', text: t } : null; tickT = clock + d; }
+  function puff(x: number, z: number, n = 6, col = 'rgba(230,220,200,') { for (let i = 0; i < n; i++) fx.push({ x: x + rr(-.25, .25), z: z + rr(-.15, .15), r: rr(.08, .16), vr: rr(.5, .9), life: .5, t: 0, col }); }
+  function sparkle(x: number, z: number, h: number) { fx.push({ ring: true, x, z, h, t: 0, life: .35 }); }
+  const meterUI = hud;
+
+  /* incoming ball for us: who plays it, where, when */
+  function nearestUs(L: { x: number; z: number }) { let who = 'enzo', best = 1e9; for (const k of OURS) { const a = A[k]; if (a.h > 0) continue; const d = Math.hypot(a.x - L.x, a.z - L.z); if (d < best) { best = d; who = k; } } return who; }
+  function incoming(L: { x: number; z: number }, T: number, peak: number, kind: string, who?: string | null, o: { showAt?: number; trail?: string | null } = {}) {
+    L.x = clamp(L.x, .3, CW - .3); L.z = clamp(L.z, .4, NZ - .3);
+    ctrl = who || nearestUs(L);
+    const hc = kind === 'spike' ? 1.75 : kind === 'dig' ? .3 : kind === 'serve' ? .7 : .55;
+    const n: Need = { x: L.x, z: L.z, Tc: clock + T, kind, swung: false, who: ctrl, miss: null, showAt: o.showAt || 0, prejump: false };
+    need = n; threat = null;
+    trailKind = o.trail || null;
+    fly({ x: L.x, z: L.z, h: hc }, T, peak, () => { if (need === n) fall(n); });
+  }
+  function fall(n: Need) {
+    const o = lastB || { x0: ball.x, z0: ball.z };
+    fly({ x: ball.x + (ball.x - o.x0) * .08, z: ball.z + (ball.z - o.z0) * .08, h: 0 }, .24, 0, () => {
+      if (need !== n) return;
+      need = null; puff(ball.x, ball.z); sfx('bounce');
+      if (G.mode === 'drill') return drillResult(false, n.miss ? n.miss + ' Try again.' : 'It dropped. Try again.');
+      point(false, n.kind === 'serve' ? (n.miss ? 'Serve fault: ' + n.miss.toLowerCase() : 'Serve fault') : (n.miss || 'It drops in'), { kind: 'lost' });
+    });
+  }
+
+  /* the kick button */
+  function keysAim() {
+    const ax = (K.ArrowLeft || K.KeyA) ? -1 : (K.ArrowRight || K.KeyD) ? 1 : 0;
+    const az = (K.ArrowUp || K.KeyW) ? 1 : (K.ArrowDown || K.KeyS) ? -1 : 0;
+    return { ax, az };
+  }
+  function press() {
+    if (!G.run || G.paused) return;
+    if (threat && !threat.done && ctrl === 'dora' && A.dora.h === 0 && !threat.jumped) { threat.jumped = clock; jump(A.dora, 'block'); sfx('jump'); return; }
+    const n = need; if (!n || n.swung || clock < n.showAt) return;
+    const e = clock - n.Tc; if (e < -.6) return;
+    n.swung = true;
+    const p = A[ctrl!], d = Math.hypot(p.x - n.x, p.z - n.z), W = winOf(n.kind);
+    const missPose = n.kind === 'dig' ? 'dig' : n.kind === 'spike' ? null : 'kick';
+    if (Math.abs(e) > W) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = e < 0 ? 'Swung too early' : 'Too late'; say(n.miss, 1); sfx('whiff'); return; }
+    if (d > reachOf(n.kind)) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = 'Out of reach'; say(n.miss, 1); sfx('whiff'); return; }
+    const q = Math.abs(e) <= PERF ? 2 : 1;
+    need = null; G.rally++;
+    if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + .45 + P.ball * .12); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
+    p.snap = { x: n.x, z: n.z, until: clock + .09 };
+    const { ax, az } = keysAim(), kind = n.kind;
+    if (kind === 'serve') {
+      act(p, 'kick', .45); sfx('kick', q);
+      const tx = LANES[ax + 1] + rr(-.4, .4), tz = az < 0 ? rr(7.6, 8.4) : az > 0 ? rr(12.2, 12.9) : rr(10, 11.8);
+      return sendOver({ x: tx, z: tz }, q === 2 ? .85 : 1.05, q === 2 ? .9 : 1.4, 'serve', q);
+    }
+    if (kind === 'spike') {
+      jump(p, 'spike');
+      const gunting = G.meter >= 5 && G.mode !== 'drill';
+      if (gunting) { G.meter = 0; meterUI(); say('GUNTING!', 1); shake = .3; }
+      const drop = az < 0 && !gunting;
+      const tx = LANES[ax + 1] + rr(-.35, .35), tz = drop ? rr(7.4, 8.3) : az > 0 ? rr(11.8, 12.8) : rr(9.6, 11.2);
+      let T = drop ? .95 : (q === 2 ? .44 : .56) * (1 - P.ball * .05);
+      if (gunting) T = .34;
+      sfx(drop ? 'kick' : 'spike', q);
+      return sendOver({ x: tx, z: tz }, T, drop ? 1.5 : .22, drop ? 'drop' : 'spike', q, { gunting });
+    }
+    act(p, kind === 'dig' ? 'dig' : 'kick', .38, n.x < p.x ? -1 : 1); sfx('kick', q);
+    if (kind === 'dig') puff(n.x, n.z, 5);
+    if (G.mode === 'drill' && (G.drill!.id === 'recv' || G.drill!.id === 'move')) {
+      fly({ x: rr(1.5, 4.6), z: rr(9.5, 11.5), h: 0 }, 1.3, 2.4, () => { puff(ball.x, ball.z, 4); });
+      return drillResult(true, q === 2 ? 'Perfect touch!' : 'Good touch.');
+    }
+    touch++;
+    if (touch >= 3) return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1);
+    const nxt = touch === 1 ? (p.k === 'enzo' ? 'dora' : 'enzo') : (p.k === 'dora' ? 'enzo' : 'dora');
+    const spikeNext = touch === 2, tgt = A[nxt];
+    const err = (q === 2 ? .15 : .55) * (spikeNext && G.mateNow.id === 'lulu' ? .3 : 1);
+    const L = { x: clamp(tgt.x, .6, CW - .6) + rr(-err, err), z: (spikeNext ? 5.7 : clamp(tgt.z, 1, 6)) + rr(-err, err) };
+    incoming(L, spikeNext ? 1.05 : .95, spikeNext ? 3.2 : 2.4, spikeNext ? 'spike' : 'recv', nxt);
+  }
+
+  /* our ball crossing to them */
+  function sendOver(L: { x: number; z: number }, T: number, peak: number, kind: string, q: number, o: { gunting?: boolean } = {}) {
+    touch = 0; ctrl = null; need = null;
+    const p = G.club.p;
+    L.x = clamp(L.x, .3, CW - .3);
+    trailKind = o.gunting ? 'fire' : (kind === 'spike' ? 'spike' : null);
+    const tNet = T * clamp((NZ - ball.z) / Math.max(.1, L.z - ball.z), 0, 1);
+    if (G.mode === 'drill') {
+      const d = G.drill!;
+      fly(L, T, peak, () => { puff(L.x, L.z, 5); sfx('bounce'); });
+      if (d.id === 'aim') { const ok = Math.abs(L.x - d.target!) < .9; drillResult(ok, ok ? 'Right in the corner!' : 'Not that corner. Hold ← or → as you press Space.'); }
+      else drillResult(true, kind === 'serve' ? (q === 2 ? 'Perfect serve!' : 'Good serve.') : kind === 'drop' ? 'Soft drop. Lovely.' : 'Spiked over!');
+      return;
+    }
+    if (kind === 'spike' && q === 1 && !o.gunting && rnd() < .05) {
+      fly({ x: L.x, z: NZ - .05, h: .7 }, tNet, .12, () => { sfx('net'); fly({ x: ball.x, z: NZ - .7, h: 0 }, .35, .1, () => point(false, 'Into the net', { kind: 'lost' })); });
+      return;
+    }
+    if (kind === 'spike' && !o.gunting) {
+      const blk = [A.o1, A.o2].sort((a, b) => Math.abs(a.x - L.x) - Math.abs(b.x - L.x))[0];
+      let guess = p.midWall ? (Math.abs(L.x - 3.05) < 1.1 ? rnd() < .85 : rnd() < .12) : rnd() < p.guess;
+      blk.tx = guess ? clamp(L.x, .6, 5.5) : clamp(blk.x + rr(-1, 1), .6, 5.5);
+      after(Math.max(0, tNet - .3), () => jump(blk, 'block'));
+      if (p.shortBlock && q === 2) guess = false;
+      if (guess && rnd() < p.stuff * (q === 2 ? .65 : 1)) {
+        fly({ x: L.x, z: NZ + .05, h: 1.5 }, tNet, .12, () => {
+          sfx('block'); shake = .25; say('Blocked!', 1); G.rally++;
+          if (rnd() < .5) fly({ x: clamp(ball.x + rr(-.4, .4), .3, CW - .3), z: rr(5.4, 6.2), h: 0 }, .35, .2, () => { puff(ball.x, ball.z); point(false, `Stuffed by the ${G.club.short}`, { kind: 'lost' }); });
+          else { touch = 0; incoming({ x: ball.x + rr(-1, 1), z: rr(4, 5.6) }, .85, 1.4, 'dig'); }
+        });
+        return;
+      }
+    }
+    let best = A.o3, bd = 1e9;
+    for (const k of THEIRS) { const a = A[k]; if (a.h > 0) continue; const d = Math.hypot(a.x - L.x, a.z - L.z); if (d < bd) { bd = d; best = a; } }
+    const can = bd / p.spd < T + .12;
+    let odds = ({ serve: p.srv, spike: p.dig, drop: p.dig * .9, free: .97 } as Record<string, number>)[kind];
+    if (kind === 'serve' && q === 2) odds *= (G.mateNow.id === 'tupai' ? .8 : .9) * (p.srvWeakPerfect ? .7 : 1);
+    if (kind === 'spike' && q === 2) odds *= .8;
+    if (o.gunting) odds *= .45;
+    const saved = can && rnd() < odds;
+    best.tx = saved ? L.x : best.x + (L.x - best.x) * .7; best.tz = saved ? L.z : best.z + (L.z - best.z) * .7;
+    if (!saved && can) after(Math.max(0, T - .25), () => act(best, 'dig', .7, L.x < best.x ? -1 : 1));
+    fly({ x: L.x, z: L.z, h: saved ? .35 : 0 }, T, peak, () => {
+      if (!saved) {
+        puff(L.x, L.z, 8); sfx('bounce');
+        const k = o.gunting ? 'gunting' : kind === 'serve' ? 'ace' : kind === 'drop' ? 'drop' : kind === 'free' ? 'lost2' : 'kill';
+        const why = ({ gunting: 'Gunting! Unstoppable', ace: 'Ace!', drop: 'Soft drop, nobody home', kill: 'Kill!', lost2: 'It drops in' } as Record<string, string>)[k];
+        point(true, why, { kind: (k === 'lost2' ? 'kill' : k) as CallKind, replay: k === 'kill' || k === 'gunting' || k === 'ace' });
+        return;
+      }
+      act(best, bd > .8 ? 'dig' : touchPose(), .4, L.x < best.x ? -1 : 1); sfx('kick', 1); G.rally++;
+      if (bd > .8) puff(L.x, L.z, 4);
+      theirRally(best, {});
+    });
+  }
+
+  /* their three touches and the spike */
+  function theirRally(first: Actor, o: { plain?: boolean; slow?: boolean }) {
+    const p = G.club.p, plain = !!o.plain;
+    const front = ['o1', 'o2'];
+    let hitter = p.twoHitters && !plain ? A[pick(front)] : A.o1;
+    if (hitter === first) hitter = front.map((k) => A[k]).find((a) => a !== first)!;
+    const setter = THEIRS.map((k) => A[k]).find((a) => a !== first && a !== hitter)!;
+    setter.tx = clamp(setter.x, 1, 5); setter.tz = clamp(setter.z, 7.4, 10);
+    fly({ x: setter.tx, z: setter.tz, h: .5 }, .8, 2.2, () => {
+      act(setter, touchPose(), .35); sfx('kick', 1); G.rally++;
+      let lane: number;
+      if (!plain && rnd() < p.aim) {
+        lane = LANES.slice().sort((a, b) => cover(b) - cover(a))[0];
+      } else lane = pick(LANES);
+      const Tset = o.slow ? 1.4 : 1.0;
+      const drop = !plain && rnd() < p.drop;
+      const t: Threat = { x: lane, Ts: clock + Tset, jumped: 0, drop, fake: false, switched: false, done: false, hitter };
+      if (!plain && p.fake && rnd() < p.fake) {
+        t.fake = true;
+        after(Tset - .38, () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
+      }
+      if (!plain && p.retarget && rnd() < .55) after(Tset - .55, () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
+      threat = t; ctrl = 'dora'; need = null;
+      hitter.tx = lane; hitter.tz = 7.35;
+      say(drop ? 'Soft drop coming' : 'Spike coming: block the red lane!', 1.1);
+      after(Tset - .3, () => { if (!t.done) jump(hitter, p.header ? 'head' : 'spike'); });
+      trailKind = null;
+      fly({ x: lane, z: 7.35, h: 1.7 }, Tset, 3, () => resolveSpike(t, o));
+    });
+  }
+  function cover(x: number) { let m = 1e9; for (const k of OURS) { const a = A[k]; m = Math.min(m, Math.hypot(a.x - x, a.z - 3)); } return m; }
+  function resolveSpike(t: Threat, o: { plain?: boolean; slow?: boolean }) {
+    const p = G.club.p, plain = !!o.plain;
+    t.done = true; threat = null;
+    const blocked = !t.drop && t.jumped && Math.abs(t.jumped - t.Ts) < blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
+    sfx(t.drop ? 'kick' : 'spike', 1);
+    if (blocked) {
+      sfx('block'); shake = .3;
+      if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); return drillResult(true, 'Stuffed it!'); }
+      if (rnd() < .5) { fly({ x: clamp(t.x + rr(-.5, .5), .4, 5.7), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z, 8); point(true, 'Stuffed!', { kind: 'stuff', replay: true }); }); return; }
+      say('Touched it!', .9); touch = 0;
+      incoming({ x: t.x + rr(-1, 1), z: rr(3.5, 5.2) }, .8, 1.6, 'dig');
+      return;
+    }
+    if (G.mode === 'drill') {
+      fly({ x: clamp(t.x + rr(-.5, .5), .5, CW - .5), z: rr(2, 4), h: 0 }, .55, .25, () => puff(ball.x, ball.z, 6));
+      const why = !t.jumped ? 'Press Space as the otter kicks.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts ? 'Jumped too early. Wait for the kick.' : 'Jumped too late.';
+      return drillResult(false, why);
+    }
+    if ((G.mode as string) !== 'drill' && !plain && rnd() < p.err) {
+      if (rnd() < .6) fly({ x: ball.x, z: NZ + .1, h: .5 }, .3, 0, () => { sfx('net'); fly({ x: ball.x, z: NZ + .6, h: 0 }, .3, 0, () => point(true, `${G.club.short} error: into the net`, { kind: 'err' })); });
+      else fly({ x: clamp(ball.x + rr(-1, 1), .3, CW - .3), z: -1, h: 0 }, .6, .3, () => point(true, 'Long! Out over the baseline', { kind: 'err' }));
+      return;
+    }
+    let L: { x: number; z: number };
+    if (t.drop) L = { x: t.x + rr(-.6, .6), z: rr(4.6, 5.8) };
+    else {
+      const cs: { x: number; z: number }[] = []; for (let i = 0; i < 6; i++) cs.push({ x: clamp(t.x + rr(-1.6, 1.6), .5, CW - .5), z: rr(1.2, 4.9) });
+      L = (!plain && rnd() < p.aim) ? cs.sort((a, b) => coverAt(b.x, b.z) - coverAt(a.x, a.z))[0] : { x: t.x + rr(-.7, .7), z: cs[0].z };
+    }
+    touch = 0;
+    const T = t.drop ? .95 : (o.slow ? .8 : p.spikeT);
+    incoming(L, T, t.drop ? 1.4 : .25, 'dig', null, { trail: t.drop ? null : 'spike' });
+    if ((G.mode as string) === 'drill' && need) need.drillBlock = true;
+  }
+  function coverAt(x: number, z: number) { let m = 1e9; for (const k of OURS) { const a = A[k]; m = Math.min(m, Math.hypot(a.x - x, a.z - z)); } return m; }
+
+  /* serves */
+  function homeAll() { for (const k in A) { const a = A[k]; a.tx = HOME[k][0]; a.tz = HOME[k][1]; } }
+  function serve() {
+    if (!G.run || G.over) return;
+    threat = null; need = null; touch = 0; G.rally = 0; G.mateNow = mateSel(); hud();
+    homeAll();
+    for (const k in A) { const a = A[k]; if (Math.hypot(a.x - a.tx, a.z - a.tz) > 3) { a.x = a.tx; a.z = a.tz; } }
+    trailKind = null;
+    if (G.serve === 'us') {
+      ctrl = 'mate'; ball.x = HOME.enzo[0] + .2; ball.z = HOME.enzo[1] - .3; ball.h = .8; ballOn = true; B = null;
+      say('Your serve: Space as the toss drops into the ring', 1.6);
+      after(.9, () => {
+        A.mate.x = HOME.mate[0]; A.mate.z = HOME.mate[1];
+        ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9;
+        act(A.enzo, 'kick', .3);
+        incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate');
+      });
+    } else {
+      ctrl = null; ball.x = HOME.o3[0]; ball.z = HOME.o3[1]; ball.h = .6; ballOn = true; B = null;
+      say(`${G.club.short} serve`, 1);
+      after(1.1, () => {
+        const steep = G.club.p.steep;
+        act(A.o3, steep ? 'head' : 'kick', .45); sfx('kick', 1);
+        if (rnd() < .04) { fly({ x: ball.x, z: NZ + .1, h: .6 }, .6, .4, () => { sfx('net'); fly({ x: ball.x, z: NZ + .6, h: 0 }, .3, 0, () => point(true, 'Serve into the net', { kind: 'err' })); }); return; }
+        touch = 0;
+        const T = steep ? 1.45 : 1.25;
+        incoming({ x: rr(.8, 5.3), z: rr(1.0, 4.6) }, T, steep ? 3.8 : 1.6, 'recv', null, { showAt: steep ? clock + T - .8 : 0 });
+      });
+    }
+  }
+
+  /* points */
+  function point(us: boolean, why: string, o: { kind?: CallKind; replay?: boolean } = {}) {
+    if (G.mode !== 'match' || !G.run || G.over) return;
+    need = null; threat = null; ctrl = null;
+    G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
+    if (us) { G.us++; P.coins += 2; G.earned += 2; G.serve = 'us'; } else { G.them++; G.serve = 'them'; }
+    save();
+    for (const k of OURS) act(A[k], us ? 'cheer' : 'sad', 1.3);
+    for (const k of THEIRS) act(A[k], us ? 'sad' : 'cheer', 1.3);
+    sfx(us ? 'cheer' : 'groan');
+    say(why, 1.6);
+    const a = G.us, b = G.them, done = (Math.max(a, b) >= 21 && Math.abs(a - b) >= 2) || Math.max(a, b) >= 25;
+    let line: string;
+    if (done) line = a > b ? 'Game, set and match to Toa Payoh!' : `The ${G.club.short} take it.`;
+    else if (a === 20 && b === 20) line = pick(CALL.deuce);
+    else if (Math.max(a, b) >= 20 && Math.abs(a - b) >= 1) line = pick(CALL.match);
+    else if (G.lastRally >= 8) line = pick(CALL.rally);
+    else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
+    tick(line);
+    hud();
+    if (o.replay) emit({ type: 'replay' });
+    if (done) { G.over = true; after(1.8, endMatch); return; }
+    after(1.8, serve);
+  }
+
+  /* ---------- simulation ---------- */
+  function step(dt: number) {
+    clock += dt;
+    if (beforeStep) beforeStep();
+    if (timers.length) { const due = timers.filter((t) => t.t <= clock); if (due.length) { timers = timers.filter((t) => t.t > clock); for (const t of due) t.f(); } }
+    if (B) {
+      const k = Math.min(1, (clock - B.t0) / B.T);
+      const px = ball.x, pz = ball.z;
+      ball.x = B.x0 + (B.x1 - B.x0) * k; ball.z = B.z0 + (B.z1 - B.z0) * k; ball.h = B.h0 + (B.h1 - B.h0) * k + B.peak * 4 * k * (1 - k);
+      ball.spin += Math.hypot(ball.x - px, ball.z - pz) * 9;
+      if (k >= 1) { const f = B.then; lastB = B; B = null; if (f) f(); }
+    }
+    if (need && need.kind === 'spike' && !need.swung && !need.prejump && ctrl) {
+      const a = A[ctrl], left = need.Tc - clock;
+      if (a.h === 0 && left < .27 && left > .05 && Math.hypot(a.x - need.x, a.z - need.z) < reachOf('spike') * 1.25) { need.prejump = true; jump(a, 'spike'); }
+    }
+    for (const k in A) {
+      const a = A[k];
+      if (a.h > 0 || a.vh > 0) { a.h += a.vh * dt; a.vh -= 9.8 * dt; if (a.h <= 0) { a.h = 0; a.vh = 0; a.air = null; a.land = clock; puff(a.x, a.z, 3); } }
+      let vx = 0, vz = 0; const sp = speedOf(a);
+      if (a.snap && clock < a.snap.until) { const dx = a.snap.x - a.x, dz = a.snap.z - a.z; a.x += dx * .35; a.z += dz * .35; }
+      else if (a.h > 0) { /* in the air: feet locked */ }
+      else if (!a.them && k === ctrl && G.run && !(k === 'mate' && need && need.kind === 'serve')) {
+        const kx = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), kz = (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
+        if (kx || kz) { const m = Math.hypot(kx, kz); vx = kx / m * sp; vz = kz / m * sp; }
+        else if (P.assist && need && need.kind === 'dig' && clock >= need.showAt) { const dx = need.x - a.x, dz = need.z - a.z, m = Math.hypot(dx, dz); if (m > .12) { vx = dx / m * sp * .6; vz = dz / m * sp * .6; } }
+        if (threat && k === 'dora') vz = 0;
+      } else {
+        const dx = a.tx - a.x, dz = a.tz - a.z, m = Math.hypot(dx, dz);
+        const s = a.them ? sp : 3.2;
+        if (m > .06) { const v = Math.min(s, m / dt); vx = dx / m * v; vz = dz / m * v; }
+      }
+      if (!a.them && k !== ctrl) { a.tx = HOME[k][0]; a.tz = threat && k === 'enzo' ? 3.4 : HOME[k][1]; }
+      a.x = clamp(a.x + vx * dt, .2, CW - .2);
+      a.z = a.them ? clamp(a.z + vz * dt, NZ + .4, CL - .3) : clamp(a.z + vz * dt, .3, NZ - .4);
+      const v = Math.hypot(vx, vz); a.moving = v > .4 && a.h === 0; a.dist += v * dt;
+      if (a.moving && Math.abs(vx) > .3 && !(a.act && clock < a.actUntil)) a.flip = vx < 0 ? -1 : 1;
+    }
+    for (const f of fx) f.t += dt; fx = fx.filter((f) => f.t < f.life);
+    if (shake > 0) shake = Math.max(0, shake - dt);
+    if (callT && clock > callT) { call = ''; callT = 0; }
+    if (tickT && clock > tickT && G.mode === 'match') { ticker = null; tickT = 0; }
+  }
+
+  function viewNow(): View {
+    return {
+      actors: Object.values(A).map((a) => ({ k: a.k, spr: sprOf(a), hm: hmOf(a), x: a.x, z: a.z, h: a.h, pose: poseOf(a), flip: a.flip, sq: clock - a.land < .12 ? 1 : 0, bob: a.moving || a.h > 0 ? 0 : Math.sin(clock * 4 + a.ph), me: a.k === ctrl && G.run })),
+      ball: { x: ball.x, z: ball.z, h: ball.h, spin: ball.spin, on: ballOn }, trail: trailKind, t: clock,
+    };
+  }
+  function trailFrom(t: number) {
+    const pts: { x: number; z: number; h: number }[] = [];
+    for (let i = hist.length - 1; i >= 0 && pts.length < 7; i--) { const s = hist[i]; if (s.t >= t) continue; pts.unshift(s.ball); }
+    return pts;
+  }
+
+  /** the page's frame: fixed 1/120 s steps, and a view recorded every 1/60 s for replays and the ball trail */
+  let acc = 0, recAcc = 0;
+  function advance(dt: number) {
+    if (G.run && !G.paused) {
+      acc += dt;
+      while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; recAcc += 1 / 120;
+        if (recAcc >= 1 / 60) { recAcc = 0; hist.push(viewNow()); if (hist.length > 160) hist.shift(); } }
+    } else acc = 0;
+  }
+
+  /* ---------- flow (the page draws the overlays) ---------- */
+  function toMenu() { G.mode = 'menu'; G.run = false; G.paused = false; tick(''); emit({ type: 'endReplay' }); }
+  function startMatch(club: Club, story: boolean) {
+    G.club = club; G.story = story; G.mode = 'match';
+    G.us = 0; G.them = 0; G.log = []; G.meterTold = false; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0;
+    timers = []; need = null; threat = null; ctrl = null; hist.length = 0; fx = [];
+    G.mateNow = mateSel(); makeActors(); hud();
+    tick(`${club.name} tonight. ${club.twist}`, 5);
+    G.run = true; G.paused = false; sfx('whistle');
+    after(.6, serve);
+  }
+  function endMatch() {
+    G.run = false; emit({ type: 'endReplay' });
+    const won = G.us > G.them, c = G.club;
+    const bonus = won ? (G.story ? 25 : 10) : 5;
+    P.coins += bonus; G.earned += bonus;
+    const firstWin = won && G.story && !P.beaten[c.id];
+    if (won && G.story) P.beaten[c.id] = true;
+    save(); hud(); sfx(won ? 'cheer' : 'groan');
+    emit({ type: 'result', won, firstWin });
+  }
+  function setPaused(on: boolean) { if (!G.run || G.over) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
+  function leave() { G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toMenu(); }
+
+  /* ---------- training drills ---------- */
+  function startDrills(i: number) { G.mode = 'drill'; G.story = false; G.club = CLUBS[1]; G.skipped = i > 0; }
+  function drillsReady(i: number) { G.mateNow = mateSel(); makeActors(); G.meter = 0; drillIntro(i); }
+  function drillIntro(i: number) {
+    const d = DRILLS[i];
+    G.drill = { i, id: d.id, got: 0, goal: d.goal, target: null };
+    G.run = false;
+    emit({ type: 'drillIntro', i });
+  }
+  function drillStart() { G.run = true; G.paused = false; timers = []; need = null; threat = null; makeActors(); drillTick(); after(.5, drillNext); }
+  function drillSkip(i: number) { G.skipped = true; drillDone(i); }
+  function drillTick() { const d = G.drill!; ticker = { head: 'Training', text: `${DRILLS[d.i].title} · ${d.got} of ${d.goal}` }; tickT = 0; }
+  function drillNext() {
+    if (G.mode !== 'drill' || !G.run) return;
+    const d = G.drill!; need = null; threat = null; trailKind = null;
+    homeAll(); for (const k in A) { A[k].x = A[k].tx; A[k].z = A[k].tz; A[k].h = 0; A[k].vh = 0; }
+    if (d.id === 'recv' || d.id === 'move') {
+      ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .6; ballOn = true; B = null; act(A.o3, 'kick', .4); sfx('kick', 1);
+      const L = d.id === 'recv' ? { x: A.enzo.x, z: A.enzo.z } : { x: clamp(A.enzo.x + pick([-1, 1]) * rr(1.2, 2), .6, 5.5), z: rr(3.6, 5.2) };
+      incoming(L, d.id === 'recv' ? 1.4 : 1.6, 2, 'recv', 'enzo');
+    } else if (d.id === 'spike' || d.id === 'aim') {
+      if (d.id === 'aim') d.target = pick([LANES[0], LANES[2]]);
+      ball.x = A.enzo.x; ball.z = A.enzo.z; ball.h = .6; ballOn = true; B = null; act(A.enzo, 'kick', .35); sfx('kick', 1);
+      incoming({ x: A.dora.x, z: 5.7 }, 1.2, 3.2, 'spike', 'dora');
+      if (d.id === 'aim') say(d.target! < 3 ? 'Spike into the LEFT corner: hold ←' : 'Spike into the RIGHT corner: hold →', 2.2);
+    } else if (d.id === 'block') {
+      ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .5; ballOn = true; B = null;
+      theirRally(A.o3, { plain: true, slow: true });
+    } else if (d.id === 'serve') {
+      ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null; act(A.enzo, 'kick', .3);
+      incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.1, 1.6, 'serve', 'mate');
+    }
+  }
+  function drillResult(ok: boolean, msg: string) {
+    if (G.mode !== 'drill' || !G.drill) return;
+    const d = G.drill; need = null; threat = null;
+    say(msg, 1.6);
+    if (ok) { d.got++; sfx('coin'); } else sfx('groan');
+    drillTick();
+    if (d.got >= d.goal) { G.run = false; emit({ type: 'drillComplete', i: d.i }); }
+    else after(1.6, drillNext);
+  }
+  /** after the page's 1.3 s pause: the next drill's intro, or the end of training */
+  function drillDone(i: number) {
+    G.run = false; timers = []; need = null; threat = null;
+    if (i + 1 < DRILLS.length) { drillIntro(i + 1); return; }
+    const first = !P.drills && !G.skipped; if (!G.skipped) P.drills = true; if (first) { P.coins += 15; } save(); hud();
+    emit({ type: 'drillsDone', first, skipped: G.skipped });
+  }
+
+  /* ---------- side panel: teammate, kit, settings ---------- */
+  function setMate(id: string) { if (!MATES.some((m) => m.id === id)) return; P.mate = id; save(); if (!G.run) { G.mateNow = mateSel(); hud(); } }
+  function shoeClick(i: number) {
+    const s = SHOES[i]; if (!s) return false;
+    if (i > P.shoes) { if (i !== P.shoes + 1 || P.coins < s.cost) return false; P.coins -= s.cost; P.shoes = i; sfx('coin'); }
+    P.shoesOn = i; save(); return true;
+  }
+  function buyUpgrade(id: string) {
+    const u = UPGRADES.find((x) => x.id === id); if (!u) return false; const lv = P[u.id];
+    if (lv >= 3 || P.coins < u.costs[lv]) return false;
+    P.coins -= u.costs[lv]; P[u.id] = lv + 1; sfx('coin'); save(); return true;
+  }
+  function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
+  function reset() { Object.assign(P, { coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false }); save(); hud(); }
+
+  /* ---------- input ---------- */
+  function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); K[code] = true; }
+  function keyUp(code: string) { K[code] = false; }
+  function releaseKeys() { for (const k in K) K[k] = false; }
+
+  /** the read-only test hook, minus `overlay` and `replay`, which the page adds */
+  function snapshot() {
+    return { mode: G.mode, run: G.run, paused: G.paused, over: G.over, clock,
+      us: G.us, them: G.them, log: G.log.slice(), meter: G.meter, club: G.club.id, ctrl,
+      need: need && { x: need.x, z: need.z, Tc: need.Tc, kind: need.kind, swung: need.swung, showAt: need.showAt },
+      threat: threat && { x: threat.x, Ts: threat.Ts, jumped: !!threat.jumped, fake: threat.fake, switched: threat.switched, done: threat.done },
+      me: ctrl && A[ctrl] ? { x: A[ctrl].x, z: A[ctrl].z, h: A[ctrl].h } : null,
+      drill: G.drill && { id: G.drill.id, got: G.drill.got, goal: G.drill.goal, target: G.drill.target } };
+  }
+  /** the court's marks for the scene: the landing rings, the red lane and the aim drill's corner */
+  function marks() {
+    return {
+      need: need && G.run && !need.swung && clock >= need.showAt ? { x: need.x, z: need.z, r: reachOf(need.kind), tl: need.Tc - clock, inW: Math.abs(need.Tc - clock) <= winOf(need.kind) } : null,
+      threat: threat && G.run && !threat.done ? { x: threat.x, now: Math.abs(clock - threat.Ts) <= blockWin(), ask: threat.fake && !threat.switched && clock > threat.Ts - .9 } : null,
+      aim: G.mode === 'drill' && G.drill && G.drill.id === 'aim' && G.drill.target != null && G.run ? G.drill.target : null,
+    };
+  }
+
+  return {
+    G, P, A, ball, hist, events, POSES,
+    get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
+    set beforeStep(f: (() => void) | null) { beforeStep = f; },
+    mateSel, step, advance, viewNow, trailFrom, marks, snapshot,
+    press, keyDown, keyUp, releaseKeys,
+    toMenu, startMatch, setPaused, leave,
+    startDrills, drillsReady, drillStart, drillSkip, drillDone,
+    setMate, shoeClick, buyUpgrade, setSetting, reset,
+    /** award a point directly: the rules tests use it to reach deuce and the cap without playing every rally */
+    point,
+    chapterOpen: (i: number) => i === 0 || !!P.beaten[CLUBS[i - 1].id],
+    storyTitle: () => STORY[G.club.id].title,
+  };
+}

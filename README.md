@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and twenty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -139,6 +139,7 @@ Listed in arcade-menu order.
 | 127 | Gourd Fever: Clockwork Pegs | `/gourd-fever` | Peggle × Balatro roguelike |
 | 128 | Andes Wings: Skyline Gliders | `/andes-wings` | 3D Andean wingsuit glider |
 | 129 | Defense of the Ancient Gourd | `/ancient-gourd` | 2.5D 3v3 chinchilla MOBA |
+| 130 | Takraw | `/takraw` | Action sepak takraw |
 
 ## Run
 
@@ -1990,6 +1991,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:ancient-gourd` runs 14 deterministic MOBA engine tests covering 3v3 6-hero drafting, all 24 hero abilities across all 6 heroes, last-hitting & leveling, true Dota denying, Secret Shop purchasing & active items (Blink, BKB, Shiva, Ward), Fog of War visibility, River Power Runes, Roshan Aegis revival, Enzo Fissure/Echo Slam & Master Yuzu global ult, tower & Ancient Gourd collapse, movement/bounds, difficulty scaling, save persistence, and determinism. `npm run bot:ancient-gourd` plays an autonomous Radiant Mid hero (`dora` in `--quick`, `dora` + `enzo` in full mode) farming creeps, buying Dota items, casting combos, and pushing through Dire Mid towers to destroy the Dire Ancient Gourd for full Radiant Victory.
 
 **Docs:** Pure zero-DOM 3v3 MOBA simulation in [`lib/ancient-gourd-game.ts`](lib/ancient-gourd-game.ts), offscreen-cached 2.5D Andean Valley & Fog of War renderer in [`lib/ancient-gourd-scene.ts`](lib/ancient-gourd-scene.ts), and procedural Dota SFX synth in [`app/ancient-gourd/sound.ts`](app/ancient-gourd/sound.ts).
+
+### 130 · Takraw (`/takraw`)
+
+**Play:** three-a-side sepak takraw at Toa Payoh CC, seen from behind your baseline like a tennis broadcast. You control one of Dora, Enzo and a third teammate at a time, and control passes to whoever the ball is coming to. A white ring marks where the ball lands and a gold ring shrinks onto it: run into the ring and press Space as they meet to receive, set and spike, three touches a side. When the rivals set up a spike a red lane lights; move Dora into it and press Space as the lane by the net turns gold to block. Perfect kicks fill the Sepak meter, and a full meter turns your next spike into the Gunting scissor kick. Matches go to 21, the team that scores serves, and you must win by two, capped at 25. The **Night league** story takes you through seven clubs, one a week, each with its own twist (the Monitors' wall, the Otters' two hitters, the Macaques' fake lanes, the Hornbills' steep serves and headers, the Mousedeer's late lane switches, the Pangolins who dig everything, and the Bangkok Tokay Geckos in the final), with dialogue before and after each match and a finale. **Training with Cikgu Salleh** is six short drills (receive, run to it, spike, aim, block, serve) and pays 15 coins the first time. **Quick match** plays any club. Points and wins earn coins for kit: Asics and Mizuno court shoes (faster runs, higher jumps), McDavid knee guards (digs), Mueller ankle tape (timing window) and a Marathon competition ball (faster spikes, quicker meter). Five teammates each bring a perk: Tupai's serves, Kopi's and Ah Boon's wider blocks, Mochi's digs and Lulu's sets. Kills, aces and blocks get a slow-motion replay, and Uncle Lim commentates. Progress is saved in this browser under `takraw-save-1`.
+
+**Controls:** arrow keys or `WASD` run; `Space` kicks, spikes or blocks; hold `←` or `→` as you spike or serve to aim, `↓` to play it short (a soft drop), `↑` to go deep; `Esc` or `P` pauses; `Space` or a click skips a replay. The side panel holds the teammate, kit and settings (assist, sound, replays, reset). Keyboard only, for desktop.
+
+**Tests:** `npm run test:takraw` runs the rules suite (scoring to 21, the scorer serves, win by two, the cap at 25, coins and story progress, the save loader, the kit shop and drills passing and failing) and a quick bot sweep; `npm run bot:takraw` plays eight quick matches a club with a casual human-like bot (reaction delay, timing and position noise, late blocks against fakes) and an idle one: the casual bot beats the first six clubs and finds the Geckos close, and standing still loses about 0–21. `node tests/e2e/takraw.mjs` (with `npm run dev`) clicks every button and mode in Chromium, muted.
+
+**Docs:** [`docs/takraw.md`](docs/takraw.md). Engine in [`lib/takraw-game.ts`](lib/takraw-game.ts), content in [`lib/takraw-data.ts`](lib/takraw-data.ts), Canvas 2D drawing in [`lib/takraw-scene.ts`](lib/takraw-scene.ts), page in [`app/takraw/page.tsx`](app/takraw/page.tsx), painted art in `public/takraw/`.
 
 ## Validation
 

@@ -1,0 +1,113 @@
+// Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
+// the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
+import { NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+
+export const IMG: Record<string, HTMLImageElement> = {};
+const loading: Record<string, Promise<boolean>> = {};
+export function loadImg(key: string, src: string) {
+  if (!loading[key]) loading[key] = new Promise((res) => { const im = new Image(); im.onload = () => { IMG[key] = im; res(true); }; im.onerror = () => res(false); im.src = src; });
+  return loading[key];
+}
+export function loadSet(sprs: string[], poses: string[]) {
+  const ps: Promise<boolean>[] = [];
+  for (const s of sprs) for (const p of poses) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
+}
+
+/** screen shake jitter: its own little generator, so drawing never touches the game's dice */
+let jit = 7;
+const jr = (a: number, b: number) => { jit = (jit * 16807) % 2147483647; return a + (jit / 2147483647) * (b - a); };
+
+export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string) {
+  const base = IMG[v.spr + '-ready']; if (!base) return;
+  const im = IMG[v.spr + '-' + v.pose] || base;
+  const p = proj(v.x, v.z), hpx = v.hm * p.ppm * .72, f = hpx / base.height;
+  let w = im.width * f, h = im.height * f;
+  if (v.sq) { w *= 1.06; h *= .92; }
+  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(p.x, p.y, Math.max(w * .3, hpx * .2), hpx * .07, 0, 0, 7); cx.fill();
+  if (v.me) { cx.strokeStyle = '#e8394f'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .34, hpx * .11, 0, 0, 7); cx.stroke(); }
+  const y = p.y - v.h * p.ppm * .45 - v.bob * 1.5;
+  cx.save(); cx.translate(p.x, y); if (v.flip < 0) cx.scale(-1, 1);
+  cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
+  if (v.me) {
+    const ty = y - h - 10, label = 'YOU · ' + (v.k === 'mate' ? mateName : v.k === 'dora' ? 'Dora' : 'Enzo');
+    cx.font = '800 34px "Barlow Condensed",sans-serif'; cx.textAlign = 'center';
+    const tw = cx.measureText(label).width + 20;
+    cx.fillStyle = '#b0263a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3;
+    cx.beginPath(); cx.roundRect(p.x - tw / 2, ty - 58, tw, 40, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(p.x - 10, ty - 19); cx.lineTo(p.x + 10, ty - 19); cx.lineTo(p.x, ty - 6); cx.closePath(); cx.fill();
+    cx.fillStyle = '#fff'; cx.fillText(label, p.x, ty - 26);
+  }
+}
+function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: number; z: number; h: number }[], kind: string | null) {
+  if (!b.on) return;
+  const g = proj(b.x, b.z), r = .11 * g.ppm * 1.3;
+  cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.ellipse(g.x, g.y, r * .9, r * .35, 0, 0, 7); cx.fill();
+  if (kind && trailPts.length) {
+    trailPts.forEach((t, i) => { const q = proj(t.x, t.z, t.h), a = (i + 1) / (trailPts.length + 1);
+      cx.fillStyle = kind === 'fire' ? `rgba(255,${120 + i * 12},40,${a * .7})` : `rgba(255,240,190,${a * .45})`;
+      cx.beginPath(); cx.arc(q.x, q.y - r, r * (.5 + a * .5), 0, 7); cx.fill(); });
+  }
+  const p = proj(b.x, b.z, b.h);
+  if (IMG.ball) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(IMG.ball, -r, -r, r * 2, r * 2); cx.restore(); }
+  else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
+}
+function drawNet(cx: CanvasRenderingContext2D) {
+  const yb = 600, yt = 497, x0 = 243, x1 = 1293;
+  cx.save(); cx.strokeStyle = 'rgba(20,24,22,.55)'; cx.lineWidth = 2; cx.beginPath();
+  for (let x = x0; x <= x1; x += 13) { cx.moveTo(x, yt + 6); cx.lineTo(x, yb - 4); }
+  for (let y = yt + 6; y < yb - 2; y += 13) { cx.moveTo(x0, y); cx.lineTo(x1, y); }
+  cx.stroke(); cx.fillStyle = '#f1f1ea'; cx.fillRect(x0, yt, x1 - x0, 9); cx.restore();
+}
+function quad(cx: CanvasRenderingContext2D, x0: number, x1: number, z0: number, z1: number, fill: string) { const a = proj(x0, z0), b = proj(x1, z0), c = proj(x1, z1), d = proj(x0, z1); cx.fillStyle = fill; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.lineTo(c.x, c.y); cx.lineTo(d.x, d.y); cx.closePath(); cx.fill(); }
+function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
+  const m = g.marks(), clock = g.clock;
+  if (m.need) {
+    const n = m.need, p = proj(n.x, n.z), r0 = n.r * p.ppm, tl = n.tl;
+    cx.save(); cx.lineWidth = 5; cx.strokeStyle = n.inW ? '#f4c95d' : 'rgba(255,255,255,.85)';
+    cx.beginPath(); cx.ellipse(p.x, p.y, r0, r0 * .32, 0, 0, 7); cx.stroke();
+    if (tl > 0) { const k = 1 + tl * 1.6; cx.lineWidth = 3; cx.strokeStyle = 'rgba(244,201,93,.75)'; cx.beginPath(); cx.ellipse(p.x, p.y, r0 * k, r0 * .32 * k, 0, 0, 7); cx.stroke(); }
+    cx.restore();
+  }
+  if (m.threat) {
+    const t = m.threat;
+    quad(cx, t.x - .5, t.x + .5, .6, NZ - .1, 'rgba(255,40,40,.22)');
+    quad(cx, t.x - .5, t.x + .5, NZ - 1.3, NZ - .1, t.now ? 'rgba(255,215,80,.75)' : 'rgba(255,40,40,.5)');
+    if (t.ask) {
+      const q = proj(t.x, NZ - .6); cx.font = '800 64px "Barlow Condensed",sans-serif'; cx.textAlign = 'center';
+      cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('?', q.x, q.y - 4); cx.fillStyle = '#ffd34d'; cx.fillText('?', q.x, q.y - 4);
+    }
+  }
+  if (m.aim != null) {
+    const pulse = .25 + .15 * Math.sin(clock * 6);
+    quad(cx, m.aim - .9, m.aim + .9, 8.6, 12.8, `rgba(255,214,70,${pulse + .25})`);
+  }
+}
+function drawFx(cx: CanvasRenderingContext2D, fx: Fx[]) {
+  for (const f of fx) {
+    const k = f.t / f.life;
+    if (f.ring) { const p = proj(f.x, f.z, f.h); cx.strokeStyle = `rgba(255,224,130,${1 - k})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(p.x, p.y, 10 + k * 60, 0, 7); cx.stroke(); continue; }
+    const p = proj(f.x, f.z); const r = (f.r! + f.vr! * f.t) * p.ppm;
+    cx.fillStyle = f.col! + (.35 * (1 - k)) + ')'; cx.beginPath(); cx.ellipse(p.x, p.y - r * .2, r, r * .4, 0, 0, 7); cx.fill();
+  }
+}
+/** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
+export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean) {
+  cx.save();
+  const shake = g.shake;
+  if (shake > 0 && live && !still) cx.translate(jr(-6, 6) * shake * 3, jr(-4, 4) * shake * 3);
+  cx.clearRect(-20, -20, 1576, 1064);
+  if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
+  if (live) drawMarks(cx, g);
+  const mate = g.G.mateNow.name;
+  const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);
+  const trailPts = g.trailFrom(view.t);
+  far.forEach((a) => drawActor(cx, a, mate));
+  if (view.ball.z > NZ) drawBall(cx, view.ball, trailPts, view.trail);
+  drawNet(cx);
+  const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate) }));
+  if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
+  items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
+  if (live) drawFx(cx, g.fx);
+  cx.restore();
+}

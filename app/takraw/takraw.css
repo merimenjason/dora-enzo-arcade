@@ -1,0 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap');
+/* Takraw. VOICE: a weeknight club match on local TV, quick and cheeky
+   IDEA: the broadcast feed from behind the baseline, scorebug and all
+   PICTURE: the painted Toa Payoh court with the players and the ball
+   COLOUR and TYPE: court green, maroon for us, takraw-ball yellow; Barlow Condensed like a scorebug
+   LAYOUT: game first, help under it, team, kit and settings beside on wide screens
+   Every rule is scoped to .tk-root and every class is tk-, so the arcade's globals.css (which styles bare p, h1,
+   header, button and .stage) cannot reach in. */
+.tk-root{color-scheme:dark;--bg:#0c231c;--panel:#143a2e;--line:rgba(255,255,255,.16);--ink:#eef3ee;--soft:#c3d6cb;--gold:#f4c95d;--us:#8a1f2d;--them:#e0b21f;min-height:100vh}
+.tk-root p{font-size:inherit;line-height:inherit;color:inherit}
+.tk-root h1,.tk-root h2{letter-spacing:normal}
+
+.tk-root, .tk-root *{box-sizing:border-box;min-width:0}
+.tk-root{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.tk-root .tk-wrap{max-width:1320px;margin:0 auto;padding:18px max(3vw,12px) 40px}
+.tk-root header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:10px}
+.tk-root h1{margin:0;font:800 40px/1.05 'Barlow Condensed',sans-serif}
+.tk-root header p{margin:0;color:var(--soft)}
+.tk-root .tk-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+@media(max-width:1000px){.tk-root .tk-grid{grid-template-columns:minmax(0,1fr)}}
+.tk-root .tk-stage{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:3/2;outline:none;container-type:inline-size}
+.tk-root .tk-stage:focus-visible{box-shadow:0 0 0 3px var(--gold)}
+.tk-root .tk-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.tk-root .tk-bug{position:absolute;left:1.2cqw;top:1.2cqw;background:rgba(8,14,12,.88);border-radius:6px;font-family:'Barlow Condensed',sans-serif;width:clamp(170px,24cqw,270px);overflow:hidden;pointer-events:none;font-size:clamp(13px,1.9cqw,20px)}
+.tk-root .tk-bug[hidden]{display:none}
+.tk-root .tk-bug .tk-row{display:flex;align-items:center;gap:8px;padding:2px 10px;font-weight:600}
+.tk-root .tk-bug .tk-row span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-root .tk-bug .tk-row b{margin-left:auto;font-size:1.3em;font-weight:800}
+.tk-root .tk-bug .tk-sw{width:6px;height:1.1em;flex:none}
+.tk-root .tk-bug .tk-srv{width:.5em;height:.5em;border-radius:50%;background:var(--gold);visibility:hidden;flex:none}
+.tk-root .tk-bug .tk-top{background:var(--gold);color:#17150e;font-weight:800;font-size:.68em;letter-spacing:1.2px;text-transform:uppercase;padding:2px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-root .tk-bug .tk-meter{display:flex;align-items:center;gap:4px;padding:4px 10px 6px;font-size:.75em;text-transform:uppercase;letter-spacing:1px;color:var(--soft)}
+.tk-root .tk-bug .tk-meter span{margin-right:4px}
+.tk-root .tk-bug .tk-meter i{flex:1;height:.55em;border-radius:2px;background:rgba(255,255,255,.14)}
+.tk-root .tk-bug .tk-meter i.tk-f{background:var(--gold)}
+.tk-root .tk-bug .tk-meter.tk-full i{background:#ff7a3c;animation:tk-pulse .5s infinite alternate}
+@keyframes tk-pulse{to{opacity:.55}}
+.tk-root .tk-call{position:absolute;left:50%;top:1.6cqw;transform:translateX(-50%);background:rgba(8,14,12,.86);padding:.3em .9em;border-radius:6px;font:800 clamp(16px,2.6cqw,28px) 'Barlow Condensed',sans-serif;white-space:nowrap;pointer-events:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.tk-root .tk-call:empty{display:none}
+.tk-root .tk-tick{position:absolute;left:50%;bottom:1.4cqw;transform:translateX(-50%);background:rgba(8,14,12,.85);padding:.25em .9em;border-radius:5px;font:600 clamp(13px,1.7cqw,18px)/1.35 Barlow,sans-serif;color:#f3e7c4;pointer-events:none;width:max-content;max-width:90%;text-align:center}
+.tk-root .tk-tick:empty{display:none}
+.tk-root .tk-tick b{color:var(--gold);font-family:'Barlow Condensed',sans-serif;font-size:1.1em;margin-right:.4em}
+.tk-root .tk-replay{position:absolute;right:1.4cqw;top:1.4cqw;display:flex;align-items:center;gap:8px;background:rgba(8,14,12,.86);padding:.3em .8em;border-radius:5px;font:800 clamp(13px,1.8cqw,20px) 'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;pointer-events:none}
+.tk-root .tk-replay[hidden]{display:none}
+.tk-root .tk-replay .tk-dot{width:.6em;height:.6em;border-radius:50%;background:#e2463b}
+.tk-root .tk-stage.tk-rp::before,.tk-root .tk-stage.tk-rp::after{content:'';position:absolute;left:0;right:0;height:7%;background:#000;z-index:1;pointer-events:none}
+.tk-root .tk-stage.tk-rp::before{top:0}.tk-root .tk-stage.tk-rp .tk-call{top:8.5%}.tk-root .tk-stage.tk-rp .tk-bug{top:8.5%}.tk-root .tk-stage.tk-rp::after{bottom:0}
+.tk-root .tk-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,14,11,.6);z-index:2;padding:2cqw;overflow:auto}
+.tk-root .tk-over[hidden]{display:none}
+.tk-root .tk-over.tk-title{background:linear-gradient(rgba(6,14,11,.25),rgba(6,14,11,.75)),url(/takraw/title.jpg) center/cover}
+.tk-root .tk-box{background:rgba(12,30,24,.95);border-radius:10px;padding:clamp(14px,2.4cqw,26px);width:min(640px,100%);max-height:100%;overflow:auto}
+.tk-root .tk-box h2{margin:0 0 6px;font:800 clamp(24px,4cqw,38px)/1.05 'Barlow Condensed',sans-serif;text-wrap:balance}
+.tk-root .tk-box p{margin:0 0 12px;color:var(--soft)}
+.tk-root .tk-box .tk-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tk-root .tk-modes{display:grid;gap:8px}
+.tk-root .tk-mode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;padding:10px 14px}
+.tk-root .tk-mode strong{font:800 22px 'Barlow Condensed',sans-serif}
+.tk-root .tk-mode small{grid-column:1;font:400 15px/1.35 Barlow,sans-serif;color:var(--soft)}
+.tk-root .tk-mode.tk-on small,.tk-root .tk-mode.tk-go small,.tk-root .tk-mode.tk-go em{color:#2a2510}
+.tk-root .tk-mode em{grid-row:1/span 2;grid-column:2;font:600 15px 'Barlow Condensed',sans-serif;font-style:normal}
+.tk-root .tk-talk{display:grid;grid-template-columns:clamp(90px,18cqw,190px) minmax(0,1fr);gap:16px;align-items:center}
+.tk-root .tk-talk img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#0a1d17}
+.tk-root .tk-talk .tk-who{font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin:0 0 4px}
+.tk-root .tk-talk .tk-line{font-size:clamp(16px,2cqw,20px);line-height:1.4;color:var(--ink);margin:0;min-height:3em}
+.tk-root .tk-twist{border-left:4px solid var(--gold);padding:6px 10px;background:rgba(255,255,255,.05);border-radius:4px;color:var(--ink)!important}
+.tk-root .tk-finale{width:100%;border-radius:8px;display:block;margin-bottom:12px}
+.tk-root .tk-prog{display:flex;gap:6px;margin:8px 0 12px}
+.tk-root .tk-prog i{width:26px;height:8px;border-radius:3px;background:rgba(255,255,255,.15)}
+.tk-root .tk-prog i.tk-f{background:var(--gold)}
+.tk-root .tk-help{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;color:var(--soft);font-size:15px}
+.tk-root kbd{font:600 14px 'Barlow Condensed',sans-serif;background:#1f4a3b;border-radius:4px;padding:1px 6px;color:var(--ink)}
+.tk-root .tk-panel{background:var(--panel);border-radius:10px;padding:16px;align-self:start}
+.tk-root button{font:600 18px 'Barlow Condensed',sans-serif;min-height:44px;padding:8px 14px;border-radius:7px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tk-root button:hover{border-color:var(--gold)}
+.tk-root button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tk-root button.tk-on{background:var(--gold);border-color:var(--gold);color:#17150e}
+.tk-root button:disabled{opacity:.75;cursor:not-allowed;border-style:dashed}
+.tk-root button.tk-go{background:var(--gold);color:#17150e;border-color:var(--gold);font-size:22px;padding:8px 26px}
+.tk-root .tk-tabs{display:flex;gap:6px;margin-bottom:12px}
+.tk-root .tk-tabs button{flex:1;padding:8px 6px}
+.tk-root .tk-list{display:grid;gap:8px}
+.tk-root .tk-card{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:8px;font:400 15px/1.35 Barlow,sans-serif}
+.tk-root .tk-card img{width:56px;height:56px;object-fit:contain}
+.tk-root .tk-card strong{font:800 19px 'Barlow Condensed',sans-serif;display:block}
+.tk-root .tk-card .tk-lv{display:flex;gap:4px;margin-top:4px}
+.tk-root .tk-card .tk-lv i{width:16px;height:6px;border-radius:2px;background:rgba(255,255,255,.2)}
+.tk-root .tk-card .tk-lv i.tk-f{background:var(--gold)}
+.tk-root .tk-card.tk-on .tk-lv i{background:rgba(0,0,0,.2)}.tk-root .tk-card.tk-on .tk-lv i.tk-f{background:#17150e}
+.tk-root .tk-card .tk-buy{display:block;font:600 14px 'Barlow Condensed',sans-serif;margin-top:3px}
+.tk-root .tk-coins{font:800 20px 'Barlow Condensed',sans-serif;color:var(--gold);margin:0 0 10px}
+.tk-root .tk-set{display:grid;gap:8px}
+.tk-root .tk-set label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.tk-root .tk-set input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--gold)}
+.tk-root .tk-set small{color:var(--soft);display:block;line-height:1.35}
+.tk-root .tk-note{color:var(--soft);font-size:14px;margin-top:16px}
+@media(max-width:600px){.tk-root h1{font-size:34px}.tk-root .tk-talk{grid-template-columns:80px minmax(0,1fr);gap:10px}}
+@media (prefers-reduced-motion:reduce){.tk-root .tk-bug .tk-meter.tk-full i{animation:none}}
+.tk-root .tk-home{font:600 18px 'Barlow Condensed',sans-serif;color:var(--gold);text-decoration:none;border:2px solid var(--line);border-radius:7px;padding:6px 12px;margin-left:auto;align-self:center}
+.tk-root .tk-home:hover{border-color:var(--gold)}
+.tk-root .tk-home:focus-visible{outline:3px solid var(--gold);outline-offset:2px}

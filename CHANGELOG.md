@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 09-12-2026
+
+### Added
+
+- **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
+
 ## 08-12-2026
 
 ### Added

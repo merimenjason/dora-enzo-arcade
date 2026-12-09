@@ -1,0 +1,44 @@
+// Takraw sound: kicks, whistles and the crowd, made in code with WebAudio. Ported from the prototype unchanged; the
+// noise bursts use their own little generator so sound never touches the game's dice.
+import type { Sfx } from '@/lib/takraw-game';
+
+export class TakrawSound {
+  private AC: AudioContext | null = null;
+  private seed = 99;
+  constructor(public on: () => boolean) {}
+  private r() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  /** after a click: make or wake the audio context */
+  audioOn() { if (!this.on()) return; try { if (!this.AC) this.AC = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); if (this.AC.state === 'suspended') this.AC.resume().catch(() => {}); } catch { this.AC = null; } }
+  private tone(f: number, d: number, type: OscillatorType, v: number, slide = 0, delay = 0) {
+    const AC = this.AC!, t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .02);
+  }
+  private noise(d: number, v: number, fc: number, delay = 0, q = 1) {
+    const AC = this.AC!, t = AC.currentTime + delay, n = Math.floor(AC.sampleRate * d), buf = AC.createBuffer(1, n, AC.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = (this.r() * 2 - 1) * (1 - i / n);
+    const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = buf; fl.type = 'bandpass'; fl.frequency.value = fc; fl.Q.value = q; g.gain.value = v;
+    s.connect(fl).connect(g).connect(AC.destination); s.start(t);
+  }
+  play(n: Sfx, q?: number) {
+    if (!this.on() || !this.AC || this.AC.state !== 'running') return;
+    try {
+      switch (n) {
+        case 'kick': this.tone(q === 2 ? 190 : 150, .12, 'sine', .35, -70); this.noise(.05, .25, 2200); break;
+        case 'spike': this.tone(120, .18, 'triangle', .45, -70); this.noise(.09, .4, 3500); break;
+        case 'block': this.tone(90, .2, 'square', .18, -40); this.noise(.1, .4, 900); break;
+        case 'bounce': this.tone(220, .08, 'sine', .25, -120); break;
+        case 'net': this.noise(.25, .3, 600, 0, .7); break;
+        case 'whiff': this.noise(.18, .15, 1400, 0, .5); break;
+        case 'jump': this.tone(300, .12, 'sine', .12, 200); break;
+        case 'perfect': this.tone(880, .12, 'sine', .14); this.tone(1320, .16, 'sine', .12, 0, .06); break;
+        case 'cheer': this.noise(1.1, .22, 1100, 0, .4); this.noise(.8, .12, 2400, .15, .6); break;
+        case 'groan': this.tone(240, .5, 'sawtooth', .05, -120); break;
+        case 'whistle': this.tone(2600, .12, 'sine', .12); this.tone(2600, .3, 'sine', .12, 0, .16); break;
+        case 'coin': this.tone(990, .08, 'square', .06); this.tone(1480, .14, 'square', .06, 0, .08); break;
+      }
+    } catch { /* audio is optional */ }
+  }
+  dispose() { this.AC?.close().catch(() => {}); this.AC = null; }
+}

@@ -1,0 +1,196 @@
+// Takraw in the browser, muted: every button and mode. All six drills played by a human-like bot, Skip and Menu on
+// a drill card, a story week with its dialogue, an idle loss, Try again, pause, Resume and Leave, every kit buy,
+// teammate and setting, Reset, a quick match won with replays and Rematch, and the final with the finale and back to
+// the league. Fails on any page error, a failed request, an image or font that did not load, or text left in the
+// arcade's global grey. Needs `npm run dev` (or BASE_URL) and Playwright; SHOTS=<dir> saves screenshots.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url); const { chromium } = (process.env.PLAYWRIGHT_FROM ? createRequire(process.env.PLAYWRIGHT_FROM) : require)('playwright');
+const base = process.env.BASE_URL ?? 'http://localhost:3000', SHOTS = process.env.SHOTS;
+const b = await chromium.launch({ args: ['--mute-audio'] });
+const errs = [];
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const shot = (p, f) => (SHOTS ? p.screenshot({ path: `${SHOTS}/takraw-${f}.png` }) : null);
+async function page(save, speed = 4) {
+  const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('response', r => r.status() >= 400 && !/favicon/.test(r.url()) && errs.push(r.status() + ' ' + r.url()));
+  if (save) await p.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('takraw-save-1', s); sessionStorage.setItem('seeded', 1); } }, JSON.stringify(save));
+  await p.goto(`${base}/takraw?speed=${speed}`); await p.waitForSelector('main[data-ready="true"]', { timeout: 60000 }); await p.waitForTimeout(400);
+  return p;
+}
+const tk = p => p.evaluate(() => window.__tk());
+const saveOf = p => p.evaluate(() => JSON.parse(localStorage.getItem('takraw-save-1') || '{}'));
+async function until(p, f, ms = 120000) { const t = Date.now(); for (;;) { const s = await tk(p); if (f(s)) return s; if (Date.now() - t > ms) return null; await p.waitForTimeout(150); } }
+// every visible bit of text: not in the arcade's global `p` grey unless its parent is that colour too, in Barlow, at
+// least 11px, and on screen; every image loaded
+async function readable(p, where) {
+  const bad = await p.evaluate(async () => {
+    await document.fonts.ready; const out = [], imgs = [...document.querySelectorAll('.tk-root img')];
+    await Promise.all(imgs.map((im) => (im.complete ? 0 : new Promise((r) => { im.addEventListener('load', r); im.addEventListener('error', r); setTimeout(r, 8000); }))));
+    if (!document.fonts.check('16px "Barlow"') || !document.fonts.check('16px "Barlow Condensed"')) out.push('Barlow fonts not loaded');
+    for (const el of document.querySelectorAll('.tk-root *')) {
+      if (![...el.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim())) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
+      const s = getComputedStyle(el), name = `"${el.textContent.trim().slice(0, 30)}"`;
+      if (el.tagName === 'P' && s.color === 'rgb(210, 213, 212)' && getComputedStyle(el.parentElement).color !== s.color) out.push(`${name} took the global grey`);
+      if (!/Barlow/.test(s.fontFamily)) out.push(`${name} is not in Barlow`);
+      if (parseFloat(s.fontSize) < 11) out.push(`${name} is ${s.fontSize}`);
+      if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
+      if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name} off screen`);
+    }
+    for (const im of imgs) if (!im.naturalWidth) out.push('image did not load: ' + im.src);
+    return [...new Set(out)];
+  });
+  ok(!bad.length, `${where}: text readable, fonts and images loaded ${bad.join('; ')}`);
+}
+
+/* 0. the menu: back link, readable */
+{
+  const p = await page(null);
+  ok((await tk(p)).overlay === 'menu', 'opens on the menu');
+  ok((await p.locator('a.tk-home').getAttribute('href')) === '/', 'the header links back to the arcade');
+  await readable(p, 'menu'); await shot(p, 'menu');
+  await p.click('#mStory'); await readable(p, 'league'); await p.click('#bk');
+  await p.click('#tKit'); await readable(p, 'kit panel'); await p.click('#tSet'); await readable(p, 'settings panel'); await p.click('#tTeam'); await readable(p, 'team panel');
+  await p.close();
+}
+
+const BOT = (P) => {
+  const st = { key: null }; let held = {};
+  const down = c => { if (!held[c]) { held[c] = 1; dispatchEvent(new KeyboardEvent('keydown', { code: c })); } };
+  const up = c => { if (held[c]) { held[c] = 0; dispatchEvent(new KeyboardEvent('keyup', { code: c })); } };
+  const g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+  window.__replays = 0; let wasRp = false;
+  window.__tkBot = () => {
+    const s = window.__tk(); if (s.replay && !wasRp) window.__replays++; wasRp = s.replay;
+    if (!s.run || s.overlay || s.replay) return;
+    let key = null, tx = null, tz = null, T = null;
+    if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
+    else if (s.threat && !s.threat.done && !s.threat.jumped) { key = 't' + s.threat.Ts + s.threat.switched; tx = s.threat.x; T = s.threat.Ts; }
+    if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : T + g() * P.sd; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
+    let ax = 0, az = 0;
+    if (key && s.me && s.clock - st.seen > P.react && !st.wait) { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
+      if (tz != null) { const dz = tz + st.off[1] - s.me.z; if (Math.abs(dz) > .12) az = Math.sign(dz); } }
+    const aimL = s.drill && s.drill.target != null && s.drill.target < 3, aimR = s.drill && s.drill.target != null && s.drill.target > 3;
+    (ax > 0 || (aimR && s.need && s.need.kind === 'spike' && s.clock > s.need.Tc - .15)) ? down('ArrowRight') : up('ArrowRight');
+    (ax < 0 || (aimL && s.need && s.need.kind === 'spike' && s.clock > s.need.Tc - .15)) ? down('ArrowLeft') : up('ArrowLeft');
+    az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
+    if (key && st.at != null && s.clock >= st.at && !st.wait) { st.at = null; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); }
+  };
+};
+const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, pos: .1 };
+
+/* 1. training: all six drills with the bot */
+{
+  const p = await page(null);
+  ok(await p.locator('#mDrill').isVisible(), 'menu shows Training');
+  await p.click('#mDrill'); await p.waitForTimeout(300);
+  await shot(p, 'drill-intro'); await readable(p, 'drill-intro');
+  await p.evaluate(BOT, casual);
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    const s0 = await until(p, s => s.overlay === 'drill', 20000); if (!s0) { ok(false, 'drill intro ' + i); break; }
+    seen.push(s0.drill.id); await p.click('#dS');
+    if (i === 3) { await p.waitForTimeout(1800); await shot(p, 'drill-aim'); }
+    if (i === 4) { await p.waitForTimeout(1300); await shot(p, 'drill-block'); }
+    const s1 = await until(p, s => s.overlay === 'drill' || s.overlay === 'drilldone', 120000);
+    ok(!!s1, `drill ${s0.drill.id} completed`);
+  }
+  ok(seen.join() === 'recv,move,spike,aim,block,serve', 'drill order ' + seen.join());
+  const sv = await saveOf(p); ok(sv.drills === true && sv.coins === 15, `drills saved, 15 coins (${sv.coins})`);
+  await shot(p, 'drill-done'); await readable(p, 'drill-done');
+  await p.click('#dL'); ok((await tk(p)).overlay === 'league', 'drills → league');
+  await p.click('#bk'); ok((await tk(p)).overlay === 'menu', 'league back → menu');
+  // skip + menu buttons on a drill intro
+  await p.click('#mDrill'); await until(p, s => s.overlay === 'drill', 10000); await p.click('#dK');
+  ok((await tk(p)).drill.id === 'move', 'Skip drill moves on'); await p.click('#dM'); ok((await tk(p)).overlay === 'menu', 'drill Menu button');
+  await p.close();
+}
+
+/* 2. story week 1: dialogue, idle loss, lose lines, Try again, pause/leave */
+{
+  const p = await page(null, 8);
+  await p.click('#mStory'); ok((await tk(p)).overlay === 'league', 'Night league opens');
+  ok(await p.locator('[data-c="1"]').isDisabled(), 'week 2 locked');
+  await p.click('[data-c="0"]'); await readable(p, 'talk'); await shot(p, 'talk');
+  await p.click('#tN'); await p.click('#tN'); ok(await p.locator('.tk-twist').isVisible(), 'twist shown on last line');
+  await p.click('#tN');
+  await until(p, s => s.run, 15000);
+  await p.waitForTimeout(800); await shot(p, 'story-match');
+  await p.keyboard.press('Escape'); ok((await tk(p)).paused && (await tk(p)).overlay === 'pause', 'Esc pauses');
+  const c0 = (await tk(p)).clock; await p.waitForTimeout(600); ok((await tk(p)).clock === c0, 'clock stops while paused');
+  await p.click('#pR'); ok(!(await tk(p)).paused, 'Resume');
+  const r = await until(p, s => s.overlay === 'result', 200000);
+  ok(r && r.them === 21 && r.us < 21, `idle loses (${r && r.us}-${r && r.them})`);
+  await shot(p, 'result'); await readable(p, 'result');
+  await p.click('#rC'); ok((await tk(p)).overlay === 'talk', 'lose dialogue'); await p.click('#tN');
+  ok((await tk(p)).overlay === 'league', 'back to league after loss');
+  await p.click('[data-c="0"]'); await p.click('#tS'); await until(p, s => s.run, 15000);
+  await p.keyboard.press('Escape'); await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await tk(p)).run, 'Leave match → menu');
+  const sv = await saveOf(p); ok(sv.coins >= 5, 'loss bonus coins saved ' + sv.coins);
+  await p.close();
+}
+
+/* 3. kit, teammates, settings */
+{
+  const p = await page({ coins: 1000 });
+  await p.click('#tKit'); await readable(p, 'kit'); await shot(p, 'kit');
+  ok(await p.locator('[data-s="2"]').isDisabled(), 'Mizuno locked before Asics');
+  await p.click('[data-s="1"]'); let s = await saveOf(p); ok(s.shoes === 1 && s.shoesOn === 1 && s.coins === 970, 'buy Asics');
+  await p.click('[data-s="2"]'); s = await saveOf(p); ok(s.shoes === 2 && s.shoesOn === 2 && s.coins === 900, 'buy Mizuno');
+  await p.click('[data-s="0"]'); s = await saveOf(p); ok(s.shoesOn === 0 && s.coins === 900, 'wear Bata again free');
+  for (const u of ['knees', 'tape', 'ball']) { for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
+  s = await saveOf(p); ok(s.knees === 3 && s.tape === 3 && s.ball === 3 && s.coins === 900 - 95 - 80 - 130, 'all upgrades maxed, coins ' + s.coins);
+  ok(await p.locator('[data-u="ball"]').isDisabled(), 'maxed upgrade disabled');
+  await p.click('#tTeam');
+  for (const m of ['kopi', 'mochi', 'lulu', 'boon', 'tupai']) { await p.click(`[data-m="${m}"]`); ok((await saveOf(p)).mate === m, 'teammate ' + m); }
+  await p.click('[data-m="boon"]');
+  await p.click('#tSet');
+  for (const [id, k] of [['#sA', 'assist'], ['#sS', 'sound'], ['#sR', 'replays']]) { await p.click(id); ok((await saveOf(p))[k] === false, k + ' off'); await p.click(id); ok((await saveOf(p))[k] === true, k + ' on'); }
+  await p.click('#sX'); ok((await saveOf(p)).coins > 0, 'reset needs a second tap');
+  await p.click('#sX'); s = await saveOf(p); ok(s.coins === 0 && s.knees === 0 && s.mate === 'tupai', 'reset erases');
+  // capybara in a match renders
+  await p.click('#tTeam'); await p.click('[data-m="boon"]');
+  await p.click('#mQuick'); await p.click('[data-c="6"]'); await until(p, s => s.run, 15000); await p.waitForTimeout(1500);
+  await shot(p, 'capy-gecko');
+  await p.close();
+}
+
+/* 4. quick match won by the good bot: replays, Rematch, Menu; Space must not click panel buttons */
+{
+  const p = await page(null, 4);
+  await p.click('#mQuick'); await p.click('[data-c="1"]'); await until(p, s => s.run, 15000);
+  await p.click('#tKit'); await p.keyboard.press('Space'); await p.waitForTimeout(100);
+  ok((await tk(p)).run && (await tk(p)).overlay === '', 'Space after panel click stays in game');
+  await p.evaluate(BOT, good);
+  let shotRp = false;
+  const t0 = Date.now();
+  for (;;) { const s = await tk(p); if (s.replay && !shotRp) { shotRp = true; await shot(p, 'replay'); }
+    if (s.overlay === 'result' || Date.now() - t0 > 300000) break; await p.waitForTimeout(120); }
+  const r = await tk(p); ok(r.us === 21 || r.us > r.them, `good bot wins quick match ${r.us}-${r.them}`);
+  ok(await p.evaluate(() => window.__replays) > 0, 'replays played: ' + await p.evaluate(() => window.__replays));
+  await p.click('#rR'); await until(p, s => s.run, 15000); ok((await tk(p)).us === 0, 'Rematch restarts');
+  await p.keyboard.press('Escape'); await p.click('#pQ');
+  await p.close();
+}
+
+/* 5. final week with the good bot: finale screen */
+{
+  const beaten = { monitor: true, otter: true, macaque: true, hornbill: true, mousedeer: true, pangolin: true };
+  const p = await page({ beaten, drills: true, coins: 0 }, 4);
+  await p.click('#mStory'); await p.click('[data-c="6"]'); await p.click('#tS');
+  await until(p, s => s.run, 15000); await p.evaluate(BOT, good);
+  const r = await until(p, s => s.overlay === 'result', 400000);
+  console.log('     final:', r && r.us, r && r.them);
+  if (r && r.us > r.them) {
+    await p.click('#rC'); while ((await tk(p)).overlay === 'talk') await p.click('#tN');
+    ok((await tk(p)).overlay === 'finale', 'finale after beating the Geckos'); await readable(p, 'finale'); await shot(p, 'finale');
+    await p.click('#fB'); ok((await tk(p)).overlay === 'league', 'finale → league');
+    await shot(p, 'league-done');
+  } else ok(false, 'good bot lost the final, finale untested');
+  await p.close();
+}
+ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
+console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
+await b.close();
+process.exit(fails ? 1 : 0);

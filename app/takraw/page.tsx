@@ -1,0 +1,248 @@
+'use client';
+// Takraw: the page. Keys, the fixed-step loop, replays, the overlays, the scorebug, the side panel (teammate, kit,
+// settings), the save and the sound. Rules in lib/takraw-game.ts, drawing in lib/takraw-scene.ts, words in
+// lib/takraw-data.ts. Test hooks: window.__tk() reads the game, window.__tkBot runs at the start of every sim step,
+// and ?speed=N runs the clock N times faster.
+import { useEffect, useRef, useState } from 'react';
+import { CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
+import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, parseSave, type Takraw, type View } from '@/lib/takraw-game';
+import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
+import { TakrawSound } from './sound';
+import './takraw.css';
+
+type Over =
+  | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string }
+  | { k: 'talk'; lines: Line[]; i: number; twist: string; done: () => void }
+  | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean }
+  | { k: 'finale' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean };
+type Tab = 'team' | 'kit' | 'set';
+declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void } }
+
+export default function TakrawPage() {
+  const gRef = useRef<Takraw | null>(null), soundRef = useRef<TakrawSound | null>(null), cvRef = useRef<HTMLCanvasElement>(null), stageRef = useRef<HTMLDivElement>(null);
+  const callRef = useRef<HTMLDivElement>(null), tickRef = useRef<HTMLDivElement>(null), boxRef = useRef<HTMLDivElement>(null);
+  const [over, setOverS] = useState<Over | null>({ k: 'menu' }), overRef = useRef<Over | null>({ k: 'menu' });
+  const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; i: number } | null>(null);
+  const [bug, setBugS] = useState(false), [tab, setTab] = useState<Tab>('team'), [resetArm, setResetArm] = useState(false), tabRef = useRef<Tab>('team');
+  const [ready, setReady] = useState(false), [, bump] = useState(0);
+  const redraw = () => bump((v) => v + 1);
+  const setOver = (o: Over | null) => { overRef.current = o; setOverS(o); };
+  const g = () => gRef.current!;
+
+  /* ---------- overlays ---------- */
+  const closeBox = () => { setOver(null); stageRef.current?.focus({ preventScroll: true }); };
+  const refocus = () => { if (gRef.current?.G.run && !overRef.current) stageRef.current?.focus({ preventScroll: true }); };
+  const audioOn = () => soundRef.current?.audioOn();
+  const endReplay = () => { replayRef.current = null; setReplayS(false); };
+  const startReplay = () => { const h = g().hist; if (h.length < 30) return; replayRef.current = { frames: h.slice(-110), i: 0 }; setReplayS(true); };
+  const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g().P)); } catch { /* ignore */ } };
+
+  /** everything the engine said since last time: sounds, saves, replays and the screens it ends on */
+  const flush = () => {
+    const G = gRef.current; if (!G) return;
+    const evs = G.events.splice(0); let dirty = false;
+    for (const e of evs) {
+      if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
+      else if (e.type === 'save') { save(); dirty = true; }
+      else if (e.type === 'hud') dirty = true;
+      else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(); }
+      else if (e.type === 'endReplay') endReplay();
+      else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.us, them: G.G.them, earned: G.G.earned, firstWin: e.firstWin });
+      else if (e.type === 'drillComplete') { const d = G.G.drill; setTimeout(() => { if (G.G.mode === 'drill' && G.G.drill === d) { G.drillDone(e.i); flush(); } }, 1300); }
+      else if (e.type === 'drillIntro') setOver({ k: 'drill', i: e.i });
+      else if (e.type === 'drillsDone') setOver({ k: 'drilldone', first: e.first, skipped: e.skipped });
+    }
+    if (dirty) redraw();
+  };
+
+  const menu = () => { g().toMenu(); setBugS(false); flush(); setOver({ k: 'menu' }); };
+  const league = () => setOver({ k: 'league' });
+  const quick = () => setOver({ k: 'quick' });
+  const talk = (lines: Line[], done: () => void, twist = '') => setOver({ k: 'talk', lines, i: 0, twist, done });
+  const chapter = (i: number) => { const c = CLUBS[i]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist); };
+  const need4 = (c: Club) => [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : k))];
+  const startMatch = async (club: Club, story: boolean) => {
+    audioOn();
+    const G = g(); G.G.club = club; G.G.story = story; G.G.mode = 'match';
+    setOver({ k: 'loading', title: 'Loading…', text: 'Lacing up.' });
+    await loadSet(need4(club), POSES);
+    G.startMatch(club, story); setBugS(true); closeBox(); flush();
+  };
+  const startDrills = async (i: number) => {
+    const G = g(); G.startDrills(i);
+    setOver({ k: 'loading', title: 'Loading…', text: '' });
+    await loadSet(need4(G.G.club), POSES);
+    setBugS(false); G.drillsReady(i); flush();
+  };
+  const finale = () => setOver({ k: 'finale' });
+  const togglePause = () => {
+    const G = g(); if (!G.G.run || G.G.over) return;
+    if (G.G.paused) { G.setPaused(false); closeBox(); return; }
+    G.setPaused(true); setOver({ k: 'pause' });
+  };
+  const leave = () => { g().leave(); menu(); };
+
+  /* ---------- the engine, the loop and the keys ---------- */
+  useEffect(() => {
+    const G = createTakraw({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, save: parseSave((() => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } })()) });
+    gRef.current = G;
+    // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
+    G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
+    soundRef.current = new TakrawSound(() => G.P.sound);
+    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current });
+    const cx = cvRef.current!.getContext('2d')!;
+    const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
+    let last = performance.now(), raf = 0, alive = true, callTxt = '', tickTxt = '';
+    const frame = (now: number) => {
+      if (!alive) return;
+      const dt = Math.min(.1, (now - last) / 1000) * SPEED; last = now;
+      const R = replayRef.current;
+      if (R) {
+        R.i += dt * 60 * .35;
+        const fI = Math.min(R.frames.length - 1, Math.floor(R.i));
+        render(cx, G, R.frames[fI], false, still());
+        if (R.i >= R.frames.length - 1) endReplay();
+      } else {
+        G.advance(dt);
+        render(cx, G, G.viewNow(), true, still());
+      }
+      flush();
+      if (G.call !== callTxt && callRef.current) { callTxt = G.call; callRef.current.textContent = callTxt; }
+      const t = G.ticker, tt = t ? t.head + '\n' + t.text : '';
+      if (tt !== tickTxt && tickRef.current) { tickTxt = tt; tickRef.current.replaceChildren(...(t ? [Object.assign(document.createElement('b'), { textContent: t.head }), document.createTextNode(t.text)] : [])); }
+      raf = requestAnimationFrame(frame);
+    };
+    loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp');
+    loadSet(['dora', 'enzo', G.mateSel().spr, 'otter'], POSES);
+    const pre = setTimeout(() => { for (const src of ['/takraw/coach.jpg', '/takraw/duo.jpg', '/takraw/finale.jpg', ...CLUBS.map((c) => c.capImg), ...SHOES.map((x) => x.img), ...UPGRADES.map((u) => u.img)]) new Image().src = src; }, 300);
+    raf = requestAnimationFrame(frame);
+
+    const down = (e: KeyboardEvent) => {
+      const playing = G.G.run && !overRef.current;
+      if ((e.code === 'Escape' || e.code === 'KeyP') && G.G.run && !G.G.over) { e.preventDefault(); togglePause(); return; }
+      if (!playing && !replayRef.current) return;
+      if (GAMEKEYS.includes(e.code)) e.preventDefault();
+      if (e.code === 'Space' && !e.repeat) { if (replayRef.current) endReplay(); else G.press(); }
+      G.keyDown(e.code, true); flush();
+    };
+    const up = (e: KeyboardEvent) => { if (G.G.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); G.keyUp(e.code); };
+    const blur = () => G.releaseKeys();
+    const vis = () => { if (document.hidden && G.G.run && !G.G.paused && !G.G.over) togglePause(); };
+    addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur); document.addEventListener('visibilitychange', vis);
+    setReady(true); redraw();
+    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(pre); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); soundRef.current?.dispose(); delete window.__tk; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* the first button of every new screen takes the focus, as in the prototype */
+  useEffect(() => { if (!over) return; const b = boxRef.current; const f = (b?.querySelector('.tk-go') || b?.querySelector('button')) as HTMLElement | null; f?.focus({ preventScroll: true }); }, [over]);
+
+  /* ---------- side panel ---------- */
+  useEffect(() => { tabRef.current = tab; }, [tab]);
+  const G = gRef.current, P = G?.P;
+  const armReset = () => { setResetArm(true); setTimeout(() => setResetArm(false), 4000); };
+
+  const side = () => {
+    if (!G || !P) return null;
+    if (tab === 'team') return <div className="tk-list">{MATES.map((m) => <button key={m.id} type="button" className={`tk-card ${P.mate === m.id ? 'tk-on' : ''}`} data-m={m.id} onClick={() => { G.setMate(m.id); flush(); loadSet([G.mateSel().spr], POSES); refocus(); }}><img src={m.img} alt="" /><span><strong>{m.name} · {m.kind}</strong>{m.perk}</span></button>)}</div>;
+    if (tab === 'kit') return <div className="tk-list">
+      {SHOES.map((s, i) => { const own = i <= P.shoes, on = P.shoesOn === i, buyable = i === P.shoes + 1;
+        const note = on ? 'Wearing' : own ? 'Owned · tap to wear' : buyable ? `Buy · ${s.cost} coins` : `Buy ${SHOES[i - 1].n.split(' ')[0]} first`;
+        return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); refocus(); }}><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}<span className="tk-buy">{note}</span></span></button>; })}
+      {UPGRADES.map((u) => { const lv = P[u.id], max = lv >= 3, cost = max ? 0 : u.costs[lv];
+        return <button key={u.id} type="button" className="tk-card" data-u={u.id} disabled={max || P.coins < cost} onClick={() => { G.buyUpgrade(u.id); flush(); refocus(); }}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-lv">{[0, 1, 2].map((j) => <i key={j} className={j < lv ? 'tk-f' : ''} />)}</span><span className="tk-buy">{max ? 'Max level' : `Level ${lv + 1} · ${cost} coins`}</span></span></button>; })}
+    </div>;
+    return <div className="tk-set">
+      <label><input type="checkbox" id="sA" checked={P.assist} onChange={(e) => { G.setSetting('assist', e.target.checked); flush(); refocus(); }} /><span>Assist<small>Wider timing windows, and your player runs toward digs by themselves.</small></span></label>
+      <label><input type="checkbox" id="sS" checked={P.sound} onChange={(e) => { G.setSetting('sound', e.target.checked); flush(); if (e.target.checked) audioOn(); refocus(); }} /><span>Sound<small>Kicks, whistles and the crowd.</small></span></label>
+      <label><input type="checkbox" id="sR" checked={P.replays} onChange={(e) => { G.setSetting('replays', e.target.checked); flush(); refocus(); }} /><span>Replays<small>Slow-motion replay of kills, aces and blocks. Space skips.</small></span></label>
+      <button type="button" id="sX" onClick={() => { if (!resetArm) { armReset(); return; } setResetArm(false); G.reset(); flush(); if (!G.G.run) menu(); }}>{resetArm ? 'Tap again to erase progress, coins and kit' : 'Reset progress'}</button>
+    </div>;
+  };
+
+  /* ---------- the overlay box ---------- */
+  const who = (w: string) => w === 'coach' ? { pic: '/takraw/coach.jpg', name: 'Cikgu Salleh · coach' } : w === 'duo' ? { pic: '/takraw/duo.jpg', name: 'Dora and Enzo' } : { pic: G!.G.club.capImg, name: `${G!.G.club.cap} · ${G!.G.club.name}` };
+  const box = () => {
+    if (!over || !G || !P) return null;
+    switch (over.k) {
+      case 'menu': {
+        const next = CLUBS.findIndex((c) => !P.beaten[c.id]);
+        const prog = next < 0 ? 'Champions! Replay any week' : `Week ${next + 1} of 7: ${CLUBS[next].name}`;
+        return <><h2>Takraw</h2><p>Three-a-side sepak takraw at Toa Payoh CC. Dora and Enzo, two chinchillas, and a third teammate take on the night league.</p>
+          <div className="tk-modes">
+            <button className="tk-mode tk-go" id="mStory" type="button" onClick={() => { audioOn(); league(); }}><strong>Night league</strong><small>{prog}</small><em>Story</em></button>
+            <button className="tk-mode" id="mQuick" type="button" onClick={() => { audioOn(); quick(); }}><strong>Quick match</strong><small>One match, first to 21, against any club.</small><em>Play</em></button>
+            <button className="tk-mode" id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.drills ? 'Done. Run the drills again any time.' : 'Six short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
+          </div></>;
+      }
+      case 'league': return <><h2>Night league</h2><p>Seven clubs, one a week. Each plays a different way.{P.drills ? '' : ' New to it? Try Training from the menu first.'}</p>
+        <div className="tk-modes">{CLUBS.map((c, i) => { const open = G.chapterOpen(i), done = !!P.beaten[c.id];
+          return <button key={c.id} className={`tk-mode${open && !done && !CLUBS.slice(0, i).some((x) => !P.beaten[x.id]) ? ' tk-go' : ''}`} type="button" data-c={i} disabled={!open} onClick={() => chapter(i)}><strong>{STORY[c.id].title}</strong><small>{c.name}{open ? '' : ' · beat the week before first'}</small><em>{done ? 'Won ✓' : open ? 'Play' : 'Locked'}</em></button>; })}</div>
+        <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
+      case 'quick': return <><h2>Quick match</h2><p>First to 21, win by two. The team that scores serves.</p>
+        <div className="tk-modes">{CLUBS.map((c, i) => <button key={c.id} className="tk-mode" type="button" data-c={i} onClick={() => startMatch(CLUBS[i], false)}><strong>{c.name}</strong><small>{c.twist}</small><em>Play</em></button>)}</div>
+        <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
+      case 'loading': return <><h2>{over.title}</h2>{over.text && <p>{over.text}</p>}</>;
+      case 'talk': {
+        const [w, txt] = over.lines[over.i], c = who(w), lastLine = over.i === over.lines.length - 1;
+        return <><div className="tk-talk"><img src={c.pic} alt="" /><div><p className="tk-who">{c.name}</p><p className="tk-line">{txt}</p></div></div>
+          {lastLine && over.twist && <p className="tk-twist">{over.twist}</p>}
+          <div className="tk-row"><button className="tk-go" type="button" id="tN" onClick={() => { if (over.i + 1 < over.lines.length) setOver({ ...over, i: over.i + 1 }); else over.done(); }}>{lastLine ? 'Continue' : 'Next'}</button>
+            {!lastLine && <button type="button" id="tS" onClick={() => over.done()}>Skip</button>}</div></>;
+      }
+      case 'result': {
+        const c = over.club, title = over.won ? `You win ${over.us}–${over.them}!` : `The ${c.short} win ${over.them}–${over.us}.`;
+        const body = <><h2>{title}</h2><p>You earned {over.earned} coins. Spend them on kit in the side panel.</p></>;
+        if (over.story) return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rC" onClick={() => talk(STORY[c.id][over.won ? 'win' : 'lose'], () => (over.won && c.id === 'gecko' && over.firstWin) ? finale() : league())}>Continue</button>
+          {!over.won && <button type="button" id="rR" onClick={() => startMatch(c, true)}>Try again</button>}</div></>;
+        return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rR" onClick={() => startMatch(c, false)}>Rematch</button><button type="button" id="rM" onClick={menu}>Menu</button></div></>;
+      }
+      case 'finale': return <><img className="tk-finale" src="/takraw/finale.jpg" alt="The Toa Payoh regu lifting the night league trophy" /><h2>Night league champions</h2><p>Toa Payoh CC, champions of the night league. Cikgu Salleh says next season starts in two weeks.</p>
+        <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={league}>Back to the league</button></div></>;
+      case 'pause': return <><h2>Paused</h2><p>{G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${G.G.club.name} · ${G.G.us}–${G.G.them}`}</p>
+        <div className="tk-row"><button className="tk-go" type="button" id="pR" onClick={togglePause}>Resume</button><button type="button" id="pQ" onClick={leave}>Leave {G.G.mode === 'drill' ? 'training' : 'match'}</button></div></>;
+      case 'drill': {
+        const d = DRILLS[over.i];
+        return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh · {d.title}</p><p className="tk-line">{d.txt}</p></div></div>
+          <div className="tk-prog">{DRILLS.map((x, j) => <i key={x.id} className={j < over.i ? 'tk-f' : ''} />)}</div>
+          <div className="tk-row"><button className="tk-go" type="button" id="dS" onClick={() => { closeBox(); G.drillStart(); flush(); }}>Start drill</button><button type="button" id="dK" onClick={() => { G.drillSkip(over.i); flush(); }}>Skip drill</button><button type="button" id="dM" onClick={menu}>Menu</button></div></>;
+      }
+      case 'drilldone': return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p><p className="tk-line">{over.skipped ? 'You skipped some drills. Come back and finish them any time; the coins are waiting.' : 'Good. You can receive, spike, aim, block and serve. The rest you learn in matches.'}{over.first ? ' Here, 15 coins for new tape.' : ''}</p></div></div>
+        <div className="tk-row"><button className="tk-go" type="button" id="dL" onClick={league}>To the night league</button><button type="button" id="dM" onClick={menu}>Menu</button></div></>;
+    }
+  };
+
+  const gs = G?.G, meterF = gs ? Math.floor(gs.meter + 1e-6) : 0;
+  return (
+    <main className="tk-root" data-ready={ready ? 'true' : 'false'}>
+      <div className="tk-wrap">
+        <header><h1>Takraw</h1><p>Toa Payoh CC night league · first to 21, win by two · the team that scores serves</p><a className="tk-home" href="/">‹ Arcade</a></header>
+        <div className="tk-grid">
+          <div>
+            <div className={`tk-stage${replay ? ' tk-rp' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { if (replayRef.current) endReplay(); }}>
+              <canvas id="cv" ref={cvRef} width={1536} height={1024} aria-label="The court from behind your baseline: your regu near, the rival club beyond the net" />
+              <div className="tk-bug" id="bug" hidden={!bug}>
+                <div className="tk-top" id="bugTop">{gs ? (gs.story ? 'Night league · ' + STORY[gs.club.id].title.split('·')[0].trim() : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
+                <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">Dora · Enzo · {gs?.mateNow.name ?? 'Tupai'}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} /><b id="usS">{gs?.us ?? 0}</b></div>
+                <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs?.club.name ?? 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} /><b id="thS">{gs?.them ?? 0}</b></div>
+                <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
+              </div>
+              <div className="tk-call" id="call" ref={callRef} aria-live="polite" />
+              <div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" />
+              <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay · Space to skip</div>
+              <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
+            </div>
+            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span><kbd>Esc</kbd> pause</span></div>
+          </div>
+          <aside className="tk-panel">
+            <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
+            <p className="tk-coins" id="coins">{P ? P.coins + ' coins' : ''}</p>
+            <div id="side">{side()}</div>
+          </aside>
+        </div>
+        <p className="tk-note">Keyboard game. Progress, coins and kit are kept in this browser only, so clearing site data resets them. A teammate swap takes effect from the next rally.</p>
+      </div>
+    </main>
+  );
+}
