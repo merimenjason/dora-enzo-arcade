@@ -18,6 +18,8 @@ type Over =
 type Tab = 'team' | 'kit' | 'set';
 declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void } }
 
+const CH_LABEL: Record<string, string> = { drops: 'Soft drops', stuffs: 'Stuff blocks', margin: 'Lead', aces: 'Aces', gunting: 'Gunting', longest: 'Best rally', perfect: 'Perfect touches', quick: 'Quick sets', high: 'High sets' };
+
 export default function TakrawPage() {
   const gRef = useRef<Takraw | null>(null), soundRef = useRef<TakrawSound | null>(null), cvRef = useRef<HTMLCanvasElement>(null), stageRef = useRef<HTMLDivElement>(null);
   const callRef = useRef<HTMLDivElement>(null), tickRef = useRef<HTMLDivElement>(null), boxRef = useRef<HTMLDivElement>(null);
@@ -270,6 +272,7 @@ export default function TakrawPage() {
                 <div className="tk-top" id="bugTop">{gs ? (gs.story ? (gs.club.id.endsWith('2') ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, gs.club.id.endsWith('2') ? 2 : 1).join(' · ') : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
                 <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">Dora · Enzo · {gs?.mateNow.name ?? 'Tupai'}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} /><b id="usS">{gs?.us ?? 0}</b></div>
                 <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs?.club.name ?? 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} /><b id="thS">{gs?.them ?? 0}</b></div>
+                {gs?.story && gs.mode === 'match' && CHALLENGES[gs.club.id] && (() => { const ch = CHALLENGES[gs.club.id], got = Math.max(0, G!.challengeGot(ch.stat)), ok = got >= ch.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugChal" title={ch.txt}><span>Coach</span>{CH_LABEL[ch.stat] ?? ch.stat} {ch.stat === 'margin' ? `+${got}` : got}/{ch.stat === 'margin' ? `+${ch.n}` : ch.n}{ok ? ' ✓' : ''}</div>; })()}
                 <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
               </div>
               <div className="tk-call" id="call" ref={callRef} aria-live="polite" />

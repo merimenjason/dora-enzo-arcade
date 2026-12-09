@@ -123,6 +123,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tN');
   await until(p, s => s.run, 15000);
   await p.waitForTimeout(800); await shot(p, 'story-match');
+  ok(/Coach\s*Soft drops 0\/3/i.test(await p.locator('#bugChal').innerText()), 'the scorebug tracks the challenge');
   await p.keyboard.press('Escape'); ok((await tk(p)).paused && (await tk(p)).overlay === 'pause', 'Esc pauses');
   const c0 = (await tk(p)).clock; await p.waitForTimeout(600); ok((await tk(p)).clock === c0, 'clock stops while paused');
   await p.click('#pR'); ok(!(await tk(p)).paused, 'Resume');

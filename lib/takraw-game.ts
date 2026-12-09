@@ -288,7 +288,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const L = { x: clamp(tgt.x, .6, CW - .6) + rr(-err, err), z: (spikeNext ? 5.7 : clamp(tgt.z, 1, 6)) + rr(-err, err) };
     if (!spikeNext) {
       incoming(L, .95, 2.4, 'recv', nxt);
-      if (G.mode === 'match' && !G.setTold) { G.setTold = true; tick('Setting next: hold ↑ as the ball reaches you for a high set (more time to reach), ↓ for a quick set (the blockers rarely get there).', 5); }
+      if (G.mode === 'match' && !G.setTold && !(ticker && clock < tickT && ticker.text.startsWith("Coach's challenge"))) { G.setTold = true; tick('Setting next: hold ↑ as the ball reaches you for a high set (more time to reach), ↓ for a quick set (the blockers rarely get there).', 5); }
       return;
     }
     // only an arrow pressed once the setter's feet are planted picks a set; one held from running in does not
@@ -484,7 +484,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     hud();
     const rp = replayOf(us, o); if (rp) emit({ type: 'replay', ...rp });
     dig = null; chain = 0;
-    if (done) { G.over = true; after(1.8, endMatch); return; }
+    if (done) { G.over = true; const res = settle(); after(1.8, () => endMatch(res)); return; }
     after(1.8, serve);
   }
 
@@ -593,8 +593,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (stat in G.sets) return G.sets[stat as SetKind];
     return G.st[stat as keyof Stats] ?? 0;
   }
-  function endMatch() {
-    G.run = false; emit({ type: 'endReplay' });
+  /** books the match the moment the last point lands, so closing the page during the replay keeps it */
+  function settle() {
     const won = G.us > G.them, c = G.club;
     const bonus = won ? (G.story ? (c.id.endsWith('2') ? 35 : 25) : 10) : 5;
     P.coins += bonus; G.earned += bonus;
@@ -610,8 +610,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const was = P.bests[c.id], now: Best = { margin: G.us - G.them, rally: G.st.longest, perfect: G.st.perfect };
     const newBest = was ? (['margin', 'rally', 'perfect'] as const).filter((k) => now[k] > was[k]) : [];
     P.bests[c.id] = was ? { margin: Math.max(was.margin, now.margin), rally: Math.max(was.rally, now.rally), perfect: Math.max(was.perfect, now.perfect) } : now;
-    save(); hud(); sfx(won ? 'cheer' : 'groan');
-    emit({ type: 'result', won, firstWin, newBest, challenge });
+    save(); hud();
+    return { won, firstWin, newBest, challenge };
+  }
+  function endMatch(res: ReturnType<typeof settle>) {
+    G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan');
+    emit({ type: 'result', ...res });
   }
   function setPaused(on: boolean) { if (!G.run || G.over) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
   function leave() { G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toss = null; toMenu(); }
@@ -708,7 +712,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
 
   return {
-    G, P, A, ball, hist, events, POSES,
+    G, P, A, ball, hist, events, POSES, challengeGot,
     get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
     mateSel, step, advance, viewNow, trailFrom, marks, snapshot,

@@ -2,11 +2,17 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 10-12-2026
+
+### Fixed
+
+- **Takraw**: a match is saved the moment the last point lands, so closing the page during the closing replay no longer loses the win, the star or the next week.
+
 ## 09-12-2026
 
 ### Added
 
-- **Takraw**: a coach's challenge for every story week in both seasons, such as three soft drops against the Monitors or a 20-touch rally against the Pangolins. Win the week that way for bonus coins and a star in the league list; the intro, the ticker and the result screen show it and your progress.
+- **Takraw**: a coach's challenge for every story week in both seasons, such as three soft drops against the Monitors or a 20-touch rally against the Pangolins. Win the week that way for bonus coins and a star in the league list; the intro, the ticker, a Coach row on the scorebug and the result screen show it and your progress.
 - **Takraw**: two new pieces of kit. Under Armour compression sleeves widen Dora's block, and 100PLUS starts every match with some of the Sepak meter filled. Three levels each.
 - **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
 - **Takraw**: gamepad support. The left stick or D-pad run and aim, A kicks, Start pauses, and every menu and dialogue can be driven from the pad (stick to move, A to press, B to go back).
