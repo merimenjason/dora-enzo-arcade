@@ -15,6 +15,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Arcade menu**: the icons for games 123 to 130 (Whisker Smash to Takraw) are repainted again, this time in the soft, round, pastel style of games 1 to 120, so they no longer stand out from the rest of the menu.
 - **Takraw**: every player and rival has new painted poses: a smooth four-frame run, a proper serve, Enzo's underarm toss, a soft set and a crouched landing after every jump, instead of reusing the kick and a two-frame run.
 - **Arcade menu**: the icons for games 123 to 130 (Whisker Smash, Critter Cup, Velvet Drift, Bullet Slice, Gourd Fever, Andes Wings, Defense of the Ancient Gourd and Takraw) are repainted to match Iron Whisker Express and Whiskerwatch. They now have the same small storybook chinchillas, built around one game prop.
 
