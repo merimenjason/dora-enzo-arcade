@@ -185,6 +185,26 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const missing = sprs.flatMap((s) => [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${s}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));
   eq(missing, [], 'every sprite has every pose');
 }
+/* set selection: hold ↑ as you set for a high set, ↓ for a quick one; nothing held is the old set */
+{
+  const { makeBot, PROF } = await import('./takraw-bot.mjs');
+  const { SETS } = await import('../.checks/takraw-game.js');
+  for (const [hold, kind] of [[null, 'normal'], ['ArrowUp', 'high'], ['ArrowDown', 'quick']]) {
+    const g = fresh(11), bot = makeBot(g, PROF.casual, rng(5)), kd = g.keyDown.bind(g);
+    g.keyDown = (c, r) => { if (c === 'Space') { const s = g.snapshot(); if (s.need && s.need.kind === 'recv') { g.keyUp('ArrowUp'); g.keyUp('ArrowDown'); if (hold) { kd(hold); kd(c, r); g.keyUp(hold); return; } } } kd(c, r); };
+    g.beforeStep = bot; g.startMatch(CLUBS[5], false);
+    const Ts = []; let was = null, told = false;
+    for (let i = 0; i < 120 * 60 * 4; i++) {
+      g.step(1 / 120); drain(g);
+      const s = g.snapshot(); if (s.need && s.need.kind === 'spike' && s.need.Tc !== was) { was = s.need.Tc; Ts.push(s.need.Tc - s.clock); }
+      if (g.ticker && /hold ↑ as you kick for a high set/.test(g.ticker.text)) told = true;
+    }
+    ok(g.G.sets[kind] > 3 && Object.entries(g.G.sets).every(([k, v]) => k === kind || v === 0), `holding ${hold || 'nothing'} plays ${kind} sets`);
+    ok(Ts.length > 3 && Ts.every((t) => Math.abs(t - SETS[kind].T) < .02), `${kind} sets reach Dora in ${SETS[kind].T} s`);
+    ok(told, 'the first set of a match explains the choice');
+  }
+  eq(SETS.normal, { T: 1.05, peak: 3.2, read: 1, stuff: 1, dig: 1 }, 'the normal set is the old set');
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);
