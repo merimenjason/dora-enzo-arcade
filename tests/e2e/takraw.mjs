@@ -66,15 +66,18 @@ const BOT = (P) => {
     const s = window.__tk(); if (s.replay && !wasRp) window.__replays++; wasRp = s.replay;
     if (!s.run || s.overlay || s.replay) return;
     let key = null, tx = null, tz = null, T = null;
-    if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
+    if (s.toss) { key = 'toss'; T = s.clock; }
+    else if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
     else if (s.threat && !s.threat.done && !s.threat.jumped) { key = 't' + s.threat.Ts + s.threat.switched; tx = s.threat.x; T = s.threat.Ts; }
-    if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : T + g() * P.sd; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
+    // touches play themselves: Space only tosses, calls the spike and blocks
+    if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : key === 'toss' ? s.clock + P.react + Math.random() * .5 : key[0] === 't' ? T + g() * P.sd : s.need.kind === 'spike' ? Math.min(T - .12, s.clock + P.react + Math.random() * .3) : null; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
     let ax = 0, az = 0;
     if (key && s.me && s.clock - st.seen > P.react && !st.wait) { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
       if (tz != null) { const dz = tz + st.off[1] - s.me.z; if (Math.abs(dz) > .12) az = Math.sign(dz); } }
     const aimL = s.drill && s.drill.target != null && s.drill.target < 3, aimR = s.drill && s.drill.target != null && s.drill.target > 3;
-    (ax > 0 || (aimR && s.need && s.need.kind === 'spike' && s.clock > s.need.Tc - .15)) ? down('ArrowRight') : up('ArrowRight');
-    (ax < 0 || (aimL && s.need && s.need.kind === 'spike' && s.clock > s.need.Tc - .15)) ? down('ArrowLeft') : up('ArrowLeft');
+    const aiming = s.toss || (s.need && (s.need.kind === 'serve' || (s.need.kind === 'spike' && st.at != null && s.clock >= st.at - .05)));   // the drill corners: hold the arrow as Space goes
+    (ax > 0 || (aimR && aiming)) ? down('ArrowRight') : up('ArrowRight');
+    (ax < 0 || (aimL && aiming)) ? down('ArrowLeft') : up('ArrowLeft');
     az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
     if (key && st.at != null && s.clock >= st.at && !st.wait) { st.at = null; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); }
   };
@@ -228,15 +231,16 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await tap(1); ok((await tk(p)).overlay === 'menu', 'B goes back');
   await stick(0, .9); await stick(0, 0); ok(await focused() === 'mQuick', 'so does the stick');
   await tap(0); await stick(0, .9); await stick(0, 0); ok(await focused() === '1', 'and it walks the club list');
-  await tap(0); const s0 = await until(p, s => s.run && s.me, 15000); ok(!!s0, 'A starts the match');
+  await tap(0); const s0 = await until(p, s => s.run && s.toss, 15000); ok(!!s0, 'A starts the match');
+  await tap(0); ok((await tk(p)).need?.kind === 'serve', 'A tosses our serve');
   let moved = null;
   for (let tries = 0; tries < 20 && !moved; tries++) {   // control passes between players, so compare while it stays put
     const a = await until(p, s => s.me && !s.paused, 15000); await stick(a.me.x > 3 ? -1 : 1, 0); await p.waitForTimeout(300); const b2 = await tk(p); await stick(0, 0);
     if (b2.me && b2.ctrl === a.ctrl && Math.abs(b2.me.x - a.me.x) > .1) moved = [a.me.x, b2.me.x];
   }
   ok(!!moved, `the stick runs the player (${moved && moved.map((x) => x.toFixed(2)).join(' → ')})`);
-  const s = await until(p, s => s.need && s.clock >= s.need.showAt && !s.need.swung && s.ctrl, 20000);
-  await tap(0); const s2 = await tk(p); ok(s && (!s2.need || s2.need.swung || s2.need.Tc !== s.need.Tc), 'A kicks');
+  const s = await until(p, s => s.need && s.need.kind === 'spike' && s.clock >= s.need.showAt && !s.need.swung, 30000);
+  await tap(0); const s2 = await tk(p); ok(s && (!s2.need || s2.need.swung || s2.need.Tc !== s.need.Tc), 'A calls the spike');
   await tap(9); ok((await tk(p)).overlay === 'pause', 'Start pauses');
   await tap(9); ok((await tk(p)).overlay === '' && (await tk(p)).run, 'and Start resumes');
   await p.close();

@@ -1,6 +1,6 @@
 // Takraw bots: a human-ish player drives the compiled engine in Node, quick matches against every club, with the same
-// casual and idle logic as the prototype's browser bot (reaction delay, timing noise, position noise, late blocks
-// against fakes, random aim). Run by `npm test` with --quick.
+// casual and idle logic as the prototype's browser bot (reaction delay, position noise, block timing noise, late blocks
+// against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
@@ -19,10 +19,13 @@ export function makeBot(g, P, random) {
   return () => {
     const s = g.snapshot(); if (!s.run) return;
     let key = null, tx = null, tz = null, T = null;
-    if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
+    if (s.toss) { key = 'toss'; T = s.clock; }
+    else if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
     else if (s.threat && !s.threat.done && !s.threat.jumped) { key = 't' + s.threat.Ts + (s.threat.switched ? 's' : ''); tx = s.threat.x; tz = null; T = s.threat.Ts; }
     if (key !== st.key) {
-      st.key = key; st.seen = s.clock; st.pressAt = T == null ? null : T + gs() * P.sd;
+      st.key = key; st.seen = s.clock;
+      // touches play themselves: Space is only the spike call (some time after reacting, while the set is up) and the block
+      st.pressAt = T == null ? null : key === 'toss' ? s.clock + P.react + random() * .6 : key[0] === 't' ? T + gs() * P.sd : s.need.kind === 'spike' ? Math.min(T - .12, s.clock + P.react + random() * .35) : null;
       st.off = [gs() * P.pos, gs() * P.pos];
       if (s.threat && key && key[0] === 't' && s.threat.fake && !s.threat.switched && random() < P.lateBlock) st.waitSwitch = true; else st.waitSwitch = false;
     }
@@ -35,7 +38,7 @@ export function makeBot(g, P, random) {
     if (key && st.pressAt != null && s.clock >= st.pressAt && !st.waitSwitch) {
       st.pressAt = null;
       // random aim when spiking or serving
-      if (s.need && (s.need.kind === 'spike' || s.need.kind === 'serve')) { const r = random(); if (r < .3) down('ArrowLeft'); else if (r < .6) down('ArrowRight'); }
+      if (key === 'toss' || (s.need && s.need.kind === 'spike')) { const r = random(); if (r < .3) down('ArrowLeft'); else if (r < .6) down('ArrowRight'); }
       g.keyDown('Space'); g.keyUp('Space');
     }
   };
@@ -53,7 +56,7 @@ export function play(ci, profile = 'casual', seed = 1) {
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 2 : 8);
+  const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {
@@ -69,6 +72,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (id.startsWith('gecko')) assert.ok(won >= .2 && won <= .95, `the Geckos are close for a casual player (${won})`);
     else assert.ok(won >= (quick ? .5 : .75), `a casual player beats the ${id} (${won})`);
   }
-  if (profile === 'idle') for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 5, `standing still loses to the ${id} (${r.us}–${r.them})`);
+  if (profile === 'idle') for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 10, `standing still loses to the ${id} (${r.us}–${r.them})`);   // touches play themselves, so balls hit straight at a still player and rival errors still score
   console.log(`takraw bots: ${profile} thresholds hold`);
 }

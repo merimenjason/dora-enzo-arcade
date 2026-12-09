@@ -64,9 +64,12 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
   const m = g.marks(), clock = g.clock;
   if (m.need) {
     const n = m.need, p = proj(n.x, n.z), r0 = n.r * p.ppm, tl = n.tl;
-    cx.save(); cx.lineWidth = 5; cx.strokeStyle = n.inW ? '#f4c95d' : 'rgba(255,255,255,.85)';
+    // the white ring is reach; the filled middle is the perfect spot, gold while the player stands in it
+    const r1 = n.pr * p.ppm, pulse = tl > 0 && tl < .35 ? .15 * Math.sin(clock * 30) : 0;
+    cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.85)';
     cx.beginPath(); cx.ellipse(p.x, p.y, r0, r0 * .32, 0, 0, 7); cx.stroke();
-    if (tl > 0) { const k = 1 + tl * 1.6; cx.lineWidth = 3; cx.strokeStyle = 'rgba(244,201,93,.75)'; cx.beginPath(); cx.ellipse(p.x, p.y, r0 * k, r0 * .32 * k, 0, 0, 7); cx.stroke(); }
+    cx.fillStyle = n.inW ? `rgba(244,201,93,${.75 + pulse})` : 'rgba(255,255,255,.28)';
+    cx.beginPath(); cx.ellipse(p.x, p.y, r1, r1 * .32, 0, 0, 7); cx.fill();
     cx.restore();
   }
   if (m.threat) {

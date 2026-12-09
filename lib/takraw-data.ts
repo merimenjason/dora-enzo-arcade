@@ -17,7 +17,7 @@ export const MATES: Mate[] = [
  {id:'kopi', name:'Kopi', kind:'Sugar glider', spr:'glider', img:'/takraw/mate-glider.webp', hm:1.15,
   perk:'Glides along the net: Dora’s block reaches much wider.'},
  {id:'mochi', name:'Mochi', kind:'Syrian hamster', spr:'hamster', img:'/takraw/mate-hamster.webp', hm:1.0,
-  perk:'Low and quick: a bigger window for digging spikes.'},
+  perk:'Low and quick: a bigger perfect spot for digging spikes.'},
  {id:'lulu', name:'Lulu', kind:'Degu', spr:'degu', img:'/takraw/mate-degu.webp', hm:1.15,
   perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.'},
  {id:'boon', name:'Ah Boon', kind:'Capybara', spr:'capy', img:'/takraw/mate-capy.webp', hm:1.5,
@@ -29,8 +29,8 @@ export const SHOES: Shoe[] = [
  {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump highest.', spd:.9, jump:.7}];
 
 export const UPGRADES: Upgrade[] = [
- {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50], txt:'Each level: a wider window and longer reach on digs.'},
- {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45], txt:'Each level: a wider timing window on every kick.'},
+ {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50], txt:'Each level: a bigger perfect spot and longer reach on digs.'},
+ {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45], txt:'Each level: a bigger perfect spot on every kick.'},
  {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70], txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'}];
 
 export const CLUBS: Club[] = [
@@ -155,12 +155,12 @@ STORY.gecko2 = {title:'Season two · Week 7 · The rematch', intro:[
   lose:[['coach','They block everything you telegraph. Mix your sets: quick when they are set, high when they are scattered.']]};
 
 export const DRILLS: Drill[] = [
- {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A white ring shows where the ball lands and a gold ring shrinks onto it. Press Space when they meet.'},
- {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands away from you. Run Enzo into the white ring with the arrow keys, then press Space as the gold ring meets it.'},
- {id:'spike', title:'Drill 3 · Spike', goal:3, txt:'Now you are Dora, the cream chinchilla. Enzo sets the ball up high. Get under the ring and press Space to spike it over.'},
- {id:'aim', title:'Drill 4 · Aim', goal:3, txt:'Spike into the glowing corner. Hold ← or → as you press Space. Hold ↓ for a soft drop.'},
+ {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A white ring shows where the ball lands. Stand in it and Enzo plays the ball by himself: no button. Dead centre, where the middle turns gold, is a perfect touch.'},
+ {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands away from you. Run Enzo into the white ring with the arrow keys before it lands. Get to the middle for a perfect touch.'},
+ {id:'spike', title:'Drill 3 · Spike', goal:3, txt:'Now you are Dora, the cream chinchilla. Enzo sets the ball up high. Get under the ring and press Space any time while the ball is in the air to call the spike. Without the call, Dora only kicks it safely over.'},
+ {id:'aim', title:'Drill 4 · Aim', goal:3, txt:'Spike into the glowing corner. Hold ← or → as you press Space to call it. Hold ↓ for a soft drop. Once Dora is under the ball her feet stay put, so the arrows only aim.'},
  {id:'block', title:'Drill 5 · Block', goal:2, txt:'An otter will spike down the red lane. Move Dora left or right into it, then press Space when the lane by the net turns gold: that is the kick.'},
- {id:'serve', title:'Drill 6 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Enzo tosses; press Space as the gold ring meets the white one. Hold ← or → to aim.'}];
+ {id:'serve', title:'Drill 6 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Hold ← or → to aim at the glowing corner and press Space: Enzo tosses and Tupai serves by himself.'}];
 
 export const CALL: Record<CallKind, string[]> = {
  kill:['Wah, kill shot!','Down the line, unstoppable!','Nobody move, nobody get hurt.','That one, cannot save one.'],
