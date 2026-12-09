@@ -234,7 +234,7 @@ export default function TakrawPage() {
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
               <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
-            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span><kbd>Esc</kbd> pause</span></div>
+            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span>As you set: <kbd>↑</kbd> high set, <kbd>↓</kbd> quick set</span><span><kbd>Esc</kbd> pause</span></div>
           </div>
           <aside className="tk-panel">
             <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
