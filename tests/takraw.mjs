@@ -1,0 +1,144 @@
+// Takraw rules: run by `npm test` against the compiled engine. Scoring (21, the scorer serves, win by two, capped at
+// 25), the serve, coins and story progress, the save loader, the kit shop and the drills passing and failing.
+import assert from 'node:assert/strict';
+import { createTakraw, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
+import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL } from '../.checks/takraw-data.js';
+let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
+const run = (g, secs, f) => { for (let i = 0; i < secs * 120; i++) { g.step(1 / 120); if (f && f()) return true; } return false; };
+const drain = (g) => g.events.splice(0);
+const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed, save }); return g; };
+
+/* content */
+eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
+ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
+eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
+eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs), [[15, 30, 50], [10, 25, 45], [20, 40, 70]]);
+ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
+
+/* the serve: we serve first, Enzo tosses and the teammate at the back serves */
+{
+  const g = fresh(); g.startMatch(CLUBS[1], false);
+  eq([g.G.serve, g.G.us, g.G.them, g.G.run], ['us', 0, 0, true], 'a match starts 0–0 with our serve');
+  ok(run(g, 3, () => g.snapshot().need?.kind === 'serve'), 'the toss comes');
+  const s = g.snapshot(); eq(s.ctrl, 'mate', 'the teammate serves'); ok(g.call.startsWith('Your serve'), 'and the call says so');
+  // nobody presses: a serve fault, the point and the serve go to them
+  ok(run(g, 4, () => g.G.them === 1), 'an unplayed serve is a fault');
+  eq(g.G.log[0], '- Serve fault'); eq(g.G.serve, 'them', 'the scoring team serves');
+  ok(run(g, 3, () => g.call === 'Otters serve'), 'then the Otters serve');
+  ok(run(g, 4, () => g.snapshot().need?.kind === 'recv'), 'to us');
+}
+
+/* scoring: the scorer serves, coins for our points, win by two, capped at 25 */
+{
+  const g = fresh(); g.startMatch(CLUBS[0], false); drain(g);
+  g.point(true, 'Kill!', { kind: 'kill' }); eq([g.G.us, g.G.serve, g.P.coins, g.G.earned], [1, 'us', 2, 2], 'our point: we serve, 2 coins');
+  ok(drain(g).some((e) => e.type === 'save'), 'and the coins are saved');
+  g.point(false, 'It drops in', { kind: 'lost' }); eq([g.G.them, g.G.serve, g.P.coins], [1, 'them', 2], 'their point: they serve, no coins');
+  ok(g.ticker && g.ticker.head === 'Uncle Lim, on the mic' && g.ticker.text, 'commentary after a point');
+  while (g.G.us < 20) g.point(true, 'Kill!'); while (g.G.them < 20) g.point(false, 'x');
+  ok(!g.G.over, '20–20 is not over'); ok(CALL.deuce.includes(g.ticker.text), 'deuce is called');
+  g.point(true, 'Kill!'); ok(!g.G.over, '21–20 is not over: win by two'); ok(CALL.match.includes(g.ticker.text), 'match point');
+  g.point(false, 'x'); g.point(false, 'x'); ok(!g.G.over, '21–22 is not over'); g.point(true, 'x'); g.point(true, 'x'); g.point(false, 'x'); g.point(false, 'x');
+  eq([g.G.us, g.G.them], [23, 24]); g.point(true, 'x'); ok(!g.G.over, '24–24 plays on');
+  g.point(true, 'x'); eq([g.G.us, g.G.them, g.G.over], [25, 24, true], 'capped at 25: 25–24 wins');
+  g.point(true, 'x'); eq(g.G.us, 25, 'no points after the end');
+  const coins = g.P.coins; drain(g);
+  ok(run(g, 3, () => !g.G.run), 'the match ends 1.8 s later');
+  const r = drain(g).find((e) => e.type === 'result'); ok(r && r.won && !r.firstWin, 'a quick-match win');
+  eq(g.P.coins, coins + 10, 'quick-match win bonus 10'); eq(g.G.earned, 25 * 2 + 10);
+}
+{
+  const g = fresh(); g.startMatch(CLUBS[2], false);
+  for (let i = 0; i < 21; i++) g.point(false, 'x'); for (let i = 0; i < 19; i++) g.point(true, 'x');
+  ok(g.G.over && g.G.them === 21, '21–0 wins at once (points stop counting once it is over)');
+  const g2 = fresh(); g2.startMatch(CLUBS[2], false); for (let i = 0; i < 19; i++) g2.point(true, 'x'); for (let i = 0; i < 21; i++) g2.point(false, 'x');
+  ok(g2.G.over && g2.G.them === 21 && g2.G.us === 19, '19–21 is over: two clear at 21');
+  run(g2, 3); const r = drain(g2).find((e) => e.type === 'result'); ok(r && !r.won, 'a loss'); eq(g2.P.coins, 19 * 2 + 5, 'a loss still pays 5');
+}
+
+/* the story: a win marks the week, pays 25 and the first Gecko win is the finale */
+{
+  const save = { ...freshSave(), beaten: { monitor: true, otter: true, macaque: true, hornbill: true, mousedeer: true, pangolin: true } };
+  const g = fresh(5, save); ok(g.chapterOpen(6) && !fresh().chapterOpen(1), 'a week opens when the one before is beaten');
+  g.startMatch(CLUBS[6], true); for (let i = 0; i < 21; i++) g.point(true, 'x'); run(g, 3);
+  const r = drain(g).find((e) => e.type === 'result'); ok(r.won && r.firstWin, 'first win over the Geckos'); ok(g.P.beaten.gecko, 'saved as beaten');
+  eq(g.P.coins, 42 + 25, 'story win bonus 25');
+  g.startMatch(CLUBS[6], true); for (let i = 0; i < 21; i++) g.point(true, 'x'); run(g, 3); ok(!drain(g).find((e) => e.type === 'result').firstWin, 'the second win is not the finale again');
+}
+
+/* determinism: one seed, one match */
+{
+  const play = (seed) => { const g = fresh(seed); g.startMatch(CLUBS[3], false); run(g, 60); return g.G.log.join('|'); };
+  eq(play(9), play(9), 'a seed replays a match exactly'); ok(play(9) !== play(10), 'another seed plays differently');
+}
+
+/* the save loader: the prototype's rules, typeof per key, clamped numbers */
+{
+  eq(parseSave(null), freshSave()); eq(parseSave('not json'), freshSave(), 'garbage is a fresh save'); eq(parseSave('[1,2]').coins, 0);
+  const s = parseSave(JSON.stringify({ coins: 1000 })); eq([s.coins, s.mate, s.assist, s.sound], [1000, 'tupai', true, true], 'a partial save keeps the defaults');
+  const t = parseSave(JSON.stringify({ coins: -5.5, shoes: 9, shoesOn: 2.7, knees: 7, tape: -1, ball: '3', mate: 'rat', beaten: [1], drills: 'yes', assist: false, extra: 1 }));
+  eq([t.coins, t.shoes, t.shoesOn, t.knees, t.tape, t.ball, t.mate, t.beaten, t.drills, t.assist], [0, 2, 2, 3, 0, 0, 'tupai', {}, false, false], 'clamped, wrong types ignored');
+  ok(!('extra' in t), 'unknown keys dropped');
+  eq(parseSave(JSON.stringify({ shoes: 1, shoesOn: 2 })).shoesOn, 1, 'cannot wear shoes not bought');
+  eq(parseSave(JSON.stringify({ mate: 'boon', beaten: { otter: true } })).beaten, { otter: true });
+}
+
+/* the kit shop and teammates */
+{
+  const g = fresh(1, { ...freshSave(), coins: 1000 });
+  ok(!g.shoeClick(2), 'Mizuno locked before Asics'); ok(g.shoeClick(1) && g.P.shoes === 1 && g.P.shoesOn === 1 && g.P.coins === 970, 'buy Asics');
+  ok(g.shoeClick(2) && g.P.coins === 900); ok(g.shoeClick(0) && g.P.shoesOn === 0 && g.P.coins === 900, 'wear Bata again for free');
+  for (const u of ['knees', 'tape', 'ball']) for (let i = 0; i < 4; i++) g.buyUpgrade(u);
+  eq([g.P.knees, g.P.tape, g.P.ball, g.P.coins], [3, 3, 3, 900 - 95 - 80 - 130], 'three levels each, then maxed');
+  const poor = fresh(1); ok(!poor.shoeClick(1) && !poor.buyUpgrade('tape'), 'no coins, no kit');
+  g.setMate('boon'); eq([g.P.mate, g.G.mateNow.id], ['boon', 'boon'], 'swapping teammates off court is immediate');
+  g.startMatch(CLUBS[0], false); g.setMate('kopi'); eq(g.G.mateNow.id, 'boon', 'in a match the swap waits for the next rally');
+  g.point(true, 'x'); run(g, 2); eq(g.G.mateNow.id, 'kopi', 'and takes effect at the serve');
+  g.setSetting('assist', false); eq(g.P.assist, false); g.reset(); eq([g.P.coins, g.P.knees, g.P.mate, g.P.beaten, g.P.assist], [0, 0, 'tupai', {}, false], 'reset erases progress and kit, not settings');
+}
+
+/* drills: a press on time passes, no press fails, three passes finish the drill */
+{
+  const g = fresh(7); g.startDrills(0); g.drillsReady(0);
+  ok(drain(g).some((e) => e.type === 'drillIntro' && e.i === 0), 'drill 1 introduces itself'); eq(g.G.drill.id, 'recv');
+  g.drillStart();
+  const hit = () => { ok(run(g, 4, () => { const s = g.snapshot(); return s.need && !s.need.swung && g.clock >= s.need.Tc - 1 / 240; }), 'the ball comes'); g.press(); };
+  hit(); eq(g.G.drill.got, 1, 'Space as the rings meet: a pass'); ok(['Perfect touch!', 'Good touch.'].includes(g.call));
+  ok(run(g, 4, () => g.snapshot().need && !g.snapshot().need.swung), 'the next ball');
+  ok(run(g, 4, () => g.call === 'It dropped. Try again.'), 'no press: it drops, and the drill says try again'); eq(g.G.drill.got, 1, 'a miss does not count');
+  hit(); g.events.length = 0; hit(); eq(g.G.drill.got, 3);
+  ok(g.events.some((e) => e.type === 'drillComplete' && e.i === 0) && !g.G.run, 'three passes finish the drill');
+  g.drillDone(0); eq(g.G.drill.id, 'move', 'and the next one is set up');
+  // a swing far too early is a miss with a reason
+  g.drillStart(); ok(run(g, 4, () => { const s = g.snapshot(); return s.need && g.clock >= s.need.Tc - .5; })); g.press(); eq(g.call, 'Swung too early');
+  // skipping to the end gives no coins and does not mark training done
+  const h = fresh(8); h.startDrills(0); h.drillsReady(0); for (let i = 0; i < DRILLS.length; i++) h.drillSkip(i);
+  const done = drain(h).find((e) => e.type === 'drillsDone'); ok(done && done.skipped && !done.first && !h.P.drills && h.P.coins === 0, 'skipped training pays nothing');
+}
+/* finishing all six drills by playing them pays 15 coins once */
+{
+  const g = fresh(11); g.startDrills(0); g.drillsReady(0); drain(g);
+  for (let i = 0; i < DRILLS.length; i++) {
+    g.drillStart(); let guard = 0;
+    while (g.G.run && guard++ < 120 * 120) {
+      const s = g.snapshot();
+      // a perfect player: walk to the ring, aim for the glowing corner, jump for the block on the kick
+      g.keyUp('ArrowLeft'); g.keyUp('ArrowRight'); g.keyUp('ArrowUp'); g.keyUp('ArrowDown');
+      if (s.need && !s.need.swung && s.me && g.clock >= s.need.showAt) {
+        if (s.need.x - s.me.x > .1) g.keyDown('ArrowRight', true); else if (s.me.x - s.need.x > .1) g.keyDown('ArrowLeft', true);
+        if (s.need.z - s.me.z > .1) g.keyDown('ArrowUp', true); else if (s.me.z - s.need.z > .1) g.keyDown('ArrowDown', true);
+        if (g.clock >= s.need.Tc - 1 / 240) { if (s.drill.target != null) { g.keyUp('ArrowLeft'); g.keyUp('ArrowRight'); g.keyDown(s.drill.target < 3 ? 'ArrowLeft' : 'ArrowRight', true); } g.press(); }
+      } else if (s.threat && !s.threat.jumped && s.me) {
+        if (s.threat.x - s.me.x > .1) g.keyDown('ArrowRight', true); else if (s.me.x - s.threat.x > .1) g.keyDown('ArrowLeft', true);
+        if (g.clock >= s.threat.Ts - 1 / 240) g.press();
+      }
+      g.step(1 / 120);
+    }
+    ok(g.G.drill.got >= g.G.drill.goal, `a perfect player passes ${DRILLS[i].id}`);
+    g.drillDone(i);
+  }
+  const done = drain(g).find((e) => e.type === 'drillsDone'); ok(done && done.first && g.P.drills && g.P.coins === 15, 'training done: 15 coins');
+}
+/* the RNG is the house mulberry32 */
+{ const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
+console.log(`takraw: ${n} checks passed`);

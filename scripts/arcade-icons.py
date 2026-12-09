@@ -119,6 +119,7 @@ HIGH_RES_SINGLES = {
  'gourd-fever': 'single-gourd-fever.png',
  'andes-wings': 'single-andes-wings.png',
  'ancient-gourd': 'single-ancient-gourd.png',
+ 'takraw': 'single-takraw.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

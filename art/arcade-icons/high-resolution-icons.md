@@ -131,3 +131,13 @@ Defense of the Ancient Gourd (3v3 fantasy battle arena). Dora and Enzo as fantas
 
 Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and stand close together, large, filling most of the frame; no wide empty gaps between elements.
 ```
+
+### takraw
+
+Source: [single-takraw.png](single-takraw.png). Output: [takraw.png](../../public/arcade/icons/takraw.png). Image 1: [single-iron-whisker.png](single-iron-whisker.png) for style; image 2: the game's painted Dora and Enzo. Second of two Codex variants, trimmed and padded to about 6% with no repainting.
+
+```text
+Takraw (action sepak takraw, three-a-side kick volleyball at a Singapore community club). Dora mid-air doing a scissor-kick spike, one leg swung high over her head, kicking a woven yellow rattan takraw ball (a hollow ball of woven strips with pentagon-shaped holes) that bursts with a small orange flame-streak impact spark. Enzo below and beside her, cheering with one fist raised, about to receive. Both wear matching maroon short-sleeved team jerseys with one cream horizontal chest stripe and cream collar trim, black shorts and white ankle socks, barefoot-style paws. Determined, delighted faces, both faces turned toward the viewer and fully visible. No net, no court.
+
+Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and stay close together, large, filling most of the frame; no wide empty gaps between elements.
+```

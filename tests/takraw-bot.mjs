@@ -1,0 +1,72 @@
+// Takraw bots: a human-ish player drives the compiled engine in Node, quick matches against every club, with the same
+// casual and idle logic as the prototype's browser bot (reaction delay, timing noise, position noise, late blocks
+// against fakes, random aim). Run by `npm test` with --quick.
+//   node tests/takraw-bot.mjs [--quick] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
+import assert from 'node:assert/strict';
+import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
+import { CLUBS } from '../.checks/takraw-data.js';
+
+export const PROF = { casual: { react: .35, sd: .085, pos: .35, lateBlock: .6 }, good: { react: .22, sd: .045, pos: .2, lateBlock: .85 }, idle: null };
+
+/** the prototype's bot, called at the start of every sim step like window.__tkBot */
+export function makeBot(g, P, random) {
+  const st = { key: null, seen: 0, pressAt: null, held: {}, off: [0, 0], waitSwitch: false };
+  const down = (c) => { if (!st.held[c]) { st.held[c] = 1; g.keyDown(c); } };
+  const up = (c) => { if (st.held[c]) { st.held[c] = 0; g.keyUp(c); } };
+  const gs = () => { const u = random() + random() + random() - 1.5; return u * 2; };
+  return () => {
+    const s = g.snapshot(); if (!s.run) return;
+    let key = null, tx = null, tz = null, T = null;
+    if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
+    else if (s.threat && !s.threat.done && !s.threat.jumped) { key = 't' + s.threat.Ts + (s.threat.switched ? 's' : ''); tx = s.threat.x; tz = null; T = s.threat.Ts; }
+    if (key !== st.key) {
+      st.key = key; st.seen = s.clock; st.pressAt = T == null ? null : T + gs() * P.sd;
+      st.off = [gs() * P.pos, gs() * P.pos];
+      if (s.threat && key && key[0] === 't' && s.threat.fake && !s.threat.switched && random() < P.lateBlock) st.waitSwitch = true; else st.waitSwitch = false;
+    }
+    const mv = key && s.me && s.clock - st.seen > P.react && !st.waitSwitch;
+    let ax = 0, az = 0;
+    if (mv) { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
+      if (tz != null) { const dz = tz + st.off[1] - s.me.z; if (Math.abs(dz) > .12) az = Math.sign(dz); } }
+    ax > 0 ? down('ArrowRight') : up('ArrowRight'); ax < 0 ? down('ArrowLeft') : up('ArrowLeft');
+    az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
+    if (key && st.pressAt != null && s.clock >= st.pressAt && !st.waitSwitch) {
+      st.pressAt = null;
+      // random aim when spiking or serving
+      if (s.need && (s.need.kind === 'spike' || s.need.kind === 'serve')) { const r = random(); if (r < .3) down('ArrowLeft'); else if (r < .6) down('ArrowRight'); }
+      g.keyDown('Space'); g.keyUp('Space');
+    }
+  };
+}
+
+/** one quick match from a fresh save; returns the score and the point log */
+export function play(ci, profile = 'casual', seed = 1) {
+  const g = createTakraw({ seed, save: freshSave() }), P = PROF[profile];
+  if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17));
+  g.startMatch(CLUBS[ci], false);
+  let steps = 0, done = false;
+  while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') done = true; g.events.length = 0; }
+  return { us: g.G.us, them: g.G.them, log: g.G.log, minutes: steps / 120 / 60, done };
+}
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 2 : 8);
+  const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
+  const res = {};
+  for (const ci of clubs) {
+    const rows = []; for (let s = 1; s <= seeds; s++) rows.push(play(ci, profile, s));
+    res[CLUBS[ci].id] = rows;
+    const won = rows.filter((r) => r.us > r.them).length, mean = (k) => (rows.reduce((a, r) => a + r[k], 0) / rows.length).toFixed(1);
+    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
+    for (const r of rows) assert.ok(r.done, `${CLUBS[ci].id} seed match finished`);
+  }
+  // the prototype's baseline: a casual player beats the first six clubs and finds the Geckos close; standing still loses
+  if (profile === 'casual') for (const [id, rows] of Object.entries(res)) {
+    const won = rows.filter((r) => r.us > r.them).length / rows.length;
+    if (id === 'gecko') assert.ok(won >= .2 && won <= .95, `the Geckos are close for a casual player (${won})`);
+    else assert.ok(won >= (quick ? .5 : .75), `a casual player beats the ${id} (${won})`);
+  }
+  if (profile === 'idle') for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 5, `standing still loses to the ${id} (${r.us}–${r.them})`);
+  console.log(`takraw bots: ${profile} thresholds hold`);
+}
