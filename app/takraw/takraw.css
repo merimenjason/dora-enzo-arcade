@@ -109,3 +109,6 @@
 .tk-root .tk-chal strong{color:var(--gold);margin-right:4px}
 .tk-root .tk-chal-ok{border-left-color:#7bd88f}
 .tk-root .tk-star{color:var(--gold);font-weight:800}
+.tk-root .tk-bug .tk-chrow{padding:3px 10px 0;font-size:.75em;letter-spacing:.5px;color:#eadfb8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-root .tk-bug .tk-chrow span{color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-right:6px;font-weight:700}
+.tk-root .tk-bug .tk-chok{color:#9be3a8}

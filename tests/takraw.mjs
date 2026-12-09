@@ -46,9 +46,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   g.point(true, 'Kill!'); ok(!g.G.over, '21–20 is not over: win by two'); ok(CALL.match.includes(g.ticker.text), 'match point');
   g.point(false, 'x'); g.point(false, 'x'); ok(!g.G.over, '21–22 is not over'); g.point(true, 'x'); g.point(true, 'x'); g.point(false, 'x'); g.point(false, 'x');
   eq([g.G.us, g.G.them], [23, 24]); g.point(true, 'x'); ok(!g.G.over, '24–24 plays on');
-  g.point(true, 'x'); eq([g.G.us, g.G.them, g.G.over], [25, 24, true], 'capped at 25: 25–24 wins');
-  g.point(true, 'x'); eq(g.G.us, 25, 'no points after the end');
-  const coins = g.P.coins; drain(g);
+  const coins = g.P.coins + 2; g.point(true, 'x'); eq([g.G.us, g.G.them, g.G.over], [25, 24, true], 'capped at 25: 25–24 wins');
+  g.point(true, 'x'); eq(g.G.us, 25, 'no points after the end'); drain(g);
   ok(run(g, 3, () => !g.G.run), 'the match ends 1.8 s later');
   const r = drain(g).find((e) => e.type === 'result'); ok(r && r.won && !r.firstWin, 'a quick-match win');
   eq(g.P.coins, coins + 10, 'quick-match win bonus 10'); eq(g.G.earned, 25 * 2 + 10);
@@ -293,6 +292,12 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   // the ticker names it, and says when it is done mid-match
   const m = fresh(3); m.startMatch(CLUBS[0], true); ok(run(m, 6, () => m.ticker && m.ticker.text.startsWith("Coach's challenge")), 'the ticker names the challenge');
   for (let i = 0; i < 3; i++) m.point(true, 'Soft drop', { kind: 'drop' }); ok(run(m, 2.5, () => /^Coach's challenge done!/.test(m.ticker?.text || '')), 'and cheers when it is done: ' + m.ticker?.text);
+  ok(m.challengeGot('drops') === 3, 'the scorebug can count it');
+  // the win, star and coins are saved at the final point, before the replay and result
+  const k = fresh(3); k.startMatch(CLUBS[0], true); drain(k); for (let i = 0; i < 21; i++) k.point(true, 'Soft drop', { kind: 'drop' });
+  const ev = drain(k);
+  ok(k.G.over && ev.some((e) => e.type === 'save') && !ev.some((e) => e.type === 'result') && k.P.beaten.monitor && k.P.stars.monitor, 'closing during the replay keeps the win and the star');
+  run(k, 3); ok(drain(k).some((e) => e.type === 'result'), 'and the result still follows');
   eq(parseSave(JSON.stringify({ stars: { monitor: true, nope: true, otter: 'yes' } })).stars, { monitor: true }, 'stars are validated on load');
   g.reset(); eq([g.P.stars, g.P.sleeves, g.P.drink], [{}, 0, 0], 'reset clears stars and the new kit');
 }
