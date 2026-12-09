@@ -21,6 +21,19 @@ Every new game added to the arcade menu must ship with an icon matching the coll
 
 The cabinet/emoji fallback is for missing or failed assets, not the finished artwork for a newly released menu game. The complete game checklist is in [`README.md#adding-a-game`](README.md#adding-a-game).
 
+### Icon style (game 123 onwards)
+
+Icons for game 123 (Whisker Smash) and every later game must match the approved arcade icon style:
+
+- **References (mandatory).** Open [`art/arcade-icons/single-iron-whisker.png`](art/arcade-icons/single-iron-whisker.png) and [`art/arcade-icons/single-whiskerwatch.png`](art/arcade-icons/single-whiskerwatch.png), and pass both images directly to the image generator as style references.
+- **Style.** A polished 2D storybook cartoon illustration with smooth clean edges, dark brown outlines, soft painted shading, rounded shapes and warm colours. Match the references' character proportions, detail and finish. Avoid coarse pixel art, flat vector graphics and 3D rendering.
+- **Characters.** Dora is an ivory chinchilla with ruby eyes and pink inner ears; Enzo is grey with dark eyes and pink inner ears. Keep their large round ears, fluffy tails and expressive faces consistent with the references.
+- **Composition.** One compact game-themed vignette, centred, with transparent padding. No text, interface elements or full background scene.
+- **Delivery.** Keep the high-resolution source in `art/arcade-icons/` and generate the 512×512 transparent PNG with the existing pipeline (`scripts/arcade-icons.py`).
+- **Review.** Compare every result beside the two references at the menu's 128×128 display size. Revise any icon whose drawing style differs before you continue.
+
+The prompts used for games 123 onwards are in [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md).
+
 ## Changelog
 
 Every user-visible change (new games or features, gameplay or balance changes, fixes, deployment or tooling changes) gets an entry in `CHANGELOG.md` in the same commit. Add it under today's date heading (`## DD-MM-YYYY`, newest first; create the heading if missing; Markdown files in this repo write dates as dd-mm-yyyy) in the **Added**, **Changed**, **Fixed** or **Documentation** subsection. Write for players, naming the game in bold, and fold several commits for one feature into one entry. Internal refactors and test-only changes don't need an entry.
