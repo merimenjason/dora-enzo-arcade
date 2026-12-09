@@ -1,6 +1,6 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
-import { NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { EXTRA_POSES, NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
 
 export const IMG: Record<string, HTMLImageElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
@@ -10,7 +10,7 @@ export function loadImg(key: string, src: string) {
 }
 export function loadSet(sprs: string[], poses: string[]) {
   const ps: Promise<boolean>[] = [];
-  for (const s of sprs) for (const p of poses) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  for (const s of sprs) for (const p of [...poses, ...(EXTRA_POSES[s] || [])]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
 }
 
