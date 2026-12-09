@@ -223,6 +223,16 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(g.P.coins, 42 + 35, 'season two win bonus 35'); ok(g.chapterOpen(8), 'and opens the next one');
   const back = parseSave(JSON.stringify(g.P)); ok(back.bests.monitor2 && back.beaten.monitor2, 'season two bests and wins survive a reload');
 }
+/* the gamepad stands in for the keys: stick or D-pad for arrows, A for Space, B for Back, Start for Esc */
+{
+  const { padCodes } = await import('../.checks/takraw-game.js');
+  const btn = (...on) => Array.from({ length: 17 }, (_, i) => on.includes(i));
+  eq(padCodes([0, 0], btn()), [], 'a resting pad presses nothing');
+  eq(padCodes([.3, -.4], btn()), [], 'a stick inside the dead zone presses nothing');
+  eq(padCodes([-.9, -.8], btn()), ['ArrowUp', 'ArrowLeft'], 'the stick is the arrows, diagonals included');
+  eq(padCodes([0, 0], btn(13, 15, 0)), ['ArrowDown', 'ArrowRight', 'Space'], 'so is the D-pad, and A is Space');
+  eq(padCodes([0, 0], btn(1, 9)), ['PadBack', 'Escape'], 'B is Back and Start is Esc');
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);
