@@ -1,7 +1,7 @@
 // Takraw: everything that is content, not engine. Ported verbatim from the prototype's data.js.
 export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string }
 export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number }
-export interface Upgrade { id: 'knees' | 'tape' | 'ball'; n: string; img: string; costs: number[]; txt: string }
+export interface Upgrade { id: 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink'; n: string; img: string; costs: number[]; txt: string }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
@@ -31,7 +31,9 @@ export const SHOES: Shoe[] = [
 export const UPGRADES: Upgrade[] = [
  {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50], txt:'Each level: a bigger perfect spot and longer reach on digs.'},
  {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45], txt:'Each level: a bigger perfect spot on every kick.'},
- {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70], txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'}];
+ {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70], txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
+ {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60], txt:'Each level: Dora\'s block reaches wider.'},
+ {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55], txt:'Each level: the Sepak meter starts every match a little fuller.'}];
 
 export const CLUBS: Club[] = [
  {id:'monitor', name:'Sungei Buloh Monitors', short:'Monitors', spr:'monitor', hm:1.55, col:'#2bb3a3', cap:'Pak Biawak', capImg:'/takraw/cap-monitor.jpg',
@@ -173,3 +175,23 @@ export const CALL: Record<CallKind, string[]> = {
  rally:['What a rally!','Back and forth, back and forth!'],
  deuce:['Twenty all. Must win by two!'],
  match:['Match point!'] };
+
+/** the coach's challenge for each story week: optional, checked when you win the week, paying a bonus and a star the
+ *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
+export interface Challenge { txt: string; stat: string; n: number }
+export const CHALLENGES: Record<string, Challenge> = {
+  monitor: { txt: 'Beat the wall with 3 soft drops (hold ↓ as you call the spike).', stat: 'drops', n: 3 },
+  otter: { txt: 'Stuff 3 of their spikes at the net.', stat: 'stuffs', n: 3 },
+  macaque: { txt: 'Do not fall for the fakes: win by 12 or more.', stat: 'margin', n: 12 },
+  hornbill: { txt: 'Out-serve the serving club: win with 8 aces.', stat: 'aces', n: 8 },
+  mousedeer: { txt: 'They are too short for it: land 2 Gunting kicks.', stat: 'gunting', n: 2 },
+  pangolin: { txt: 'Wear down the diggers: play a rally of 20 touches.', stat: 'longest', n: 20 },
+  gecko: { txt: 'Win the final with 28 perfect touches.', stat: 'perfect', n: 28 },
+  monitor2: { txt: 'Go under the new wall: play 5 quick sets.', stat: 'quick', n: 5 },
+  otter2: { txt: 'Two hitters, one Dora: stuff 4 spikes.', stat: 'stuffs', n: 4 },
+  macaque2: { txt: 'Stay patient: win with 26 perfect touches.', stat: 'perfect', n: 26 },
+  hornbill2: { txt: 'Buy Dora time: play 5 high sets.', stat: 'high', n: 5 },
+  mousedeer2: { txt: 'Over the top: land 3 Gunting kicks.', stat: 'gunting', n: 3 },
+  pangolin2: { txt: 'Round the curl wall: 4 soft drops.', stat: 'drops', n: 4 },
+  gecko2: { txt: 'Prove it was no fluke: win by 6 or more.', stat: 'margin', n: 6 },
+};

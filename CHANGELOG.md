@@ -6,6 +6,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Takraw**: a coach's challenge for every story week in both seasons, such as three soft drops against the Monitors or a 20-touch rally against the Pangolins. Win the week that way for bonus coins and a star in the league list; the intro, the ticker and the result screen show it and your progress.
+- **Takraw**: two new pieces of kit. Under Armour compression sleeves widen Dora's block, and 100PLUS starts every match with some of the Sepak meter filled. Three levels each.
 - **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
 - **Takraw**: gamepad support. The left stick or D-pad run and aim, A kicks, Start pauses, and every menu and dialogue can be driven from the pad (stick to move, A to press, B to go back).
 - **Takraw**: season two of the night league opens once you beat the Geckos. The same seven clubs come back sharper, each mixing tricks you already know, with new dialogue, a Geckos rematch to finish and 35 coins a win. Old saves carry over.

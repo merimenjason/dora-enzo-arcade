@@ -118,7 +118,8 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   ok(await p.locator('[data-c="1"]').isDisabled(), 'week 2 locked');
   ok(await p.locator('#s2lock').isVisible() && !(await p.locator('#s2h').count()), 'season two waits for the Geckos');
   await p.click('[data-c="0"]'); await readable(p, 'talk'); await shot(p, 'talk');
-  await p.click('#tN'); await p.click('#tN'); ok(await p.locator('.tk-twist').isVisible(), 'twist shown on last line');
+  await p.click('#tN'); await p.click('#tN'); ok(await p.locator('.tk-twist').first().isVisible(), 'twist shown on last line');
+  ok(/^Coach's challenge.*soft drops.*15 bonus coins and a star/.test(await p.locator('#chal').innerText()), 'and the coach\'s challenge'); await shot(p, 'talk-challenge');
   await p.click('#tN');
   await until(p, s => s.run, 15000);
   await p.waitForTimeout(800); await shot(p, 'story-match');
@@ -129,6 +130,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   ok(r && r.them === 21 && r.us < 21, `idle loses (${r && r.us}-${r && r.them})`);
   await shot(p, 'result'); await readable(p, 'result');
   { const rows = await p.$$eval('#rStats dt', (d) => d.map((x) => x.textContent)); ok(rows.includes('Perfect touches') && rows.includes('Longest rally') && rows.includes('Kills'), 'the result shows the match stats and club bests'); }
+  ok(/Win the week first \(0 of 3/.test(await p.locator('#rChal').innerText()), 'the result reports the challenge');
   await p.click('#rC'); ok((await tk(p)).overlay === 'talk', 'lose dialogue'); await p.click('#tN');
   ok((await tk(p)).overlay === 'league', 'back to league after loss');
   await p.click('[data-c="0"]'); await p.click('#tS'); await until(p, s => s.run, 15000);
@@ -145,8 +147,9 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('[data-s="1"]'); let s = await saveOf(p); ok(s.shoes === 1 && s.shoesOn === 1 && s.coins === 970, 'buy Asics');
   await p.click('[data-s="2"]'); s = await saveOf(p); ok(s.shoes === 2 && s.shoesOn === 2 && s.coins === 900, 'buy Mizuno');
   await p.click('[data-s="0"]'); s = await saveOf(p); ok(s.shoesOn === 0 && s.coins === 900, 'wear Bata again free');
-  for (const u of ['knees', 'tape', 'ball']) { for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
-  s = await saveOf(p); ok(s.knees === 3 && s.tape === 3 && s.ball === 3 && s.coins === 900 - 95 - 80 - 130, 'all upgrades maxed, coins ' + s.coins);
+  for (const u of ['knees', 'tape', 'ball', 'sleeves', 'drink']) { for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
+  s = await saveOf(p); ok(s.knees === 3 && s.tape === 3 && s.ball === 3 && s.sleeves === 3 && s.drink === 3 && s.coins === 900 - 95 - 80 - 130 - 110 - 97, 'all upgrades maxed, sleeves and 100PLUS included, coins ' + s.coins);
+  for (const u of ['sleeves', 'drink']) ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`);
   ok(await p.locator('[data-u="ball"]').isDisabled(), 'maxed upgrade disabled');
   await p.click('#tTeam');
   for (const m of ['kopi', 'mochi', 'lulu', 'boon', 'tupai']) { await p.click(`[data-m="${m}"]`); ok((await saveOf(p)).mate === m, 'teammate ' + m); }
@@ -203,11 +206,12 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
 /* 6. season two: league list, gate, chapter and scorebug */
 {
   const beaten = { monitor: true, otter: true, macaque: true, hornbill: true, mousedeer: true, pangolin: true, gecko: true };
-  const p = await page({ beaten, drills: true, coins: 0 }, 4);
+  const p = await page({ beaten, drills: true, coins: 0, stars: { monitor: true, monitor2: true } }, 4);
   ok(/Season two · Week 1 of 7/.test(await p.locator('#mStory').innerText()), 'the menu points at season two');
   await p.click('#mStory'); await readable(p, 'league-s2'); await shot(p, 'league-s2');
   ok(await p.locator('[data-c="7"]').isEnabled() && await p.locator('[data-c="8"]').isDisabled(), 'season two week 1 open, week 2 locked');
   ok(await p.locator('[data-c="7"]').evaluate((e) => e.classList.contains('tk-go')), 'and highlighted as next');
+  ok(await p.locator('[data-c="0"] .tk-star').isVisible() && !(await p.locator('[data-c="1"] .tk-star').count()), 'a done challenge shows a star in the league');
   await p.click('[data-c="7"]'); ok((await tk(p)).overlay === 'talk' && /Everyone watched the final/.test(await p.locator('.tk-line').innerText()), 'the season two chapter opens');
   await p.click('#tS'); await until(p, s => s.run, 15000);
   ok((await p.locator('#bugTop').textContent()).includes('Season two · Week 1'), 'the scorebug says season two');

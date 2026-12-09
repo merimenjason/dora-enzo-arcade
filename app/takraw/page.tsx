@@ -4,16 +4,16 @@
 // lib/takraw-data.ts. Test hooks: window.__tk() reads the game, window.__tkBot runs at the start of every sim step,
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALL_CLUBS, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
-import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type Stats, type View } from '@/lib/takraw-game';
+import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
+import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import './takraw.css';
 
 type Over =
   | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string }
-  | { k: 'talk'; lines: Line[]; i: number; twist: string; done: () => void }
-  | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[] }
+  | { k: 'talk'; lines: Line[]; i: number; twist: string; chal?: string; done: () => void }
+  | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[]; challenge: ChallengeResult | null }
   | { k: 'finale' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean };
 type Tab = 'team' | 'kit' | 'set';
 declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void } }
@@ -49,7 +49,7 @@ export default function TakrawPage() {
       else if (e.type === 'hud') dirty = true;
       else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(e.from, e.label); }
       else if (e.type === 'endReplay') endReplay();
-      else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.us, them: G.G.them, earned: G.G.earned, firstWin: e.firstWin, st: { ...G.G.st }, best: { ...G.P.bests[G.G.club.id] }, newBest: e.newBest });
+      else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.us, them: G.G.them, earned: G.G.earned, firstWin: e.firstWin, st: { ...G.G.st }, best: { ...G.P.bests[G.G.club.id] }, newBest: e.newBest, challenge: e.challenge });
       else if (e.type === 'drillComplete') { const d = G.G.drill; setTimeout(() => { if (G.G.mode === 'drill' && G.G.drill === d) { G.drillDone(e.i); flush(); } }, 1300); }
       else if (e.type === 'drillIntro') setOver({ k: 'drill', i: e.i });
       else if (e.type === 'drillsDone') setOver({ k: 'drilldone', first: e.first, skipped: e.skipped });
@@ -60,8 +60,8 @@ export default function TakrawPage() {
   const menu = () => { g().toMenu(); setBugS(false); flush(); setOver({ k: 'menu' }); };
   const league = () => setOver({ k: 'league' });
   const quick = () => setOver({ k: 'quick' });
-  const talk = (lines: Line[], done: () => void, twist = '') => setOver({ k: 'talk', lines, i: 0, twist, done });
-  const chapter = (i: number) => { const c = ALL_CLUBS[i]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist); };
+  const talk = (lines: Line[], done: () => void, twist = '', chal = '') => setOver({ k: 'talk', lines, i: 0, twist, chal, done });
+  const chapter = (i: number) => { const c = ALL_CLUBS[i], ch = CHALLENGES[c.id]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist, ch ? ch.txt + (g().P.stars[c.id] ? ' (done ★)' : ` Win it this way for ${c.id.endsWith('2') ? 20 : 15} bonus coins and a star.`) : ''); };
   const need4 = (c: Club) => [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : k))];
   const startMatch = async (club: Club, story: boolean) => {
     audioOn();
@@ -210,7 +210,7 @@ export default function TakrawPage() {
       case 'league': {
         const goAt = ALL_CLUBS.findIndex((c) => !P.beaten[c.id]), s2 = !!P.beaten.gecko;
         const week = (c: Club, i: number) => { const open = G.chapterOpen(i), done = !!P.beaten[c.id];
-          return <button key={c.id} className={`tk-mode${i === goAt && open ? ' tk-go' : ''}`} type="button" data-c={i} disabled={!open} onClick={() => chapter(i)}><strong>{STORY[c.id].title}</strong><small>{c.name}{open ? '' : ' · beat the week before first'}</small><em>{done ? 'Won ✓' : open ? 'Play' : 'Locked'}</em></button>; };
+          return <button key={c.id} className={`tk-mode${i === goAt && open ? ' tk-go' : ''}`} type="button" data-c={i} disabled={!open} onClick={() => chapter(i)}><strong>{STORY[c.id].title}</strong><small>{c.name}{open ? '' : ' · beat the week before first'}</small><em>{done ? 'Won ✓' : open ? 'Play' : 'Locked'}{P.stars[c.id] && <b className="tk-star" title="Coach's challenge done"> ★</b>}</em></button>; };
         const one = <div className="tk-modes">{CLUBS.map((c, i) => week(c, i))}</div>;
         /* once it opens, season two goes first so a champion lands on the new weeks, not seven ticks */
         if (s2) return <><h2 id="s2h">Night league · Season two</h2><p>The same seven clubs, sharper, mixing the tricks you already know. 35 coins a win.</p>
@@ -229,12 +229,15 @@ export default function TakrawPage() {
         const [w, txt] = over.lines[over.i], c = who(w), lastLine = over.i === over.lines.length - 1;
         return <><div className="tk-talk"><img src={c.pic} alt="" /><div><p className="tk-who">{c.name}</p><p className="tk-line">{txt}</p></div></div>
           {lastLine && over.twist && <p className="tk-twist">{over.twist}</p>}
+          {lastLine && over.chal && <p className="tk-twist tk-chal" id="chal"><strong>Coach&apos;s challenge</strong> {over.chal}</p>}
           <div className="tk-row"><button className="tk-go" type="button" id="tN" onClick={() => { if (over.i + 1 < over.lines.length) setOver({ ...over, i: over.i + 1 }); else over.done(); }}>{lastLine ? 'Continue' : 'Next'}</button>
             {!lastLine && <button type="button" id="tS" onClick={() => over.done()}>Skip</button>}</div></>;
       }
       case 'result': {
         const c = over.club, title = over.won ? `You win ${over.us}–${over.them}!` : `The ${c.short} win ${over.them}–${over.us}.`;
-        const body = <><h2>{title}</h2><StatSheet o={over} /><p>You earned {over.earned} coins. Spend them on kit in the side panel.</p></>;
+        const ch = over.challenge;
+        const chal = ch && <p className={`tk-twist tk-chal${ch.done ? ' tk-chal-ok' : ''}`} id="rChal"><strong>Coach&apos;s challenge</strong> {ch.txt} {ch.done ? (ch.first ? `Done! ★ +${ch.bonus} coins.` : 'Done again.') : !over.won ? `Win the week first (${Math.min(ch.got, ch.n)} of ${ch.n} this time).` : `Not this time: ${Math.min(ch.got, ch.n)} of ${ch.n}. Replay the week from the league to try again.`}</p>;
+        const body = <><h2>{title}</h2><StatSheet o={over} />{chal}<p>You earned {over.earned} coins. Spend them on kit in the side panel.</p></>;
         if (over.story) return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rC" onClick={() => talk(STORY[c.id][over.won ? 'win' : 'lose'], () => (over.won && c.id === 'gecko' && over.firstWin) ? finale() : league())}>Continue</button>
           {!over.won && <button type="button" id="rR" onClick={() => startMatch(c, true)}>Try again</button>}</div></>;
         return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rR" onClick={() => startMatch(c, false)}>Rematch</button><button type="button" id="rM" onClick={menu}>Menu</button></div></>;

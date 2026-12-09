@@ -12,7 +12,7 @@ const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed,
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
-eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs), [[15, 30, 50], [10, 25, 45], [20, 40, 70]]);
+eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]]);
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -259,6 +259,42 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(padCodes([-.9, -.8], btn()), ['ArrowUp', 'ArrowLeft'], 'the stick is the arrows, diagonals included');
   eq(padCodes([0, 0], btn(13, 15, 0)), ['ArrowDown', 'ArrowRight', 'Space'], 'so is the D-pad, and A is Space');
   eq(padCodes([0, 0], btn(1, 9)), ['PadBack', 'Escape'], 'B is Back and Start is Esc');
+}
+/* new kit: compression sleeves widen Dora's block, 100PLUS starts the Sepak meter fuller */
+{
+  const blockAt = (sleeves) => { const b = fresh(14, { ...freshSave(), sleeves }); b.startDrills(4); b.drillsReady(4); b.drillStart();
+    run(b, 6, () => b.snapshot().threat && b.marks().threat?.now); const t = b.snapshot().threat;
+    b.A.dora.x = t.x + (t.x > 3 ? -.75 : .75); b.A.dora.tx = b.A.dora.x; b.press(); run(b, 3, () => b.G.drill.got === 1 || /^(Press Space as|Get Dora|Jumped)/.test(b.call)); return b.G.drill.got; };
+  eq([blockAt(0), blockAt(1)], [0, 1], '0.75 m from the lane: a miss without sleeves, a block with one level');
+  for (const drink of [0, 3]) { const g = fresh(2, { ...freshSave(), drink }); g.startMatch(CLUBS[0], false); eq(g.G.meter, drink * .6, `100PLUS level ${drink}: the meter starts at ${drink * .6}`); }
+  const g = fresh(1, { ...freshSave(), coins: 1000 }); for (let i = 0; i < 4; i++) { g.buyUpgrade('sleeves'); g.buyUpgrade('drink'); }
+  eq([g.P.sleeves, g.P.drink, g.P.coins], [3, 3, 1000 - 110 - 97], 'three levels each');
+  const t = parseSave(JSON.stringify({ sleeves: 9, drink: -2 })); eq([t.sleeves, t.drink], [3, 0], 'clamped on load');
+  eq(parseSave(JSON.stringify({ coins: 5 })).sleeves, 0, 'an older save loads without them');
+}
+/* the coach's challenge: one per story week, checked on a win, a star and a bonus the first time */
+{
+  const { CHALLENGES, ALL_CLUBS } = await import('../.checks/takraw-data.js');
+  ok(ALL_CLUBS.every((c) => CHALLENGES[c.id] && CHALLENGES[c.id].txt && CHALLENGES[c.id].n > 0), 'every story week has a challenge');
+  const keys = new Set(['margin', 'normal', 'high', 'quick', 'touches', 'perfect', 'digs', 'misses', 'kills', 'drops', 'aces', 'stuffs', 'gunting', 'longest']);
+  ok(Object.values(CHALLENGES).every((c) => keys.has(c.stat)), 'every challenge counts something the match records');
+  const play = (g, club, win, f) => { g.startMatch(club, true); drain(g); if (f) f(g); for (let i = 0; i < 21; i++) g.point(win, win ? 'Soft drop' : 'x', { kind: win ? 'drop' : undefined }); run(g, 3); return drain(g).find((e) => e.type === 'result'); };
+  const g = fresh(3); const coins0 = g.P.coins;
+  let r = play(g, CLUBS[0], true);   // 21 soft drops: the Monitors' challenge (3 drops)
+  ok(r.challenge && r.challenge.done && r.challenge.first && r.challenge.bonus === 15 && g.P.stars.monitor, 'done: a star and 15 coins');
+  eq(g.P.coins - coins0, 42 + 25 + 15, 'points, story win and challenge bonus');
+  r = play(g, CLUBS[0], true); ok(r.challenge.done && !r.challenge.first && r.challenge.bonus === 0, 'the bonus is paid once');
+  const h = fresh(3); r = play(h, CLUBS[1], true); ok(!r.challenge.done && !h.P.stars.otter && r.challenge.got === 0 && r.challenge.n === 3, 'not done: no star, progress shown');
+  const l = fresh(3); r = play(l, CLUBS[0], false); ok(!r.challenge.done, 'a loss never completes a challenge');
+  const s2 = fresh(3, { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) });
+  const { SEASON2 } = await import('../.checks/takraw-data.js');
+  r = play(s2, SEASON2[6], true); ok(r.challenge.done && r.challenge.bonus === 20, 'season two: win by 6 pays 20');
+  const q = fresh(3); q.startMatch(CLUBS[0], false); for (let i = 0; i < 21; i++) q.point(true, 'x', { kind: 'drop' }); run(q, 3); ok(drain(q).find((e) => e.type === 'result').challenge === null && !q.P.stars.monitor, 'quick matches have no challenge');
+  // the ticker names it, and says when it is done mid-match
+  const m = fresh(3); m.startMatch(CLUBS[0], true); ok(run(m, 6, () => m.ticker && m.ticker.text.startsWith("Coach's challenge")), 'the ticker names the challenge');
+  for (let i = 0; i < 3; i++) m.point(true, 'Soft drop', { kind: 'drop' }); ok(run(m, 2.5, () => /^Coach's challenge done!/.test(m.ticker?.text || '')), 'and cheers when it is done: ' + m.ticker?.text);
+  eq(parseSave(JSON.stringify({ stars: { monitor: true, nope: true, otter: 'yes' } })).stars, { monitor: true }, 'stars are validated on load');
+  g.reset(); eq([g.P.stars, g.P.sleeves, g.P.drink], [{}, 0, 0], 'reset clears stars and the new kit');
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
