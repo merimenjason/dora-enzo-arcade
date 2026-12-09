@@ -56,6 +56,19 @@ export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
 export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
 export const EXTRA_POSES: Record<string, string[]> = { enzo: ['toss'] };
 export const GAMEKEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+/** a standard-mapping gamepad as the keys it stands for: the left stick or D-pad are the arrows, A (or X on a
+ *  PlayStation pad) is Space, B is Back, Start is Esc. The page sends these through the same keydown and keyup
+ *  path as the keyboard, so the rules never see the pad. */
+export const PAD_DEAD = .5;
+export function padCodes(axes: readonly number[], pressed: readonly boolean[]): string[] {
+  const x = axes[0] || 0, y = axes[1] || 0, out: string[] = [];
+  if (pressed[12] || y < -PAD_DEAD) out.push('ArrowUp'); else if (pressed[13] || y > PAD_DEAD) out.push('ArrowDown');
+  if (pressed[14] || x < -PAD_DEAD) out.push('ArrowLeft'); else if (pressed[15] || x > PAD_DEAD) out.push('ArrowRight');
+  if (pressed[0]) out.push('Space');
+  if (pressed[1]) out.push('PadBack');
+  if (pressed[9]) out.push('Escape');
+  return out;
+}
 
 export interface Actor { k: string; x: number; z: number; h: number; vh: number; them: boolean; tx: number; tz: number; act: string | null; actUntil: number; air: string | null; flip: number; dist: number; moving: boolean; land: number; snap: { x: number; z: number; until: number } | null; ph: number }
 export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean; set?: SetKind }

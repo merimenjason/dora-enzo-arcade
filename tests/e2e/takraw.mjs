@@ -10,8 +10,9 @@ const b = await chromium.launch({ args: ['--mute-audio'] });
 const errs = [];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const shot = (p, f) => (SHOTS ? p.screenshot({ path: `${SHOTS}/takraw-${f}.png` }) : null);
-async function page(save, speed = 4) {
+async function page(save, speed = 4, init = null) {
   const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
+  if (init) await p.addInitScript(init);
   p.on('pageerror', e => errs.push(e.message));
   p.on('response', r => r.status() >= 400 && !/favicon/.test(r.url()) && errs.push(r.status() + ' ' + r.url()));
   if (save) await p.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('takraw-save-1', s); sessionStorage.setItem('seeded', 1); } }, JSON.stringify(save));
@@ -208,6 +209,36 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tS'); await until(p, s => s.run, 15000);
   ok((await p.locator('#bugTop').textContent()).includes('Season two · Week 1'), 'the scorebug says season two');
   ok(await p.locator('#bugTop').evaluate((e) => e.scrollWidth <= e.clientWidth), 'and fits without an ellipsis'); await shot(p, 'bug-s2');
+  await p.close();
+}
+/* 7. a gamepad: a stub standard pad, driven through the menus and into a match */
+{
+  const stub = () => {
+    const pad = { id: 'stub', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    window.__pad = pad; navigator.getGamepads = () => [pad, null, null, null];
+  };
+  const p = await page({ drills: true }, 2, stub);
+  const btn = async (i, on) => { await p.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on]); await p.waitForTimeout(120); };
+  const tap = async (i) => { await btn(i, true); await btn(i, false); };
+  const stick = async (x, y) => { await p.evaluate(([x, y]) => { window.__pad.axes = [x, y, 0, 0]; }, [x, y]); await p.waitForTimeout(120); };
+  const focused = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.dataset.c || '');
+  ok(await focused() === 'mStory', 'the menu starts on Night league');
+  await tap(13); ok(await focused() === 'mQuick', 'D-pad down moves to Quick match');
+  await tap(0); ok((await tk(p)).overlay === 'quick', 'A presses it');
+  await tap(1); ok((await tk(p)).overlay === 'menu', 'B goes back');
+  await stick(0, .9); await stick(0, 0); ok(await focused() === 'mQuick', 'so does the stick');
+  await tap(0); await stick(0, .9); await stick(0, 0); ok(await focused() === '1', 'and it walks the club list');
+  await tap(0); const s0 = await until(p, s => s.run && s.me, 15000); ok(!!s0, 'A starts the match');
+  let moved = null;
+  for (let tries = 0; tries < 20 && !moved; tries++) {   // control passes between players, so compare while it stays put
+    const a = await until(p, s => s.me && !s.paused, 15000); await stick(a.me.x > 3 ? -1 : 1, 0); await p.waitForTimeout(300); const b2 = await tk(p); await stick(0, 0);
+    if (b2.me && b2.ctrl === a.ctrl && Math.abs(b2.me.x - a.me.x) > .1) moved = [a.me.x, b2.me.x];
+  }
+  ok(!!moved, `the stick runs the player (${moved && moved.map((x) => x.toFixed(2)).join(' → ')})`);
+  const s = await until(p, s => s.need && s.clock >= s.need.showAt && !s.need.swung && s.ctrl, 20000);
+  await tap(0); const s2 = await tk(p); ok(s && (!s2.need || s2.need.swung || s2.need.Tc !== s.need.Tc), 'A kicks');
+  await tap(9); ok((await tk(p)).overlay === 'pause', 'Start pauses');
+  await tap(9); ok((await tk(p)).overlay === '' && (await tk(p)).run, 'and Start resumes');
   await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));

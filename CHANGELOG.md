@@ -7,6 +7,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
+- **Takraw**: gamepad support. The left stick or D-pad run and aim, A kicks, Start pauses, and every menu and dialogue can be driven from the pad (stick to move, A to press, B to go back).
 - **Takraw**: season two of the night league opens once you beat the Geckos. The same seven clubs come back sharper, each mixing tricks you already know, with new dialogue, a Geckos rematch to finish and 35 coins a win. Old saves carry over.
 - **Takraw**: choose your set. Hold ↑ as you set for a high set (more time, and a spike that is harder to dig, but the blockers read it) or ↓ for a quick set (less time, but the blockers rarely get there).
 - **Takraw**: more replays for good play: a perfect dig (even on a point you lose), a kill off three perfect touches in a row, and long rallies of eight touches or more. The replay tag now names the play.

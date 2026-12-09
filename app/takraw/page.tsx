@@ -5,7 +5,7 @@
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
-import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, parseSave, type Takraw, type Best, type Stats, type View } from '@/lib/takraw-game';
+import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type Stats, type View } from '@/lib/takraw-game';
 import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import './takraw.css';
@@ -97,6 +97,7 @@ export default function TakrawPage() {
     let last = performance.now(), raf = 0, alive = true, callTxt = '', tickTxt = '';
     const frame = (now: number) => {
       if (!alive) return;
+      pollPad();
       const dt = Math.min(.1, (now - last) / 1000) * SPEED; last = now;
       const R = replayRef.current;
       if (R) {
@@ -128,6 +129,35 @@ export default function TakrawPage() {
       G.keyDown(e.code, true); flush();
     };
     const up = (e: KeyboardEvent) => { if (G.G.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); G.keyUp(e.code); };
+    /* the gamepad: polled each frame, and each change of a button sent through the keyboard's own handlers. On a
+       screen (menu, dialogue, results, pause) the stick moves the focus between its buttons, A presses the focused
+       one and B presses Back or Skip. */
+    let padHeld = new Set<string>();
+    const fake = (code: string) => ({ code, repeat: false, preventDefault() { /* nothing to prevent */ } }) as KeyboardEvent;
+    const onScreen = (code: string) => {
+      const box = boxRef.current; if (!box) return;
+      const bs = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]; if (!bs.length) return;
+      const at = bs.indexOf(document.activeElement as HTMLButtonElement);
+      if (code === 'Space') { (at < 0 ? bs[0] : bs[at]).click(); return; }
+      if (code === 'PadBack') { box.querySelector<HTMLButtonElement>('#bk, #tS, #rM')?.click(); return; }
+      const step = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : code === 'ArrowDown' || code === 'ArrowRight' ? 1 : 0; if (!step) return;
+      const b = bs[at < 0 ? 0 : (at + step + bs.length) % bs.length]; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' });
+    };
+    const padDown = (code: string) => {
+      audioOn();
+      if (code === 'Escape' && overRef.current?.k === 'pause') { togglePause(); return; }
+      if (overRef.current && !replayRef.current && code !== 'Escape') { onScreen(code); return; }
+      if (code === 'PadBack') return;
+      down(fake(code));
+    };
+    const pollPad = () => {
+      const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+      const now = new Set<string>();
+      for (const p of pads) if (p && p.connected) for (const c of padCodes(p.axes, p.buttons.map((b) => b.pressed))) now.add(c);
+      for (const c of now) if (!padHeld.has(c)) padDown(c);
+      for (const c of padHeld) if (!now.has(c)) G.keyUp(c);
+      padHeld = now;
+    };
     const blur = () => G.releaseKeys();
     const vis = () => { if (document.hidden && G.G.run && !G.G.paused && !G.G.over) togglePause(); };
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur); document.addEventListener('visibilitychange', vis);
@@ -137,7 +167,7 @@ export default function TakrawPage() {
   }, []);
 
   /* the first button of every new screen takes the focus, as in the prototype */
-  useEffect(() => { if (!over) return; const b = boxRef.current; const f = (b?.querySelector('.tk-go') || b?.querySelector('button')) as HTMLElement | null; f?.focus({ preventScroll: true }); }, [over]);
+  useEffect(() => { if (!over) return; const b = boxRef.current; const f = (b?.querySelector('.tk-go') || b?.querySelector('button')) as HTMLElement | null; f?.focus({ preventScroll: true }); }, [over, ready]);
 
   /* ---------- side panel ---------- */
   useEffect(() => { tabRef.current = tab; }, [tab]);
@@ -244,7 +274,7 @@ export default function TakrawPage() {
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
               <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
-            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span>As you set: <kbd>↑</kbd> high set, <kbd>↓</kbd> quick set</span><span><kbd>Esc</kbd> pause</span></div>
+            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span>As you set: <kbd>↑</kbd> high set, <kbd>↓</kbd> quick set</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause</span></div>
           </div>
           <aside className="tk-panel">
             <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
@@ -252,7 +282,7 @@ export default function TakrawPage() {
             <div id="side">{side()}</div>
           </aside>
         </div>
-        <p className="tk-note">Keyboard game. Progress, coins and kit are kept in this browser only, so clearing site data resets them. A teammate swap takes effect from the next rally.</p>
+        <p className="tk-note">Keyboard or gamepad game. On a menu, the stick moves between buttons, A presses one and B goes back. Progress, coins and kit are kept in this browser only, so clearing site data resets them. A teammate swap takes effect from the next rally.</p>
       </div>
     </main>
   );
