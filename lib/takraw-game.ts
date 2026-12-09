@@ -53,6 +53,10 @@ export function proj(x: number, z: number, h = 0) { const y = zy(z), L = xl(y), 
 export const PERF_R = .2;
 /** in the last PLANT seconds before the ball arrives, a player already in the ring plants their feet: arrows aim */
 export const PLANT = .35;
+/** an arrow tapped this close (s) to the Space press that called the spike or tossed the serve aims it */
+export const AIM_LATCH = .35;
+/** the block: the lane by the net turns gold this long (s) before the kick, and a press from then on counts */
+export const BLOCK_EARLY = .5;
 export const HOME: Record<string, [number, number]> = { dora: [4.3, 5.3], enzo: [1.8, 5.3], mate: [3.05, 2.45], o1: [1.8, 8.1], o2: [4.3, 8.1], o3: [3.05, 10.95] };
 export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
 /** every sprite has these; Enzo alone also has `toss` (EXTRA_POSES), since he tosses for our serve */
@@ -74,7 +78,7 @@ export function padCodes(axes: readonly number[], pressed: readonly boolean[]): 
 }
 
 export interface Actor { k: string; x: number; z: number; h: number; vh: number; them: boolean; tx: number; tz: number; act: string | null; actUntil: number; air: string | null; flip: number; dist: number; moving: boolean; land: number; snap: { x: number; z: number; until: number } | null; ph: number }
-export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; aim?: { ax: number; az: number }; plantAt?: number; lob?: boolean; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean; set?: SetKind }
+export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; aim?: { ax: number; az: number }; plantAt?: number; lob?: boolean; pressAt?: number; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean; set?: SetKind }
 /** the set into Dora's spike: hold ↑ as you set for a high one, ↓ for a quick one */
 export type SetKind = 'normal' | 'high' | 'quick';
 /** time to the spike, the ball's peak, and how it changes the blockers' read, their stuff and their dig odds (1 = as before) */
@@ -125,8 +129,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /* no timing: a ball that reaches a player standing in its ring is played. Within the perfect spot it is a perfect
      touch; anywhere else in the ring, a good one. Tape widens the spot, knee guards (and Mochi) the dig spot and reach. */
   const perfR = (kind: string) => ((P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04) * (kind === 'dig' ? (1 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 : 0)) : 1);
-  const reachOf = (kind: string) => .72 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 : 0);
-  const blockReach = () => .6 + (G.mateNow.id === 'kopi' ? .6 : G.mateNow.id === 'boon' ? .35 : 0);
+  const reachOf = (kind: string) => .66 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 : 0);
+  const blockReach = () => .4 + (G.mateNow.id === 'kopi' ? .6 : G.mateNow.id === 'boon' ? .35 : 0);
   const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
 
   /* ---------- actors ---------- */
@@ -187,7 +191,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     fly({ x: ball.x + (ball.x - o.x0) * .08, z: ball.z + (ball.z - o.z0) * .08, h: 0 }, .24, 0, () => {
       if (need !== n) return;
       need = null; puff(ball.x, ball.z); sfx('bounce');
-      if (G.mode === 'drill') return drillResult(false, n.miss ? n.miss + ' Try again.' : 'It dropped. Try again.');
+      if (G.mode === 'drill') return drillResult(false, n.miss ? n.miss + '. Try again.' : 'It dropped. Try again.');
       point(false, n.kind === 'serve' ? (n.miss ? 'Serve fault: ' + n.miss.toLowerCase() : 'Serve fault') : (n.miss || 'It drops in'), { kind: 'lost' });
     });
   }
@@ -198,18 +202,25 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const az = (K.ArrowUp || K.KeyW) ? 1 : (K.ArrowDown || K.KeyS) ? -1 : 0;
     return { ax, az };
   }
+  /** the aim latched to a Space press: an arrow held then, or tapped within AIM_LATCH s either side of it */
+  function aimAt(t: number, held: { ax: number; az: number }) {
+    const near = (c: string) => downAt[c] != null && Math.abs(downAt[c] - t) <= AIM_LATCH;
+    const ax = held.ax || (near('ArrowLeft') || near('KeyA') ? -1 : near('ArrowRight') || near('KeyD') ? 1 : 0);
+    const az = held.az || (near('ArrowUp') || near('KeyW') ? 1 : near('ArrowDown') || near('KeyS') ? -1 : 0);
+    return { ax, az };
+  }
   /** Space: a block when the red lane is up, otherwise Dora's call to spike the set (any time while it is in the air;
    *  the arrow held now picks the corner). Every other touch plays itself when the ball arrives. */
   function press() {
     if (!G.run || G.paused) return;
-    if (toss) { const f = toss; toss = null; return f(); }
+    if (toss) { const f = toss, a = keysAim(), t0 = clock; toss = null; f(); if (need) { need.aim = a; need.pressAt = t0; } return; }
     if (threat && !threat.done && ctrl === 'dora' && A.dora.h === 0 && !threat.jumped) {
       threat.jumped = clock; jump(A.dora, 'block'); sfx('jump');
       A.dora.x = clamp(A.dora.x + clamp(threat.x - A.dora.x, -.25, .25), .2, CW - .2);   // a lunge toward the lane
       return;
     }
     const n = need; if (!n || n.kind !== 'spike' || n.swung || clock < n.showAt) return;
-    n.swung = true; n.aim = keysAim(); say('Spike!', .5);
+    n.swung = true; n.aim = keysAim(); n.pressAt = clock; say('Spike!', .5);
   }
   /** the ball reaches the ring: played if the player is in it, quality by how close to the middle */
   function arrive(n: Need) {
@@ -239,8 +250,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + .45 + P.ball * .12); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
     p.snap = { x: n.x, z: n.z, until: clock + .09 };
-    const now = keysAim(), kind = n.kind;
-    const ax = now.ax || (n.aim ? n.aim.ax : 0), az = now.az || (n.aim ? n.aim.az : 0);
+    const now = keysAim(), kind = n.kind, lat = n.pressAt != null && n.aim ? aimAt(n.pressAt, n.aim) : { ax: 0, az: 0 };
+    const ax = lat.ax || now.ax, az = lat.az || now.az;   // the arrow that went with Space wins over one held to run
     if (kind === 'serve') {
       q = rnd() < (G.mateNow.id === 'tupai' ? .55 : .35) ? 2 : 1;   // a serve plays itself: Tupai's are more often perfect
       act(p, 'serve', .45); sfx('kick', q);
@@ -294,7 +305,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode === 'drill') {
       const d = G.drill!;
       fly(L, T, peak, () => { puff(L.x, L.z, 5); sfx('bounce'); });
-      if (d.id === 'aim' || d.id === 'serve') { const ok = Math.abs(L.x - d.target!) < .9; drillResult(ok, ok ? (d.id === 'serve' ? 'Served into the corner!' : 'Right in the corner!') : d.id === 'serve' ? 'Not that corner. Hold ← or → as the toss comes down.' : 'Not that corner. Hold ← or → as you press Space.'); }
+      if (d.id === 'aim' || d.id === 'serve') { const ok = Math.abs(L.x - d.target!) < .9; drillResult(ok, ok ? (d.id === 'serve' ? 'Served into the corner!' : 'Right in the corner!') : d.id === 'serve' ? 'Not that corner. Hold ← or → as you press Space.' : 'Not that corner. Hold ← or → as you press Space.'); }
       else drillResult(true, kind === 'serve' ? (q === 2 ? 'Perfect serve!' : 'Good serve.') : kind === 'drop' ? 'Soft drop. Lovely.' : 'Spiked over!');
       return;
     }
@@ -377,7 +388,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function resolveSpike(t: Threat, o: { plain?: boolean; slow?: boolean }) {
     const p = G.club.p, plain = !!o.plain;
     t.done = true; threat = null;
-    const blocked = !t.drop && t.jumped && Math.abs(t.jumped - t.Ts) < blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
+    const blocked = !t.drop && t.jumped && t.jumped >= t.Ts - BLOCK_EARLY && t.jumped <= t.Ts + blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
     sfx(t.drop ? 'kick' : 'spike', 1);
     if (blocked) {
       sfx('block'); shake = .3;
@@ -389,7 +400,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     if (G.mode === 'drill') {
       fly({ x: clamp(t.x + rr(-.5, .5), .5, CW - .5), z: rr(2, 4), h: 0 }, .55, .25, () => puff(ball.x, ball.z, 6));
-      const why = !t.jumped ? 'Press Space as the lane by the net turns gold.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts ? 'Jumped too early. Wait for the kick.' : 'Jumped too late.';
+      const why = !t.jumped ? 'Press Space as the lane by the net turns gold.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts - BLOCK_EARLY ? 'Jumped too early. Wait for the gold.' : 'Jumped too late.';
       return drillResult(false, why);
     }
     if ((G.mode as string) !== 'drill' && !plain && rnd() < p.err) {
@@ -511,7 +522,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       else if (!a.them && k === ctrl && G.run && !(k === 'mate' && (toss || (need && need.kind === 'serve')))) {
         const kx = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), kz = (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
         const planted = !!need && !threat && clock >= need.showAt && (need.Tc - clock < PLANT || (need.kind === 'spike' && need.swung)) && Math.hypot(a.x - need.x, a.z - need.z) <= reachOf(need.kind);
-        if (planted) { if (need!.plantAt == null) need!.plantAt = clock; /* feet planted in the ring: the arrows only aim */ }
+        if (planted) {   /* feet planted in the ring: the arrows only aim */
+          if (need!.plantAt == null) { need!.plantAt = clock; if (G.mode === 'match' && need!.kind === 'recv' && touch === 1 && G.sets.normal + G.sets.high + G.sets.quick < 6) say('Tap ↑ high set · ↓ quick set', .5); }
+        }
         else if (kx || kz) { const m = Math.hypot(kx, kz); vx = kx / m * sp; vz = kz / m * sp; }
         else if (P.assist && need && need.kind === 'dig' && clock >= need.showAt) { const dx = need.x - a.x, dz = need.z - a.z, m = Math.hypot(dx, dz); if (m > .12) { vx = dx / m * sp * .6; vz = dz / m * sp * .6; } }
         if (threat && k === 'dora') vz = 0;
@@ -555,7 +568,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
 
   /* ---------- flow (the page draws the overlays) ---------- */
-  function toMenu() { G.mode = 'menu'; G.run = false; G.paused = false; tick(''); emit({ type: 'endReplay' }); }
+  function toMenu() { G.mode = 'menu'; G.run = false; G.paused = false; tick(''); call = ''; callT = 0; emit({ type: 'endReplay' }); }
   function startMatch(club: Club, story: boolean) {
     G.club = club; G.story = story; G.mode = 'match';
     G.us = 0; G.them = 0; G.log = []; G.meterTold = false; G.setTold = false; G.sets = { normal: 0, high: 0, quick: 0 }; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
@@ -667,7 +680,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function marks() {
     return {
       need: need && G.run && !need.swung && clock >= need.showAt ? { x: need.x, z: need.z, r: reachOf(need.kind), tl: need.Tc - clock, inW: Math.hypot(A[need.who].x - need.x, A[need.who].z - need.z) <= perfR(need.kind), pr: perfR(need.kind) } : null,
-      threat: threat && G.run && !threat.done ? { x: threat.x, now: Math.abs(clock - threat.Ts) <= blockWin(), ask: threat.fake && !threat.switched && clock > threat.Ts - .9 } : null,
+      threat: threat && G.run && !threat.done ? { x: threat.x, now: clock >= threat.Ts - BLOCK_EARLY && clock <= threat.Ts + blockWin(), ask: threat.fake && !threat.switched && clock > threat.Ts - .9 } : null,
       aim: G.mode === 'drill' && G.drill && (G.drill.id === 'aim' || G.drill.id === 'serve') && G.drill.target != null && G.run ? G.drill.target : null,
     };
   }

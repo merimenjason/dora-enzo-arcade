@@ -111,8 +111,8 @@ const S2: Record<string, { twist: string; p: Partial<ClubPlay> }> = {
   p:{spd:5.2, drop:.4, dig:.78}},
  pangolin:{twist:'The curl wall: they dig almost everything and now wall the middle. Corners, then the Gunting.',
   p:{dig:.88, midWall:true, stuff:.7}},
- gecko:{twist:'The champions want it back: stickier blocks, sharper fakes, fewer errors. Everything you have.',
-  p:{guess:.55, stuff:.75, fake:.25, err:.05, dig:.76}}};
+ gecko:{twist:'The champions want it back: stickier blocks, sharper fakes, faster spikes into your gaps, fewer errors. Everything you have.',
+  p:{guess:.55, stuff:.75, fake:.25, err:.05, dig:.78, spikeT:.5, aim:.75}}};
 export const SEASON2: Club[] = CLUBS.map((c) => ({ ...c, id: c.id + '2', twist: S2[c.id].twist, p: { ...c.p, ...S2[c.id].p } }));
 export const ALL_CLUBS: Club[] = [...CLUBS, ...SEASON2];
 
@@ -155,7 +155,7 @@ STORY.gecko2 = {title:'Season two · Week 7 · The rematch', intro:[
   lose:[['coach','They block everything you telegraph. Mix your sets: quick when they are set, high when they are scattered.']]};
 
 export const DRILLS: Drill[] = [
- {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A white ring shows where the ball lands. Stand in it and Enzo plays the ball by himself: no button. Dead centre, where the middle turns gold, is a perfect touch.'},
+ {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A big white ring shows where the ball lands (the small red ring under you just marks your player). Stand in it and Enzo plays the ball by himself: no button. Dead centre, where the middle turns gold, is a perfect touch.'},
  {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands away from you. Run Enzo into the white ring with the arrow keys before it lands. Get to the middle for a perfect touch.'},
  {id:'spike', title:'Drill 3 · Spike', goal:3, txt:'Now you are Dora, the cream chinchilla. Enzo sets the ball up high. Get under the ring and press Space any time while the ball is in the air to call the spike. Without the call, Dora only kicks it safely over.'},
  {id:'aim', title:'Drill 4 · Aim', goal:3, txt:'Spike into the glowing corner. Hold ← or → as you press Space to call it. Hold ↓ for a soft drop. Once Dora is under the ball her feet stay put, so the arrows only aim.'},
