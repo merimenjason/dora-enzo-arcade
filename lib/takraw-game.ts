@@ -14,8 +14,10 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 
 /* ---------- save (this browser only) ---------- */
 export const SAVE_KEY = 'takraw-save-1';
-export interface Save { coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean }
-export const freshSave = (): Save => ({ coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true });
+export interface Save { coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
+/** a club's best match numbers: winning margin (negative for a loss), longest rally in touches, perfect touches */
+export interface Best { margin: number; rally: number; perfect: number }
+export const freshSave = (): Save => ({ coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
 /** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
 export function parseSave(raw: string | null | undefined): Save {
   const P = freshSave() as unknown as Record<string, unknown>;
@@ -29,6 +31,10 @@ export function parseSave(raw: string | null | undefined): Save {
   for (const k of ['knees', 'tape', 'ball'] as const) Q[k] = clamp(Math.floor(+Q[k] || 0), 0, 3);
   Q.shoesOn = Math.min(Q.shoesOn, Q.shoes); Q.coins = Math.max(0, Math.floor(+Q.coins || 0));
   if (!Q.beaten || typeof Q.beaten !== 'object' || Array.isArray(Q.beaten)) Q.beaten = {};
+  const rb = Q.bests && typeof Q.bests === 'object' && !Array.isArray(Q.bests) ? Q.bests : {};
+  const num = (v: unknown, lo: number, hi: number) => clamp(Math.floor(Number.isFinite(v) ? (v as number) : 0), lo, hi);
+  Q.bests = {};
+  for (const c of CLUBS) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
   return Q;
 }
 
@@ -46,7 +52,9 @@ export function proj(x: number, z: number, h = 0) { const y = zy(z), L = xl(y), 
 export const PERF = .05;
 export const HOME: Record<string, [number, number]> = { dora: [4.3, 5.3], enzo: [1.8, 5.3], mate: [3.05, 2.45], o1: [1.8, 8.1], o2: [4.3, 8.1], o3: [3.05, 10.95] };
 export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
-export const POSES = ['ready', 'run1', 'run2', 'kick', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
+/** every sprite has these; Enzo alone also has `toss` (EXTRA_POSES), since he tosses for our serve */
+export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
+export const EXTRA_POSES: Record<string, string[]> = { enzo: ['toss'] };
 export const GAMEKEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export interface Actor { k: string; x: number; z: number; h: number; vh: number; them: boolean; tx: number; tz: number; act: string | null; actUntil: number; air: string | null; flip: number; dist: number; moving: boolean; land: number; snap: { x: number; z: number; until: number } | null; ph: number }
@@ -61,14 +69,17 @@ export type TkEvent =
   | { type: 'sfx'; n: Sfx; q?: number }
   | { type: 'save' }
   | { type: 'hud' }
-  | { type: 'replay' }
+  | { type: 'replay'; from: number; label: string }
   | { type: 'endReplay' }
-  | { type: 'result'; won: boolean; firstWin: boolean }
+  | { type: 'result'; won: boolean; firstWin: boolean; newBest: (keyof Best)[] }
   | { type: 'drillComplete'; i: number }
   | { type: 'drillIntro'; i: number }
   | { type: 'drillsDone'; first: boolean; skipped: boolean };
+/** this match's numbers for the stats screen; `longest` counts touches by both sides, blocks included */
+export interface Stats { touches: number; perfect: number; digs: number; misses: number; kills: number; drops: number; aces: number; stuffs: number; gunting: number; longest: number }
+const freshStats = (): Stats => ({ touches: 0, perfect: 0, digs: 0, misses: 0, kills: 0, drops: 0, aces: 0, stuffs: 0, gunting: 0, longest: 0 });
 export interface G { mode: 'menu' | 'match' | 'drill'; club: Club; story: boolean; us: number; them: number; serve: 'us' | 'them'; run: boolean; paused: boolean; over: boolean;
-  meter: number; rally: number; log: string[]; lastRally: number; drill: { i: number; id: string; got: number; goal: number; target: number | null } | null; mateNow: Mate; earned: number; meterTold: boolean; skipped: boolean }
+  meter: number; rally: number; log: string[]; lastRally: number; drill: { i: number; id: string; got: number; goal: number; target: number | null } | null; mateNow: Mate; earned: number; meterTold: boolean; skipped: boolean; st: Stats }
 
 export type Takraw = ReturnType<typeof createTakraw>;
 
@@ -85,7 +96,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /* ---------- game state ---------- */
   const mateSel = () => MATES.find((m) => m.id === P.mate) || MATES[0];
   const G: G = { mode: 'menu', club: CLUBS[1], story: false, us: 0, them: 0, serve: 'us', run: false, paused: false, over: false,
-    meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: mateSel(), earned: 0, meterTold: false, skipped: false };
+    meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: mateSel(), earned: 0, meterTold: false, skipped: false, st: freshStats() };
   const shoe = () => SHOES[P.shoesOn];
   const winOf = (kind: string) => ((P.assist ? .2 : .14) + P.tape * .025) * (kind === 'dig' ? (.85 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 : 0)) : 1);
   const reachOf = (kind: string) => .8 + (kind === 'dig' ? .1 + P.knees * .15 : 0);
@@ -104,17 +115,22 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function poseOf(a: Actor) {
     if (a.h > 0) return a.air || 'spike';
     if (a.act && clock < a.actUntil) return a.act;
-    if (a.moving) return (Math.floor(a.dist / .55) % 2) ? 'run2' : 'run1';
+    if (clock - a.land < .16) return 'land';
+    if (a.moving) return 'run' + (1 + Math.floor(a.dist / .3) % 4);
     return 'ready';
   }
   const touchPose = () => G.club.p.header ? 'head' : 'kick';
+  const setPose = () => G.club.p.header ? 'head' : 'set';
 
   /* ---------- engine state ---------- */
   let clock = 0, B: Flight | null = null, lastB: Flight | null = null, need: Need | null = null, threat: Threat | null = null, ctrl: string | null = null, touch = 0, timers: { t: number; f: () => void }[] = [];
   const ball = { x: 3, z: 2, h: 0, spin: 0 };
   let ballOn = false, trailKind: string | null = null, fx: Fx[] = [], shake = 0, callT = 0, tickT = 0;
   let call = '', ticker: { head: string; text: string } | null = null;
+  /** views every 1/60 s, 10 s deep: the ball trail reads the last few, replays start as far back as the play they show */
   const hist: View[] = [];
+  /** this rally's highlights for the replay: our dig (when, and whether perfect), and how many perfect touches in a row we have this possession */
+  let dig: { t: number; perfect: boolean } | null = null, chain = 0;
   const K: Record<string, boolean> = {};
   let beforeStep: (() => void) | null = null;
   const after = (t: number, f: () => void) => timers.push({ t: clock + t, f });
@@ -160,15 +176,20 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     n.swung = true;
     const p = A[ctrl!], d = Math.hypot(p.x - n.x, p.z - n.z), W = winOf(n.kind);
     const missPose = n.kind === 'dig' ? 'dig' : n.kind === 'spike' ? null : 'kick';
-    if (Math.abs(e) > W) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = e < 0 ? 'Swung too early' : 'Too late'; say(n.miss, 1); sfx('whiff'); return; }
-    if (d > reachOf(n.kind)) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = 'Out of reach'; say(n.miss, 1); sfx('whiff'); return; }
+    if (Math.abs(e) > W) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = e < 0 ? 'Swung too early' : 'Too late'; if (G.mode === 'match') G.st.misses++; say(n.miss, 1); sfx('whiff'); return; }
+    if (d > reachOf(n.kind)) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = 'Out of reach'; if (G.mode === 'match') G.st.misses++; say(n.miss, 1); sfx('whiff'); return; }
     const q = Math.abs(e) <= PERF ? 2 : 1;
     need = null; G.rally++;
+    if (G.mode === 'match') {
+      G.st.touches++; if (q === 2) G.st.perfect++; if (n.kind === 'dig') G.st.digs++;
+      if (n.kind === 'dig' && !dig) dig = { t: clock, perfect: q === 2 };
+      if (touch === 0) chain = 0; if (q === 2 && chain === touch) chain++;
+    }
     if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + .45 + P.ball * .12); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
     p.snap = { x: n.x, z: n.z, until: clock + .09 };
     const { ax, az } = keysAim(), kind = n.kind;
     if (kind === 'serve') {
-      act(p, 'kick', .45); sfx('kick', q);
+      act(p, 'serve', .45); sfx('kick', q);
       const tx = LANES[ax + 1] + rr(-.4, .4), tz = az < 0 ? rr(7.6, 8.4) : az > 0 ? rr(12.2, 12.9) : rr(10, 11.8);
       return sendOver({ x: tx, z: tz }, q === 2 ? .85 : 1.05, q === 2 ? .9 : 1.4, 'serve', q);
     }
@@ -183,7 +204,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       sfx(drop ? 'kick' : 'spike', q);
       return sendOver({ x: tx, z: tz }, T, drop ? 1.5 : .22, drop ? 'drop' : 'spike', q, { gunting });
     }
-    act(p, kind === 'dig' ? 'dig' : 'kick', .38, n.x < p.x ? -1 : 1); sfx('kick', q);
+    act(p, kind === 'dig' ? 'dig' : touch === 1 ? 'set' : 'kick', .38, n.x < p.x ? -1 : 1); sfx('kick', q);
     if (kind === 'dig') puff(n.x, n.z, 5);
     if (G.mode === 'drill' && (G.drill!.id === 'recv' || G.drill!.id === 'move')) {
       fly({ x: rr(1.5, 4.6), z: rr(9.5, 11.5), h: 0 }, 1.3, 2.4, () => { puff(ball.x, ball.z, 4); });
@@ -264,7 +285,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const setter = THEIRS.map((k) => A[k]).find((a) => a !== first && a !== hitter)!;
     setter.tx = clamp(setter.x, 1, 5); setter.tz = clamp(setter.z, 7.4, 10);
     fly({ x: setter.tx, z: setter.tz, h: .5 }, .8, 2.2, () => {
-      act(setter, touchPose(), .35); sfx('kick', 1); G.rally++;
+      act(setter, setPose(), .35); sfx('kick', 1); G.rally++;
       let lane: number;
       if (!plain && rnd() < p.aim) {
         lane = LANES.slice().sort((a, b) => cover(b) - cover(a))[0];
@@ -326,7 +347,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function homeAll() { for (const k in A) { const a = A[k]; a.tx = HOME[k][0]; a.tz = HOME[k][1]; } }
   function serve() {
     if (!G.run || G.over) return;
-    threat = null; need = null; touch = 0; G.rally = 0; G.mateNow = mateSel(); hud();
+    threat = null; need = null; touch = 0; G.rally = 0; G.mateNow = mateSel(); dig = null; chain = 0; hud();
     homeAll();
     for (const k in A) { const a = A[k]; if (Math.hypot(a.x - a.tx, a.z - a.tz) > 3) { a.x = a.tx; a.z = a.tz; } }
     trailKind = null;
@@ -336,7 +357,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       after(.9, () => {
         A.mate.x = HOME.mate[0]; A.mate.z = HOME.mate[1];
         ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9;
-        act(A.enzo, 'kick', .3);
+        act(A.enzo, 'toss', .3);
         incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate');
       });
     } else {
@@ -344,7 +365,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       say(`${G.club.short} serve`, 1);
       after(1.1, () => {
         const steep = G.club.p.steep;
-        act(A.o3, steep ? 'head' : 'kick', .45); sfx('kick', 1);
+        act(A.o3, steep ? 'head' : 'serve', .45); sfx('kick', 1);
         if (rnd() < .04) { fly({ x: ball.x, z: NZ + .1, h: .6 }, .6, .4, () => { sfx('net'); fly({ x: ball.x, z: NZ + .6, h: 0 }, .3, 0, () => point(true, 'Serve into the net', { kind: 'err' })); }); return; }
         touch = 0;
         const T = steep ? 1.45 : 1.25;
@@ -358,6 +379,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode !== 'match' || !G.run || G.over) return;
     need = null; threat = null; ctrl = null;
     G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
+    const S = G.st; S.longest = Math.max(S.longest, G.lastRally);
+    if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; }
     if (us) { G.us++; P.coins += 2; G.earned += 2; G.serve = 'us'; } else { G.them++; G.serve = 'them'; }
     save();
     for (const k of OURS) act(A[k], us ? 'cheer' : 'sad', 1.3);
@@ -373,9 +396,25 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
     tick(line);
     hud();
-    if (o.replay) emit({ type: 'replay' });
+    const rp = replayOf(us, o); if (rp) emit({ type: 'replay', ...rp });
+    dig = null; chain = 0;
     if (done) { G.over = true; after(1.8, endMatch); return; }
     after(1.8, serve);
+  }
+
+  /** which replay a point earns, and where it starts. A perfect dig of their spike shows from the dig, whoever wins
+   *  the point; a kill off three perfect touches is a perfect chain; kills, aces, Gunting and stuff blocks keep
+   *  their replay; any other rally of 8 touches or more is a long rally. */
+  function replayOf(us: boolean, o: { kind?: CallKind; replay?: boolean }) {
+    const last = clock - 110 / 60;
+    if (dig && dig.perfect && clock - dig.t < 8) return { from: dig.t - .6, label: us && o.replay ? 'Great dig, then the point' : 'Great dig' };
+    if (o.replay) {
+      if (o.kind === 'gunting') return { from: last, label: 'Gunting' };
+      if (us && o.kind === 'kill' && chain >= 3) return { from: last - .8, label: 'Perfect chain' };
+      return { from: last, label: ({ kill: 'Kill', ace: 'Ace', stuff: 'Stuff block' } as Record<string, string>)[o.kind || 'kill'] || 'Kill' };
+    }
+    if (G.lastRally >= 8) return { from: clock - 2.6, label: `Long rally · ${G.lastRally} touches` };
+    return null;
   }
 
   /* ---------- simulation ---------- */
@@ -440,7 +479,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.run && !G.paused) {
       acc += dt;
       while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; recAcc += 1 / 120;
-        if (recAcc >= 1 / 60) { recAcc = 0; hist.push(viewNow()); if (hist.length > 160) hist.shift(); } }
+        if (recAcc >= 1 / 60) { recAcc = 0; hist.push(viewNow()); if (hist.length > 600) hist.shift(); } }
     } else acc = 0;
   }
 
@@ -448,7 +487,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function toMenu() { G.mode = 'menu'; G.run = false; G.paused = false; tick(''); emit({ type: 'endReplay' }); }
   function startMatch(club: Club, story: boolean) {
     G.club = club; G.story = story; G.mode = 'match';
-    G.us = 0; G.them = 0; G.log = []; G.meterTold = false; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0;
+    G.us = 0; G.them = 0; G.log = []; G.meterTold = false; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
     timers = []; need = null; threat = null; ctrl = null; hist.length = 0; fx = [];
     G.mateNow = mateSel(); makeActors(); hud();
     tick(`${club.name} tonight. ${club.twist}`, 5);
@@ -462,8 +501,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins += bonus; G.earned += bonus;
     const firstWin = won && G.story && !P.beaten[c.id];
     if (won && G.story) P.beaten[c.id] = true;
+    const was = P.bests[c.id], now: Best = { margin: G.us - G.them, rally: G.st.longest, perfect: G.st.perfect };
+    const newBest = was ? (['margin', 'rally', 'perfect'] as const).filter((k) => now[k] > was[k]) : [];
+    P.bests[c.id] = was ? { margin: Math.max(was.margin, now.margin), rally: Math.max(was.rally, now.rally), perfect: Math.max(was.perfect, now.perfect) } : now;
     save(); hud(); sfx(won ? 'cheer' : 'groan');
-    emit({ type: 'result', won, firstWin });
+    emit({ type: 'result', won, firstWin, newBest });
   }
   function setPaused(on: boolean) { if (!G.run || G.over) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
   function leave() { G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toMenu(); }
@@ -485,19 +527,19 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const d = G.drill!; need = null; threat = null; trailKind = null;
     homeAll(); for (const k in A) { A[k].x = A[k].tx; A[k].z = A[k].tz; A[k].h = 0; A[k].vh = 0; }
     if (d.id === 'recv' || d.id === 'move') {
-      ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .6; ballOn = true; B = null; act(A.o3, 'kick', .4); sfx('kick', 1);
+      ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .6; ballOn = true; B = null; act(A.o3, 'serve', .4); sfx('kick', 1);
       const L = d.id === 'recv' ? { x: A.enzo.x, z: A.enzo.z } : { x: clamp(A.enzo.x + pick([-1, 1]) * rr(1.2, 2), .6, 5.5), z: rr(3.6, 5.2) };
       incoming(L, d.id === 'recv' ? 1.4 : 1.6, 2, 'recv', 'enzo');
     } else if (d.id === 'spike' || d.id === 'aim') {
       if (d.id === 'aim') d.target = pick([LANES[0], LANES[2]]);
-      ball.x = A.enzo.x; ball.z = A.enzo.z; ball.h = .6; ballOn = true; B = null; act(A.enzo, 'kick', .35); sfx('kick', 1);
+      ball.x = A.enzo.x; ball.z = A.enzo.z; ball.h = .6; ballOn = true; B = null; act(A.enzo, 'set', .35); sfx('kick', 1);
       incoming({ x: A.dora.x, z: 5.7 }, 1.2, 3.2, 'spike', 'dora');
       if (d.id === 'aim') say(d.target! < 3 ? 'Spike into the LEFT corner: hold ←' : 'Spike into the RIGHT corner: hold →', 2.2);
     } else if (d.id === 'block') {
       ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .5; ballOn = true; B = null;
       theirRally(A.o3, { plain: true, slow: true });
     } else if (d.id === 'serve') {
-      ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null; act(A.enzo, 'kick', .3);
+      ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null; act(A.enzo, 'toss', .3);
       incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.1, 1.6, 'serve', 'mate');
     }
   }
@@ -531,7 +573,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins -= u.costs[lv]; P[u.id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { Object.assign(P, { coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false }); save(); hud(); }
+  function reset() { Object.assign(P, { coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false, bests: {} }); save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); K[code] = true; }

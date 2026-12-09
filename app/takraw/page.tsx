@@ -3,9 +3,9 @@
 // settings), the save and the sound. Rules in lib/takraw-game.ts, drawing in lib/takraw-scene.ts, words in
 // lib/takraw-data.ts. Test hooks: window.__tk() reads the game, window.__tkBot runs at the start of every sim step,
 // and ?speed=N runs the clock N times faster.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
-import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, parseSave, type Takraw, type View } from '@/lib/takraw-game';
+import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, parseSave, type Takraw, type Best, type Stats, type View } from '@/lib/takraw-game';
 import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import './takraw.css';
@@ -13,7 +13,7 @@ import './takraw.css';
 type Over =
   | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string }
   | { k: 'talk'; lines: Line[]; i: number; twist: string; done: () => void }
-  | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean }
+  | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[] }
   | { k: 'finale' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean };
 type Tab = 'team' | 'kit' | 'set';
 declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void } }
@@ -22,7 +22,7 @@ export default function TakrawPage() {
   const gRef = useRef<Takraw | null>(null), soundRef = useRef<TakrawSound | null>(null), cvRef = useRef<HTMLCanvasElement>(null), stageRef = useRef<HTMLDivElement>(null);
   const callRef = useRef<HTMLDivElement>(null), tickRef = useRef<HTMLDivElement>(null), boxRef = useRef<HTMLDivElement>(null);
   const [over, setOverS] = useState<Over | null>({ k: 'menu' }), overRef = useRef<Over | null>({ k: 'menu' });
-  const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; i: number } | null>(null);
+  const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; i: number; spd: number } | null>(null), [rpLabel, setRpLabel] = useState('');
   const [bug, setBugS] = useState(false), [tab, setTab] = useState<Tab>('team'), [resetArm, setResetArm] = useState(false), tabRef = useRef<Tab>('team');
   const [ready, setReady] = useState(false), [, bump] = useState(0);
   const redraw = () => bump((v) => v + 1);
@@ -34,7 +34,8 @@ export default function TakrawPage() {
   const refocus = () => { if (gRef.current?.G.run && !overRef.current) stageRef.current?.focus({ preventScroll: true }); };
   const audioOn = () => soundRef.current?.audioOn();
   const endReplay = () => { replayRef.current = null; setReplayS(false); };
-  const startReplay = () => { const h = g().hist; if (h.length < 30) return; replayRef.current = { frames: h.slice(-110), i: 0 }; setReplayS(true); };
+  /** from the play that earned it to the point, at most 5 s of game time; longer clips play a little faster so none runs past about 6 s */
+  const startReplay = (from: number, label: string) => { const frames = g().hist.filter((v) => v.t >= from).slice(0, 300); if (frames.length < 30) return; replayRef.current = { frames, i: 0, spd: clamp(frames.length / 360, .35, .8) }; setRpLabel(label); setReplayS(true); };
   const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g().P)); } catch { /* ignore */ } };
 
@@ -46,9 +47,9 @@ export default function TakrawPage() {
       if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
       else if (e.type === 'save') { save(); dirty = true; }
       else if (e.type === 'hud') dirty = true;
-      else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(); }
+      else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(e.from, e.label); }
       else if (e.type === 'endReplay') endReplay();
-      else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.us, them: G.G.them, earned: G.G.earned, firstWin: e.firstWin });
+      else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.us, them: G.G.them, earned: G.G.earned, firstWin: e.firstWin, st: { ...G.G.st }, best: { ...G.P.bests[G.G.club.id] }, newBest: e.newBest });
       else if (e.type === 'drillComplete') { const d = G.G.drill; setTimeout(() => { if (G.G.mode === 'drill' && G.G.drill === d) { G.drillDone(e.i); flush(); } }, 1300); }
       else if (e.type === 'drillIntro') setOver({ k: 'drill', i: e.i });
       else if (e.type === 'drillsDone') setOver({ k: 'drilldone', first: e.first, skipped: e.skipped });
@@ -99,7 +100,7 @@ export default function TakrawPage() {
       const dt = Math.min(.1, (now - last) / 1000) * SPEED; last = now;
       const R = replayRef.current;
       if (R) {
-        R.i += dt * 60 * .35;
+        R.i += dt * 60 * R.spd;
         const fI = Math.min(R.frames.length - 1, Math.floor(R.i));
         render(cx, G, R.frames[fI], false, still());
         if (R.i >= R.frames.length - 1) endReplay();
@@ -156,7 +157,7 @@ export default function TakrawPage() {
     return <div className="tk-set">
       <label><input type="checkbox" id="sA" checked={P.assist} onChange={(e) => { G.setSetting('assist', e.target.checked); flush(); refocus(); }} /><span>Assist<small>Wider timing windows, and your player runs toward digs by themselves.</small></span></label>
       <label><input type="checkbox" id="sS" checked={P.sound} onChange={(e) => { G.setSetting('sound', e.target.checked); flush(); if (e.target.checked) audioOn(); refocus(); }} /><span>Sound<small>Kicks, whistles and the crowd.</small></span></label>
-      <label><input type="checkbox" id="sR" checked={P.replays} onChange={(e) => { G.setSetting('replays', e.target.checked); flush(); refocus(); }} /><span>Replays<small>Slow-motion replay of kills, aces and blocks. Space skips.</small></span></label>
+      <label><input type="checkbox" id="sR" checked={P.replays} onChange={(e) => { G.setSetting('replays', e.target.checked); flush(); refocus(); }} /><span>Replays<small>Slow-motion replay of kills, aces, blocks, great digs and long rallies. Space skips.</small></span></label>
       <button type="button" id="sX" onClick={() => { if (!resetArm) { armReset(); return; } setResetArm(false); G.reset(); flush(); if (!G.G.run) menu(); }}>{resetArm ? 'Tap again to erase progress, coins and kit' : 'Reset progress'}</button>
     </div>;
   };
@@ -193,7 +194,7 @@ export default function TakrawPage() {
       }
       case 'result': {
         const c = over.club, title = over.won ? `You win ${over.us}–${over.them}!` : `The ${c.short} win ${over.them}–${over.us}.`;
-        const body = <><h2>{title}</h2><p>You earned {over.earned} coins. Spend them on kit in the side panel.</p></>;
+        const body = <><h2>{title}</h2><StatSheet o={over} /><p>You earned {over.earned} coins. Spend them on kit in the side panel.</p></>;
         if (over.story) return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rC" onClick={() => talk(STORY[c.id][over.won ? 'win' : 'lose'], () => (over.won && c.id === 'gecko' && over.firstWin) ? finale() : league())}>Continue</button>
           {!over.won && <button type="button" id="rR" onClick={() => startMatch(c, true)}>Try again</button>}</div></>;
         return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rR" onClick={() => startMatch(c, false)}>Rematch</button><button type="button" id="rM" onClick={menu}>Menu</button></div></>;
@@ -230,7 +231,7 @@ export default function TakrawPage() {
               </div>
               <div className="tk-call" id="call" ref={callRef} aria-live="polite" />
               <div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" />
-              <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay · Space to skip</div>
+              <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
               <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
             <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span><kbd>Esc</kbd> pause</span></div>
@@ -245,4 +246,25 @@ export default function TakrawPage() {
       </div>
     </main>
   );
+}
+
+/** the result screen's numbers: this match on the left, the club's bests on the right */
+function StatSheet({ o }: { o: Extract<Over, { k: 'result' }> }) {
+  const st = o.st, nb = (k: keyof Best) => o.newBest.includes(k) ? <em className="tk-nb">New best</em> : null;
+  const acc = st.touches + st.misses ? Math.round(st.perfect / (st.touches + st.misses) * 100) : 0;
+  const winners = st.kills + st.drops + st.aces + st.stuffs + st.gunting;
+  const rows: [string, string | number, ReactNode?][] = [
+    ['Perfect touches', `${st.perfect} (${acc}%)`, nb('perfect')],
+    ['Longest rally', `${st.longest} touches`, nb('rally')],
+    ['Kills', st.kills], ['Soft drops', st.drops], ['Aces', st.aces], ['Stuff blocks', st.stuffs], ['Gunting', st.gunting],
+    ['Digs', st.digs], ['Missed kicks', st.misses],
+  ];
+  const m = o.best.margin;
+  return <div className="tk-stats" id="rStats">
+    <div><p className="tk-sh">This match · {winners} winning shot{winners === 1 ? '' : 's'}{o.newBest.includes('margin') && <em className="tk-nb">Best score</em>}</p>
+      <dl>{rows.map(([k, v, b]) => <div key={k}><dt>{k}</dt><dd>{v}{b}</dd></div>)}</dl></div>
+    <div><p className="tk-sh">Best against the {o.club.short}</p>
+      <dl><div><dt>Score</dt><dd>{m > 0 ? `Won by ${m}` : m === 0 ? 'Level' : `Lost by ${-m}`}</dd></div>
+        <div><dt>Longest rally</dt><dd>{o.best.rally}</dd></div><div><dt>Perfect touches</dt><dd>{o.best.perfect}</dd></div></dl></div>
+  </div>;
 }

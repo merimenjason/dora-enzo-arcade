@@ -2,7 +2,7 @@
 
 Built 09-12-2026. Route `/takraw`, game 130. Action sepak takraw, three a side, at Toa Payoh CC under the floodlights, seen from behind our baseline like a tennis broadcast. Keyboard only, for desktop.
 
-Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `img/`). The engine is that prototype's simulation moved line for line into a closure, with `Math.random` replaced by a seeded mulberry32. Every timing, number and piece of AI is unchanged. A differential run is described under **Tests**: one shared random stream drove the prototype in Chromium and the port in Node, and both gave identical point logs for all seven clubs.
+Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `img/`). The engine is that prototype's simulation moved line for line into a closure, with `Math.random` replaced by a seeded mulberry32. Every timing, number and piece of AI is unchanged. Two later additions (09-12-2026: the extra poses and the stats sheet) only pick pictures and count events, never draw from the random stream; the point logs for three seeds a club still match the port's byte for byte. A differential run is described under **Tests**: one shared random stream drove the prototype in Chromium and the port in Node, and both gave identical point logs for all seven clubs.
 
 ## Rules
 
@@ -56,7 +56,15 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
   A swap during a match waits for the next rally.
 - **Settings**: assist, sound, replays, and Reset. Reset needs a second click, and it erases progress and kit but not settings.
 
-Kills, aces, blocks and Gunting get a slow-motion replay of the last 110 frames, unless replays are off or the system asks for reduced motion. Space or a click skips the replay.
+## Poses
+
+Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Enzo also has `toss`, for the ball he tosses to our server (`EXTRA_POSES`). They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+
+## Match stats
+
+`G.st` counts our touches, perfect touches, digs and missed kicks, our winning shots by kind (kills, soft drops, aces, stuff blocks, Gunting) and the longest rally, in touches by both sides, blocks included. The result screen shows them beside the club's bests from the save (`bests`, per club: winning margin, longest rally, perfect touches), and the `result` event names the bests a match improved. The first match against a club sets the bests without calling them new. `bests` was added to `takraw-save-1` without bumping the key: `parseSave` validates it field by field (unknown clubs dropped, numbers clamped), older saves load with no bests, and Reset clears them.
+
+Points earn a slow-motion replay, unless replays are off or the system asks for reduced motion. `replayOf` in the engine picks it, first match wins: a perfect dig of their spike in the last 8 s (from 0.6 s before the dig, labelled *Great dig*, or *Great dig, then the point* when it led to our winner); the Gunting; a kill off three perfect touches in a row (*Perfect chain*, from 2.6 s back); a kill, ace or stuff block (the last 110 frames, as before); otherwise any rally of 8 touches or more (*Long rally*, the last 2.6 s). The `replay` event carries the start time and the label, and the page plays the recorded views from there: at most 300 frames (the history is 600, 10 s deep), at 0.35× for short clips and up to 0.8× for long ones, so none runs much past 6 s. Space or a click skips the replay. Over 21 casual-bot matches (623 points) about 73% of points earned a replay, against about 60% before; the new ones are perfect digs on lost points and long rallies.
 
 ## Code
 

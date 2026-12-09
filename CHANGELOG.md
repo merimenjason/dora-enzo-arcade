@@ -7,10 +7,17 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Takraw** (`/takraw`, game 130): three-a-side sepak takraw under the floodlights at Toa Payoh CC, seen from behind your baseline. Run Dora, Enzo and a third teammate to the ring and press Space to kick, spike and block; fill the Sepak meter for the scissor-kick Gunting. A seven-club night league with a story and a finale, six training drills with Cikgu Salleh, quick matches, slow-motion replays, Uncle Lim on the mic, five teammates with their own perks and kit to buy with coins. Painted court, players and rivals; keyboard only.
+- **Takraw**: more replays for good play: a perfect dig (even on a point you lose), a kill off three perfect touches in a row, and long rallies of eight touches or more. The replay tag now names the play.
+- **Takraw**: a stats sheet after every match (perfect touches, longest rally, kills, drops, aces, stuff blocks, Gunting kicks, digs and misses) beside your bests against that club, with new bests marked.
 
 ### Changed
 
+- **Takraw**: every player and rival has new painted poses: a smooth four-frame run, a proper serve, Enzo's underarm toss, a soft set and a crouched landing after every jump, instead of reusing the kick and a two-frame run.
 - **Arcade menu**: the icons for games 123 to 130 (Whisker Smash, Critter Cup, Velvet Drift, Bullet Slice, Gourd Fever, Andes Wings, Defense of the Ancient Gourd and Takraw) are repainted to match Iron Whisker Express and Whiskerwatch. They now have the same small storybook chinchillas, built around one game prop.
+
+### Fixed
+
+- **Takraw**: the replay tag in the corner was hidden behind the black letterbox bar; it now shows, naming the play.
 
 ### Documentation
 

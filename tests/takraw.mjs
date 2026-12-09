@@ -139,6 +139,52 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   }
   const done = drain(g).find((e) => e.type === 'drillsDone'); ok(done && done.first && g.P.drills && g.P.coins === 15, 'training done: 15 coins');
 }
+/* match stats and per-club bests: a bot match fills the sheet, the result names new bests, the save keeps them */
+{
+  const { makeBot, PROF } = await import('./takraw-bot.mjs');
+  const g = fresh(5); g.beforeStep = makeBot(g, PROF.casual, rng(99)); g.startMatch(CLUBS[0], false);
+  const poses = { ours: new Set(), theirs: new Set() }, rps = [];
+  let res = null;
+  for (let i = 0; i < 120 * 60 * 30 && !res; i++) {
+    g.step(1 / 120);
+    if (i % 3 === 0) for (const a of g.viewNow().actors) poses[a.k[0] === 'o' ? 'theirs' : 'ours'].add(a.pose);
+    for (const e of drain(g)) { if (e.type === 'result') res = e; if (e.type === 'replay') rps.push({ ...e, at: g.clock }); }
+  }
+  ok(res, 'the bot match ends');
+  ok(rps.length > 0 && rps.every((r) => r.label && r.from < r.at && r.at - r.from < 9), 'replays carry a label and start before the point, inside the 10 s history');
+  ok(rps.some((r) => r.label.startsWith('Great dig') || r.label.startsWith('Long rally')), 'good play that is not a winner gets a replay: ' + [...new Set(rps.map((r) => r.label))].join(', '));
+  ok(g.hist.length <= 600, 'the replay history stays 10 s deep');
+  const st = g.G.st, wins = st.kills + st.drops + st.aces + st.stuffs + st.gunting;
+  ok(st.touches > 20 && st.perfect > 0 && st.perfect <= st.touches, 'touches and perfect touches are counted');
+  ok(st.longest >= 3, 'the longest rally is counted');
+  ok(wins > 0 && wins <= g.G.us, 'winning shots are a share of our points');
+  eq(g.G.log.filter((l) => l === '+ Ace!').length, st.aces, 'aces match the point log');
+  eq(res.newBest, [], 'the first match against a club sets bests, not new bests');
+  eq(g.P.bests.monitor, { margin: g.G.us - g.G.them, rally: st.longest, perfect: st.perfect }, 'the first match is the best so far');
+  for (const p of ['run1', 'run2', 'run3', 'run4', 'serve', 'set', 'land', 'toss', 'spike', 'cheer']) ok(poses.ours.has(p), `our side shows the ${p} pose`);
+  for (const p of ['run1', 'run2', 'run3', 'run4', 'serve', 'set', 'land', 'spike', 'block']) ok(poses.theirs.has(p), `their side shows the ${p} pose`);
+  // a weaker match next time keeps the old bests and names none; a better one names what improved
+  g.P.bests.monitor = { margin: -3, rally: 2, perfect: 0 };
+  g.startMatch(CLUBS[0], false); g.beforeStep = makeBot(g, PROF.casual, rng(7)); res = null;
+  for (let i = 0; i < 120 * 60 * 30 && !res; i++) { g.step(1 / 120); for (const e of drain(g)) if (e.type === 'result') res = e; }
+  ok(res && res.newBest.includes('perfect') && res.newBest.includes('rally'), 'better numbers are new bests');
+  ok(g.P.bests.monitor.perfect === g.G.st.perfect && g.P.bests.monitor.rally >= 2, 'bests keep the higher numbers');
+  g.startMatch(CLUBS[0], false); eq(g.G.st.touches, 0, 'a new match starts a clean sheet');
+  // the save: bests are validated field by field, unknown clubs dropped, and Reset clears them
+  const b = parseSave(JSON.stringify({ bests: { monitor: { margin: 40, rally: 12.7, perfect: 'x' }, nope: { margin: 1 }, otter: 5 } })).bests;
+  eq(b, { monitor: { margin: 25, rally: 12, perfect: 0 } }, 'bests are clamped and unknown clubs dropped');
+  eq(parseSave(JSON.stringify({ bests: [1] })).bests, {}, 'a broken bests field is ignored');
+  eq(parseSave(JSON.stringify({ coins: 40 })).bests, {}, 'an older save without bests still loads');
+  g.reset(); eq(g.P.bests, {}, 'reset clears the bests');
+}
+/* every sprite has every pose painted (and Enzo his toss), so no pose falls back to the standing picture */
+{
+  const { existsSync } = await import('node:fs');
+  const { POSES, EXTRA_POSES } = await import('../.checks/takraw-game.js');
+  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr)];
+  const missing = sprs.flatMap((s) => [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${s}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));
+  eq(missing, [], 'every sprite has every pose');
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

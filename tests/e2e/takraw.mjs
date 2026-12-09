@@ -123,6 +123,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   const r = await until(p, s => s.overlay === 'result', 200000);
   ok(r && r.them === 21 && r.us < 21, `idle loses (${r && r.us}-${r && r.them})`);
   await shot(p, 'result'); await readable(p, 'result');
+  { const rows = await p.$$eval('#rStats dt', (d) => d.map((x) => x.textContent)); ok(rows.includes('Perfect touches') && rows.includes('Longest rally') && rows.includes('Kills'), 'the result shows the match stats and club bests'); }
   await p.click('#rC'); ok((await tk(p)).overlay === 'talk', 'lose dialogue'); await p.click('#tN');
   ok((await tk(p)).overlay === 'league', 'back to league after loss');
   await p.click('[data-c="0"]'); await p.click('#tS'); await until(p, s => s.run, 15000);
@@ -165,7 +166,10 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.evaluate(BOT, good);
   let shotRp = false;
   const t0 = Date.now();
-  for (;;) { const s = await tk(p); if (s.replay && !shotRp) { shotRp = true; await shot(p, 'replay'); }
+  for (;;) { const s = await tk(p); if (s.replay && !shotRp) { shotRp = true; await shot(p, 'replay');
+      // the tag ignores the pointer, so elementFromPoint would skip it: let it take the pointer for the hit test
+      const tag = await p.evaluate(() => { const r = document.querySelector('#replay'), b = r.getBoundingClientRect(); r.style.pointerEvents = 'auto'; const top = r.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); r.style.pointerEvents = ''; return { t: r.textContent, top }; });
+      ok(tag.top && /^Replay · .+ · Space to skip$/.test(tag.t), 'the replay tag names the play and sits above the letterbox: ' + tag.t); }
     if (s.overlay === 'result' || Date.now() - t0 > 300000) break; await p.waitForTimeout(120); }
   const r = await tk(p); ok(r.us === 21 || r.us > r.them, `good bot wins quick match ${r.us}-${r.them}`);
   ok(await p.evaluate(() => window.__replays) > 0, 'replays played: ' + await p.evaluate(() => window.__replays));
