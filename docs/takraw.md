@@ -19,7 +19,7 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 - A match goes to 21. The team that scores serves, you must win by two, and the cap is 25. We serve first: Enzo tosses and the back player kicks, and a serve not played is a fault.
 - Coins:
   - 2 for each of our points;
-  - a win adds 10 in a quick match or 25 in the story;
+  - a win adds 10 in a quick match, 25 in the story's first season or 35 in season two;
   - a loss adds 5.
 
 ## Modes
@@ -32,6 +32,15 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
   - Mousedeer: late lane switches.
   - Pangolins: dig everything.
   - Geckos: the final.
+
+  **Season two** opens once the Geckos are beaten, and the league screen then shows it first. The same seven clubs come back one a week, sharper, each mixing tricks season one already taught; no new rules. `SEASON2` in `lib/takraw-data.ts` builds them from `CLUBS` with an id ending in `2`, so wins and bests are kept apart, and `chapterOpen` walks one ladder over both seasons (`ALL_CLUBS`). Old saves load unchanged.
+  - Monitors: the wall, and now they dig the corners too.
+  - Otters: two hitters and fake lanes.
+  - Macaques: more fakes, and the lane can switch again.
+  - Hornbills: steep serves, and either bird can head it.
+  - Mousedeer: faster, with more soft drops.
+  - Pangolins: dig everything and wall the middle.
+  - Geckos: the rematch, with stickier blocks, more fakes and fewer errors.
 - **Training with Cikgu Salleh**: six drills of three passes each (receive, run to it, spike, aim, block, serve). Finishing all six by playing them pays 15 coins once. Skipping gives nothing.
 - **Quick match**: any club, at any time.
 
@@ -87,7 +96,7 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
   - The Geckos are close.
   - An idle player loses about 0–21.
 
-  The thresholds are enforced.
+  The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close.
 - `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load.
 
 Casual-bot means over 30 seeds at the port:
@@ -103,3 +112,5 @@ Casual-bot means over 30 seeds at the port:
 | Geckos | 20.6–14.7 | 27/30 |
 
 The prototype's baseline was the same.
+
+Season two, casual bot, eight seeds a club (09-12-2026): every club from the Monitors to the Pangolins won 8/8, conceding a mean of 5.6 to 10.6 points against 5.9 to 8.3 in season one. The Geckos rematch went 5/8 at 18.5–19.6, against 7/8 at 20.9–14.1 in season one. The good bot won all 56.

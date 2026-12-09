@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { CALL, CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type CallKind, type Club, type Mate } from './takraw-data.js';
+import { ALL_CLUBS, CALL, CLUBS, DRILLS, MATES, SHOES, STORY, UPGRADES, type CallKind, type Club, type Mate } from './takraw-data.js';
 
 /* ---------- seeded randomness ---------- */
 export function rng(seed: number): () => number {
@@ -34,7 +34,7 @@ export function parseSave(raw: string | null | undefined): Save {
   const rb = Q.bests && typeof Q.bests === 'object' && !Array.isArray(Q.bests) ? Q.bests : {};
   const num = (v: unknown, lo: number, hi: number) => clamp(Math.floor(Number.isFinite(v) ? (v as number) : 0), lo, hi);
   Q.bests = {};
-  for (const c of CLUBS) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
+  for (const c of ALL_CLUBS) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
   return Q;
 }
 
@@ -514,7 +514,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function endMatch() {
     G.run = false; emit({ type: 'endReplay' });
     const won = G.us > G.them, c = G.club;
-    const bonus = won ? (G.story ? 25 : 10) : 5;
+    const bonus = won ? (G.story ? (c.id.endsWith('2') ? 35 : 25) : 10) : 5;
     P.coins += bonus; G.earned += bonus;
     const firstWin = won && G.story && !P.beaten[c.id];
     if (won && G.story) P.beaten[c.id] = true;
@@ -626,7 +626,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     setMate, shoeClick, buyUpgrade, setSetting, reset,
     /** award a point directly: the rules tests use it to reach deuce and the cap without playing every rally */
     point,
-    chapterOpen: (i: number) => i === 0 || !!P.beaten[CLUBS[i - 1].id],
+    /* one ladder over both seasons: season two's first week opens once the Geckos are beaten */
+    chapterOpen: (i: number) => i === 0 || !!P.beaten[ALL_CLUBS[i - 1].id],
     storyTitle: () => STORY[G.club.id].title,
   };
 }

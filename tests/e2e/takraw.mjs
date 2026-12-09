@@ -112,6 +112,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   const p = await page(null, 8);
   await p.click('#mStory'); ok((await tk(p)).overlay === 'league', 'Night league opens');
   ok(await p.locator('[data-c="1"]').isDisabled(), 'week 2 locked');
+  ok(await p.locator('#s2lock').isVisible() && !(await p.locator('#s2h').count()), 'season two waits for the Geckos');
   await p.click('[data-c="0"]'); await readable(p, 'talk'); await shot(p, 'talk');
   await p.click('#tN'); await p.click('#tN'); ok(await p.locator('.tk-twist').isVisible(), 'twist shown on last line');
   await p.click('#tN');
@@ -190,8 +191,23 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
     await p.click('#rC'); while ((await tk(p)).overlay === 'talk') await p.click('#tN');
     ok((await tk(p)).overlay === 'finale', 'finale after beating the Geckos'); await readable(p, 'finale'); await shot(p, 'finale');
     await p.click('#fB'); ok((await tk(p)).overlay === 'league', 'finale → league');
+    ok(await p.locator('#s2h').isVisible() && await p.locator('[data-c="7"]').isEnabled(), 'the finale opens season two');
     await shot(p, 'league-done');
   } else ok(false, 'good bot lost the final, finale untested');
+  await p.close();
+}
+/* 6. season two: league list, gate, chapter and scorebug */
+{
+  const beaten = { monitor: true, otter: true, macaque: true, hornbill: true, mousedeer: true, pangolin: true, gecko: true };
+  const p = await page({ beaten, drills: true, coins: 0 }, 4);
+  ok(/Season two · Week 1 of 7/.test(await p.locator('#mStory').innerText()), 'the menu points at season two');
+  await p.click('#mStory'); await readable(p, 'league-s2'); await shot(p, 'league-s2');
+  ok(await p.locator('[data-c="7"]').isEnabled() && await p.locator('[data-c="8"]').isDisabled(), 'season two week 1 open, week 2 locked');
+  ok(await p.locator('[data-c="7"]').evaluate((e) => e.classList.contains('tk-go')), 'and highlighted as next');
+  await p.click('[data-c="7"]'); ok((await tk(p)).overlay === 'talk' && /Everyone watched the final/.test(await p.locator('.tk-line').innerText()), 'the season two chapter opens');
+  await p.click('#tS'); await until(p, s => s.run, 15000);
+  ok((await p.locator('#bugTop').textContent()).includes('Season two · Week 1'), 'the scorebug says season two');
+  ok(await p.locator('#bugTop').evaluate((e) => e.scrollWidth <= e.clientWidth), 'and fits without an ellipsis'); await shot(p, 'bug-s2');
   await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));

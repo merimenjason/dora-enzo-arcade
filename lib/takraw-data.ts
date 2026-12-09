@@ -96,6 +96,64 @@ export const STORY: Record<string, Chapter> = {
   win:[['cap','…Okay. I will remember you also.'],['coach','Champions of the night league. Not bad for two chinchillas.']],
   lose:[['coach','So close. They are good, but they always spike, never drop. Stay back and dig.']]}};
 
+/* season two: opens once the Geckos are beaten. The same seven clubs come back sharper, mixing the twists the league
+   already taught (no new rules), one a week, for 35 coins a win. Ids end in 2, so wins and bests are kept apart. */
+const S2: Record<string, { twist: string; p: Partial<ClubPlay> }> = {
+ monitor:{twist:'The wall learned to dig: still a wall down the middle, and now the corners come back too. Drop it short, or win the long rally.',
+  p:{dig:.7, stuff:.85, err:.1}},
+ otter:{twist:'The family bluffs: either otter can spike, and now the lane can be a fake. Wait for the “?” to resolve.',
+  p:{fake:.3, spikeT:.6, dig:.66}},
+ macaque:{twist:'The double bluff: fakes more often, and the lane can switch again mid-set. Commit as late as you dare.',
+  p:{fake:.5, retarget:true, dig:.7}},
+ hornbill:{twist:'Two headers at the net: steep serves, fast headers, and either bird can hit. Get under the serve early.',
+  p:{twoHitters:true, srv:.96, spikeT:.52, dig:.7}},
+ mousedeer:{twist:'Quicker feet: they switch lanes mid-set and drop it short more often. Still too short to block a perfect spike.',
+  p:{spd:5.2, drop:.4, dig:.78}},
+ pangolin:{twist:'The curl wall: they dig almost everything and now wall the middle. Corners, then the Gunting.',
+  p:{dig:.88, midWall:true, stuff:.7}},
+ gecko:{twist:'The champions want it back: stickier blocks, sharper fakes, fewer errors. Everything you have.',
+  p:{guess:.55, stuff:.75, fake:.25, err:.05, dig:.76}}};
+export const SEASON2: Club[] = CLUBS.map((c) => ({ ...c, id: c.id + '2', twist: S2[c.id].twist, p: { ...c.p, ...S2[c.id].p } }));
+export const ALL_CLUBS: Club[] = [...CLUBS, ...SEASON2];
+
+STORY.monitor2 = {title:'Season two · Week 1 · The wall digs', intro:[
+  ['coach','New season. Everyone watched the final, so everyone has been practising. Starting with the Monitors.'],
+  ['cap','We heard about the corners, small ones. We practised the corners.'],
+  ['coach','Then go short. A soft drop over the wall, ↓ as you spike. Or win the long rally.']],
+  win:[['cap','Hmm. Next season we practise the drop.'],['coach','Next week, Bishan. The Otters have learnt to bluff.']],
+  lose:[['coach','They dig the corners now. Mix in the soft drop: hold ↓ as you spike.']]};
+STORY.otter2 = {title:'Season two · Week 2 · The family bluffs', intro:[
+  ['cap','Toa Payoh! Champions, is it? We have a new trick.'],
+  ['coach','Two hitters and now fakes. If you see the “?”, wait for the lane to move.']],
+  win:[['cap','Okay lah, okay. You are the real thing.'],['coach','The Macaques next. They have doubled the bluff.']],
+  lose:[['coach','You jumped at the first lane. With a “?” up, the first lane is a lie.']]};
+STORY.macaque2 = {title:'Season two · Week 3 · The double bluff', intro:[
+  ['cap','Left? Right? Left again? Hee hee hee.'],
+  ['coach','They fake, and then the lane can move again. Keep Dora in the middle and go last.'],
+  ['coach','A quick set helps against them: hold ↓ as you set and their blockers never get there.']],
+  win:[['coach','You did not bite. Good. The Hornbills are bringing a second header.']],
+  lose:[['coach','Too early, every time. Let them show you the last lane.']]};
+STORY.hornbill2 = {title:'Season two · Week 4 · Two headers', intro:[
+  ['cap','Last season one of us headed. This season, two. The island has been busy.'],
+  ['coach','Steep serves again. Start running the moment you see the ring.']],
+  win:[['cap','Come to Ubin. We will cook, and we will practise.'],['coach','The Mousedeer next. Quicker than ever.']],
+  lose:[['coach','Either bird can hit now. Watch the red lane, not the bird.']]};
+STORY.mousedeer2 = {title:'Season two · Week 5 · Quicker feet', intro:[
+  ['cap','Kancil is back. Kancil is faster. Kancil has a soft drop now.'],
+  ['coach','They drop it short more. Keep your back player up, and spike perfect: they still cannot block it.']],
+  win:[['cap','You caught me. Nobody catches Kancil.'],['coach','Pangolins next. They have learnt to wall.']],
+  lose:[['coach','The soft drops got you. When you hear “soft drop coming”, run forward.']]};
+STORY.pangolin2 = {title:'Season two · Week 6 · The curl wall', intro:[
+  ['cap','We curl. We wall. We wait. Same as before, only more.'],
+  ['coach','Nothing down the middle. Corners and the Gunting, and a high set: from up there Dora hits harder to dig.']],
+  win:[['coach','Patience again. Next week the Geckos. They want their trophy back.']],
+  lose:[['coach','Fill the meter with perfect kicks, then finish with the Gunting into a corner.']]};
+STORY.gecko2 = {title:'Season two · Week 7 · The rematch', intro:[
+  ['cap','Toa Payoh. I said I would remember you. I have thought of nothing else.'],
+  ['coach','They are better than last season. So are you. High set, quick set, corners, patience. Go.']],
+  win:[['cap','Two seasons. Fine. Next season, we come to Toa Payoh with the whole of Bangkok.'],['coach','Champions again. The league will be back. So will they.']],
+  lose:[['coach','They block everything you telegraph. Mix your sets: quick when they are set, high when they are scattered.']]};
+
 export const DRILLS: Drill[] = [
  {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A white ring shows where the ball lands and a gold ring shrinks onto it. Press Space when they meet.'},
  {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands away from you. Run Enzo into the white ring with the arrow keys, then press Space as the gold ring meets it.'},
