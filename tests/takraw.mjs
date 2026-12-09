@@ -125,6 +125,18 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const h = fresh(8); h.startDrills(0); h.drillsReady(0); for (let i = 0; i < DRILLS.length; i++) h.drillSkip(i);
   const done = drain(h).find((e) => e.type === 'drillsDone'); ok(done && done.skipped && !done.first && !h.P.drills && h.P.coins === 0, 'skipped training pays nothing');
 }
+/* the aim goes with the Space press: an arrow tapped just after it still aims; the block counts from the gold, before the kick */
+{
+  const g = fresh(13); g.startDrills(3); g.drillsReady(3); g.drillStart();
+  ok(run(g, 4, () => { const s = g.snapshot(); return s.need && s.need.kind === 'spike' && g.clock >= s.need.showAt; }), 'the set comes');
+  const key = g.G.drill.target < 3 ? 'ArrowLeft' : 'ArrowRight';
+  g.press(); run(g, .1); g.keyDown(key); run(g, 1 / 60); g.keyUp(key);
+  ok(run(g, 3, () => g.G.drill.got === 1), 'an arrow tapped 0.1 s after Space aims the spike: ' + g.call);
+  const b = fresh(14); b.startDrills(4); b.drillsReady(4); b.drillStart();
+  ok(run(b, 6, () => b.snapshot().threat && b.marks().threat?.now), 'the lane turns gold');
+  const t = b.snapshot().threat; ok(t.Ts - b.clock > .4, 'well before the kick'); b.A.dora.x = t.x; b.A.dora.tx = t.x; b.press();
+  ok(run(b, 3, () => b.G.drill.got === 1) && b.call === 'Stuffed it!', 'a block pressed as soon as it turns gold stuffs it');
+}
 /* finishing all six drills by playing them pays 15 coins once */
 {
   const g = fresh(11); g.startDrills(0); g.drillsReady(0); drain(g);
