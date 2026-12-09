@@ -106,3 +106,6 @@
 .tk-root .tk-stats dd{margin:0;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .tk-root .tk-nb{margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--gold);color:#1d1406;font-style:normal;font-size:.75em;font-weight:800;white-space:nowrap}
 @container (max-width:560px){.tk-root .tk-stats{grid-template-columns:1fr}}
+.tk-root .tk-chal strong{color:var(--gold);margin-right:4px}
+.tk-root .tk-chal-ok{border-left-color:#7bd88f}
+.tk-root .tk-star{color:var(--gold);font-weight:800}

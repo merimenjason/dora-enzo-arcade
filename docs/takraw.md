@@ -48,6 +48,12 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 - **Training with Cikgu Salleh**: six drills of three passes each (receive, run to it, spike, aim, block, serve). Finishing all six by playing them pays 15 coins once. Skipping gives nothing.
 - **Quick match**: any club, at any time.
 
+## Coach's challenges
+
+Every story week, in both seasons, has an optional challenge from Cikgu Salleh (`CHALLENGES` in `lib/takraw-data.ts`). It is shown under the club's twist on the last line of the week's intro and in the ticker about five seconds into the match, and the ticker cheers once it is reached mid-match (except for win-by challenges). It counts only when you win the week. The first time, it pays a bonus (15 coins, 20 in season two) and a star, saved in `stars` and shown beside the week in the league list. The result screen shows the challenge and how far you got. Quick matches have none.
+
+Each challenge counts one thing the match records: a stats-sheet number (soft drops, stuff blocks, aces, Gunting kicks, the longest rally, perfect touches), a set kind (quick or high sets) or the winning margin. Season one: Monitors 3 soft drops, Otters 3 stuff blocks, Macaques win by 12, Hornbills 8 aces, Mousedeer 2 Gunting kicks, Pangolins a 20-touch rally, Geckos 28 perfect touches. Season two: Monitors 5 quick sets, Otters 4 stuff blocks, Macaques 26 perfect touches, Hornbills 5 high sets, Mousedeer 3 Gunting kicks, Pangolins 4 soft drops, Geckos win by 6. The numbers were set so the casual bot (which never plays soft drops or set choices) completes each of the others in a third to two thirds of its wins.
+
 ## Kit and teammates
 
 - **Shoes**:
@@ -59,7 +65,11 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 - **Upgrades**, three levels each:
   - McDavid knee guards (15/30/50): bigger perfect spot and reach on digs;
   - Mueller ankle tape (10/25/45): bigger perfect spot;
-  - Marathon competition ball (20/40/70): faster spikes and a quicker meter.
+  - Marathon competition ball (20/40/70): faster spikes and a quicker meter;
+  - Under Armour compression sleeves (15/35/60): Dora's block reaches 0.12 m wider a level;
+  - 100PLUS isotonic drink (12/30/55): the Sepak meter starts each match at 0.6 a level (of 5).
+
+  Sleeves and 100PLUS were added on 09-12-2026; saves from before load with both at level 0.
 - **Teammates**:
   - Tupai: sharp serves;
   - Kopi: wider block;
