@@ -144,7 +144,7 @@ Takraw (action sepak takraw, three-a-side kick volleyball at a Singapore communi
 Composition: a dense, compact, roughly square vignette about as tall as it is wide that fills the square evenly; the two characters overlap and stay close together, large, filling most of the frame; no wide empty gaps between elements.
 ```
 
-## Games 123–130 restyle (09-12-2026)
+## Games 123–130 restyle (09-12-2026, superseded)
 
 The 08-12 paintings used only Iron Whisker Express as a reference and drifted from it: tall anime proportions, with glows and speed streaks filling the frame. All eight were repainted with the Codex `image_gen` tool, following the [icon style spec in AGENTS.md](../../AGENTS.md#icon-style-game-123-onwards). Each request attached three images: image 1 was [`single-iron-whisker.png`](single-iron-whisker.png), image 2 was [`single-whiskerwatch.png`](single-whiskerwatch.png), and image 3 was the game's previous source, used only for theme, outfits and props. Two variants were painted per game, and the one that sat best beside the references at 128×128 was used. Codex returned 1254×1254 transparent PNGs. Each was trimmed to its painted area, scaled to leave 6% transparent padding and centred, with nothing redrawn. `scripts/arcade-icons.py` then made the 512×512 icons.
 
@@ -216,4 +216,78 @@ Takraw. Source: [single-takraw.png](single-takraw.png), variant a. Output: [takr
 
 ```text
 Game: Takraw, three-a-side sepak takraw (kick volleyball) at a Singapore community club. Central prop: a short chunky section of takraw net strung between two dark-green posts, on a small square of green court with a white line. Dora jumps beside the net doing a high scissor kick at a woven yellow rattan takraw ball (a hollow ball of woven strips with pentagon-shaped holes) just above the net tape; Enzo stands next to her cheering with one fist raised. Both wear matching maroon short-sleeved team jerseys with one cream chest stripe, black shorts and white ankle socks. Delighted faces turned toward the viewer.
+```
+
+## Games 123–130 in the house style (09-12-2026)
+
+The restyle above matched Iron Whisker Express and Whiskerwatch, which are themselves busier and more golden than games 1 to 120, so the eight icons still stood out in the menu. They were repainted with the Codex `image_gen` tool to match the house style of games 1 to 120, following the updated [icon style spec in AGENTS.md](../../AGENTS.md#icon-style-game-123-onwards). Each request attached three images: image 1 was [`pips.png`](../../public/arcade/icons/pips.png), image 2 was [`market.png`](../../public/arcade/icons/market.png), and image 3 was the game's previous icon, used only for its theme. Two variants were painted per game, and the one that sat best among games 1 to 120 at 128×128 was used. Each was trimmed to its painted area, given 6% transparent padding and centred, with nothing redrawn; `scripts/arcade-icons.py` then made the 512×512 icons.
+
+### Shared prompt (house style)
+
+```text
+STYLE: image 1 and image 2 are icons from this arcade's existing menu collection. Match THEIR house style exactly, so the new icon sits among them unnoticed: very round, soft, chunky chibi chinchillas shaped like plump fluffy blobs, with very big round heads that merge into small bodies, huge round pale-pink inner ears, small shiny dot eyes, tiny smiles and rosy cheeks, thick fluffy tails; a thick soft dark-brown outline; gentle pastel colours (cream, peach, soft pink, soft grey, muted greens and warm browns), soft simple shading and few highlights; LOW detail, simple shapes, nothing fiddly. Close-up and chunky like the references: the two chinchillas are BIG, filling most of the picture, their heads and ears large and close to the viewer, with one simple chunky prop overlapping them. A wide, compact, cosy vignette, as wide as the image, a little wider than tall. NO gold trim, no ornate filigree, no glows, no sparkles, no speed lines, no dramatic action poses, no anime proportions. Image 3 is this game's previous icon: use it ONLY to know the theme; do NOT copy its busy detailed style, its proportions, its gold or its costumes. Dora is an ivory-white chinchilla with ruby-red dot eyes; Enzo is a soft grey chinchilla with black dot eyes. Clothing is minimal: only the one item named below, nothing else on their heads (no bandana, no bow unless named). Transparent background, centred, at least 8% transparent padding on every side, no text, letters, numbers, frame, card, backdrop panel or background scene. Painted 2D storybook illustration with smooth clean edges; no pixel art, no flat vector, no 3D. Square 1024x1024.
+```
+
+### whisker-smash (house style)
+
+Source: [single-whisker-smash.png](single-whisker-smash.png), variant b. Output: [whisker-smash.png](../../public/arcade/icons/whisker-smash.png).
+
+```text
+Game: Whisker Smash, pickleball. Prop: a short little pickleball net on a small patch of teal court. Dora and Enzo stand side by side holding round paddles, a yellow holey pickleball bouncing between them. Dora wears a pink sweatband on her head; Enzo wears a blue sweatband.
+```
+
+### critter-cup (house style)
+
+Source: [single-critter-cup.png](single-critter-cup.png), variant a. Output: [critter-cup.png](../../public/arcade/icons/critter-cup.png).
+
+```text
+Game: Critter Cup, a tournament of little battles. Prop: a chunky simple trophy cup (soft yellow, plain, not ornate) on a low wooden step. Dora and Enzo hug beside it, cheering. Dora wears a small rose-pink scarf; Enzo wears a small blue scarf.
+```
+
+### velvet-drift (house style)
+
+Source: [single-velvet-drift.png](single-velvet-drift.png), variant b. Output: [velvet-drift.png](../../public/arcade/icons/velvet-drift.png).
+
+```text
+Game: Velvet Drift, mountain downhill drifting. Prop: a small round toy-like red mini truck, open top, skidding sideways on a short curve of grey road with two puffs of cream smoke. Dora drives holding a little steering wheel, Enzo sits beside her waving. No clothes.
+```
+
+### bullet-slice (house style)
+
+Source: [single-bullet-slice.png](single-bullet-slice.png), variant b. Output: [bullet-slice.png](../../public/arcade/icons/bullet-slice.png).
+
+```text
+Game: Bullet Slice, slow-motion sword dojo. Prop: a small simple wooden dojo gate with one round paper lantern. Dora holds up a little wooden practice sword with a determined smile; Enzo beside her holds a small wooden practice sword too. Dora wears a plum headband; Enzo wears a navy headband.
+```
+
+### gourd-fever (house style)
+
+Source: [single-gourd-fever.png](single-gourd-fever.png), variant b. Output: [gourd-fever.png](../../public/arcade/icons/gourd-fever.png).
+
+```text
+Game: Gourd Fever, a clockwork pegboard ball game. Prop: a small upright wooden pegboard with a few round coloured pegs and one bouncing ball, and a little gourd at its base. Dora drops a ball in at the top; Enzo watches from beside it, paws up excitedly. Dora wears small brass goggles pushed up on her forehead; Enzo wears nothing.
+```
+
+### andes-wings (house style)
+
+Source: [single-andes-wings.png](single-andes-wings.png), variant b. Output: [andes-wings.png](../../public/arcade/icons/andes-wings.png).
+
+```text
+Game: Andes Wings, gliding over the Andes. Prop: one chunky snowy mountain peak on a soft white cloud. Dora and Enzo glide side by side above it with little glider wing flaps spread between their arms (pink on Dora, blue on Enzo), happy and windswept. Dora wears small goggles on her forehead; Enzo wears small goggles on his forehead.
+```
+
+### ancient-gourd (house style)
+
+Source: [single-ancient-gourd.png](single-ancient-gourd.png), variant a. Output: [ancient-gourd.png](../../public/arcade/icons/ancient-gourd.png).
+
+```text
+Game: Defense of the Ancient Gourd, a team battle arena around a sacred gourd. Prop: a big round golden-orange gourd on a small mossy stone base. Dora and Enzo stand guard on either side of it, proudly. Dora holds a small wooden bow and wears a plum hooded cape with the hood down; Enzo holds a small wooden shield and wears a navy cape.
+```
+
+### takraw (house style)
+
+Source: [single-takraw.png](single-takraw.png), variant a. Output: [takraw.png](../../public/arcade/icons/takraw.png).
+
+```text
+Game: Takraw, kick volleyball with a woven rattan ball. Prop: a short little net between two green posts on a small patch of green court. Dora kicks a woven yellow rattan ball up with one foot; Enzo beside her cheers. Both wear a simple maroon T-shirt.
 ```

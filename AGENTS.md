@@ -23,16 +23,16 @@ The cabinet/emoji fallback is for missing or failed assets, not the finished art
 
 ### Icon style (game 123 onwards)
 
-Icons for game 123 (Whisker Smash) and every later game must match the approved arcade icon style:
+Icons for game 123 (Whisker Smash) and every later game must match the **house style of games 1 to 120**, so a new icon sits among the old ones unnoticed. Iron Whisker Express and Whiskerwatch (121 and 122) are busier and gold-heavy, and are **not** style references.
 
-- **References (mandatory).** Open [`art/arcade-icons/single-iron-whisker.png`](art/arcade-icons/single-iron-whisker.png) and [`art/arcade-icons/single-whiskerwatch.png`](art/arcade-icons/single-whiskerwatch.png), and pass both images directly to the image generator as style references.
-- **Style.** A polished 2D storybook cartoon illustration with smooth clean edges, dark brown outlines, soft painted shading, rounded shapes and warm colours. Match the references' character proportions, detail and finish. Avoid coarse pixel art, flat vector graphics and 3D rendering.
-- **Characters.** Dora is an ivory chinchilla with ruby eyes and pink inner ears; Enzo is grey with dark eyes and pink inner ears. Keep their large round ears, fluffy tails and expressive faces consistent with the references.
-- **Composition.** One compact game-themed vignette, centred, with transparent padding. No text, interface elements or full background scene.
+- **References (mandatory).** Pass [`public/arcade/icons/pips.png`](public/arcade/icons/pips.png) and [`public/arcade/icons/market.png`](public/arcade/icons/market.png) directly to the image generator as style references, plus the game's previous icon for its theme only.
+- **Style.** Very round, soft, chunky chibi chinchillas shaped like plump fluffy blobs: big round heads, huge pale-pink inner ears, small dot eyes, rosy cheeks, thick tails. A thick soft dark-brown outline, gentle pastel colours, soft simple shading and low detail. Painted 2D with smooth edges; no pixel art, flat vector or 3D.
+- **Composition.** A wide, compact, close-up vignette: the two chinchillas are the biggest thing in it, with one simple chunky prop. No gold trim or filigree, glows, sparkles, speed lines, dramatic action poses or anime proportions. Transparent padding; no text, interface or background scene.
+- **Characters.** Dora is ivory-white with ruby eyes; Enzo is soft grey with dark eyes. Clothing is minimal: name the one item each wears, and say nothing else goes on their heads.
 - **Delivery.** Keep the high-resolution source in `art/arcade-icons/` and generate the 512×512 transparent PNG with the existing pipeline (`scripts/arcade-icons.py`).
-- **Review.** Compare every result beside the two references at the menu's 128×128 display size. Revise any icon whose drawing style differs before you continue.
+- **Review.** Compare every result beside icons from games 1 to 120 (for example Pips, Market, Dust Bath and Clocktower) at the menu's 128×128 size. Revise any icon that stands out before you continue.
 
-The prompts used for games 123 onwards are in [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md).
+The prompts used are in [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md).
 
 ## Changelog
 
