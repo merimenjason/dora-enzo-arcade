@@ -15,6 +15,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Takraw**: it is now a reaction game with no timing button. Stand in the white ring when the ball lands and the kick plays itself, perfect in the gold middle. Space calls Dora's spike any time while the set is in the air (the arrow you hold then aims it, and her feet stay put once she is under the ball), blocks, and tosses your serve. Once your feet are planted under the set, tap ↑ or ↓ for a high or quick set. Misses say whether you were just outside the ring or too far from it, fakes are called out, and the serve and block drills are reworked to match. Balance is re-tuned so the first six clubs are friendly and the Geckos are close.
 - **Arcade menu**: the icons for games 123 to 130 (Whisker Smash to Takraw) are repainted again, this time in the soft, round, pastel style of games 1 to 120, so they no longer stand out from the rest of the menu.
 - **Takraw**: every player and rival has new painted poses: a smooth four-frame run, a proper serve, Enzo's underarm toss, a soft set and a crouched landing after every jump, instead of reusing the kick and a two-frame run.
 - **Arcade menu**: the icons for games 123 to 130 (Whisker Smash, Critter Cup, Velvet Drift, Bullet Slice, Gourd Fever, Andes Wings, Defense of the Ancient Gourd and Takraw) are repainted to match Iron Whisker Express and Whiskerwatch. They now have the same small storybook chinchillas, built around one game prop.

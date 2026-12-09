@@ -49,7 +49,10 @@ export function zy(z: number) {
 const xl = (y: number) => 413 + (y - 393) * -.692, xr = (y: number) => 1118 + (y - 393) * .6915;
 export function proj(x: number, z: number, h = 0) { const y = zy(z), L = xl(y), R = xr(y), ppm = (R - L) / CW; return { x: L + x / CW * (R - L), y: y - h * ppm * .45, ppm }; }
 
-export const PERF = .05;
+/** the perfect spot's radius in metres, before assist and tape */
+export const PERF_R = .2;
+/** in the last PLANT seconds before the ball arrives, a player already in the ring plants their feet: arrows aim */
+export const PLANT = .35;
 export const HOME: Record<string, [number, number]> = { dora: [4.3, 5.3], enzo: [1.8, 5.3], mate: [3.05, 2.45], o1: [1.8, 8.1], o2: [4.3, 8.1], o3: [3.05, 10.95] };
 export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
 /** every sprite has these; Enzo alone also has `toss` (EXTRA_POSES), since he tosses for our serve */
@@ -71,7 +74,7 @@ export function padCodes(axes: readonly number[], pressed: readonly boolean[]): 
 }
 
 export interface Actor { k: string; x: number; z: number; h: number; vh: number; them: boolean; tx: number; tz: number; act: string | null; actUntil: number; air: string | null; flip: number; dist: number; moving: boolean; land: number; snap: { x: number; z: number; until: number } | null; ph: number }
-export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean; set?: SetKind }
+export interface Need { x: number; z: number; Tc: number; kind: string; swung: boolean; aim?: { ax: number; az: number }; plantAt?: number; lob?: boolean; who: string; miss: string | null; showAt: number; prejump: boolean; drillBlock?: boolean; set?: SetKind }
 /** the set into Dora's spike: hold ↑ as you set for a high one, ↓ for a quick one */
 export type SetKind = 'normal' | 'high' | 'quick';
 /** time to the spike, the ball's peak, and how it changes the blockers' read, their stuff and their dig odds (1 = as before) */
@@ -119,8 +122,10 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const G: G = { mode: 'menu', club: CLUBS[1], story: false, us: 0, them: 0, serve: 'us', run: false, paused: false, over: false,
     meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: mateSel(), earned: 0, meterTold: false, setTold: false, skipped: false, st: freshStats(), sets: { normal: 0, high: 0, quick: 0 } };
   const shoe = () => SHOES[P.shoesOn];
-  const winOf = (kind: string) => ((P.assist ? .2 : .14) + P.tape * .025) * (kind === 'dig' ? (.85 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 : 0)) : 1);
-  const reachOf = (kind: string) => .8 + (kind === 'dig' ? .1 + P.knees * .15 : 0);
+  /* no timing: a ball that reaches a player standing in its ring is played. Within the perfect spot it is a perfect
+     touch; anywhere else in the ring, a good one. Tape widens the spot, knee guards (and Mochi) the dig spot and reach. */
+  const perfR = (kind: string) => ((P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04) * (kind === 'dig' ? (1 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 : 0)) : 1);
+  const reachOf = (kind: string) => .72 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 : 0);
   const blockReach = () => .6 + (G.mateNow.id === 'kopi' ? .6 : G.mateNow.id === 'boon' ? .35 : 0);
   const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
 
@@ -146,6 +151,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /* ---------- engine state ---------- */
   let clock = 0, B: Flight | null = null, lastB: Flight | null = null, need: Need | null = null, threat: Threat | null = null, ctrl: string | null = null, touch = 0, timers: { t: number; f: () => void }[] = [];
   const ball = { x: 3, z: 2, h: 0, spin: 0 };
+  /** our serve waits for Space (or tosses itself after a while): this starts the toss */
+  let toss: (() => void) | null = null;
   let ballOn = false, trailKind: string | null = null, fx: Fx[] = [], shake = 0, callT = 0, tickT = 0;
   let call = '', ticker: { head: string; text: string } | null = null;
   /** views every 1/60 s, 10 s deep: the ball trail reads the last few, replays start as far back as the play they show */
@@ -153,6 +160,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** this rally's highlights for the replay: our dig (when, and whether perfect), and how many perfect touches in a row we have this possession */
   let dig: { t: number; perfect: boolean } | null = null, chain = 0;
   const K: Record<string, boolean> = {};
+  /** when each key went down: a set is chosen only by an arrow pressed after the setter's feet planted */
+  const downAt: Record<string, number> = {};
   let beforeStep: (() => void) | null = null;
   const after = (t: number, f: () => void) => timers.push({ t: clock + t, f });
   function fly(to: { x: number; z: number; h?: number }, T: number, peak: number, then?: () => void) { B = { x0: ball.x, z0: ball.z, h0: ball.h, x1: to.x, z1: to.z, h1: to.h || 0, t0: clock, T: Math.max(.05, T), peak, then }; ballOn = true; }
@@ -171,7 +180,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const n: Need = { x: L.x, z: L.z, Tc: clock + T, kind, swung: false, who: ctrl, miss: null, showAt: o.showAt || 0, prejump: false, set: o.set };
     need = n; threat = null;
     trailKind = o.trail || null;
-    fly({ x: L.x, z: L.z, h: hc }, T, peak, () => { if (need === n) fall(n); });
+    fly({ x: L.x, z: L.z, h: hc }, T, peak, () => { if (need === n) arrive(n); });
   }
   function fall(n: Need) {
     const o = lastB || { x0: ball.x, z0: ball.z };
@@ -189,17 +198,39 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const az = (K.ArrowUp || K.KeyW) ? 1 : (K.ArrowDown || K.KeyS) ? -1 : 0;
     return { ax, az };
   }
+  /** Space: a block when the red lane is up, otherwise Dora's call to spike the set (any time while it is in the air;
+   *  the arrow held now picks the corner). Every other touch plays itself when the ball arrives. */
   function press() {
     if (!G.run || G.paused) return;
-    if (threat && !threat.done && ctrl === 'dora' && A.dora.h === 0 && !threat.jumped) { threat.jumped = clock; jump(A.dora, 'block'); sfx('jump'); return; }
-    const n = need; if (!n || n.swung || clock < n.showAt) return;
-    const e = clock - n.Tc; if (e < -.6) return;
-    n.swung = true;
-    const p = A[ctrl!], d = Math.hypot(p.x - n.x, p.z - n.z), W = winOf(n.kind);
-    const missPose = n.kind === 'dig' ? 'dig' : n.kind === 'spike' ? null : 'kick';
-    if (Math.abs(e) > W) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = e < 0 ? 'Swung too early' : 'Too late'; if (G.mode === 'match') G.st.misses++; say(n.miss, 1); sfx('whiff'); return; }
-    if (d > reachOf(n.kind)) { if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1); n.miss = 'Out of reach'; if (G.mode === 'match') G.st.misses++; say(n.miss, 1); sfx('whiff'); return; }
-    const q = Math.abs(e) <= PERF ? 2 : 1;
+    if (toss) { const f = toss; toss = null; return f(); }
+    if (threat && !threat.done && ctrl === 'dora' && A.dora.h === 0 && !threat.jumped) {
+      threat.jumped = clock; jump(A.dora, 'block'); sfx('jump');
+      A.dora.x = clamp(A.dora.x + clamp(threat.x - A.dora.x, -.25, .25), .2, CW - .2);   // a lunge toward the lane
+      return;
+    }
+    const n = need; if (!n || n.kind !== 'spike' || n.swung || clock < n.showAt) return;
+    n.swung = true; n.aim = keysAim(); say('Spike!', .5);
+  }
+  /** the ball reaches the ring: played if the player is in it, quality by how close to the middle */
+  function arrive(n: Need) {
+    const p = A[n.who], d = Math.hypot(p.x - n.x, p.z - n.z);
+    if (d > reachOf(n.kind)) {
+      const missPose = n.kind === 'dig' ? 'dig' : n.kind === 'spike' ? null : 'kick';
+      if (missPose) act(p, missPose, .4, n.x < p.x ? -1 : 1);
+      n.miss = d > reachOf(n.kind) + .9 ? 'Too far from the ring' : 'Just outside the ring';
+      if (G.mode === 'match') G.st.misses++; say(n.miss, 1.1); sfx('whiff');
+      return fall(n);
+    }
+    touchBall(n, d <= perfR(n.kind) ? 2 : 1);
+  }
+  function touchBall(n: Need, q: number) {
+    const p = A[n.who];
+    if (n.kind === 'spike' && !n.swung) {   // no call: Dora just kicks it safely over
+      need = null; G.rally++; if (G.mode === 'match') G.st.touches++;
+      act(p, 'kick', .38); sfx('kick', 1); say('Safe kick over', .9);
+      if (G.mode === 'drill') return drillResult(false, 'Press Space while the set is in the air to spike.');
+      return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1);
+    }
     need = null; G.rally++;
     if (G.mode === 'match') {
       G.st.touches++; if (q === 2) G.st.perfect++; if (n.kind === 'dig') G.st.digs++;
@@ -208,9 +239,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + .45 + P.ball * .12); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
     p.snap = { x: n.x, z: n.z, until: clock + .09 };
-    const { ax, az } = keysAim(), kind = n.kind;
+    const now = keysAim(), kind = n.kind;
+    const ax = now.ax || (n.aim ? n.aim.ax : 0), az = now.az || (n.aim ? n.aim.az : 0);
     if (kind === 'serve') {
+      q = rnd() < (G.mateNow.id === 'tupai' ? .55 : .35) ? 2 : 1;   // a serve plays itself: Tupai's are more often perfect
       act(p, 'serve', .45); sfx('kick', q);
+      if (n.lob) { say('A soft lob. Press Space to serve properly', 1.4); return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1); }
       const tx = LANES[ax + 1] + rr(-.4, .4), tz = az < 0 ? rr(7.6, 8.4) : az > 0 ? rr(12.2, 12.9) : rr(10, 11.8);
       return sendOver({ x: tx, z: tz }, q === 2 ? .85 : 1.05, q === 2 ? .9 : 1.4, 'serve', q);
     }
@@ -239,10 +273,13 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const L = { x: clamp(tgt.x, .6, CW - .6) + rr(-err, err), z: (spikeNext ? 5.7 : clamp(tgt.z, 1, 6)) + rr(-err, err) };
     if (!spikeNext) {
       incoming(L, .95, 2.4, 'recv', nxt);
-      if (G.mode === 'match' && !G.setTold) { G.setTold = true; tick('Setting next: hold ↑ as you kick for a high set (more time to reach), ↓ for a quick set (the blockers rarely get there).', 5); }
+      if (G.mode === 'match' && !G.setTold) { G.setTold = true; tick('Setting next: hold ↑ as the ball reaches you for a high set (more time to reach), ↓ for a quick set (the blockers rarely get there).', 5); }
       return;
     }
-    const sk: SetKind = G.mode === 'match' ? (az > 0 ? 'high' : az < 0 ? 'quick' : 'normal') : 'normal', S = SETS[sk];
+    // only an arrow pressed once the setter's feet are planted picks a set; one held from running in does not
+    const since = n.plantAt ?? n.Tc - PLANT, fresh = (c: string[]) => c.some((k) => K[k] && downAt[k] >= since);
+    const up = fresh(['ArrowUp', 'KeyW']), dn = fresh(['ArrowDown', 'KeyS']);
+    const sk: SetKind = G.mode === 'match' ? (up ? 'high' : dn ? 'quick' : 'normal') : 'normal', S = SETS[sk];
     if (G.mode === 'match') { G.sets[sk]++; if (sk !== 'normal') say(sk === 'high' ? 'High set' : 'Quick set', .8); }
     incoming(L, S.T, S.peak, 'spike', nxt, { set: sk });
   }
@@ -257,7 +294,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode === 'drill') {
       const d = G.drill!;
       fly(L, T, peak, () => { puff(L.x, L.z, 5); sfx('bounce'); });
-      if (d.id === 'aim') { const ok = Math.abs(L.x - d.target!) < .9; drillResult(ok, ok ? 'Right in the corner!' : 'Not that corner. Hold ← or → as you press Space.'); }
+      if (d.id === 'aim' || d.id === 'serve') { const ok = Math.abs(L.x - d.target!) < .9; drillResult(ok, ok ? (d.id === 'serve' ? 'Served into the corner!' : 'Right in the corner!') : d.id === 'serve' ? 'Not that corner. Hold ← or → as the toss comes down.' : 'Not that corner. Hold ← or → as you press Space.'); }
       else drillResult(true, kind === 'serve' ? (q === 2 ? 'Perfect serve!' : 'Good serve.') : kind === 'drop' ? 'Soft drop. Lovely.' : 'Spiked over!');
       return;
     }
@@ -330,7 +367,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (!plain && p.retarget && rnd() < .55) after(Tset - .55, () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
       threat = t; ctrl = 'dora'; need = null;
       hitter.tx = lane; hitter.tz = 7.35;
-      say(drop ? 'Soft drop coming' : 'Spike coming: block the red lane!', 1.1);
+      say(drop ? 'Soft drop coming' : t.fake ? 'A fake! Wait for the lane to move' : 'Spike coming: block the red lane!', 1.1);
       after(Tset - .3, () => { if (!t.done) jump(hitter, p.header ? 'head' : 'spike'); });
       trailKind = null;
       fly({ x: lane, z: 7.35, h: 1.7 }, Tset, 3, () => resolveSpike(t, o));
@@ -352,7 +389,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     if (G.mode === 'drill') {
       fly({ x: clamp(t.x + rr(-.5, .5), .5, CW - .5), z: rr(2, 4), h: 0 }, .55, .25, () => puff(ball.x, ball.z, 6));
-      const why = !t.jumped ? 'Press Space as the otter kicks.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts ? 'Jumped too early. Wait for the kick.' : 'Jumped too late.';
+      const why = !t.jumped ? 'Press Space as the lane by the net turns gold.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts ? 'Jumped too early. Wait for the kick.' : 'Jumped too late.';
       return drillResult(false, why);
     }
     if ((G.mode as string) !== 'drill' && !plain && rnd() < p.err) {
@@ -383,13 +420,15 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     trailKind = null;
     if (G.serve === 'us') {
       ctrl = 'mate'; ball.x = HOME.enzo[0] + .2; ball.z = HOME.enzo[1] - .3; ball.h = .8; ballOn = true; B = null;
-      say('Your serve: Space as the toss drops into the ring', 1.6);
-      after(.9, () => {
+      say('Your serve: Space to toss, hold an arrow to aim', 2.4);
+      const f = () => {
         A.mate.x = HOME.mate[0]; A.mate.z = HOME.mate[1];
         ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9;
         act(A.enzo, 'toss', .3);
         incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate');
-      });
+      };
+      after(.5, () => { if (G.run && !G.over && G.serve === 'us' && !need) toss = f; });
+      after(4.5, () => { if (toss === f) { toss = null; f(); if (need) need.lob = true; } });   // waited too long: a soft lob
     } else {
       ctrl = null; ball.x = HOME.o3[0]; ball.z = HOME.o3[1]; ball.h = .6; ballOn = true; B = null;
       say(`${G.club.short} serve`, 1);
@@ -407,7 +446,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /* points */
   function point(us: boolean, why: string, o: { kind?: CallKind; replay?: boolean } = {}) {
     if (G.mode !== 'match' || !G.run || G.over) return;
-    need = null; threat = null; ctrl = null;
+    need = null; threat = null; toss = null; ctrl = null;
     G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
     const S = G.st; S.longest = Math.max(S.longest, G.lastRally);
     if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; }
@@ -459,7 +498,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       ball.spin += Math.hypot(ball.x - px, ball.z - pz) * 9;
       if (k >= 1) { const f = B.then; lastB = B; B = null; if (f) f(); }
     }
-    if (need && need.kind === 'spike' && !need.swung && !need.prejump && ctrl) {
+    if (need && need.kind === 'spike' && need.swung && !need.prejump && ctrl) {
       const a = A[ctrl], left = need.Tc - clock;
       if (a.h === 0 && left < .27 && left > .05 && Math.hypot(a.x - need.x, a.z - need.z) < reachOf('spike') * 1.25) { need.prejump = true; jump(a, 'spike'); }
     }
@@ -469,9 +508,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       let vx = 0, vz = 0; const sp = speedOf(a);
       if (a.snap && clock < a.snap.until) { const dx = a.snap.x - a.x, dz = a.snap.z - a.z; a.x += dx * .35; a.z += dz * .35; }
       else if (a.h > 0) { /* in the air: feet locked */ }
-      else if (!a.them && k === ctrl && G.run && !(k === 'mate' && need && need.kind === 'serve')) {
+      else if (!a.them && k === ctrl && G.run && !(k === 'mate' && (toss || (need && need.kind === 'serve')))) {
         const kx = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), kz = (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
-        if (kx || kz) { const m = Math.hypot(kx, kz); vx = kx / m * sp; vz = kz / m * sp; }
+        const planted = !!need && !threat && clock >= need.showAt && (need.Tc - clock < PLANT || (need.kind === 'spike' && need.swung)) && Math.hypot(a.x - need.x, a.z - need.z) <= reachOf(need.kind);
+        if (planted) { if (need!.plantAt == null) need!.plantAt = clock; /* feet planted in the ring: the arrows only aim */ }
+        else if (kx || kz) { const m = Math.hypot(kx, kz); vx = kx / m * sp; vz = kz / m * sp; }
         else if (P.assist && need && need.kind === 'dig' && clock >= need.showAt) { const dx = need.x - a.x, dz = need.z - a.z, m = Math.hypot(dx, dz); if (m > .12) { vx = dx / m * sp * .6; vz = dz / m * sp * .6; } }
         if (threat && k === 'dora') vz = 0;
       } else {
@@ -538,7 +579,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     emit({ type: 'result', won, firstWin, newBest });
   }
   function setPaused(on: boolean) { if (!G.run || G.over) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
-  function leave() { G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toMenu(); }
+  function leave() { G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toss = null; toMenu(); }
 
   /* ---------- training drills ---------- */
   function startDrills(i: number) { G.mode = 'drill'; G.story = false; G.club = CLUBS[1]; G.skipped = i > 0; }
@@ -549,12 +590,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.run = false;
     emit({ type: 'drillIntro', i });
   }
-  function drillStart() { G.run = true; G.paused = false; timers = []; need = null; threat = null; makeActors(); drillTick(); after(.5, drillNext); }
+  function drillStart() { G.run = true; G.paused = false; timers = []; need = null; threat = null; toss = null; makeActors(); drillTick(); after(.5, drillNext); }
   function drillSkip(i: number) { G.skipped = true; drillDone(i); }
   function drillTick() { const d = G.drill!; ticker = { head: 'Training', text: `${DRILLS[d.i].title} · ${d.got} of ${d.goal}` }; tickT = 0; }
   function drillNext() {
     if (G.mode !== 'drill' || !G.run) return;
-    const d = G.drill!; need = null; threat = null; trailKind = null;
+    const d = G.drill!; need = null; threat = null; toss = null; trailKind = null;
     homeAll(); for (const k in A) { A[k].x = A[k].tx; A[k].z = A[k].tz; A[k].h = 0; A[k].vh = 0; }
     if (d.id === 'recv' || d.id === 'move') {
       ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .6; ballOn = true; B = null; act(A.o3, 'serve', .4); sfx('kick', 1);
@@ -569,13 +610,16 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .5; ballOn = true; B = null;
       theirRally(A.o3, { plain: true, slow: true });
     } else if (d.id === 'serve') {
-      ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null; act(A.enzo, 'toss', .3);
-      incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.1, 1.6, 'serve', 'mate');
+      d.target = pick([LANES[0], LANES[2]]);
+      ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null;
+      say(d.target! < 3 ? 'LEFT corner: hold ←, press Space to toss' : 'RIGHT corner: hold →, press Space to toss', 3);
+      const f = () => { act(A.enzo, 'toss', .3); incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate'); };
+      toss = f; after(5, () => { if (toss === f) { toss = null; f(); } });
     }
   }
   function drillResult(ok: boolean, msg: string) {
     if (G.mode !== 'drill' || !G.drill) return;
-    const d = G.drill; need = null; threat = null;
+    const d = G.drill; need = null; threat = null; toss = null;
     say(msg, 1.6);
     if (ok) { d.got++; sfx('coin'); } else sfx('groan');
     drillTick();
@@ -606,7 +650,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function reset() { Object.assign(P, { coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, mate: 'tupai', beaten: {}, drills: false, bests: {} }); save(); hud(); }
 
   /* ---------- input ---------- */
-  function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); K[code] = true; }
+  function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); if (!K[code]) downAt[code] = clock; K[code] = true; }
   function keyUp(code: string) { K[code] = false; }
   function releaseKeys() { for (const k in K) K[k] = false; }
 
@@ -614,7 +658,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function snapshot() {
     return { mode: G.mode, run: G.run, paused: G.paused, over: G.over, clock,
       us: G.us, them: G.them, log: G.log.slice(), meter: G.meter, club: G.club.id, ctrl,
-      need: need && { x: need.x, z: need.z, Tc: need.Tc, kind: need.kind, swung: need.swung, showAt: need.showAt },
+      need: need && { x: need.x, z: need.z, Tc: need.Tc, kind: need.kind, swung: need.swung, showAt: need.showAt }, toss: !!toss,
       threat: threat && { x: threat.x, Ts: threat.Ts, jumped: !!threat.jumped, fake: threat.fake, switched: threat.switched, done: threat.done },
       me: ctrl && A[ctrl] ? { x: A[ctrl].x, z: A[ctrl].z, h: A[ctrl].h } : null,
       drill: G.drill && { id: G.drill.id, got: G.drill.got, goal: G.drill.goal, target: G.drill.target } };
@@ -622,9 +666,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** the court's marks for the scene: the landing rings, the red lane and the aim drill's corner */
   function marks() {
     return {
-      need: need && G.run && !need.swung && clock >= need.showAt ? { x: need.x, z: need.z, r: reachOf(need.kind), tl: need.Tc - clock, inW: Math.abs(need.Tc - clock) <= winOf(need.kind) } : null,
+      need: need && G.run && !need.swung && clock >= need.showAt ? { x: need.x, z: need.z, r: reachOf(need.kind), tl: need.Tc - clock, inW: Math.hypot(A[need.who].x - need.x, A[need.who].z - need.z) <= perfR(need.kind), pr: perfR(need.kind) } : null,
       threat: threat && G.run && !threat.done ? { x: threat.x, now: Math.abs(clock - threat.Ts) <= blockWin(), ask: threat.fake && !threat.switched && clock > threat.Ts - .9 } : null,
-      aim: G.mode === 'drill' && G.drill && G.drill.id === 'aim' && G.drill.target != null && G.run ? G.drill.target : null,
+      aim: G.mode === 'drill' && G.drill && (G.drill.id === 'aim' || G.drill.id === 'serve') && G.drill.target != null && G.run ? G.drill.target : null,
     };
   }
 

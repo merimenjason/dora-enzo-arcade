@@ -7,17 +7,20 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 ## Rules
 
 - Each side has three players and up to three touches: receive, set, then spike or kick over. We control one of Dora (spiker, at the net), Enzo (setter) and the chosen teammate (back), and control passes to whoever the ball is coming to.
-- When a ball is coming to us, a white ring marks where it lands and a gold ring shrinks onto it. Run into the ring and press Space as they meet.
-  - The window is ±0.20 s with assist on and ±0.14 s with it off. Mueller tape adds 0.025 s a level.
-  - Within ±0.05 s is perfect.
-  - Reach is 0.8 m, plus extra for digs.
-  - Too early, too late or out of reach is a miss, and the miss is named.
-- Hold ← or → as Dora spikes or a serve goes up to aim it, ↓ for a soft drop and ↑ to go deep.
-- On our set (the second touch), hold ↑ for a **high set** or ↓ for a **quick set**; nothing held is the normal set, unchanged. `SETS` holds the numbers: the time to Dora's spike (1.05 s normal, 1.45 s high, 0.75 s quick), the ball's peak, and multipliers on the blockers' read (high 1.25, quick 0.45), their stuff (quick 0.8) and their dig odds against the spike (high 0.8). The first set of each match puts the choice in the ticker. A casual bot that just plays (holding arrows only to run) picked a non-normal set 5 times in about 1,690 sets. Bots that always set high or always quick both still beat the first six clubs: quick set did best against the Macaques and Pangolins (21–6.9 and 21–4.9, against 21–9.3 and 21–9.0 with the normal set) and worst against the Otters and Mousedeer; high set did best against the Pangolins (21–7.0) and was worse elsewhere for a bot that never needs the extra time.
-- **Gamepad**: any standard-mapping pad. `padCodes` in the engine turns it into keys: the left stick (past half-way) or the D-pad are the arrows, A is Space, B is Back and Start is Esc. The page polls it every frame and sends each change through the keyboard's own handlers, so aiming, soft drops and set choice work the same way. On a menu, dialogue, result or pause screen, the stick moves the focus between buttons, A presses the focused one and B presses Back, Skip or Menu.
-- When the rivals set up a spike, a red lane lights up. Move Dora into it and press Space as the lane by the net turns gold to block. Some clubs fake the lane or switch it late.
+- **No timing.** Takraw is a reaction game: when a ball is coming to us, a white ring marks where it lands. A player standing in the ring when it arrives plays it by themselves (`arrive` in the engine). Changed on 09-12-2026; before that, a gold ring shrank onto the white one and every kick was a timed Space press.
+  - Reach (the white ring) is 0.72 m, 0.78 m with assist, plus 0.1 m and 0.15 m a knee-guard level on digs.
+  - The middle of the ring is the perfect spot (`PERF_R`, 0.2 m; 0.24 m with assist, 0.04 m more a tape level, bigger on digs with knee guards or Mochi). It fills gold while the player stands in it, and a touch there is perfect.
+  - Outside the ring is a miss, named "Just outside the ring" (within 0.9 m of it) or "Too far from the ring".
+  - In the last 0.35 s (`PLANT`), a player already in the ring plants their feet: the arrows aim and no longer move them.
+- **Space** is for three things only:
+  - **The spike call.** While Enzo's set is in the air, press Space at any time; the arrow held then aims (← or → for a corner, ↓ for a soft drop, ↑ deep). Once Dora is in the ring after the call, her feet stay put. Without a call she plays a safe kick over, a free ball for the rivals.
+  - **The block**, below.
+  - **The toss.** On our serve, Space tosses and the serve plays itself, aimed by the arrow held as it lands. If nobody presses for 4 s, Enzo tosses anyway and the serve is a soft lob (a free ball). A serve is perfect 55% of the time with Tupai and 35% with anyone else.
+- On our set (the second touch), press ↑ for a **high set** or ↓ for a **quick set** once the setter's feet are planted; nothing pressed, or an arrow held from running in, is the normal set. `SETS` holds the numbers: the time to Dora's spike (1.05 s normal, 1.45 s high, 0.75 s quick), the ball's peak, and multipliers on the blockers' read (high 1.25, quick 0.45), their stuff (quick 0.8) and their dig odds against the spike (high 0.8). The first set of each match puts the choice in the ticker. Only an arrow pressed after the feet plant counts, so a casual bot that just plays (holding arrows only to run) picks the normal set every time. (With the timed kick it picked a non-normal set 5 times in about 1,690 sets.) Bots that always set high or always quick both still beat the first six clubs: quick set did best against the Macaques and Pangolins (21–6.9 and 21–4.9, against 21–9.3 and 21–9.0 with the normal set) and worst against the Otters and Mousedeer; high set did best against the Pangolins (21–7.0) and was worse elsewhere for a bot that never needs the extra time.
+- **Gamepad**: any standard-mapping pad. `padCodes` in the engine turns it into keys: the left stick (past half-way) or the D-pad are the arrows, A is Space, B is Back and Start is Esc. The page polls it every frame and sends each change through the keyboard's own handlers, so aiming, the spike call, soft drops and set choice work the same way. On a menu, dialogue, result or pause screen, the stick moves the focus between buttons, A presses the focused one and B presses Back, Skip or Menu.
+- When the rivals set up a spike, a red lane lights up. Move Dora into it and press Space as the lane by the net turns gold to block (±0.15 s, ±0.19 s with assist). The press lunges Dora up to 0.25 m toward the lane. Some clubs fake the lane or switch it late, and a fake is called out ("A fake! Wait for the lane to move").
 - Each perfect kick fills the Sepak meter. A full meter (5) turns Dora's next spike into the Gunting scissor kick, which is far harder to return.
-- A match goes to 21. The team that scores serves, you must win by two, and the cap is 25. We serve first: Enzo tosses and the back player kicks, and a serve not played is a fault.
+- A match goes to 21. The team that scores serves, you must win by two, and the cap is 25. We serve first: Enzo tosses when you press Space and the back player serves.
 - Coins:
   - 2 for each of our points;
   - a win adds 10 in a quick match, 25 in the story's first season or 35 in season two;
@@ -54,13 +57,13 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 
   Better shoes run faster and jump higher. Shoes bought once can be worn again for free.
 - **Upgrades**, three levels each:
-  - McDavid knee guards (15/30/50): bigger dig window and reach;
-  - Mueller ankle tape (10/25/45): wider timing window;
+  - McDavid knee guards (15/30/50): bigger perfect spot and reach on digs;
+  - Mueller ankle tape (10/25/45): bigger perfect spot;
   - Marathon competition ball (20/40/70): faster spikes and a quicker meter.
 - **Teammates**:
   - Tupai: sharp serves;
   - Kopi: wider block;
-  - Mochi: bigger dig window;
+  - Mochi: bigger perfect spot on digs;
   - Lulu: sets land on Dora's spot;
   - Ah Boon the capybara: wider block, but a slightly slower team.
 
@@ -92,10 +95,10 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 ## Tests
 
 - `npm run test:takraw` runs `tests/takraw.mjs`, the rules suite: scoring, the serve, win by two, the cap, coins, story progress, the save loader, the kit shop, drills passing and failing, and determinism. It then runs a quick bot sweep.
-- `npm run bot:takraw` runs `tests/takraw-bot.mjs`, with eight seeds a club by default. It uses the prototype's human-like bot: reaction delay, timing noise and position noise, plus a late block against fakes.
+- `npm run bot:takraw` runs `tests/takraw-bot.mjs`, with eight seeds a club by default. It uses a human-like bot: reaction delay and position noise, a spike call some time after it reacts, block timing noise, and a late block against fakes. With touches automatic, position decides most points.
   - The casual bot beats the first six clubs.
   - The Geckos are close.
-  - An idle player loses about 0–21.
+  - An idle player loses every match, scoring at most 10 from rival errors and balls hit straight at a player.
 
   The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close.
 - `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load.

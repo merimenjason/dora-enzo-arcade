@@ -185,7 +185,7 @@ export default function TakrawPage() {
         return <button key={u.id} type="button" className="tk-card" data-u={u.id} disabled={max || P.coins < cost} onClick={() => { G.buyUpgrade(u.id); flush(); refocus(); }}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-lv">{[0, 1, 2].map((j) => <i key={j} className={j < lv ? 'tk-f' : ''} />)}</span><span className="tk-buy">{max ? 'Max level' : `Level ${lv + 1} · ${cost} coins`}</span></span></button>; })}
     </div>;
     return <div className="tk-set">
-      <label><input type="checkbox" id="sA" checked={P.assist} onChange={(e) => { G.setSetting('assist', e.target.checked); flush(); refocus(); }} /><span>Assist<small>Wider timing windows, and your player runs toward digs by themselves.</small></span></label>
+      <label><input type="checkbox" id="sA" checked={P.assist} onChange={(e) => { G.setSetting('assist', e.target.checked); flush(); refocus(); }} /><span>Assist<small>A bigger perfect spot and a little more reach, and your player runs toward digs by themselves.</small></span></label>
       <label><input type="checkbox" id="sS" checked={P.sound} onChange={(e) => { G.setSetting('sound', e.target.checked); flush(); if (e.target.checked) audioOn(); refocus(); }} /><span>Sound<small>Kicks, whistles and the crowd.</small></span></label>
       <label><input type="checkbox" id="sR" checked={P.replays} onChange={(e) => { G.setSetting('replays', e.target.checked); flush(); refocus(); }} /><span>Replays<small>Slow-motion replay of kills, aces, blocks, great digs and long rallies. Space skips.</small></span></label>
       <button type="button" id="sX" onClick={() => { if (!resetArm) { armReset(); return; } setResetArm(false); G.reset(); flush(); if (!G.G.run) menu(); }}>{resetArm ? 'Tap again to erase progress, coins and kit' : 'Reset progress'}</button>
@@ -274,7 +274,7 @@ export default function TakrawPage() {
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
               <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
-            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span><kbd>Space</kbd> kick · spike · block</span><span>Hold an arrow as you spike or serve to aim; <kbd>↓</kbd> plays it short</span><span>As you set: <kbd>↑</kbd> high set, <kbd>↓</kbd> quick set</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause</span></div>
+            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span><span>Hold an arrow as you call it to aim; <kbd>↓</kbd> plays it short</span><span>Under the set: tap <kbd>↑</kbd> high, <kbd>↓</kbd> quick</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause</span></div>
           </div>
           <aside className="tk-panel">
             <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
