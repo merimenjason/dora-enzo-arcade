@@ -3,13 +3,13 @@
 // a valve as Dora then Enzo, the s3 hatch, the s4 pump and its peel, a trolley, a gondola, swimming, the line launcher,
 // hitting an enemy); Esc pause; save, reload and Continue at the bell; readable text on every overlay; and a
 // screenshot of every room in both states. Needs a dev server (BASE_URL, default http://localhost:3432/the-ship) and
-// Playwright. SHOTS=<dir> overrides where screenshots go. Missing painted files are listed at the end, not failed.
+// Playwright. Screenshots go to .checks/the-ship-shots; SHOTS=<dir> overrides it. Missing painted files are listed at the end, not failed.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = (process.env.PLAYWRIGHT_FROM ? createRequire(process.env.PLAYWRIGHT_FROM) : require)('playwright');
 const url = process.env.BASE_URL ?? 'http://localhost:3432/the-ship';
-const SHOTS = process.env.SHOTS ?? '/Users/jasonchua/arcade-protos/the-ship/shots';
+const SHOTS = process.env.SHOTS ?? '.checks/the-ship-shots';
 mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch({ args: ['--mute-audio'] });
