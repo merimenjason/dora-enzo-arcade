@@ -300,7 +300,7 @@ export class Ship {
     let c0 = th.c, c1 = th.c; const row = this.grid.t[th.r];
     while (c0 > 0 && row[c0 - 1] === 'r') c0--;
     while (c1 < COLS - 1 && row[c1 + 1] === 'r') c1++;
-    const y = (th.r + 1) * TILE - 12;
+    const y = (th.r + 1) * TILE;
     const pts = [{ x: c0 * TILE + 20, y }, { x: c1 * TILE + 20, y }];
     const len = pts[1].x - pts[0].x, s = th.x - pts[0].x;
     return { id: th.id, kind: 'trolley', pts, s, len, target: s, rider: false, idle: 0, moving: false };
@@ -417,12 +417,16 @@ export class Ship {
     // X: machines first, then vehicles, then rings, then the swing
     const near = this.nearMachine();
     const veh = this.nearVeh();
-    const ring = this.lead === 'dora' && this.ab.line ? this.pickRing(null, i) : null;
+    // a foe in swing reach takes X before the line launcher, so Dora can fight under a mooring ring
+    const ring = this.lead === 'dora' && this.ab.line && !this.foeInReach() ? this.pickRing(null, i) : null;
     if (near) this.prompt = this.machinePrompt(near);
     else if (veh) this.prompt = this.ab[veh.kind] ? `X: ride the ${veh.kind}` : '';
     else if (ring && this.atk <= 0) this.prompt = 'X: fire the line';
     if (i.act && this.atk <= 0) {
-      if (near) { this.useMachine(near); return; }
+      // a breaker still guarded by its boss only gives the hint, and X still swings (the keeper is dizzy right beside it)
+      const guarded = near?.k === 'E' && !!this.boss && !this.woke[this.def.area];
+      if (near && !guarded) { this.useMachine(near); return; }
+      if (near) this.useMachine(near);
       if (veh) { this.boardVeh(veh); return; }
       if (ring) { this.zip = ring; this.events.push('line'); return; }
       if (this.ab.line && this.lead === 'enzo' && this.rings.length && this.rings.some((r) => Math.hypot(r.x - b.x, r.y - (b.y - BH / 2)) < LINE_RANGE)) this.hint('enzoline', "The line launcher is Dora's. Tab to swap.");
@@ -541,7 +545,7 @@ export class Ship {
   }
   /** after the ending: keep exploring with the ship back on its towers */
   keepExploring() {
-    this.landed = true;
+    this.landed = true; this.woke.sky = true;
     this.loadRoom('p5');
     const bell = this.grid.things.find((t) => t.k === 'B')!;
     this.b = newBody(bell.x, this.floorBelow(bell.c, bell.r)); this.safe = { x: this.b.x, y: this.b.y };
@@ -566,6 +570,11 @@ export class Ship {
   leaveVeh() { if (this.riding) { this.riding.rider = false; this.riding.idle = 0; this.riding = null; } }
 
   /* ── combat ── */
+  foeInReach() {
+    const b = this.b, reach = this.lead === 'dora' ? 54 : 42;
+    const ax0 = b.face > 0 ? b.x : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x, ay0 = b.y - BH - 10, ay1 = b.y + 4;
+    return this.foes.some((f) => { if (f.dead || f.hp <= 0) return false; const [w, h] = FOE_SIZE[f.kind]; return f.x + w / 2 > ax0 && f.x - w / 2 < ax1 && f.y > ay0 && f.y - h < ay1; });
+  }
   attackHits() {
     const b = this.b, reach = this.lead === 'dora' ? 54 : 42;
     const ax0 = b.face > 0 ? b.x : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x, ay0 = b.y - BH - 10, ay1 = b.y + 4;
@@ -588,6 +597,7 @@ export class Ship {
           if (this.lead !== 'enzo') { this.hint('brake', "The brake bolts need a spanner. Tab to Enzo!"); return; }
           this.damageBoss(B);
         } else if (B.id === 'winch') {
+          if (B.st === 'bite' && this.lead !== 'dora') { this.hint('clutch', "The clutch lever wants a good whack with Dora's suitcase. Tab to Dora!"); return; }
           if (B.st === 'bite') { B.st = 'clutch'; B.t = this.settings.assist ? 8 : 5; this.events.push('clank'); if (!this.seen['talk:winch_brake']) { this.seen['talk:winch_brake'] = true; this.queueTalk('winch_brake'); } else this.say('Clutch free! Enzo: the brake valve.'); }
           else if (B.st === 'clutch') { if (this.lead !== 'enzo') this.hint('winchbrake', 'The brake valve is a spanner job. Tab to Enzo!'); else this.damageBoss(B); }
         } else this.damageBoss(B);
@@ -609,7 +619,11 @@ export class Ship {
   }
   damageBoss(B: Boss) {
     B.hp--; B.hitT = 0.5; this.events.push('bosshit');
-    if (B.id === 'motor' || B.id === 'winch') { B.st = B.id === 'motor' ? 'idle' : 'swing'; B.t = 1.5; B.n = 0; }
+    // one hit per opening: every boss closes up again when struck, so each heart is its own small fight
+    if (B.id === 'motor' || B.id === 'winch') { B.st = B.id === 'motor' ? 'idle' : 'swing'; B.t = B.id === 'motor' ? 1.5 : 0; B.n = 0; }
+    else if (B.id === 'keeper') { B.st = 'walk'; B.t = 1.6; }
+    else if (B.id === 'crane') { B.st = 'rise'; }
+    else if (B.id === 'bridge') { B.st = 'idle'; B.t = 1.5; }
     if (B.hp <= 0) { B.dead = 1.6; B.st = 'broken'; this.events.push('bossdown'); }
   }
   bossDefeated(B: Boss) {
@@ -737,7 +751,7 @@ export class Ship {
     B.hitT = Math.max(0, B.hitT - DT);
     if (B.dead > 0) { B.dead -= DT; if (B.dead <= 0) this.bossDefeated(B); return; }
     if (!this.seen[`boss:${B.id}`]) { this.seen[`boss:${B.id}`] = true; this.queueTalk(`boss_${B.id}`); return; }
-    B.t -= DT;
+    if (B.id !== 'winch') B.t -= DT;   // the winch keeps its own clock (its swing counts up)
     const touch = (x: number, y: number, w: number, h: number) => b.x + BW / 2 > x - w / 2 && b.x - BW / 2 < x + w / 2 && b.y > y - h && b.y - BH < y;
     const floor = 640;
     if (B.id === 'keeper') {
@@ -760,7 +774,7 @@ export class Ship {
       if (B.st === 'drops') {
         if (!this.drops.length) {
           if (B.n >= 3) { B.st = 'brake'; B.t = A ? 4.5 : 3; this.events.push('open'); }
-          else if (B.t <= 0) { const lane = Math.max(3, Math.min(9, Math.floor(b.x / 120))); this.drops.push({ x: lane * 120 + 60, y: -60, vy: 0, st: 'warn', t: 0.9 * slow, lane }); B.n++; B.t = 0.5 * slow; }
+          else if (B.t <= 0) { const lane = Math.max(2, Math.min(9, Math.floor(b.x / 120))); this.drops.push({ x: lane * 120 + 60, y: -60, vy: 0, st: 'warn', t: 0.9 * slow, lane }); B.n++; B.t = 0.5 * slow; }
         }
       }
       if (B.st === 'brake' && B.t <= 0) { B.st = 'idle'; B.t = 1; }
@@ -778,8 +792,8 @@ export class Ship {
       else if (B.st === 'warn' && B.t <= 0) { B.st = 'sweep'; B.beamX = B.x + B.w / 2; this.events.push('beam'); }
       else if (B.st === 'sweep') {
         B.beamX += (A ? 520 : 700) * DT;
-        if (b.x > B.beamX - 30 && b.x < B.beamX + 30 && b.y > 600 && b.y - BH < 624) this.damage(1, B.beamX - 40);
-        if (B.beamX > W) { B.beamX = -1; if (B.n % 2 === 0 && this.foes.filter((f) => f.kind === 'drone' && f.hp > 0).length < 1) { this.foes.push({ id: 'summon', kind: 'drone', x: W - 140, y: floor, hx: W - 140, hy: floor, vx: 0, vy: 0, hp: 2, face: -1, st: 'walk', t: 1.5, hitT: 0, dead: 0 }); this.events.push('summon'); } B.st = 'peer'; B.t = A ? 3.5 : 2.5; }
+        if (b.x > B.beamX - 30 && b.x < B.beamX + 30 && b.y > B.y - 40 && b.y - BH < B.y - 16) this.damage(1, B.beamX - 40);   // the beam skims the bridge's own deck
+        if (B.beamX > W) { B.beamX = -1; if (B.n % 2 === 0 && this.foes.filter((f) => f.kind === 'drone' && f.hp > 0).length < 1) { this.foes.push({ id: 'summon', kind: 'drone', x: W - 140, y: B.y, hx: W - 140, hy: B.y, vx: 0, vy: 0, hp: 2, face: -1, st: 'walk', t: 1.5, hitT: 0, dead: 0 }); this.events.push('summon'); } B.st = 'peer'; B.t = A ? 3.5 : 2.5; }
       } else if (B.st === 'peer' && B.t <= 0) { B.st = 'idle'; B.t = 1.5; }
       if (touch(B.x, B.y, B.w - 30, B.h)) this.damage(1, B.x);
     } else if (B.id === 'winch') {
@@ -832,6 +846,8 @@ export class Ship {
 
   updateFollower() {
     const b = this.b, last = this.trail[this.trail.length - 1];
+    // the line launcher carries Dora alone: her partner waits on the last ledge and catches up when she lands
+    if (this.ring || this.zip) { this.fol.face = b.x >= this.fol.x ? 1 : -1; if (!['idle', 'climb', 'swim', 'trolley', 'gondola'].includes(this.fol.pose)) this.fol.pose = 'idle'; this.trail = []; return; }
     const pt: TrailPt = { x: b.x, y: b.y, pose: this.pose === 'wind' || this.pose === 'hit' || this.pose === 'work' ? 'idle' : this.pose, face: b.face };
     if (!last || Math.hypot(last.x - pt.x, last.y - pt.y) > 3 || last.pose !== pt.pose) this.trail.push(pt);
     if (this.trail.length > 240) this.trail.shift();
