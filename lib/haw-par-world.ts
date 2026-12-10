@@ -79,7 +79,7 @@ const R: Room[] = [
   },
   {
     id: 'p2', name: 'The Tiger Diorama', area: 'park', map: [1, 0], bg: 'park2',
-    grid: grid((b) => b.floor(17, 0, 11).floor(17, 15, 29).fill(12, 19, 3, 1, '.').fill(22, 11, 8, 9).fill(17, 14, 4, 1, '=').exit('L', 14, 16, '1').exit('R', 8, 10, '2')),
+    grid: grid((b) => b.floor(17, 0, 11).floor(17, 14, 29).fill(12, 19, 2, 1, '.').fill(22, 11, 8, 9).fill(17, 14, 4, 1, '=').exit('L', 14, 16, '1').exit('R', 8, 10, '2')),
     exits: { 1: ['p1', '1'], 2: ['p3', '1'] },
     ents: [
       { t: 'statue', id: 'g1', x: 18, y: 16, kind: 'guard', l: 15, r: 21 },
@@ -88,7 +88,7 @@ const R: Room[] = [
     ],
   },
   {
-    id: 'p3', name: 'The Laughing Pavilion', area: 'park', map: [2, 0], bg: 'park1',
+    id: 'p3', name: 'The Laughing Pavilion', area: 'park', map: [2, 0], bg: 'park1', flip: true, tint: 'rgba(150,70,20,0.28)',
     grid: grid((b) => b.fill(0, 11, 8, 9).floor(17, 8, 23).fill(9, 16, 15, 1, '^').fill(10, 12, 3, 1).fill(15, 13, 3, 1).fill(20, 12, 3, 1).fill(24, 12, 6, 8).fill(2, 6, 4, 1, '=').exit('L', 8, 10, '1').exit('R', 9, 11, '2')),
     exits: { 1: ['p2', '2'], 2: ['p4', '1'] },
     ents: [
@@ -109,7 +109,7 @@ const R: Room[] = [
     intro: [L('enzo', 'The big mural wall. Look, the painted crane moved! I think I could read my way into that painting one day.'), L('dora', 'Ah Ma first. The gate to the Courts is just ahead.')],
   },
   {
-    id: 'p5', name: 'Gate of the Ten Courts', area: 'park', map: [4, 0], bg: 'park2',
+    id: 'p5', name: 'Gate of the Ten Courts', area: 'park', map: [4, 0], bg: 'park2', flip: true, tint: 'rgba(120,10,20,0.3)',
     grid: grid((b) => b.floor(17).fill(24, 17, 1, 3, '.').ladder(24, 17, 18).exit('D', 24, 24, '2').exit('L', 14, 16, '1')),
     exits: { 1: ['p4', '2'], 2: ['c1a', '1'] },
     ents: [
@@ -126,14 +126,15 @@ const R: Room[] = [
     grid: grid((b) => b.floor(17).ladder(3, 0, 16).exit('U', 3, 3, '1').fill(26, 13, 4, 7).exit('R', 10, 12, '2')),
     exits: { 1: ['p5', '2'], 2: ['c1b', '1'] },
     ents: [
-      { t: 'statue', id: 'g1', x: 10, y: 16, kind: 'guard', l: 2, r: 25 },
+      { t: 'shrine', id: 's2', x: 6, y: 16 },
+      { t: 'statue', id: 'g1', x: 19, y: 16, kind: 'guard', l: 15, r: 25, sp: 0.7 },
       { t: 'mark', id: 'c1a', x: 22, y: 16, w: 3 },
-      hint(19, 13, 7, 4, 'Too high to jump. Freeze a statue on the floor mark and climb it.', { noflag: 'tip:froze' }),
+      hint(13, 13, 13, 4, 'Knock it (X) onto the gold floor mark: X again slides a dizzy statue. Then Tab, X to paint it.', { noflag: 'tip:froze' }),
     ],
     intro: [
       L('enzo', 'Knocked statues wake up again. But a stunned one I can paint still, right where it stands.'),
       L('enzo', 'Dora knocks it (X), then Tab to swap to me, and X to paint. It freezes into a step.'),
-      L('dora', 'That ledge is too high to jump. A statue frozen on that painted floor mark would make a step!'),
+      L('dora', 'That ledge is too high to jump. If I knock the statue onto that gold floor mark (a dizzy one slides when I knock it again), you paint it there and it makes a step!'),
     ],
   },
   {

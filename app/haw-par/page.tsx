@@ -112,6 +112,8 @@ export default function HawParPage() {
       const t = e.target as HTMLElement | null;
       const inPanel = panelRef.current !== '' || g.G.mode === 'title' || g.G.mode === 'ending';
       if (down) snd.audioOn();
+      // a key let go is always let go, whatever is on screen: a release swallowed by a dialog or a menu left the hero walking on her own
+      if (!down && GAMEKEYS.includes(e.code)) g.key(e.code, false);
       if (e.code === 'Escape' && down) {
         if (g.G.mode === 'play' || g.G.mode === 'dialog' || g.G.mode === 'ko') { e.preventDefault(); setPanel(panelRef.current === '' ? 'pause' : ''); }
         return;
@@ -170,7 +172,7 @@ export default function HawParPage() {
           {ui && (mode === 'play' || mode === 'dialog' || mode === 'ko') && (
             <>
               <div className="hp-hud hp-hud-l" aria-label="Hearts and abilities">
-                <div className="hp-hearts" data-hearts={ui.hearts}>{Array.from({ length: ui.maxHearts }, (_, i) => <Icon key={i} i={i < ui.hearts ? 0 : 1} size={30} />)}</div>
+                <div className="hp-hearts" data-hearts={ui.hearts}>{Array.from({ length: ui.maxHearts }, (_, i) => <span key={i} className="hp-heart" data-full={i < ui.hearts ? '1' : '0'}><Icon i={i < ui.hearts ? 0 : 1} size={30} /></span>)}</div>
                 <div className="hp-abils">
                   <span className={'hp-lead hp-lead-' + ui.lead}>{ui.lead === 'dora' ? 'Dora · X knocks' : 'Enzo · X paints'}</span>
                   {ui.abil.map((a) => <span key={a} title={`${ABIL_NAME[a as Ability]}: ${ABIL_KEYS[a as Ability]}`}><Icon i={ABIL_ICON[a as Ability]} size={28} /></span>)}
@@ -205,7 +207,7 @@ export default function HawParPage() {
             <div className="hp-over hp-ko" role="dialog" aria-label="Knocked out">
               <div className="hp-card">
                 <h2>Knocked flat!</h2>
-                <p>The joss sticks will put you back on your feet at the last shrine you lit.</p>
+                <p>You wake at the last joss-stick shrine you lit: <b>{ROOMS[g?.P.shrine.room ?? 'p1']?.name}</b>. Abilities and keepsakes you found stay yours.</p>
                 <button className="hp-btn hp-primary" onClick={() => { g?.revive(); stage.current?.focus(); }}>Back to the shrine <small>Space</small></button>
               </div>
             </div>
@@ -336,6 +338,7 @@ function pollPad(g: HawPar, onStart: () => void) {
   for (const [k, v] of Object.entries(want)) {
     if (!!padHeld[k] === v) continue;
     padHeld[k] = v;
+    if (!v) g.key(k, false);
     if (g.G.mode === 'dialog') { if (v && (k === 'Space' || k === 'KeyX')) g.advance(); continue; }
     if (g.G.mode === 'ko') { if (v && k === 'Space') g.revive(); continue; }
     g.key(k, v);
