@@ -4,6 +4,42 @@ Ideas for future games that haven't been built yet, newest first. Each comes wit
 
 Painted mock-ups (Codex) are in [`ideas/`](ideas/). There is a page with all of them and their interfaces at https://claude.ai/artifact/4jSWyhexvhzJtC67u7UUzM (private to the owner).
 
+## Metroidvanias (11-12-2026)
+
+Five pitches for a 2D side-view metroidvania set in Singapore. The user picked **Haw Par Afterhours** (art style approved) and **Marina Bay Sands: The Ship** (art style under review), to be built in parallel. Shared rules for both: direct controls with no momentum, a fixed camera per room (the screen flips between rooms, it doesn't scroll), one new ability or rule per area, a full animation set for every action, and a blind first-timer playtest of every room before handover.
+
+### Haw Par Afterhours (chosen)
+
+Mock-ups: `ideas/haw-par-park.webp`, `ideas/haw-par-mural.webp`.
+
+Haw Par Villa after closing. The painted statues wake up, and the Ten Courts of Hell are the map's lower floors. Dora and Enzo go down through the courts to bring back a grandparent's lost soul.
+
+- **Art style: painted concrete.** Everything except the heroes looks like the park's real statues: cement over wire, glossy house paint in flat red, jade, turquoise, flesh pink and gold, chipped to grey, stained with rust, with seams where limbs were joined. It is lit like a park at night, by floodlights from the ground, with hard shadows and black gaps between the pools of light. Dora and Enzo are the only soft, furry things. Statues animate stiffly in a few frames; the heroes get full sets. Lower courts are repainted redder and fresher; the bottom court looks wet.
+- **The mural.** One huge wall painting that you can step into from several places and come out of at others (fast travel and a second layer of the map). Inside, the world goes flat: brush outlines, temple-wall colours on cracked plaster, and the heroes become painted figures too.
+- **Readability rule** (from the park test screen): the surfaces you can stand on get one calm painted top edge; the busy streaked rock stays behind them.
+- **Statues as enemies and as terrain.** Dora knocks a waking statue's cracked paint loose; Enzo dabs fresh paint on the chips and it freezes again, where it stands, as a new platform. Where you put a statue to sleep is how you climb.
+- **Abilities** come from the statues you wake, one per area: the lantern (lights up hidden ledges in the dark gaps), the tiger's pounce (a long jump), the Monkey King's staff (vaults and long poles), the White Snake's slither (squeezes through cracks), the crane from the mural (a second jump, only inside the mural at first).
+- **The Ten Courts:** each court is a short area with one rule and a judge as its boss. Court 1 opens after the park; the mural links courts that are far apart.
+- **Dora** leads, carries the lantern and knocks paint loose. **Enzo** carries the paint pot and brush, sets statues back to sleep and reads the mural. Tab swaps who you control; the other follows.
+- **Outfits:** Dora in a red padded lantern-festival jacket, Enzo in an indigo night-watch coat.
+- **Main risk:** a hidden step nobody can find. The last Haw Par game had one, so every room gets a blind first-timer pass.
+
+### Marina Bay Sands: The Ship (chosen, art style under review)
+
+Mock-ups: `ideas/mbs-hotel.webp`, `ideas/mbs-hull.webp`.
+
+The SkyPark is a real ship that has been asleep on its three towers, and it is waking up. The map runs from the casino basement up through the hotel floors and the towers, out along the hull 200 m up; in the final third the ship lifts off.
+
+- **Proposed art style: brochure render over shipyard steel.** The hotel looks like a glossy architect's render (perfect glass, travertine, flawless reflections). As the ship wakes, that skin cracks and peels to show a Singapore shipyard underneath: red-oxide primer, navy-grey plate, weld beads, hazard stripes, orange sodium work lamps. The peel spreads as you progress, so the world turns from hotel into ship over the game. No brass, no steampunk.
+- **Abilities** come from the building's own kit: the luggage-trolley rail ride, the infinity-pool dive, the window-cleaning gondola.
+- **Outfits:** Dora in a bellhop jacket and pillbox cap, Enzo in shipyard overalls and a hard hat.
+
+### The other three
+
+- **Undertown: Below the Line** (`ideas/mv-undertown.webp`): the MRT tunnels, air-raid shelters, Deep Tunnel sewers and Jurong Rock Caverns as one world; trains still run to a timetable that sweeps whole tunnels.
+- **Bukit Timah Hollow** (`ideas/mv-bukit-timah.webp`): a climb from stream bed to canopy to the quarries; each ability is an animal friend (colugo glide, pangolin roll, hornbill lift, otter swim); macaques steal your gear.
+- **Pulau Ubin 1965** (`ideas/mv-ubin-1965.webp`): kampongs, mangroves and Chek Jawa; low tide opens paths over the flats and high tide floods them; the bumboat is the save point.
+
 ## Idle roguelites (19-11-2026)
 
 Games that play themselves while you do something else. You make a choice or two when you check in, the run goes on without you, and you come back to see how it went. Each run ends, and what it leaves behind carries over. Pixel art. Shared rules: a check-in takes a minute or two and asks at most one thing at a time; nothing is lost by being away (a run waits at a fork, and after an hour assist picks); the run is simulated from a seed and the clock, so it catches up at once in a closed tab; no notifications, timers or streaks. The third pitch, Tembusu, is built (game 106).
