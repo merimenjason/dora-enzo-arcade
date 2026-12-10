@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 11-12-2026
+
+### Added
+
+- **Takraw**: a crowd. Neighbours come down to watch from behind the far baseline: the void deck cat, an auntie with her kopi, an uncle in a singlet, twins with a cardboard heart, a grandma with a fan and a delivery rider. They cheer our points and groan at theirs. The cat watches training too, and in the night league one more turns up each week.
+
 ## 10-12-2026
 
 ### Fixed
