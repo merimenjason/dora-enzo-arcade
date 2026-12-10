@@ -1,6 +1,6 @@
 # Haw Par Afterhours
 
-Game 131, at `/haw-par`. A side-view metroidvania in Canvas 2D, set in Haw Par Villa in Singapore after closing time. The painted concrete statues wake up, and Ah Ma's soul has wandered down the Ten Courts of Hell. Dora and Enzo go down after her and must reach her before she drinks Meng Po's tea of forgetting at Court 10. The game is family friendly: the courts are dioramas and the judges are stern but fair, with no gore and no torture shown.
+Game 132, at `/haw-par`. A side-view metroidvania in Canvas 2D, set in Haw Par Villa in Singapore after closing time. The painted concrete statues wake up, and Ah Ma's soul has wandered down the Ten Courts of Hell. Dora and Enzo go down after her and must reach her before she drinks Meng Po's tea of forgetting at Court 10. The game is family friendly: the courts are dioramas and the judges are stern but fair, with no gore and no torture shown.
 
 The game is for desktop only. On a phone the page still loads without sideways scrolling, but there are no touch controls.
 
