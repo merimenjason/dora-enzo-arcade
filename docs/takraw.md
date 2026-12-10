@@ -82,7 +82,7 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 ## Poses
 
-Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Enzo also has `toss`, for the ball he tosses to our server (`EXTRA_POSES`). They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
 
 ## Match stats
 

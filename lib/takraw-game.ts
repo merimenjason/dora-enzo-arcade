@@ -61,9 +61,10 @@ export const AIM_LATCH = .35;
 export const BLOCK_EARLY = .5;
 export const HOME: Record<string, [number, number]> = { dora: [4.3, 5.3], enzo: [1.8, 5.3], mate: [3.05, 2.45], o1: [1.8, 8.1], o2: [4.3, 8.1], o3: [3.05, 10.95] };
 export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
-/** every sprite has these; Enzo alone also has `toss` (EXTRA_POSES), since he tosses for our serve */
+/** every sprite has these; Enzo alone also has `feed` and `toss` (EXTRA_POSES), since he tosses for our serve: both are
+ *  painted from the front, so he faces the server behind him as he holds the ball and lobs it, as a real feeder does */
 export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
-export const EXTRA_POSES: Record<string, string[]> = { enzo: ['toss'] };
+export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss'] };
 export const GAMEKEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 /** a standard-mapping gamepad as the keys it stands for: the left stick or D-pad are the arrows, A (or X on a
  *  PlayStation pad) is Space, B is Back, Start is Esc. The page sends these through the same keydown and keyup
@@ -436,6 +437,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.serve === 'us') {
       ctrl = 'mate'; ball.x = HOME.enzo[0] + .2; ball.z = HOME.enzo[1] - .3; ball.h = .8; ballOn = true; B = null;
       say('Your serve: Space to toss, hold an arrow to aim', 2.4);
+      act(A.enzo, 'feed', 4.6);   // turned round to face Tupai, ball in hand, until the toss
       const f = () => {
         A.mate.x = HOME.mate[0]; A.mate.z = HOME.mate[1];
         ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9;
@@ -653,7 +655,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null;
       say(d.target! < 3 ? 'LEFT corner: hold ←, press Space to toss' : 'RIGHT corner: hold →, press Space to toss', 3);
       const f = () => { act(A.enzo, 'toss', .3); incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate'); };
-      toss = f; after(5, () => { if (toss === f) { toss = null; f(); } });
+      act(A.enzo, 'feed', 5.1); toss = f; after(5, () => { if (toss === f) { toss = null; f(); } });
     }
   }
   function drillResult(ok: boolean, msg: string) {
