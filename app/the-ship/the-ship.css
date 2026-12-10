@@ -46,6 +46,8 @@
 
 /* the dialogue box */
 .sh-root .sh-talk{position:absolute;left:50%;bottom:3cqw;transform:translateX(-50%);width:min(880px,90%);display:flex;gap:16px;align-items:center;padding:clamp(10px,1.6cqw,18px)}
+/* when the heroes are in the lower half the dialogue moves up, under the goal line, so it never covers them */
+.sh-root .sh-talk.sh-top{bottom:auto;top:11cqw}
 .sh-root .sh-talk .sh-pics{display:flex;flex:none;gap:4px}
 .sh-root .sh-talk img{height:clamp(56px,9cqw,110px);width:auto;object-fit:contain;background:transparent}
 .sh-root .sh-talk img.sh-miss{width:clamp(40px,6cqw,70px);background:#ff00ff}

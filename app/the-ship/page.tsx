@@ -11,7 +11,7 @@ import './the-ship.css';
 
 const SET_KEY = 'the-ship-settings-v1';
 type Over = 'title' | 'pause' | 'settings' | 'controls' | 'map' | 'end' | null;
-type TalkView = { who: Who; text: string; n: number; of: number } | null;
+type TalkView = { who: Who; text: string; n: number; of: number; top: boolean } | null;
 declare global { interface Window { __ship?: () => unknown; __shipG?: Ship } }
 
 const SAVE_ON = new Set(['save', 'pickup', 'open', 'bossdown', 'done']);
@@ -148,8 +148,8 @@ export default function TheShipPage() {
       if (dirty) save();
       if (G.done && !G.landed && !overRef.current && !G.talk && !G.cut) setOver('end');
       // the dialogue box
-      const t = G.talk, sig = t && !G.title ? `${t.key}:${t.i}` : '';
-      if (sig !== talkSig) { talkSig = sig; setTalk(t && sig ? { who: t.lines[t.i][0], text: t.lines[t.i][1], n: t.i + 1, of: t.lines.length } : null); }
+      const t = G.talk, top = G.b.y > 420, sig = t && !G.title ? `${t.key}:${t.i}:${top}` : '';
+      if (sig !== talkSig) { talkSig = sig; setTalk(t && sig ? { who: t.lines[t.i][0], text: t.lines[t.i][1], n: t.i + 1, of: t.lines.length, top } : null); }
       render(cx, G);
       if (!drew) { drew = true; if (loaded) setReady(true); }
       raf = requestAnimationFrame(frame);
@@ -270,7 +270,7 @@ export default function TheShipPage() {
       </header>
       <div className="sh-stage" ref={stageRef} tabIndex={0} aria-label="The Ship game">
         <canvas ref={cvRef} width={1280} height={720} />
-        {talk && !over && <div className="box sh-talk" data-over="talk">
+        {talk && !over && <div className={`box sh-talk${talk.top ? ' sh-top' : ''}`} data-over="talk">
           <div className="sh-pics">{talk.who === 'both' ? <><Portrait key="d" who="dora" /><Portrait key="e" who="enzo" /></> : <Portrait key={talk.who} who={talk.who} />}</div>
           <div>
             <p className="sh-who">{NAME[talk.who]}</p>
