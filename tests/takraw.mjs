@@ -185,7 +185,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(g.G.log.filter((l) => l === '+ Ace!').length, st.aces, 'aces match the point log');
   eq(res.newBest, [], 'the first match against a club sets bests, not new bests');
   eq(g.P.bests.monitor, { margin: g.G.us - g.G.them, rally: st.longest, perfect: st.perfect }, 'the first match is the best so far');
-  for (const p of ['run1', 'run2', 'run3', 'run4', 'serve', 'set', 'land', 'toss', 'spike', 'cheer']) ok(poses.ours.has(p), `our side shows the ${p} pose`);
+  for (const p of ['run1', 'run2', 'run3', 'run4', 'serve', 'set', 'land', 'feed', 'toss', 'spike', 'cheer']) ok(poses.ours.has(p), `our side shows the ${p} pose`);
   for (const p of ['run1', 'run2', 'run3', 'run4', 'serve', 'set', 'land', 'spike', 'block']) ok(poses.theirs.has(p), `their side shows the ${p} pose`);
   // a weaker match next time keeps the old bests and names none; a better one names what improved
   g.P.bests.monitor = { margin: -3, rally: 2, perfect: 0 };
