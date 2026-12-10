@@ -208,6 +208,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr)];
   const missing = sprs.flatMap((s) => [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${s}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));
   eq(missing, [], 'every sprite has every pose');
+  const { CROWD_POSES } = await import('../.checks/takraw-game.js');
+  eq(CROWD.flatMap((k) => CROWD_POSES.map((p) => `crowd-${k}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url))), [], 'every spectator has all three poses');
 }
 /* set selection: press ↑ once your feet plant for a high set, ↓ for a quick one; nothing (or an arrow held from running in) is the old set */
 {
