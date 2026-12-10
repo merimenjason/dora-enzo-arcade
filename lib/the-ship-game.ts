@@ -212,7 +212,7 @@ export class Ship {
   foes: Foe[] = []; boss: Boss | null = null; vehs: Veh[] = []; rings: Ring[] = []; drops: Drop[] = [];
   riding: Veh | null = null; ring: Ring | null = null; zip: Ring | null = null;
   pose: Pose = 'idle'; poseT = 0; anim = 0;
-  atk = 0; atkHit = false; knock = 0; bellX = false; quiet = 0; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
+  atk = 0; atkHit = false; knock = 0; bellX = false; quiet = 0; enterT = 0; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
   trail: TrailPt[] = []; fol: TrailPt = { x: 120, y: 640, pose: 'idle', face: 1 };
   talk: Talk | null = null; talkQ: Talk[] = [];
   cut: { id: string; t: number } | null = null;
@@ -348,7 +348,7 @@ export class Ship {
     if (this.quiet > 0) { this.quiet -= DT; i = { ...i, jumpP: false, act: false, jump: i.jump && this.b.mode !== 'ladder' ? false : i.jump }; }
     this.time += DT;
     this.anim += DT;
-    this.inv = Math.max(0, this.inv - DT);
+    this.inv = Math.max(0, this.inv - DT); this.enterT = Math.max(0, this.enterT - DT);
     if (this.ko > 0) { this.ko -= DT; this.pose = 'ko'; if (this.ko <= 0) this.respawn(); return; }
     if (this.revive > 0) { this.revive -= DT; this.pose = 'revive'; this.updateWorld(); return; }
     if (i.swap) this.trySwap();
@@ -723,7 +723,7 @@ export class Ship {
       const [w, h] = FOE_SIZE[f.kind];
       const reach = f.kind === 'snake' && f.st === 'lunge' ? 46 : 0;
       const fx0 = f.x - w / 2 - (f.face < 0 ? reach : 0), fx1 = f.x + w / 2 + (f.face > 0 ? reach : 0);
-      if (!this.riding && b.x + BW / 2 > fx0 && b.x - BW / 2 < fx1 && b.y > f.y - h && b.y - BH < f.y) this.damage(1, f.x);
+      if (!this.riding && this.enterT <= 0 && b.x + BW / 2 > fx0 && b.x - BW / 2 < fx1 && b.y > f.y - h && b.y - BH < f.y) this.damage(1, f.x);
     }
     this.foes = this.foes.filter((f) => f.hp > 0 || f.dead > 0);
     if (this.boss) this.updateBoss(this.boss);
@@ -845,6 +845,7 @@ export class Ship {
     if (side === 'L' || side === 'R') { const s2 = { ...b }; this.unstickSide(s2); }
     this.placeFollower();
     this.events.push('room');
+    this.enterT = 1;   // a foe parked at the doorway can't hit you in your first second in a room
     const area = this.def.area;
     if (area !== prevArea && !this.seen[`area:${area}`]) { this.seen[`area:${area}`] = true; this.queueTalk(`area_${area}`); }
   }
