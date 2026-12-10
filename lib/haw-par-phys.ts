@@ -11,7 +11,7 @@ import { T, COLS, ROWS } from './haw-par-types.js';
 export const DT = 1 / 60;
 export const HW = 28, HH = 60, LOW_H = 26;
 export const PH = {
-  run: 230, low: 150, climb: 190, g: 2300, jump: 860, jumpCut: 470, maxFall: 1150,
+  run: 280, low: 150, climb: 190, g: 2300, jump: 860, jumpCut: 470, maxFall: 1150,
   pounceVx: 560, pounceVy: 560, vault: 1150, dj: 780, coyote: 0.12, buffer: 0.16,
 };
 

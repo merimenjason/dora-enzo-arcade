@@ -122,13 +122,14 @@ function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
   spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
   ctx.filter = 'none';
   if (s.hitT > 0.12) fx(ctx, 1, s.x - s.face * 10, s.y - z.h * 0.6, 70 * (1.2 - s.hitT), t);
-  // dizzy: three big stars round its head, slowing as it is about to wake
+  // dizzy: stars round its head that are the stun timer: they shrink as it runs down, and blink faster and faster at the end
   if (s.st === 'stun' && s.t < 900) {
-    const hy = s.y - z.h - 18, sp = s.t < 1.2 ? 2.2 : 4.5;
-    for (let k = 0; k < 3; k++) {
-      const a = t * sp + k * (Math.PI * 2 / 3), x = s.x + Math.cos(a) * 34, y = hy + Math.sin(a) * 9;
-      if (s.t < 1.2 && Math.floor(t * 6) % 2) continue;
-      fx(ctx, 0, x, y, 34, t);
+    const left = Math.max(0, Math.min(1, s.t / (s.tm || 1)));
+    const hy = s.y - z.h - 34, size = 18 + 20 * left, rx = 24 + 12 * left;
+    const blinkHz = s.t < 2 ? 4 + (2 - s.t) * 6 : 0;
+    if (!(blinkHz && Math.floor(t * blinkHz) % 2)) for (let k = 0; k < 3; k++) {
+      const a = t * 4 + k * (Math.PI * 2 / 3), x = s.x + Math.cos(a) * rx, y = hy + Math.sin(a) * 8;
+      fx(ctx, 0, x, y, size, t);
     }
   }
 }
@@ -300,7 +301,8 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
       // painted bright and outlined, with arrows over it until a frozen statue stands there
       ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = done ? '#e7b53c' : '#ffd23a'; ctx.fillStyle = done ? 'rgba(231,181,60,0.25)' : 'rgba(255,210,58,0.45)';
       ctx.fillRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.strokeRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.restore();
-      if (!done) for (let k = 0; k < e.w; k++) fx(ctx, 3, (e.x + k + 0.5) * T, (e.y + 1) * T - 60 - Math.abs(Math.sin(t * 3 + k)) * 10, 34, t);
+      // no arrow over a tile a statue stands on, so the arrows never mix with its dizzy stars
+      if (!done) for (let k = 0; k < e.w; k++) if (!G.st.some((q) => Math.abs(q.x - (e.x + k + 0.5) * T) < T * 0.9 && Math.abs(q.y - (e.y + 1) * T) < 8)) fx(ctx, 3, (e.x + k + 0.5) * T, (e.y + 1) * T - 60 - Math.abs(Math.sin(t * 3 + k)) * 10, 34, t);
       // the painted line that runs from a mark to the gate it opens
       const gate = room.ents.find((g) => g.t === 'gate' && 'mark' in g.need && g.need.mark === e.id);
       if (gate && gate.t === 'gate') {
@@ -336,7 +338,18 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     spr(ctx, B.cfg.judge, i, (p.x + 0.5) * T, (p.y + 1) * T + 4, 0.7, flip);
   }
 
-  // frozen statues are steps, so they sit behind the heroes standing on them
+  // the partner is furthest back: behind the painted steps and the statues, so he never hides the way up
+  const mural = !!room.mural;
+  const drawHero = (h: Hero) => {
+    const [sh, i] = heroFrame(h, mural, t, G.lanternUp);
+    const blink = h.inv > 0 && h.id === G.lead && Math.floor(t * 12) % 2 === 0, partner = h.id !== G.lead;
+    // a step back in the picture: a little darker, so the hero you steer always reads first
+    if (partner) ctx.filter = 'brightness(0.7)';
+    spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : partner ? 0.9 : 1);
+    ctx.filter = 'none';
+  };
+  drawHero(G.heroes[G.lead === 'dora' ? 'enzo' : 'dora']);
+  // frozen statues are steps, so they sit behind the hero standing on them
   for (const s of G.st) if (s.y < H + 100 && s.st === 'frozen') drawStatue(ctx, s, t);
 
   // shots: a landing mark first, where it will come down
@@ -348,17 +361,8 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     drawShot(ctx, s.k, s.x, s.y, s.w, s.h, t);
   }
 
-  // the heroes: partner behind, lead in front
-  const mural = !!room.mural;
-  const order: Hero[] = [G.heroes[G.lead === 'dora' ? 'enzo' : 'dora'], G.heroes[G.lead]];
-  for (const h of order) {
-    const [sh, i] = heroFrame(h, mural, t, G.lanternUp);
-    const blink = h.inv > 0 && Math.floor(t * 12) % 2 === 0, partner = h.id !== G.lead;
-    // the partner is a step back in the picture: a little darker, so the hero you steer always reads first
-    if (partner) ctx.filter = 'brightness(0.7)';
-    spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : partner ? 0.9 : 1);
-    ctx.filter = 'none';
-  }
+  // the hero you steer
+  drawHero(G.heroes[G.lead]);
   // live statues in front of the heroes: you always see the one that can hurt you
   for (const s of G.st) if (s.y < H + 100 && s.st !== 'frozen') drawStatue(ctx, s, t);
   // a shrine just lit: joss flames leap up

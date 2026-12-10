@@ -48,7 +48,7 @@ export function parseSave(raw: string | null | undefined): Save {
 
 /* ---------- the things in a room ---------- */
 export type StState = 'sleep' | 'walk' | 'charge' | 'rest' | 'stun' | 'frozen';
-export interface Statue { id: string; kind: StatueKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: StState; t: number; l: number; r: number; hop: number; ground: boolean; boss: boolean; shake: number; hitT: number; kx: number; calm: number; sp: number }
+export interface Statue { id: string; kind: StatueKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: StState; t: number; l: number; r: number; hop: number; ground: boolean; boss: boolean; shake: number; hitT: number; kx: number; calm: number; sp: number; tm: number }
 export const ST_SIZE: Record<StatueKind, { w: number; h: number; fw: number; fh: number; speed: number }> = {
   guard: { w: 44, h: 104, fw: 64, fh: 72, speed: 46 },
   ox: { w: 50, h: 108, fw: 64, fh: 72, speed: 50 },
@@ -60,8 +60,9 @@ export const frozenBox = (s: Statue): Box => { const z = ST_SIZE[s.kind]; return
 export interface Shot { k: 'seal' | 'drop' | 'roll' | 'sweep'; x: number; y: number; vx: number; vy: number; w: number; h: number; t: number; mx: number; my: number; warn: number; live: boolean }
 export interface Boss { cfg: BossCfg; hp: number; perch: number; t: number; ai: number; anim: 'idle' | 'atk' | 'hit' | 'relent'; animT: number; on: boolean; done: boolean }
 export type Anim = 'idle' | 'run' | 'start' | 'skid' | 'turn' | 'rise' | 'apex' | 'fall' | 'land' | 'climb' | 'climboff' | 'knock' | 'paint' | 'lantern' | 'read' | 'pounce' | 'coil' | 'vault' | 'slither' | 'double' | 'hurt' | 'ko' | 'revive' | 'crouch' | 'cheer';
-export interface Trail { x: number; y: number; a: Anim; f: 1 | -1 }
-export interface Hero { id: Hid; b: Body; anim: Anim; animT: number; act: '' | 'knock' | 'paint' | 'read'; actT: number; hit: boolean; inv: number; runT: number; still: number; moving: boolean; prevFace?: 1 | -1 }
+/** g false: a point in the air (a jump or a fall), which the partner passes through but never stops on */
+export interface Trail { x: number; y: number; a: Anim; f: 1 | -1; g?: boolean }
+export interface Hero { id: Hid; b: Body; anim: Anim; animT: number; act: '' | 'knock' | 'paint' | 'read'; actT: number; hit: boolean; inv: number; runT: number; still: number; moving: boolean; prevFace?: 1 | -1; af?: 1 | -1 }
 export interface Cap { text: string; t: number; who: Hid | 'gate' }
 export interface Dialog { lines: Line[]; i: number; kind: 'talk' | 'ability' | 'boss' | 'ending' | 'keep'; ability?: Ability; then?: 'outro' | 'ending' | 'finale' }
 export type Ev = { t: 'sfx'; n: Sfx } | { t: 'save' } | { t: 'room'; id: string } | { t: 'ending' };
@@ -149,7 +150,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     const room = ROOMS[id]; G.room = room;
     G.st = ents('statue').map((e) => {
       const z = ST_SIZE[e.kind];
-      return { id: e.id, kind: e.kind, x: (e.x + 0.5) * T, y: (e.y + 1) * T, vx: 0, vy: 0, face: e.face ?? -1, st: e.frozen ? 'frozen' : e.sleep ? 'sleep' : 'walk', t: 0, l: e.l * T + z.w / 2, r: (e.r + 1) * T - z.w / 2, hop: 1.2, ground: true, boss: false, shake: 0, hitT: 0, kx: 0, calm: 0, sp: e.sp ?? 1 } as Statue;
+      return { id: e.id, kind: e.kind, x: (e.x + 0.5) * T, y: (e.y + 1) * T, vx: 0, vy: 0, face: e.face ?? -1, st: e.frozen ? 'frozen' : e.sleep ? 'sleep' : 'walk', t: 0, l: e.l * T + z.w / 2, r: (e.r + 1) * T - z.w / 2, hop: 1.2, ground: true, boss: false, shake: 0, hitT: 0, kx: 0, calm: 0, sp: e.sp ?? 1, tm: 1 } as Statue;
     });
     G.open = {}; for (const g of ents('gate')) G.open[g.id] = gateOpen(g);
     G.shots = []; G.lit.fill(0); G.touching = {};
@@ -254,7 +255,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   function hurt(from: number) {
     const h = lead();
     if (h.inv > 0 || G.mode !== 'play') return;
-    G.hearts--; h.inv = 2; h.anim = 'hurt'; h.animT = 0; h.act = '';
+    G.hearts--; h.inv = 2; h.anim = 'hurt'; h.animT = 0; if (h.hit || h.act !== 'knock') h.act = '';
     const d: 1 | -1 = from > h.b.x ? -1 : 1;
     h.b.climb = false; h.b.low = false; h.b.mode = ''; h.b.kb = 0.22; h.b.vx = d * 200; h.b.vy = -380; h.b.ground = false;
     sfx('hurt');
@@ -287,7 +288,13 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     const nb = newBody(b.b.x, b.b.y, b.b.face); nb.climb = ladderAt(Math.floor(nb.x / T), Math.floor((nb.y - 1) / T)) && !onFloor(space(), nb.x, nb.y, HW);
     if (nb.climb) nb.x = Math.floor(nb.x / T) * T + T / 2;
     b.b = nb;
-    if (!unstick(b.b, space())) { b.b.x = a.b.x; b.b.y = a.b.y; }
+    // the partner only ever rests where the lead has stood, but caught mid-air it could be beside a ledge the lead never reached:
+    // then the two trade places on the ground instead, so a swap is never a free climb
+    const S = space();
+    if (!nb.climb && !onFloor(S, nb.x, nb.y, HW)) { nb.x = a.b.x; nb.y = a.b.y; nb.climb = a.b.climb; nb.vy = 0; }
+    if (!unstick(b.b, S)) { b.b.x = a.b.x; b.b.y = a.b.y; }
+    // mercy carries over: swapping does not reset the blink after a hit
+    b.inv = Math.max(b.inv, a.inv, 0.6);
     b.act = ''; b.anim = nb.climb ? 'climb' : 'idle';
     G.trail = [{ x: a.b.x, y: a.b.y, a: a.anim, f: a.b.face }, { x: b.b.x, y: b.b.y, a: b.anim, f: b.b.face }];
     sfx('swap');
@@ -309,7 +316,17 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   function doAct() {
     const h = lead();
     if (h.act || h.b.climb || h.b.low || G.mode !== 'play') return;
-    h.act = h.id === 'dora' ? 'knock' : 'paint'; h.actT = 0; h.hit = false;
+    h.act = h.id === 'dora' ? 'knock' : 'paint'; h.actT = 0; h.hit = false; h.af = undefined;
+    // she turns to the nearest statue in reach, so a knock never goes the wrong way
+    const reach = h.act === 'knock' ? KNOCK_REACH : PAINT_REACH;
+    let best: Statue | null = null, bd = 1e9;
+    for (const s of G.st) {
+      const z = ST_SIZE[s.kind], hw = (s.st === 'frozen' ? z.fw : z.w) / 2, top = s.y - (s.st === 'frozen' ? z.fh : z.h);
+      const d = Math.abs(s.x - h.b.x) - hw;
+      if (d > reach || top > h.b.y || s.y < h.b.y - HH - 10) continue;
+      if (d < bd) { bd = d; best = s; }
+    }
+    if (best && Math.abs(best.x - h.b.x) > 2) { h.b.face = best.x > h.b.x ? 1 : -1; h.af = h.b.face; }
   }
   function actHit(h: Hero) {
     if (h.act === 'knock') {
@@ -324,7 +341,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       const s = inFront(h, KNOCK_REACH, () => true);
       if (!s) { sfx('whiff'); return; }
       const was = s.st;
-      s.st = 'stun'; s.t = P.assist ? 7 : 5; s.vx = 0; s.shake = 0.25; s.hitT = 0.3;
+      // a knock always (re)stuns for the full time: a dizzy statue knocked again never wakes from it
+      s.st = 'stun'; s.t = s.tm = P.assist ? 7 : 5; s.vx = 0; s.shake = 0.25; s.hitT = 0.3;
       // a statue already dizzy slides about two tiles along the floor when knocked again (so it can be knocked onto a mark)
       if (was === 'stun' && s.ground && !s.boss) s.kx = h.b.face * 330;
       sfx('knock');
@@ -343,6 +361,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
         for (const hh of Object.values(G.heroes)) if (hh.b.x + HW / 2 > fb.x && hh.b.x - HW / 2 < fb.x + fb.w && hh.b.y > fb.y && hh.b.y - bodyH(hh.b) < fb.y + fb.h && hh.id === G.lead) unstick(hh.b, space());
         checkMarks();
         if (!flag('tip:froze')) { P.flags['tip:froze'] = true; caption('Painted still. Now it is a step you can stand on.', 'enzo', 3); }
+        if (!m && ents('mark').some((mm) => !flag('mark:' + mm.id))) caption('Painted, but not on the gold mark. Knock it free, slide it ONTO the mark first, then paint.', 'enzo', 3.6);
       } else if (s.st === 'frozen') caption('Already painted still. Dora can knock it awake again.', 'enzo', 2.2);
       else caption('Too lively to paint! Dora must knock its paint loose first. (Tab)', 'enzo', 2.6);
     }
@@ -367,7 +386,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   }
   function unfreezeMark(s: Statue) { void s; /* a mark, once satisfied, stays done: the gate it opened stays open */ }
 
-  const KNOCK_REACH = 92, PAINT_REACH = 92;
+  const KNOCK_REACH = 104, PAINT_REACH = 104;
 
   /* ---------- the judges ---------- */
   function judgeHit() {
@@ -419,7 +438,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     } else if (k === 'summon' && B.cfg.summon) {
       const S = B.cfg.summon, z = ST_SIZE[S.kind];
       if (G.st.filter((s) => s.boss && s.st !== 'frozen').length < S.max && G.st.filter((s) => s.boss).length < S.max + 3) {
-        G.st.push({ id: 'boss' + B.ai, kind: S.kind, x: (S.x + 0.5) * T, y: (S.y + 1) * T, vx: 0, vy: 0, face: -1, st: 'walk', t: 0, l: S.l * T + z.w / 2, r: (S.r + 1) * T - z.w / 2, hop: 1, ground: true, boss: true, shake: 0.3, hitT: 0, kx: 0, calm: 0, sp: 1 });
+        G.st.push({ id: 'boss' + B.ai, kind: S.kind, x: (S.x + 0.5) * T, y: (S.y + 1) * T, vx: 0, vy: 0, face: -1, st: 'walk', t: 0, l: S.l * T + z.w / 2, r: (S.r + 1) * T - z.w / 2, hop: 1, ground: true, boss: true, shake: 0.3, hitT: 0, kx: 0, calm: 0, sp: 1, tm: 1 });
         sfx('wake');
       }
     }
@@ -440,6 +459,12 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   }
 
   /* ---------- statues ---------- */
+  const CHARGE_WIND = 0.6;
+  /** a charge that ends (a wall, the end of his walk, running past her, or a blow landed) leaves him dazed and open */
+  function daze(s: Statue) {
+    s.st = 'stun'; s.t = s.tm = P.assist ? 4 : 3; s.vx = 0; s.kx = 0; s.shake = 0.4; s.face = (s.face * -1) as 1 | -1;
+    if (!flag('tip:dazed')) { P.flags['tip:dazed'] = true; caption('He is dazed! Knock him now (X): a dizzy statue slides.', 'dora', 3.2); }
+  }
   function statuesStep(dt: number) {
     const hb = lead().b;
     for (const s of G.st) {
@@ -461,10 +486,14 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       else {
         const see = Math.abs(hb.y - s.y) < 40 && Math.sign(hb.x - s.x) === s.face && Math.abs(hb.x - s.x) < 7 * T;
         if (s.kind === 'ox' || s.kind === 'mtiger') {
-          if (s.st === 'walk' && see && s.ground) { s.st = 'charge'; s.t = 0; }
+          if (s.st === 'walk' && see && s.ground) { s.st = 'charge'; s.t = 0; s.shake = CHARGE_WIND; }
         }
-        const sp = s.st === 'charge' ? (s.kind === 'ox' ? 290 : 320) : z.speed * s.sp;
+        if (s.st === 'charge') s.t += dt;
+        // a charger stamps and lowers his head first (the tell), then runs straight
+        const sp = s.st === 'charge' ? (s.t < CHARGE_WIND ? 0 : s.kind === 'ox' ? 290 : 320) : z.speed * s.sp;
         s.vx = s.face * sp;
+        // run past her by a few steps and he skids to a stop, dazed
+        if (s.st === 'charge' && s.t >= CHARGE_WIND && (s.x - hb.x) * s.face > 2.5 * T) { daze(s); continue; }
         if (s.kind === 'horse' && s.ground) { s.hop -= dt; if (s.hop <= 0) { s.hop = 1.5; s.vy = -560; s.ground = false; } }
       }
       const S = space(s);
@@ -476,12 +505,18 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       const out = s.x < s.l || s.x > s.r;
       // a knocked statue slides no further than an edge, a wall or the end of its walk
       if (s.st === 'stun' && s.vx !== 0) { const edge = s.ground && !onFloor(S, s.x + Math.sign(s.vx) * (z.w / 2 + 4), s.y, 4); if (edge && !r.wall) s.x = prevX; if (r.wall || edge || out) { s.kx = 0; s.x = clamp(s.x, s.l, s.r); } }
+      // a slide that reaches a floor mark not yet done stops on its middle
+      if (s.st === 'stun' && s.kx !== 0) for (const m of ents('mark')) {
+        if (flag('mark:' + m.id) || Math.abs(s.y - (m.y + 1) * T) > 4) continue;
+        const x0 = m.x * T, x1 = (m.x + m.w) * T, mid = (x0 + x1) / 2;
+        if ((s.x >= x0 && s.x <= x1) || (prevX - mid) * (s.x - mid) < 0) { s.x = mid; s.kx = 0; s.vx = 0; }
+      }
       if (s.st === 'walk' || s.st === 'charge') {
         if (r.wall || atEdge || out || (s.st !== 'charge' && Math.abs(s.x - prevX) < 0.01 && s.vx !== 0 && s.ground)) {
           s.x = clamp(s.x, s.l, s.r);
           if (atEdge && !r.wall) s.x = prevX;
           s.face = (s.face * -1) as 1 | -1;
-          if (s.st === 'charge') { s.st = 'rest'; s.t = 0.7; }
+          if (s.st === 'charge') daze(s);
         }
       }
       if (s.y > H + 200) { s.st = 'frozen'; s.y = H + 400; }
@@ -490,8 +525,11 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
         const top = s.y - z.h + 16;
         if (Math.abs(s.x - hb.x) < z.w / 2 + HW / 2 - 16 && hb.y > top && hb.y - bodyH(hb) < s.y - 4) {
           const was = G.hearts; hurt(s.x);
-          // after it lands a blow, the statue stops for a moment instead of walking on into her
-          if (G.hearts < was && s.st === 'walk') { s.st = 'rest'; s.t = 0.9; s.vx = 0; }
+          // after it lands a blow, a charger reels dazed and a walker stops, then turns away, so one touch is one heart
+          if (G.hearts < was) {
+            if (s.st === 'charge') daze(s);
+            else { s.st = 'rest'; s.t = 0.9; s.vx = 0; s.face = hb.x < s.x ? 1 : -1; s.calm = 2.2; }
+          }
         }
       }
     }
@@ -519,13 +557,14 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (pressed.up && !h.b.climb) tryDoor();
     if (G.mode !== 'play') return;
     if (pressed.act) doAct();
-    const busy = h.act !== '' || h.anim === 'revive' && h.animT < 0.7;
+    const busy = h.act === 'paint' || h.act === 'read' || h.anim === 'revive' && h.animT < 0.7;
     const inp: Inp = busy
       ? { l: false, r: false, u: false, d: false, jump: held.jump, jumpP: false }
       : { l: held.l, r: held.r, u: held.u, d: held.d, jump: held.jump, jumpP: pressed.jump };
     pressed.jump = pressed.act = pressed.swap = pressed.up = false;
     const wasClimb = h.b.climb, x0 = h.b.x, wasGround = h.b.ground;
     const o = step(h.b, inp, S, can());
+    if (h.act === 'knock' && h.af) h.b.face = h.af;
     if (o.jumped) sfx(o.jumped === 'jump' ? 'jump' : o.jumped);
     if (o.landed && o.fallV > 500) sfx('land');
     if (o.wall) gateBump(o.wall);
@@ -533,13 +572,13 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     // the action in progress
     if (h.act) {
       h.actT += DT;
-      const hitAt = h.act === 'knock' ? 0.13 : h.act === 'paint' ? 0.15 : 9;
+      const hitAt = h.act === 'knock' ? 0.08 : h.act === 'paint' ? 0.15 : 9;
       if (!h.hit && h.actT >= hitAt) { h.hit = true; actHit(h); }
       const len = h.act === 'knock' ? 0.34 : h.act === 'paint' ? 0.36 : 0.5;
       if (h.actT >= len) h.act = '';
     }
     if (G.mode !== 'play') return;
-    h.inv = Math.max(0, h.inv - DT);
+    h.inv = Math.max(0, h.inv - DT); f.inv = Math.max(0, f.inv - DT);
     animate(h, o, wasGround, Math.abs(h.b.x - x0));
     // safe ledge: standing on painted cement (not on a statue or a lantern ledge)
     if (h.b.ground && !h.b.climb && h.b.kb <= 0) {
@@ -550,7 +589,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     }
     // the trail the partner walks
     const last = G.trail[G.trail.length - 1];
-    if (!last || Math.hypot(last.x - h.b.x, last.y - h.b.y) >= 2 || last.a !== h.anim) { G.trail.push({ x: h.b.x, y: h.b.y, a: h.anim, f: h.b.face }); if (G.trail.length > 600) G.trail.splice(0, 100); }
+    if (!last || Math.hypot(last.x - h.b.x, last.y - h.b.y) >= 2 || last.a !== h.anim || last.g !== (h.b.ground || h.b.climb)) { G.trail.push({ x: h.b.x, y: h.b.y, a: h.anim, f: h.b.face, g: h.b.ground || h.b.climb }); if (G.trail.length > 600) G.trail.splice(0, 100); }
     follow(f);
     // lantern light
     lightStep();
@@ -616,8 +655,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (!fresh && !force && G.hearts >= maxHearts()) return;
     P.shrine = { room: G.room.id, id: s.id }; G.hearts = maxHearts(); save(); sfx('shrine');
     G.flare = { x: (s.x + 0.5) * T, y: (s.y + 1) * T, t: 1.4 };
-    if (fresh) toast(`Shrine lit: saved in ${G.room.name}. If you are knocked out, you wake here.`, 4);
-    else caption('Joss sticks lit: saved, hearts full.', G.lead, 2.2);
+    if (fresh) toast('Shrine lit: saved. You wake here if knocked flat.', 2.4);
+    else toast('Saved, hearts full.', 1.2);
   }
   function touchStep() {
     const b = lead().b, near = (x: number, y: number, rx: number, ry: number) => Math.abs((x + 0.5) * T - b.x) < rx && Math.abs((y + 1) * T - b.y) < ry;
@@ -634,7 +673,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       talk(FINALE, 'ending', { then: 'ending' });
       return;
     }
-    for (const s of ents('soul')) if (s.v !== 99 && near(s.x, s.y, T * 1.6, T * 1.5)) { now['soul:' + s.id] = true; if (!G.touching['soul:' + s.id]) G.cap = { text: s.line, t: 3.6, who: G.lead }; }
+    for (const s of ents('soul')) if (s.v !== 99 && near(s.x, s.y, T * 1.6, T * 1.5)) { now['soul:' + s.id] = true; if (!G.touching['soul:' + s.id]) G.cap = { text: `A soul in the queue: “${s.line}”`, t: 3.6, who: G.lead }; }
     // hints: one cue where the eye already is (above the hero), only while standing in the spot
     for (const hn of ents('hint')) {
       if (b.x < hn.x * T || b.x > (hn.x + hn.w) * T || b.y < hn.y * T || b.y > (hn.y + hn.h) * T + 1) continue;
@@ -677,6 +716,19 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (found >= 0) {
       const p = G.trail[found], sf = Math.sign(f.b.x - L.x);
       if (sf && Math.sign(p.x - L.x) !== sf && Math.abs(f.b.y - L.y) < HH && Math.abs(p.y - L.y) < HH) found = -1;
+    }
+    // never stop in the air: an air point is only a waypoint. Look on to a clear point on the ground beyond it
+    // (where she landed), else back to where she took off, and wait there out of her way
+    if (found >= 0 && G.trail[found].g === false) {
+      const leadStill = L.ground && Math.abs(L.vx) < 1;
+      let j = -1;
+      for (let k = found + 1; k < G.trail.length; k++) { const q = G.trail[k]; if (q.g !== false && clear(q.x, q.y)) { j = k; break; } }
+      if (j < 0 || !leadStill) {
+        // still moving: keep tracing her arc so he follows her jump; stopped: settle on the ground
+        if (leadStill) { j = -1; for (let k = found - 1; k >= 0; k--) if (G.trail[k].g !== false) { j = k; break; } }
+        else j = found;
+      }
+      found = j;
     }
     if (found >= 0) tp = G.trail[found];
     else {
@@ -754,6 +806,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (a('lantern')) return 'Light the way to the Judge of the Fourth Court.';
     if (f('b1')) return 'Down to the Third Court. Wake the Lantern Boy.';
     if (G.room.area === 'park') return 'Follow Ah Ma: the gate to the Ten Courts is at the far right of the park.';
+    if (G.room.id === 'c1a' && !f('mark:c1a')) return 'Make a step: knock the statue onto the gold mark, then paint it.';
+    if (G.room.id === 'c1b' && !f('mark:c1b')) return 'Open the gate: freeze Ox-Head on the gold mark.';
     return 'Find the Judge of the Second Court.';
   }
 

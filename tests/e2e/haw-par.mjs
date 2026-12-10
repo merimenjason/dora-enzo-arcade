@@ -156,6 +156,9 @@ await dbg(() => { const g = window.__hawparDebug.g; g.P.seen = g.P.seen.filter((
 await page.keyboard.down('ArrowRight');
 for (let i = 0; i < 40 && (await snap()).mode !== 'dialog'; i++) await wait(100);
 ok((await snap()).room === 'p4' && (await snap()).mode === 'dialog', 'held Right walks into the Mural Wall and its intro');
+{ // a room's dialog sits along the top, clear of the floor where the heroes and statues are
+  const db = await page.locator('.hp-dialog').boundingBox(), cb = await page.locator('canvas').first().boundingBox();
+  ok(db && cb && db.y + db.height < cb.y + cb.height * 0.5, 'the dialog box sits in the top half of the play area'); }
 await page.keyboard.up('ArrowRight'); await wait(150);
 for (let i = 0; i < 6 && (await snap()).mode === 'dialog'; i++) { await tap('Space'); await wait(250); }
 const before = await lead(); await wait(800); const after = await lead();
@@ -240,6 +243,7 @@ ok((await snap()).panel === '', 'Esc again resumes');
 await page.keyboard.press('Escape'); await wait(150);
 await btn('Map').click(); await wait(150);
 ok((await snap()).panel === 'map', 'Map opens'); await readable('map'); await shot('map');
+ok(/You are here: /.test(await page.getByTestId('map-name').textContent()), 'the map names the room you are in');
 await btn('Back').click(); await wait(150);
 await btn('Settings').click(); await wait(150);
 ok((await snap()).panel === 'settings', 'Settings opens from pause'); await readable('settings from pause');
