@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, UPGRADES, type Club, type Line } from '@/lib/takraw-data';
 import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
-import { IMG, loadImg, loadSet, render } from '@/lib/takraw-scene';
+import { IMG, loadCrowd, loadImg, loadSet, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import './takraw.css';
 
@@ -117,7 +117,7 @@ export default function TakrawPage() {
       if (tt !== tickTxt && tickRef.current) { tickTxt = tt; tickRef.current.replaceChildren(...(t ? [Object.assign(document.createElement('b'), { textContent: t.head }), document.createTextNode(t.text)] : [])); }
       raf = requestAnimationFrame(frame);
     };
-    loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp');
+    loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp'); loadCrowd();
     loadSet(['dora', 'enzo', G.mateSel().spr, 'otter'], POSES);
     const pre = setTimeout(() => { for (const src of ['/takraw/coach.jpg', '/takraw/duo.jpg', '/takraw/finale.jpg', ...CLUBS.map((c) => c.capImg), ...SHOES.map((x) => x.img), ...UPGRADES.map((u) => u.img)]) new Image().src = src; }, 300);
     raf = requestAnimationFrame(frame);

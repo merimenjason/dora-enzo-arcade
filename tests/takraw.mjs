@@ -1,7 +1,7 @@
 // Takraw rules: run by `npm test` against the compiled engine. Scoring (21, the scorer serves, win by two, capped at
 // 25), the serve, coins and story progress, the save loader, the kit shop and the drills passing and failing.
 import assert from 'node:assert/strict';
-import { createTakraw, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
+import { createTakraw, CROWD, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
 import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL } from '../.checks/takraw-data.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const run = (g, secs, f) => { for (let i = 0; i < secs * 120; i++) { g.step(1 / 120); if (f && f()) return true; } return false; };
@@ -300,6 +300,18 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   run(k, 3); ok(drain(k).some((e) => e.type === 'result'), 'and the result still follows');
   eq(parseSave(JSON.stringify({ stars: { monitor: true, nope: true, otter: 'yes' } })).stars, { monitor: true }, 'stars are validated on load');
   g.reset(); eq([g.P.stars, g.P.sleeves, g.P.drink], [{}, 0, 0], 'reset clears stars and the new kit');
+}
+/* the crowd: the void deck cat watches the drills, the story crowd grows a week at a time, and they react to points */
+{
+  const g = fresh(); g.startDrills(0); eq(g.crowd().n, 1, 'only the cat watches training');
+  CLUBS.forEach((c, i) => { const h = fresh(); h.startMatch(c, true); eq(h.crowd().n, Math.min(CROWD.length, 2 + i), `week ${i + 1} crowd`); });
+  const q = fresh(); q.startMatch(CLUBS[3], false); eq([q.crowd().n, q.crowd().mood], [CROWD.length, 'watch'], 'quick play: everyone, watching');
+  run(q, .5); q.point(true, 'Kill!'); eq(q.crowd().mood, 'cheer', 'our point: they cheer');
+  run(q, 2); eq(q.crowd().mood, 'watch', 'then settle');
+  q.point(false, 'x'); eq(q.crowd().mood, 'groan', 'their point: a groan');
+  const w = fresh(); w.startMatch(CLUBS[0], false); for (let i = 0; i < 21; i++) w.point(true, 'x'); run(w, 6);
+  ok(w.G.over && w.crowd().mood === 'cheer', 'the winning point keeps them cheering through the result');
+  const r = fresh(); r.startMatch(CLUBS[0], false); r.point(false, 'x'); r.startMatch(CLUBS[0], false); eq(r.crowd().mood, 'watch', 'a new match starts calm');
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
