@@ -142,6 +142,86 @@ function at(g, id, x, y, face = 1) {
   ok(/Shrine lit/.test(g.G.toast?.text ?? '') && g.G.flare, 'with a toast and a flare');
 }
 
+/* ---------- second blind playtest: Ox-Head, the Tiger Diorama climb, the knock, the partner ---------- */
+const oxRoom = () => { const g = at(game(), 'c1b', 9, 16, 1); const s = g.G.st.find((q) => q.kind === 'ox'); return { g, s, d: g.G.heroes.dora.b }; };
+{
+  // he stamps first (the tell), then charges, and a charge that ends leaves him dazed and open
+  const { g, s, d } = oxRoom(); s.x = d.x + 6 * T; s.face = -1; s.st = 'walk';
+  ticks(g, 3); eq(s.st, 'charge', 'Ox-Head sees her and starts his charge');
+  const x0 = s.x; ticks(g, 20); ok(Math.abs(s.x - x0) < 1 && s.shake > 0, 'he stamps in place first: the tell');
+  // she jumps clear over him, so he runs past her and on to the end of his walk
+  for (let i = 0; i < 160 && s.st === 'charge'; i++) { if (Math.abs(s.x - d.x) < 3 * T && d.ground) press(g, 'Space', 1); g.tick(); }
+  eq(s.st, 'stun', 'a charge that ends (past her, the wall or the end of his walk) leaves him dazed');
+}
+{
+  // knocking him while he charges stuns him: the knock reaches well before his touch does
+  const { g, s, d } = oxRoom(); s.x = d.x + 6 * T; s.face = -1; s.st = 'walk'; const h0 = g.G.hearts;
+  for (let i = 0; i < 120 && !(s.st === 'charge' && s.x - d.x < 125); i++) g.tick();
+  press(g, 'KeyX'); ticks(g, 8);
+  eq(s.st, 'stun', `a knock as he charges in stuns him (pressed at ${(s.x - d.x).toFixed(0)} px)`);
+  eq(g.G.hearts, h0, 'and costs no heart');
+  // a knock while she runs keeps her moving, and she turns to the statue in reach
+  const g2 = at(game(), 'c1a', 12, 16, 1); const s2 = g2.G.st[0]; s2.x = g2.G.heroes.dora.b.x - 110; s2.face = 1; s2.st = 'rest'; s2.t = 9;
+  press(g2, 'KeyX'); ticks(g2, 8);
+  ok(s2.st === 'stun' && g2.G.heroes.dora.b.face === -1, 'X turns her to a statue behind her, and knocks it');
+  const g3 = at(game(), 'c1a', 8, 16, 1); g3.G.st = []; const b3 = g3.G.heroes.dora.b;
+  g3.key('ArrowRight', true); ticks(g3, 20); const xr = b3.x; press(g3, 'KeyX'); ticks(g3, 10); g3.key('ArrowRight', false);
+  ok(b3.x - xr > 40, `X while running does not root her (${(b3.x - xr).toFixed(0)} px in 11 ticks)`);
+  for (const [k, z] of Object.entries(ST_SIZE)) ok(z.w / 2 + HW / 2 - 16 < 104 + z.w / 2 - 40, `${k}: the knock reaches well past its touch`);
+}
+{
+  // one contact is at most one heart: standing still, a charge, even swapping heroes during the blink
+  const { g, s, d } = oxRoom(); s.x = d.x + 5 * T; s.face = -1; s.st = 'walk'; const h0 = g.G.hearts;
+  for (let i = 0; i < 300; i++) { if (i % 25 === 0 && g.G.hearts < h0) press(g, 'Tab', 1); g.tick(); }
+  ok(h0 - g.G.hearts <= 1, `one charge into her, five seconds standing there and swapping, costs at most one heart (${h0 - g.G.hearts})`);
+  const g2 = at(game(), 'c1a', 18, 16, 1); const q = g2.G.st[0]; q.x = g2.G.heroes.dora.b.x + 10; q.face = -1; q.st = 'walk';
+  const h1 = g2.G.hearts; ticks(g2, 10); eq(g2.G.hearts, h1 - 1, 'a touch costs a heart'); press(g2, 'Tab'); const e = g2.G.heroes.enzo.b; q.x = e.x + 20; q.st = 'walk'; q.calm = 0; ticks(g2, 30);
+  eq(g2.G.hearts, h1 - 1, 'the mercy blink carries over a swap');
+}
+{
+  // a dizzy statue knocked toward the mark stops on it, never slides past, and a second knock never wakes it
+  const { g, s, d } = oxRoom(); const m = ents(ROOMS.c1b, 'mark')[0], mid = (m.x + m.w / 2) * T;
+  ok(m.w >= 4, 'the Hall of the Mirror mark is wide');
+  s.x = m.x * T - 60; s.st = 'stun'; s.t = s.tm = 5; d.x = s.x - 90; d.face = 1;
+  press(g, 'KeyX'); ticks(g, 60);
+  eq(s.x, mid, 'a slide that reaches the mark stops on its middle');
+  s.x = m.x * T - 2 * T; s.t = 0.2; d.x = s.x - 90; press(g, 'KeyX'); ticks(g, 30);
+  ok(s.st === 'stun' && s.t > 3, 'a knock on a dizzy statue about to wake restarts its stun: it never wakes it');
+  // painted off the mark, Enzo says to get it onto the mark first
+  s.kx = 0; s.x = m.x * T - 3 * T; s.st = 'stun'; s.t = 5; press(g, 'Tab'); const e = g.G.heroes.enzo.b; e.x = s.x - 70; e.y = 17 * T; e.face = 1; ticks(g, 2);
+  press(g, 'KeyX'); ticks(g, 30);
+  ok(s.st === 'frozen' && /ONTO the mark first/.test(g.G.cap?.text ?? ''), 'painting him off the mark says: onto the mark first, then paint');
+  eq(g.flag('mark:c1b'), false, 'and the mark is not done');
+}
+{
+  // the Tiger Diorama climb: a plain full jump from the floating platform reaches the high ledge
+  const g = at(game(), 'p2', 19, 13, 1); g.G.st = []; const d = g.G.heroes.dora.b;
+  g.key('ArrowRight', true); g.key('Space', true); ticks(g, 40); g.key('Space', false); ticks(g, 10); g.key('ArrowRight', false); ticks(g, 20);
+  ok(d.ground && Math.abs(d.y - 12 * T) < 1 && d.x > 22 * T, `a held jump right from the platform lands on the high ledge (${d.x.toFixed(0)}, ${d.y.toFixed(0)})`);
+  const g2 = at(game(), 'p2', 21, 16, 1); g2.G.st = []; const d2 = g2.G.heroes.dora.b;
+  g2.key('Space', true); ticks(g2, 40); g2.key('Space', false); ticks(g2, 30);
+  ok(d2.y > 12 * T + 1, 'from the floor the ledge is out of reach: the platform is the way');
+  // swapping never puts the lead where she could not get: a partner caught in the air beside the ledge trades places on the ground
+  const g3 = at(game(), 'p2', 19, 13, 1); g3.G.st = []; const e3 = g3.G.heroes.enzo.b; e3.x = 21.7 * T; e3.y = 12 * T + 10;
+  const dx = g3.G.heroes.dora.b.x; press(g3, 'Tab'); ticks(g3, 40);
+  ok(g3.G.lead === 'enzo' && Math.abs(g3.G.heroes.enzo.b.y - 14 * T) < 1 && Math.abs(g3.G.heroes.enzo.b.x - dx) < 2, 'a swap with the partner in mid-air is not a free climb');
+  // the partner never rests in the air: Dora jumps up onto the platform and stands, and Enzo waits on the ground
+  const g4 = at(game(), 'p2', 16, 16, 1); g4.G.st = [];
+  g4.key('ArrowRight', true); g4.key('Space', true); ticks(g4, 14); g4.key('ArrowRight', false); ticks(g4, 26); g4.key('Space', false); ticks(g4, 120);
+  const e4 = g4.G.heroes.enzo.b, S4 = roomSpace(ROOMS.p2, []);
+  ok(Math.abs(g4.G.heroes.dora.b.y - 14 * T) < 1, 'Dora is up on the platform');
+  ok(onFloor(S4, e4.x, e4.y, HW), `and Enzo stands on solid ground, not in the air (${e4.x.toFixed(0)}, ${e4.y.toFixed(0)})`);
+}
+{
+  // the words: the objective waits for the First Court puzzle, the souls are named, Ox-Head's hint says onto the mark first
+  const g = game(); g.P.seen.push('c1a'); g.enterVia('c1a', '1'); while (g.G.dialog) g.advance();
+  ok(/gold mark/.test(g.snapshot().goal), 'in the First Court the objective is its own puzzle');
+  ok(ents(ROOMS.c1b, 'hint').some((h) => /ONTO the gold mark first/.test(h.text)), 'the Ox-Head hint says onto the mark first, then paint');
+  ok(!/red gate/.test(JSON.stringify(ROOMS.p5.intro)), 'no talk of a red gate that is not there');
+  const g2 = at(game(), 'c1b', 3, 11, -1); ticks(g2, 3);
+  ok(/^A soul in the queue/.test(g2.G.cap?.text ?? ''), 'a soul\'s line says who says it');
+}
+
 /* ---------- abilities ---------- */
 for (const room of Object.values(ROOMS)) for (const a of ents(room, 'abil')) {
   const g = game();

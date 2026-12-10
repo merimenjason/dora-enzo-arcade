@@ -79,11 +79,11 @@ const R: Room[] = [
   },
   {
     id: 'p2', name: 'The Tiger Diorama', area: 'park', map: [1, 0], bg: 'park2',
-    grid: grid((b) => b.floor(17, 0, 11).floor(17, 14, 29).fill(12, 19, 2, 1, '.').fill(22, 11, 8, 9).fill(17, 14, 4, 1, '=').exit('L', 14, 16, '1').exit('R', 8, 10, '2')),
+    grid: grid((b) => b.floor(17, 0, 11).floor(17, 14, 29).fill(12, 19, 2, 1, '.').fill(22, 12, 8, 8).fill(17, 14, 5, 1, '=').exit('L', 14, 16, '1').exit('R', 9, 11, '2')),
     exits: { 1: ['p1', '1'], 2: ['p3', '1'] },
     ents: [
       { t: 'statue', id: 'g1', x: 18, y: 16, kind: 'guard', l: 15, r: 21 },
-      { t: 'statue', id: 'g2', x: 26, y: 10, kind: 'guard', l: 22, r: 28, sleep: true },
+      { t: 'statue', id: 'g2', x: 26, y: 11, kind: 'guard', l: 22, r: 28, sleep: true },
       hint(8, 12, 4, 5, 'A gap: jump it. Falling in costs a heart.'),
     ],
   },
@@ -117,7 +117,7 @@ const R: Room[] = [
       { t: 'statue', id: 'g2', x: 19, y: 16, kind: 'guard', l: 16, r: 22 },
       hint(22, 13, 5, 4, '↓ on the ladder climbs down into the Courts'),
     ],
-    intro: [L('dora', 'The red gate! There\'s a ladder going down. Ah Ma went this way, I\'m sure of it.')],
+    intro: [L('dora', 'A ladder going down, into the Ten Courts! Ah Ma went this way, I\'m sure of it.')],
   },
 
   /* ================= COURTS 1–2: Enzo's paint ================= */
@@ -144,14 +144,14 @@ const R: Room[] = [
     ents: [
       { t: 'shrine', id: 's2', x: 9, y: 16 },
       { t: 'statue', id: 'o1', x: 18, y: 16, kind: 'ox', l: 8, r: 24 },
-      { t: 'mark', id: 'c1b', x: 14, y: 16, w: 3 },
+      { t: 'mark', id: 'c1b', x: 12, y: 16, w: 4 },
       { t: 'gate', id: 'gc1b', x: 26, y: 13, h: 4, need: { mark: 'c1b' }, msg: 'Locked. A red line runs to the floor mark: freeze a statue on it.' },
       { t: 'soul', id: 'q1', x: 2, y: 12, v: 0, line: SOUL_LINES[0] },
       { t: 'soul', id: 'q2', x: 4, y: 12, v: 1, line: SOUL_LINES[1] },
       { t: 'keep', id: 'k1', x: 2, y: 16, n: 1 },
-      hint(11, 12, 8, 5, 'Ox-Head charges when he sees you. Knock him, then paint him on the mark.', { noflag: 'mark:c1b' }),
+      hint(9, 12, 10, 5, 'Ox-Head stamps, then charges. Jump clear: he runs into the wall dazed. Knock him (X) to slide him ONTO the gold mark first, then paint him there (Tab, X).', { noflag: 'mark:c1b' }),
     ],
-    intro: [L('dora', 'Ox-Head! He charges in a straight line. And that gate is wired to the floor mark.')],
+    intro: [L('dora', 'Ox-Head! When he stamps, he charges in a straight line, and runs himself dizzy. That gate is wired to the gold floor mark.')],
   },
   {
     id: 'c2a', name: 'The Second Court', area: 'c12', map: [6, 1], bg: 'c12',

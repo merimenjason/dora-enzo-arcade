@@ -304,6 +304,7 @@ export default function HawParPage() {
 
 function MapView({ here, visited, shrine }: { here: string; visited: string[]; shrine: string }) {
   const rooms = Object.values(ROOMS);
+  const [hover, setHover] = useState('');
   const grid = (mural: boolean) => rooms.filter((r) => !!r.mural === mural);
   const cell = (mural: boolean) => {
     const rs = grid(mural), maxX = Math.max(...rs.map((r) => r.map[0])), maxY = Math.max(...rs.map((r) => r.map[1]));
@@ -312,16 +313,19 @@ function MapView({ here, visited, shrine }: { here: string; visited: string[]; s
         {rs.map((r) => {
           const seen = visited.includes(r.id);
           const hasShrine = r.ents.some((e) => e.t === 'shrine');
-          return <span key={r.id} title={seen ? r.name : 'Not visited'} className={'hp-mc' + (seen ? ' hp-seen' : '') + (r.id === here ? ' hp-here' : '') + (seen && hasShrine ? ' hp-shr' : '') + (r.id === shrine ? ' hp-saved' : '')} style={{ gridColumn: r.map[0] + 1, gridRow: r.map[1] + 1 }} />;
+          return <span key={r.id} title={seen ? r.name : 'Not visited'} onMouseEnter={() => setHover(seen ? r.name : '')} onMouseLeave={() => setHover('')} className={'hp-mc' + (seen ? ' hp-seen' : '') + (r.id === here ? ' hp-here' : '') + (seen && hasShrine ? ' hp-shr' : '') + (r.id === shrine ? ' hp-saved' : '')} style={{ gridColumn: r.map[0] + 1, gridRow: r.map[1] + 1 }} />;
         })}
       </div>
     );
   };
   return (
+    <>
+    <p className="hp-mapname" data-testid="map-name">{hover || `You are here: ${ROOMS[here]?.name ?? ''} (red)`}</p>
     <div className="hp-maps">
       <div><h3>The park and the Ten Courts</h3>{cell(false)}</div>
       <div><h3>Inside the mural</h3>{cell(true)}</div>
     </div>
+    </>
   );
 }
 

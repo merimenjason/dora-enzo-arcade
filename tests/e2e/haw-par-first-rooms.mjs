@@ -2,7 +2,8 @@
 // before every decision, no debug hooks (the game state is only read, the way a player reads the screen). From New
 // game through the Ticket Gate, the Tiger Diorama, the Laughing Pavilion, the Mural Wall and the Gate of the Ten
 // Courts, down the ladder into the First Court, where Dora knocks the guard onto the gold mark, Enzo paints it still,
-// and they climb it to the exit. Fails if it takes more than 6 hearts or any knock-out, or if a held key walks a hero
+// and they climb it to the exit. Then the Hall of the Mirror: Dora knocks Ox-Head as he charges, knocks him along
+// onto the gold mark, Enzo paints him there, the gate opens, and they jump him and go on to the Second Court. Fails if it takes more than 6 hearts or any knock-out, or if a held key walks a hero
 // on her own after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
 // per room.
 import assert from 'node:assert/strict';
@@ -152,7 +153,48 @@ await wait(REACT); await down('ArrowRight'); await tap('Space', 300);
 await waitRoom('c1b', 6000); await up('ArrowRight');
 await shot('c1b');
 log(`through the First Court; hearts lost ${hurt}`);
-ok(hurt <= 6, `a first-timer's route costs at most 6 hearts (${hurt})`);
+
+// the Hall of the Mirror: Ox-Head stamps and charges. Knock him as he comes (the obvious read), then knock him along
+// onto the gold mark, swap, and paint him there
+await readDialogs();
+log('c1b'); await shot('c1b-in');
+const m2 = { x0: 12 * T, x1: 16 * T }, mid2 = 14 * T;
+await walkTo(9 * T, 1, [], 'c1b');
+for (let tries = 0; tries < 40; tries++) {
+  const s = await track(); if (s.flags['mark:c1b']) break;
+  const o = s.statues[0], D = s.dora;
+  if (tries % 4 === 0) log(`ox try ${tries}: lead ${s.lead} dora ${D.x} enzo ${s.enzo.x} ox ${o.st} ${o.x} hearts ${s.hearts}`);
+  if (o.st === 'stun' && o.x >= m2.x0 && o.x <= m2.x1) {
+    // on the mark and dizzy: Tab to Enzo, walk up beside him, X
+    if (s.lead !== 'enzo') { await tap('Tab'); await wait(REACT); }
+    const E = (await me()), side = E.x < o.x ? -1 : 1, target = o.x + side * 70, k = target > E.x ? 'ArrowRight' : 'ArrowLeft';
+    await down(k); for (let i = 0; i < 80 && Math.abs((await me()).x - target) > 14; i++) await wait(30); await up(k);
+    await tap(side < 0 ? 'ArrowRight' : 'ArrowLeft', 30);
+    await wait(REACT); await tap('KeyX'); await wait(600);
+    continue;
+  }
+  if (s.lead !== 'dora') { await tap('Tab'); await wait(REACT); continue; }
+  if (o.st === 'stun') {
+    // dizzy off the mark: stand on the far side of him from the mark and knock him toward it
+    const dir = mid2 > o.x ? 1 : -1, want = o.x - dir * 80, k = want > D.x ? 'ArrowRight' : 'ArrowLeft';
+    if (Math.abs(D.x - want) > 20) { await down(k); for (let i = 0; i < 80 && Math.abs((await me()).x - want) > 16; i++) await wait(30); await up(k); }
+    await tap(dir > 0 ? 'ArrowRight' : 'ArrowLeft', 30);
+    await wait(REACT); await tap('KeyX'); await wait(500);
+    continue;
+  }
+  // lively: face him and knock when he is close (as he charges in)
+  if (Math.abs(o.x - D.x) < 125) { await tap('KeyX'); await wait(450); continue; }
+  if (o.st === 'walk' && Math.abs(o.x - D.x) > 300) { const k = o.x > D.x ? 'ArrowRight' : 'ArrowLeft'; await tap(k, 120); }
+  await wait(40);
+}
+ok((await snap()).flags['mark:c1b'], 'Ox-Head is painted still on the gold mark and the gate opens');
+await shot('c1b-frozen');
+if ((await snap()).lead !== 'dora') { await tap('Tab'); await wait(REACT); }
+await walkTo(1500, 1, [{ at: mid2 - 90, hold: 300 }], 'c1b');
+await waitRoom('c2a', 6000);
+await readDialogs(); await shot('c2a');
+log(`past Ox-Head; hearts lost ${hurt}`);
+ok(hurt <= 6, `a first-timer's route through Ox-Head costs at most 6 hearts (${hurt})`);
 ok(errors.length === 0, `no page errors: ${errors.join('; ')}`);
 await browser.close();
 console.log(`haw-par first rooms e2e: ${checks} checks passed`);
