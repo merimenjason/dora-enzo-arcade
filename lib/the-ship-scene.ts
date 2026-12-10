@@ -415,7 +415,10 @@ function drawHud(cx: CanvasRenderingContext2D, G: Ship) {
   cx.restore();
   // the goal
   const goal = G.goal().text;
+  // the goal line fades while the leader is up behind it (the SkyPark's high rings)
+  cx.save(); if (G.b.y - 54 < 110) cx.globalAlpha = 0.3;
   textBox(cx, goal, W / 2, 62, 760, '600 17px system-ui,sans-serif', '#e9f2ff');
+  cx.restore();
   // compass arrow at the edge toward the next room
   const side = G.nextSide();
   if (side) {

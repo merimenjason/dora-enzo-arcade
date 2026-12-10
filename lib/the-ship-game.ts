@@ -212,7 +212,7 @@ export class Ship {
   foes: Foe[] = []; boss: Boss | null = null; vehs: Veh[] = []; rings: Ring[] = []; drops: Drop[] = [];
   riding: Veh | null = null; ring: Ring | null = null; zip: Ring | null = null;
   pose: Pose = 'idle'; poseT = 0; anim = 0;
-  atk = 0; atkHit = false; knock = 0; bellX = false; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
+  atk = 0; atkHit = false; knock = 0; bellX = false; quiet = 0; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
   trail: TrailPt[] = []; fol: TrailPt = { x: 120, y: 640, pose: 'idle', face: 1 };
   talk: Talk | null = null; talkQ: Talk[] = [];
   cut: { id: string; t: number } | null = null;
@@ -341,10 +341,11 @@ export class Ship {
     this.events.length = 0;
     if (this.title) return;
     if (this.msgT > 0) this.msgT -= DT;
-    if (this.cut) { this.cut.t += DT; if ((i.jumpP || i.act) && this.cut.t > 0.8) this.endCut(); return; }
-    if (this.talk) { if ((i.jumpP || i.act) && this.talk) { this.talk.i++; this.events.push('talk'); if (this.talk.i >= this.talk.lines.length) { const t = this.talk; this.talk = this.talkQ.shift() ?? null; t.then?.(); } } return; }
+    if (this.cut) { this.cut.t += DT; this.quiet = 0.35; if ((i.jumpP || i.act) && this.cut.t > 0.8) this.endCut(); return; }
+    if (this.talk) { this.quiet = 0.35; if ((i.jumpP || i.act) && this.talk) { this.talk.i++; this.events.push('talk'); if (this.talk.i >= this.talk.lines.length) { const t = this.talk; this.talk = this.talkQ.shift() ?? null; t.then?.(); } } return; }
     if (this.peel) { this.peel.t += DT; if (this.peel.t >= this.peel.dur) this.finishPeel(); return; }
     if (this.done && !this.landed) return;
+    if (this.quiet > 0) { this.quiet -= DT; i = { ...i, jumpP: false, act: false, jump: i.jump && this.b.mode !== 'ladder' ? false : i.jump }; }
     this.time += DT;
     this.anim += DT;
     this.inv = Math.max(0, this.inv - DT);
@@ -410,14 +411,19 @@ export class Ship {
     }
     // X: machines first, then vehicles, then rings, then the swing
     const near = this.nearMachine();
-    const veh = this.nearVeh();
+    const fight = this.foeInReach();
+    const veh = fight ? null : this.nearVeh();
     // a foe in swing reach takes X before the line launcher, so Dora can fight under a mooring ring
-    const ring = this.lead === 'dora' && this.ab.line && !this.foeInReach() ? this.pickRing(null, i) : null;
+    const ring = this.lead === 'dora' && this.ab.line && !fight ? this.pickRing(null, i) : null;
     if (near) this.prompt = this.machinePrompt(near);
     else if (veh) this.prompt = this.ab[veh.kind] ? `X: ride the ${veh.kind}` : '';
     else if (ring && this.atk <= 0) this.prompt = 'X: fire the line';
-    else if (this.boss && this.boss.dead <= 0 && this.bossWeak(this.boss)) this.prompt = this.boss.id === 'motor' && this.lead !== 'enzo' ? 'The brake is open: Tab to Enzo, then X!' : 'Now! X to hit it!';
-    else if (!this.boss && this.grid.things.some((t) => t.k === 'B' && Math.abs(t.x - b.x) < 60 && Math.abs(t.y - (b.y - 20)) < 70)) this.prompt = 'X: ring the bell to save';
+    else if (this.boss && this.boss.dead <= 0 && this.bossWeak(this.boss)) {
+      const part = this.bossWeak(this.boss)!, close = Math.abs(part.x - b.x) < part.w / 2 + 70;
+      const where = ({ keeper: 'she is dizzy', crane: 'the motor box is open', motor: 'the brake is open', bridge: 'the eye is down', winch: this.boss.st === 'bite' ? 'the clutch lever is free' : 'the brake valve is free' } as Record<BossId, string>)[this.boss.id];
+      this.prompt = !close ? `Quick, ${where}: get next to it!` : this.boss.id === 'motor' && this.lead !== 'enzo' ? 'The brake is open: Tab to Enzo, then X!' : 'Now! X to hit it!';
+    }
+    else if (!this.boss && !fight && this.grid.things.some((t) => t.k === 'B' && Math.abs(t.x - b.x) < 60 && Math.abs(t.y - (b.y - 20)) < 70)) this.prompt = 'X: ring the bell to save';
     if (i.act && this.atk <= 0) {
       // a breaker still guarded by its boss only gives the hint, and X still swings (the keeper is dizzy right beside it)
       const guarded = near?.k === 'E' && !!this.boss && !this.woke[this.def.area];
@@ -425,7 +431,7 @@ export class Ship {
       if (near) this.useMachine(near);
       if (veh) { this.boardVeh(veh); return; }
       const bell = this.grid.things.find((t) => t.k === 'B' && Math.abs(t.x - b.x) < 60 && Math.abs(t.y - (b.y - 20)) < 70);
-      if (bell && !this.foeInReach() && !this.boss) { this.bellNear = false; this.bellX = true; return; }
+      if (bell && !fight && !this.boss) { this.bellNear = false; this.bellX = true; return; }
       if (ring) { this.zip = ring; this.events.push('line'); return; }
       if (this.ab.line && this.lead === 'enzo' && this.rings.length && this.rings.some((r) => Math.hypot(r.x - b.x, r.y - (b.y - BH / 2)) < LINE_RANGE)) this.hint('enzoline', "The line launcher is Dora's. Tab to swap.");
       this.atk = 0.3; this.atkHit = false; this.events.push('swing');
@@ -482,7 +488,7 @@ export class Ship {
     if (th.k === 'V') return this.opened[th.id] ? '' : this.lead === 'enzo' ? 'X: turn the valve' : 'A valve: Tab to Enzo';
     if (th.k === 'D') return this.lead === 'enzo' ? 'X: open the hatch' : 'A hatch: Tab to Enzo';
     const d = this.def;
-    if (this.woke[d.area]) return '';
+    if (this.woke[d.area] || (this.boss && !this.boss.dead)) return '';
     return this.lead === 'enzo' ? (d.id === 'p5' ? 'X: throw the master breaker' : d.id === 's4' ? 'X: start the pump' : 'X: throw the breaker') : 'Breaker: Tab to Enzo';
   }
   useMachine(th: Thing) {
@@ -599,7 +605,8 @@ export class Ship {
           if (B.st === 'bite') { B.st = 'clutch'; B.t = this.settings.assist ? 8 : 5; this.events.push('clank'); if (!this.seen['talk:winch_brake']) { this.seen['talk:winch_brake'] = true; this.queueTalk('winch_brake'); } else this.say('Clutch free! Enzo: the brake valve.'); }
           else if (B.st === 'clutch') { if (this.lead !== 'enzo') this.hint('winchbrake', 'The brake valve is a spanner job. Tab to Enzo!'); else this.damageBoss(B); }
         } else this.damageBoss(B);
-      } else if (hit(B.x, B.y, B.w, B.h)) { this.atkHit = true; this.events.push('clank'); this.hint('bossarmour', this.bossTip(B), 4); }
+      } else if (part) { if (Math.abs(part.x - b.x) < 320) this.hint('bossclose', 'Closer! Stand right next to the open part and swing.', 1.5); }
+      else if (hit(B.x, B.y, B.w, B.h)) { this.atkHit = true; this.events.push('clank'); this.hint('bossarmour', this.bossTip(B), 4); }
     }
   }
   bossTip(B: Boss) {
@@ -610,9 +617,9 @@ export class Ship {
   bossWeak(B: Boss): { x: number; y: number; w: number; h: number } | null {
     if (B.id === 'keeper') return B.st === 'stun' ? B : null;
     if (B.id === 'crane') return B.st === 'open' ? { x: B.x, y: B.y, w: B.w, h: B.h } : null;
-    if (B.id === 'motor') return B.st === 'brake' ? { x: B.x + 70, y: B.y - 30, w: 70, h: 90 } : null;
+    if (B.id === 'motor') return B.st === 'brake' ? { x: B.x + 30, y: B.y - 10, w: B.w + 40, h: 120 } : null;
     if (B.id === 'bridge') return B.st === 'peer' ? { x: B.x + 30, y: B.y, w: 110, h: 90 } : null;
-    if (B.id === 'winch') return B.st === 'bite' || B.st === 'clutch' ? { x: B.x - 50, y: B.y, w: 80, h: 120 } : null;
+    if (B.id === 'winch') return B.st === 'bite' || B.st === 'clutch' ? { x: B.x - 50, y: B.y, w: 200, h: 120 } : null;
     return null;
   }
   damageBoss(B: Boss) {
@@ -629,7 +636,7 @@ export class Ship {
     const d = this.def;
     const item = AREA[d.area].item && d.item ? d.item : undefined;
     if (B.id === 'winch') { this.cut = { id: 'cut-home', t: 0 }; return; }
-    if (B.id === 'bridge') { this.say('The bridge is quiet. The master breaker is free: a job for Enzo.', 4); return; }
+    if (B.id === 'bridge') { this.foes = this.foes.filter((f) => f.id !== 'summon'); this.say('The bridge is quiet. The master breaker is free: a job for Enzo.', 4); return; }
     this.queueTalk(`beat_${B.id}`, () => { if (item) this.gain(item); });
     if (!item) this.say('Now the breaker. That is a job for Enzo.', 4);
   }
@@ -861,6 +868,7 @@ export class Ship {
   goal(): { text: string; room: string } {
     const o = this.opened, ab = this.ab, bt = this.beaten, wk = this.woke;
     if (this.done) return { text: 'Explore! The towers and the SkyPark are yours.', room: this.room };
+    if (this.boss && !this.boss.dead) return { text: this.bossTip(this.boss), room: this.room };
     if (!o['s2:8,14']) return { text: 'Get through the sluice gate. Enzo turns valves.', room: 's2' };
     if (!o['s3:28,9']) return { text: 'Get Enzo to the hatch past the Rain Oculus pool.', room: 's3' };
     if (!wk.shoppes) return { text: 'Start the bilge pump in the pump room.', room: 's4' };

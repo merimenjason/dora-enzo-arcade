@@ -25,6 +25,15 @@ const run = (G, frames, inp = I(), until) => { for (let k = 0; k < frames; k++) 
 const press = (G, o) => { G.step(I(o)); };
 const evs = (G, frames, inp = I()) => { const out = []; for (let k = 0; k < frames; k++) { G.step(typeof inp === 'function' ? inp(k) : inp); out.push(...G.events); } return out; };
 
+/* ── the key that closes a dialogue does not also jump (it dropped first-timers off ladders) ── */
+{
+  const G = fresh(); G.warp('s4', { x: 300, y: 520 }); run(G, 30);
+  const y = G.b.y; G.queueTalk('valveHint');
+  while (G.talk) press(G, { jumpP: true, jump: true });
+  run(G, 10, I({ jump: true })); eq(G.b.y, y, 'closing a dialogue with Space does not jump');
+  run(G, 20); press(G, { jumpP: true, jump: true }); run(G, 5, I({ jump: true })); ok(G.b.y < y, 'a fresh Space a moment later does');
+}
+
 /* ── run speed and jump height ── */
 {
   const G = fresh(); G.warp('s4', { x: 300, y: 520 });
@@ -149,7 +158,7 @@ const evs = (G, frames, inp = I()) => { const out = []; for (let k = 0; k < fram
     const P = fresh(); P.warp(room, { beaten, woke, ab: ['trolley', 'gondola', 'dive'] });
     const E = P.grid.things.find((t) => t.k === 'E'); P.warp(room, { x: E.x - 20, y: P.floorBelow(E.c, E.r) }); P.lead = 'enzo'; run(P, 2);
     press(P, { act: true }); run(P, 60);
-    if (room === 'p5') { eq(P.talk?.key, 'beat_bridge', 'the master breaker warns first'); while (P.talk) press(P, { jumpP: true }); ok(!P.woke.sky, 'and does nothing yet'); press(P, { act: true }); run(P, 60); }
+    if (room === 'p5') { eq(P.talk?.key, 'beat_bridge', 'the master breaker warns first'); while (P.talk) press(P, { jumpP: true }); ok(!P.woke.sky, 'and does nothing yet'); run(P, 30); press(P, { act: true }); run(P, 60); }
     run(P, 200, I(), () => P.woke[ROOM[room].area] && !P.peel);
     ok(P.woke[ROOM[room].area] && P.state === 'ship' && !P.overlapsSolid(P.b), `${room}: the breaker wakes the area and the hero is clear of walls`);
     if (room === 'p5') { eq(P.cut?.id, 'cut-liftoff', 'the master breaker lifts the SkyPark off'); eq(P.posOf('p5')[0], 'air', 'and the SkyPark moves to the air map'); }
@@ -249,8 +258,8 @@ const evs = (G, frames, inp = I()) => { const out = []; for (let k = 0; k < fram
   G = at('b2', { ab: ['line', 'dive', 'trolley', 'gondola'], woke: ['sky'] }); B = G.boss; B.st = 'swing'; B.t = 1.05;
   swing(G, 990, 1); eq([B.hp, B.st], [B.max, 'swing'], 'winch: swinging, nothing');
   B.st = 'bite'; B.t = 4; swing(G, 990, 1); eq([B.hp, B.st], [B.max, 'clutch'], 'winch: the bite lets you knock the clutch free');
-  G.talk = null; B.hitT = 0; swing(G, 990, 1, 'dora'); eq(B.hp, B.max, "winch: Dora can't turn the brake");
-  B.hitT = 0; swing(G, 990, 1, 'enzo'); eq([B.hp, B.st], [B.max - 1, 'swing'], "winch: Enzo's brake does, and it swings again");
+  G.talk = null; B.hitT = 0; G.quiet = 0; swing(G, 990, 1, 'dora'); eq(B.hp, B.max, "winch: Dora can't turn the brake");
+  B.hitT = 0; G.quiet = 0; swing(G, 990, 1, 'enzo'); eq([B.hp, B.st], [B.max - 1, 'swing'], "winch: Enzo's brake does, and it swings again");
   const t0 = B.t; run(G, 60); ok(B.t > t0 + 0.9, 'the winch swing clock runs (it bites every second swing)');
   // the bridge's beam skims its own deck
   G = at('p5', { ab: ['dive'] }); B = G.boss; G.b = newBody(900, 480); G.b.ground = true; B.st = 'sweep'; B.beamX = 800;

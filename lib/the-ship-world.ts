@@ -665,7 +665,7 @@ export const ROOMS: RoomDef[] = [
     id: 'p5', area: 'sky', name: 'Observation deck', at: [3, 4], atShip: [1, 0], regionShip: 'air', boss: 'bridge', itemShip: 'line', outside: true,
     hotel: [
       ...rep('###.............................', 9),
-      '###......====.......====........',
+      '###.........====....====........',
       '###.............................',
       '###....X.................E......',
       ...rep(FLOOR, 6),
