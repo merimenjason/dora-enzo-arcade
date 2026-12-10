@@ -206,7 +206,8 @@ function solveMark(m) {
     if (!tt) continue;
     const okK = knock(tt, { x0, x1 });
     if (!okK) continue;
-    if (!(tt.x >= x0 && tt.x <= x1)) { log('stunned off the mark; waiting for it to wake'); for (let i = 0; i < 900 && tt.st === 'stun'; i++) step(); continue; }
+    const hw = ST_SIZE[tt.kind].w / 2;
+    if (!(tt.x + hw >= x0 && tt.x - hw <= x1)) { log('stunned off the mark; waiting for it to wake'); for (let i = 0; i < 900 && tt.st === 'stun'; i++) step(); continue; }
     if (paint(tt)) { toDora(); return true; }
   }
   stuck(`could not freeze a statue on mark ${m.id}`);

@@ -20,7 +20,7 @@ export type Need = { mark: string } | { flag: string } | { abil: Ability };
 
 export type Ent =
   | { t: 'shrine'; id: string; x: number; y: number }
-  | { t: 'statue'; id: string; x: number; y: number; kind: StatueKind; l: number; r: number; sleep?: boolean; frozen?: boolean; face?: 1 | -1 }
+  | { t: 'statue'; id: string; x: number; y: number; kind: StatueKind; l: number; r: number; sleep?: boolean; frozen?: boolean; face?: 1 | -1; /** walking speed, as a share of the kind's own */ sp?: number }
   | { t: 'mark'; id: string; x: number; y: number; w: number }
   | { t: 'gate'; id: string; x: number; y: number; h: number; need: Need; msg: string }
   | { t: 'door'; id: string; x: number; y: number; to: [string, string]; inside?: boolean }
@@ -55,6 +55,8 @@ export interface Room {
   /** the room's square on the map (column, row); the mural has its own map */
   map: [number, number];
   bg: string; dark?: boolean; mural?: boolean;
+  /** the backdrop mirrored and washed with a colour, so a room that shares a painting with another does not look like it */
+  flip?: boolean; tint?: string;
   grid: string[];
   exits: Record<string, [string, string]>;
   ents: Ent[];

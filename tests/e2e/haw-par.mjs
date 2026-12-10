@@ -150,6 +150,38 @@ for (const k of ['ArrowUp', 'KeyW']) {
   await settle();
 }
 
+// ── held keys never stick: Right held through a doorway into a room intro, let go during the dialog
+await placeAt('p3', 1260, 576); await settle();
+await dbg(() => { const g = window.__hawparDebug.g; g.P.seen = g.P.seen.filter((id) => id !== 'p4'); });
+await page.keyboard.down('ArrowRight');
+for (let i = 0; i < 40 && (await snap()).mode !== 'dialog'; i++) await wait(100);
+ok((await snap()).room === 'p4' && (await snap()).mode === 'dialog', 'held Right walks into the Mural Wall and its intro');
+await page.keyboard.up('ArrowRight'); await wait(150);
+for (let i = 0; i < 6 && (await snap()).mode === 'dialog'; i++) { await tap('Space'); await wait(250); }
+const before = await lead(); await wait(800); const after = await lead();
+ok(after.x === before.x, `after the dialog Dora stands still (moved ${after.x - before.x} px)`);
+await placeAt('p4', 600, 816); await settle();
+const lx = (await lead()).x; await hold('ArrowLeft', 300);
+ok((await lead()).x < lx - 30, 'and Left walks her left at once');
+// and a release while the pause menu is open is not lost either
+await page.keyboard.down('ArrowRight'); await wait(100);
+await page.keyboard.press('Escape'); await wait(150); await page.keyboard.up('ArrowRight'); await wait(100);
+await page.keyboard.press('Escape'); await wait(200);
+const p0 = await lead(); await wait(500);
+ok((await lead()).x === p0.x, 'a key let go under the pause menu is let go');
+
+// ── one hit is one heart is one icon: a fall into the Tiger Diorama gap
+await placeAt('p2', 520, 816); await settle();
+await dbg(() => { window.__hawparDebug.g.G.st = []; });
+const fullIcons = () => page.locator('.hp-heart[data-full="1"]').count();
+const h0 = (await snap()).hearts;
+ok(await fullIcons() === h0, `the HUD shows one full heart per heart (${h0})`);
+await hold('ArrowRight', 500); await wait(1500);
+const h1 = (await snap()).hearts;
+ok(h1 === h0 - 1, `a fall costs one heart (${h0}→${h1})`);
+ok(await fullIcons() === h1, 'and one icon greys');
+await shot('after-fall');
+
 // ── each ability with its real keys, on open floor
 const open = await page.evaluate(() => {
   const g = window.__hawparDebug.g;

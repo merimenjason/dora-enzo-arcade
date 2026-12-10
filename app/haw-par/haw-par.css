@@ -28,7 +28,8 @@
 .hp-root .hp-hud{position:absolute;top:1.1cqw;display:flex;flex-direction:column;gap:.4cqw;pointer-events:none}
 .hp-root .hp-hud-l{left:1.1cqw}
 .hp-root .hp-hud-r{right:1.1cqw;align-items:flex-end}
-.hp-root .hp-hearts,.hp-root .hp-abils{display:flex;align-items:center;gap:2px;background:rgba(14,8,6,.82);border:2px solid var(--red2);border-radius:6px;padding:3px 6px}
+.hp-root .hp-heart{display:flex}
+.hp-root .hp-hearts,.hp-root .hp-abils{display:flex;align-items:center;gap:2px;background:rgba(14,8,6,.94);border:2px solid var(--red2);border-radius:6px;padding:3px 6px}
 .hp-root .hp-lead{font-weight:800;font-size:14px;padding:0 8px 0 2px;color:var(--cream)}
 .hp-root .hp-lead-dora{color:#ffb3a6}
 .hp-root .hp-lead-enzo{color:#c9d2ff}

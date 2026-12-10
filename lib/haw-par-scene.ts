@@ -118,7 +118,34 @@ function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
   // frozen: the standable top (the tablet held overhead, the tiger's back) sits exactly on the box top
   const sc = s.st === 'frozen' ? (z.fh + 4) / f[3] : 0.72;
   const flip = s.face < 0;
+  if (s.hitT > 0) ctx.filter = 'brightness(2.4)';
   spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
+  ctx.filter = 'none';
+  if (s.hitT > 0.12) fx(ctx, 1, s.x - s.face * 10, s.y - z.h * 0.6, 70 * (1.2 - s.hitT), t);
+  // dizzy: three big stars round its head, slowing as it is about to wake
+  if (s.st === 'stun' && s.t < 900) {
+    const hy = s.y - z.h - 18, sp = s.t < 1.2 ? 2.2 : 4.5;
+    for (let k = 0; k < 3; k++) {
+      const a = t * sp + k * (Math.PI * 2 / 3), x = s.x + Math.cos(a) * 34, y = hy + Math.sin(a) * 9;
+      if (s.t < 1.2 && Math.floor(t * 6) % 2) continue;
+      fx(ctx, 0, x, y, 34, t);
+    }
+  }
+}
+/** a painted effect: the fx sheet when it is there, a flat hard-edged shape when not.
+    0 dizzy star, 1 hit burst, 2 joss flame, 3 down arrow, 4 plaque */
+function fx(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, size: number, t: number) {
+  const f = frameOf('fx', i);
+  if (f && ok('fx')) { const sc = size / Math.max(f[2], f[3]); spr(ctx, 'fx', i, x, y + f[3] * sc / 2, sc); return; }
+  void t;
+  ctx.save(); ctx.translate(x, y); ctx.lineWidth = 3; ctx.strokeStyle = '#2a1408'; ctx.lineJoin = 'round';
+  const star = (pts: number, r0: number, r1: number) => { ctx.beginPath(); for (let k = 0; k < pts * 2; k++) { const r = k % 2 ? r1 : r0, a = -Math.PI / 2 + k * Math.PI / pts; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  if (i === 0) { ctx.fillStyle = '#ffd23a'; star(5, size / 2, size / 4.4); }
+  else if (i === 1) { ctx.fillStyle = '#fff3c4'; star(8, size / 2, size / 4); }
+  else if (i === 2) { ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.moveTo(0, -size / 2); ctx.quadraticCurveTo(size / 3, 0, 0, size / 2); ctx.quadraticCurveTo(-size / 3, 0, 0, -size / 2); ctx.fill(); ctx.stroke(); }
+  else if (i === 3) { ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#8a1410'; const w = size / 2; ctx.beginPath(); ctx.moveTo(-w * 0.45, -w); ctx.lineTo(w * 0.45, -w); ctx.lineTo(w * 0.45, 0); ctx.lineTo(w, 0); ctx.lineTo(0, w); ctx.lineTo(-w, 0); ctx.lineTo(-w * 0.45, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else { ctx.fillStyle = '#b3261e'; ctx.strokeStyle = '#e7b53c'; ctx.fillRect(-size / 2, -size / 4, size, size / 2); ctx.strokeRect(-size / 2, -size / 4, size, size / 2); }
+  ctx.restore();
 }
 
 /* ---------- the room layer (cached) ---------- */
@@ -144,7 +171,11 @@ function buildRoom(room: Room): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
   const bg = 'bg-' + room.bg;
-  if (ok(bg)) ctx.drawImage(imgs[bg], 0, 0, W, H); else { ctx.fillStyle = '#050304'; ctx.fillRect(0, 0, W, H); }
+  if (ok(bg)) {
+    ctx.save(); if (room.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(imgs[bg], 0, 0, W, H); ctx.restore();
+    if (room.tint) { ctx.fillStyle = room.tint; ctx.fillRect(0, 0, W, H); }
+  } else { ctx.fillStyle = '#050304'; ctx.fillRect(0, 0, W, H); }
   // the far wall stays behind the play: in the mural, dim the bright plaster so the painted ledges read
   ctx.fillStyle = room.mural ? 'rgba(12,8,6,0.5)' : 'rgba(4,2,2,0.4)'; ctx.fillRect(0, 0, W, H);
   const g = room.grid, at = (cc: number, r: number) => (cc < 0 || cc >= COLS || r < 0 || r >= ROWS ? '#' : g[r][cc]);
@@ -251,8 +282,13 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   // things in the room
   for (const e of room.ents) {
     if (e.t === 'shrine') {
-      const lit = X.shrineRoom === room.id && X.shrineId === e.id;
-      spr(ctx, 'props', lit ? 1 : 0, (e.x + 0.5) * T, (e.y + 1) * T, 0.62);
+      const lit = X.shrineRoom === room.id && X.shrineId === e.id, sx = (e.x + 0.5) * T, sy = (e.y + 1) * T;
+      spr(ctx, 'props', lit ? 1 : 0, sx, sy, 0.62);
+      // a checkpoint should look like one: a red plaque over it, and a bobbing arrow while it is not yet the one you saved at
+      fx(ctx, 4, sx, sy - 132, 92, t);
+      ctx.save(); ctx.font = '700 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff3d6';
+      ctx.fillText(lit ? 'SAVED' : 'SAVE', sx, sy - 132); ctx.restore();
+      if (!lit) fx(ctx, 3, sx, sy - 176 - Math.abs(Math.sin(t * 3)) * 8, 30, t);
     } else if (e.t === 'gate') {
       if (G.open[e.id]) continue;
       const f = frameOf('props', 2); if (!f) continue;
@@ -260,7 +296,11 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
       spr(ctx, 'props', 2, (e.x + 0.5) * T, (e.y + e.h) * T, s);
     } else if (e.t === 'mark') {
       const done = X.flagDone('mark:' + e.id);
-      blit(ctx, 'props', 3, e.x * T + 4, (e.y + 1) * T - 16, e.w * T - 8, 18);
+      blit(ctx, 'props', 3, e.x * T + 2, (e.y + 1) * T - 22, e.w * T - 4, 24);
+      // painted bright and outlined, with arrows over it until a frozen statue stands there
+      ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = done ? '#e7b53c' : '#ffd23a'; ctx.fillStyle = done ? 'rgba(231,181,60,0.25)' : 'rgba(255,210,58,0.45)';
+      ctx.fillRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.strokeRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.restore();
+      if (!done) for (let k = 0; k < e.w; k++) fx(ctx, 3, (e.x + k + 0.5) * T, (e.y + 1) * T - 60 - Math.abs(Math.sin(t * 3 + k)) * 10, 34, t);
       // the painted line that runs from a mark to the gate it opens
       const gate = room.ents.find((g) => g.t === 'gate' && 'mark' in g.need && g.need.mark === e.id);
       if (gate && gate.t === 'gate') {
@@ -296,7 +336,8 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     spr(ctx, B.cfg.judge, i, (p.x + 0.5) * T, (p.y + 1) * T + 4, 0.7, flip);
   }
 
-  for (const s of G.st) if (s.y < H + 100) drawStatue(ctx, s, t);
+  // frozen statues are steps, so they sit behind the heroes standing on them
+  for (const s of G.st) if (s.y < H + 100 && s.st === 'frozen') drawStatue(ctx, s, t);
 
   // shots: a landing mark first, where it will come down
   for (const s of G.shots) {
@@ -312,8 +353,18 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   const order: Hero[] = [G.heroes[G.lead === 'dora' ? 'enzo' : 'dora'], G.heroes[G.lead]];
   for (const h of order) {
     const [sh, i] = heroFrame(h, mural, t, G.lanternUp);
-    const blink = h.inv > 0 && Math.floor(t * 12) % 2 === 0;
-    spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : 1);
+    const blink = h.inv > 0 && Math.floor(t * 12) % 2 === 0, partner = h.id !== G.lead;
+    // the partner is a step back in the picture: a little darker, so the hero you steer always reads first
+    if (partner) ctx.filter = 'brightness(0.7)';
+    spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : partner ? 0.9 : 1);
+    ctx.filter = 'none';
+  }
+  // live statues in front of the heroes: you always see the one that can hurt you
+  for (const s of G.st) if (s.y < H + 100 && s.st !== 'frozen') drawStatue(ctx, s, t);
+  // a shrine just lit: joss flames leap up
+  if (G.flare) {
+    const k = 1 - G.flare.t / 1.4;
+    for (let j = 0; j < 5; j++) fx(ctx, 2, G.flare.x + (j - 2) * 16, G.flare.y - 50 - k * (70 + j * 14) - (j % 2) * 12, 40 * (1 - k * 0.6), t);
   }
 
   // the dark, and the lantern's hard-edged light
