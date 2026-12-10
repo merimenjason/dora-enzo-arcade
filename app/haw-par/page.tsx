@@ -3,7 +3,7 @@
 // (lib/haw-par-game.ts) and the painter (lib/haw-par-scene.ts). Desktop game: keyboard (or a gamepad) only.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ABILITY_TEXT, GAMEKEYS, H, SAVE_KEY, W, createHawPar, parseSave, type HawPar } from '@/lib/haw-par-game';
+import { ABILITY_TEXT, GAMEKEYS, INTRO, H, SAVE_KEY, W, createHawPar, parseSave, type HawPar } from '@/lib/haw-par-game';
 import { AREAS, KEEPSAKES, ROOMS } from '@/lib/haw-par-world';
 import type { Ability } from '@/lib/haw-par-types';
 import { draw, frameOf, loadArt, sheetSize } from '@/lib/haw-par-scene';
@@ -186,6 +186,7 @@ export default function HawParPage() {
             </>
           )}
 
+          {ui?.dialog && mode === 'dialog' && panel === '' && INTRO.some((l) => l.text === ui.dialog?.text) && <div className="hp-introart" aria-hidden />}
           {ui?.dialog && mode === 'dialog' && panel === '' && (
             <div className={'hp-dialog' + (ui.abilityCard ? ' hp-dialog-ab' : '')} role="dialog" aria-label="Dialogue">
               {ui.abilityCard && <div className="hp-abcard"><Icon i={ABIL_ICON[ui.abilityCard]} size={64} /><div><b>New: {ABIL_NAME[ui.abilityCard]}</b><p>{ABIL_KEYS[ui.abilityCard]}</p></div></div>}

@@ -57,6 +57,10 @@
 .hp-root .hp-card .hp-note{color:#4a3424;font-size:15px}
 .hp-root .hp-card .hp-keys{color:#4a3424;font-size:14px;font-weight:700;margin:10px 0 0}
 .hp-root .hp-card .hp-stats{font-weight:800;color:#2a1a10}
+.hp-root .hp-title{background:#0b0807 url(/haw-par/title.webp) center/cover;place-items:end center;padding-bottom:3cqw}
+.hp-root .hp-end{background:#0b0807 url(/haw-par/ending.webp) center/cover;place-items:end center;padding-bottom:3cqw}
+.hp-root .hp-title .hp-titlecard>.hp-spr,.hp-root .hp-end .hp-titlecard>.hp-spr{display:none}
+.hp-root .hp-introart{position:absolute;inset:0;background:#0b0807 url(/haw-par/intro.webp) center/cover}
 .hp-root .hp-titlecard{display:flex;align-items:center;gap:18px;max-width:900px}
 .hp-root .hp-menu{display:flex;flex-direction:column;gap:8px;min-width:320px}
 .hp-root .hp-row{display:flex;flex-wrap:wrap;gap:8px}
