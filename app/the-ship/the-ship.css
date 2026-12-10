@@ -1,0 +1,55 @@
+/* The Ship: Marina Bay Sands. Night over the bay: deep navy, sodium-lamp amber, travertine cream.
+   Every rule is scoped to .sh-root and every class is sh- (plus .box for the overlay cards), so the arcade's
+   globals.css, which styles bare p, h1, button and .stage, cannot reach in. */
+.sh-root{color-scheme:dark;--bg:#0a0f1c;--panel:#121a2e;--line:rgba(255,214,140,.35);--ink:#f6efe2;--soft:#cdd6e6;--amber:#ffcf5a;--rust:#b4472b;min-height:100vh;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+.sh-root, .sh-root *{box-sizing:border-box;min-width:0}
+.sh-root p{font-size:inherit;line-height:inherit;color:var(--ink);margin:0}
+.sh-root h1,.sh-root h2{letter-spacing:normal;color:var(--ink)}
+.sh-root .sh-wrap{max-width:1320px;margin:0 auto;padding:16px max(3vw,10px) 40px}
+.sh-root header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}
+.sh-root header a{color:var(--amber);text-decoration:none;font-weight:600}
+.sh-root header a:hover{text-decoration:underline}
+.sh-root h1{margin:0;font:800 clamp(24px,4vw,38px)/1.1 system-ui,sans-serif}
+.sh-root header p{color:var(--soft)}
+.sh-root .sh-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;outline:none;container-type:inline-size}
+.sh-root .sh-stage:focus-visible{box-shadow:0 0 0 3px var(--amber)}
+.sh-root .sh-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sh-root .sh-help{margin-top:12px;color:var(--soft);font-size:15px}
+.sh-root .sh-help b{color:var(--amber)}
+
+/* overlay cards */
+.sh-root .sh-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,7,14,.55);padding:2cqw}
+.sh-root .box{background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:clamp(12px,2.4cqw,28px);width:min(560px,92%);max-height:96%;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.sh-root .box h2{margin:0 0 6px;font:800 clamp(20px,3cqw,32px)/1.15 system-ui,sans-serif;color:#ffe3a6}
+.sh-root .box p{color:var(--ink);margin:0 0 10px}
+.sh-root .box p.sh-soft{color:var(--soft)}
+.sh-root .box .sh-btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.sh-root .box button{font:700 17px/1.2 system-ui,sans-serif;padding:11px 16px;border-radius:9px;border:2px solid var(--line);background:#1c2742;color:var(--ink);cursor:pointer;text-align:left}
+.sh-root .box button:hover,.sh-root .box button:focus-visible{background:#2a3a62;outline:none;border-color:var(--amber)}
+.sh-root .box button.sh-go{background:#ffcf5a;color:#1a1306;border-color:#ffcf5a}
+.sh-root .box button.sh-go:hover,.sh-root .box button.sh-go:focus-visible{background:#ffe08f}
+.sh-root .box .sh-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sh-root .box dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 10px}
+.sh-root .box dt{color:#ffe3a6;font-weight:700}
+.sh-root .box dd{margin:0;color:var(--ink)}
+
+/* the map */
+.sh-root .sh-map{display:flex;flex-direction:column;gap:12px;margin:8px 0}
+.sh-root .sh-map h3{margin:0 0 4px;font:700 15px system-ui,sans-serif;color:#ffe3a6}
+.sh-root .sh-grid{position:relative;background:#0b1222;border:1px solid var(--line);border-radius:8px}
+.sh-root .sh-cell{position:absolute;border-radius:3px;background:#3d5a8c;border:1px solid #9fb6dd}
+.sh-root .sh-cell.sh-ship{background:#8a3a25;border-color:#e39a7c}
+.sh-root .sh-cell.sh-here{background:#ffcf5a;border-color:#fff}
+.sh-root .sh-key{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.sh-root .sh-key span{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.sh-root .sh-key i{display:inline-block;width:14px;height:10px;border-radius:2px;border:1px solid #fff}
+
+/* the dialogue box */
+.sh-root .sh-talk{position:absolute;left:50%;bottom:3cqw;transform:translateX(-50%);width:min(880px,90%);display:flex;gap:16px;align-items:center;padding:clamp(10px,1.6cqw,18px)}
+.sh-root .sh-talk .sh-pics{display:flex;flex:none;gap:4px}
+.sh-root .sh-talk img{height:clamp(56px,9cqw,110px);width:auto;object-fit:contain;background:transparent}
+.sh-root .sh-talk img.sh-miss{width:clamp(40px,6cqw,70px);background:#ff00ff}
+.sh-root .sh-talk .sh-who{font-weight:800;color:#ffe3a6;margin:0 0 2px}
+.sh-root .sh-talk .sh-line{font-size:clamp(15px,1.9cqw,20px);color:var(--ink);margin:0 0 4px}
+.sh-root .sh-talk .sh-next{font-size:14px;color:var(--soft);margin:0;text-align:right}
+@media(max-width:700px){.sh-root .sh-talk{flex-direction:column;align-items:stretch}.sh-root .box button{font-size:15px;padding:8px 12px}}
