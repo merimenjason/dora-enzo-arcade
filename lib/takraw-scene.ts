@@ -1,6 +1,6 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
-import { EXTRA_POSES, NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { CROWD, CROWD_POSES, EXTRA_POSES, NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
 
 export const IMG: Record<string, HTMLImageElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
@@ -12,6 +12,31 @@ export function loadSet(sprs: string[], poses: string[]) {
   const ps: Promise<boolean>[] = [];
   for (const s of sprs) for (const p of [...poses, ...(EXTRA_POSES[s] || [])]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
+}
+
+export function loadCrowd() { return Promise.all(CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))); }
+
+/** where each neighbour stands or sits behind the far baseline, in canvas pixels: x is the middle, y the feet, h the
+ *  height of the watch pose. The two seated ones take the painted orange chairs; `lag` is how long after the
+ *  point they react (the cat takes its time) */
+export const SPOTS: Record<string, { x: number; y: number; h: number; lag: number }> = {
+  cat: { x: 712, y: 392, h: 40, lag: .55 },
+  auntie: { x: 457, y: 384, h: 84, lag: 0 },
+  uncle: { x: 300, y: 387, h: 108, lag: .12 },
+  twins: { x: 612, y: 388, h: 82, lag: .05 },
+  grandma: { x: 1076, y: 384, h: 76, lag: .25 },
+  rider: { x: 1228, y: 387, h: 112, lag: .08 },
+};
+function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
+  const c = g.crowd(), t = g.clock;
+  CROWD.slice(0, c.n).forEach((k, i) => {
+    const s = SPOTS[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
+    const mood = c.mood !== 'watch' && c.since >= s.lag ? c.mood : 'watch', im = IMG[`crowd-${k}-${mood}`] || base;
+    const f = s.h / base.height, w = im.width * f, h = im.height * f;
+    const lift = mood === 'cheer' && k !== 'cat' ? Math.abs(Math.sin((t - s.lag) * 9 + i)) * s.h * .07 : Math.sin(t * 1.6 + i * 1.9) * .8;
+    cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(s.x, s.y, w * .32, s.h * .05, 0, 0, 7); cx.fill();
+    cx.drawImage(im, s.x - w / 2, s.y - h - lift, w, h);
+  });
 }
 
 /** screen shake jitter: its own little generator, so drawing never touches the game's dice */
@@ -101,6 +126,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (shake > 0 && live && !still) cx.translate(jr(-6, 6) * shake * 3, jr(-4, 4) * shake * 3);
   cx.clearRect(-20, -20, 1576, 1064);
   if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
+  drawCrowd(cx, g);
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);

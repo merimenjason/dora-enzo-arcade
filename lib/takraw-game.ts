@@ -65,6 +65,11 @@ export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
  *  painted from the front, so he faces the server behind him as he holds the ball and lobs it, as a real feeder does */
 export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
 export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss'] };
+/** the neighbours who come down to watch, in the order they first turn up. The void deck cat lives here, so it
+ *  watches the drills too; in the story the crowd grows by one a week until everyone is there for the final */
+export const CROWD = ['cat', 'auntie', 'uncle', 'twins', 'grandma', 'rider'];
+export const CROWD_POSES = ['watch', 'cheer', 'groan'];
+export type Mood = 'watch' | 'cheer' | 'groan';
 export const GAMEKEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 /** a standard-mapping gamepad as the keys it stands for: the left stick or D-pad are the arrows, A (or X on a
  *  PlayStation pad) is Space, B is Back, Start is Esc. The page sends these through the same keydown and keyup
@@ -476,6 +481,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     sfx(us ? 'cheer' : 'groan');
     say(why, 1.6);
     const a = G.us, b = G.them, done = (Math.max(a, b) >= 21 && Math.abs(a - b) >= 2) || Math.max(a, b) >= 25;
+    react(us, done ? 1e9 : 1.8);   // after the last point they keep it up through the result screen
     let line: string;
     if (done) line = a > b ? 'Game, set and match to Toa Payoh!' : `The ${G.club.short} take it.`;
     else if (a === 20 && b === 20) line = pick(CALL.deuce);
@@ -579,7 +585,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function toMenu() { G.mode = 'menu'; G.run = false; G.paused = false; tick(''); call = ''; callT = 0; emit({ type: 'endReplay' }); }
   function startMatch(club: Club, story: boolean) {
     G.club = club; G.story = story; G.mode = 'match';
-    G.us = 0; G.them = 0; G.log = []; G.meterTold = false; G.chTold = false; G.setTold = false; G.sets = { normal: 0, high: 0, quick: 0 }; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
+    G.us = 0; G.them = 0; G.log = []; moodAt = -1e9; G.meterTold = false; G.chTold = false; G.setTold = false; G.sets = { normal: 0, high: 0, quick: 0 }; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
     timers = []; need = null; threat = null; ctrl = null; hist.length = 0; fx = [];
     G.mateNow = mateSel(); makeActors(); hud();
     G.meter = P.drink * .6;   // 100PLUS: a head start on the Sepak meter
@@ -663,6 +669,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const d = G.drill; need = null; threat = null; toss = null;
     say(msg, 1.6);
     if (ok) { d.got++; sfx('coin'); } else sfx('groan');
+    react(ok, 1.2);
     drillTick();
     if (d.got >= d.goal) { G.run = false; emit({ type: 'drillComplete', i: d.i }); }
     else after(1.6, drillNext);
@@ -704,6 +711,17 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       me: ctrl && A[ctrl] ? { x: A[ctrl].x, z: A[ctrl].z, h: A[ctrl].h } : null,
       drill: G.drill && { id: G.drill.id, got: G.drill.got, goal: G.drill.goal, target: G.drill.target } };
   }
+  /* ---------- the crowd ---------- */
+  let moodAt = -1e9, moodUs = true, moodFor = 0;
+  function react(us: boolean, dur: number) { moodAt = clock; moodUs = us; moodFor = dur; }
+  /** who is watching and how they feel. `n` counts from the front of CROWD; `since` is how long ago the mood began,
+   *  so the scene can stagger them */
+  function crowd(): { n: number; mood: Mood; since: number } {
+    const wk = CLUBS.findIndex((c) => c.id === G.club.id);
+    const n = G.mode === 'drill' ? 1 : G.story && wk >= 0 ? Math.min(CROWD.length, 2 + wk) : CROWD.length;
+    const since = clock - moodAt;
+    return { n, mood: since < moodFor ? (moodUs ? 'cheer' : 'groan') : 'watch', since };
+  }
   /** the court's marks for the scene: the landing rings, the red lane and the aim drill's corner */
   function marks() {
     return {
@@ -717,7 +735,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G, P, A, ball, hist, events, POSES, challengeGot,
     get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
-    mateSel, step, advance, viewNow, trailFrom, marks, snapshot,
+    mateSel, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
     press, keyDown, keyUp, releaseKeys,
     toMenu, startMatch, setPaused, leave,
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
