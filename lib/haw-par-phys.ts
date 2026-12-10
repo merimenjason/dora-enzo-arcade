@@ -1,0 +1,182 @@
+// Haw Par Afterhours: movement. Direct controls: a hero runs at one speed the moment a key is down and stops the
+// moment it is up, with no acceleration, drift or slide. Jumps are fixed arcs (let go of Space early for a short hop).
+// The abilities are fixed arcs too: the tiger's pounce (Down + Space) is a long low leap, the Monkey King's staff
+// (Up + Space) a tall vault, the crane a second jump in the air, and the White Snake's slither a crawl low enough for
+// a one-tile crack (walk into one and you slither; hold Down to slither anywhere).
+//
+// `step` is pure: it moves one body one tick against a room's tiles and boxes. The game, the tests and the bots' route
+// planner all call it, so a route the planner finds is a route a player can run. Positions are the middle of the feet.
+import { T, COLS, ROWS } from './haw-par-types.js';
+
+export const DT = 1 / 60;
+export const HW = 28, HH = 60, LOW_H = 26;
+export const PH = {
+  run: 230, low: 150, climb: 190, g: 2300, jump: 860, jumpCut: 330, maxFall: 1150,
+  pounceVx: 560, pounceVy: 560, vault: 1150, dj: 780, coyote: 0.09, buffer: 0.12,
+};
+
+export interface Box { x: number; y: number; w: number; h: number }
+export interface Body {
+  x: number; y: number; vx: number; vy: number; face: 1 | -1;
+  ground: boolean; climb: boolean; low: boolean;
+  coyote: number; buf: number; air: number;
+  /** the arc in progress: '' a jump or a fall, or one of the abilities */
+  mode: '' | 'pounce' | 'vault' | 'double';
+  /** knockback after a hurt: input is ignored until it runs out */
+  kb: number;
+}
+export interface Inp { l: boolean; r: boolean; u: boolean; d: boolean; jump: boolean; jumpP: boolean }
+export interface Can { pounce: boolean; staff: boolean; slither: boolean; dj: boolean }
+export interface Space {
+  solid(c: number, r: number): boolean;
+  oneway(c: number, r: number): boolean;
+  ladder(c: number, r: number): boolean;
+  boxes: Box[];
+}
+export interface StepOut { landed: boolean; fallV: number; jumped: '' | 'jump' | 'pounce' | 'vault' | 'double'; wall: number; climbedOff: boolean; ceil: boolean }
+
+export const newBody = (x: number, y: number, face: 1 | -1 = 1): Body => ({ x, y, vx: 0, vy: 0, face, ground: false, climb: false, low: false, coyote: 0, buf: 0, air: 0, mode: '', kb: 0 });
+export const cloneBody = (b: Body): Body => ({ ...b });
+export const bodyH = (b: Body) => (b.low ? LOW_H : HH);
+
+const E = 0.001;
+/** every solid rectangle (tiles and boxes) touching the given area */
+function solids(S: Space, x0: number, y0: number, x1: number, y1: number, oneway: boolean, out: Box[]) {
+  out.length = 0;
+  const c0 = Math.floor(x0 / T), c1 = Math.floor((x1 - E) / T), r0 = Math.floor(y0 / T), r1 = Math.floor((y1 - E) / T);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (S.solid(c, r)) out.push({ x: c * T, y: r * T, w: T, h: T });
+    else if (oneway && S.oneway(c, r)) out.push({ x: c * T, y: r * T, w: T, h: 0 });
+  }
+  for (const b of S.boxes) if (b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0) out.push(b);
+  return out;
+}
+const tmp: Box[] = [];
+
+/** does a box of this size at (x, feet y) overlap anything solid? */
+export function blocked(S: Space, x: number, y: number, w: number, h: number) {
+  const hw = w / 2;
+  return solids(S, x - hw + E, y - h + E, x + hw - E, y - E, false, tmp).length > 0;
+}
+
+/** move a w-by-h box by its velocity: across first, then up or down. One-way tops stop it only while falling onto them. */
+export function moveBox(b: { x: number; y: number; vx: number; vy: number }, w: number, h: number, S: Space, dt: number, oneway = true) {
+  const hw = w / 2; let wall = 0, landed = false, ceil = false;
+  if (b.vx) {
+    const nx = b.x + b.vx * dt, top = b.y - h + E, bot = b.y - E;
+    if (b.vx > 0) {
+      let right = nx + hw; const r0 = b.x + hw;
+      for (const s of solids(S, r0 - E, top, right, bot, false, tmp)) if (s.x >= r0 - 0.5 && s.x < right) { right = s.x; wall = 1; }
+      b.x = right - hw;
+    } else {
+      let left = nx - hw; const l0 = b.x - hw;
+      for (const s of solids(S, left, top, l0 + E, bot, false, tmp)) if (s.x + s.w <= l0 + 0.5 && s.x + s.w > left) { left = s.x + s.w; wall = -1; }
+      b.x = left + hw;
+    }
+    if (wall) b.vx = 0;
+  }
+  if (b.vy) {
+    const ny = b.y + b.vy * dt, l = b.x - hw + E, r = b.x + hw - E;
+    if (b.vy > 0) {
+      let bot = ny; const b0 = b.y;
+      for (const s of solids(S, l, b0 - E, r, bot + E, oneway, tmp)) if (s.y >= b0 - 0.5 && s.y <= bot) { bot = s.y; landed = true; }
+      b.y = bot;
+    } else {
+      let top = ny - h; const t0 = b.y - h;
+      for (const s of solids(S, l, top, r, t0 + E, false, tmp)) if (s.y + s.h <= t0 + 0.5 && s.y + s.h > top) { top = s.y + s.h; ceil = true; }
+      b.y = top + h;
+    }
+    if (landed || ceil) b.vy = 0;
+  }
+  return { wall, landed, ceil };
+}
+
+/** is there floor right under these feet? (used for standing still: gravity is applied every tick and snapped back) */
+export function onFloor(S: Space, x: number, y: number, w: number) {
+  const hw = w / 2;
+  return solids(S, x - hw + E, y - 0.5, x + hw - E, y + 1.5, true, tmp).some((s) => Math.abs(s.y - y) < 1.6);
+}
+
+const colOf = (x: number) => Math.floor(x / T), rowOf = (y: number) => Math.floor(y / T);
+
+/** one tick of a hero's movement */
+export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
+  const out: StepOut = { landed: false, fallV: 0, jumped: '', wall: 0, climbedOff: false, ceil: false };
+  const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  b.buf = inp.jumpP ? PH.buffer : Math.max(0, b.buf - dt);
+  b.coyote = b.ground ? PH.coyote : Math.max(0, b.coyote - dt);
+  const c = colOf(b.x);
+
+  /* ladders */
+  if (!b.climb && b.kb <= 0) {
+    const midR = rowOf(b.y - HH / 2), feetR = rowOf(b.y - 1);
+    if (inp.u && !inp.jumpP && (S.ladder(c, feetR) || S.ladder(c, midR))) { b.climb = true; }
+    else if (inp.d && b.ground && S.ladder(c, rowOf(b.y + 1)) && !S.ladder(c, feetR)) { b.climb = true; b.y += 2; }
+    if (b.climb) { b.x = c * T + T / 2; b.vx = 0; b.vy = 0; b.low = false; b.mode = ''; b.air = 0; }
+  }
+  if (b.climb) {
+    if (inp.jumpP) {
+      b.climb = false; b.vy = -PH.jump * 0.72; b.mode = ''; out.jumped = 'jump'; b.buf = 0;
+      if (dir) b.face = dir as 1 | -1;
+    } else {
+      b.vx = 0; b.vy = ((inp.d ? 1 : 0) - (inp.u ? 1 : 0)) * PH.climb;
+      const r = moveBox(b, HW, HH, S, dt, false);
+      const fr = rowOf(b.y - 0.01);
+      if (b.vy < 0 && !S.ladder(c, fr) && S.ladder(c, fr + 1)) { b.y = (fr + 1) * T; b.climb = false; b.ground = true; b.vy = 0; out.climbedOff = true; return out; }
+      if (inp.d && (r.landed || onFloor(S, b.x, b.y, HW)) && !S.ladder(c, rowOf(b.y + 1))) { b.climb = false; b.ground = true; return out; }
+      if (!S.ladder(c, rowOf(b.y - 1)) && !S.ladder(c, rowOf(b.y - HH / 2))) { b.climb = false; }
+      b.ground = false; return out;
+    }
+  }
+
+  /* slither: walking into a crack that only a low body fits, or holding Down */
+  if (can.slither && b.ground && b.kb <= 0) {
+    if (!b.low && dir && blocked(S, b.x + dir * 6, b.y, HW, HH) && !blocked(S, b.x + dir * 6, b.y, HW, LOW_H)) b.low = true;
+    if (!b.low && inp.d && !(inp.jumpP && can.pounce)) b.low = true;
+  }
+  if (b.low && !inp.d && !blocked(S, b.x, b.y, HW, HH) && !(dir && blocked(S, b.x + dir * 6, b.y, HW, HH) && !blocked(S, b.x + dir * 6, b.y, HW, LOW_H))) b.low = false;
+  if (b.low && !can.slither && !blocked(S, b.x, b.y, HW, HH)) b.low = false;
+
+  /* jumps */
+  if (b.kb <= 0 && b.buf > 0 && (b.ground || b.coyote > 0)) {
+    const room = !blocked(S, b.x, b.y - 4, HW, HH);
+    if (room || !b.low) {
+      if (inp.d && can.pounce) { b.low = false; b.vy = -PH.pounceVy; b.mode = 'pounce'; b.vx = b.face * PH.pounceVx; out.jumped = 'pounce'; }
+      else if (inp.u && can.staff) { b.low = false; b.vy = -PH.vault; b.mode = 'vault'; out.jumped = 'vault'; }
+      else if (!b.low || room) { b.low = false; b.vy = -PH.jump; b.mode = ''; out.jumped = 'jump'; }
+      if (out.jumped) { b.buf = 0; b.coyote = 0; b.ground = false; }
+    }
+  } else if (b.kb <= 0 && inp.jumpP && !b.ground && b.coyote <= 0 && can.dj && b.air < 1) {
+    b.vy = -PH.dj; b.air = 1; b.mode = 'double'; out.jumped = 'double'; b.buf = 0; b.low = false;
+  }
+  if (!inp.jump && (b.mode === '' || b.mode === 'double') && b.vy < -PH.jumpCut && !out.jumped) b.vy = -PH.jumpCut;
+
+  /* across: one speed, no momentum (knockback and the pounce are fixed arcs) */
+  if (b.kb > 0) b.kb -= dt;
+  else if (b.mode === 'pounce' && !b.ground) {
+    if (dir === -b.face) { b.mode = ''; b.vx = dir * PH.run; b.face = dir as 1 | -1; } else b.vx = b.face * PH.pounceVx;
+  } else {
+    b.vx = dir * (b.low ? PH.low : PH.run);
+    if (dir) b.face = dir as 1 | -1;
+  }
+
+  /* down: gravity every tick, so standing still is a landing every tick */
+  const vy0 = b.vy;
+  b.vy = Math.min(PH.maxFall, b.vy + PH.g * dt);
+  const r = moveBox(b, HW, bodyH(b), S, dt, true);
+  out.wall = r.wall; out.ceil = r.ceil;
+  if (r.wall && b.mode === 'pounce') b.mode = '';
+  const was = b.ground;
+  b.ground = r.landed;
+  if (r.landed) { out.landed = !was; out.fallV = Math.max(vy0, 0); b.mode = ''; b.air = 0; }
+  return out;
+}
+
+/** push a body that ended up inside something (a statue frozen on top of it) up onto it, if there is room */
+export function unstick(b: Body, S: Space) {
+  if (!blocked(S, b.x, b.y, HW, bodyH(b))) return true;
+  for (let up = 4; up <= 120; up += 4) if (!blocked(S, b.x, b.y - up, HW, bodyH(b))) { b.y -= up; b.vy = 0; return true; }
+  return false;
+}
+
+export const inBounds = (c: number, r: number) => c >= 0 && c < COLS && r >= 0 && r < ROWS;

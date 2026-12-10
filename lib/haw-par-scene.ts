@@ -1,0 +1,394 @@
+// Haw Par Afterhours: drawing only (Canvas 2D). Every picture is painted art from public/haw-par/, cut into
+// atlases (lib/haw-par-atlas.ts). The room is drawn once into a cached layer (backdrop + painted cement), then each
+// frame adds what moves: statues, judges, the heroes, shots, the dark and its lantern light.
+import { ATLAS } from './haw-par-atlas';
+import { COLS, H, ROWS, T, W, ST_SIZE, type Game, type Hero, type Statue } from './haw-par-game';
+import { KEEPSAKES } from './haw-par-world';
+import type { Room } from './haw-par-types';
+
+type Fr = [number, number, number, number, number];
+const BASE = '/haw-par/';
+const imgs: Record<string, HTMLImageElement> = {};
+let loading: Promise<void> | null = null;
+
+const TEXS = ['park']; // the shipped rock textures; areas without one borrow the nearest (see TEX)
+const BGS = ['park1', 'park2', 'park3', 'c12', 'c12b', 'c34', 'c34b', 'c56', 'c56b', 'c78', 'c78b', 'c910', 'c10', 'mural1', 'mural2'];
+export function loadArt(): Promise<void> {
+  if (loading) return loading;
+  const names = [...Object.keys(ATLAS), ...BGS.map((b) => 'bg-' + b), ...TEXS.map((t) => 'tex-' + t)];
+  loading = Promise.all(names.map((n) => new Promise<void>((res) => {
+    const im = new Image();
+    im.onload = () => res(); im.onerror = () => res();
+    im.src = BASE + n + '.webp'; imgs[n] = im;
+  }))).then(() => undefined);
+  return loading;
+}
+const ok = (n: string) => !!imgs[n] && imgs[n].complete && imgs[n].naturalWidth > 0;
+
+/** draw one atlas frame standing on (x, y) (its bottom centre), scaled, optionally mirrored */
+function spr(ctx: CanvasRenderingContext2D, sheet: string, i: number, x: number, y: number, s: number, flip = false, alpha = 1) {
+  const f = ATLAS[sheet]?.[i] as Fr | undefined;
+  if (!f || !ok(sheet)) return;
+  const [fx, fy, fw, fh, ax] = f;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.translate(Math.round(x), Math.round(y));
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(imgs[sheet], fx, fy, fw, fh, -ax * s, -fh * s, fw * s, fh * s);
+  ctx.restore();
+}
+/** draw a frame into a box (no anchor), used for icons and the kit */
+function blit(ctx: CanvasRenderingContext2D, sheet: string, i: number, dx: number, dy: number, dw: number, dh: number, sx0 = 0, sy0 = 0, sx1 = 1, sy1 = 1) {
+  const f = ATLAS[sheet]?.[i] as Fr | undefined;
+  if (!f || !ok(sheet)) return;
+  const [fx, fy, fw, fh] = f;
+  ctx.drawImage(imgs[sheet], fx + fw * sx0, fy + fh * sy0, fw * (sx1 - sx0), fh * (sy1 - sy0), dx, dy, dw, dh);
+}
+export const frameOf = (sheet: string, i: number) => ATLAS[sheet]?.[i] as Fr | undefined;
+export const sheetSize = (sheet: string) => { const fr = ATLAS[sheet] ?? []; return { w: fr.reduce((m, f) => Math.max(m, f[0] + f[2] + 4), 0), h: fr.reduce((m, f) => Math.max(m, f[1] + f[3] + 4), 0) }; };
+
+/* ---------- the heroes' frames ---------- */
+const HERO_S = 0.72;
+type Pick = [string, number];
+function heroFrame(h: Hero, mural: boolean, t: number, lanternUp: boolean): Pick {
+  const id = h.id, a = h.anim, at = h.animT;
+  if (mural) {
+    const m = 'm' + id;
+    switch (a) {
+      case 'run': return [m + 'A', 1 + (Math.floor(at * 10) % 4)];
+      case 'rise': case 'vault': return [m + 'B', 1];
+      case 'apex': case 'fall': return [m + 'B', 2];
+      case 'double': case 'pounce': return [m + 'B', 3];
+      case 'land': case 'coil': case 'crouch': case 'slither': case 'revive': return [m + 'B', 4];
+      case 'knock': case 'paint': case 'read': return [m + 'C', 1];
+      case 'hurt': case 'ko': return [m + 'C', 2];
+      case 'climb': case 'climboff': return [m + 'C', 3];
+      case 'cheer': return [m + 'C', 4];
+      default: return [m + 'A', 0];
+    }
+  }
+  const S = id;
+  switch (a) {
+    case 'idle': {
+      const blink = (t + (id === 'enzo' ? 1.3 : 0)) % 3.4 < 0.13;
+      if (blink) return [S + 'A', 2];
+      return [S + 'A', Math.floor(at * 1.6) % 2 === 0 ? 0 : 1];
+    }
+    case 'turn': return [S + 'A', 3];
+    case 'skid': return [S + 'A', 4];
+    case 'run': return [S + 'B', 1 + (Math.floor(at * 10) % 4)];
+    case 'start': return [S + 'C', 1];
+    case 'rise': return [S + 'C', 2];
+    case 'apex': return [S + 'C', 3];
+    case 'fall': return [S + 'C', 4];
+    case 'land': return [S + 'D', 1];
+    case 'climb': return [S + 'D', 2 + (Math.floor(at * 5) % 2)];
+    case 'climboff': return [S + 'D', 4];
+    case 'knock': case 'paint': return [S + 'E', h.actT < 0.13 ? 1 : 2];
+    case 'lantern': return [S + 'E', 3];
+    case 'read': return [S + 'E', 3];
+    case 'hurt': return [S + 'E', 4];
+    case 'coil': return [S + 'F', 1];
+    case 'pounce': return [S + 'F', 2];
+    case 'vault': return [S + 'F', at < 0.18 ? 3 : 4];
+    case 'slither': return [S + 'G', 1 + (Math.floor(at * 6) % 2)];
+    case 'double': return [S + 'G', 3];
+    case 'ko': return [S + 'G', 4];
+    case 'revive': return [S + 'H', at < 0.35 ? 1 : 2];
+    case 'crouch': return [S + 'H', 3];
+    case 'cheer': return [S + 'H', 4];
+    default: return [S + 'A', lanternUp ? 0 : 0];
+  }
+}
+
+/* ---------- statues ---------- */
+const ST_SHEET: Record<string, string> = { guard: 'guard', ox: 'ox', horse: 'horse', mguard: 'mguard', mtiger: 'mtiger' };
+function statueFrame(s: Statue, t: number): number {
+  if (s.st === 'frozen') return 5;
+  if (s.st === 'stun') return s.kind === 'guard' || s.kind === 'mguard' ? (s.t < 1.2 && Math.floor(t * 4) % 2 ? 4 : 3) : 4;
+  if (s.st === 'sleep' || s.st === 'rest') return 0;
+  if (s.st === 'charge') return s.kind === 'ox' || s.kind === 'mtiger' ? 3 : 1 + (Math.floor(t * 6) % 2);
+  if (s.kind === 'horse' && !s.ground) return 3;
+  return 1 + (Math.floor((s.x / 26)) % 2 + 2) % 2;
+}
+function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
+  const sheet = ST_SHEET[s.kind], i = statueFrame(s, t), f = frameOf(sheet, i), z = ST_SIZE[s.kind];
+  if (!f) return;
+  const sh = s.shake > 0 ? Math.sin(t * 90) * 3 : 0;
+  // frozen: the standable top (the tablet held overhead, the tiger's back) sits exactly on the box top
+  const sc = s.st === 'frozen' ? (z.fh + 4) / f[3] : 0.72;
+  const flip = s.face < 0;
+  spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
+}
+
+/* ---------- the room layer (cached) ---------- */
+const KITS: Record<string, string[]> = {
+  park: ['kit-park'], c12: ['kit-c14'], c34: ['kit-c14'], c56: ['kit-c58', 'kit-c14'], c78: ['kit-c58', 'kit-c14'],
+  c910: ['kit-c910', 'kit-c14'], mural: ['kit-mural', 'kit-park'],
+};
+const kitFor = (r: Room) => KITS[r.area].find((k) => ATLAS[k]) ?? 'kit-park';
+const cache = new Map<string, HTMLCanvasElement>();
+const patCache = new Map<string, CanvasPattern | null>();
+
+const TEX: Record<string, string[]> = { park: ['park'], c12: ['c14'], c34: ['c14'], c56: ['c58', 'c14'], c78: ['c58', 'c14'], c910: ['c910', 'c14'], mural: ['mural', 'park'] };
+function rockPattern(ctx: CanvasRenderingContext2D, room: Room): CanvasPattern | null {
+  const name = (TEX[room.area].find((t) => ok('tex-' + t)) ?? 'park');
+  if (patCache.has(name)) return patCache.get(name)!;
+  if (!ok('tex-' + name)) return null;
+  const p = ctx.createPattern(imgs['tex-' + name], 'repeat');
+  patCache.set(name, p);
+  return p;
+}
+
+function buildRoom(room: Room): HTMLCanvasElement {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+  const bg = 'bg-' + room.bg;
+  if (ok(bg)) ctx.drawImage(imgs[bg], 0, 0, W, H); else { ctx.fillStyle = '#050304'; ctx.fillRect(0, 0, W, H); }
+  // the far wall stays behind the play: in the mural, dim the bright plaster so the painted ledges read
+  ctx.fillStyle = room.mural ? 'rgba(12,8,6,0.5)' : 'rgba(4,2,2,0.4)'; ctx.fillRect(0, 0, W, H);
+  const g = room.grid, at = (cc: number, r: number) => (cc < 0 || cc >= COLS || r < 0 || r >= ROWS ? '#' : g[r][cc]);
+  const solid = (cc: number, r: number) => at(cc, r) === '#';
+  const kit = kitFor(room);
+  const pat = rockPattern(ctx, room);
+  // 1. the rock: solid cells, filled with the area's painted cement, darkened so the top edges are the calm bright thing
+  ctx.save();
+  ctx.beginPath();
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) if (solid(cc, r)) ctx.rect(cc * T, r * T, T, T);
+  ctx.clip();
+  ctx.fillStyle = pat ?? '#3a3430'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,8,0.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  // hard black seams where rock meets open air at the sides and underneath (floodlit from below: hard shadows)
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+    if (!solid(cc, r)) continue;
+    if (!solid(cc - 1, r) && cc > 0) ctx.fillRect(cc * T, r * T, 4, T);
+    if (!solid(cc + 1, r) && cc < COLS - 1) ctx.fillRect(cc * T + T - 4, r * T, 4, T);
+    if (!solid(cc, r + 1) && r < ROWS - 1) ctx.fillRect(cc * T, r * T + T - 6, T, 6);
+  }
+  // 2. the calm painted top edge on every standable surface: the kit's thin strip, tiled
+  const strip = frameOf(kit, 2);
+  for (let r = 1; r < ROWS; r++) {
+    let cc = 0;
+    while (cc < COLS) {
+      if (!(solid(cc, r) && !solid(cc, r - 1) && at(cc, r - 1) !== 'c')) { cc++; continue; }
+      let e = cc; while (e + 1 < COLS && solid(e + 1, r) && !solid(e + 1, r - 1)) e++;
+      if (strip) band(ctx, kit, cc * T - 3, r * T - 5, (e - cc + 1) * T + 6, 22);
+      cc = e + 1;
+    }
+  }
+  // 3. one-way ledges: the kit's ledge piece, three-sliced to the run's width
+  for (let r = 0; r < ROWS; r++) {
+    let cc = 0;
+    while (cc < COLS) {
+      if (at(cc, r) !== '=') { cc++; continue; }
+      let e = cc; while (e + 1 < COLS && at(e + 1, r) === '=') e++;
+      ledge(ctx, kit, cc * T - 4, r * T - 5, (e - cc + 1) * T + 8, 44);
+      cc = e + 1;
+    }
+  }
+  // 4. ladders, rebar, water, cracks, paw prints, staff sockets
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+    const k = g[r][cc], x = cc * T, y = r * T;
+    if (k === 'H' || (k >= '1' && k <= '9' && (at(cc, r + 1) === 'H' || at(cc, r - 1) === 'H'))) {
+      blit(ctx, 'props', 6, x + 6, y - 2, T - 12, T + 4, 0, 0.18 + (r % 2) * 0.32, 1, 0.5 + (r % 2) * 0.32);
+    } else if (k === '^') {
+      blit(ctx, 'props', 5, x - 2, y + 10, T + 4, T - 10);
+    } else if (k === '~' && frameOf('shots', 4)) {
+      const f = frameOf('shots', 4)!, top = at(cc, r - 1) !== '~';
+      ctx.fillStyle = '#0b2427'; ctx.fillRect(x, y + (top ? 10 : 0), T, T - (top ? 10 : 0));
+      if (top) { const sw = f[2] * 0.2; ctx.drawImage(imgs.shots, f[0] + ((cc * 53) % Math.max(1, f[2] - sw)), f[1], sw, f[3], x, y + 6, T, Math.min(T - 6, f[3] * (T / sw))); }
+    } else if (k === '~') {
+      ctx.fillStyle = '#0b2427'; ctx.fillRect(x, y + 10, T, T - 10);
+      ctx.fillStyle = '#2f7e78'; ctx.fillRect(x, y + 10, T, 4);
+      ctx.fillStyle = 'rgba(160,220,210,0.35)'; ctx.fillRect(x + ((cc * 17) % 20), y + 22, 16, 2); ctx.fillRect(x + ((cc * 29) % 26), y + 34, 12, 2);
+    } else if (k === 'c') {
+      ctx.fillStyle = '#020102'; ctx.fillRect(x, y + 4, T, T - 4);
+      ctx.fillStyle = 'rgba(120,110,100,0.5)';
+      for (let i = 0; i < 5; i++) ctx.fillRect(x + 4 + i * 9, y + 2 + ((i * 7) % 5), 6, 3);
+    } else if (k === 'p') {
+      blit(ctx, 'hud', 3, x + 8, y + T - 20, 32, 18);
+    } else if (k === 'v') {
+      blit(ctx, 'hud', 4, x + 8, y + T - 22, 32, 20);
+    }
+  }
+  return c;
+}
+function band(ctx: CanvasRenderingContext2D, kit: string, x: number, y: number, w: number, h: number) {
+  const f = frameOf(kit, 2); if (!f) return;
+  const seg = 120; // tile the strip in short source pieces, so it never stretches
+  const srcSeg = Math.min(f[2] - 8, seg * (f[3] / h));
+  for (let dx = 0, i = 0; dx < w; dx += seg, i++) {
+    const dw = Math.min(seg, w - dx);
+    const sx = f[0] + 4 + ((i * 37) % Math.max(1, f[2] - 8 - srcSeg));
+    ctx.drawImage(imgs[kit], sx, f[1], srcSeg * (dw / seg), f[3], x + dx, y, dw, h);
+  }
+}
+function ledge(ctx: CanvasRenderingContext2D, kit: string, x: number, y: number, w: number, h: number) {
+  const f = frameOf(kit, 1); if (!f) return;
+  const [fx, fy, fw, fh] = f, cap = fw * 0.22, dcap = Math.min(w / 2, cap * (h / fh));
+  ctx.drawImage(imgs[kit], fx, fy, cap, fh, x, y, dcap, h);
+  ctx.drawImage(imgs[kit], fx + fw - cap, fy, cap, fh, x + w - dcap, y, dcap, h);
+  const mid = w - dcap * 2, mseg = (fw - cap * 2) * (h / fh);
+  for (let dx = 0; dx < mid; dx += mseg) { const dw = Math.min(mseg, mid - dx); ctx.drawImage(imgs[kit], fx + cap, fy, (fw - cap * 2) * (dw / mseg), fh, x + dcap + dx, y, dw, h); }
+}
+export function clearRoomCache() { cache.clear(); }
+
+/* ---------- the frame ---------- */
+const darkC: { c: HTMLCanvasElement | null } = { c: null };
+export interface Extra { flagDone: (f: string) => boolean; has: (a: string) => boolean; lanternRadius: number; shrineId: string; shrineRoom: string; doorOpen: (id: string) => boolean }
+
+export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
+  const room = G.room, t = G.t;
+  let layer = cache.get(room.id);
+  if (!layer && Object.keys(imgs).length) { layer = buildRoom(room); if (ok('bg-' + room.bg)) cache.set(room.id, layer); }
+  if (layer) ctx.drawImage(layer, 0, 0); else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+
+  // the Wheel and Meng Po belong to the last two rooms
+  if (room.id === 'c10b') spr(ctx, 'mengpo', X.flagDone('finale') ? 3 : 0, 26 * T, 17 * T, 0.62, false);
+
+  // things in the room
+  for (const e of room.ents) {
+    if (e.t === 'shrine') {
+      const lit = X.shrineRoom === room.id && X.shrineId === e.id;
+      spr(ctx, 'props', lit ? 1 : 0, (e.x + 0.5) * T, (e.y + 1) * T, 0.62);
+    } else if (e.t === 'gate') {
+      if (G.open[e.id]) continue;
+      const f = frameOf('props', 2); if (!f) continue;
+      const hh = e.h * T + 6, s = hh / f[3];
+      spr(ctx, 'props', 2, (e.x + 0.5) * T, (e.y + e.h) * T, s);
+    } else if (e.t === 'mark') {
+      const done = X.flagDone('mark:' + e.id);
+      blit(ctx, 'props', 3, e.x * T + 4, (e.y + 1) * T - 16, e.w * T - 8, 18);
+      // the painted line that runs from a mark to the gate it opens
+      const gate = room.ents.find((g) => g.t === 'gate' && 'mark' in g.need && g.need.mark === e.id);
+      if (gate && gate.t === 'gate') {
+        ctx.strokeStyle = done ? '#e7b53c' : '#c8231d'; ctx.lineWidth = 5; ctx.setLineDash([14, 9]);
+        const y0 = (e.y + 1) * T - 3, gx = (gate.x + 0.5) * T, gy = (gate.y + gate.h) * T - 3;
+        ctx.beginPath(); ctx.moveTo((e.x + e.w) * T - 6, y0); ctx.lineTo(gx, y0); ctx.lineTo(gx, gy); ctx.stroke(); ctx.setLineDash([]);
+      }
+    } else if (e.t === 'door') {
+      const open = !e.inside || X.doorOpen(e.id);
+      spr(ctx, 'ab3', 3, (e.x + 0.5) * T, (e.y + 1) * T, 0.46, false, open ? 1 : 0.8);
+    } else if (e.t === 'abil') {
+      const awake = X.has(e.a);
+      const map: Record<string, [string, number, number]> = { lantern: ['ab1', 0, 0.7], pounce: ['ab1', 2, 0.72], staff: ['ab2', 0, 0.78], slither: ['ab2', 2, 0.78], crane: ['ab3', 0, 0.62] };
+      const [sh, i, s] = map[e.a];
+      spr(ctx, sh, i + (awake ? 1 : 0), (e.x + 0.5) * T, (e.y + 1) * T, s);
+    } else if (e.t === 'keep') {
+      if (G.P.keep.includes(e.n)) continue;
+      const f = frameOf('keep', e.n); if (!f) continue;
+      const s = 44 / Math.max(f[2], f[3]);
+      spr(ctx, 'keep', e.n, (e.x + 0.5) * T, (e.y + 1) * T - 6 - Math.round(Math.sin(t * 2.4) * 3), s);
+    } else if (e.t === 'soul') {
+      if (e.v === 99) spr(ctx, 'ahma', X.flagDone('finale') ? 3 : 0, (e.x + 0.5) * T, (e.y + 1) * T, 0.72, false, 0.9);
+      else spr(ctx, 'souls', e.v % 5, (e.x + 0.5) * T, (e.y + 1) * T, 0.62, false, 0.82);
+    }
+  }
+
+  // the judge at his bench
+  const B = G.boss;
+  if (B) {
+    const p = B.cfg.perches[B.perch];
+    const i = B.anim === 'atk' ? 1 : B.anim === 'hit' ? 2 : B.anim === 'relent' ? 3 : 0;
+    const flip = p.x < COLS / 2; // painted facing left; on the left wall he turns to face right
+    spr(ctx, B.cfg.judge, i, (p.x + 0.5) * T, (p.y + 1) * T + 4, 0.7, flip);
+  }
+
+  for (const s of G.st) if (s.y < H + 100) drawStatue(ctx, s, t);
+
+  // shots: a landing mark first, where it will come down
+  for (const s of G.shots) {
+    if ((s.k === 'seal' || s.k === 'drop') && s.my) {
+      ctx.strokeStyle = '#d42a1f'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(s.mx, s.my - 3, 26, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    drawShot(ctx, s.k, s.x, s.y, s.w, s.h, t);
+  }
+
+  // the heroes: partner behind, lead in front
+  const mural = !!room.mural;
+  const order: Hero[] = [G.heroes[G.lead === 'dora' ? 'enzo' : 'dora'], G.heroes[G.lead]];
+  for (const h of order) {
+    const [sh, i] = heroFrame(h, mural, t, G.lanternUp);
+    const blink = h.inv > 0 && Math.floor(t * 12) % 2 === 0;
+    spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : 1);
+  }
+
+  // the dark, and the lantern's hard-edged light
+  if (room.dark) drawDark(ctx, G, X);
+  // lantern ledges show while lit
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+    if (room.grid[r][cc] !== 'L') continue;
+    const v = G.lit[r * COLS + cc];
+    if (v <= 0) continue;
+    ctx.save(); ctx.globalAlpha = Math.min(1, v / 0.6);
+    band(ctx, kitFor(room), cc * T - 1, r * T - 4, T + 2, 20);
+    ctx.restore();
+  }
+  // which hero you are: a small painted marker over the lead's head
+  const L = G.heroes[G.lead];
+  if (G.mode === 'play') {
+    const mx = L.b.x, my = L.b.y - (L.b.low ? 44 : 96) - Math.abs(Math.sin(t * 3)) * 3;
+    ctx.fillStyle = G.lead === 'dora' ? '#d8301f' : '#3a4d9a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(mx - 9, my - 10); ctx.lineTo(mx + 9, my - 10); ctx.lineTo(mx, my); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (G.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.fade / 0.25)})`; ctx.fillRect(0, 0, W, H); }
+}
+
+function drawShot(ctx: CanvasRenderingContext2D, k: string, x: number, y: number, w: number, h: number, t: number) {
+  // the judges throw the things on their desks: a seal stamp, a stone tablet, an abacus bead, a brush stroke of ink
+  const si = ({ seal: 0, drop: 1, roll: 2 } as Record<string, number>)[k] ?? 3, sf = frameOf('shots', si);
+  if (sf) {
+    const sc = (k === 'ink' || si === 3 ? w : Math.max(w, h)) / Math.max(sf[2], 1);
+    const spin = k === 'seal' ? t * 6 : k === 'roll' ? -t * 10 : 0;
+    ctx.save(); ctx.translate(x, k === 'roll' ? y - h / 2 : y); ctx.rotate(spin);
+    ctx.drawImage(imgs.shots, sf[0], sf[1], sf[2], sf[3], -sf[2] * sc / 2, -sf[3] * sc / 2, sf[2] * sc, sf[3] * sc);
+    ctx.restore(); return;
+  }
+  ctx.save();
+  if (k === 'seal') {
+    ctx.translate(x, y); ctx.rotate(t * 6);
+    ctx.fillStyle = '#b5241c'; ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#e8c15a'; ctx.fillRect(-w / 2 + 5, -h / 2 + 5, w - 10, 6);
+    ctx.strokeStyle = '#2a0b08'; ctx.lineWidth = 3; ctx.strokeRect(-w / 2, -h / 2, w, h);
+  } else if (k === 'drop') {
+    ctx.fillStyle = '#8d8a82'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = '#b5241c'; ctx.fillRect(x - w / 2 + 6, y - h / 2 + 6, w - 12, h - 12);
+    ctx.strokeStyle = '#1e1a16'; ctx.lineWidth = 3; ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+  } else if (k === 'roll') {
+    ctx.translate(x, y - h / 2); ctx.rotate(-t * 10);
+    ctx.fillStyle = '#7a3a1c'; ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(-w / 2, -3, w, 6);
+    ctx.strokeStyle = '#1e0f08'; ctx.lineWidth = 3; ctx.stroke();
+  } else {
+    ctx.fillStyle = '#141018';
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.quadraticCurveTo(x, y - h * 1.6, x + w / 2, y); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawDark(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
+  if (!darkC.c) { darkC.c = document.createElement('canvas'); darkC.c.width = W; darkC.c.height = H; }
+  const c = darkC.c, g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(3,2,4,0.72)'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'destination-out';
+  const hole = (x: number, y: number, r: number) => {
+    // hard light: a full circle and one hard half-step ring, no soft falloff
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(x, y, r + 18, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0,0,0,1)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
+  const d = G.heroes.dora;
+  if (X.has('lantern')) hole(d.b.x, d.b.y - 40, X.lanternRadius); else hole(d.b.x, d.b.y - 40, 70);
+  const e = G.heroes.enzo; hole(e.b.x, e.b.y - 36, 46);
+  for (const s of G.room.ents) if (s.t === 'shrine') hole((s.x + 0.5) * T, (s.y + 0.5) * T, 64);
+  // a judge sits under his own lamp, so you always see who you are fighting
+  if (G.boss) { const p = G.boss.cfg.perches[G.boss.perch]; hole((p.x + 0.5) * T, (p.y - 1) * T, 120); }
+  ctx.drawImage(c, 0, 0);
+}
+
+/** the keepsake picture for a dialog card, if any */
+export const keepName = (n: number) => KEEPSAKES[n]?.name ?? '';

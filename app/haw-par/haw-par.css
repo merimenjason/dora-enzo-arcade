@@ -1,0 +1,87 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif:wght@700;900&family=Nunito:wght@500;700;800&display=swap');
+/* Haw Par Afterhours. VOICE: a night-time visit to an old painted park, warm and a little spooky, never scary
+   IDEA: the park's own painted signboards: cream plaster panels with a cinnabar rim, gold lettering on black
+   PICTURE: the painted rooms in the canvas; the HUD and cards sit over them like small signboards
+   COLOUR and TYPE: night black, cinnabar red, jade, gold, cream plaster; Noto Serif for signs, Nunito to read
+   LAYOUT: the game first, help under it. Desktop only.
+   Every rule is scoped to .hp-root and every class is hp-, so the arcade's globals.css (which greys bare p and
+   styles h1, header, button) cannot reach in. */
+.hp-root{color-scheme:dark;--bg:#0b0807;--ink:#f3e9d2;--soft:#d9c9a8;--red:#c8231d;--red2:#8e1712;--jade:#2f8f6f;--gold:#e7b53c;--cream:#f4e8cc;--plaster:#efe0bd;--dark:#22140f;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.hp-root, .hp-root *{box-sizing:border-box;min-width:0}
+.hp-root p{font-size:inherit;line-height:inherit;color:inherit;margin:0}
+.hp-root h1,.hp-root h2,.hp-root h3{letter-spacing:normal;margin:0;font-family:'Noto Serif',Georgia,serif}
+.hp-root .hp-wrap{max-width:1360px;margin:0 auto;padding:16px max(2.5vw,12px) 40px}
+.hp-root header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}
+.hp-root header h1{font-size:36px;font-weight:900;color:var(--gold)}
+.hp-root header p{color:var(--soft)}
+.hp-root .hp-back{color:var(--soft);text-decoration:none;font-weight:700}
+.hp-root .hp-back:hover{color:var(--gold)}
+
+.hp-root .hp-stage{position:relative;aspect-ratio:3/2;background:#000;border:3px solid var(--red2);border-radius:6px;overflow:hidden;outline:none;container-type:inline-size;max-height:calc(100vh - 110px);margin:0 auto}
+.hp-root .hp-stage:focus-visible{box-shadow:0 0 0 3px var(--gold)}
+.hp-root .hp-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hp-root .hp-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-weight:700}
+.hp-root .hp-spr{display:inline-block;background-repeat:no-repeat;flex:none;vertical-align:middle}
+.hp-root .hp-dim{opacity:.35}
+
+/* HUD: little signboards in the corners */
+.hp-root .hp-hud{position:absolute;top:1.1cqw;display:flex;flex-direction:column;gap:.4cqw;pointer-events:none}
+.hp-root .hp-hud-l{left:1.1cqw}
+.hp-root .hp-hud-r{right:1.1cqw;align-items:flex-end}
+.hp-root .hp-hearts,.hp-root .hp-abils{display:flex;align-items:center;gap:2px;background:rgba(14,8,6,.82);border:2px solid var(--red2);border-radius:6px;padding:3px 6px}
+.hp-root .hp-lead{font-weight:800;font-size:14px;padding:0 8px 0 2px;color:var(--cream)}
+.hp-root .hp-lead-dora{color:#ffb3a6}
+.hp-root .hp-lead-enzo{color:#c9d2ff}
+.hp-root .hp-room,.hp-root .hp-keeps{background:rgba(14,8,6,.82);border:2px solid var(--red2);border-radius:6px;padding:2px 10px;font-weight:800;font-size:14px;color:var(--cream);display:flex;align-items:center;gap:6px}
+.hp-root .hp-goal{position:absolute;left:50%;transform:translateX(-50%);top:1.1cqw;max-width:52%;background:var(--plaster);color:#2a1a10;border:2px solid var(--red);border-radius:6px;padding:4px 14px;font-weight:800;font-size:clamp(13px,1.35cqw,17px);text-align:center;pointer-events:none}
+.hp-root .hp-cap{position:absolute;left:50%;transform:translateX(-50%);bottom:2cqw;max-width:70%;background:rgba(14,8,6,.92);color:var(--cream);border:2px solid var(--gold);border-radius:8px;padding:6px 16px;font-weight:800;font-size:clamp(14px,1.6cqw,20px);text-align:center;pointer-events:none}
+.hp-root .hp-toast{position:absolute;right:1.1cqw;bottom:2cqw;background:var(--plaster);color:#2a1a10;border:2px solid var(--jade);border-radius:6px;padding:4px 12px;font-weight:800;font-size:15px;pointer-events:none}
+
+/* dialogue: a cream plaster panel along the bottom */
+.hp-root .hp-dialog{position:absolute;left:3%;right:3%;bottom:2.4cqw;background:var(--plaster);color:#2a1a10;border:3px solid var(--red);border-radius:8px;padding:10px 16px 10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 6px 0 rgba(0,0,0,.5)}
+.hp-root .hp-line{display:flex;gap:14px;align-items:center}
+.hp-root .hp-line .hp-spr{background-color:#2a1a10;border-radius:6px;border:2px solid var(--red2)}
+.hp-root .hp-who{display:block;font-family:'Noto Serif',serif;font-weight:900;color:var(--red2);font-size:17px}
+.hp-root .hp-say{color:#2a1a10;font-size:clamp(15px,1.7cqw,21px);font-weight:700}
+.hp-root .hp-next{align-self:flex-end}
+.hp-root .hp-abcard{display:flex;align-items:center;gap:12px;background:#2a1a10;color:var(--cream);border-radius:6px;padding:6px 12px}
+.hp-root .hp-abcard b{color:var(--gold);font-family:'Noto Serif',serif;font-size:19px}
+.hp-root .hp-abcard p{color:var(--cream)}
+
+/* full-screen cards */
+.hp-root .hp-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,3,2,.62);padding:2cqw}
+.hp-root .hp-card{background:var(--plaster);color:#2a1a10;border:3px solid var(--red);border-radius:10px;padding:18px 22px;max-width:760px;box-shadow:0 8px 0 rgba(0,0,0,.5)}
+.hp-root .hp-card h2{color:var(--red2);font-size:clamp(22px,3cqw,34px);font-weight:900;margin-bottom:6px}
+.hp-root .hp-card h3{color:var(--red2);font-size:16px;margin-bottom:6px}
+.hp-root .hp-card p{color:#2a1a10;margin-bottom:10px}
+.hp-root .hp-card .hp-note{color:#4a3424;font-size:15px}
+.hp-root .hp-card .hp-keys{color:#4a3424;font-size:14px;font-weight:700;margin:10px 0 0}
+.hp-root .hp-card .hp-stats{font-weight:800;color:#2a1a10}
+.hp-root .hp-titlecard{display:flex;align-items:center;gap:18px;max-width:900px}
+.hp-root .hp-menu{display:flex;flex-direction:column;gap:8px;min-width:320px}
+.hp-root .hp-row{display:flex;flex-wrap:wrap;gap:8px}
+.hp-root .hp-btn{font:800 16px Nunito,sans-serif;background:var(--cream);color:#2a1a10;border:2px solid #6b4a30;border-radius:6px;padding:7px 16px;cursor:pointer}
+.hp-root .hp-btn:hover{background:#fff6de}
+.hp-root .hp-btn:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
+.hp-root .hp-btn small{font-weight:700;color:#5a3f2a;margin-left:6px}
+.hp-root .hp-primary{background:var(--red);border-color:var(--red2);color:#fff7e8}
+.hp-root .hp-primary:hover{background:#a91f19}
+.hp-root .hp-primary small{color:#fff7e8}
+.hp-root .hp-warn{background:#f6d27a;border-color:#8a5d12;color:#2a1a10}
+.hp-root .hp-toggle[aria-pressed="true"]{background:#cfe9d9;border-color:var(--jade)}
+
+/* the map */
+.hp-root .hp-mapcard{max-width:900px;width:100%}
+.hp-root .hp-maps{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:10px}
+.hp-root .hp-map{display:grid;gap:4px}
+.hp-root .hp-mc{border-radius:3px;background:transparent}
+.hp-root .hp-seen{background:#b9a27a;border:2px solid #6b4a30}
+.hp-root .hp-shr{background:var(--gold)}
+.hp-root .hp-saved{box-shadow:inset 0 0 0 3px var(--jade)}
+.hp-root .hp-here{background:var(--red);border-color:var(--red2)}
+
+/* help under the game */
+.hp-root .hp-help{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.hp-root .hp-help h2{font-size:20px;color:var(--gold);margin-bottom:4px}
+.hp-root .hp-help p{color:var(--ink);margin-bottom:8px}
+@media(max-width:800px){.hp-root .hp-help{grid-template-columns:1fr}.hp-root .hp-titlecard{flex-direction:column}.hp-root header h1{font-size:28px}}

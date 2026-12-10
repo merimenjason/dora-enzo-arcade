@@ -1,0 +1,71 @@
+# Haw Par Afterhours
+
+Game 131, at `/haw-par`. A side-view metroidvania in Canvas 2D, set in Haw Par Villa in Singapore after closing time. The painted concrete statues wake up, and Ah Ma's soul has wandered down the Ten Courts of Hell. Dora and Enzo go down after her and must reach her before she drinks Meng Po's tea of forgetting at Court 10. The game is family friendly: the courts are dioramas and the judges are stern but fair, with no gore and no torture shown.
+
+The game is for desktop only. On a phone the page still loads without sideways scrolling, but there are no touch controls.
+
+## How it plays
+
+- **Two heroes, one at a time.** You lead one hero and the other follows your path. `Tab` (or `Q`) swaps them. Dora's action (`X` or `J`) **knocks** paint loose, which stuns a waking statue for a few seconds. Enzo's action **paints** a stunned statue still, so it freezes into a solid platform you can stand and jump on. A frozen statue stays frozen until you knock it again or leave the room. Statues reset when you re-enter a room, and their positions are never saved.
+- **Floor marks and gates.** Some gates open when a frozen statue stands on the painted mark. A dashed red line on the floor runs from each mark to its gate and turns gold once the gate is open. Bumping a locked gate always shows a caption saying what it needs.
+- **One new verb per area.** Each area wakes one friendly statue, and each friend teaches one move:
+
+| Area | Rooms | New move | Keys |
+|---|---|---|---|
+| The Park | p1–p5 | Dora knocks waking statues | `X` |
+| Courts 1–2 | c1a–c2b, b1 | Enzo paints stunned statues into platforms | `Tab`, then `X` |
+| Courts 3–4 | c3a–c4b, b2 | The Lantern Boy's lantern: lights the hidden ledges in dark rooms | `↑` standing still raises it further |
+| The Mural | m1–m5 | The crane's double jump, at first only inside the mural | `Space` in the air |
+| Courts 5–6 | c5a–c6b, b3 | The tiger's pounce: a long, low leap. Paw prints mark the take-off spots | `↓` + `Space` |
+| Courts 7–8 | c7a–c8b, b4 | The Monkey King's staff vault, about twice the height of a jump. Staff sockets mark where you need it. After the Eighth King, the crane's double jump also works outside the mural | `↑` + `Space` |
+| Courts 9–10 | c9a–c10b, b5 | The White Snake's slither: through low cracks | walk into a crack, or hold `↓` |
+
+- **The mural.** A long painted mural is the game's second map layer and its fast travel. Mural doors in the park (room p4) and in Courts 4, 5 and 8 all lead into the same painting. You first step in from Court 4. Some doors are sealed from the outside and open only once you reach them from inside the painting. After that, the door stays open as a shortcut. Inside, the world is flat painted, and Dora and Enzo become flat painted versions of themselves.
+- **Five judges.** The Kings of the Second, Fourth, Sixth, Eighth and Tenth Courts sit at their benches and throw what is on their desks: seal stamps (a red ring shows where each will land), stone tablets, abacus beads and sweeps of ink. Each judge needs three clean hits, and each fight uses the move from its area. A beaten judge relents and lets you pass.
+- **Ah Ma.** Behind the Tenth King, at Meng Po's tea stall, you find Ah Ma. Walk up to her to finish the game. The ending card shows your time, how many times you were knocked flat, and how many of the ten keepsakes you found.
+- **Keepsakes.** Ten of Ah Ma's things lie along the way, such as her jade bangle, her tingkat and her kopi cup. They are optional. Each one opens a short memory.
+- **Shrines.** Lighting a joss-stick shrine saves the game. When you are knocked flat, you go back to the last shrine you lit with full hearts.
+- **Assist** is on by default. It gives 8 hearts instead of 5 and gentler judges, and a fall into a pit puts you back on the last ledge you stood on, not at the doorway. Turn it off in Settings.
+- **The next goal is always on screen** in the pill at the top. Pause (`Esc`) shows it too, along with the map.
+
+## Controls
+
+Arrows or `WASD` move; `Space` or `K` jumps; `X` or `J` acts (Dora knocks, Enzo paints); `Tab` or `Q` swaps heroes; `↑` or `W` climbs ladders; `Esc` pauses. A gamepad also works: the left stick or D-pad moves, A jumps, X or B acts, Y or the left shoulder button swaps, and Start pauses.
+
+## Saving
+
+Progress is saved in `localStorage` under `haw-par-v1`. The save holds the shrine you last lit, your abilities, flags (beaten judges, opened gates and mural doors), keepsakes, the rooms you have visited, your time and how many times you were knocked flat, and the Assist and Sound settings. A save that is missing, broken or from another version is ignored, and the game starts fresh.
+
+## Code
+
+- `lib/haw-par-types.ts`: the shared types (rooms, entities, abilities, the save).
+- `lib/haw-par-phys.ts`: the tile physics for the hero body: running, jumping, ladders, one-way ledges, the pounce, the vault, the double jump and the low slither body.
+- `lib/haw-par-world.ts`: the 36 rooms as 30×20 character grids, the areas, the judges, the keepsakes and all the dialogue lines tied to rooms.
+- `lib/haw-par-plan.ts`: a movement planner that uses the real physics. The connectivity tests and the bot both use it.
+- `lib/haw-par-game.ts`: the deterministic engine. It covers input, both heroes and the follower, statues (walk, stun, frozen), gates and marks, the lantern light, the mural, the judges and their shots, dialogue, goals, captions, hearts, being knocked flat, and the save format.
+- `lib/haw-par-scene.ts`: the Canvas 2D drawing. Each room's still layer (backdrop, rock, painted top edges, ledges, ladders, rebar, water and cracks) is built once and cached; each frame draws the things that move over it, then the dark and the lantern's hard-edged light.
+- `lib/haw-par-atlas.ts`: generated sprite-atlas frame rectangles.
+- `app/haw-par/page.tsx`: the page. It handles the loop, the keys and gamepad, the HUD, the dialogue, the overlays (title, pause, map, settings, knocked flat, ending) and saving. It exposes `window.__hawpar()` for the browser tests and marks `main[data-ready="true"]` once the art has loaded.
+- `app/haw-par/sound.ts`: small WebAudio sound effects.
+
+## Art
+
+The art is painted with Codex image generation; the menu icon was painted with the Antigravity CLI image tool while Codex was out of credit. The look is painted concrete, floodlit from the ground, with hard shadows and no glow or bloom. Every surface you can stand on has one calm painted top edge; busy rockwork stays in the backdrop. The art covers:
+
+- full animation sets for both heroes (idle, run, jump, land, ladder, knock, paint, lantern, read, pounce, vault, slither, double jump, hurt, knocked flat, revive, crouch and cheer) and for their flat mural versions;
+- every statue enemy with its walk, stun and frozen poses;
+- the five judges, Meng Po, Ah Ma, the waiting souls and the five ability statues;
+- the backdrops for each area, the painted top edges and ledges (tile kits for the park and Courts 1–4, reused by the later courts and the mural for now) and a seamless rock texture (the park's, used in every area for now);
+- the props, the HUD icons and the keepsakes.
+
+The judges' thrown objects and the water are still drawn in code. Painted versions (a `shots` sheet), per-area rock textures and kits, and a separate backdrop for the Fourth Court's second room are queued; until they land, `bg-c34b` is the Court 3–4 backdrop mirrored.
+
+Dora wears a red lantern-festival jacket with nothing on her head, and Enzo wears an indigo night-watch coat.
+
+The sources and the prompts are kept outside the repo. The prompts were run with `gen.sh`, `cut.py` cut each sheet into frames and packed the shipped `.webp` atlases in `public/haw-par/`, and `tex.py` made the seamless rock textures.
+
+## Tests
+
+- `npm run test:haw-par` compiles the engine and runs `tests/haw-par.mjs` (movement numbers, every ability, knock and freeze-as-platform, saves, every locked gate explaining itself, paired exits and map connectivity at every stage of progress) and the quick bot.
+- `npm run bot:haw-par` plays the whole game from New game to the ending through the engine's real keys, with Assist on and a human-like reaction delay. It prints per-room times, the total time, hearts lost and knock-outs. Add `--quick` for the short run that `npm test` uses.
+- `npm run test:e2e:haw-par` (with `npm run dev` running) runs `tests/e2e/haw-par.mjs` in muted Chromium. It presses every player action with its real keys, clicks every button, checks text contrast on every overlay, and checks that the page does not break at phone size. `SHOTS=<dir>` saves screenshots.

@@ -298,4 +298,10 @@ Source: [single-the-ship.png](single-the-ship.png). Output: [the-ship.png](../..
 
 ```text
 A square game-menu icon in the house style of the two attached reference icons: very round, soft, chunky chibi chinchillas shaped like plump fluffy blobs with big round heads, huge pale-pink inner ears, small dot eyes, rosy cheeks and thick tails, a thick soft dark-brown outline, gentle pastel colours, soft simple shading and low detail, painted 2D with smooth edges. A wide compact close-up vignette: the two chinchillas are the biggest thing, peeking over the rail of one simple chunky prop: a small rounded ship's bow in red-oxide and navy-grey with three tiny pale hotel towers under it. DORA is ivory-white with ruby eyes and wears only a small white pillbox cap (nothing else on her head). ENZO is soft grey with dark eyes and wears only a yellow hard hat (nothing else on his head). No gold trim, no glows, no sparkles, no speed lines, no text, no interface, no background scene. Transparent background with padding.
+### haw-par (house style)
+
+Source: [single-haw-par.png](single-haw-par.png), variant a of two. Output: [haw-par.png](../../public/arcade/icons/haw-par.png). Painted on 11-12-2026 with the Antigravity CLI image tool because Codex was out of credit. It used the same shared house-style prompt with image 1 (`pips.png`) and image 2 (`market.png`) and no previous icon. The result was trimmed to its painted area, given 6% transparent padding and centred, then compared at 128×128 beside Pips, Market, Dust Bath, Clocktower and Takraw.
+
+```text
+Game: Haw Par Afterhours, a night-time adventure in Haw Par Villa, Singapore's park of painted concrete statues. Prop: one small chunky painted-concrete statue of a smiling Chinese temple guardian on a little red plinth, glossy red and jade-green paint, with a small round red paper lantern hanging beside it. Dora holds the lantern up happily and wears a red lantern-festival jacket; Enzo holds a small paintbrush and wears an indigo coat.
 ```
