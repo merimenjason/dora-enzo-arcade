@@ -55,10 +55,9 @@ The art is painted with Codex image generation; the menu icon was painted with t
 - full animation sets for both heroes (idle, run, jump, land, ladder, knock, paint, lantern, read, pounce, vault, slither, double jump, hurt, knocked flat, revive, crouch and cheer) and for their flat mural versions;
 - every statue enemy with its walk, stun and frozen poses;
 - the five judges, Meng Po, Ah Ma, the waiting souls and the five ability statues;
-- the backdrops for each area, the painted top edges and ledges (tile kits for the park and Courts 1–4, reused by the later courts and the mural for now) and a seamless rock texture (the park's, used in every area for now);
-- the props, the HUD icons and the keepsakes.
-
-The judges' thrown objects and the water are still drawn in code. Painted versions (a `shots` sheet), per-area rock textures and kits, and a separate backdrop for the Fourth Court's second room are queued; until they land, `bg-c34b` is the Court 3–4 backdrop mirrored.
+- the backdrops, tile kits (painted top edges and ledges) and seamless rock textures for each area and the mural;
+- the title, intro and ending illustrations;
+- the props, the HUD icons, the keepsakes, the judges' thrown objects (seal stamp, stone tablet, abacus bead, ink sweep) and the painted pond water.
 
 Dora wears a red lantern-festival jacket with nothing on her head, and Enzo wears an indigo night-watch coat.
 

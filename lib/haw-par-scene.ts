@@ -11,7 +11,7 @@ const BASE = '/haw-par/';
 const imgs: Record<string, HTMLImageElement> = {};
 let loading: Promise<void> | null = null;
 
-const TEXS = ['park']; // the shipped rock textures; areas without one borrow the nearest (see TEX)
+const TEXS = ['park', 'c14', 'c58', 'c910', 'mural'];
 const BGS = ['park1', 'park2', 'park3', 'c12', 'c12b', 'c34', 'c34b', 'c56', 'c56b', 'c78', 'c78b', 'c910', 'c10', 'mural1', 'mural2'];
 export function loadArt(): Promise<void> {
   if (loading) return loading;
