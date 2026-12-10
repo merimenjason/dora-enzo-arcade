@@ -291,3 +291,11 @@ Source: [single-takraw.png](single-takraw.png), variant a. Output: [takraw.png](
 ```text
 Game: Takraw, kick volleyball with a woven rattan ball. Prop: a short little net between two green posts on a small patch of green court. Dora kicks a woven yellow rattan ball up with one foot; Enzo beside her cheers. Both wear a simple maroon T-shirt.
 ```
+
+### the-ship
+
+Source: [single-the-ship.png](single-the-ship.png). Output: [the-ship.png](../../public/arcade/icons/the-ship.png). Image 1: [pips.png](../../public/arcade/icons/pips.png) and image 2: [market.png](../../public/arcade/icons/market.png) for style. Painted by Codex on a transparent background, used as painted.
+
+```text
+A square game-menu icon in the house style of the two attached reference icons: very round, soft, chunky chibi chinchillas shaped like plump fluffy blobs with big round heads, huge pale-pink inner ears, small dot eyes, rosy cheeks and thick tails, a thick soft dark-brown outline, gentle pastel colours, soft simple shading and low detail, painted 2D with smooth edges. A wide compact close-up vignette: the two chinchillas are the biggest thing, peeking over the rail of one simple chunky prop: a small rounded ship's bow in red-oxide and navy-grey with three tiny pale hotel towers under it. DORA is ivory-white with ruby eyes and wears only a small white pillbox cap (nothing else on her head). ENZO is soft grey with dark eyes and wears only a yellow hard hat (nothing else on his head). No gold trim, no glows, no sparkles, no speed lines, no text, no interface, no background scene. Transparent background with padding.
+```
