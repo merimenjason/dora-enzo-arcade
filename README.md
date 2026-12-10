@@ -141,6 +141,7 @@ Listed in arcade-menu order.
 | 129 | Defense of the Ancient Gourd | `/ancient-gourd` | 2.5D 3v3 chinchilla MOBA |
 | 130 | Takraw | `/takraw` | Action sepak takraw |
 | 131 | The Ship: Marina Bay Sands | `/the-ship` | Metroidvania platformer |
+| 132 | Haw Par Afterhours | `/haw-par` | Metroidvania |
 
 ## Run
 
@@ -2012,6 +2013,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:the-ship` runs the rules suite (movement, ladders, ledges, water, both rides, the line launcher, the peel, machine hints, saves, falls and knockouts, each boss's opening), a reachability sweep of every room in both states using the engine's own physics, and a check that every painted file is present, then a quick bot run. `npm run bot:the-ship` plays the whole game from a new save through the input API with a 200 ms reaction delay, on three seeds with assist on and one with it off. `npm run test:e2e:the-ship` (with `npm run dev`) clicks every button and performs every action in Chromium, muted, checks text contrast on every overlay and screenshots every room in both states.
 
 **Docs:** [`docs/the-ship.md`](docs/the-ship.md). Engine in [`lib/the-ship-game.ts`](lib/the-ship-game.ts), rooms and dialogue in [`lib/the-ship-world.ts`](lib/the-ship-world.ts), the bot's planner in [`lib/the-ship-nav.ts`](lib/the-ship-nav.ts), Canvas 2D drawing in [`lib/the-ship-scene.ts`](lib/the-ship-scene.ts), page in [`app/the-ship/page.tsx`](app/the-ship/page.tsx), painted art in `public/the-ship/`.
+
+### 132 · Haw Par Afterhours (`/haw-par`)
+
+**Play:** a side-view metroidvania in Haw Par Villa after closing time. The painted concrete statues have woken, and Ah Ma's soul has wandered down the Ten Courts of Hell. Dora and Enzo go down after her and must reach her before she drinks Meng Po's tea at Court 10. You lead one hero and the other follows. Dora knocks paint loose, which stuns a waking statue. Enzo paints a stunned statue still, so it freezes into a platform you can climb on, or one you can leave on a floor mark to open its gate. Each area wakes one friendly statue who teaches one new move: the Lantern Boy's lantern lights hidden ledges in the dark courts, the crane gives a double jump (at first only inside the mural), the tiger a long pounce, the Monkey King a tall staff vault, and the White Snake a slither through low cracks. The mural is a second, flat-painted map layer with flat versions of the heroes, and its doors are the fast travel. There are 36 rooms and five judges, the Kings of the Second, Fourth, Sixth, Eighth and Tenth Courts. They throw seal stamps, stone tablets, abacus beads and ink, and each needs three hits. Ten of Ah Ma's keepsakes are optional finds. Joss-stick shrines save the game, and a knock-out sends you back to the last one. The next goal is always on screen, and a locked gate always says what it needs. Assist is on by default: 8 hearts instead of 5, gentler judges, and a fall puts you back on the last ledge. Progress is saved in this browser under `haw-par-v1`.
+
+**Controls:** arrows or `WASD` move; `Space` or `K` jumps; `X` or `J` acts (Dora knocks, Enzo paints); `Tab` or `Q` swaps heroes; `↑` climbs ladders and, standing still, raises the lantern; `↓` + `Space` pounces; `↑` + `Space` vaults; `Space` in the air double-jumps; hold `↓` to slither; `Esc` pauses (map, settings, save and quit). A gamepad works too. Desktop only: the page doesn't break on a phone, but it has no touch controls.
+
+**Tests:** `npm run test:haw-par` runs the engine suite (movement numbers, every ability, knock and freeze-as-platform, saves, locked gates explaining themselves, paired exits and map connectivity at every stage of progress) and the quick bot. `npm run bot:haw-par` plays the whole game from New game to Ah Ma through the real keys, with a human-like reaction delay and Assist on. `node tests/e2e/haw-par.mjs` (with `npm run dev`) presses every action and clicks every button in muted Chromium, and checks overlay text contrast.
+
+**Docs:** [`docs/haw-par.md`](docs/haw-par.md). Engine in [`lib/haw-par-game.ts`](lib/haw-par-game.ts), rooms in [`lib/haw-par-world.ts`](lib/haw-par-world.ts), physics in [`lib/haw-par-phys.ts`](lib/haw-par-phys.ts), planner in [`lib/haw-par-plan.ts`](lib/haw-par-plan.ts), Canvas 2D drawing in [`lib/haw-par-scene.ts`](lib/haw-par-scene.ts), page in [`app/haw-par/page.tsx`](app/haw-par/page.tsx), painted art in `public/haw-par/`.
 
 ## Validation
 
