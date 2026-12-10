@@ -308,11 +308,13 @@ function drawBoss(cx: CanvasRenderingContext2D, G: Ship, B: Boss) {
   if (B.id === 'bridge' && (B.st === 'sweep' || B.st === 'warn')) {
     cx.save();
     const x0 = B.x + B.w / 2, x1 = B.st === 'sweep' ? B.beamX : x0;
-    if (B.st === 'warn') { cx.globalAlpha = 0.3 + 0.3 * Math.sin(t * 30); cx.fillStyle = '#ffb347'; cx.fillRect(x0, 600, W - x0, 24); }
+    if (B.st === 'warn') { cx.globalAlpha = 0.3 + 0.3 * Math.sin(t * 30); cx.fillStyle = '#ffb347'; cx.fillRect(x0, B.y - 40, W - x0, 24); }
     else {
-      const gr = cx.createLinearGradient(0, 596, 0, 628); gr.addColorStop(0, 'rgba(255,190,80,0)'); gr.addColorStop(0.5, 'rgba(255,200,90,.9)'); gr.addColorStop(1, 'rgba(255,190,80,0)');
-      cx.fillStyle = gr; cx.fillRect(x0, 596, Math.max(0, x1 - x0), 32);
-      cx.fillStyle = 'rgba(255,240,200,.95)'; cx.beginPath(); cx.arc(x1, 612, 16, 0, Math.PI * 2); cx.fill();
+      // a faint trail behind, bright only where it burns (±30 px of beamX)
+      const gr = cx.createLinearGradient(0, B.y - 44, 0, B.y - 12); gr.addColorStop(0, 'rgba(255,190,80,0)'); gr.addColorStop(0.5, 'rgba(255,200,90,.9)'); gr.addColorStop(1, 'rgba(255,190,80,0)');
+      cx.globalAlpha = 0.25; cx.fillStyle = gr; cx.fillRect(x0, B.y - 44, Math.max(0, x1 - x0), 32);
+      cx.globalAlpha = 1; cx.fillRect(x1 - 30, B.y - 44, 60, 32);
+      cx.fillStyle = 'rgba(255,240,200,.95)'; cx.beginPath(); cx.arc(x1, B.y - 28, 16, 0, Math.PI * 2); cx.fill();
     }
     cx.restore();
   }
