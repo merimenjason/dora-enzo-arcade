@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -140,6 +140,7 @@ Listed in arcade-menu order.
 | 128 | Andes Wings: Skyline Gliders | `/andes-wings` | 3D Andean wingsuit glider |
 | 129 | Defense of the Ancient Gourd | `/ancient-gourd` | 2.5D 3v3 chinchilla MOBA |
 | 130 | Takraw | `/takraw` | Action sepak takraw |
+| 131 | The Ship: Marina Bay Sands | `/the-ship` | Metroidvania platformer |
 
 ## Run
 
@@ -2001,6 +2002,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:takraw` runs the rules suite (scoring to 21, the scorer serves, win by two, the cap at 25, coins and story progress, the save loader, the kit shop including the sleeves and 100PLUS, the coach's challenges, and drills passing and failing) and a quick bot sweep; `npm run bot:takraw` plays eight quick matches a club with a casual human-like bot (reaction delay, position noise, block timing noise, late blocks against fakes) and an idle one: the casual bot beats the first six clubs and finds the Geckos close, and standing still loses every match, scoring at most 10; `--season2` holds season two to the same thresholds. `node tests/e2e/takraw.mjs` (with `npm run dev`) clicks every button and mode in Chromium, muted.
 
 **Docs:** [`docs/takraw.md`](docs/takraw.md). Engine in [`lib/takraw-game.ts`](lib/takraw-game.ts), content in [`lib/takraw-data.ts`](lib/takraw-data.ts), Canvas 2D drawing in [`lib/takraw-scene.ts`](lib/takraw-scene.ts), page in [`app/takraw/page.tsx`](app/takraw/page.tsx), painted art in `public/takraw/`.
+
+### 131 · The Ship: Marina Bay Sands (`/the-ship`)
+
+**Play:** a side-view metroidvania in Singapore. The SkyPark on top of Marina Bay Sands is a sleeping ship with a hotel built over it. Dora, a bellhop in a white jacket and pillbox cap, and Enzo, a Keppel shipyard engineer in navy overalls and a yellow hard hat, climb from the Shoppes canal up the three towers to wake it, then cross it in the air to the bow and bring it home at dawn. Each area exists twice: the hotel as built (glass, travertine, brushed steel) and the ship underneath (red-oxide primer, navy plate, welds, hazard stripes and sodium lamps). Waking an area's pump or breaker peels the render away, and the whole area turns into ship, with new ladders, rails and doorways. 31 fixed-screen rooms in seven areas, each adding one thing: Enzo's spanner on valves and hatches (the Shoppes), Dora's suitcase against housekeeping robots (Tower 1), the luggage-trolley rail ride (Tower 2), the window-cleaning gondola (Tower 3), the infinity-pool dive (the SkyPark), Dora's line launcher between mooring rings (the hull), and everything at once (the bow). Five bosses: the head housekeeper, the window-cleaning crane, the lift motor, the ship's bridge and the anchor winch, each with an opening shown by its own tell. Housekeeping carts, hull drones, gulls and mooring-line snakes are the foes; kaya toast heals and five tiffin carriers each add a heart. Shut hatches, gates and chained rides say what they need, and the next goal is always on screen. Ship's bells save. Assist is on by default: 8 hearts instead of 5, slower foes and bosses with longer openings, and falls cost nothing and put you back on the last ledge. Progress is saved in this browser under `the-ship-v1`.
+
+**Controls:** arrow keys or `WASD` walk, climb and swim; `Space` jumps (hold for higher) and jumps off a ride or a ring, and `↓` + `Space` drops through a thin ledge; `X` or `J` acts: Dora swings her suitcase and fires the line launcher, Enzo works valves, hatches and breakers, either rides a trolley or gondola, and either rings a bell to save; `Tab` swaps who leads (on the ground, a ladder or in water); `Esc` pauses, with the map, settings (assist, sound), controls, restart from the last bell and quit. A gamepad works too: A jumps, X or B acts, Y swaps, Start pauses. Keyboard or gamepad, for desktop.
+
+**Tests:** `npm run test:the-ship` runs the rules suite (movement, ladders, ledges, water, both rides, the line launcher, the peel, machine hints, saves, falls and knockouts, each boss's opening), a reachability sweep of every room in both states using the engine's own physics, and a check that every painted file is present, then a quick bot run. `npm run bot:the-ship` plays the whole game from a new save through the input API with a 200 ms reaction delay, on three seeds with assist on and one with it off. `npm run test:e2e:the-ship` (with `npm run dev`) clicks every button and performs every action in Chromium, muted, checks text contrast on every overlay and screenshots every room in both states.
+
+**Docs:** [`docs/the-ship.md`](docs/the-ship.md). Engine in [`lib/the-ship-game.ts`](lib/the-ship-game.ts), rooms and dialogue in [`lib/the-ship-world.ts`](lib/the-ship-world.ts), the bot's planner in [`lib/the-ship-nav.ts`](lib/the-ship-nav.ts), Canvas 2D drawing in [`lib/the-ship-scene.ts`](lib/the-ship-scene.ts), page in [`app/the-ship/page.tsx`](app/the-ship/page.tsx), painted art in `public/the-ship/`.
 
 ## Validation
 

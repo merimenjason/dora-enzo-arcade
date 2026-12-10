@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **The Ship: Marina Bay Sands** (`/the-ship`, game 131): a side-view metroidvania where the SkyPark is a sleeping ship. Dora the bellhop and Enzo the shipyard engineer climb from the Shoppes canal up the three towers, peeling each area's glossy hotel back to the red steel underneath to open new routes, then fly the ship over the bay and bring it home. 31 rooms in seven areas, a new ability in each (a spanner, a suitcase, a trolley rail ride, a window-cleaning gondola, a pool dive and a line launcher), five bosses, a map, ship's bells to save, and assist on by default. Painted art; keyboard or gamepad, for desktop.
 - **Takraw**: a crowd. Neighbours come down to watch from behind the far baseline: the void deck cat, an auntie with her kopi, an uncle in a singlet, twins with a cardboard heart, a grandma with a fan and a delivery rider. They cheer our points and groan at theirs. The cat watches training too, and in the night league one more turns up each week.
 
 ## 10-12-2026
