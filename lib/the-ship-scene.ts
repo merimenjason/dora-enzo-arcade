@@ -420,7 +420,7 @@ function drawHud(cx: CanvasRenderingContext2D, G: Ship) {
   const side = G.nextSide();
   if (side) {
     const pulse = 0.75 + 0.25 * Math.sin(G.anim * 5);
-    const [x, y, a] = side === 'L' ? [34, H / 2, Math.PI] : side === 'R' ? [W - 34, H / 2, 0] : side === 'U' ? [W - 200, 100, -Math.PI / 2] : [W / 2, H - 34, Math.PI / 2];
+    const [x, y, a] = side === 'L' ? [34, H / 2, Math.PI] : side === 'R' ? [W - 34, H / 2, 0] : side === 'U' ? [Math.max(40, Math.min(W - 40, G.exitX('U'))), 104, -Math.PI / 2] : [Math.max(40, Math.min(W - 40, G.exitX('D'))), H - 34, Math.PI / 2];
     cx.save(); cx.translate(x, y); cx.rotate(a); cx.globalAlpha = pulse;
     cx.fillStyle = 'rgba(14,18,28,.8)'; cx.beginPath(); cx.arc(0, 0, 24, 0, Math.PI * 2); cx.fill();
     cx.fillStyle = '#ffcf5a'; cx.beginPath(); cx.moveTo(14, 0); cx.lineTo(-8, -12); cx.lineTo(-3, 0); cx.lineTo(-8, 12); cx.closePath(); cx.fill();
@@ -435,9 +435,9 @@ function drawHud(cx: CanvasRenderingContext2D, G: Ship) {
     cx.restore();
   }
   // the sign
-  if (G.sign) textBox(cx, G.sign, W / 2, H - 150, 820, '600 19px system-ui,sans-serif', '#fff6e4');
+  if (G.sign) textBox(cx, G.sign, W / 2, G.b.y > 420 ? 214 : H - 150, 820, '600 19px system-ui,sans-serif', '#fff6e4');
   // the toast
-  if (G.msgT > 0 && G.msg) { cx.save(); cx.globalAlpha = Math.min(1, G.msgT * 3); textBox(cx, G.msg, W / 2, G.boss ? 176 : 128, 800, '700 20px system-ui,sans-serif', '#ffe3a6'); cx.restore(); }
+  if (G.msgT > 0 && G.msg && !G.talk) { cx.save(); cx.globalAlpha = Math.min(1, G.msgT * 3); textBox(cx, G.msg, W / 2, G.boss ? 176 : 128, 800, '700 20px system-ui,sans-serif', '#ffe3a6'); cx.restore(); }
   // the boss bar
   const B = G.boss;
   if (B && !(B.dead > 0 && B.dead < 0.2)) {

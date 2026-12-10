@@ -132,8 +132,10 @@ export function phys(b: Body, i: Inp, g: Grid, canSwim: boolean, dt = DT): strin
   // walking / jumping
   b.vx = dir * RUN; if (dir) b.face = dir;
   const rc = rowOf(b.y - BH / 2);
-  if (i.u && cellAt(g, c, rc) === 'H' && !(i.jumpP && b.ground)) { b.mode = 'ladder'; b.x = c * TILE + TILE / 2; b.vx = b.vy = 0; b.ground = false; return 'grab'; }
-  if (i.d && !i.jumpP && b.ground && cellAt(g, c, rowOf(b.y + 1)) === 'H') { b.mode = 'ladder'; b.x = c * TILE + TILE / 2; b.y += 2; b.vx = b.vy = 0; b.ground = false; return 'grab'; }
+  // a ladder is grabbed from anywhere within 30 px of its middle, not only from its own column
+  const lad = (r: number) => { if (cellAt(g, c, r) === 'H') return c; const n = b.x - c * TILE < TILE / 2 ? c - 1 : c + 1; return cellAt(g, n, r) === 'H' && Math.abs(b.x - (n * TILE + TILE / 2)) < 30 ? n : -1; };
+  if (i.u && !(i.jumpP && b.ground)) { const lc = lad(rc); if (lc >= 0) { b.mode = 'ladder'; b.x = lc * TILE + TILE / 2; b.vx = b.vy = 0; b.ground = false; return 'grab'; } }
+  if (i.d && !i.jumpP && b.ground) { const lc = lad(rowOf(b.y + 1)); if (lc >= 0) { b.mode = 'ladder'; b.x = lc * TILE + TILE / 2; b.y += 2; b.vx = b.vy = 0; b.ground = false; return 'grab'; } }
   if (i.jumpP) b.jbuf = JBUF; else b.jbuf = Math.max(0, b.jbuf - dt);
   if (b.ground) b.coyote = COYOTE; else b.coyote = Math.max(0, b.coyote - dt);
   if (b.jbuf > 0) {
@@ -210,7 +212,7 @@ export class Ship {
   foes: Foe[] = []; boss: Boss | null = null; vehs: Veh[] = []; rings: Ring[] = []; drops: Drop[] = [];
   riding: Veh | null = null; ring: Ring | null = null; zip: Ring | null = null;
   pose: Pose = 'idle'; poseT = 0; anim = 0;
-  atk = 0; atkHit = false; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
+  atk = 0; atkHit = false; knock = 0; bellX = false; work = 0; workOn: Thing | null = null; hurt = 0; inv = 0; ko = 0; revive = 0; land = 0; turnT = 0; startT = 0;
   trail: TrailPt[] = []; fol: TrailPt = { x: 120, y: 640, pose: 'idle', face: 1 };
   talk: Talk | null = null; talkQ: Talk[] = [];
   cut: { id: string; t: number } | null = null;
@@ -358,16 +360,8 @@ export class Ship {
   trySwap() {
     const b = this.b;
     if (this.riding || this.ring || this.zip || this.work > 0 || this.hurt > 0 || !(b.ground || b.mode !== 'norm')) { this.hint('swap', 'Land first, then swap.', 1.5); return; }
-    const old = { x: b.x, y: b.y, face: b.face };
+    // the two trade roles where they stand: the leader's body stays put, so a swap never drops anyone off a ladder
     this.lead = this.lead === 'dora' ? 'enzo' : 'dora';
-    const f = this.fol;
-    const nb = newBody(f.x, f.y); nb.face = f.face;
-    // the follower stood where the leader stood a moment ago, so this is a legal spot; settle it
-    if (cellAt(this.grid, colOf(nb.x), rowOf(nb.y - BH / 2)) === 'H' && (f.pose === 'climb')) nb.mode = 'ladder';
-    else if (isWater(cellAt(this.grid, colOf(nb.x), rowOf(nb.y - BH / 2))) && this.canSwim()) nb.mode = 'swim';
-    if (this.overlapsSolid(nb)) { nb.x = old.x; nb.y = old.y; }
-    this.b = nb;
-    this.fol = { x: old.x, y: old.y, pose: 'idle', face: old.face };
     this.trail = [];
     this.events.push('swap');
     this.say(this.lead === 'dora' ? 'Dora leads: X swings the suitcase.' : "Enzo leads: X works valves, hatches and breakers.", 2);
@@ -380,7 +374,7 @@ export class Ship {
   updateHero(i: Inp) {
     const b = this.b, A = this.settings.assist;
     this.prompt = '';
-    if (this.hurt > 0) { this.hurt -= DT; const p = phys(b, NOINP, this.grid, this.canSwim()); if (p === 'deep') this.deep(); this.pose = 'hurt'; return; }
+    if (this.hurt > 0) { this.hurt -= DT; const f = b.face; const p = phys(b, this.knock && b.mode === 'norm' ? { ...NOINP, l: this.knock < 0, r: this.knock > 0 } : NOINP, this.grid, this.canSwim()); b.face = f; if (p === 'deep') this.deep(); this.pose = 'hurt'; return; }
     if (this.work > 0) {
       this.work -= DT; this.pose = 'work';
       if (this.work <= 0 && this.workOn) { const th = this.workOn; this.workOn = null; this.finishWork(th); }
@@ -422,12 +416,16 @@ export class Ship {
     if (near) this.prompt = this.machinePrompt(near);
     else if (veh) this.prompt = this.ab[veh.kind] ? `X: ride the ${veh.kind}` : '';
     else if (ring && this.atk <= 0) this.prompt = 'X: fire the line';
+    else if (this.boss && this.boss.dead <= 0 && this.bossWeak(this.boss)) this.prompt = this.boss.id === 'motor' && this.lead !== 'enzo' ? 'The brake is open: Tab to Enzo, then X!' : 'Now! X to hit it!';
+    else if (!this.boss && this.grid.things.some((t) => t.k === 'B' && Math.abs(t.x - b.x) < 60 && Math.abs(t.y - (b.y - 20)) < 70)) this.prompt = 'X: ring the bell to save';
     if (i.act && this.atk <= 0) {
       // a breaker still guarded by its boss only gives the hint, and X still swings (the keeper is dizzy right beside it)
       const guarded = near?.k === 'E' && !!this.boss && !this.woke[this.def.area];
       if (near && !guarded) { this.useMachine(near); return; }
       if (near) this.useMachine(near);
       if (veh) { this.boardVeh(veh); return; }
+      const bell = this.grid.things.find((t) => t.k === 'B' && Math.abs(t.x - b.x) < 60 && Math.abs(t.y - (b.y - 20)) < 70);
+      if (bell && !this.foeInReach() && !this.boss) { this.bellNear = false; this.bellX = true; return; }
       if (ring) { this.zip = ring; this.events.push('line'); return; }
       if (this.ab.line && this.lead === 'enzo' && this.rings.length && this.rings.some((r) => Math.hypot(r.x - b.x, r.y - (b.y - BH / 2)) < LINE_RANGE)) this.hint('enzoline', "The line launcher is Dora's. Tab to swap.");
       this.atk = 0.3; this.atkHit = false; this.events.push('swing');
@@ -471,11 +469,11 @@ export class Ship {
     const b = this.b;
     if (!b.ground) return null;
     for (const th of this.grid.things) {
-      if (th.k === 'V' || th.k === 'E') { if (Math.abs(th.x - b.x) < 46 && Math.abs(th.y - (b.y - 20)) < 50) return th; }
+      if (th.k === 'V' || th.k === 'E') { if (Math.abs(th.x - b.x) < 72 && Math.abs(th.y - (b.y - 20)) < 70) return th; }
       if (th.k === 'D' && !this.opened[th.id] && (th.r === 0 || this.grid.t[th.r - 1]?.[th.c] !== 'D')) {
         let r1 = th.r; while (r1 + 1 < ROWS && this.grid.t[r1 + 1][th.c] === 'D') r1++;
         const left = th.c * TILE, right = left + TILE;
-        if (b.y > th.r * TILE && b.y <= (r1 + 1) * TILE + 2 && (Math.abs(b.x - left) < 30 || Math.abs(b.x - right) < 30)) return th;
+        if (b.y > th.r * TILE && b.y <= (r1 + 1) * TILE + 2 && (Math.abs(b.x - left) < 50 || Math.abs(b.x - right) < 50)) return th;
       }
     }
     return null;
@@ -557,7 +555,7 @@ export class Ship {
   nearVeh(): Veh | null {
     const b = this.b;
     if (!b.ground || b.mode !== 'norm') return null;
-    for (const v of this.vehs) { const p = this.vehPos(v); if (!v.moving && Math.abs(p.x - b.x) < 52 && Math.abs(p.y - b.y) < 64) return v; }
+    for (const v of this.vehs) { const p = this.vehPos(v); if (!v.moving && Math.abs(p.x - b.x) < 80 && Math.abs(p.y - b.y) < 64) return v; }
     return null;
   }
   boardVeh(v: Veh) {
@@ -572,12 +570,12 @@ export class Ship {
   /* ── combat ── */
   foeInReach() {
     const b = this.b, reach = this.lead === 'dora' ? 54 : 42;
-    const ax0 = b.face > 0 ? b.x : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x, ay0 = b.y - BH - 10, ay1 = b.y + 4;
+    const ax0 = b.face > 0 ? b.x - BW / 2 : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x + BW / 2, ay0 = b.y - BH - 10, ay1 = b.y + 4;
     return this.foes.some((f) => { if (f.dead || f.hp <= 0) return false; const [w, h] = FOE_SIZE[f.kind]; return f.x + w / 2 > ax0 && f.x - w / 2 < ax1 && f.y > ay0 && f.y - h < ay1; });
   }
   attackHits() {
     const b = this.b, reach = this.lead === 'dora' ? 54 : 42;
-    const ax0 = b.face > 0 ? b.x : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x, ay0 = b.y - BH - 10, ay1 = b.y + 4;
+    const ax0 = b.face > 0 ? b.x - BW / 2 : b.x - reach, ax1 = b.face > 0 ? b.x + reach : b.x + BW / 2, ay0 = b.y - BH - 10, ay1 = b.y + 4;
     const hit = (x: number, y: number, w: number, h: number) => x + w / 2 > ax0 && x - w / 2 < ax1 && y > ay0 && y - h < ay1;
     for (const f of this.foes) {
       if (f.dead || f.hitT > 0) continue;
@@ -621,7 +619,7 @@ export class Ship {
     B.hp--; B.hitT = 0.5; this.events.push('bosshit');
     // one hit per opening: every boss closes up again when struck, so each heart is its own small fight
     if (B.id === 'motor' || B.id === 'winch') { B.st = B.id === 'motor' ? 'idle' : 'swing'; B.t = B.id === 'motor' ? 1.5 : 0; B.n = 0; }
-    else if (B.id === 'keeper') { B.st = 'walk'; B.t = 1.6; }
+    else if (B.id === 'keeper') { B.st = 'back'; B.face = Math.sign(this.b.x - B.x) || B.face; B.t = 1.2; }
     else if (B.id === 'crane') { B.st = 'rise'; }
     else if (B.id === 'bridge') { B.st = 'idle'; B.t = 1.5; }
     if (B.hp <= 0) { B.dead = 1.6; B.st = 'broken'; this.events.push('bossdown'); }
@@ -638,10 +636,10 @@ export class Ship {
   gain(a: Ability) { this.ab[a] = true; this.taken[`ab:${a}`] = true; this.events.push('pickup'); this.say(`${ABILITY_INFO[a].name}! ${ABILITY_INFO[a].how}`, 6); }
   damage(n = 1, from = 0) {
     if (this.inv > 0 || this.ko > 0) return;
-    this.hp -= n; this.inv = 1.2; this.events.push('hurt');
+    this.hp -= n; this.inv = this.settings.assist ? 1.8 : 1.2; this.events.push('hurt');
     this.leaveVeh(); this.ring = null; this.zip = null; this.work = 0; this.workOn = null;
     if (this.hp <= 0) { this.hp = 0; this.ko = 1.6; this.events.push('ko'); return; }
-    this.hurt = 0.25; if (from) this.b.face = from > this.b.x ? 1 : -1;
+    this.hurt = 0.25; if (from) this.b.face = from > this.b.x ? 1 : -1; this.knock = from ? -this.b.face : 0;
   }
   hazard() {
     const A = this.settings.assist;
@@ -724,7 +722,7 @@ export class Ship {
     if (this.boss) this.updateBoss(this.boss);
     // pickups, bells, signs
     this.sign = '';
-    let atBell = false;
+    let atBell = this.bellX; this.bellX = false;
     let signIdx = 0;
     const signs = (this.state === 'ship' ? this.def.signsShip ?? this.def.signs : this.def.signs) ?? [];
     for (const th of this.grid.things) {
@@ -755,12 +753,13 @@ export class Ship {
     const touch = (x: number, y: number, w: number, h: number) => b.x + BW / 2 > x - w / 2 && b.x - BW / 2 < x + w / 2 && b.y > y - h && b.y - BH < y;
     const floor = 640;
     if (B.id === 'keeper') {
-      if (B.st === 'idle' || B.st === 'walk') { B.st = 'walk'; B.face = Math.sign(b.x - B.x) || B.face; B.x += B.face * 70 * DT; if (B.t <= 0) { B.st = 'wind'; B.t = 0.6 * slow; } }
+      if (B.st === 'back') { B.x -= B.face * 120 * DT; if (B.t <= 0) { B.st = 'walk'; B.t = 1.6; } }
+      else if (B.st === 'idle' || B.st === 'walk') { B.st = 'walk'; B.face = Math.sign(b.x - B.x) || B.face; if (b.mode !== 'ladder') B.x += B.face * 70 * DT; if (B.t <= 0) { B.st = 'wind'; B.t = 0.6 * slow; } }
       else if (B.st === 'wind') { B.face = Math.sign(b.x - B.x) || B.face; if (B.t <= 0) { B.st = 'charge'; this.events.push('charge'); } }
       else if (B.st === 'charge') { B.x += B.face * (A ? 330 : 430) * DT; const lim = B.face > 0 ? W - 40 - B.w / 2 : 40 + B.w / 2; if ((B.face > 0 && B.x >= lim) || (B.face < 0 && B.x <= lim)) { B.x = lim; B.st = 'stun'; B.t = A ? 3.2 : 2.2; this.events.push('crash'); } }
       else if (B.st === 'stun') { if (B.t <= 0) { B.st = 'walk'; B.t = 1.6; } }
       B.x = Math.max(40 + B.w / 2, Math.min(W - 40 - B.w / 2, B.x));
-      if (B.st !== 'stun' && touch(B.x, B.y, B.w - 20, B.h)) this.damage(1, B.x);
+      if (B.st !== 'stun' && B.st !== 'back' && b.mode !== 'ladder' && touch(B.x, B.y, B.w - 20, B.h)) this.damage(1, B.x);
     } else if (B.id === 'crane') {
       if (B.st === 'idle' || B.st === 'track') { B.st = 'track'; const d = b.x - B.x; B.x += Math.sign(d) * Math.min(Math.abs(d), 120 * DT); B.y = 300; if (B.t <= 0) { B.st = 'aim'; B.t = 0.8 * slow; } }
       else if (B.st === 'aim') { if (B.t <= 0) { B.st = 'slam'; this.events.push('charge'); } }
@@ -901,6 +900,18 @@ export class Ship {
     return e.some((ch) => !isSolid(ch));
   }
   nextSide() { const g = this.goal(); return this.route(this.room, g.room); }
+  /** where along the top or bottom edge the way out is (the open run of cells nearest the leader), for the arrow */
+  exitX(side: Side): number {
+    if (side === 'L' || side === 'R') return side === 'L' ? 0 : W;
+    const r = side === 'U' ? 0 : ROWS - 1, runs: [number, number][] = [];
+    for (let c = 0; c < COLS; c++) { const open = !isSolid(cellAt(this.grid, c, r)); if (!open) continue; const last = runs[runs.length - 1]; if (last && last[1] === c - 1) last[1] = c; else runs.push([c, c]); }
+    if (!runs.length) return W / 2;
+    const mid = (u: [number, number]) => (u[0] + u[1] + 1) * TILE / 2;
+    // a ladder run wins over open air
+    const lad = runs.filter((u) => { for (let c = u[0]; c <= u[1]; c++) if (cellAt(this.grid, c, r) === 'H') return true; return false; });
+    const pool = lad.length ? lad : runs;
+    return mid(pool.reduce((a, u) => Math.abs(mid(u) - this.b.x) < Math.abs(mid(a) - this.b.x) ? u : a));
+  }
 
   /* ── debug, for the browser tests and screenshots ── */
   warp(room: string, opts: { woke?: AreaId[]; ab?: Ability[]; beaten?: BossId[]; x?: number; y?: number } = {}) {
