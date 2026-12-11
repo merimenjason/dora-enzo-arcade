@@ -49,7 +49,7 @@ export function roomSpace(room: Room, boxes: Box[], lit?: Float32Array | ((c: nu
 }
 export function hazardAt(room: Room, b: Body) {
   const c0 = Math.floor((b.x - HW / 2 + 4) / T), c1 = Math.floor((b.x + HW / 2 - 4) / T), r = Math.floor((b.y - 4) / T);
-  for (let c = c0; c <= c1; c++) { const k = r >= 0 && r < ROWS && c >= 0 && c < COLS ? room.grid[r][c] : '.'; if (k === '^' || k === '~') return true; }
+  for (let c = c0; c <= c1; c++) { const k = r >= 0 && r < ROWS && c >= 0 && c < COLS ? room.grid[r][c] : '.'; if (k === '~' || (k === '^' && b.y > r * T + 28)) return true; }
   return false;
 }
 /** light the lantern ledges around a point (the game's lightStep) */

@@ -193,7 +193,7 @@ export default function HawParPage() {
               </div>
               <div className="hp-hud hp-hud-r">
                 <span className="hp-room">{ui.roomName}</span>
-                <span className="hp-keeps"><Icon i={9} size={26} /> {ui.keep.length}/{KEEPSAKES.length}</span>
+                <span className="hp-keeps" title="Ah Ma's keepsakes"><Sprite sheet="keep" i={1} h={26} /> {ui.keep.length}/{KEEPSAKES.length}</span>
               </div>
               {/* the objective, and any hint just under it: up top, off the floor where the play is */}
               <div className="hp-top">
