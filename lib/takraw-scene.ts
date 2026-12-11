@@ -19,7 +19,7 @@ export function loadSet(sprs: string[], poses: string[]) {
 /** the competition ball and the bench props, from the shop's own paintings */
 export function loadKit() { return Promise.all([loadImg('ballpro', '/takraw/ballpro.webp'), ...PROPS.map((k) => loadImg('prop-' + k, UPGRADES.find((u) => u.id === k)!.img))]); }
 /** what the last frame drew, for the browser tests: each actor's image key, the ball's, and the props */
-export const DRAWN: { actors: Record<string, string>; ball: string; props: string[] } = { actors: {}, ball: '', props: [] };
+export const DRAWN: { actors: Record<string, string>; ball: string; props: string[]; at?: { x: number; y: number; r: number } } = { actors: {}, ball: '', props: [] };
 export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
 /** an away court's painted surroundings: transparent over the court and the floor beside it, so the lines that
  *  `proj` was measured from are court.jpg's own pixels */
@@ -83,15 +83,36 @@ export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: 
   const y = p.y - v.h * p.ppm * .45 - v.bob * 1.5;
   cx.save(); cx.translate(p.x, y); if (v.flip < 0) cx.scale(-1, 1);
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
-  if (v.me) {
-    const ty = y - h - 10, label = 'YOU · ' + (v.k === 'mate' ? mateName : v.k === 'dora' ? 'Dora' : 'Enzo');
-    cx.font = '800 34px "Barlow Condensed",sans-serif'; cx.textAlign = 'center';
-    const tw = cx.measureText(label).width + 20;
-    cx.fillStyle = '#b0263a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3;
-    cx.beginPath(); cx.roundRect(p.x - tw / 2, ty - 58, tw, 40, 7); cx.fill(); cx.stroke();
-    cx.beginPath(); cx.moveTo(p.x - 10, ty - 19); cx.lineTo(p.x + 10, ty - 19); cx.lineTo(p.x, ty - 6); cx.closePath(); cx.fill();
-    cx.fillStyle = '#fff'; cx.fillText(label, p.x, ty - 26);
-  }
+}
+/** the "YOU" tag sits under the controlled player's feet, never over their head, where the ball comes down. It glides
+ *  to the next player in a quarter of a second when control passes, and stays (dimmed) on the last one while nobody is
+ *  controlled, so it never blinks out between touches */
+const TAG = { k: '', x: 0, y: 0, t: -1 };
+export const MARKER = { k: '', x: 0, y: 0, w: 0, h: 0 };   // what the last frame drew, for the browser tests
+function drawMarker(cx: CanvasRenderingContext2D, view: View, mateName: string) {
+  const me = view.actors.find((a) => a.me), on = me || view.actors.find((a) => a.k === TAG.k);
+  if (!on) { MARKER.k = ''; return; }
+  const p = proj(on.x, on.z), hpx = on.hm * p.ppm * .72, tx = p.x, ty = p.y + hpx * .11 + 8;
+  const dt = TAG.t < 0 ? 1 : Math.max(0, Math.min(1, view.t - TAG.t)); TAG.t = view.t;
+  if (TAG.k === '' || dt >= 1 || view.t < 0) { TAG.x = tx; TAG.y = ty; }
+  else { const f = 1 - Math.exp(-dt * 16); TAG.x += (tx - TAG.x) * f; TAG.y += (ty - TAG.y) * f; }
+  TAG.k = on.k;
+  const label = 'YOU · ' + (on.k === 'mate' ? mateName : on.k === 'dora' ? 'Dora' : on.k === 'enzo' ? 'Enzo' : on.k);
+  cx.save(); cx.globalAlpha = me ? 1 : .55;
+  cx.font = '800 28px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const tw = cx.measureText(label).width + 22, th = 34, x = Math.max(tw / 2 + 4, Math.min(1532 - tw / 2, TAG.x)), y = Math.min(1024 - th - 2, TAG.y + 10);
+  cx.fillStyle = '#b0263a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3;
+  cx.beginPath(); cx.moveTo(x - 9, y); cx.lineTo(x, y - 10); cx.lineTo(x + 9, y); cx.closePath(); cx.fill();   // points up at the feet
+  cx.beginPath(); cx.roundRect(x - tw / 2, y, tw, th, 7); cx.fill(); cx.stroke();
+  cx.fillStyle = '#fff'; cx.fillText(label, x, y + th / 2 + 1);
+  cx.restore();
+  Object.assign(MARKER, { k: on.k, x: x - tw / 2, y: y - 10, w: tw, h: th + 10 });
+}
+/** a ring of radius r metres on the court floor, drawn in true perspective (so the drawn edge is the edge that counts) */
+function floorRing(cx: CanvasRenderingContext2D, x: number, z: number, r: number) {
+  cx.beginPath();
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, q = proj(x + Math.cos(a) * r, z + Math.sin(a) * r); if (i) cx.lineTo(q.x, q.y); else cx.moveTo(q.x, q.y); }
+  cx.closePath();
 }
 function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: number; z: number; h: number }[], kind: string | null) {
   if (!b.on) return;
@@ -103,7 +124,7 @@ function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: 
       cx.beginPath(); cx.arc(q.x, q.y - r, r * (.5 + a * .5), 0, 7); cx.fill(); });
   }
   const p = proj(b.x, b.z, b.h);
-  const key = b.pro && IMG.ballpro ? 'ballpro' : 'ball', im = IMG[key]; DRAWN.ball = key;
+  const key = b.pro && IMG.ballpro ? 'ballpro' : 'ball', im = IMG[key]; DRAWN.ball = key; DRAWN.at = { x: p.x, y: p.y - r, r };
   if (im) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(im, -r, -r, r * 2, r * 2); cx.restore(); }
   else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
 }
@@ -118,19 +139,26 @@ function quad(cx: CanvasRenderingContext2D, x0: number, x1: number, z0: number, 
 function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
   const m = g.marks(), clock = g.clock;
   if (m.need) {
-    const n = m.need, p = proj(n.x, n.z), r0 = n.r * p.ppm, tl = n.tl;
-    // the white ring is reach; the filled middle is the perfect spot, gold while the player stands in it
-    const r1 = n.pr * p.ppm, pulse = tl > 0 && tl < .35 ? .15 * Math.sin(clock * 30) : 0;
-    cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.85)';
-    cx.beginPath(); cx.ellipse(p.x, p.y, r0, r0 * .32, 0, 0, 7); cx.stroke();
-    cx.fillStyle = n.inW ? `rgba(244,201,93,${.75 + pulse})` : 'rgba(255,255,255,.28)';
-    cx.beginPath(); cx.ellipse(p.x, p.y, r1, r1 * .32, 0, 0, 7); cx.fill();
+    const n = m.need, p = proj(n.x, n.z), tl = n.tl;
+    // the white ring is reach, its outer edge exactly where reach ends (the stroke sits inside it); the filled middle
+    // is the perfect spot, pale gold, turning bright gold while the player stands in it
+    const pulse = tl > 0 && tl < .35 ? .15 * Math.sin(clock * 30) : 0;
+    cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.9)';
+    floorRing(cx, n.x, n.z, n.r - 2.5 / p.ppm); cx.stroke();
+    cx.fillStyle = n.inW ? `rgba(244,201,93,${.8 + pulse})` : 'rgba(244,214,140,.45)';
+    floorRing(cx, n.x, n.z, n.pr); cx.fill();
     cx.restore();
   }
   if (m.threat) {
     const t = m.threat;
     quad(cx, t.x - .5, t.x + .5, .6, NZ - .1, 'rgba(255,40,40,.22)');
     quad(cx, t.x - .5, t.x + .5, NZ - 1.3, NZ - .1, t.now ? 'rgba(255,215,80,.75)' : 'rgba(255,40,40,.5)');
+    if (t.far) {   // Dora is out of the lane: an arrow on the floor from her feet toward it
+      const a = proj(t.far.x, t.far.z), b = proj(t.far.x + Math.sign(t.x - t.far.x) * Math.min(1.1, Math.abs(t.x - t.far.x) - .3), t.far.z), d = Math.sign(b.x - a.x);
+      cx.save(); cx.strokeStyle = 'rgba(255,90,90,.95)'; cx.fillStyle = 'rgba(255,90,90,.95)'; cx.lineWidth = 9; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(a.x + d * 30, a.y); cx.lineTo(b.x - d * 14, b.y); cx.stroke();
+      cx.beginPath(); cx.moveTo(b.x + d * 12, b.y); cx.lineTo(b.x - d * 18, b.y - 16); cx.lineTo(b.x - d * 18, b.y + 16); cx.closePath(); cx.fill(); cx.restore();
+    }
     if (t.ask) {
       const q = proj(t.x, NZ - .6); cx.font = '800 64px "Barlow Condensed",sans-serif'; cx.textAlign = 'center';
       cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('?', q.x, q.y - 4); cx.fillStyle = '#ffd34d'; cx.fillText('?', q.x, q.y - 4);
@@ -140,6 +168,20 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
     const pulse = .25 + .15 * Math.sin(clock * 6);
     quad(cx, m.aim - .9, m.aim + .9, 8.6, 12.8, `rgba(255,214,70,${pulse + .25})`);
   }
+}
+/** the block lane's net end drawn again over the players, see-through, so a body never hides the gold; SPACE shows on it
+ *  while a block counts */
+function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
+  const t = g.marks().threat; if (!t) return;
+  const a = proj(t.x - .5, NZ - .1), b = proj(t.x + .5, NZ - .1), c = proj(t.x + .5, NZ - 1.3), d = proj(t.x - .5, NZ - 1.3);
+  cx.save(); cx.lineWidth = 5; cx.strokeStyle = t.now ? 'rgba(255,215,80,.95)' : 'rgba(255,70,70,.8)'; cx.fillStyle = t.now ? 'rgba(255,215,80,.28)' : 'rgba(255,40,40,.1)';
+  cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.lineTo(c.x, c.y); cx.lineTo(d.x, d.y); cx.closePath(); cx.fill(); cx.stroke();
+  if (t.now) {
+    // beside the lane, so it never sits on the blocker standing in it
+    const q = proj(t.x + (t.x > 3.6 ? -1.05 : 1.05), NZ - .5); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText('SPACE', q.x, q.y);
+  }
+  cx.restore();
 }
 function drawFx(cx: CanvasRenderingContext2D, fx: Fx[]) {
   for (const f of fx) {
@@ -185,6 +227,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate) }));
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
+  if (live) { drawLaneTop(cx, g); drawMarker(cx, view, mate); } else MARKER.k = '';
   if (live) drawFx(cx, g.fx);
   if (venue === 'voiddeck') drawRain(cx, view.t);
   cx.restore();

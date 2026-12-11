@@ -1,4 +1,4 @@
-// Takraw in the browser, muted: every button and mode. All six drills played by a human-like bot, Skip and Menu on
+// Takraw in the browser, muted: every button and mode. All seven drills played by a human-like bot, Skip and Menu on
 // a drill card, a story week with its dialogue, an idle loss, Try again, pause, Resume and Leave, every kit buy,
 // teammate and setting, Reset, a quick match won with replays and Rematch, and the final with the finale and back to
 // the league. Fails on any page error, a failed request, an image or font that did not load, or text left in the
@@ -55,6 +55,12 @@ async function readable(p, where) {
   await readable(p, 'menu'); await shot(p, 'menu');
   await p.click('#mStory'); await readable(p, 'league'); await p.click('#bk');
   await p.click('#tKit'); await readable(p, 'kit panel'); await p.click('#tSet'); await readable(p, 'settings panel'); await p.click('#tTeam'); await readable(p, 'team panel');
+  // the side panel ends with the court's help line and scrolls inside, so the last teammate is never cut off by the page
+  { const [pb, hb] = await p.evaluate(() => [document.querySelector('.tk-panel').getBoundingClientRect().bottom, document.querySelector('#help').getBoundingClientRect().bottom]);
+    ok(pb <= hb + 2, `the side panel ends with the help line (${pb | 0} ≤ ${hb | 0})`);
+    await p.locator('#lock-tukae').scrollIntoViewIfNeeded(); const r = await p.locator('#lock-tukae').boundingBox(); ok(!!r && r.y + r.height <= pb + 1, 'and scrolls to the last teammate, Tukae'); }
+  ok(/Setting: tap ↑ as the ball reaches your setter for a high set, ↓ for a quick set/.test(await p.locator('#helpSet').innerText()), 'the help line says the set rule the engine plays');
+  ok(/hold ← or → as you press Space for a corner, ↓ for a soft drop/.test(await p.locator('#helpAim').innerText()) && !/X for X/.test(await p.locator('#help').innerText()), 'and the spike aim, with no unexplained X');
   await p.close();
 }
 
@@ -74,35 +80,65 @@ const BOT = (P) => {
     // touches play themselves: Space only tosses, calls the spike and blocks
     if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : key === 'toss' ? s.clock + P.react + Math.random() * .5 : key[0] === 't' ? T + g() * P.sd : s.need.kind === 'spike' ? Math.min(T - (P.sun ? .6 : .12), s.clock + P.react + Math.random() * .3) : null; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
     let ax = 0, az = 0;
-    if (key && s.me && s.clock - st.seen > P.react && !st.wait) { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
+    // the server stands still to serve (the game ignores his run), so the arrows only aim then
+    if (key && s.me && s.clock - st.seen > P.react && !st.wait && !s.toss && s.need?.kind !== 'serve') { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
       if (tz != null) { const dz = tz + st.off[1] - s.me.z; if (Math.abs(dz) > .12) az = Math.sign(dz); } }
     const aimL = s.drill && s.drill.target != null && s.drill.target < 3, aimR = s.drill && s.drill.target != null && s.drill.target > 3;
     const aiming = s.toss || (s.need && (s.need.kind === 'serve' || (s.need.kind === 'spike' && st.at != null && s.clock >= st.at - .05)));   // the drill corners: hold the arrow as Space goes
+    // the set drill: tap the set the coach asks for as the ball reaches Enzo, then hold ↓ for the soft drop as Space goes
+    const want = s.need && s.need.want && s.need.Tc - s.clock < .6 ? s.need.want : null, tap = want && s.need.Tc - s.clock < .25;
+    const drop = s.drill && s.drill.id === 'set' && aiming;
+    if (want || drop) { ax = 0; az = 0; }
     (ax > 0 || (aimR && aiming)) ? down('ArrowRight') : up('ArrowRight');
     (ax < 0 || (aimL && aiming)) ? down('ArrowLeft') : up('ArrowLeft');
-    az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
+    (az > 0 || (tap && want === 'high')) ? down('ArrowUp') : up('ArrowUp'); (az < 0 || drop || (tap && want === 'quick')) ? down('ArrowDown') : up('ArrowDown');
     if (key && st.at != null && s.clock >= st.at && !st.wait) { st.at = null; const c = P.sun && s.need && s.need.kind === 'spike' && s.need.who === 'dora' && Math.random() < P.sun ? 'KeyX' : 'Space'; dispatchEvent(new KeyboardEvent('keydown', { code: c })); dispatchEvent(new KeyboardEvent('keyup', { code: c })); }
   };
 };
 const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, pos: .1 };
 
-/* 1. training: all six drills with the bot */
+/* 1. training: all seven drills with the bot */
 {
   const p = await page(null);
   ok(await p.locator('#mDrill').isVisible(), 'menu shows Training');
+  ok(await p.evaluate(() => document.activeElement?.id) === 'mDrill' && await p.locator('#mDrill.tk-go').count() === 1 && !(await p.locator('#mStory.tk-go').count()), 'a new save starts on Training, the gold button');
   await p.click('#mDrill'); await p.waitForTimeout(300);
   await shot(p, 'drill-intro'); await readable(p, 'drill-intro');
+  ok(!(await p.locator('#tick').isVisible()) && !(await p.locator('#call').isVisible()), 'no ticker or call behind the drill card');
+  // the first drill: the marker is on Enzo at once, and Space works without clicking the court
+  await p.click('#dS'); await p.waitForTimeout(250);
+  { const s = await tk(p); ok(s.ctrl === 'enzo' && s.drawn.marker.k === 'enzo', 'drill 1: the YOU tag is on Enzo from the start');
+    ok(await p.evaluate(() => document.activeElement?.id) === 'stage', 'the court has the focus, so the keys work without a click'); }
+  // Esc pauses a drill; the arrows move between Resume and Leave; Resume goes back
+  await p.keyboard.press('Escape'); ok((await tk(p)).overlay === 'pause' && (await tk(p)).paused, 'Esc pauses a drill');
+  await p.keyboard.press('ArrowRight'); ok(await p.evaluate(() => document.activeElement?.id) === 'pQ', 'the arrow keys move the focus on the pause card');
+  await p.keyboard.press('ArrowLeft'); ok(await p.evaluate(() => document.activeElement?.id) === 'pR', 'and back');
+  await p.waitForTimeout(650); await p.keyboard.press('Enter'); ok(!(await tk(p)).paused && (await tk(p)).overlay === '', 'Enter on Resume resumes the drill');
+  // standing still does not pass drill 1
+  ok(!!(await p.waitForFunction(() => /ring/.test(document.querySelector('#call')?.textContent || ''), null, { timeout: 15000 }).catch(() => null)) && (await tk(p)).drill.got === 0, 'drill 1: standing still lets the ball drop');
   await p.evaluate(BOT, casual);
-  const seen = [];
-  for (let i = 0; i < 6; i++) {
-    const s0 = await until(p, s => s.overlay === 'drill', 20000); if (!s0) { ok(false, 'drill intro ' + i); break; }
-    seen.push(s0.drill.id); await p.click('#dS');
-    if (i === 3) { await p.waitForTimeout(1800); await shot(p, 'drill-aim'); }
-    if (i === 4) { await p.waitForTimeout(1300); await shot(p, 'drill-block'); }
-    const s1 = await until(p, s => s.overlay === 'drill' || s.overlay === 'drilldone', 120000);
-    ok(!!s1, `drill ${s0.drill.id} completed`);
+  const seen = ['recv'];
+  for (let i = 0; i < 7; i++) {
+    if (i > 0) {
+      const s0 = await until(p, s => s.overlay === 'drill', 20000); if (!s0) { ok(false, 'drill intro ' + i); break; }
+      // a Space mashed as the card comes up does not start the drill
+      await p.keyboard.press('Space'); await p.waitForTimeout(80);
+      ok((await tk(p)).overlay === 'drill', `drill ${i + 1}'s card is not skipped by a Space mashed from the last drill`);
+      ok(!(await p.locator('#call').isVisible()) && !(await p.locator('#tick').isVisible()), `no old banner behind drill ${i + 1}'s card`);
+      seen.push(s0.drill.id); await p.click('#dS');
+    }
+    if (i === 2) { const m = await until(p, (s) => s.need?.kind === 'spike' && s.drawn.marker.k === 'dora' && s.drawn.at, 15000);
+      ok(!!m, 'drill 3: the YOU tag is on Dora as the coach says'); await zoom(p, 'drill-spike-marker');
+      const x = await until(p, (s) => s.need?.kind === 'spike' && s.need.Tc - s.clock < .35 && s.drawn.at, 15000);
+      if (x) { const { at, marker: mk } = x.drawn; ok(!(at.x + at.r > mk.x && at.x - at.r < mk.x + mk.w && at.y + at.r > mk.y && at.y - at.r < mk.y + mk.h), 'the YOU tag never covers the ball at the spike'); } }
+    if (i === 3) { await p.waitForTimeout(1800); await zoom(p, 'drill-aim'); }
+    if (i === 4) { const w = await p.waitForFunction(() => /^Enzo sets: tap/.test(document.querySelector('#call')?.textContent || ''), null, { polling: 'raf', timeout: 20000 }).then(() => true, () => false); await zoom(p, 'drill-set'); ok(w, 'the set drill: the call names the setter as he sets'); }
+    if (i === 5) { const g = await until(p, (s) => s.threat && !s.threat.jumped && s.clock >= s.threat.Ts - .45, 20000); await zoom(p, 'drill-block'); ok(!!g, 'the block drill lane turns gold'); }
+    const s1 = await until(p, s => s.overlay === 'drill' || s.overlay === 'drilldone', 150000);
+    ok(!!s1, `drill ${seen[i]} completed`);
   }
-  ok(seen.join() === 'recv,move,spike,aim,block,serve', 'drill order ' + seen.join());
+  ok(seen.join() === 'recv,move,spike,aim,set,block,serve', 'drill order ' + seen.join());
+  ok(/Sepak meter/.test(await p.locator('#dMeter').innerText()), 'the end of training explains the Sepak meter');
   const sv = await saveOf(p); ok(sv.drills === true && sv.coins === 15, `drills saved, 15 coins (${sv.coins})`);
   await shot(p, 'drill-done'); await readable(p, 'drill-done');
   await p.click('#dL'); ok((await tk(p)).overlay === 'league', 'drills → league');
@@ -124,7 +160,9 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   ok(/^Coach's challenge.*soft drops.*15 bonus coins and a star/.test(await p.locator('#chal').innerText()), 'and the coach\'s challenge'); await shot(p, 'talk-challenge');
   await p.click('#tN');
   await until(p, s => s.run, 15000);
+  ok(/^Your serve: press Space to toss/.test(await p.locator('#call').innerText()), 'the serve call says what to press, and stays up');
   await p.waitForTimeout(800); await shot(p, 'story-match');
+  { const [t, st] = await p.evaluate(() => [document.querySelector('#tick').getBoundingClientRect(), document.querySelector('#stage').getBoundingClientRect()]); ok(!t.height || t.bottom < st.top + st.height * .35, 'Uncle Lim sits at the top, over the stand, not the back court'); }
   ok(/Coach\s*Soft drops 0\/3/i.test(await p.locator('#bugChal').innerText()), 'the scorebug tracks the challenge');
   await p.keyboard.press('Escape'); ok((await tk(p)).paused && (await tk(p)).overlay === 'pause', 'Esc pauses');
   const c0 = (await tk(p)).clock; await p.waitForTimeout(600); ok((await tk(p)).clock === c0, 'clock stops while paused');
@@ -132,9 +170,11 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   const r = await until(p, s => s.overlay === 'result', 200000);
   ok(r && r.them === 21 && r.us < 21, `idle loses (${r && r.us}-${r && r.them})`);
   await shot(p, 'result'); await readable(p, 'result');
+  ok(!(await p.locator('#tick').isVisible()) && !(await p.locator('#call').isVisible()), 'no commentary over the result');
+  ok(/Kills.*Gunting.*Sunbacks/.test(await p.locator('#rLegend').innerText()), 'the result explains Kills, Gunting and Sunbacks');
   { const rows = await p.$$eval('#rStats dt', (d) => d.map((x) => x.textContent)); ok(rows.includes('Perfect touches') && rows.includes('Longest rally') && rows.includes('Kills'), 'the result shows the match stats and club bests'); }
   ok(/Win the week first \(0 of 3/.test(await p.locator('#rChal').innerText()), 'the result reports the challenge');
-  await p.click('#rC'); ok((await tk(p)).overlay === 'talk', 'lose dialogue'); await p.click('#tN');
+  await p.click('#rC'); ok((await tk(p)).overlay === 'talk', 'lose dialogue'); ok(!(await p.locator('#bug').isVisible()), 'no old scorebug behind the story card'); await p.click('#tN');
   ok((await tk(p)).overlay === 'league', 'back to league after loss');
   await p.click('[data-c="0"]'); await p.click('#tS'); await until(p, s => s.run, 15000);
   await p.keyboard.press('Escape'); await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await tk(p)).run, 'Leave match → menu');
@@ -350,7 +390,10 @@ const RAGA_BOT = (plan) => {
   ok(/white ring/.test(await p.locator('#ragaHow').innerText()) && /No best yet/.test(await p.locator('#ragaBest').innerText()), 'the card says how to play, and there is no best yet');
   await p.click('#bk'); ok((await tk(p)).overlay === 'menu', 'Back goes to the menu');
   await p.click('#mRaga'); await p.click('#gS');
-  ok(!!(await until(p, (s) => s.raga?.run, 20000)), 'Start the circle starts a round'); await p.waitForTimeout(900); await shot(p, 'raga-ring');
+  ok(!!(await until(p, (s) => s.raga?.run, 20000)), 'Start the circle starts a round');
+  { const s = await tk(p); ok(s.count > 0 && await p.locator('#ragaCount').isVisible() && s.raga.clock < .05, 'with a 3-2-1 before Uncle starts it'); await shot(p, 'raga-count'); }
+  ok(!!(await until(p, (s) => !s.count && s.raga.clock > .1, 5000)), 'then the round runs');
+  ok(await p.evaluate(() => scrollY) === 0 || await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().top >= 0), 'the whole court is on screen'); await p.waitForTimeout(900); await shot(p, 'raga-ring');
   ok(await p.locator('#ragaBug').isVisible() && !(await p.locator('#bug').isVisible()), 'its own scorebug, not the match\'s');
   ok(/pick the pass/.test(await p.locator('#help').innerText()), 'and its own help line');
   await p.evaluate(RAGA_BOT, ['ArrowLeft', 'ArrowUp', 'ArrowRight', null, 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowUp']);
@@ -379,7 +422,7 @@ const RAGA_BOT = (plan) => {
   ok(sv.raga && sv.raga.score === r.score && sv.raga.touches === r.touches, `the best is saved (${JSON.stringify(sv.raga)})`);
   ok(sv.coins > 0 && coinTxt.includes(`earned ${sv.coins} coin`), `coins earned and saved: ${coinTxt}`);
   ok((await p.locator('#coins').innerText()) === `${sv.coins} coins`, 'the side panel shows them');
-  await p.click('#gA'); ok(!!(await until(p, (s) => s.raga?.run && s.overlay === '', 15000)), 'Again starts a new round');
+  await p.click('#gA'); ok(!!(await until(p, (s) => s.raga?.run && s.overlay === '' && !s.count && s.raga.clock > 0, 15000)), 'Again starts a new round, after its 3-2-1');
   await p.keyboard.press('Escape'); await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await tk(p)).raga, 'Leave the circle goes to the menu');
   await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 60000 });
   ok(new RegExp(`Best ${sv.raga.score} points, ${sv.raga.touches} touches`).test(await p.locator('#mRaga').innerText()), 'after a reload the menu shows the best');

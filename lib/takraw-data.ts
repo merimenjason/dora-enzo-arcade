@@ -24,7 +24,19 @@ export interface Club { id: string; name: string; short: string; spr: string; hm
 export type Who = 'coach' | 'cap' | 'duo' | 'tukae';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
-export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'block' | 'serve'; title: string; goal: number; txt: string }
+export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
+/** one rule per action, worded the same everywhere: the footer, the drills, the calls, Uncle Lim, the coach's challenges,
+ *  the daily goals and docs/takraw.md. Each says what to press and when, as the engine reads it */
+export const HINT = {
+  /** the set (second touch): an arrow pressed once the setter's feet plant, held or let go, picks it */
+  set: 'tap ↑ as the ball reaches your setter for a high set, ↓ for a quick set',
+  high: 'tap ↑ as the ball reaches your setter',
+  quick: 'tap ↓ as the ball reaches your setter',
+  /** the spike: in the ring under the set the arrows only aim, so holding one never runs the spiker away */
+  aim: 'hold ← or → as you press Space to spike',
+  drop: 'hold ↓ as you press Space to spike',
+  block: 'move Dora into the red lane, then press Space as the lane by the net turns gold',
+};
 export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match';
 
 export const MATES: Mate[] = [
@@ -96,10 +108,10 @@ export const CLUBS: Club[] = [
 export const STORY: Record<string, Chapter> = {
  monitor:{title:'Week 1 · The wall', intro:[
   ['coach','Night league starts tonight. First up, the Monitors from Sungei Buloh.'],
-  ['coach','They are tall. Anything down the middle, they stop. Hold left or right as you spike and go for the corners.'],
+  ['coach','They are tall. Anything down the middle, they stop. Go for the corners: hold ← or → as you press Space to spike.'],
   ['cap','Slow and steady, small ones. We have all night.']],
   win:[['coach','Corners, see? Next week: the Otters from Bishan. They like to show off.']],
-  lose:[['coach','They walled you. Hold an arrow as you spike, away from the big lizard at the net. Again.']]},
+  lose:[['coach','They walled you. Hold ← or → as you press Space to spike, away from the big lizard at the net. Again.']]},
  otter:{title:'Week 2 · The family', intro:[
   ['cap','Oi! Toa Payoh! We have been waiting all week.'],
   ['coach','Otters play together. Either one at the net can spike, so do not guess early. Watch the red lane, then move Dora.']],
@@ -156,10 +168,10 @@ export const ALL_CLUBS: Club[] = [...CLUBS, ...SEASON2];
 STORY.monitor2 = {title:'Season two · Week 1 · The wall digs', intro:[
   ['coach','New season. Everyone watched the final, so everyone has been practising. Starting with the Monitors.'],
   ['cap','We heard about the corners, small ones. We practised the corners.'],
-  ['coach','Then go short. A soft drop over the wall, ↓ as you spike. Or win the long rally.'],
+  ['coach','Then go short. A soft drop over the wall: hold ↓ as you press Space to spike. Or win the long rally.'],
   ['coach','And Dora has a new kick for season two: the sunback, a backward horse-kick. Press X instead of Space, early, as soon as Enzo sets. Blockers cannot read it, until you use nothing else.']],
   win:[['cap','Hmm. Next season we practise the drop.'],['coach','Next week, Bishan. The Otters have learnt to bluff.']],
-  lose:[['coach','They dig the corners now. Mix in the soft drop: hold ↓ as you spike.']]};
+  lose:[['coach','They dig the corners now. Mix in the soft drop: hold ↓ as you press Space to spike.']]};
 STORY.otter2 = {title:'Season two · Week 2 · The family bluffs', intro:[
   ['cap','Toa Payoh! Champions, is it? We have a new trick.'],
   ['coach','Two hitters and now fakes. If you see the “?”, wait for the lane to move.']],
@@ -168,7 +180,7 @@ STORY.otter2 = {title:'Season two · Week 2 · The family bluffs', intro:[
 STORY.macaque2 = {title:'Season two · Week 3 · The double bluff', intro:[
   ['cap','Left? Right? Left again? Hee hee hee.'],
   ['coach','They fake, and then the lane can move again. Keep Dora in the middle and go last.'],
-  ['coach','A quick set helps against them: hold ↓ as you set and their blockers never get there.']],
+  ['coach','A quick set helps against them, their blockers never get there: tap ↓ as the ball reaches your setter.']],
   win:[['coach','You did not bite. Good. The Hornbills are bringing a second header.']],
   lose:[['coach','Too early, every time. Let them show you the last lane.']]};
 STORY.hornbill2 = {title:'Season two · Week 4 · Two headers', intro:[
@@ -193,12 +205,13 @@ STORY.gecko2 = {title:'Season two · Week 7 · The rematch', intro:[
   lose:[['coach','They block everything you telegraph. Mix your sets: quick when they are set, high when they are scattered.']]};
 
 export const DRILLS: Drill[] = [
- {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with YOU over his head. A big white ring shows where the ball lands (the small red ring under you just marks your player). Stand in it and Enzo plays the ball by himself: no button. Dead centre, where the middle turns gold, is a perfect touch.'},
- {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands away from you. Run Enzo into the white ring with the arrow keys before it lands. Get to the middle for a perfect touch.'},
- {id:'spike', title:'Drill 3 · Spike', goal:3, txt:'Now you are Dora, the cream chinchilla. Enzo sets the ball up high. Get under the ring and press Space any time while the ball is in the air to call the spike. Without the call, Dora only kicks it safely over.'},
- {id:'aim', title:'Drill 4 · Aim', goal:3, txt:'Spike into the glowing corner. Hold ← or → as you press Space to call it. Hold ↓ for a soft drop. Once Dora is under the ball her feet stay put, so the arrows only aim.'},
- {id:'block', title:'Drill 5 · Block', goal:2, txt:'An otter will spike down the red lane. Move Dora left or right into it, then press Space when the lane by the net turns gold: that is the kick.'},
- {id:'serve', title:'Drill 6 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Hold ← or → to aim at the glowing corner and press Space: Enzo tosses and Tupai serves by himself.'}];
+ {id:'recv', title:'Drill 1 · Receive', goal:3, txt:'You are Enzo, the grey chinchilla with the red ring and YOU at his feet. A big white ring shows where the ball lands. Step Enzo into it with the arrow keys and he plays the ball by himself: no button. Dead centre, the gold middle, is a perfect touch.'},
+ {id:'move', title:'Drill 2 · Run to it', goal:3, txt:'Now it lands further away. Run Enzo into the white ring with the arrow keys before it lands. Get to the gold middle for a perfect touch.'},
+ {id:'spike', title:'Drill 3 · Spike', goal:3, txt:'Now you are Dora, the cream chinchilla. Enzo sets the ball up high. Get into the ring and press Space any time while the ball is in the air to call the spike. Without the call, Dora only kicks it safely over.'},
+ {id:'aim', title:'Drill 4 · Aim', goal:3, txt:'Spike into the glowing corner: hold ← or → as you press Space to spike. Once Dora is in the ring under the set, the arrows only aim: they do not run her off it.'},
+ {id:'set', title:'Drill 5 · Set and soft drop', goal:2, txt:'You start as Enzo, the setter. Tupai passes to him: when the ball reaches him, tap ↑ for a high set or ↓ for a quick set, as the coach asks. Then you are Dora under the set: hold ↓ as you press Space to spike, and she plays a soft drop just over the net.'},
+ {id:'block', title:'Drill 6 · Block', goal:2, txt:'An otter will spike down the red lane. Move Dora into the red lane, then press Space as the lane by the net turns gold: that is the kick.'},
+ {id:'serve', title:'Drill 7 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Hold ← or → to aim at the glowing corner and press Space: Enzo tosses and Tupai serves by himself.'}];
 
 export const CALL: Record<CallKind, string[]> = {
  kill:['Wah, kill shot!','Down the line, unstoppable!','Nobody move, nobody get hurt.','That one, cannot save one.'],
@@ -217,19 +230,19 @@ export const CALL: Record<CallKind, string[]> = {
  *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
 export interface Challenge { txt: string; stat: string; n: number }
 export const CHALLENGES: Record<string, Challenge> = {
-  monitor: { txt: 'Beat the wall with 3 soft drops (hold ↓ as you call the spike).', stat: 'drops', n: 3 },
+  monitor: { txt: `Beat the wall with 3 soft drops: ${HINT.drop}.`, stat: 'drops', n: 3 },
   otter: { txt: 'Stuff 3 of their spikes at the net.', stat: 'stuffs', n: 3 },
   macaque: { txt: 'Do not fall for the fakes: win by 12 or more.', stat: 'margin', n: 12 },
   hornbill: { txt: 'Out-serve the serving club: win with 8 aces.', stat: 'aces', n: 8 },
   mousedeer: { txt: 'They are too short for it: land 2 Gunting kicks.', stat: 'gunting', n: 2 },
   pangolin: { txt: 'Wear down the diggers: play a rally of 20 touches.', stat: 'longest', n: 20 },
   gecko: { txt: 'Win the final with 28 perfect touches.', stat: 'perfect', n: 28 },
-  monitor2: { txt: 'Go under the new wall: play 5 quick sets.', stat: 'quick', n: 5 },
+  monitor2: { txt: `Go under the new wall: play 5 quick sets (${HINT.quick}).`, stat: 'quick', n: 5 },
   otter2: { txt: 'Two hitters, one Dora: stuff 4 spikes.', stat: 'stuffs', n: 4 },
   macaque2: { txt: 'Stay patient: win with 26 perfect touches.', stat: 'perfect', n: 26 },
-  hornbill2: { txt: 'Buy Dora time: play 5 high sets.', stat: 'high', n: 5 },
+  hornbill2: { txt: `Buy Dora time: play 5 high sets (${HINT.high}).`, stat: 'high', n: 5 },
   mousedeer2: { txt: 'Over the top: land 3 Gunting kicks.', stat: 'gunting', n: 3 },
-  pangolin2: { txt: 'Round the curl wall: 4 soft drops.', stat: 'drops', n: 4 },
+  pangolin2: { txt: `Round the curl wall: 4 soft drops (${HINT.drop}).`, stat: 'drops', n: 4 },
   gecko2: { txt: 'Prove it was no fluke: win by 6 or more.', stat: 'margin', n: 6 },
 };
 
@@ -291,7 +304,7 @@ STORY.boar = {title:'The cup · Quarter-final · The charge', intro:[
   ['coach','They wall the middle like the Monitors, and either boar can spike like the Otters. Corners, soft drops, and watch which one steps in.'],
   ['coach','One new thing tonight: cup matches are best of three sets. Each set is first to 11, win by two, and 13 wins it outright. Win two sets and we are through. We serve first in set one, they serve first in set two.']],
   win:[['cap','Hmph. Fast little things. Good luck in the semi.'],['coach','Through to the semi-final. Next, the Colugos from MacRitchie. They glide.']],
-  lose:[['coach','Out of the quarter-final, for now. Their wall is the middle: hold an arrow for the corners, or ↓ for a soft drop. We go again.']]};
+  lose:[['coach','Out of the quarter-final, for now. Their wall is the middle: hold ← or → as you press Space to spike for the corners, or ↓ for a soft drop. We go again.']]};
 STORY.colugo = {title:'The cup · Semi-final · The gliders', intro:[
   ['cap','Kubung. From the trees of MacRitchie. We have been watching you from up high.'],
   ['coach','Their serves drop out of the sky, like the Hornbills: run to the ring the moment it shows.'],

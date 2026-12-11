@@ -35,16 +35,19 @@
 .tk-root .tk-bug .tk-meter i.tk-f{background:var(--gold)}
 .tk-root .tk-bug .tk-meter.tk-full i{background:#ff7a3c;animation:tk-pulse .5s infinite alternate}
 @keyframes tk-pulse{to{opacity:.55}}
-.tk-root .tk-call{position:absolute;left:50%;top:1.6cqw;transform:translateX(-50%);background:rgba(8,14,12,.86);padding:.3em .9em;border-radius:6px;font:800 clamp(16px,2.6cqw,28px) 'Barlow Condensed',sans-serif;white-space:nowrap;pointer-events:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+/* the call and Uncle Lim's ticker stack at the top, over the stand, between the scorebug and the replay tag: never over
+   the back court, where the teammate receives */
+.tk-root .tk-heads{position:absolute;left:27cqw;right:27cqw;top:1.4cqw;display:flex;flex-direction:column;align-items:center;gap:.6cqw;pointer-events:none}
+.tk-root .tk-call{background:rgba(8,14,12,.86);padding:.3em .9em;border-radius:6px;font:800 clamp(16px,2.6cqw,28px)/1.15 'Barlow Condensed',sans-serif;text-align:center;max-width:100%}
 .tk-root .tk-call:empty{display:none}
-.tk-root .tk-tick{position:absolute;left:50%;bottom:1.4cqw;transform:translateX(-50%);background:rgba(8,14,12,.85);padding:.25em .9em;border-radius:5px;font:600 clamp(13px,1.7cqw,18px)/1.35 Barlow,sans-serif;color:#f3e7c4;pointer-events:none;width:max-content;max-width:90%;text-align:center}
+.tk-root .tk-tick{background:rgba(8,14,12,.85);padding:.25em .9em;border-radius:5px;font:600 clamp(13px,1.7cqw,18px)/1.35 Barlow,sans-serif;color:#f3e7c4;max-width:100%;text-align:center}
 .tk-root .tk-tick:empty{display:none}
 .tk-root .tk-tick b{color:var(--gold);font-family:'Barlow Condensed',sans-serif;font-size:1.1em;margin-right:.4em}
 .tk-root .tk-replay{position:absolute;right:1.4cqw;top:1.4cqw;z-index:2;display:flex;align-items:center;gap:8px;background:rgba(8,14,12,.86);padding:.3em .8em;border-radius:5px;font:800 clamp(13px,1.8cqw,20px) 'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;pointer-events:none}
 .tk-root .tk-replay[hidden]{display:none}
 .tk-root .tk-replay .tk-dot{width:.6em;height:.6em;border-radius:50%;background:#e2463b}
 .tk-root .tk-stage.tk-rp::before,.tk-root .tk-stage.tk-rp::after{content:'';position:absolute;left:0;right:0;height:7%;background:#000;z-index:1;pointer-events:none}
-.tk-root .tk-stage.tk-rp::before{top:0}.tk-root .tk-stage.tk-rp .tk-call{top:8.5%}.tk-root .tk-stage.tk-rp .tk-bug{top:8.5%}.tk-root .tk-stage.tk-rp::after{bottom:0}
+.tk-root .tk-stage.tk-rp::before{top:0}.tk-root .tk-stage.tk-rp .tk-heads{top:8.5%}.tk-root .tk-stage.tk-rp .tk-bug{top:8.5%}.tk-root .tk-stage.tk-rp::after{bottom:0}
 .tk-root .tk-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,14,11,.6);z-index:2;padding:2cqw;overflow:auto}
 .tk-root .tk-over[hidden]{display:none}
 .tk-root .tk-over.tk-title{background:linear-gradient(rgba(6,14,11,.25),rgba(6,14,11,.75)),url(/takraw/title.jpg) center/cover}
@@ -70,6 +73,15 @@
 .tk-root .tk-help{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;color:var(--soft);font-size:15px}
 .tk-root kbd{font:600 14px 'Barlow Condensed',sans-serif;background:#1f4a3b;border-radius:4px;padding:1px 6px;color:var(--ink)}
 .tk-root .tk-panel{background:var(--panel);border-radius:10px;padding:16px;align-self:start}
+/* beside the court, the panel is as tall as the court and its help line and scrolls inside, so no card is cut off by
+   the bottom of the page */
+@media(min-width:1001px){.tk-root .tk-panel{align-self:stretch;contain:size;overflow:auto;scrollbar-color:var(--line) transparent}}
+/* behind any screen but pause, the call, the ticker and the scorebug are the last match's: hide them */
+.tk-root .tk-stage.tk-boxed .tk-call,.tk-root .tk-stage.tk-boxed .tk-tick,.tk-root .tk-stage.tk-boxed .tk-bug{visibility:hidden}
+.tk-root .tk-count{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:1;display:grid;place-items:center;min-width:3.2em;padding:.1em .5em .2em;border-radius:12px;background:rgba(8,14,12,.82);color:var(--gold);font:800 clamp(48px,9cqw,110px)/1 'Barlow Condensed',sans-serif;pointer-events:none}
+.tk-root .tk-count small{font-size:.26em;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.tk-root .tk-legend{margin:-4px 0 12px;font:500 14px/1.4 Barlow,sans-serif;color:var(--soft)!important}
+.tk-root .tk-legend b{color:var(--ink)}
 .tk-root button{font:600 18px 'Barlow Condensed',sans-serif;min-height:44px;padding:8px 14px;border-radius:7px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 .tk-root button:hover{border-color:var(--gold)}
 .tk-root button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}

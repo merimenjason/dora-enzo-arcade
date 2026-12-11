@@ -56,7 +56,7 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Raga) {
   if (m.need) {
     const n = m.need, pulse = n.tl > 0 && n.tl < .35 ? .15 * Math.sin(t * 30) : 0;
     cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.9)'; floorRing(cx, n.x, n.z, n.r); cx.stroke();
-    cx.fillStyle = n.inW ? `rgba(244,201,93,${.78 + pulse})` : 'rgba(255,255,255,.32)'; floorRing(cx, n.x, n.z, n.pr); cx.fill();
+    cx.fillStyle = n.inW ? `rgba(244,201,93,${.82 + pulse})` : 'rgba(244,214,140,.5)'; floorRing(cx, n.x, n.z, n.pr); cx.fill();
     cx.restore();
   }
 }
@@ -73,7 +73,7 @@ function drawPick(cx: CanvasRenderingContext2D, g: Raga, actors: RagaActorView[]
     cx.fillStyle = o.far ? '#f4c95d' : 'rgba(12,30,24,.92)'; cx.strokeStyle = o.far ? '#7a4a06' : '#f4c95d'; cx.lineWidth = 3;
     cx.beginPath(); cx.roundRect(p.x - w / 2, y - 40, w, 48, 8); cx.fill(); cx.stroke();
     cx.fillStyle = o.far ? '#1d1406' : '#fff'; cx.fillText(label, p.x, y - 5);
-    if (o.far) { cx.font = '700 24px "Barlow Condensed",sans-serif'; cx.lineWidth = 5; cx.strokeStyle = 'rgba(12,30,24,.9)'; cx.strokeText('far: comes back harder', p.x, y - 50); cx.fillStyle = '#ffe9a8'; cx.fillText('far: comes back harder', p.x, y - 50); }
+    if (o.far) { cx.font = '800 32px "Barlow Condensed",sans-serif'; cx.lineWidth = 6; cx.strokeStyle = 'rgba(12,30,24,.95)'; cx.strokeText('far: comes back harder', p.x, y - 52); cx.fillStyle = '#ffe9a8'; cx.fillText('far: comes back harder', p.x, y - 52); }
   }
   // the time left to pick, as a bar over Dora
   const d = actors.find((v) => v.k === 'dora')!, q = rproj(d.x, d.z), k = Math.max(0, pk.left / pk.of);

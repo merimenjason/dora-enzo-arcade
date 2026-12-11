@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 12-12-2026
 
+### Fixed
+
+- **Takraw**: fixes from a first-time player's playtest. Every hint now gives the same rule in the same words: tap ↑ or ↓ as the ball reaches your setter for a high or quick set (a quick tap counts), and hold ↓ as you press Space for a soft drop. Training has a new drill that teaches setting and the soft drop. Under the set, the arrows no longer run Dora out of her ring. The set prompt names who is setting. The YOU tag sits under the player's feet, so it never covers the ball, and it glides when control passes. The white ring is drawn the size it really is, with a pale gold middle. The block lane shows over the players, says SPACE when to press, and an arrow points Dora to it. Training opens on the court with the keys working: Esc pauses a drill, the arrows move between buttons on menus, and a Space mashed at the end of a drill no longer skips the next card. Drill 1 now needs you to move. Old banners, the ticker and the scorebug no longer show through menus and story cards. Uncle Lim's commentary moves to the top of the screen. The serve call stays up until you toss. A new save starts on Training. The daily's loading screen says first to 11, and the result explains Kills, Gunting and Sunbacks. In the sepak raga circle, a 3-2-1 plays before Uncle's first ball, the page stays put, and the "far" label is bigger.
+
 ### Added
 
 - **Lost and Found, Changi** (`/lost-and-found`, game 134): a courtroom-argument game at the lost-property counter under the Jewel's rain vortex. Two travellers claim the same lost item; Enzo opens five of its seven pockets, Dora presses each statement and presents the item that proves a fib, and a mousedeer judge hands it back to its real owner. Five cases, from a flamingo whose snow globe shows a beach to a peacock on the Canopy Bridge, one new idea each. Any five pockets can win, a wrong present only costs a little patience and says why, and running out just restarts the hearing.
