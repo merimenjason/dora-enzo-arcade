@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 12-12-2026
+
+### Added
+
+- **Lost and Found, Changi** (`/lost-and-found`, game 134): a courtroom-argument game at the lost-property counter under the Jewel's rain vortex. Two travellers claim the same lost item; Enzo opens five of its seven pockets, Dora presses each statement and presents the item that proves a fib, and a mousedeer judge hands it back to its real owner. Five cases, from a flamingo whose snow globe shows a beach to a peacock on the Canopy Bridge, one new idea each. Any five pockets can win, a wrong present only costs a little patience and says why, and running out just restarts the hearing.
+
 ## 11-12-2026
 
 ### Fixed
