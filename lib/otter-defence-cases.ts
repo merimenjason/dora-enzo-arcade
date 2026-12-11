@@ -171,9 +171,9 @@ export const CASES: CaseDef[] = [
     newThing: 'Compare two pieces of evidence', teachAt: 'bag',
     teach: 'Some evidence only speaks side by side. In the bag, pick one item, press Compare (C), then pick another. Comparing is free.',
     hotspots: [
-      { label: 'The planter', x: 760, y: 760, item: 'planterJar', guide: 'rabbit', find: 'Enzo scoops the droppings in the dug-up planter into a jar.' },
-      { label: 'The boar\'s wallow', x: 220, y: 720, item: 'wallowJar', guide: 'boar', find: 'Enzo wades into the scrub and jars some droppings from the boar\'s wallow.' },
-      { label: 'The bus-stop pole', x: 1200, y: 470, item: 'poster', find: 'Enzo reads the poster on the bus-stop pole.' },
+      { label: 'The planter', x: 880, y: 650, item: 'planterJar', guide: 'rabbit', find: 'Enzo scoops the droppings in the dug-up planter into a jar.' },
+      { label: 'The boar\'s wallow', x: 200, y: 660, item: 'wallowJar', guide: 'boar', find: 'Enzo wades into the scrub and jars some droppings from the boar\'s wallow.' },
+      { label: 'The bus-stop pole', x: 1360, y: 390, item: 'poster', find: 'Enzo reads the poster on the bus-stop pole.' },
     ],
     items: [
       I('planterJar', 'Planter droppings', 'droppings', 'A jar of droppings from the dug-up planter: tiny round pellets, like peas.', 'The planter droppings show what was in the planter: tiny round pellets.', ['planter-droppings:pellets']),
@@ -214,10 +214,10 @@ export const CASES: CaseDef[] = [
     newThing: 'Name the culprit', teachAt: 'culprit',
     teach: 'Who really did it? Pick the culprit from the gallery. The evidence and the field guide still count.',
     hotspots: [
-      { label: 'Under table 12', x: 760, y: 820, item: 'drumstick', guide: 'cat', find: 'Enzo crawls under table 12 and finds the drumstick.' },
-      { label: 'The chilli spill', x: 980, y: 900, item: 'chilli', find: 'Enzo spots paw prints in the spilled chilli.' },
-      { label: 'The crow\'s rafter', x: 330, y: 230, item: 'crust', guide: 'crow', find: 'Enzo fetches a bread crust from the crow\'s rafter.' },
-      { label: 'The drinks stall', x: 1290, y: 560, item: 'stall', guide: 'myna', find: 'Enzo checks the drinks stall counter.' },
+      { label: 'Under table 12', x: 660, y: 800, item: 'drumstick', guide: 'cat', find: 'Enzo crawls under table 12 and finds the drumstick.' },
+      { label: 'The chilli spill', x: 990, y: 880, item: 'chilli', find: 'Enzo spots paw prints in the spilled chilli.' },
+      { label: 'The crow\'s rafter', x: 260, y: 130, item: 'crust', guide: 'crow', find: 'Enzo fetches a bread crust from the crow\'s rafter.' },
+      { label: 'The drinks stall', x: 1250, y: 480, item: 'stall', guide: 'myna', find: 'Enzo checks the drinks stall counter.' },
     ],
     items: [
       I('drumstick', 'Chewed drumstick', 'bite', 'The drumstick, found under table 12: two neat round holes in it, and no stab marks.', 'The drumstick shows what bit it, two round holes and no stabs, and that it was found under table 12.', ['drumstick:under-table', 'drumstick:fang-holes', 'drumstick:no-stabs']),

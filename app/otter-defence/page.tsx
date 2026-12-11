@@ -27,7 +27,7 @@ type Fx = { kind: FxKind; at: number; x0?: number; y0?: number; x1?: number; y1?
 const ITEM_FRAME: Record<string, number> = { fenceCast: 0, holtCast: 1, scale: 2, photo: 3, bag: 4, sleepTree: 5, ledgeFeather: 6, roostFeather: 7, rainTree: 8, planterJar: 9, wallowJar: 10, sideBySide: 11, poster: 12, drumstick: 13, chilli: 14, crust: 15, stall: 16 };
 const GUIDE_FRAME: Record<GuideId | 'hornbill', number> = { otter: 0, monitor: 1, macaque: 2, civet: 3, junglefowl: 4, koel: 5, boar: 6, rabbit: 7, crow: 8, myna: 9, cat: 10, hornbill: 11 };
 /** witnesses painted facing right, flipped so they face Dora */
-const FLIP_SHEET = new Set<string>(['witB', 'witC']);
+const FLIP_SHEET = new Set<string>(['witB', 'witC', 'witD']);
 const WIT: Record<Who, [string, number]> = { civet: ['witA', 0], squirrel: ['witA', 4], gecko: ['witB', 0], robin: ['witB', 4], sparrow: ['witC', 0], myna: ['witC', 4], cat: ['witD', 0] };
 const ACC: Record<Accused, number> = { otters: 0, macaques: 2, rooster: 4, boar: 6, crow: 8 };
 /** each case's real culprit: lurking frame, caught frame, where it lurks in the hearing and how tall */
@@ -407,8 +407,8 @@ export default function OtterDefencePage() {
   const bagDock = c && (
     <div className="od-bagdock">
       <button type="button" className="od-bagbtn" onClick={openBag} disabled={busy && screen === 'hearing'} aria-label={`Field bag: ${items.length} item${items.length === 1 ? '' : 's'}. Open it (E).`}>
-        <Spr sheet="ui" i={4} h={120} className="od-bag-art" />
-        <span className="od-bag-items">{items.map((it, k) => <span key={it.id} className="od-bag-slot"><ItemArt id={it.id} h={54} /><kbd>{k + 1}</kbd></span>)}</span>
+        <Spr sheet="ui" i={4} h={items.length > 3 ? 96 : 120} className="od-bag-art" />
+        <span className="od-bag-items">{items.map((it, k) => <span key={it.id} className="od-bag-slot"><ItemArt id={it.id} h={items.length > 3 ? 44 : 54} /><kbd>{k + 1}</kbd></span>)}</span>
         <span className="od-bag-cap">Field bag <kbd>E</kbd></span>
       </button>
     </div>
