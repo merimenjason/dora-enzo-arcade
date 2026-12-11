@@ -210,6 +210,30 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(missing, [], 'every sprite has every pose');
   const { CROWD_POSES } = await import('../.checks/takraw-game.js');
   eq(CROWD.flatMap((k) => CROWD_POSES.map((p) => `crowd-${k}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url))), [], 'every spectator has all three poses');
+  // the kit looks: Dora and Enzo have every pose of theirs painted in the club and pro kit too
+  const { LOOKS, PROPS } = await import('../.checks/takraw-data.js');
+  const { posesOf } = await import('../.checks/takraw-game.js');
+  eq(LOOKS, ['club', 'pro'], 'two kit looks besides the training kit');
+  const lookFiles = ['dora', 'enzo'].flatMap((k) => LOOKS.flatMap((l) => posesOf(k).map((p) => `${k}-${l}-${p}`)));
+  eq(lookFiles.length, 66, '66 kit-look frames: Dora 16 poses and Enzo 17, in two looks');
+  eq(lookFiles.filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url))), [], 'every pose of Dora and Enzo in every kit look');
+  ok(existsSync(new URL('../public/takraw/ballpro.webp', import.meta.url)) && PROPS.every((k) => existsSync(new URL(`../public/takraw/${k}.webp`, import.meta.url))), 'the competition ball and the bench props are painted');
+}
+/* the kit shows on court: Dora and Enzo wear the look of the shoes they have on, the ball upgrade brings the
+   competition ball, and every view records both, so a replay shows what was worn. Teammates and rivals keep theirs */
+{
+  const g = fresh(4); g.P.coins = 500;
+  const sprs = () => Object.fromEntries(g.viewNow().actors.map((a) => [a.k, a.spr]));
+  eq([sprs().dora, sprs().enzo, g.viewNow().ball.pro], ['dora', 'enzo', false], 'Bata: the training kit and the plain ball');
+  ok(g.shoeClick(1), 'buy Asics'); eq([sprs().dora, sprs().enzo], ['dora-club', 'enzo-club'], 'Asics: the club kit');
+  eq(g.snapshot().sprs, { dora: 'dora-club', enzo: 'enzo-club' }, 'the snapshot names the look'); eq(g.snapshot().look, 'club', 'and the look');
+  ok(g.shoeClick(2), 'buy Mizuno'); eq([sprs().dora, sprs().enzo], ['dora-pro', 'enzo-pro'], 'Mizuno: the pro kit');
+  eq(sprs().mate, g.mateSel().spr, 'the teammate keeps their sprite');
+  g.startMatch(CLUBS[1], false); ok(sprs().o1 === CLUBS[1].spr, 'the rivals keep theirs');
+  for (let i = 0; i < 120 * 3; i++) g.advance(1 / 120);
+  ok(g.hist.length > 0 && g.hist.every((v) => v.actors.find((a) => a.k === 'dora').spr === 'dora-pro'), 'replays record the look');
+  ok(g.buyUpgrade('ball'), 'buy the competition ball'); ok(g.viewNow().ball.pro, 'level 1 puts it on court');
+  ok(g.shoeClick(0), 'back to the Bata'); eq(sprs().dora, 'dora', 'and the training kit again');
 }
 /* set selection: press ↑ once your feet plant for a high set, ↓ for a quick one; nothing (or an arrow held from running in) is the old set */
 {

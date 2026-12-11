@@ -114,11 +114,21 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Ah Boon: the block 0.08 m wider, and the team 3% less slow.
 
   Everything end-game together costs 2,320 coins; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
+- **The kit on court** (added 11-12-2026; visuals only, no numbers changed, so the bot logs are byte-identical). The shoes worn (`P.shoesOn`) dress Dora and Enzo in one of three looks (`look` on each of `SHOES`, `LOOKS` in `lib/takraw-data.ts`):
+  - Bata: the **training kit**, the plain sprites (`dora-ready.webp`);
+  - Asics: the **club kit**, Asics court shoes, black McDavid knee guards and ankle tape (`dora-club-*.webp`, `enzo-club-*.webp`);
+  - Mizuno: the **pro kit**, Mizuno court shoes, the knee guards and tape, Under Armour compression sleeves and a white headband (`dora-pro-*.webp`, `enzo-pro-*.webp`).
+
+  The knee guards are painted black, not the shop painting's cream, so they show on Dora's cream-white fur. Teammates and rivals keep their sprites, and the raga circle keeps Dora in the training kit (its `raga-dora-*` poses have no kit versions). The engine puts the look in each actor's `spr` (`kitSpr`: `dora-club`, `enzo-pro`), so every recorded view carries it and a replay shows what was worn. The scene sizes a look's frames from the plain `ready` pose, and falls back to the plain pose while a look is loading. Under each pair of shoes the shop says what the look adds, beside a small picture of Dora in it.
+  - The **Marathon competition ball** (`ballpro.webp`, the upgrade's own painting) replaces the plain ball on court from ball level 1: buying the ball is buying that ball, and the later levels are the same ball. The view carries it as `ball.pro`.
+  - Owned **100PLUS**, **Tiger Balm** and **MILO** (level 1 or more, `PROPS`) stand on the floor left of our half, by the near net post (`PROP_SPOTS` in the scene, 34 to 52 px tall), drawn after the crowd and before the players, clear of the court and the stand. They use the shop's paintings.
 - **Settings**: assist, sound, replays, and Reset. Reset needs a second click, and it erases progress and kit but not settings.
 
 ## Poses
 
 Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+
+Dora's 16 poses and Enzo's 17 are painted again for each kit look, `club` and `pro` (66 frames, `<spr>-<look>-<pose>.webp`; Codex, 11-12-2026). Each strip was painted over a reference strip laid out from the plain poses at their true relative size, with the shop paintings of the kit beside it and, after the first strip of a look, that look's run strip, so the kit is the same on every pose. A strip is cut with one scale factor, fitted so its frames are as tall as the plain poses, and every frame is checked against its plain pose: height within 6%, width within 12%, and the middle of the painted area within 6% of the width, since `drawActor` anchors a sprite at its bottom centre. So a look switches without popping, and the run cycle steps as the plain one does.
 
 ## The crowd
 
