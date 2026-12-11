@@ -3,3 +3,5 @@
 export interface Sheet { w: number; h: number; ref: number; f: [number, number, number, number][] }
 export const ATLAS: Record<string, Sheet> = {
 };
+/** painted 1536×1024 plates that exist in public/otter-defence/ */
+export const PLATES: string[] = [];

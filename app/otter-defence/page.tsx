@@ -11,7 +11,7 @@ import {
   type Case, type GuideId, type Save,
 } from '@/lib/otter-defence-game';
 import type { Accused, Who } from '@/lib/otter-defence-cases';
-import { ATLAS } from '@/lib/otter-defence-atlas';
+import { ATLAS, PLATES as PLATE_LIST } from '@/lib/otter-defence-atlas';
 import { OtterSound } from './sound';
 import './otter-defence.css';
 
@@ -36,8 +36,8 @@ const LURK: Record<string, { lurk: [string, number] | null; caught: [string, num
   cat: { lurk: null, caught: ['witD', 4], x: 0, y: 0, h: 0, hc: 0 },
 };
 const ENZO_HOME = { x: 230, y: 1000 };
-const ASSETS = [...Object.keys(ATLAS).map((k) => `/otter-defence/${k}.webp`), ...['hearing', 'title', 'ending', 'scene1', 'scene2', 'scene3', 'scene4', 'scene5'].map((p) => `/otter-defence/${p}.webp`)];
-const PLATES = new Set(Object.keys(ATLAS).length ? ['hearing', 'title', 'ending', 'scene1', 'scene2', 'scene3', 'scene4', 'scene5'] : []);
+const ASSETS = [...Object.keys(ATLAS), ...PLATE_LIST].map((k) => `/otter-defence/${k}.webp`);
+const PLATES = new Set(PLATE_LIST);
 
 /** one painted frame, drawn so the sheet's tallest frame is h pixels tall (all frames of a sheet share one scale) */
 function Spr({ sheet, i, h, className, style, title }: { sheet: string; i: number; h: number; className?: string; style?: React.CSSProperties; title?: string }) {
@@ -208,7 +208,7 @@ export default function OtterDefencePage() {
     const r = compare(cc, a, b); setCmpFirst(null);
     if (!r.line) return;
     snd('compare');
-    if (r.made) { setBagSel(r.made.id); setFound(r.made.id); }
+    if (r.made) setBagSel(r.made.id);
     setSay({ who: 'enzo', text: r.line, name: 'Enzo' });
     keep(); bump();
   };
@@ -275,7 +275,7 @@ export default function OtterDefencePage() {
     if (cc.stage === 'culprit') { if (/^[1-5]$/.test(k)) { e.preventDefault(); const p = caseDef(cc.n).culprit!; doAccuse(p.options[Number(k) - 1]); } return; }
     if (pn === 'bag') {
       if (/^[1-9]$/.test(k)) { e.preventDefault(); const it = items[Number(k) - 1]; if (it) pickItem(it.id); return; }
-      if (k === 'Enter' && !onBtn) { e.preventDefault(); if (!cmpFirst) doPresent(bagSel); return; }
+      if (k === 'Enter' && !(onBtn && tgt?.closest('.od-bagpanel') && !tgt.closest('.od-ev'))) { e.preventDefault(); if (!cmpFirst) doPresent(bagSel); return; }
       if (k === 'c' || k === 'C') { e.preventDefault(); startCompare(); return; }
       if (k === 'e' || k === 'E') { e.preventDefault(); setPanel(''); setCmpFirst(null); return; }
       return;
@@ -369,7 +369,7 @@ export default function OtterDefencePage() {
         screen: screenRef.current, panel: panelRef.current, save: saveRef.current, ready, n: cc?.n ?? 0, stage: cc?.stage ?? '', found: cc?.found ?? [], made: cc?.made ?? [],
         t: cc?.t ?? 0, sel: cc?.sel ?? 0, leaves: cc?.leaves ?? 0, lost: cc?.lost ?? 0, restarts: cc?.restarts ?? 0, visible: cc && cc.stage === 'hearing' ? visible(cc).map((s) => s.id) : [],
         bag: cc ? bag(cc).map((i) => i.id) : [], breaks: t?.breaks ?? [], queue: queueRef.current.length, head: queueRef.current[0] ?? null, say, bagSel, cmpFirst, card: found, hint, poses,
-        culprit: cc ? caseDef(cc.n).culprit?.answer ?? null : null, gold: cc ? gold(cc) : false,
+        culprit: cc ? caseDef(cc.n).culprit?.answer ?? null : null, options: cc ? caseDef(cc.n).culprit?.options ?? [] : [], compares: cc ? caseDef(cc.n).compares : [], gold: cc ? gold(cc) : false,
       };
     };
   });
@@ -508,6 +508,7 @@ export default function OtterDefencePage() {
       <div className="od-panel od-bagpanel" role="dialog" aria-label="Field bag">
         <h2>Field bag</h2>
         {screen === 'hearing' && c.stage === 'hearing' && vis[c.sel] && <p className="od-against">Presenting against statement {c.sel + 1}: &ldquo;{vis[c.sel].text}&rdquo;</p>}
+        {say?.who === 'enzo' && !cmpFirst && <p className="od-enzo-line">Enzo: {say.text}</p>}
         {cmpFirst && <p className="od-against">Compare <b>{bag(c).find((i) => i.id === cmpFirst)?.name}</b> with… pick another item.</p>}
         <div className="od-bagrow">
           {items.map((it, k) => (
