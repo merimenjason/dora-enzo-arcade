@@ -19,7 +19,8 @@ const SW = 1536, SH = 1024;
 type Screen = 'title' | 'board' | 'news' | 'investigate' | 'hearing' | 'closed' | 'ending';
 type Panel = '' | 'pause' | 'settings' | 'reset' | 'notebook' | 'bag';
 type Who2 = 'dora' | 'judge' | 'wit' | 'enzo' | 'story' | 'teach';
-interface Line { who: Who2; text: string; name?: string }
+interface Line { who: Who2; text: string; name?: string; newWit?: boolean }
+interface Snap { who: Who; cards: { id: string; text: string }[]; broke: number }
 type FxKind = 'press' | 'present' | 'break' | 'wrong' | 'nudge' | 'adjourn' | 'walk' | 'won' | 'say';
 type Fx = { kind: FxKind; at: number; x0?: number; y0?: number; x1?: number; y1?: number };
 
@@ -36,6 +37,14 @@ const LURK: Record<string, { lurk: [string, number] | null; caught: [string, num
   cat: { lurk: null, caught: ['witD', 4], x: 0, y: 0, h: 0, hc: 0 },
 };
 const ENZO_HOME = { x: 230, y: 1000 };
+/** the keys for each case's new thing, shown on its teaching card */
+const TEACH_KEYS: Record<number, string> = {
+  1: 'Keys: ← → pick a statement, P presses it, E opens the bag, then a number and Enter present that item.',
+  2: 'Keys: ← → pick a statement, P presses it.',
+  3: 'When a testimony breaks, the next witness steps up with new statement cards.',
+  4: 'Keys: E opens the bag; pick one item, press C (or Compare with…), then pick the other.',
+  5: 'Keys: 1 to 5 pick a suspect, or click a portrait.',
+};
 const ASSETS = [...Object.keys(ATLAS), ...PLATE_LIST].map((k) => `/otter-defence/${k}.webp`);
 const PLATES = new Set(PLATE_LIST);
 
@@ -75,6 +84,7 @@ export default function OtterDefencePage() {
   const [now, setNow] = useState(0);
   const [scale, setScale] = useState(1);
   const [save, setSaveState] = useState<Save>(freshSave());
+  const [snap, setSnap] = useState<Snap | null>(null);   // the testimony just broken, shown until the next witness steps up
   const screenRef = useRef<Screen>('title'), panelRef = useRef<Panel>(''), queueRef = useRef<Line[]>([]);
   const bump = useCallback(() => setVer((v) => v + 1), []);
   const setScreen = useCallback((s: Screen) => { screenRef.current = s; setScreenState(s); }, []);
@@ -131,7 +141,7 @@ export default function OtterDefencePage() {
     setScreen('hearing'); setFound(null); setPanel(''); setSay(null);
     const t = testimony(cc);
     const q = lines(
-      { who: 'judge', text: resumed ? `Order! The hearing of ${dd.accusedName} continues.` : `Order! Order! This court will hear the case of ${dd.accusedName}. ${dd.news}`, name: 'Justice Kenyalang' },
+      { who: 'judge', text: resumed ? `Order! The hearing of ${dd.accusedName} continues.` : `Order! Order! This court will hear the case of ${dd.accusedName}. ${dd.news}`, name: 'Justice Kenyalang, the hornbill judge' },
       !resumed && (dd.teachAt === 'hearing' || dd.teachAt === 'bag') && { who: 'teach', text: dd.teach, name: dd.newThing },
       cc.stage === 'hearing' && t && { who: 'story', text: t.intro },
     );
@@ -144,7 +154,8 @@ export default function OtterDefencePage() {
     const q = queueRef.current; if (!q.length) return;
     const rest = q.slice(1); setQueue(rest); snd('page');
     if (q[0].who !== 'teach' && q[0].who !== 'story') setSay(q[0]);
-    if (!rest.length) { const f = thenRef.current; thenRef.current = null; setSay(null); f?.(); }
+    if (!rest.length || rest[0].newWit || rest[0].who === 'teach') setSnap(null);
+    if (!rest.length) { const f = thenRef.current; thenRef.current = null; setSay(null); f?.(); (document.activeElement as HTMLElement | null)?.blur?.(); }
     bump();
   };
   const closeCase = () => {
@@ -156,7 +167,8 @@ export default function OtterDefencePage() {
     const cc = cRef.current; if (!cc || screenRef.current !== 'investigate' || walking || panelRef.current) return;
     const spot = caseDef(cc.n).hotspots[h]; if (!spot || cc.found.includes(spot.item)) return;
     const it = search(cc, h); if (!it) return;
-    const to = { x: spot.x, y: spot.y > 620 ? Math.min(1010, spot.y + 110) : 1000 };
+    const side = spot.x > 1300 ? -120 : 120;
+    const to = { x: Math.max(260, Math.min(1290, spot.x + side)), y: spot.y > 620 ? Math.min(1010, spot.y + 150) : 1010 };
     fx('walk', { x0: enzoAt.current.x, y0: enzoAt.current.y, x1: to.x, y1: to.y }); enzoAt.current = to;
     setFound(null); snd('step');
     setTimeout(() => { setFound(it.id); snd('find'); bump(); }, 2000);
@@ -175,6 +187,7 @@ export default function OtterDefencePage() {
   const doPresent = (id: string | null) => {
     const cc = cRef.current; if (!cc || busy || cc.stage !== 'hearing' || !id) return;
     const tBefore = testimony(cc), who = tBefore ? WITNESS[tBefore.who].name : '';
+    const before: Snap | null = tBefore ? { who: tBefore.who, cards: visible(cc).map((x) => ({ id: x.id, text: x.text })), broke: cc.sel } : null;
     const r = present(cc, id); if (!r) return;
     setPanel(''); setCmpFirst(null); fx('present'); snd('gavel');
     if (r.kind === 'break' || r.kind === 'won') {
@@ -186,14 +199,16 @@ export default function OtterDefencePage() {
       );
       if (st === 'hearing' && nt) {
         if (dd.teachAt === 'second' && cc.t === 1) q.push({ who: 'teach', text: dd.teach, name: dd.newThing });
-        q.push({ who: 'story', text: nt.intro });
+        q.push(nt.who !== tBefore?.who
+          ? { who: 'story', text: `A new witness takes the stand: ${WITNESS[nt.who].name}, ${WITNESS[nt.who].kind}. ${nt.intro}`, newWit: true }
+          : { who: 'story', text: `${WITNESS[nt.who].name} gives new testimony. ${nt.intro}`, newWit: true });
       } else if (st === 'culprit') {
         q.push({ who: 'teach', text: dd.teach, name: dd.newThing });
       } else if (st === 'won') {
         q.push({ who: 'story', text: dd.reveal }, { who: 'judge', text: `Not guilty! ${dd.free}`, name: 'Justice Kenyalang' });
         thenRef.current = closeCase; fx('won');
       }
-      setQueue(q); setSay(null); setBagSel(null);
+      setQueue(q); setSay(null); setBagSel(null); setSnap(before);
     } else if (r.kind === 'nudge') { fx('nudge'); snd('nudge'); setSay({ who: 'wit', text: r.line, name: who }); }
     else if (r.kind === 'wrong') { fx('wrong'); snd('leaf'); setSay({ who: 'judge', text: `${r.line} (Justice Kenyalang drops a leaf: ${cc.leaves} left.)`, name: 'Justice Kenyalang' }); }
     else if (r.kind === 'adjourn') {
@@ -250,7 +265,7 @@ export default function OtterDefencePage() {
     if (pn === 'pause' || pn === 'settings' || pn === 'reset') return;
     const tgt = e.target as HTMLElement | null;
     const onBtn = !!tgt && tgt.tagName === 'BUTTON' || (tgt?.tagName === 'A');
-    if ((k === 'n' || k === 'N') && (scr === 'investigate' || scr === 'hearing')) { e.preventDefault(); setPanel(pn === 'notebook' ? '' : 'notebook'); snd('page'); return; }
+    if ((k === 'n' || k === 'N') && (scr === 'investigate' || scr === 'hearing')) { e.preventDefault(); setPanel(pn === 'notebook' ? '' : 'notebook'); setNbTab('guide'); setNbPage(0); snd('page'); return; }
     if (pn === 'notebook') {
       if (k === 'Tab') { e.preventDefault(); setNbTab((t) => (t === 'guide' ? 'evidence' : 'guide')); setNbPage(0); }
       else if (k === 'ArrowRight') { e.preventDefault(); setNbPage((p) => p + 1); }
@@ -331,19 +346,19 @@ export default function OtterDefencePage() {
     else if (head?.who === 'judge') { judge = alt(600) ? 4 : 3; judgeAnim = 'gavel'; }
     else { judge = blink(3800, 240) ? 1 : 0; judgeAnim = 'idle'; }
     // witness
-    const t = testimony(c), wit = t ? WIT[t.who] : (d?.lurker === 'cat' ? WIT.cat : null);
+    const t = testimony(c), wit = snap ? WIT[snap.who] : t ? WIT[t.who] : (d?.lurker === 'cat' ? WIT.cat : null);
     let witF = 0, witAnim = 'idle';
     if (since('break') < 1800) { witF = 3; witAnim = 'flinch'; }
     else if (since('press') < 1400) { witF = 2; witAnim = 'pressed'; }
     else if (speaking) { witF = alt(260); witAnim = 'talk'; }
     let witSheet = wit, witFrame = wit ? wit[1] + witF : 0;
     if ((won || c.stage === 'culprit') && d?.lurker === 'cat') { witSheet = ['witD', 0]; witFrame = won ? 4 : 2; witAnim = won ? 'confess' : 'pressed'; }
-    if (!t && c.stage === 'won' && d?.lurker !== 'cat') witSheet = null;
+    if (!t && !snap && c.stage === 'won' && d?.lurker !== 'cat') witSheet = null;
     // accused and the lurker
     const acc = d ? ACC[d.accused] + (won ? 1 : 0) : 0, accAnim = won ? 'freed' : 'worried';
     const lk = d ? LURK[d.lurker] : null, caught = won || (head?.who === 'story' && head.text === d?.reveal);
     return { dora, doraAnim, enzo, enzoAnim, ex, ey, judge, judgeAnim, judgeY, witSheet, witFrame, witAnim, acc, accAnim, lk, caught };
-  }, [c, d, now, head, say, panel, screen, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c, d, now, head, say, panel, screen, ver, snap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // what to do next, always on screen
   const hint = useMemo(() => {
@@ -378,12 +393,12 @@ export default function OtterDefencePage() {
   const leafMeter = c && (
     <div className="od-leaves" role="meter" aria-label="Justice Kenyalang's patience" aria-valuemin={0} aria-valuemax={LEAVES} aria-valuenow={c.leaves}>
       {Array.from({ length: LEAVES }, (_, i) => <Spr key={i} sheet="ui" i={i < c.leaves ? 0 : 1} h={52} className={i < c.leaves ? 'od-leaf' : 'od-leaf od-fallen'} />)}
-      <span className="od-leaves-label">Patience {c.leaves}/{LEAVES}</span>
+      <span className="od-leaves-label">Patience: {c.leaves} lea{c.leaves === 1 ? 'f' : 'ves'} left</span>
     </div>
   );
   const topButtons = (
     <div className="od-topbtns">
-      <button type="button" className="od-btn od-small" onClick={() => { setPanel(panel === 'notebook' ? '' : 'notebook'); snd('page'); }}>Notebook <kbd>N</kbd></button>
+      <button type="button" className="od-btn od-small" onClick={() => { setPanel(panel === 'notebook' ? '' : 'notebook'); setNbTab('guide'); setNbPage(0); snd('page'); }}>Notebook <kbd>N</kbd></button>
       <button type="button" className="od-btn od-small" onClick={() => setPanel('pause')}>Pause <kbd>Esc</kbd></button>
     </div>
   );
@@ -422,10 +437,9 @@ export default function OtterDefencePage() {
       })}
       <At x={140} y={1016} z={6}><Spr sheet="dora" i={poses.dora} h={300} className={'od-dora-' + poses.doraAnim} /></At>
       <At x={poses.ex} y={poses.ey} z={7}><Spr sheet="enzo" i={poses.enzo} h={230} className={'od-enzo-' + poses.enzoAnim} /></At>
-      {leafMeter}
       {topButtons}
       <div className="od-casetag">Case {c.n} · {d.title} · searching {d.place}</div>
-      {hint && <div className="od-hint" role="status">{hint}</div>}
+      {hint && !panel && <div className="od-hint" role="status">{hint}</div>}
       {foundCard}
       {bagDock}
       {allFound(c) && <button type="button" className="od-btn od-main od-gohear" onClick={doHearing} disabled={walking}>Go to the hearing <kbd>H</kbd></button>}
@@ -441,11 +455,21 @@ export default function OtterDefencePage() {
       <At x={768} y={455 + poses.judgeY} z={3}><Spr sheet="judge" i={poses.judge} h={250} className={'od-judge-' + poses.judgeAnim} /></At>
       <At x={290} y={650} z={4}><Spr sheet="accused" i={poses.acc} h={230} className={'od-acc-' + poses.accAnim} /></At>
       {poses.witSheet && <At x={1100} y={650} z={5}><Spr sheet={poses.witSheet[0]} i={poses.witFrame} h={250} className={'od-wit-' + poses.witAnim} /></At>}
-      {poses.witSheet && ts && <div className="od-witname">{WITNESS[ts.who].name}<small>{WITNESS[ts.who].kind}</small></div>}
+      {poses.witSheet && (snap || ts) && <div className="od-witname">{WITNESS[(snap ?? ts)!.who].name}<small>{WITNESS[(snap ?? ts)!.who].kind}</small></div>}
       <At x={545} y={985} z={8}><Spr sheet="dora" i={poses.dora} h={330} className={'od-dora-' + poses.doraAnim} /></At>
       <At x={ENZO_HOME.x} y={ENZO_HOME.y} z={8}><Spr sheet="enzo" i={poses.enzo} h={240} className={'od-enzo-' + poses.enzoAnim} /></At>
       {/* testimony cards */}
-      {c.stage === 'hearing' && ts && (
+      {snap ? (
+        <div className="od-cards" aria-label={`Testimony of ${WITNESS[snap.who].name}, broken`}>
+          {snap.cards.map((x, i) => (
+            <div key={x.id} className={'od-card' + (i === snap.broke ? ' od-broken' : ' od-faded')}>
+              <span className="od-card-n">{i + 1}</span>
+              <span className="od-card-text">{x.text}</span>
+              {i === snap.broke && <span className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={150} /></span>}
+            </div>
+          ))}
+        </div>
+      ) : c.stage === 'hearing' && ts && (
         <div className="od-cards" role="listbox" aria-label={`Testimony of ${WITNESS[ts.who].name}`}>
           {vis.map((s, i) => (
             <button type="button" role="option" aria-selected={c.sel === i} key={s.id} className={'od-card' + (c.sel === i ? ' od-sel' : '') + (c.pressed.includes(`${c.t}:${s.id}`) ? ' od-pressed' : '') + (s.hidden ? ' od-newcard' : '')} onClick={() => doSelect(i)} disabled={busy}>
@@ -455,13 +479,12 @@ export default function OtterDefencePage() {
           ))}
         </div>
       )}
-      {since('break') < 1400 && <div className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={220} /></div>}
       {leafMeter}
       {topButtons}
-      {hint && <div className="od-hint od-hint-hear" role="status">{hint}</div>}
+      {hint && !panel && <div className="od-hint od-hint-hear" role="status">{hint}</div>}
       {/* the dialogue box */}
       <div className={'od-talk' + (speaker ? ' od-talk-' + speaker.who : '')} role="log" aria-live="polite">
-        {speaker ? <><b>{speaker.who === 'story' ? 'At the bandstand' : speaker.name}</b><p>{speaker.text}</p></>
+        {speaker ? <><b>{speaker.who === 'story' ? (speaker.newWit ? 'New testimony' : 'At the bandstand') : speaker.name}</b><p>{speaker.text}</p></>
           : c.stage === 'hearing' && vis[c.sel] ? <><b>{WITNESS[ts!.who].name}</b><p>&ldquo;{vis[c.sel].text}&rdquo;</p></> : <p>&nbsp;</p>}
         <div className="od-talk-btns">
           {busy ? <button type="button" className="od-btn od-main" onClick={advance} autoFocus>Next <kbd>Enter</kbd></button> : c.stage === 'hearing' && <>
@@ -496,6 +519,7 @@ export default function OtterDefencePage() {
             <span className="od-newtag">New in this case</span>
             <h2>{head.name}</h2>
             <p className="od-teach">{head.text}</p>
+            {TEACH_KEYS[c.n] && <p className="od-small-line">{TEACH_KEYS[c.n]}</p>}
             <button type="button" className="od-btn od-main" onClick={advance} autoFocus>Got it <kbd>Enter</kbd></button>
           </div>
         </div>

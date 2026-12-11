@@ -67,7 +67,7 @@ export const CASES: CaseDef[] = [
     ],
     compares: [],
     testimonies: [{
-      who: 'civet', intro: 'Mr Musang jogs up to the witness stump, still in his headband.',
+      who: 'civet', intro: 'Mr Musang jogs up to the witness stump, still in his headband. Behind the gallery, the ferns rustle, though there is no wind.',
       statements: [
         S('a', 'I jog round the koi pond every morning at six.', 'Six sharp! Three laps, then a curry puff.', 'Mr Musang\'s morning jog'),
         S('b', 'At ten past six I heard a big splash by the pond fence.', 'A heavy splash, like something long sliding into the water.', 'a splash he heard', ['splash-at-fence']),
@@ -79,7 +79,7 @@ export const CASES: CaseDef[] = [
       after: 'Mr Musang\'s headband slips over his eyes. "Well, it was misty..."',
     }],
     lurker: 'monitor',
-    reveal: 'Justice Kenyalang swivels round. In the ferns, a water monitor lizard freezes with a koi tail hanging out of its mouth.',
+    reveal: 'Justice Kenyalang swivels round to the rustling ferns. A water monitor lizard freezes there, a koi tail hanging out of its mouth: long claws, a dragging tail, and the big splash at ten past six was it sliding into the pond.',
     free: 'The otters are free! The lizard is sent to fish in the reservoir instead.',
   },
   {
@@ -178,7 +178,7 @@ export const CASES: CaseDef[] = [
     items: [
       I('planterJar', 'Planter droppings', 'droppings', 'A jar of droppings from the dug-up planter: tiny round pellets, like peas.', 'The planter droppings show what was in the planter: tiny round pellets.', ['planter-droppings:pellets']),
       I('wallowJar', 'Wallow droppings', 'droppings', 'A jar of droppings from the boar\'s own wallow: big lumpy clumps.', 'The wallow droppings show what the boar\'s own droppings look like: big lumpy clumps.', ['boar-droppings:clumps']),
-      I('poster', 'Lost poster', 'thing', 'A poster on the bus-stop pole: a lost pet rabbit, with her picture.', 'The poster shows a pet rabbit is lost nearby, but not where she went.', ['lost-rabbit-nearby']),
+      I('poster', 'Lost poster', 'thing', 'A poster on the bus-stop pole: LOST, a white pet rabbit called Bun-bun, pictured nibbling a purple flower, her favourite food.', 'The poster shows a pet rabbit is lost nearby, but not where she went.', ['lost-rabbit-nearby']),
     ],
     compares: [{
       a: 'planterJar', b: 'wallowJar', line: 'Side by side, the two jars look nothing alike. Enzo labels a new card.',
@@ -262,7 +262,7 @@ export const CASES: CaseDef[] = [
       ],
       breaks: [{ s: 'b', item: 'chilli', line: 'Round prints, four toes, no claws, in the chilli right by table 12. The field guide says that\'s a cat\'s paw print!' }],
       nudges: [],
-      after: 'Oyen looks down at his chilli-red paws.',
+      after: 'Oyen\'s ears go flat. "...Maybe one paw. A small one."',
     }],
     culprit: {
       prompt: 'Who took the drumstick? Pick the culprit from the gallery.',
@@ -275,7 +275,7 @@ export const CASES: CaseDef[] = [
       },
     },
     lurker: 'cat',
-    reveal: 'Oyen looks at his chilli-red paws, then at the hornbill. "It smelled so good," he says.',
+    reveal: 'Oyen looks at his chilli-red paws, then up at Justice Kenyalang. "It smelled so good," he says.',
     free: 'The crow is free! Oyen is sentenced to a week of sharing his lunch.',
   },
 ];
