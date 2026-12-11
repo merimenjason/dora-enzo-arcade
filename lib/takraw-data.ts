@@ -1,7 +1,9 @@
 // Takraw: everything that is content, not engine. Ported verbatim from the prototype's data.js.
-export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string }
+export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string }
 export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number }
-export interface Upgrade { id: 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink'; n: string; img: string; costs: number[]; txt: string }
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band';
+/** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten) */
+export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
@@ -13,15 +15,15 @@ export type CallKind = 'kill' | 'gunting' | 'ace' | 'stuff' | 'drop' | 'lost' | 
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
-  perk:'Sharp server: perfect serves are much harder to return.'},
+  perk:'Sharp server: perfect serves are much harder to return.', train:'Each level: perfect serves come more often and are harder still to return.'},
  {id:'kopi', name:'Kopi', kind:'Sugar glider', spr:'glider', img:'/takraw/mate-glider.webp', hm:1.15,
-  perk:'Glides along the net: Dora’s block reaches much wider.'},
+  perk:'Glides along the net: Dora’s block reaches much wider.', train:'Each level: Dora’s block reaches wider again.'},
  {id:'mochi', name:'Mochi', kind:'Syrian hamster', spr:'hamster', img:'/takraw/mate-hamster.webp', hm:1.0,
-  perk:'Low and quick: a bigger perfect spot for digging spikes.'},
+  perk:'Low and quick: a bigger perfect spot for digging spikes.', train:'Each level: an even bigger perfect spot on digs.'},
  {id:'lulu', name:'Lulu', kind:'Degu', spr:'degu', img:'/takraw/mate-degu.webp', hm:1.15,
-  perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.'},
+  perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.', train:'Each level: Enzo’s sets miss Dora’s spot even less.'},
  {id:'boon', name:'Ah Boon', kind:'Capybara', spr:'capy', img:'/takraw/mate-capy.webp', hm:1.5,
-  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.'}];
+  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and the team slows down less.'}];
 
 export const SHOES: Shoe[] = [
  {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0},
@@ -29,11 +31,16 @@ export const SHOES: Shoe[] = [
  {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump highest.', spd:.9, jump:.7}];
 
 export const UPGRADES: Upgrade[] = [
- {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50], txt:'Each level: a bigger perfect spot and longer reach on digs.'},
- {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45], txt:'Each level: a bigger perfect spot on every kick.'},
- {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70], txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
- {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60], txt:'Each level: Dora\'s block reaches wider.'},
- {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55], txt:'Each level: the Sepak meter starts every match a little fuller.'}];
+ {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100], pro:3, txt:'Each level: a bigger perfect spot and longer reach on digs.'},
+ {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45,60,90], pro:3, txt:'Each level: a bigger perfect spot on every kick.'},
+ {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70,80,120], pro:3, txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
+ {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60,70,110], pro:3, txt:'Each level: Dora\'s block reaches wider.'},
+ {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95], pro:3, txt:'Each level: the Sepak meter starts every match a little fuller.'},
+ {id:'balm', n:'Tiger Balm Red', img:'/takraw/balm.webp', costs:[30,60,90], pro:0, txt:'Each level: while you are behind, a bigger perfect spot on every kick.'},
+ {id:'milo', n:'MILO tin', img:'/takraw/milo.webp', costs:[40,70,100], pro:0, txt:'Each level: after a Gunting, the Sepak meter keeps more of its fill.'},
+ {id:'band', n:'Nike headband', img:'/takraw/band.webp', costs:[30,55,85], pro:0, txt:'Each level: your serves come off perfect more often.'}];
+/** teammate training: three levels a teammate, each making that teammate's own perk stronger; opens with the pro kit */
+export const TRAIN_COSTS = [30, 60, 90];
 
 export const CLUBS: Club[] = [
  {id:'monitor', name:'Sungei Buloh Monitors', short:'Monitors', spr:'monitor', hm:1.55, col:'#2bb3a3', cap:'Pak Biawak', capImg:'/takraw/cap-monitor.jpg',

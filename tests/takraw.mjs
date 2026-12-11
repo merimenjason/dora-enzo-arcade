@@ -12,7 +12,7 @@ const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed,
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
-eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]]);
+eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -82,7 +82,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(parseSave(null), freshSave()); eq(parseSave('not json'), freshSave(), 'garbage is a fresh save'); eq(parseSave('[1,2]').coins, 0);
   const s = parseSave(JSON.stringify({ coins: 1000 })); eq([s.coins, s.mate, s.assist, s.sound], [1000, 'tupai', true, true], 'a partial save keeps the defaults');
   const t = parseSave(JSON.stringify({ coins: -5.5, shoes: 9, shoesOn: 2.7, knees: 7, tape: -1, ball: '3', mate: 'rat', beaten: [1], drills: 'yes', assist: false, extra: 1 }));
-  eq([t.coins, t.shoes, t.shoesOn, t.knees, t.tape, t.ball, t.mate, t.beaten, t.drills, t.assist], [0, 2, 2, 3, 0, 0, 'tupai', {}, false, false], 'clamped, wrong types ignored');
+  eq([t.coins, t.shoes, t.shoesOn, t.knees, t.tape, t.ball, t.mate, t.beaten, t.drills, t.assist], [0, 2, 2, 5, 0, 0, 'tupai', {}, false, false], 'clamped, wrong types ignored');
   ok(!('extra' in t), 'unknown keys dropped');
   eq(parseSave(JSON.stringify({ shoes: 1, shoesOn: 2 })).shoesOn, 1, 'cannot wear shoes not bought');
   eq(parseSave(JSON.stringify({ mate: 'boon', beaten: { otter: true } })).beaten, { otter: true });
@@ -94,7 +94,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(!g.shoeClick(2), 'Mizuno locked before Asics'); ok(g.shoeClick(1) && g.P.shoes === 1 && g.P.shoesOn === 1 && g.P.coins === 970, 'buy Asics');
   ok(g.shoeClick(2) && g.P.coins === 900); ok(g.shoeClick(0) && g.P.shoesOn === 0 && g.P.coins === 900, 'wear Bata again for free');
   for (const u of ['knees', 'tape', 'ball']) for (let i = 0; i < 4; i++) g.buyUpgrade(u);
-  eq([g.P.knees, g.P.tape, g.P.ball, g.P.coins], [3, 3, 3, 900 - 95 - 80 - 130], 'three levels each, then maxed');
+  eq([g.P.knees, g.P.tape, g.P.ball, g.P.coins], [3, 3, 3, 900 - 95 - 80 - 130], 'three levels each, then the pro levels wait for the league');
   const poor = fresh(1); ok(!poor.shoeClick(1) && !poor.buyUpgrade('tape'), 'no coins, no kit');
   g.setMate('boon'); eq([g.P.mate, g.G.mateNow.id], ['boon', 'boon'], 'swapping teammates off court is immediate');
   g.startMatch(CLUBS[0], false); g.setMate('kopi'); eq(g.G.mateNow.id, 'boon', 'in a match the swap waits for the next rally');
@@ -270,7 +270,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   for (const drink of [0, 3]) { const g = fresh(2, { ...freshSave(), drink }); g.startMatch(CLUBS[0], false); eq(g.G.meter, drink * .6, `100PLUS level ${drink}: the meter starts at ${drink * .6}`); }
   const g = fresh(1, { ...freshSave(), coins: 1000 }); for (let i = 0; i < 4; i++) { g.buyUpgrade('sleeves'); g.buyUpgrade('drink'); }
   eq([g.P.sleeves, g.P.drink, g.P.coins], [3, 3, 1000 - 110 - 97], 'three levels each');
-  const t = parseSave(JSON.stringify({ sleeves: 9, drink: -2 })); eq([t.sleeves, t.drink], [3, 0], 'clamped on load');
+  const t = parseSave(JSON.stringify({ sleeves: 9, drink: -2 })); eq([t.sleeves, t.drink], [5, 0], 'clamped on load');
   eq(parseSave(JSON.stringify({ coins: 5 })).sleeves, 0, 'an older save loads without them');
 }
 /* the coach's challenge: one per story week, checked on a win, a star and a bonus the first time */
@@ -314,6 +314,58 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const w = fresh(); w.startMatch(CLUBS[0], false); for (let i = 0; i < 21; i++) w.point(true, 'x'); run(w, 6);
   ok(w.G.over && w.crowd().mood === 'cheer', 'the winning point keeps them cheering through the result');
   const r = fresh(); r.startMatch(CLUBS[0], false); r.point(false, 'x'); r.startMatch(CLUBS[0], false); eq(r.crowd().mood, 'watch', 'a new match starts calm');
+}
+/* end-game kit: winning the night league opens pro levels 4 and 5, three new items and teammate training */
+{
+  const { TRAIN_COSTS } = await import('../.checks/takraw-data.js');
+  eq(UPGRADES.map((u) => u.id), ['knees', 'tape', 'ball', 'sleeves', 'drink', 'balm', 'milo', 'band']);
+  ok(UPGRADES.every((u) => u.costs.every((c, i) => i === 0 || c > u.costs[i - 1])), 'every level costs more than the last');
+  const champs = { ...freshSave(), coins: 5000, beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
+  // before the Geckos: level 3 is the cap, the new items and training are shut
+  const g = fresh(1, { ...freshSave(), coins: 5000, beaten: { monitor: true } });
+  ok(!g.proOpen(), 'not open before the final');
+  for (let i = 0; i < 5; i++) g.buyUpgrade('knees');
+  ok(g.P.knees === 3 && !g.buyUpgrade('balm') && !g.buyUpgrade('milo') && !g.buyUpgrade('band') && !g.trainMate('tupai'), 'level 3 cap, no new kit, no training');
+  const spent = 5000 - g.P.coins; eq(spent, 95, 'only the first three levels were paid for');
+  // after: five levels, the new items, three training levels a teammate
+  const h = fresh(1, champs); ok(h.proOpen(), 'open once the Geckos are beaten');
+  for (const u of UPGRADES) for (let i = 0; i < 7; i++) h.buyUpgrade(u.id);
+  eq(UPGRADES.map((u) => h.P[u.id]), UPGRADES.map((u) => u.costs.length), 'every item to its top level, no further');
+  for (const m of MATES) for (let i = 0; i < 5; i++) h.trainMate(m.id);
+  eq(MATES.map((m) => h.P.train[m.id]), MATES.map(() => TRAIN_COSTS.length), 'every teammate trained three times, no more');
+  const all = UPGRADES.reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + MATES.length * TRAIN_COSTS.reduce((x, y) => x + y, 0);
+  eq(5000 - h.P.coins, all, 'paid exactly the price list');
+  ok(!fresh(1, { ...champs, coins: 20 }).buyUpgrade('milo'), 'no coins, no MILO');
+  // the effects
+  const at = (save, mate = 'tupai') => { const k = fresh(1, { ...freshSave(), ...save, mate }); k.startMatch(CLUBS[0], false); return k; };
+  ok(at({ knees: 5 }).perfR('dig') > at({ knees: 3 }).perfR('dig'), 'pro knee guards: a bigger dig spot');
+  ok(at({ sleeves: 5 }).blockReach() > at({ sleeves: 3 }).blockReach(), 'pro sleeves: a wider block');
+  for (const drink of [4, 5]) eq(at({ drink }).G.meter, drink * .6, `100PLUS pro level ${drink}`);
+  const b = at({ balm: 3 }), b0 = at({ balm: 0 }); const even = b.perfR('kick');
+  b.point(false, 'x'); b0.point(false, 'x');
+  ok(Math.abs(even - b0.perfR('kick')) < 1e-9 && b.perfR('kick') > b0.perfR('kick') * 1.29, 'Tiger Balm only works while behind, 10% a level');
+  b.point(true, 'x'); ok(Math.abs(b.perfR('kick') - even) < 1e-9, 'and stops once level');
+  eq([at({ band: 0 }, 'kopi').servePerf(), at({ band: 3 }, 'kopi').servePerf()].map((x) => +x.toFixed(2)), [.35, .56], 'the headband: +7% perfect serves a level');
+  const t3 = { train: { tupai: 3, kopi: 3, mochi: 3, boon: 3 } };
+  ok(at(t3, 'tupai').servePerf() > at({}, 'tupai').servePerf(), 'trained Tupai serves perfect more often');
+  ok(at(t3, 'kopi').blockReach() > at({}, 'kopi').blockReach(), 'trained Kopi: a wider block');
+  ok(at(t3, 'mochi').perfR('dig') > at({}, 'mochi').perfR('dig'), 'trained Mochi: a bigger dig spot');
+  ok(at(t3, 'boon').speedOf(at(t3, 'boon').A.dora) > at({}, 'boon').speedOf(at({}, 'boon').A.dora), 'trained Ah Boon slows the team less');
+  ok(at(t3, 'kopi').servePerf() === at({}, 'kopi').servePerf(), 'training only helps the teammate on court');
+  // MILO: after a Gunting the meter keeps 0.8 a level instead of emptying
+  const { makeBot, PROF } = await import('./takraw-bot.mjs');
+  for (const milo of [0, 3]) {
+    const m = fresh(7, { ...freshSave(), milo, ball: 3, tape: 3, drink: 3 }); m.beforeStep = makeBot(m, PROF.casual, rng(5)); m.startMatch(CLUBS[0], false);
+    let prev = 0, after = null;
+    for (let i = 0; i < 120 * 60 * 30 && after === null && !m.G.over; i++) { m.step(1 / 120); if (prev >= 5 && m.G.meter < 5) after = m.G.meter; prev = m.G.meter; }
+    ok(after !== null && Math.abs(after - milo * .8) < 1e-9, `MILO level ${milo}: the meter keeps ${milo * .8} after a Gunting (${after})`);
+  }
+  // saves
+  const back = parseSave(JSON.stringify(h.P)); eq([back.balm, back.milo, back.band, back.knees, back.train], [3, 3, 3, 5, h.P.train], 'the new kit and training survive a reload');
+  eq(parseSave(JSON.stringify({ coins: 5 })).train, {}, 'an older save loads with no training');
+  eq(parseSave(JSON.stringify({ train: { tupai: 9, rat: 2, kopi: 'x', mochi: 1.6 }, milo: 7 })).train, { tupai: 3, mochi: 1 }, 'training is validated on load');
+  eq(parseSave(JSON.stringify({ milo: 7 })).milo, 3, 'and so are the new items');
+  h.reset(); eq([h.P.balm, h.P.milo, h.P.band, h.P.knees, h.P.train], [0, 0, 0, 0, {}], 'reset clears the end-game kit');
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }

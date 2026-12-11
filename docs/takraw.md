@@ -70,6 +70,13 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - 100PLUS isotonic drink (12/30/55): the Sepak meter starts each match at 0.6 a level (of 5).
 
   Sleeves and 100PLUS were added on 09-12-2026; saves from before load with both at level 0.
+- **End-game kit** opens once the night league is won (the Geckos beaten, `proOpen()`):
+  - **Pro levels 4 and 5** for every upgrade above, marked red on the level bar. Each continues the same per-level step: knee guards (70/100), ankle tape (60/90), competition ball (80/120), sleeves (70/110), 100PLUS (65/95).
+  - **Tiger Balm Red** (30/60/90): while the other team leads, every perfect spot is 10% bigger a level.
+  - **MILO tin** (40/70/100): after a Gunting the Sepak meter keeps 0.8 a level instead of emptying.
+  - **Nike headband** (30/55/85): +7% a level to the chance a serve comes off perfect.
+
+  Before the final, the three new items show greyed out with "Opens when you win the night league", and the five upgrades stop at level 3. Saves from before load with all of it at 0.
 - **Teammates**:
   - Tupai: sharp serves;
   - Kopi: wider block;
@@ -78,6 +85,14 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Ah Boon the capybara: wider block, but a slightly slower team.
 
   A swap during a match waits for the next rally.
+- **Teammate training** opens with the end-game kit: three levels a teammate (30/60/90, `TRAIN_COSTS`), shown as a Train button under each teammate. Training only helps while that teammate is on court, and each level strengthens their own perk:
+  - Tupai: +5% perfect serves, and perfect serves 4% harder to return;
+  - Kopi: Dora's block 0.1 m wider;
+  - Mochi: the dig perfect spot 10% bigger;
+  - Lulu: Enzo's sets miss Dora's spot less (the error falls from 0.3 to 0.09 of normal);
+  - Ah Boon: the block 0.08 m wider, and the team 3% less slow.
+
+  Everything end-game together costs 2,320 coins; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
 - **Settings**: assist, sound, replays, and Reset. Reset needs a second click, and it erases progress and kit but not settings.
 
 ## Poses
