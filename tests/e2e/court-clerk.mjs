@@ -56,6 +56,9 @@ const moves = async (sel, ms, what) => {
   while (Date.now() - t < ms) { seen.add(await look()); await wait(60); }
   ok(seen.size > 1, `${what} moves (${[...seen].slice(0, 3).join(' / ')})`);
 };
+/** records every pose the page shows from now on (sampled every 60ms), so a pose that only flashes by is still seen */
+const recordPoses = () => page.evaluate(() => { const w = window; clearInterval(w.__poseT); w.__seen = {}; w.__poseT = setInterval(() => { const p = w.__clerk?.().poses; if (!p) return; for (const k of ['doraAnim', 'enzoAnim', 'magAnim', 'guard', 'gateOpen', 'soulAnim']) { (w.__seen[k] ??= {})[String(p[k])] = 1; } }, 60); });
+const sawPoses = async (key, want, what) => { const seen = await page.evaluate((k) => Object.keys(window.__seen?.[k] ?? {}), key); for (const v of want) ok(seen.includes(String(v)), `${what}: ${key} showed ${v} (saw ${seen.join(', ')})`); };
 const answer = async () => (await st()).answer;
 const pickByKey = async (g) => { await page.keyboard.press(g === 10 ? '0' : String(g)); await until((s) => s.pick === g, 'picked ' + g); };
 const stampRight = async () => {
@@ -90,6 +93,7 @@ let s = await st();
 ok(s.open.join() === '1,2', 'day 1 opens Trays and Queues');
 ok(await page.getByRole('button', { name: /Court of Durians: locked/ }).isDisabled(), 'locked gates are dimmed and cannot be picked');
 await moves('.cc-at:has(.cc-dora-read) .cc-spr, .cc-at .cc-spr[data-sheet^="dora"]', 3600, 'Dora reading');
+await recordPoses();
 await moves('.cc-at .cc-spr[data-sheet^="enzo"]', 1400, 'Enzo idle');
 await moves('.cc-at .cc-spr[data-sheet="ox"]', 3000, 'Ox-Head standing');
 await moves('.cc-at .cc-spr[data-sheet^="mag"]', 4000, 'the magistrate, calm');
@@ -122,6 +126,13 @@ await clearDay();
 await until((x) => x.screen === 'done', 'day 1 stamped'); await readable('day done'); await shot('07-day-done');
 ok((await st()).save.done.includes(1) && !(await st()).save.stars.includes(1), 'day 1 saved with no star (one wrong send)');
 await btn('Day 2').click();
+
+await sawPoses('doraAnim', ['read', 'write', 'stamp', 'worried', 'cheer'], 'Dora on day 1');
+await sawPoses('enzoAnim', ['idle', 'shrug', 'cheer'], 'Enzo on day 1');
+await sawPoses('guard', [0, 1, 2, 3], 'the guards stand and open the gate');
+await sawPoses('magAnim', ['calm', 'nod'], 'the King on day 1');
+await sawPoses('soulAnim', ['nervous', 'relieved', 'dismayed'], 'the souls on day 1');
+ok((await page.evaluate(() => Object.keys(window.__seen.gateOpen))).some((g) => g !== '0'), 'a gate swings open');
 
 // ---- day 2: the ink blot and the witness
 await openCourt(); s = await st();
@@ -199,7 +210,8 @@ await btn(/Resume/).click(); await until((x) => x.panel === '', 'resume');
 await page.keyboard.press('Escape'); await btn('Restart the day').click(); await until((x) => x.screen === 'intro' && x.ci === 0, 'restart day');
 await openCourt(); await clearDay(); await until((x) => x.screen === 'done', 'day 8 stamped'); await btn('Day 9').click();
 await openCourt(); await clearDay(); await until((x) => x.screen === 'done', 'day 9 stamped'); await btn('Day 10').click();
-await openCourt(); await clearDay();
+await openCourt(); await recordPoses(); await clearDay();
+await sawPoses('magAnim', ['laugh'], 'the King owns up');
 await until((x) => x.screen === 'ending', 'the ending'); await shot('17-ending'); await readable('ending');
 ok((await st()).save.done.length === 10, 'all ten days stamped');
 await btn('Stamp book').click(); await until((x) => x.screen === 'book', 'book'); await shot('18-book-full');
