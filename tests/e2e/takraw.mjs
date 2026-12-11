@@ -251,10 +251,11 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   const stick = async (x, y) => { await p.evaluate(([x, y]) => { window.__pad.axes = [x, y, 0, 0]; }, [x, y]); await p.waitForTimeout(120); };
   const focused = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.dataset.c || '');
   ok(await focused() === 'mStory', 'the menu starts on Night league');
-  await tap(13); ok(await focused() === 'mQuick', 'D-pad down moves to Quick match');
+  await tap(13); ok(await focused() === 'mDaily', 'D-pad down moves to Daily rally');
+  await tap(13); ok(await focused() === 'mQuick', 'and on to Quick match');
   await tap(0); ok((await tk(p)).overlay === 'quick', 'A presses it');
   await tap(1); ok((await tk(p)).overlay === 'menu', 'B goes back');
-  await stick(0, .9); await stick(0, 0); ok(await focused() === 'mQuick', 'so does the stick');
+  await stick(0, .9); await stick(0, 0); await stick(0, .9); await stick(0, 0); ok(await focused() === 'mQuick', 'so does the stick');
   await tap(0); await stick(0, .9); await stick(0, 0); ok(await focused() === '1', 'and it walks the club list');
   await tap(0); const s0 = await until(p, s => s.run && s.toss, 15000); ok(!!s0, 'A starts the match');
   await tap(0); ok((await tk(p)).need?.kind === 'serve', 'A tosses our serve');
@@ -393,7 +394,7 @@ const RAGA_BOT = (plan) => {
   const btn = async (i, on) => { await p.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on]); await p.waitForTimeout(120); };
   const tap = async (i) => { await btn(i, true); await btn(i, false); };
   const focused = () => p.evaluate(() => document.activeElement?.id || '');
-  for (let i = 0; i < 3; i++) await tap(13);
+  for (let i = 0; i < 4; i++) await tap(13);
   ok(await focused() === 'mRaga', 'the D-pad reaches the circle on the menu');
   await tap(0); ok((await tk(p)).overlay === 'raga', 'A opens it');
   await tap(1); ok((await tk(p)).overlay === 'menu', 'B backs out');
@@ -473,6 +474,85 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   await p.click('#pQ');
   await p.click('#tKit'); await p.click('[data-s="0"]');
   d = await rally('', 'look-training');
+  await p.close();
+}
+/* 12. the daily rally, at a fixed time through the `window.__tkNow` hook (Monday 14-12-2026, 21:00 in Singapore: the
+   Macaques in the school hall): the menu entry, the card, Back, the paid go played by the good bot with the goal on the
+   scorebug and the burn warning on pause, the payout, the share line and Copy, a practice go that pays nothing, the
+   card after it, midnight rolling over with no reload, a go left mid-match (booked as a loss), and a go that started
+   before midnight booked on the day it started */
+{
+  const T0 = Date.parse('2026-12-14T21:00:00+08:00');
+  const p = await page(null, 8, `window.__T = ${T0}; window.__tkNow = () => window.__T;`);
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  const setT = (iso) => p.evaluate((t) => { window.__T = t; }, Date.parse(iso));
+  const txt = (sel) => p.locator(sel).innerText();
+  const dl = await txt('#mDaily'); ok(/Daily rally/.test(dl) && /Today: Macaques · School hall, low roof/.test(dl) && /One paid go/.test(dl), 'the menu shows today\'s daily: ' + dl.replace(/\s+/g, ' '));
+  await p.click('#mDaily'); ok((await tk(p)).overlay === 'daily', 'Daily rally opens its card');
+  ok(/Mon 14-12-2026/.test(await txt('.tk-box h2')), 'the card names the day');
+  ok(/Bukit Timah Macaques/.test(await txt('#dClub')) && /School hall/.test(await txt('#dCourt')) && (await txt('#dGoal')).length > 10, 'club, court and goal');
+  ok(/counts from the first serve: leaving the match or closing the page counts as a loss/.test(await txt('#dRule')), 'the card says what burns the go');
+  ok(/Next daily in 3 h 0 min/.test(await txt('#dNext')), 'and when the next one opens: ' + await txt('#dNext'));
+  ok((await p.$$eval('#dWeek li', (l) => l.map((x) => x.dataset.r))).join() === 'none,none,none,none,none,none,open', 'a fresh 7-day row: nothing missed before the first go');
+  await readable(p, 'daily card'); await shot(p, 'daily-card');
+  await p.click('#bk'); ok((await tk(p)).overlay === 'menu' && await p.evaluate(() => document.activeElement?.id) === 'mDaily', 'Back to the menu, on the daily');
+  await p.click('#mDaily'); await p.click('#dPlay');
+  const s0 = await until(p, (s) => s.run, 15000);
+  ok(s0 && s0.daily && s0.daily.paid && s0.daily.date === '2026-12-14' && s0.club === 'macaque' && s0.venue === 'hall', 'the paid go starts on the day\'s club and court');
+  ok((await saveOf(p)).daily?.started === '2026-12-14', 'the go is marked started in the save');
+  ok(/Daily rally · 14-12-2026/i.test(await txt('#bugTop')) && await p.locator('#bugGoal').isVisible(), 'the scorebug names the daily and counts the goal');
+  await p.waitForTimeout(600); await shot(p, 'daily-match');
+  await p.keyboard.press('Escape'); ok(/counts as a loss/.test(await txt('#pDaily')) && /counts as a loss/.test(await txt('#pQ')), 'pause warns that leaving costs the go');
+  await readable(p, 'daily pause'); await shot(p, 'daily-pause'); await p.click('#pR');
+  await p.evaluate(BOT, good);
+  const r1 = await until(p, (s) => s.overlay === 'dailyDone', 240000); ok(!!r1, 'the daily plays to the end');
+  const sv1 = await saveOf(p), d1 = sv1.daily?.days?.['2026-12-14'];
+  ok(r1 && Math.max(r1.us, r1.them) >= 11 && Math.max(r1.us, r1.them) <= 13, `a game to 11 (${r1 && r1.us}–${r1 && r1.them})`);
+  ok(d1 && d1.r === (r1.us > r1.them ? 'won' : 'lost') && sv1.coins === d1.coins && d1.coins >= r1.us * 2, `booked and paid (${JSON.stringify(d1)}, ${sv1.coins} coins)`);
+  ok(new RegExp(`You earned ${d1.coins} coins`).test(await txt('#dCoins')), 'the result shows the coins: ' + await txt('#dCoins'));
+  ok(/^Goal/.test(await txt('#dGoalRes')), 'and the goal');
+  ok(/Streak\s*1/.test(await txt('#dStreak')) || d1.r !== 'won', 'and the streak');
+  ok(/Next daily in 2 h|Next daily in 3 h/.test(await txt('#dNext')), 'and the countdown');
+  const line = await txt('#dShareTxt'); ok(/^Takraw daily 14-12-2026 · Macaques · (won|lost) \d+–\d+ · goal [✓✗] · streak \d$/.test(line), 'the share line: ' + line);
+  await p.click('#dCopy'); await p.waitForTimeout(200);
+  ok(/Copied|Selected/.test(await txt('#dCopied')), 'Copy answers: ' + await txt('#dCopied'));
+  ok(await p.evaluate(() => navigator.clipboard.readText().catch(() => '')) === line, 'and the line is on the clipboard');
+  await readable(p, 'daily result'); await shot(p, 'daily-result');
+  // a second go is practice: no coins, the day stays as booked
+  ok(/Practise again/.test(await txt('#dAgain')), 'the result offers practice'); await p.click('#dAgain');
+  const s1 = await until(p, (s) => s.run, 15000); ok(s1 && s1.daily && !s1.daily.paid, 'the second go is practice'); ok(/practice/i.test(await txt('#bugTop')), 'and the scorebug says so');
+  await p.keyboard.press('Escape'); ok(/Leaving costs nothing/.test(await txt('#pDaily')), 'pause says practice can be left'); await p.click('#pR');
+  const r2 = await until(p, (s) => s.overlay === 'dailyDone', 240000); ok(!!r2, 'practice plays to the end');
+  const sv2 = await saveOf(p); ok(sv2.coins === sv1.coins && JSON.stringify(sv2.daily.days) === JSON.stringify(sv1.daily.days), 'practice pays nothing and keeps the day');
+  ok(/^Practice: no coins/.test(await txt('#dCoins')), 'the result says practice: ' + await txt('#dCoins'));
+  await shot(p, 'daily-practice');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#rM'); ok(/Done ✓/.test(await txt('#mDaily')), 'the menu marks today done');
+  await p.click('#mDaily'); ok(/Today’s go is done|Today's go is done/.test(await txt('#dRule')) && /Practise/.test(await txt('#dPlay')), 'the card says the go is played and offers practice');
+  ok(await p.locator('#dShare').isVisible(), 'and the share line');
+  // midnight rolls over on the open card, no reload
+  await setT('2026-12-14T23:59:57+08:00'); await p.waitForTimeout(1100); ok(/Next daily in [123] s/.test(await txt('#dNext')), 'the countdown runs to midnight: ' + await txt('#dNext'));
+  await setT('2026-12-15T00:00:01+08:00'); await p.waitForTimeout(1300);
+  ok(/Tue 15-12-2026/.test(await txt('.tk-box h2')) && /Play today/.test(await txt('#dPlay')), 'after midnight the card is the new day, with a fresh go');
+  const row = await p.$$eval('#dWeek li', (l) => l.map((x) => x.dataset.r)); ok(row[6] === 'open' && row[5] === d1.r.replace('left', 'lost'), 'yesterday moved along the row: ' + row.join());
+  await readable(p, 'daily card, next day'); await shot(p, 'daily-card-next-day');
+  // leaving the paid go burns it
+  await p.click('#dPlay'); await until(p, (s) => s.run, 15000); await p.waitForTimeout(500);
+  await p.keyboard.press('Escape'); await p.click('#pQ');
+  const sv3 = await saveOf(p); ok((await tk(p)).overlay === 'menu' && sv3.daily.days['2026-12-15']?.r === 'left' && sv3.daily.streak === 0 && !sv3.daily.started, 'leaving the paid go books it as a loss and ends the streak');
+  await p.click('#mDaily'); ok(/Left early, lost/.test(await txt('#dRule')), 'the card says so');
+  ok((await p.$$eval('#dWeek li', (l) => l.map((x) => x.dataset.r)))[6] === 'lost', 'and the row shows a loss today');
+  await p.click('#bk');
+  // a go started before midnight belongs to the day it started
+  await setT('2026-12-16T23:59:30+08:00'); await p.click('#mDaily'); await p.click('#dPlay'); await until(p, (s) => s.run, 15000);
+  await setT('2026-12-17T00:00:30+08:00');
+  await p.evaluate(BOT, good);
+  const r4 = await until(p, (s) => s.overlay === 'dailyDone', 240000);
+  const sv4 = await saveOf(p); ok(r4 && sv4.daily.days['2026-12-16'] && !sv4.daily.days['2026-12-17'], 'a go across midnight is booked on the day it started');
+  ok(/Play the new daily/.test(await txt('#dAgain')), 'and the result offers the new day\'s go');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#dAgain'); const s5 = await until(p, (s) => s.run, 15000); ok(s5 && s5.daily.date === '2026-12-17' && s5.daily.paid, 'which is a fresh paid go');
+  await p.keyboard.press('Escape'); await p.click('#pQ');
   await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
