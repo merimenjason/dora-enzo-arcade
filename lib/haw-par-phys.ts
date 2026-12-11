@@ -133,6 +133,11 @@ export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
       b.climb = false; b.vy = -PH.jump * 0.72; b.mode = ''; out.jumped = 'jump'; b.buf = 0;
       if (dir) b.face = dir as 1 | -1;
     } else {
+      // Left or Right on the rungs within a few pixels of a floor beside the ladder steps off onto it
+      if (dir && !inp.u && !inp.d) {
+        const top = Math.round(b.y / T) * T, nx = b.x + dir * 6;
+        if (Math.abs(b.y - top) <= 12 && onFloor(S, b.x + dir * HW, top, HW) && !blocked(S, nx, top, HW, HH)) { b.x = nx; b.y = top; b.climb = false; b.ground = true; b.vy = 0; b.face = dir as 1 | -1; out.climbedOff = true; return out; }
+      }
       b.vx = 0; b.vy = ((inp.d ? 1 : 0) - (inp.u ? 1 : 0)) * PH.climb;
       const r = moveBox(b, HW, HH, S, dt, false);
       const fr = rowOf(b.y - 0.01);

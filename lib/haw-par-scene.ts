@@ -302,7 +302,15 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
       ctx.fillText(lit ? 'SAVED' : 'SAVE', sx, sy - 132); ctx.restore();
       if (!lit) fx(ctx, 3, sx, sy - 176 - Math.abs(Math.sin(t * 3)) * 8, 30, t);
     } else if (e.t === 'gate') {
-      if (G.open[e.id]) continue;
+      if (G.open[e.id]) {
+        // the way on, once it opens: a bobbing gold arrow through the doorway, toward the room's edge
+        const dir = e.x < COLS / 2 ? -1 : 1, ax = (e.x + 0.5) * T + dir * (T * 0.6 + Math.abs(Math.sin(t * 3)) * 10), ay = (e.y + e.h) * T - T * 1.4;
+        ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ax - dir * 22, ay - 9); ctx.lineTo(ax, ay - 9); ctx.lineTo(ax, ay - 20); ctx.lineTo(ax + dir * 22, ay); ctx.lineTo(ax, ay + 20); ctx.lineTo(ax, ay + 9); ctx.lineTo(ax - dir * 22, ay + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeText('EXIT', ax, ay - 28); ctx.fillStyle = '#fff3d6'; ctx.fillText('EXIT', ax, ay - 28);
+        ctx.restore();
+        continue;
+      }
       const f = frameOf('props', 2); if (!f) continue;
       const hh = e.h * T + 6, s = hh / f[3];
       spr(ctx, 'props', 2, (e.x + 0.5) * T, (e.y + e.h) * T, s);
@@ -349,7 +357,9 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     const p = B.cfg.perches[B.perch];
     const i = B.anim === 'atk' ? 1 : B.anim === 'hit' ? 2 : B.anim === 'relent' ? 3 : 0;
     const flip = p.x < COLS / 2; // painted facing left; on the left wall he turns to face right
-    spr(ctx, B.cfg.judge, i, (p.x + 0.5) * T, (p.y + 1) * T + 4, 0.7, flip);
+    // beaten, he steps aside from the door he opened
+    const jx = (p.x + 0.5 + (B.done ? (flip ? 1.2 : -1.2) : 0)) * T;
+    spr(ctx, B.cfg.judge, i, jx, (p.y + 1) * T + 4, 0.7, flip);
   }
 
   // the partner is furthest back: behind the painted steps and the statues, so he never hides the way up
@@ -362,6 +372,11 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     spr(ctx, sh, i, h.b.x, h.b.y + 2, HERO_S, h.b.face < 0, blink ? 0.45 : partner ? 0.9 : 1);
     ctx.filter = 'none';
   };
+  // a shrine just lit: joss flames leap up, behind the heroes
+  if (G.flare) {
+    const k = 1 - G.flare.t / 1.4;
+    for (let j = 0; j < 5; j++) fx(ctx, 2, G.flare.x + (j - 2) * 16, G.flare.y - 50 - k * (70 + j * 14) - (j % 2) * 12, 40 * (1 - k * 0.6), t);
+  }
   drawHero(G.heroes[G.lead === 'dora' ? 'enzo' : 'dora']);
   // frozen statues are steps, so they sit behind the hero standing on them
   for (const s of G.st) if (s.y < H + 100 && s.st === 'frozen') drawStatue(ctx, s, t);
@@ -369,8 +384,13 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   // shots: a landing mark first, where it will come down
   for (const s of G.shots) {
     if ((s.k === 'seal' || s.k === 'drop') && s.my) {
-      ctx.strokeStyle = '#d42a1f'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(s.mx, s.my - 3, 26, 7, 0, 0, Math.PI * 2); ctx.stroke();
+      // a wide red ring that pulses and fills as it comes down, with a '!' over it: plenty of warning to step out
+      const left = Math.max(0, s.warn - s.t), k = 1 - Math.min(1, left / Math.max(0.01, s.warn)), pulse = 0.5 + 0.5 * Math.sin(t * 16);
+      ctx.save(); ctx.strokeStyle = '#ff3b2a'; ctx.lineWidth = 5; ctx.fillStyle = `rgba(255,59,42,${0.15 + 0.35 * k})`;
+      ctx.shadowColor = '#ff3b2a'; ctx.shadowBlur = 10 + 10 * pulse;
+      ctx.beginPath(); ctx.ellipse(s.mx, s.my - 4, 46, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '900 34px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#1a0f0c';
+      ctx.strokeText('!', s.mx, s.my - 24); ctx.fillStyle = '#ff3b2a'; ctx.fillText('!', s.mx, s.my - 24); ctx.restore();
     }
     drawShot(ctx, s.k, s.x, s.y, s.w, s.h, t);
   }
@@ -383,12 +403,24 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   }
   // the hero you steer
   drawHero(G.heroes[G.lead]);
-  // live statues in front of the heroes: you always see the one that can hurt you
-  for (const s of G.st) if (s.y < H + 100 && s.st !== 'frozen') drawStatue(ctx, s, t);
-  // a shrine just lit: joss flames leap up
-  if (G.flare) {
-    const k = 1 - G.flare.t / 1.4;
-    for (let j = 0; j < 5; j++) fx(ctx, 2, G.flare.x + (j - 2) * 16, G.flare.y - 50 - k * (70 + j * 14) - (j % 2) * 12, 40 * (1 - k * 0.6), t);
+  // live statues in front of the heroes: you always see the one that can hurt you. A judge's guards come out of the
+  // dark, so they carry a warm glow behind them
+  for (const s of G.st) if (s.y < H + 100 && s.st !== 'frozen') {
+    if (s.boss) {
+      const gr = ctx.createRadialGradient(s.x, s.y - 50, 10, s.x, s.y - 50, 95);
+      gr.addColorStop(0, 'rgba(255,214,120,0.55)'); gr.addColorStop(1, 'rgba(255,214,120,0)');
+      ctx.fillStyle = gr; ctx.fillRect(s.x - 100, s.y - 150, 200, 200);
+    }
+    drawStatue(ctx, s, t);
+  }
+  // every knock shows its swing: a bright arc out to her reach when it lands, a grey one and 'miss' when it does not
+  if (G.swing) {
+    const w = G.swing, k = 1 - w.t / 0.25, r = KNOCK_REACH;
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.strokeStyle = w.hit ? '#fff3d6' : '#9a948a';
+    ctx.beginPath(); ctx.ellipse(w.x, w.y, r * (0.6 + 0.4 * k), r * 0.5, 0, w.f > 0 ? -1.1 : Math.PI - 0.5, w.f > 0 ? 0.5 : Math.PI + 1.1); ctx.stroke();
+    if (!w.hit) { ctx.font = '800 18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0f0c'; ctx.strokeText('miss', w.x + w.f * r * 0.8, w.y - 30 - k * 12); ctx.fillStyle = '#d8d2c6'; ctx.fillText('miss', w.x + w.f * r * 0.8, w.y - 30 - k * 12); }
+    ctx.restore();
   }
 
   // the dark, and the lantern's hard-edged light

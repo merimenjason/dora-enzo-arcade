@@ -65,4 +65,7 @@ export interface Room {
   /** the room's rule in a few words, shown each time it is entered until its marks are done */
   rule?: string;
   boss?: BossCfg;
+  /** once this flag is set (a judge beaten), these ladders [column, top row, bottom row] stand for good: the way on never
+   * depends on statues that only he summoned */
+  after?: { flag: string; ladders: [number, number, number][] };
 }

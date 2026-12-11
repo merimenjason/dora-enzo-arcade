@@ -118,6 +118,19 @@ export default function HawParPage() {
         if (g.G.mode === 'play' || g.G.mode === 'dialog' || g.G.mode === 'ko') { e.preventDefault(); setPanel(panelRef.current === '' ? 'pause' : ''); }
         return;
       }
+      if (inPanel && down) {
+        // menus: the arrows move between the buttons (and never scroll the page); Enter or Space with no button focused presses the main one
+        const btns = [...(stage.current?.querySelectorAll<HTMLButtonElement>('.hp-over button') ?? [])];
+        const at = btns.indexOf(document.activeElement as HTMLButtonElement);
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          e.preventDefault();
+          if (btns.length) { const d = e.code === 'ArrowUp' || e.code === 'ArrowLeft' ? -1 : 1; btns[at < 0 ? (d > 0 ? 0 : btns.length - 1) : (at + d + btns.length) % btns.length].focus(); }
+          return;
+        }
+        if ((e.code === 'Enter' || e.code === 'Space') && at < 0 && btns.length && !e.repeat) {
+          e.preventDefault(); (btns.find((b) => b.classList.contains('hp-primary')) ?? btns[0]).click(); return;
+        }
+      }
       if (inPanel) return; // menus: let Tab and Space work the buttons
       if (t && (t.tagName === 'BUTTON' || t.tagName === 'A') && !stage.current?.contains(t)) return;
       if (g.G.mode === 'dialog') {
@@ -312,21 +325,23 @@ function MapView({ here, visited, shrine }: { here: string; visited: string[]; s
   const cell = (mural: boolean) => {
     const rs = grid(mural), maxX = Math.max(...rs.map((r) => r.map[0])), maxY = Math.max(...rs.map((r) => r.map[1]));
     return (
-      <div className="hp-map" style={{ gridTemplateColumns: `repeat(${maxX + 1}, 1fr)`, gridTemplateRows: `repeat(${maxY + 1}, 26px)` }}>
+      <div className="hp-map" style={{ gridTemplateColumns: `repeat(${maxX + 1}, 1fr)`, gridTemplateRows: `repeat(${maxY + 1}, 34px)` }}>
         {rs.map((r) => {
           const seen = visited.includes(r.id);
           const hasShrine = r.ents.some((e) => e.t === 'shrine');
-          return <span key={r.id} title={seen ? r.name : 'Not visited'} onMouseEnter={() => setHover(seen ? r.name : '')} onMouseLeave={() => setHover('')} className={'hp-mc' + (seen ? ' hp-seen' : '') + (r.id === here ? ' hp-here' : '') + (seen && hasShrine ? ' hp-shr' : '') + (r.id === shrine ? ' hp-saved' : '')} style={{ gridColumn: r.map[0] + 1, gridRow: r.map[1] + 1 }} />;
+          return <span key={r.id} title={seen ? r.name : 'Not visited'} onMouseEnter={() => setHover(seen ? r.name : '')} onMouseLeave={() => setHover('')} className={'hp-mc' + (seen ? ' hp-seen' : '') + (r.id === here ? ' hp-here' : '') + (seen && hasShrine ? ' hp-shr' : '') + (r.id === shrine ? ' hp-saved' : '')} style={{ gridColumn: r.map[0] + 1, gridRow: r.map[1] + 1 }}>{seen && <em>{r.name.replace(/^The /, '')}</em>}</span>;
         })}
       </div>
     );
   };
+  const muralSeen = grid(true).some((r) => visited.includes(r.id));
   return (
     <>
-    <p className="hp-mapname" data-testid="map-name">{hover || `You are here: ${ROOMS[here]?.name ?? ''} (red)`}</p>
-    <div className="hp-maps">
+    <p className="hp-mapname" data-testid="map-name">{hover || `You are here: ${ROOMS[here]?.name ?? ''}`}</p>
+    <p className="hp-legend" data-testid="map-legend"><i className="hp-lg hp-lg-here" /> you are here <i className="hp-lg hp-lg-seen" /> visited <i className="hp-lg hp-lg-shr" /> shrine <i className="hp-lg hp-lg-saved" /> last save</p>
+    <div className={'hp-maps' + (muralSeen ? '' : ' hp-maps-one')}>
       <div><h3>The park and the Ten Courts</h3>{cell(false)}</div>
-      <div><h3>Inside the mural</h3>{cell(true)}</div>
+      {muralSeen && <div><h3>Inside the mural</h3>{cell(true)}</div>}
     </div>
     </>
   );

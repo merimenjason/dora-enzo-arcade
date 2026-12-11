@@ -157,11 +157,11 @@ const R: Room[] = [
   },
   {
     id: 'c2a', name: 'The Second Court', area: 'c12', map: [6, 1], bg: 'c12',
-    grid: grid((b) => b.floor(17).fill(14, 13, 8, 2).fill(24, 9, 6, 11).exit('L', 14, 16, '1').exit('R', 6, 8, '2')),
+    grid: grid((b) => b.floor(17).fill(14, 13, 8, 2).fill(24, 10, 6, 10).exit('L', 14, 16, '1').exit('R', 7, 9, '2')),
     exits: { 1: ['c1b', '2'], 2: ['c2b', '1'] },
     ents: [
       { t: 'statue', id: 'o1', x: 9, y: 16, kind: 'ox', l: 4, r: 23 },
-      { t: 'statue', id: 'g1', x: 16, y: 12, kind: 'guard', l: 14, r: 21, sleep: true },
+      { t: 'statue', id: 'g1', x: 18, y: 12, kind: 'guard', l: 16, r: 21, sleep: true },
       { t: 'mark', id: 'c2a1', x: 11, y: 16, w: 3 },
       { t: 'mark', id: 'c2a2', x: 19, y: 12, w: 3 },
       hint(4, 13, 10, 4, 'Ox-Head ends dizzy here: knock him (X) along to the gold mark. Painted there, he is a step up to the ledge.', { noflag: 'mark:c2a1' }),
@@ -186,6 +186,7 @@ const R: Room[] = [
     id: 'b1', name: 'Court of the Second King', area: 'c12', map: [8, 1], bg: 'c12b',
     grid: grid((b) => b.floor(17).fill(24, 13, 6, 7).fill(28, 8, 2, 2).exit('L', 14, 16, '1').exit('R', 10, 12, '2')),
     exits: { 1: ['c2b', '2'], 2: ['c3a', '1'] },
+    after: { flag: 'b1', ladders: [[23, 13, 16]] },
     ents: [
       { t: 'mark', id: 'b1', x: 21, y: 16, w: 3 },
       { t: 'gate', id: 'gb1', x: 29, y: 10, h: 3, need: { flag: 'b1' }, msg: 'The judge\'s door. Only his pass opens it.' },
@@ -207,6 +208,7 @@ const R: Room[] = [
     exits: { 1: ['b1', '2'], 2: ['c3b', '1'] },
     ents: [
       { t: 'abil', id: 'lantern', x: 13, y: 16, a: 'lantern' },
+      { t: 'shrine', id: 'sL', x: 19, y: 16 },
       { t: 'gate', id: 'gc3a', x: 24, y: 13, h: 4, need: { abil: 'lantern' }, msg: 'Pitch black down there. Wake the Lantern Boy statue first (Dora, X).' },
       hint(10, 13, 7, 4, 'Dora: X to knock the Lantern Boy awake', { lack: 'lantern' }),
     ],
@@ -214,8 +216,9 @@ const R: Room[] = [
   },
   {
     id: 'c3b', name: 'The Dark Gap', area: 'c34', map: [9, 2], bg: 'c34', dark: true,
-    grid: grid((b) => b.fill(22, 13, 8, 7).ladder(26, 0, 12).exit('U', 26, 26, '1').fill(0, 13, 5, 7).fill(17, 13, 2, 1, 'L').fill(12, 12, 2, 1, 'L').fill(7, 13, 2, 1, 'L').fill(12, 9, 2, 1, 'L').fill(1, 19, 28, 1, '.').exit('L', 10, 12, '2')),
+    grid: grid((b) => b.fill(22, 13, 8, 7).ladder(26, 0, 12).exit('U', 26, 26, '1').fill(0, 13, 5, 7).fill(16, 13, 4, 1, 'L').fill(12, 12, 2, 1, 'L').fill(7, 13, 2, 1, 'L').fill(12, 9, 2, 1, 'L').fill(1, 19, 28, 1, '.').exit('L', 10, 12, '2')),
     exits: { 1: ['c3a', '2'], 2: ['c3c', '1'] },
+    rule: 'Dark down here: the ledges are only there in Dora\'s lantern light. Stand still and hold ↑ to raise it.',
     ents: [
       { t: 'keep', id: 'k3', x: 12, y: 8, n: 3 },
       hint(19, 9, 5, 4, 'The ledges are only there in Dora\'s lantern light. Hold ↑ (standing still) to raise it.'),
@@ -365,6 +368,7 @@ const R: Room[] = [
     id: 'b3', name: 'Court of the Sixth King', area: 'c56', map: [8, 3], bg: 'c56b',
     grid: grid((b) => b.floor(17).fill(0, 12, 8, 8).fill(22, 12, 8, 8).fill(13, 12, 4, 1).fill(9, 15, 2, 1, '=').fill(19, 15, 2, 1, '=').set(16, 11, 'p').set(13, 11, 'p').exit('L', 9, 11, '1').exit('R', 9, 11, '2')),
     exits: { 1: ['c6a', '2'], 2: ['c6b', '1'] },
+    after: { flag: 'b3', ladders: [[8, 12, 16], [21, 12, 16]] },
     ents: [
       { t: 'gate', id: 'gb3', x: 29, y: 9, h: 3, need: { flag: 'b3' }, msg: 'The judge\'s door. Only his pass opens it.' },
       hint(12, 8, 6, 4, 'Pounce from the paw print to his bench and knock him!', { noflag: 'b3' }),
@@ -486,6 +490,7 @@ const R: Room[] = [
     // the middle (columns 11 to 19) stays open: the painted Wheel of Reincarnation is behind it
     grid: grid((b) => b.fill(0, 12, 4, 8).ladder(4, 12, 16).floor(17).fill(8, 1, 1, 15).set(8, 16, 'c').fill(24, 12, 6, 8).set(22, 16, 'v').exit('L', 9, 11, '1').exit('R', 9, 11, '2')),
     exits: { 1: ['c9c', '2'], 2: ['c10b', '1'] },
+    after: { flag: 'b5', ladders: [[23, 12, 16]] },
     ents: [
       { t: 'gate', id: 'gb5', x: 29, y: 9, h: 3, need: { flag: 'b5' }, msg: 'The way to Meng Po\'s tea stall. Only the King\'s pass opens it.' },
       hint(18, 13, 5, 4, 'Vault to the King\'s bench (↑ + Space) and knock him!', { noflag: 'b5' }),
@@ -520,6 +525,20 @@ const R: Room[] = [
 ];
 
 export const ROOMS: Record<string, Room> = Object.fromEntries(R.map((r) => [r.id, r]));
+const afterCache = new Map<string, Room>();
+/** the room as it stands with these flags: once its judge is beaten, his court keeps a ladder up to the way on */
+export function roomFor(id: string, flags: Record<string, boolean>): Room {
+  const room = ROOMS[id], A = room.after;
+  if (!A || !flags[A.flag]) return room;
+  let r = afterCache.get(id);
+  if (!r) {
+    const g = room.grid.map((row) => [...row]);
+    for (const [c, r0, r1] of A.ladders) for (let rr = r0; rr <= r1; rr++) g[rr][c] = 'H';
+    r = { ...room, grid: g.map((row) => row.join('')) };
+    afterCache.set(id, r);
+  }
+  return r;
+}
 export const ROOM_ORDER = R.map((r) => r.id);
 
 /** the finale, when you reach Ah Ma at the front of the queue */

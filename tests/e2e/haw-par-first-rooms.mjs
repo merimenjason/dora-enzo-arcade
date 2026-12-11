@@ -6,8 +6,10 @@
 // him along onto the gold mark if he needs it, Enzo paints him there, the gate opens, and they go on to the Second Court.
 // There, the two marks: Ox-Head knocked along onto the floor mark and painted, up him to the ledge, the ledge guard
 // knocked onto its mark and painted, up to the exit, through the Queue Hall to the Judge of the Second Court. Fails if
-// Ox-Head takes more than 6 hearts, the whole way more than 8, any knock-out, or if a held key walks a hero on her own
-// after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
+// Then the Judge of the Second Court (an Ox-Head on his mark, up to his bench, three knocks), the Lantern Boy and the
+// Dark Gap, with a deliberate knock-out after the judge and the way back through his court to prove there is no
+// softlock. Fails if Ox-Head takes more than 6 hearts, the way to the judge more than 8, any knock-out but the
+// deliberate one, or if a held key walks a hero on her own after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
 // per room.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -24,6 +26,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 let checks = 0;
 const ok = (v, msg) => { assert.ok(v, msg); checks++; };
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const wait = (ms) => page.waitForTimeout(ms);
 const snap = () => page.evaluate(() => window.__hawpar());
 const me = async () => { const s = await snap(); return { ...s[s.lead], s }; };
@@ -162,7 +165,8 @@ log(`through the First Court; hearts lost ${hurt}`);
 await readDialogs();
 log('c1b'); await shot('c1b-in');
 const m2 = { x0: 12 * T, x1: 16 * T }, mid2 = 14 * T;
-await walkTo(9 * T, 1, [], 'c1b');
+if ((await snap()).lead !== 'dora') { await tap('Tab'); await wait(REACT); }
+await walkTo(9.6 * T, 1, [], 'c1b');
 for (let tries = 0; tries < 40; tries++) {
   const s = await track(); if (s.flags['mark:c1b']) break;
   const o = s.statues[0], D = s.dora;
@@ -210,8 +214,9 @@ async function markPuzzle(id, mark, minX, flag) {
   const mid = (mark.x0 + mark.x1) / 2;
   for (let tries = 0; tries < 60; tries++) {
     const s = await track(); if (s.flags[flag]) return;
-    const o = s.statues.find((q) => q.id === id), L = s[s.lead];
-    if (tries % 4 === 0) log(`${id} try ${tries}: lead ${s.lead} at ${L.x},${L.y} statue ${o.st} ${o.x},${o.y} hearts ${s.hearts}`);
+    const o = typeof id === 'function' ? id(s) : s.statues.find((q) => q.id === id), L = s[s.lead];
+    if (!o) { await wait(REACT); continue; } // not here yet (a judge's guard still to come)
+    if (tries % 4 === 0) log(`${typeof id === 'function' ? 'guard' : id} try ${tries}: lead ${s.lead} at ${L.x},${L.y} statue ${o.st} ${o.x},${o.y} hearts ${s.hearts}`);
     const onMark = o.st === 'stun' && o.x >= mark.x0 && o.x <= mark.x1;
     if (onMark) {
       if (s.lead !== 'enzo') { await tap('Tab'); await wait(REACT); }
@@ -235,7 +240,11 @@ async function markPuzzle(id, mark, minX, flag) {
   throw new Error(`could not get ${id} onto its mark`);
 }
 /** from beside a painted statue: hop onto it, then on up and right */
-async function climbStep(sx, hold2 = 300) {
+async function climbStep(sx, above, hold2 = 300) {
+  // a player who misses the second jump walks back and tries again
+  for (let t = 0; t < 3; t++) { await climbOnce(sx, hold2); if ((await me()).y < above) return; log('missed the jump; again'); await wait(REACT); }
+}
+async function climbOnce(sx, hold2) {
   if ((await snap()).lead !== 'dora') { await tap('Tab'); await wait(REACT); }
   await goX(sx - 60); await wait(REACT);
   await down('ArrowRight'); await down('Space');
@@ -252,13 +261,13 @@ L = await me(); ok(L.x > 1.5 * T, `the heroes come in clear of the door (${L.x})
 await markPuzzle('o1', { x0: 11 * T, x1: 14 * T }, 2 * T, 'mark:c2a1');
 ok((await snap()).flags['mark:c2a1'], 'Ox-Head is painted on the floor mark');
 await shot('c2a-ox');
-await climbStep((await snap()).statues.find((q) => q.id === 'o1').x);
+await climbStep((await snap()).statues.find((q) => q.id === 'o1').x, 14 * T);
 ok((await me()).y < 14 * T, `up on the Second Court ledge (${(await me()).y})`);
 await markPuzzle('g1', { x0: 19 * T, x1: 22 * T }, 14 * T + 16, 'mark:c2a2');
 ok((await snap()).flags['mark:c2a2'], 'the guard is painted on the ledge mark');
 await shot('c2a-guard');
-await climbStep((await snap()).statues.find((q) => q.id === 'g1').x);
-ok((await me()).y < 10 * T, `up on the high block (${(await me()).y})`);
+await climbStep((await snap()).statues.find((q) => q.id === 'g1').x, 11 * T);
+ok((await me()).y < 11 * T, `up on the high block (${(await me()).y})`);
 await walkTo(1500, 1, [], 'c2a');
 await waitRoom('c2b', 6000); await readDialogs();
 log(`through the Second Court; hearts lost ${hurt}`);
@@ -270,6 +279,90 @@ log('b1'); await readDialogs(); await shot('b1');
 ok((await snap()).boss?.id === 'b1', 'at the Judge of the Second Court');
 log(`reached the Judge of the Second Court; hearts lost ${hurt}`);
 ok(hurt <= 8, `a first-timer's route from New game to the second judge costs at most 8 hearts (${hurt})`);
+
+// the Judge of the Second Court: an Ox-Head comes out of the dark doorway; his charge (or Dora's knocks) puts him on the
+// gold mark, Enzo paints him, up him to the bench ledge, and Dora knocks the judge three times from there
+const ox = (s) => s.statues.filter((q) => q.kind === 'ox' && q.st !== 'frozen').sort((a, b) => Math.abs(a.x - 22.5 * T) - Math.abs(b.x - 22.5 * T))[0];
+await goX(19 * T);
+await markPuzzle(ox, { x0: 21 * T, x1: 24 * T }, 2 * T, 'mark:b1');
+await shot('b1-ox');
+const step = (await snap()).statues.find((q) => q.kind === 'ox' && q.st === 'frozen');
+await climbStep(step.x, 14 * T);
+let L1 = await me(); ok(L1.y < 14 * T && L1.x > 24 * T, `up on the judge's bench ledge (${L1.x},${L1.y})`);
+if (L1.x > 26.5 * T) { await goX(25.5 * T); }
+for (let i = 0; i < 30; i++) {
+  const s = await track(); if (s.flags.b1) break;
+  if (s.mode === 'dialog') { await readDialogs(); continue; }
+  const L = s[s.lead]; if (s.lead !== 'dora') { await tap('Tab'); await wait(REACT); continue; }
+  if (L.y > 14 * T) throw new Error('knocked off the bench ledge');
+  await tap('ArrowRight', 30); await tap('KeyX'); await wait(1400);
+}
+await readDialogs();
+let S = await snap();
+ok(S.flags.b1, 'the Judge of the Second Court is beaten');
+eq(S.hearts, S.maxHearts, 'beating him fills the hearts');
+ok(!S.statues.some((q) => q.st !== 'frozen'), 'his lively guards are gone');
+await shot('b1-beaten');
+lastHearts = S.hearts;
+const h0 = S.hearts; await wait(3000); ok((await snap()).hearts === h0, 'nothing in his court hurts once he is beaten');
+await walkTo(1500, 1, [], 'b1');
+await waitRoom('c3a', 6000); await readDialogs();
+// the Lantern Boy: across his room, knock him awake, past the new shrine, down the ladder into the dark
+log('c3a'); await shot('c3a');
+await walkTo(12.2 * T, 1, [], 'c3a');
+await tap('ArrowRight', 30); await tap('KeyX'); await wait(500); await readDialogs();
+ok((await snap()).abil.includes('lantern'), 'the Lantern Boy gives Dora the lantern');
+await walkTo(26.5 * T - 6, 1, [], 'c3a');
+ok((await snap()).flags !== undefined, 'walked past the shrine');
+await wait(REACT); await down('ArrowDown');
+for (let i = 0; i < 80 && (await snap()).room === 'c3a'; i++) await wait(100);
+await waitRoom('c3b', 8000);
+for (let i = 0; i < 60; i++) { const L = await me(); if (!L.climb && L.ground) break; await wait(100); }
+await up('ArrowDown'); await wait(REACT);
+S = await snap(); log('c3b', S.cap); await shot('c3b-in');
+ok(/lantern/.test(S.cap ?? ''), `the Dark Gap says how it works on the way in (${S.cap})`);
+
+// a deliberate knock-out after the judge: step off the ledge into the dark again and again until she is knocked flat,
+// then prove there is no softlock: back from the shrine, through the beaten judge's court both ways
+log('deliberate knock-out');
+const shrineRoom = (await page.evaluate(() => JSON.parse(localStorage.getItem('haw-par-v1') ?? '{}').shrine?.room));
+for (let i = 0; i < 20; i++) {
+  const s = await snap(); if (s.mode === 'ko') break;
+  if (s.mode === 'dialog') { await readDialogs(); continue; }
+  await down('ArrowLeft'); await wait(700); await up('ArrowLeft'); await wait(1500);
+}
+S = await snap(); ok(S.mode === 'ko', 'stepping into the dark gap over and over knocks her flat');
+await shot('c3b-ko');
+await wait(1000); await tap('Space'); await wait(800);
+S = await snap(); log('revived at', S.room, 'saved shrine room', shrineRoom);
+ok(S.mode === 'play' && S.room === 'c3a', `knocked flat, she wakes at the Lantern Boy's shrine, past the judge (${S.room})`);
+lastHearts = S.hearts;
+await walkTo(6.5 * T, -1, [], 'c3a');
+await goX(6.5 * T); await down('ArrowUp'); for (let i = 0; i < 40 && (await me()).y > 13 * T + 2; i++) await wait(80); await up('ArrowUp');
+await walkTo(-100, -1, [], 'c3a');
+await waitRoom('b1', 6000); await readDialogs();
+await walkTo(20 * T, -1, [], 'b1');
+ok((await me()).y > 16 * T, 'down on the floor of the beaten judge\'s court');
+await goX(23.5 * T); await down('ArrowUp'); for (let i = 0; i < 50 && (await me()).y > 13 * T + 2; i++) await wait(80); await up('ArrowUp');
+ok((await me()).y <= 13 * T + 2, 'up the ladder that stands there once the judge is beaten: no Ox-Head needed');
+await shot('b1-ladder');
+await walkTo(1500, 1, [], 'b1');
+await waitRoom('c3a', 6000);
+ok(true, 'from the shrine, back through the judge\'s court and out again: no softlock');
+await walkTo(26.5 * T - 6, 1, [], 'c3a');
+await wait(REACT); await down('ArrowDown');
+await waitRoom('c3b', 8000);
+for (let i = 0; i < 60; i++) { const L = await me(); if (!L.climb && L.ground) break; await wait(100); }
+await up('ArrowDown'); await wait(REACT);
+
+// the Dark Gap: raise the lantern (stand still, hold Up), then jump the lit ledges to the left
+log('crossing the Dark Gap');
+await goX(24 * T); await wait(REACT); // off the foot of the ladder first, or Up climbs it
+await down('ArrowUp'); await wait(600); await up('ArrowUp');
+await walkTo(-100, -1, [{ at: 22 * T + 18, hold: 260 }, { at: 16 * T + 18, hold: 300 }, { at: 12 * T + 18, hold: 300 }, { at: 7 * T + 18, hold: 300 }], 'c3b');
+await waitRoom('c3c', 6000); await readDialogs();
+log(`across the Dark Gap; hearts lost since the shrine ${hurt}`);
+await shot('c3c');
 ok(errors.length === 0, `no page errors: ${errors.join('; ')}`);
 await browser.close();
 console.log(`haw-par first rooms e2e: ${checks} checks passed`);

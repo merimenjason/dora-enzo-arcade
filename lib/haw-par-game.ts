@@ -11,7 +11,7 @@
 // app/haw-par/page.tsx, the rooms lib/haw-par-world.ts, movement lib/haw-par-phys.ts.
 import { T, COLS, ROWS, W, H, ABILITIES, type Ability, type Area, type BossCfg, type Ent, type Hid, type Line, type Room, type StatueKind } from './haw-par-types.js';
 import { DT, HW, HH, LOW_H, PH, blocked, bodyH, ladderGrab, moveBox, newBody, onFloor, step, unstick, type Body, type Box, type Can, type Inp, type Space } from './haw-par-phys.js';
-import { ROOMS, START_ROOM, KEEPSAKES, FINALE } from './haw-par-world.js';
+import { ROOMS, START_ROOM, KEEPSAKES, FINALE, roomFor } from './haw-par-world.js';
 
 export { T, COLS, ROWS, W, H, DT };
 export const SAVE_KEY = 'haw-par-v1';
@@ -71,7 +71,7 @@ export type Anim = 'idle' | 'run' | 'start' | 'skid' | 'turn' | 'rise' | 'apex' 
 /** g false: a point in the air (a jump or a fall), which the partner passes through but never stops on */
 export interface Trail { x: number; y: number; a: Anim; f: 1 | -1; g?: boolean }
 export interface Hero { id: Hid; b: Body; anim: Anim; animT: number; act: '' | 'knock' | 'paint' | 'read'; actT: number; hit: boolean; inv: number; runT: number; still: number; moving: boolean; prevFace?: 1 | -1; af?: 1 | -1; tgt?: string }
-export interface Cap { text: string; t: number; who: Hid | 'gate' }
+export interface Cap { text: string; t: number; who: Hid | 'gate'; /** a flavour line (a soul in the queue): any rule or hint takes its place */ flav?: boolean }
 export interface Dialog { lines: Line[]; i: number; kind: 'talk' | 'ability' | 'boss' | 'ending' | 'keep'; ability?: Ability; then?: 'outro' | 'ending' | 'finale' }
 export type Ev = { t: 'sfx'; n: Sfx } | { t: 'save' } | { t: 'room'; id: string } | { t: 'ending' };
 export type Sfx = 'jump' | 'land' | 'knock' | 'whiff' | 'paint' | 'freeze' | 'hurt' | 'pit' | 'shrine' | 'gate' | 'ability' | 'keep' | 'door' | 'swap' | 'pounce' | 'vault' | 'double' | 'judge' | 'seal' | 'step' | 'ko' | 'wake';
@@ -92,6 +92,8 @@ export interface Game {
   reach: number;
   /** how far along the trail the partner has walked (an index into `trail`) */
   fi: number;
+  /** the knock just swung: where, which way, time left to show it, and whether it landed */
+  swing: { x: number; y: number; f: 1 | -1; t: number; hit: boolean } | null;
 }
 
 const ROOM_IDS = Object.keys(ROOMS);
@@ -111,7 +113,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     P, mode: 'title', paused: false, t: 0,
     room: ROOMS[START_ROOM], st: [], open: {}, boss: null, shots: [], lit: new Float32Array(COLS * ROWS),
     heroes: { dora: mkHero('dora'), enzo: mkHero('enzo') }, lead: 'dora', trail: [],
-    hearts: 5, cap: null, toast: null, dialog: null, entry: { x: 0, y: 0 }, safe: { x: 0, y: 0 }, lanternUp: false, koT: 0, fade: 0, swapT: 0, touching: {}, calm: 0, flare: null, reach: 0, fi: 0,
+    hearts: 5, cap: null, toast: null, dialog: null, entry: { x: 0, y: 0 }, safe: { x: 0, y: 0 }, lanternUp: false, koT: 0, fade: 0, swapT: 0, touching: {}, calm: 0, flare: null, reach: 0, fi: 0, swing: null,
   };
   function mkHero(id: Hid): Hero { return { id, b: newBody(0, 0), anim: 'idle', animT: 0, act: '', actT: 0, hit: false, inv: 0, runT: 0, still: 0, moving: false }; }
 
@@ -159,13 +161,14 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     return has(n.abil);
   }
   function loadRoom(id: string) {
-    const room = ROOMS[id]; G.room = room;
+    const room = roomFor(id, P.flags); G.room = room;
     G.st = ents('statue').map((e) => {
       const z = ST_SIZE[e.kind];
-      return { id: e.id, kind: e.kind, x: (e.x + 0.5) * T, y: (e.y + 1) * T, vx: 0, vy: 0, face: e.face ?? -1, st: e.frozen ? 'frozen' : e.sleep ? 'sleep' : 'walk', t: 0, l: e.l * T + z.w / 2, r: (e.r + 1) * T - z.w / 2, hop: 1.2, ground: true, boss: false, shake: 0, hitT: 0, kx: 0, calm: 0, sp: e.sp ?? 1, tm: 1 } as Statue;
+      return { id: e.id, kind: e.kind, x: (e.x + 0.5) * T, y: (e.y + 1) * T, vx: 0, vy: 0, face: e.face ?? -1, st: e.frozen ? 'frozen' : e.sleep ? 'sleep' : 'walk', t: 0, l: e.l * T + z.w / 2, r: (e.r + 1) * T - z.w / 2, hop: 1.2, ground: true, boss: false, shake: 0, hitT: 0, kx: 0, calm: e.kind === 'ox' || e.kind === 'mtiger' ? 2.4 : 0, sp: e.sp ?? 1, tm: 1 } as Statue;
     });
     G.open = {}; for (const g of ents('gate')) G.open[g.id] = gateOpen(g);
-    G.shots = []; G.lit.fill(0); G.touching = {};
+    G.shots = []; G.lit.fill(0); G.touching = {}; G.swing = null;
+    if (G.cap?.flav) G.cap = null;
     G.boss = room.boss ? { cfg: room.boss, hp: room.boss.hp, perch: 0, t: 2, ai: 0, anim: flag(room.boss.flag) ? 'relent' : 'idle', animT: 0, on: false, done: flag(room.boss.flag) } : null;
     if (!P.visited.includes(id)) P.visited.push(id);
     events.push({ t: 'room', id });
@@ -235,7 +238,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   /** the room's rule in a few words, every time it is entered while its marks are still to do */
   function showRule() {
     const r = G.room.rule;
-    if (r && ents('mark').some((m) => !flag('mark:' + m.id))) caption(r, G.lead, 6);
+    const marks = ents('mark');
+    if (r && (!marks.length || marks.some((m) => !flag('mark:' + m.id)))) caption(r, G.lead, 6);
   }
   function startBoss() {
     const B = G.boss!; if (B.on || B.done) return;
@@ -391,13 +395,15 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       const ab = ents('abil').find((e) => !has(e.a) && Math.abs((e.x + 0.5) * T - h.b.x) < 90 && Math.abs((e.y + 1) * T - h.b.y) < 60);
       if (ab) { learn(ab.a); return; }
       const s = (h.tgt && target(h, KNOCK_REACH + 30, 'knock', h.tgt)) || inFront(h, KNOCK_REACH, () => true);
+      G.swing = { x: h.b.x, y: h.b.y - 40, f: h.b.face, t: 0.25, hit: !!s };
       if (!s) { sfx('whiff'); return; }
       const was = s.st;
       // a knock always (re)stuns for the full time: a dizzy statue knocked again never wakes from it
       s.st = 'stun'; s.t = s.tm = P.assist ? 7 : 5; s.vx = 0; s.shake = 0.25; s.hitT = 0.3; s.wu = s.lg = 0; s.pull = undefined;
       // a statue already dizzy slides about two tiles along the floor when knocked again (so it can be knocked onto a mark)
-      if (was === 'stun' && s.ground) s.kx = h.b.face * 330;
+      if (was === 'stun' && s.ground) s.kx = h.b.face * SLIDE;
       sfx('knock');
+      if (was === 'frozen' && s.boss && G.boss?.done) { s.st = 'frozen'; s.shake = 0.25; return; } // a beaten judge's guards stay steps
       if (was === 'frozen') { caption('Its paint cracks and it wakes up again.', 'dora', 2); unfreezeMark(s); }
       else if (!flag('tip:knocked')) { P.flags['tip:knocked'] = true; caption(has('lantern') || flag('boss1') || G.room.area !== 'park' ? 'Stunned! Tab to Enzo, then X to paint it still.' : 'Stunned! It will wake again soon, so slip past.', 'dora', 3); }
     } else if (h.act === 'paint') {
@@ -405,6 +411,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       if (!s) { sfx('whiff'); return; }
       if (s.st === 'stun' && s.ground) {
         s.st = 'frozen'; s.vx = 0; sfx('freeze');
+        if (G.cap && G.cap.text.startsWith('Enzo: X paints')) G.cap = null;
         // painted with any part of it on a mark, it settles on the mark's middle, where the room was built for it to stand
         const hw = ST_SIZE[s.kind].w / 2;
         const m = ents('mark').find((m) => s.x + hw >= m.x * T && s.x - hw <= (m.x + m.w) * T && Math.abs(s.y - (m.y + 1) * T) < 4);
@@ -445,8 +452,12 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (B.hp <= 0) {
       B.done = true; B.on = false; B.anim = 'relent'; P.flags[B.cfg.flag] = true;
       if (B.cfg.id === 'b4') P.flags.craneFree = true; // the crane flies out of the mural after them
-      for (const s of G.st) if (s.boss && s.st !== 'frozen') { s.st = 'stun'; s.t = 999; }
+      // his guards go back to their plinths: only the painted ones stay, as steps that never wake
+      G.st = G.st.filter((s) => !s.boss || s.st === 'frozen');
       for (const g of ents('gate')) if (!G.open[g.id] && gateOpen(g)) G.open[g.id] = true;
+      // his court keeps a way up from now on (a ladder), and nothing in it can hurt any more
+      G.room = roomFor(G.room.id, P.flags); G.shots = [];
+      G.hearts = maxHearts(); toast('Hearts filled up!', 3);
       save();
       talk(B.cfg.outro, 'boss', { then: B.cfg.id === 'b5' ? 'finale' : undefined });
       return;
@@ -474,7 +485,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     const p = B.cfg.perches[B.perch], jx = (p.x + 0.5) * T, jy = (p.y + 1) * T - 110, hb = lead().b;
     const floorY = (r: number, x: number) => { const c = Math.floor(x / T); for (let rr = Math.max(0, r); rr < ROWS; rr++) { const k2 = ch(c, rr); if (k2 === '#' || k2 === '=') return rr * T; } return H; };
     if (k === 'seal') {
-      const tx = clamp(hb.x, 40, W - 40), ty = floorY(Math.floor((hb.y - 1) / T), tx), tt = 1.1, g = 1400;
+      const tx = clamp(hb.x, 40, W - 40), ty = floorY(Math.floor((hb.y - 1) / T), tx), tt = 1.5, g = 1400;
       G.shots.push({ k, x: jx, y: jy, vx: (tx - jx) / tt, vy: (ty - jy - 0.5 * g * tt * tt) / tt, w: 34, h: 34, t: 0, mx: tx, my: ty, warn: tt, live: true });
       sfx('seal');
     } else if (k === 'drop') {
@@ -511,6 +522,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
 
   /* ---------- statues ---------- */
   const CHARGE_WIND = 0.6;
+  /** a dizzy statue knocked again slides off at this speed: about three tiles before it stops */
+  const SLIDE = 520;
   /** a charge that ends (a wall, the end of his walk, running past her, or a blow landed) leaves him dazed and open */
   function daze(s: Statue) {
     s.st = 'stun'; s.t = s.tm = P.assist ? 4 : 3; s.vx = 0; s.kx = 0; s.shake = 0.4; s.face = (s.face * -1) as 1 | -1; s.wu = s.lg = 0;
@@ -570,7 +583,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       else {
         const see = Math.abs(hb.y - s.y) < 40 && Math.sign(hb.x - s.x) === s.face && Math.abs(hb.x - s.x) < 7 * T;
         if (s.kind === 'ox' || s.kind === 'mtiger') {
-          if (s.st === 'walk' && see && s.ground) { s.st = 'charge'; s.t = 0; s.shake = CHARGE_WIND; }
+          if (s.st === 'walk' && see && s.ground && s.calm <= 0) { s.st = 'charge'; s.t = 0; s.shake = CHARGE_WIND; }
         }
         if (s.st === 'charge') s.t += dt;
         // a walker that comes up to her (from either side) turns to her, shakes, then lunges a short way
@@ -634,6 +647,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     P.time += DT;
     G.swapT = Math.max(0, G.swapT - DT); G.calm = Math.max(0, G.calm - DT);
     if (G.flare) { G.flare.t -= DT; if (G.flare.t <= 0) G.flare = null; }
+    if (G.swing) { G.swing.t -= DT; if (G.swing.t <= 0) G.swing = null; }
     if (G.cap) { G.cap.t -= DT; if (G.cap.t <= 0) G.cap = null; }
     if (pressed.swap) swap();
     const h = lead(), f = other();
@@ -649,12 +663,19 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       : { l: held.l, r: held.r, u: held.u, d: held.d, jump: held.jump, jumpP: pressed.jump };
     pressed.jump = pressed.act = pressed.swap = pressed.up = false;
     const wasClimb = h.b.climb, x0 = h.b.x, wasGround = h.b.ground;
-    landAssist(h.b, S);
+    landAssist(h.b, S, busy ? 0 : held.r ? 1 : held.l ? -1 : 0);
     const o = step(h.b, inp, S, can());
     if (h.act === 'knock' && h.af) h.b.face = h.af;
     if (o.jumped) sfx(o.jumped === 'jump' ? 'jump' : o.jumped);
     if (o.landed && o.fallV > 500) sfx('land');
     if (o.wall) gateBump(o.wall);
+    // walking into a painted statue: it is a step now, not a wall to push (said once)
+    if (h.b.ground && (held.l || held.r) && !flag('tip:step')) {
+      const dir = held.r ? 1 : -1;
+      if (G.st.some((q) => { if (q.st !== 'frozen') return false; const fb = frozenBox(q); return Math.abs(h.b.y - (fb.y + fb.h)) < 6 && Math.abs((dir > 0 ? fb.x : fb.x + fb.w) - (h.b.x + dir * HW / 2)) < 6; })) {
+        P.flags['tip:step'] = true; caption('Painted still: now it\'s a step. Jump on it (Space).', G.lead, 3.2);
+      }
+    }
     if (h.id === 'dora' && has('lantern') && held.u && !h.b.climb && !wasClimb && h.b.ground && !h.act && !held.l && !held.r) G.lanternUp = true;
     // the action in progress
     if (h.act) {
@@ -697,8 +718,14 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (G.boss && !G.boss.on && !G.boss.done && !G.dialog) startBoss();
   }
   /** coming down just past the edge of a painted statue: she lands on it, not beside it (its top is a small target) */
-  function landAssist(b: Body, S: Space) {
+  function landAssist(b: Body, S: Space, dir = 0) {
     if (b.ground || b.climb || b.vy <= 0) return;
+    // a ledge corner: coming down with her feet just under the top of the wall she is pushing into, she is lifted onto it
+    if (dir && !b.low) {
+      const top = Math.floor(b.y / T) * T, c = Math.floor((b.x + dir * (HW / 2 + 3)) / T);
+      const nx = b.x + dir * 6;
+      if (b.y - top > 0.5 && b.y - top < 20 && S.solid(c, Math.floor((b.y - 1) / T)) && !S.solid(c, Math.floor((top - 1) / T)) && !blocked(S, nx, top, HW, bodyH(b))) { b.x = nx; b.y = top; b.vy = 0; return; }
+    }
     const ny = b.y + Math.min(PH.maxFall, b.vy + PH.g * DT) * DT;
     for (const s of G.st) {
       if (s.st !== 'frozen') continue;
@@ -776,7 +803,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       talk(FINALE, 'ending', { then: 'ending' });
       return;
     }
-    for (const s of ents('soul')) if (s.v !== 99 && near(s.x, s.y, T * 1.6, T * 1.5)) { now['soul:' + s.id] = true; if (!G.touching['soul:' + s.id]) G.cap = { text: `A soul in the queue: “${s.line}”`, t: 3.6, who: G.lead }; }
+    for (const s of ents('soul')) if (s.v !== 99 && near(s.x, s.y, T * 1.6, T * 1.5)) { now['soul:' + s.id] = true; if (!G.touching['soul:' + s.id] && !P.seen.includes('soul:' + s.id) && (!G.cap || G.cap.flav || G.cap.t < 0.3)) { P.seen.push('soul:' + s.id); G.cap = { text: `A soul in the queue: “${s.line}”`, t: 3.6, who: G.lead, flav: true }; } }
     // hints: one cue where the eye already is (above the hero), only while standing in the spot
     for (const hn of ents('hint')) {
       if (b.x < hn.x * T || b.x > (hn.x + hn.w) * T || b.y < hn.y * T || b.y > (hn.y + hn.h) * T + 1) continue;
@@ -785,7 +812,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       if (hn.flag && !flag(hn.flag)) continue;
       if (hn.noflag && flag(hn.noflag)) continue;
       if (hn.grab && (b.climb || ladderGrab(space(), b, hn.grab) < 0)) continue;
-      if (!G.cap || G.cap.t < 0.3 || G.cap.text === hn.text) G.cap = { text: hn.text, t: 0.35, who: G.lead };
+      if (!G.cap || G.cap.flav || G.cap.t < 0.3 || G.cap.text === hn.text) G.cap = { text: hn.text, t: 0.35, who: G.lead };
     }
     G.touching = now;
     // a door you stand at says what Up does
@@ -943,8 +970,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (a('lantern')) return 'Light the way to the Judge of the Fourth Court.';
     if (f('b1')) return 'Down to the Third Court. Wake the Lantern Boy.';
     if (G.room.area === 'park') return 'Follow Ah Ma: the gate to the Ten Courts is at the far right of the park.';
-    if (G.room.id === 'c1a' && !f('mark:c1a')) return 'Make a step: knock the statue onto the gold mark, then paint it.';
-    if (G.room.id === 'c1b' && !f('mark:c1b')) return 'Open the gate: freeze Ox-Head on the gold mark.';
+    if (G.room.area === 'c12' && !f('mark:c1a')) return 'Make a step: knock the statue onto the gold mark, then paint it.';
+    if (G.room.area === 'c12' && !f('mark:c1b')) return 'Open the gate: freeze Ox-Head on the gold mark.';
     return 'Find the Judge of the Second Court.';
   }
 
