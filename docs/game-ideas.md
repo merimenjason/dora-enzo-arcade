@@ -4,6 +4,22 @@ Ideas for future games that haven't been built yet, newest first. Each comes wit
 
 Painted mock-ups (Codex) are in [`ideas/`](ideas/). There is a page with all of them and their interfaces at https://claude.ai/artifact/4jSWyhexvhzJtC67u7UUzM (private to the owner).
 
+## Courtroom games (11-12-2026)
+
+Four pitches for an original courtroom-argument game set in Singapore: investigate, then question witnesses and present the evidence that a statement can't survive. Dora argues the case; Enzo gathers the evidence. The user picked **Otter Defence** (game 134) and **Lost and Found, Changi** (game 135), built in parallel. The other two are below. Page with all four: https://claude.ai/artifact/A17Jnfimb7QwEBmaktTqaz (private to the owner).
+
+### The Dome, 1956
+
+Mock-up: `ideas/court-dome-1956.webp`.
+
+Trials in the old Supreme Court (now the National Gallery) during the monsoon of 1956. Enzo is a press photographer and his negatives are the evidence. The twist is a darkroom: each negative is tiny, and you have four sheets of photo paper to enlarge parts of it, so you choose where to look. Example: an otter in a linen suit says he was at the Capitol cinema all evening; an enlarged corner of a negative shows him by a harbour street clock at twenty to ten. Cases: a stolen bicycle at Change Alley, a missing ring at the Cathay, a prize fight at Great World, a ship's cargo at Clifford Pier. Dora wears a black advocate's gown with white bands; Enzo a waistcoat and a twin-lens reflex camera. The judge is an old tortoise.
+
+### Birdsong Court
+
+Mock-up: `ideas/court-birdsong.webp`.
+
+At an HDB estate's bird-singing corner, a prize zebra dove is accused of being swapped for a ringer before the contest. The evidence is sound: testimony and tapes play as a waveform you can scrub, and the contradictions are in the background (a train, a school bell, the rubbish truck). Example: a rival says he recorded the dove at dawn on Tuesday, but a train passes behind the song before the line opens. Dora wears a short-sleeved batik shirt and carries a cassette recorder; Enzo a white singlet and a cage hook pole. The judge is an old mynah in spectacles.
+
 ## More Haw Par games (11-12-2026)
 
 Four pitches for games in the Haw Par Villa world that aren't metroidvanias, all in the painted-concrete look of Haw Par Afterhours. The user picked **Court Clerk**, built as game 133 (`docs/court-clerk.md`). The other three are below. Page with all four: https://claude.ai/artifact/PoUH1h2uvKSbuYNdzaqCyr (private to the owner).
