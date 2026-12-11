@@ -615,6 +615,19 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(CUP_INVITE.some(([w]) => w === 'tukae'), 'Tukae speaks in the invitation');
   { const old = parseSave(JSON.stringify({ coins: 99, beaten: { gecko2: true, boar: true }, stars: { boar: true, nope: true }, bests: { heron: { margin: 22, rally: 9, perfect: 40 } } }));
     ok(old.beaten.boar && old.stars.boar && !old.stars.nope && old.bests.heron.margin === 22, 'cup progress, stars and bests load'); }
+  // the side-grade shoes in the cup, with Tukae on the team: the look on court, the traits in the engine, a match that
+  // plays to a result in sets, and Tukae's steadying still stacking with the Nanyang's smaller spot
+  { const { makeBot, PROF, wear } = await import('./takraw-bot.mjs');
+    for (const i of [3, 4, 5]) {
+      const look = SHOES[i].look, sv = { ...s3(), ...wear(i), beaten: { ...s3().beaten, gecko2: true }, mate: 'tukae' };
+      const g = fresh(7, sv), m = fresh(7, { ...sv, ...wear(2) }); g.startMatch(CUP[0], true); m.startMatch(CUP[0], true);
+      ok(g.G.bo3 && g.G.mateNow.id === 'tukae' && g.viewNow().actors.find((a) => a.k === 'dora').spr === `dora-${look}` && g.viewNow().actors.find((a) => a.k === 'enzo').spr === `enzo-${look}`, `${look}: a cup match with Tukae, Dora and Enzo in the ${look} look`);
+      ok(i !== 4 || Math.abs(g.blockReach() - m.blockReach() - .3) < 1e-12, 'Adidas: the block 0.3 m wider in the cup too');
+      g.G.lostLast = m.G.lostLast = true; ok(i !== 3 || Math.abs(g.perfR('recv') - m.perfR('recv') * .88) < 1e-12, 'Nanyang: Tukae\'s steadying and the smaller spot stack');
+      g.beforeStep = makeBot(g, PROF.good, rng(5)); let done = false;
+      for (let k = 0; k < 120 * 60 * 15 && !done; k++) { g.step(1 / 120); if (drain(g).some((e) => e.type === 'result')) done = true; }
+      ok(done && g.G.won.us + g.G.won.them >= 2, `${look}: the cup match plays out in sets (${g.G.won.us}–${g.G.won.them})`);
+    } }
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
