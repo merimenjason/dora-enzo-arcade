@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -142,6 +142,7 @@ Listed in arcade-menu order.
 | 130 | Takraw | `/takraw` | Action sepak takraw |
 | 131 | The Ship: Marina Bay Sands | `/the-ship` | Metroidvania platformer |
 | 132 | Haw Par Afterhours | `/haw-par` | Metroidvania |
+| 133 | Court Clerk | `/court-clerk` | Deduction |
 
 ## Run
 
@@ -2025,6 +2026,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:haw-par` runs the engine suite (movement numbers, every ability, knock and freeze-as-platform, saves, locked gates explaining themselves, paired exits and map connectivity at every stage of progress) and the quick bot. `npm run bot:haw-par` plays the whole game from New game to Ah Ma through the real keys, with a human-like reaction delay and Assist on. `npm run test:e2e:haw-par` (with `npm run dev`) presses every action and clicks every button in muted Chromium, checks overlay text contrast, and plays New game through the First Court and past Ox-Head in the Hall of the Mirror through the Second Court's two marks, beats the Judge of the Second Court, wakes the Lantern Boy, crosses the Dark Gap, solves the Black Stair and crosses the Fourth Court's rebar (with one deliberate fall that must land back on the last ledge), and is knocked flat on purpose after the judge to prove there is no softlock, with real keys and no debug hooks.
 
 **Docs:** [`docs/haw-par.md`](docs/haw-par.md). Engine in [`lib/haw-par-game.ts`](lib/haw-par-game.ts), rooms in [`lib/haw-par-world.ts`](lib/haw-par-world.ts), physics in [`lib/haw-par-phys.ts`](lib/haw-par-phys.ts), planner in [`lib/haw-par-plan.ts`](lib/haw-par-plan.ts), Canvas 2D drawing in [`lib/haw-par-scene.ts`](lib/haw-par-scene.ts), page in [`app/haw-par/page.tsx`](app/haw-par/page.tsx), painted art in `public/haw-par/`.
+
+### 133 · Court Clerk (`/court-clerk`)
+
+**Play:** a deduction game at the Second Court of Haw Par Villa's underworld. The King's clerk is on leave, so Dora takes the desk for the night shift and Enzo runs the errands. Each soul arrives with a ledger page of pictures showing what they did; send them through the one gate of ten that matches (Trays, Queues, Chope, Litter, Durians, The Wheel, Loud Phones, Free Samples, Fibs, Rude Words) and press the red Stamp. Each of the ten days adds one new thing: the ledger (day 1), an ink blot and a witness statue (2), Enzo's scroll, which is always true (3), two witnesses who disagree (4), the wrong soul, who goes to The Wheel (5), witnesses who only heard it (6), two deeds on one page, where the scroll picks the real one (7), the soul's own excuse, and Fibs for a lie (8), a busy night with every gate (9) and the King's own kaya toast (10). There is no clock. The King's frown moves only on a wrong send, which also says which clue pointed elsewhere; three wrong sends in a day adjourn the court and the day starts again. A day with no wrong sends earns a gold star in the stamp book. Sentences are comic (a mountain of trays to stack, a very long queue to stand in) and never show harm.
+
+**Controls:** mouse: click a gate, the witness statues, Enzo's button and the Stamp. Keys: `1`–`9` and `0` pick a gate, `W` asks the witnesses in turn, `E` sends Enzo for the scroll, `Enter` or `Space` stamps (and moves on from a verdict), `Esc` pauses. Progress (days done, stars, sound) is saved in `localStorage` under `court-clerk-v1`.
+
+**Tests:** `npm run test:court-clerk` runs the engine suite (every case has exactly one consistent gate, every wrong open gate has a "why" line that names the clue, each day adds exactly its gates and its first case uses the new thing, frown and adjourn, determinism and the save loader) and the bot. `npm run bot:court-clerk` plays all ten days with the rule-based solver and checks that idling never moves the frown. `npm run test:e2e:court-clerk` (dev server running, muted Chromium) clicks every action from the menu card through the ending, checks every pose moves and the text on every card is readable.
+
+**Docs:** [`docs/court-clerk.md`](docs/court-clerk.md). Engine and cases in [`lib/court-clerk-game.ts`](lib/court-clerk-game.ts), sprite atlas in [`lib/court-clerk-atlas.ts`](lib/court-clerk-atlas.ts), page in [`app/court-clerk/page.tsx`](app/court-clerk/page.tsx) with [`court-clerk.css`](app/court-clerk/court-clerk.css) and WebAudio sound in [`sound.ts`](app/court-clerk/sound.ts). Painted art in `public/court-clerk/`.
 
 ## Validation
 

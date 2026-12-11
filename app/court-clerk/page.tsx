@@ -84,7 +84,7 @@ export default function CourtClerkPage() {
   }, []);
 
   const s = sRef.current;
-  const c = s && screen === 'court' ? current(s) : null;
+  const c = s && (screen === 'court' || screen === 'intro') ? current(s) : null;
   const stampFx = fxOf('stamp');
   const busy = !!stampFx && now - stampFx.at < 950;
   const verdictShown = !!s && (s.phase === 'right' || s.phase === 'wrong' || s.phase === 'adjourned') && !busy;
@@ -134,7 +134,8 @@ export default function CourtClerkPage() {
     }
     if (pn) return;
     const tgt = e.target as HTMLElement | null;
-    if ((k === 'Enter' || k === ' ') && tgt && tgt.tagName === 'BUTTON' && !tgt.classList.contains('cc-click')) return; // a focused button presses itself
+    // a focused card or menu button presses itself; desk buttons (gates, ledger, Enzo, statues) leave Enter/Space to the stamp
+    if ((k === 'Enter' || k === ' ') && tgt && tgt.tagName === 'BUTTON' && !tgt.matches('.cc-click, .cc-gate, .cc-stamp, .cc-enzo-btn, .cc-ledger')) return;
     if (scr === 'intro' && (k === 'Enter' || k === ' ')) { e.preventDefault(); openCourt(); return; }
     if (scr === 'court') {
       const st = sRef.current; if (!st) return;
@@ -153,7 +154,7 @@ export default function CourtClerkPage() {
   const poses = useMemo(() => {
     if (!s || !c) return null;
     const st = stampFx ? now - stampFx.at : Infinity;
-    const after = st >= 950 ? st - 950 : -1; // time since the verdict showed
+    const after = stampFx && st >= 950 ? st - 950 : -1; // time since the verdict showed
     const ok = stampFx?.ok;
     // Dora
     let dora: [string, number], doraAnim = 'read';
@@ -255,7 +256,7 @@ export default function CourtClerkPage() {
         <span className="cc-ledger-cap">Ledger</span>
       </div>
       <button type="button" className={'cc-stamp' + (s.pick != null && s.phase === 'case' ? ' cc-ready' : '')} onClick={doStamp} disabled={s.pick == null || busy || verdictShown} aria-label="Stamp: send the soul through the picked gate (Enter)">
-        <Spr sheet="ui" i={0} h={150} className={busy ? 'cc-thump' : ''} /><span>Stamp <kbd>Enter</kbd></span>
+        <Spr sheet="ui" i={0} h={130} className={busy ? 'cc-thump' : ''} /><span>Stamp <kbd>Enter</kbd></span>
       </button>
       {canSendEnzo(s) && (
         <button type="button" className="cc-enzo-btn" onClick={doEnzo} disabled={s.scroll || busy || verdictShown} aria-label="Send Enzo to the scene for the scroll (E)">

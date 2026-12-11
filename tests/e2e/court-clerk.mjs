@@ -65,7 +65,7 @@ const stampRight = async () => {
   await page.keyboard.press('Enter');
   await until((s) => s.phase !== 'right', 'after verdict');
 };
-const clearDay = async () => { for (let i = 0; i < 6; i++) { const s = await st(); if (s.screen !== 'court' || s.phase === 'dayDone') break; if (s.phase !== 'case') { await page.keyboard.press('Enter'); await wait(200); continue; } await stampRight(); } };
+const clearDay = async () => { for (let i = 0; i < 20; i++) { const s = await st(); if (s.screen !== 'court' || s.phase === 'dayDone') break; if (s.phase !== 'case') { if (await page.locator('.cc-verdict').count()) await page.keyboard.press('Enter'); await wait(250); continue; } await stampRight(); } };
 const openCourt = async () => { await until((s) => s.screen === 'intro', 'intro card'); await readable('intro card'); await page.keyboard.press('Enter'); await until((s) => s.screen === 'court', 'court open'); await wait(700); };
 
 // ---- menu card and the title
@@ -164,7 +164,7 @@ await clearDay(); await until((x) => x.screen === 'done', 'day 4 stamped'); awai
 await openCourt(); s = await st(); ok(s.answer === 6, 'day 5 opens with an innocent soul');
 await page.keyboard.press('e'); await until((x) => x.poses?.enzoAnim === 'holdScroll', 'scroll', 5000);
 ok(await page.locator('.cc-scroll-pics .cc-pic').count() === 2, 'the scroll shows the culprit too'); await shot('11-wheel');
-await pickByKey(6); await page.keyboard.press('Enter'); await until((x) => x.phase === 'right', 'The Wheel'); await page.keyboard.press('Enter');
+await pickByKey(6); await page.keyboard.press('Enter'); await until((x) => x.phase === 'right', 'The Wheel'); await page.locator('.cc-verdict').waitFor(); await page.keyboard.press('Enter');
 await clearDay(); await until((x) => x.screen === 'done', 'day 5 stamped'); await btn('Day 6').click();
 
 // ---- day 6: heard, not seen

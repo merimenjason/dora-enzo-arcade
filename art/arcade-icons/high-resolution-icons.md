@@ -312,6 +312,14 @@ Source: [single-haw-par.png](single-haw-par.png), variant a of two. Output: [haw
 Game: Haw Par Afterhours, a night-time adventure in Haw Par Villa, Singapore's park of brightly painted concrete statues. Prop: one small chunky painted-concrete statue of a smiling round tiger (glossy orange with simple dark stripes) sitting on a little red plinth, with a small round red paper lantern hanging from a short pole beside it. Dora holds the lantern pole and smiles; Enzo holds up a small paintbrush with a dab of jade-green paint. DORA is ivory-white with ruby eyes and wears only a tiny red lantern-festival scarf; ENZO is soft grey with black eyes and wears only a tiny indigo scarf. Nothing else on either of them.
 ```
 
+### court-clerk (house style)
+
+Source: [single-court-clerk.png](single-court-clerk.png), variant a of two. Output: [court-clerk.png](../../public/arcade/icons/court-clerk.png). Painted on 11-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`) and image 2 (`market.png`) and no previous icon. Variant b was dropped for its spark lines. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath, Clocktower and Haw Par.
+
+```text
+Game: Court Clerk, a gentle deduction game at a painted underworld court in Haw Par Villa, Singapore. Prop: one small chunky red lacquered clerk's desk with a big round red seal stamp on it and a little open ledger book. Dora sits at the desk holding the seal stamp up, smiling proudly; Enzo stands beside the desk holding up a small rolled-open parchment scroll, grinning. DORA is ivory-white with ruby eyes and wears only a small dark-blue official robe and a tiny black scholar's cap; ENZO is soft grey with black eyes and wears only a small red runner's vest. Nothing else on either of them: no bandana, no scarf, nothing else on their heads.
+```
+
 ## Superseded first icons for games 131 and 132
 
 ### the-ship
