@@ -161,3 +161,19 @@
 .tk-root .tk-bug .tk-setcols{display:flex;gap:0;font-size:max(11px,1em)}
 .tk-root .tk-bug .tk-setcols i{font-style:normal;text-align:center;min-width:2.9em}
 .tk-root .tk-bug .tk-setcols i+i{text-align:right;min-width:3.2em}
+/* the shoes' numbers, so the pairs compare at a glance: speed and jump pips, then a side-grade's own trait */
+.tk-root .tk-card .tk-stats{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin-top:5px;font:600 14px/1.2 Barlow,sans-serif}
+.tk-root .tk-card .tk-stat{display:contents}
+.tk-root .tk-card .tk-stat b{font-weight:700;color:var(--soft)}
+.tk-root .tk-card .tk-stat > .tk-val{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+.tk-root .tk-card .tk-pips{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}
+.tk-root .tk-card .tk-pips i{width:16px;height:8px;border-radius:2px;background:rgba(255,255,255,.22)}
+.tk-root .tk-card .tk-pips i.tk-f{background:var(--gold)}
+.tk-root .tk-card .tk-stat em{font-style:normal;font-weight:700}
+.tk-root .tk-card .tk-plus{color:#8fe39a}
+.tk-root .tk-card .tk-minus{color:#ff9d8a}
+.tk-root .tk-card.tk-on .tk-stat b{color:#17150e}
+.tk-root .tk-card.tk-on .tk-pips i{background:rgba(0,0,0,.2)}
+.tk-root .tk-card.tk-on .tk-pips i.tk-f{background:#17150e}
+.tk-root .tk-card.tk-on .tk-plus{color:#145a1f}
+.tk-root .tk-card.tk-on .tk-minus{color:#8a1c0c}

@@ -4,9 +4,9 @@
 // lib/takraw-data.ts. Test hooks: window.__tk() reads the game, window.__tkBot runs at the start of every sim step,
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type Club, type Line, type VenueId } from '@/lib/takraw-data';
+import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON2, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type Club, type Line, type VenueId } from '@/lib/takraw-data';
 import { CH_BONUS, CUP, CUP_INVITE, MATE_OPENS, ROUNDS, WIN_BONUS, seasonOf } from '@/lib/takraw-data';
-import { BO3, GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
+import { BO3, GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { DRAWN, IMG, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import { createRaga, type Raga, type RagaResult } from '@/lib/takraw-raga';
@@ -253,9 +253,12 @@ export default function TakrawPage() {
           return <div key={m.id} className="tk-mrow"><button type="button" className={`tk-card ${P.mate === m.id ? 'tk-on' : ''}`} data-m={m.id} onClick={() => { G.setMate(m.id); flush(); loadSet([G.mateSel().spr], POSES); refocus(); }}><img src={m.img} alt="" /><span><strong>{m.name} · {m.kind}</strong>{m.perk}{t > 0 && <span className="tk-lv">{TRAIN_COSTS.map((_, j) => <i key={j} className={j < t ? 'tk-f' : ''} />)}</span>}</span></button>
             {open && <button type="button" className="tk-train" data-t={m.id} disabled={max || P.coins < cost} onClick={() => { G.trainMate(m.id); flush(); refocus(); }}><strong>{max ? `${m.name} fully trained` : `Train ${m.name} · level ${t + 1} · ${cost} coins`}</strong><small>{m.train}</small></button>}</div>; })}</div>; }
     if (tab === 'kit') return <div className="tk-list">
-      {SHOES.map((s, i) => { const own = i <= P.shoes, on = P.shoesOn === i, buyable = i === P.shoes + 1;
+      {SHOES.map((s, i) => { const own = shoeOwned(P, i), on = P.shoesOn === i, st = G.shoeState(i), buyable = st === 'buy';
+        const stats = <span className="tk-stats">{shoeStats(s).map(([k, n, t, good]) => <span key={k} className="tk-stat"><b>{k}</b><span className="tk-val">{n >= 0 ? <span className="tk-pips">{[0, 1, 2, 3].map((j) => <i key={j} className={j < n ? 'tk-f' : ''} />)}</span> : null}{t && <em className={good ? 'tk-plus' : 'tk-minus'}>{t}</em>}</span></span>)}</span>;
+        const body = (note: string) => <><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}{stats}<span className="tk-look"><img src={`/takraw/dora${s.look ? '-' + s.look : ''}-ready.webp`} alt="" />{s.kit}</span><span className="tk-buy">{note}</span></span></>;
+        if (st === 'locked') return <div key={s.n} className="tk-card tk-locked" data-s={i}>{body(s.side === 'pro' ? 'Opens when you win the night league' : `Opens once you own ${SHOES[LADDER - 1].n.split(' ')[0]}`)}</div>;
         const note = on ? 'Wearing' : own ? 'Owned · tap to wear' : buyable ? `Buy · ${s.cost} coins` : `Buy ${SHOES[i - 1].n.split(' ')[0]} first`;
-        return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); loadSet([G.kitSpr('dora'), G.kitSpr('enzo')], POSES); refocus(); }}><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}<span className="tk-look"><img src={`/takraw/dora${s.look ? '-' + s.look : ''}-ready.webp`} alt="" />{s.kit}</span><span className="tk-buy">{note}</span></span></button>; })}
+        return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); loadSet([G.kitSpr('dora'), G.kitSpr('enzo')], POSES); refocus(); }}>{body(note)}</button>; })}
       {UPGRADES.map((u) => { const lv = P[u.id], open = G.proOpen(), max = lv >= u.costs.length, locked = !max && lv >= u.pro && !open, cost = max ? 0 : u.costs[lv];
         if (u.pro === 0 && !open) return <div key={u.id} className="tk-card tk-locked" data-u={u.id}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-buy">Opens when you win the night league</span></span></div>;
         const note = max ? 'Max level' : locked ? 'Pro levels open when you win the night league' : `${lv >= u.pro && u.pro > 0 ? 'Pro level' : 'Level'} ${lv + 1} · ${cost} coins`;

@@ -2,7 +2,7 @@
 // casual and idle logic as the prototype's browser bot (reaction delay, position noise, block timing noise, late blocks
 // against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
-//     [--kit mid] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--daily [--days N] [--from YYYY-MM-DD]]
+//     [--kit mid|pro] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--shoes N] [--daily [--days N] [--from YYYY-MM-DD]]
 //     [--season3] [--mate tukae]
 // --daily plays the daily rally instead: one game to 11 a day for N days from a fixed date (never today, so CI is
 // stable), each on the day's club, court and dice, and checks wins, minutes and coins a minute against the story.
@@ -10,15 +10,20 @@
 // with both seasons won; the score printed is in sets, and each run reports the minutes and the coach's challenges met.
 // --kit mid plays with the kit a player has by season two (Asics, level 2 of the first five upgrades); --venue picks the
 // court (`story` plays each week where the league plays it, the default with --season2); --sunback is the share of
-// spike calls the bot makes with X, early enough to count.
+// spike calls the bot makes with X, early enough to count. --kit pro is the end-game kit a player has once the
+// league is won (Mizuno, level 3 of the first five upgrades, Tiger Balm, MILO and the headband at 1). --shoes N wears
+// SHOES[N] (owned for the match: a side-grade is added to `pairs`), so each pair can be set against Mizuno.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS as S1, CUP, SEASON2, VENUE_OF } from '../.checks/takraw-data.js';
+import { CLUBS as S1, CUP, LADDER, SEASON2, SHOES, VENUE_OF } from '../.checks/takraw-data.js';
 import { addDays, dailyOf, DAILY_GOALS } from '../.checks/takraw-daily.js';
 
 const season2 = process.argv.includes('--season2'), season3 = process.argv.includes('--season3'), CLUBS = season3 ? CUP : season2 ? SEASON2 : S1;
 /** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
-export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 } };
+export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 },
+  pro: { shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3, balm: 1, milo: 1, band: 1 } };
+/** the save fields that wear SHOES[i] (and own it) */
+export const wear = (i) => i == null || Number.isNaN(i) ? {} : i < LADDER ? { shoes: i, shoesOn: i } : { shoes: LADDER - 1, shoesOn: i, pairs: [SHOES[i].look] };
 
 export const PROF = { casual: { react: .35, sd: .085, pos: .35, lateBlock: .6 }, good: { react: .22, sd: .045, pos: .2, lateBlock: .85 }, idle: null };
 
@@ -60,7 +65,7 @@ export function makeBot(g, P, random, sun = 0) {
 
 /** one quick match from a fresh save; returns the score and the point log */
 export function play(ci, profile = 'casual', seed = 1, o = {}) {
-  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
+  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...wear(o.shoes), ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
     ...(season3 ? { beaten: Object.fromEntries([...S1, ...SEASON2].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}) };
   const g = createTakraw({ seed, save }), P = PROF[profile];
   if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0);
@@ -107,14 +112,14 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
-  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 || season3 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai') };
+  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 || season3 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai'), shoes: arg('--shoes', null) == null ? null : +arg('--shoes') };
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {
     const rows = []; for (let s = 1; s <= seeds; s++) rows.push(play(ci, profile, s, o));
     res[CLUBS[ci].id] = rows;
     const won = rows.filter((r) => r.us > r.them).length, mean = (k) => (rows.reduce((a, r) => a + r[k], 0) / rows.length).toFixed(1);
-    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
+    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''}${o.shoes != null ? ' ' + SHOES[o.shoes].n : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
     for (const r of rows) assert.ok(r.done, `${CLUBS[ci].id} seed match finished`);
     if (season3) { const w = rows.filter((r) => r.us > r.them), chal = w.filter((r) => r.ch && r.ch.done).length;
       console.log(`           sets ${rows.map((r) => r.setScores.map(([a, b]) => `${a}-${b}`).join(',')).join('  ')}\n           coach's challenge met in ${chal}/${w.length} wins`); }

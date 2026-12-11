@@ -153,12 +153,21 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 ## Kit and teammates
 
-- **Shoes**:
+- **Shoes**, the ladder, bought in order:
   - Bata (free);
   - Asics (30 coins), which must be bought before Mizuno;
   - Mizuno (70 coins).
 
-  Better shoes run faster and jump higher. Shoes bought once can be worn again for free.
+  Each runs faster than the one before (`spd`: +0.45 and +0.9 m/s on 4.4, so 10% and 20%) and jumps higher (`jump`). Shoes bought once can be worn again for free, and a pair can be swapped in the shop between matches.
+
+  **Side-grades** (added 11-12-2026), so choosing shoes is a real choice: none is better than Mizuno at everything, each is better at one thing and pays for it. They are bought apart from the ladder, in any order once open, and each has one trait of its own on `SHOES` (`perf`, `block`, `kill`; `dig` is supported but unused):
+  - **Nanyang 205-S** (80 coins), opens once Mizuno is owned: run 30% faster (`spd` 1.3), but the perfect spot is 12% smaller on every kick (`perf` 0.88). Nanyang is the Thai canvas shoe with the green natural-rubber sole that sepak takraw players wear from kampung courts to national teams.
+  - **Adidas court shoes** (110 coins), with the end-game kit: jump highest (`jump` 1.0), and Dora's block reaches 0.3 m wider (`block`), but run only 10% faster (`spd` 0.45).
+  - **Vans Old Skool** (110 coins), with the end-game kit: the rivals' odds of digging our spikes are 30% lower (`kill` 0.7), but run only 10% faster. Malaysia's Farhan Adam played the 2024 Sepak Takraw World Cup in Vans.
+
+  Jump only sets how high and how long a player is in the air (it is drawn, and a player in the air cannot run), so no pair's trade is in its jump; the shop text names the real trait, and Mizuno's line now says "jump high", since Adidas jumps highest. Before they open, the side pairs show greyed with "Opens once you own Mizuno" or "Opens when you win the night league". The shop shows each pair's numbers so they compare at a glance: speed and jump as four pips (`shoeStats` in the engine) and a side pair's trait, green where it helps and red where it costs.
+
+  The save keeps `shoes` as the ladder (0 to 2) and adds an optional `pairs` list of the side pairs owned (`'nanyang'`, `'adidas'`, `'vans'`), read field by field by `parseSave` without a key bump: unknown names are dropped, a pair worn must be owned, and old saves load unchanged. Reset clears it. The trait numbers are ×1 or +0 for the ladder's pairs, so with Bata, Asics or Mizuno worn every bot log is byte-identical (checked for both seasons, the fresh and mid kits and all three ladder pairs, and the raga bots). The raga circle uses a pair's speed and `perf`, so the Nanyang is faster there too but with a smaller spot; no pair earns faster than the slowest quick match (good bot with full kit: 8.38 a minute in Nanyang, 8.85 in Adidas or Vans, 8.79 in Mizuno).
 - **Upgrades**, three levels each:
   - McDavid knee guards (15/30/50): bigger perfect spot and reach on digs;
   - Mueller ankle tape (10/25/45): bigger perfect spot;
@@ -191,11 +200,16 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Ah Boon: the block 0.08 m wider, and the team 3% less slow;
   - Tukae: the calm spot 8% bigger again.
 
-  Everything end-game together costs 2,320 coins, and training Tukae 180 more once the cup opens; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
-- **The kit on court** (added 11-12-2026; visuals only, no numbers changed, so the bot logs are byte-identical). The shoes worn (`P.shoesOn`) dress Dora and Enzo in one of three looks (`look` on each of `SHOES`, `LOOKS` in `lib/takraw-data.ts`):
+  Everything end-game together costs 2,540 coins, the Adidas and Vans included, and training Tukae 180 more once the cup opens; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
+- **The kit on court** (added 11-12-2026; visuals only, no numbers changed, so the bot logs are byte-identical). The shoes worn (`P.shoesOn`) dress Dora and Enzo in one of six looks (`look` on each of `SHOES`, `LOOKS` in `lib/takraw-data.ts`):
   - Bata: the **training kit**, the plain sprites (`dora-ready.webp`);
   - Asics: the **club kit**, Asics court shoes, black McDavid knee guards and ankle tape (`dora-club-*.webp`, `enzo-club-*.webp`);
-  - Mizuno: the **pro kit**, Mizuno court shoes, the knee guards and tape, Under Armour compression sleeves and a white headband (`dora-pro-*.webp`, `enzo-pro-*.webp`).
+  - Mizuno: the **pro kit**, Mizuno court shoes, the knee guards and tape, Under Armour compression sleeves and a white headband (`dora-pro-*.webp`, `enzo-pro-*.webp`);
+  - Nanyang: the pro kit with black Nanyang canvas shoes on green soles and a green headband (`dora-nanyang-*`, `enzo-nanyang-*`);
+  - Adidas: the pro kit with red Adidas shoes and black compression sleeves with three white stripes (`dora-adidas-*`, `enzo-adidas-*`);
+  - Vans: the pro kit with black Vans Old Skools and a black-and-white checkerboard headband (`dora-vans-*`, `enzo-vans-*`).
+
+  The side pairs' looks are the pro kit with two things changed, the shoes and one touch that fits the brand, since a player wearing them has won the league; the knee guards, tape and the rest stay where they are. The shop paintings of the three new pairs are `shoe4.webp` to `shoe6.webp`.
 
   The knee guards are painted black with a cream pad, not all cream like the shop painting, so they show on Dora's cream-white fur. Teammates and rivals keep their sprites, and the raga circle keeps Dora in the training kit (its `raga-dora-*` poses have no kit versions). The engine puts the look in each actor's `spr` (`kitSpr`: `dora-club`, `enzo-pro`), so every recorded view carries it and a replay shows what was worn. The scene sizes a look's frames from the plain `ready` pose, and falls back to the plain pose while a look is loading. Under each pair of shoes the shop says what the look adds, beside a small picture of Dora in it.
   - The **Marathon competition ball** (`ballpro.webp`, the upgrade's own painting) replaces the plain ball on court from ball level 1: buying the ball is buying that ball, and the later levels are the same ball. The view carries it as `ball.pro`.
@@ -206,7 +220,7 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 Each of the 18 sprite sets (Dora, Enzo, six teammates, seven league clubs and three cup clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
 
-Dora's 16 poses and Enzo's 17 are painted again for each kit look, `club` and `pro` (66 frames, `<spr>-<look>-<pose>.webp`; Codex, 11-12-2026). Each strip was painted over a reference strip laid out from the plain poses at their true relative size, with the shop paintings of the kit beside it and, after the first strip of a look, that look's run strip, so the kit is the same on every pose (Enzo's pro head, feed and toss strip was painted before the run strip and only had the shop paintings). A strip is cut with one scale factor, fitted so its frames are as tall as the plain poses, and every frame is checked against its plain pose: height within 6%, width within 12%, and the middle of the painted area within 6% of the width, since `drawActor` anchors a sprite at its bottom centre. So a look switches without popping, and the run cycle steps as the plain one does.
+Dora's 16 poses and Enzo's 17 are painted again for each kit look, `club`, `pro`, `nanyang`, `adidas` and `vans` (165 frames, `<spr>-<look>-<pose>.webp`; Codex, 11-12-2026). The three side-grade looks were painted over reference strips of the **pro** look (not the plain poses), so the only changes are the shoes and the one touch, with the new shop painting beside it and, after the first strip, that look's run strip; their frames are cut and checked against the plain poses the same way. Codex ran out of quota partway, so four of the 30 strips (Dora's Nanyang kick, serve, set, land, spike, block, dig, cheer and sad, and Enzo's Vans kick, serve and set) were painted by Antigravity over the same references and prompt, on a flat magenta backdrop keyed out to alpha; they sit beside the Codex frames without standing out at court size. Each strip was painted over a reference strip laid out from the plain poses at their true relative size, with the shop paintings of the kit beside it and, after the first strip of a look, that look's run strip, so the kit is the same on every pose (Enzo's pro head, feed and toss strip was painted before the run strip and only had the shop paintings). A strip is cut with one scale factor, fitted so its frames are as tall as the plain poses, and every frame is checked against its plain pose: height within 6%, width within 12%, and the middle of the painted area within 6% of the width, since `drawActor` anchors a sprite at its bottom centre. So a look switches without popping, and the run cycle steps as the plain one does.
 
 ## The crowd
 
@@ -237,15 +251,15 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 
 ## Tests
 
-- `npm run test:takraw` runs `tests/takraw.mjs`, the rules suite: scoring, the serve, win by two, the cap, coins, story progress, the save loader, the kit shop, drills passing and failing, and determinism. It then runs a quick bot sweep.
+- `npm run test:takraw` runs `tests/takraw.mjs`, the rules suite: scoring, the serve, win by two, the cap, coins, story progress, the save loader (old saves load unchanged with the side pairs' `pairs` field), the kit shop (the ladder, the side pairs opening and bought in any order, free swaps, Reset), the side pairs' traits reaching the engine, a bot match in each new look drawing every pose in that look, drills passing and failing, and determinism. It then runs a quick bot sweep.
 - `npm run bot:takraw` runs `tests/takraw-bot.mjs`, with eight seeds a club by default. It uses a human-like bot: reaction delay and position noise, a spike call some time after it reacts, block timing noise, and a late block against fakes. With touches automatic, position decides most points.
   - The casual bot beats the first six clubs.
   - The Geckos are close: on 09-12-2026, after the change to automatic touches, the casual bot won 6 of 8 against the Geckos and 4 of 8 against the season-two Geckos, who spike faster (0.5 s) and aim better (0.75) than in season one.
   - An idle player loses every match, scoring at most 10 from rival errors and balls hit straight at a player.
 
-  The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close. Season two plays each week at its story court (`--venue story`, the default there); `--venue home|voiddeck|hall` forces one. `--kit mid` gives the bot a mid-season kit (Asics, level 2 of each upgrade); the thresholds are only meant for the default fresh save. `--sunback 0..1` has the bot call that share of Dora's spikes as sunbacks.
+  The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close. Season two plays each week at its story court (`--venue story`, the default there); `--venue home|voiddeck|hall` forces one. `--kit mid` gives the bot a mid-season kit (Asics, level 2 of each upgrade); the thresholds are only meant for the default fresh save. `--sunback 0..1` has the bot call that share of Dora's spikes as sunbacks. `--kit pro` is the end-game kit (Mizuno, level 3 of the first five upgrades, Tiger Balm, MILO and the headband at 1); `--shoes N` wears `SHOES[N]` on top of any kit, so each pair can be set against Mizuno. `tests/takraw-raga-bot.mjs --kit --shoes N` does the same in the circle.
 - `tests/takraw-daily.mjs` (in `npm run test:takraw` and `npm test`) checks the daily: SG dates at 23:59:59 and 00:00:00 +08 and a UTC time either side, day arithmetic over months, years and a leap day, the same match for the same date and four pinned days, a year of days (every club 51 to 53 days, every court a third, every goal 25 or more, the Geckos exactly on Sundays, no high-set goal in the hall), a game to 11 with deuce and the cap at 13 (a quick match still to 21), the paid go's coins, practice paying nothing, the goal ticker, leaving and closing the page booking a loss, the streak (wins, a loss, a missed day, two plays a day, month and year rollover, pruning), a match across midnight booked on its first day, the same dice after other matches on the engine, and old saves loading with no daily field. `node tests/takraw-bot.mjs --daily` plays a daily a day from a fixed date (never today, so CI is stable; `--days`, `--from`): the casual bot must win at least 75% in 1.5 to 3.5 minutes of play and earn less a minute than in the league; idle must lose every one. `--quick` (14 days) runs in `npm test`.
-- `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load. With a season-two save it picks the void deck in Quick match, calls sunbacks with `X` and waits for the crowd to clap and stand, then plays the hall. With a champion save it wears each pair of shoes in turn and checks that the shop shows each look, that Dora and Enzo are drawn in the look's sprites, that the competition ball and the owned 100PLUS, Tiger Balm and MILO appear, and that a replay keeps the look.
+- `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load. With a season-two save it picks the void deck in Quick match, calls sunbacks with `X` and waits for the crowd to clap and stand, then plays the hall. With a champion save it wears each pair of shoes in turn and checks that the shop shows each look, that Dora and Enzo are drawn in the look's sprites, that the competition ball and the owned 100PLUS, Tiger Balm and MILO appear, and that a replay keeps the look. With a champion's save that owns Mizuno it buys the Nanyang, Adidas and Vans, plays a rally in each and checks Dora and Enzo are drawn in its look, checks that every shoe card shows its speed and jump pips and trait with text that contrasts with the card, swaps back to Mizuno and Nanyang for free, and reloads with the pair still worn. On a fresh save it checks the side pairs are shown locked and that Mizuno opens the Nanyang.
 
 Casual-bot means over 30 seeds, season one, at the port and on 11-12-2026 (after the move to automatic touches and the later rule changes; this branch leaves season one byte-identical):
 
@@ -288,6 +302,29 @@ The cup was tuned on 11-12-2026 with `--season3 --kit mid`, since by the cup a p
 Match length against a game to 21 with the same club, kit and bot (casual, mid kit, 24 seeds): the Wild Boars 4.69 min against 4.20 (1.12×), the Colugos 6.96 against 5.48 (1.27×), the Herons 7.05 against 5.51 (1.28×). With sets to 15 the same matches took 1.9 to 2 times as long. The good bot rarely plays the Herons' 20-touch rally, since it ends rallies fast; the casual bot reaches it in a third of its wins.
 
 `tests/takraw.mjs` also checks the cup's data (no new rules, the intro's last line, the coins), plays a whole best of three by hand through the engine (11–0, the break, who serves each set, ten all up to 13, the cap at 13, the third set, match point, the result in sets, the margin over all sets), checks that league and quick matches stay single games, Tukae's lock (in the tab, `setMate`, `trainMate` and an old save naming him) and his perk, and has the bot play each cup club until every one of its 15 poses has been drawn, and Tukae's own. The e2e suite (section 12) wins the Geckos rematch and reads the invitation, checks the cup league and the locked semi-final, picks and trains Tukae, reads the quarter-final intro, plays the final at the stadium with the good bot (the TV bug, LIVE, *Set 1 of 3*, the set break and its banner, set two's serve, the replay wipe, the result in sets, the cup finale and back to the league), and picks the stadium and a cup club in Quick match.
+
+### Shoe tuning
+
+Each side pair against Mizuno, casual bot (human delay), 30 seeds a club, quick matches at home, Tupai, 11-12-2026: wins, mean score, and the stats each trait should move, per match over all 90 (perfect touches, our stuff blocks, kills, missed touches). Fresh save apart from the shoes:
+
+| Shoes | S2 Geckos | S2 Pangolins | S1 Mousedeer | Perfect | Stuffs | Kills | Misses |
+|---|---|---|---|---|---|---|---|
+| Mizuno | 27/30, 20.5–14.2 | 27/30, 20.7–11.0 | 30/30, 21.0–8.6 | 24.8 | 4.17 | 9.4 | 7.4 |
+| Nanyang | 24/30, 20.2–14.0 | 30/30, 21.0–9.1 | 30/30, 21.0–7.8 | 20.5 | 4.31 | 9.4 | 6.1 |
+| Adidas | 25/30, 20.2–14.1 | 29/30, 20.8–10.4 | 30/30, 21.0–8.4 | 24.2 | 4.83 | 9.0 | 7.3 |
+| Vans | 25/30, 19.9–14.2 | 30/30, 21.1–9.4 | 30/30, 21.0–8.3 | 22.1 | 2.99 | 10.7 | 6.7 |
+
+With the kit a buyer has (`--kit mid` for the Nanyang, `--kit pro` for the end-game pairs) every pair wins all 90, so points conceded tell them apart:
+
+| Shoes | Kit | S2 Geckos | S2 Pangolins | S1 Mousedeer |
+|---|---|---|---|---|
+| Mizuno | mid | 6.7 | 6.6 | 5.2 |
+| Nanyang | mid | 7.0 | 6.4 | 5.3 |
+| Mizuno | pro | 7.3 | 4.9 | 3.6 |
+| Adidas | pro | 6.0 | 5.5 | 3.4 |
+| Vans | pro | 7.0 | 4.6 | 3.3 |
+
+So no pair is a must-buy and none is worse at everything: each is within a point or so of Mizuno, ahead somewhere and behind somewhere. The traits show where they should: Nanyang misses fewer balls (faster to the ring) but plays fewer perfect touches (so the Sepak meter fills slower); Adidas stuffs more blocks; Vans kills more (most against the Pangolins, who dig everything). Candidates tried and dropped: speed 1.4 with a 20% smaller spot, a 0.15 to 0.3 m dig reach (weakest of all) and a 25% bigger perfect spot (too close to the ankle tape). With Kopi on court the Adidas block adds little (4.23 stuffs a match against Mizuno's 4.34 at the pro kit), since Kopi's block already nearly spans the gap between lanes; it is for players with another teammate.
 
 ## Sepak raga circle
 

@@ -68,7 +68,7 @@ export function createRaga(opts: { seed?: number; save: Save; random?: () => num
   const nameOf = (k: string) => k === 'mate' ? mate().name : MEMBERS.find((m) => m.k === k)!.name;
   /** the match's numbers for an ordinary touch: reach 0.66 m (0.72 with assist), the perfect spot 0.2 m (0.24 with assist) plus 0.04 a tape level */
   const reach = () => .66 + (P.assist ? .06 : 0);
-  const perfR = () => (P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04;
+  const perfR = () => ((P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04) * (SHOES[P.shoesOn].perf ?? 1);   // a side-grade pair's spot, as in a match
   const speed = () => 4.4 + SHOES[P.shoesOn].spd;
 
   const R = { run: false, paused: false, over: false, score: 0, touches: 0, perfect: 0, combo: 0, bestCombo: 0, far: 0, near: 0, mult: 1, startAt: 0, endAt: 0, told: 0 };

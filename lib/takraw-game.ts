@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, MATES, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type Club, type Mate, type VenueId } from './takraw-data.js';
+import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave } from './takraw-daily.js';
 import { CH_BONUS, MATE_OPENS, SET_CALL, WIN_BONUS, seasonOf } from './takraw-data.js';
 
@@ -23,6 +23,22 @@ export interface Best { margin: number; rally: number; perfect: number }
 export interface Save { raga?: { score: number; touches: number; combo: number } }
 /** the daily rally (lib/takraw-daily.ts): the days played, the streak, a go in progress; absent until the first daily, added without a key bump */
 export interface Save { daily?: DailySave }
+/** the side-grade shoes owned (their `look`: 'nanyang', 'adidas', 'vans'): absent until the first is bought, added
+ *  without a key bump. `shoes` still counts along the Bata–Asics–Mizuno ladder */
+export interface Save { pairs?: string[] }
+/** a pair's numbers for the shop, so pairs can be compared: speed and jump as 0–4 pips, and a side-grade's own trait
+ *  as signed text (−1 pips: no bar). Rows: [label, pips, text] */
+export function shoeStats(s: Shoe): [string, number, string | null, boolean][] {
+  const sp = Math.round(s.spd / 4.4 * 100);
+  const out: [string, number, string | null, boolean][] = [['Speed', 1 + Math.round(s.spd / .45), sp ? `+${sp}%` : null, true], ['Jump', 1 + Math.round(s.jump / .35), null, true]];
+  if (s.perf != null) out.push(['Perfect spot', -1, `${s.perf < 1 ? '−' : '+'}${Math.round(Math.abs(1 - s.perf) * 100)}%`, s.perf >= 1]);
+  if (s.block != null) out.push(['Block', -1, `+${s.block} m wider`, true]);
+  if (s.dig != null) out.push(['Dig reach', -1, `+${s.dig} m`, true]);
+  if (s.kill != null) out.push(['Rivals dig', -1, `−${Math.round((1 - s.kill) * 100)}% of spikes`, s.kill <= 1]);
+  return out;
+}
+/** whether the save owns the pair SHOES[i] */
+export const shoeOwned = (P: Save, i: number) => i < LADDER ? i <= P.shoes : !!SHOES[i] && !!P.pairs?.includes(SHOES[i].look);
 export const freshSave = (): Save => ({ sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
 /** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
 export function parseSave(raw: string | null | undefined): Save {
@@ -34,11 +50,14 @@ export function parseSave(raw: string | null | undefined): Save {
   const Q = P as unknown as Save;
   if (!MATES.some((m) => m.id === Q.mate)) Q.mate = 'tupai';
   if (MATE_OPENS[Q.mate] && !(Q.beaten && typeof Q.beaten === 'object' && (Q.beaten as Record<string, unknown>)[MATE_OPENS[Q.mate].club] === true)) Q.mate = 'tupai';
-  for (const k of ['shoes', 'shoesOn'] as const) Q[k] = clamp(Math.floor(+Q[k] || 0), 0, SHOES.length - 1);
+  Q.shoes = clamp(Math.floor(+Q.shoes || 0), 0, LADDER - 1); Q.shoesOn = clamp(Math.floor(+Q.shoesOn || 0), 0, SHOES.length - 1);
   for (const u of UPGRADES) Q[u.id] = clamp(Math.floor(+Q[u.id] || 0), 0, u.costs.length);
   const rt = Q.train && typeof Q.train === 'object' && !Array.isArray(Q.train) ? Q.train : {};
   Q.train = {}; for (const m of MATES) { const v = (rt as Record<string, unknown>)[m.id]; if (typeof v === 'number' && v >= 1) Q.train[m.id] = clamp(Math.floor(v), 0, TRAIN_COSTS.length); }
-  Q.shoesOn = Math.min(Q.shoesOn, Q.shoes); Q.coins = Math.max(0, Math.floor(+Q.coins || 0));
+  // the side-grade pairs: known looks only, once each; then the pair worn must be owned (else the best ladder pair)
+  let rp: unknown; try { rp = (JSON.parse(raw || '{}') || {}).pairs; } catch { /* unreadable */ }
+  if (Array.isArray(rp)) { const ps = SHOES.slice(LADDER).map((x) => x.look).filter((l) => rp.includes(l)); if (ps.length) Q.pairs = ps; }
+  if (!shoeOwned(Q, Q.shoesOn)) Q.shoesOn = Math.min(Q.shoesOn, Q.shoes); Q.coins = Math.max(0, Math.floor(+Q.coins || 0));
   if (!Q.beaten || typeof Q.beaten !== 'object' || Array.isArray(Q.beaten)) Q.beaten = {};
   const rs = Q.stars && typeof Q.stars === 'object' && !Array.isArray(Q.stars) ? Q.stars : {};
   Q.stars = {}; for (const c of ALL_CLUBS) if ((rs as Record<string, unknown>)[c.id] === true) Q.stars[c.id] = true;
@@ -192,11 +211,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const tr = (id: string) => (G.mateNow.id === id ? P.train[id] || 0 : 0);
   const perfR = (kind: string) => ((P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04) * (kind === 'dig' ? (1 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 + tr('mochi') * .1 : 0)) : 1)
     * (G.mode === 'match' && G.them > G.us ? 1 + P.balm * .1 : 1)   // Tiger Balm: a bigger spot while behind
-    * (G.mateNow.id === 'tukae' && G.lostLast && G.mode === 'match' ? 1.2 + tr('tukae') * .08 : 1);   // Tukae steadies the team after a lost point
-  const reachOf = (kind: string) => .66 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 : 0);
+    * (G.mateNow.id === 'tukae' && G.lostLast && G.mode === 'match' ? 1.2 + tr('tukae') * .08 : 1)   // Tukae steadies the team after a lost point
+    * (shoe().perf ?? 1);   // a side-grade pair's perfect spot (1 for the ladder's, so nothing changes)
+  const reachOf = (kind: string) => .66 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 + (shoe().dig ?? 0) : 0);
   /** chance a serve comes off perfect: Tupai (and his training) and the Nike headband */
   const servePerf = () => (G.mateNow.id === 'tupai' ? .55 + tr('tupai') * .05 : .35) + P.band * .07;
-  const blockReach = () => .4 + P.sleeves * .12 + (G.mateNow.id === 'kopi' ? .6 + tr('kopi') * .1 : G.mateNow.id === 'boon' ? .35 + tr('boon') * .08 : 0);
+  const blockReach = () => .4 + P.sleeves * .12 + (G.mateNow.id === 'kopi' ? .6 + tr('kopi') * .1 : G.mateNow.id === 'boon' ? .35 + tr('boon') * .08 : 0) + (shoe().block ?? 0);
   const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
   /** away courts: every flight time scaled (rain), and under a low roof no high sets and flatter balls */
   const vt = (T: number) => T * VENUES[G.venue].flight;
@@ -426,7 +446,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     let odds = ({ serve: p.srv, spike: p.dig, drop: p.dig * .9, free: .97 } as Record<string, number>)[kind];
     if (kind === 'serve' && q === 2) odds *= (G.mateNow.id === 'tupai' ? .8 - tr('tupai') * .04 : .9) * (p.srvWeakPerfect ? .7 : 1);
     if (kind === 'spike' && q === 2) odds *= .8;
-    if (kind === 'spike') odds *= SETS[o.set || 'normal'].dig;
+    if (kind === 'spike') odds *= SETS[o.set || 'normal'].dig * (shoe().kill ?? 1);
     if (o.gunting) odds *= .45;
     const saved = can && rnd() < odds;
     best.tx = saved ? L.x : best.x + (L.x - best.x) * .7; best.tz = saved ? L.z : best.z + (L.z - best.z) * .7;
@@ -832,9 +852,19 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
 
   /* ---------- side panel: teammate, kit, settings ---------- */
   function setMate(id: string) { if (!MATES.some((m) => m.id === id) || !mateOpen(id)) return; P.mate = id; save(); if (!G.run) { G.mateNow = mateSel(); hud(); } }
+  /** a pair that is not owned yet: 'buy' (open and next in line), 'first' (buy the one before it first) or 'locked'
+   *  (a side-grade that opens with Mizuno or the end-game kit); null once owned */
+  function shoeState(i: number): 'buy' | 'first' | 'locked' | null {
+    const s = SHOES[i]; if (!s || shoeOwned(P, i)) return null;
+    if (!s.side) return i === P.shoes + 1 ? 'buy' : 'first';
+    return (s.side === 'pro' ? proOpen() : P.shoes >= LADDER - 1) ? 'buy' : 'locked';
+  }
   function shoeClick(i: number) {
     const s = SHOES[i]; if (!s) return false;
-    if (i > P.shoes) { if (i !== P.shoes + 1 || P.coins < s.cost) return false; P.coins -= s.cost; P.shoes = i; sfx('coin'); }
+    if (!shoeOwned(P, i)) {
+      if (shoeState(i) !== 'buy' || P.coins < s.cost) return false;
+      P.coins -= s.cost; if (s.side) P.pairs = [...(P.pairs || []), s.look]; else P.shoes = i; sfx('coin');
+    }
     P.shoesOn = i; save(); return true;
   }
   function buyUpgrade(id: string) {
@@ -853,7 +883,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins -= TRAIN_COSTS[lv]; P.train[id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { Object.assign(P, { sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; save(); hud(); }
+  function reset() { Object.assign(P, { sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; delete P.pairs; save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); if (code === 'KeyX' && !repeat) sunback(); if (!K[code]) downAt[code] = clock; K[code] = true; }
@@ -904,9 +934,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     press, sunback, sunOpen, keyDown, keyUp, releaseKeys,
     toMenu, startMatch, setPaused, leave,
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
-    setMate, shoeClick, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, mateOpen,
+    setMate, shoeClick, shoeState, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, mateOpen,
     /** what the kit and training add up to, for the tests */
-    perfR, blockReach, servePerf, speedOf, learn,
+    perfR, reachOf, blockReach, servePerf, speedOf, learn,
     /** award a point directly: the rules tests use it to reach deuce and the cap without playing every rally */
     point,
     /* one ladder over both seasons: season two's first week opens once the Geckos are beaten */

@@ -3,10 +3,12 @@
 // far pass now and then, good always goes far, near and far are the casual player passing only one way, and idle
 // never touches a key. Reports how long a round lasts and the coins a minute, next to a quick match's (9.2 to 14.3 a
 // minute for the casual match bot, 11.3 overall, measured 11-12-2026). Run by `npm test` with --quick.
-//   node tests/takraw-raga-bot.mjs [--quick] [--seeds N] [--profile casual|good|near|far|idle] [--kit]
+//   node tests/takraw-raga-bot.mjs [--quick] [--seeds N] [--profile casual|good|near|far|idle] [--kit] [--shoes N]
 import assert from 'node:assert/strict';
 import { freshSave, rng } from '../.checks/takraw-game.js';
 import { createRaga } from '../.checks/takraw-raga.js';
+import { SHOES } from '../.checks/takraw-data.js';
+import { wear } from './takraw-bot.mjs';
 
 /** react: seconds before moving or picking; pos: aim noise in metres; far: chance to pick the far pass */
 export const PROF = {
@@ -50,8 +52,8 @@ export function makeBot(g, P, random) {
 }
 
 /** one round from a save; returns the result */
-export function round(profile = 'casual', seed = 1, kit = false) {
-  const save = freshSave(); if (kit) Object.assign(save, { tape: 5, shoes: 2, shoesOn: 2 });
+export function round(profile = 'casual', seed = 1, kit = false, shoes = 2) {
+  const save = freshSave(); if (kit) Object.assign(save, { tape: 5 }, wear(shoes));   // --shoes N wears SHOES[N] with the kit
   const g = createRaga({ seed, save }), P = PROF[profile];
   if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17));
   g.start();
@@ -62,16 +64,16 @@ export function round(profile = 'casual', seed = 1, kit = false) {
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const quick = process.argv.includes('--quick'), kit = process.argv.includes('--kit'), seeds = +arg('--seeds', quick ? 8 : 30);
+  const quick = process.argv.includes('--quick'), kit = process.argv.includes('--kit'), seeds = +arg('--seeds', quick ? 8 : 30), shoes = +arg('--shoes', 2);
   const profs = arg('--profile', null)?.split(',') ?? (quick ? ['casual', 'good', 'idle'] : ['casual', 'near', 'far', 'good', 'idle']);
   const out = {};
   for (const pf of profs) {
-    const rows = []; for (let s = 1; s <= seeds; s++) rows.push(round(pf, s, kit));
+    const rows = []; for (let s = 1; s <= seeds; s++) rows.push(round(pf, s, kit, shoes));
     for (const r of rows) assert.ok(r.done, `${pf} round finished`);
     const sum = (k) => rows.reduce((a, r) => a + r[k], 0), secs = rows.map((r) => r.secs).sort((a, b) => a - b);
     const cpm = sum('coins') / (sum('secs') / 60), med = secs[Math.floor(secs.length / 2)];
     out[pf] = { rows, cpm, med };
-    console.log(`${pf.padEnd(7)}${kit ? ' (kit)' : ''}: median ${med.toFixed(0)} s (${secs[0].toFixed(0)}–${secs[secs.length - 1].toFixed(0)}), touches ${(sum('touches') / rows.length).toFixed(1)}, score ${(sum('score') / rows.length).toFixed(1)}, coins ${(sum('coins') / rows.length).toFixed(1)} a round, ${cpm.toFixed(2)} coins a minute (a quick match: ${MATCH_CPM} to 14.3)`);
+    console.log(`${pf.padEnd(7)}${kit ? ` (kit, ${SHOES[shoes].n})` : ''}: median ${med.toFixed(0)} s (${secs[0].toFixed(0)}–${secs[secs.length - 1].toFixed(0)}), touches ${(sum('touches') / rows.length).toFixed(1)}, score ${(sum('score') / rows.length).toFixed(1)}, coins ${(sum('coins') / rows.length).toFixed(1)} a round, ${cpm.toFixed(2)} coins a minute (a quick match: ${MATCH_CPM} to 14.3)`);
   }
   // a casual player keeps it up a good while; standing still drops out at once and earns next to nothing; nobody,
   // however good or kitted out, earns coins faster than the slowest quick match
