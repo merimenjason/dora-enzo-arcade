@@ -40,11 +40,21 @@ export const SPOTS: Record<string, { x: number; y: number; h: number; lag: numbe
   grandma: { x: 985, y: 308, h: 84, lag: .25 },
   rider: { x: 1140, y: 242, h: 110, lag: .08 },
 };
+/** at the stadium the packed stand is part of the painted court, and the neighbours have courtside seats: three
+ *  by the left camera, three by the right, on the floor beside the far end, clear of the rivals' court */
+export const SPOTS_STADIUM: Record<string, { x: number; y: number; h: number; lag: number }> = {
+  uncle: { x: 292, y: 398, h: 100, lag: .12 },
+  twins: { x: 372, y: 394, h: 82, lag: .05 },
+  auntie: { x: 448, y: 390, h: 80, lag: 0 },
+  grandma: { x: 1088, y: 390, h: 78, lag: .25 },
+  rider: { x: 1170, y: 396, h: 102, lag: .08 },
+  cat: { x: 1244, y: 400, h: 42, lag: .55 },
+};
 function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
-  const c = g.crowd(), t = g.clock;
-  if (IMG.stand) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
+  const c = g.crowd(), t = g.clock, st = g.G.venue === 'stadium', spots = st ? SPOTS_STADIUM : SPOTS;
+  if (IMG.stand && !st) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
   CROWD.slice(0, c.n).forEach((k, i) => {
-    const s = SPOTS[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
+    const s = spots[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
     const mood = c.mood !== 'watch' && c.since >= s.lag ? c.mood : 'watch', im = IMG[`crowd-${k}-${mood}`] || base;
     const f = s.h / base.height, w = im.width * f, h = im.height * f;
     // cheering and standing ones bounce, clapping ones bob in time; the cat only stretches

@@ -135,3 +135,24 @@
 .tk-root .tk-venue strong{color:#a9d3f2;margin-right:4px}
 .tk-root .tk-bug .tk-vrow{background:#244f6b;color:#e6f2fa;font-weight:700;font-size:.68em;letter-spacing:1px;text-transform:uppercase;padding:1px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:700px){.tk-root .tk-venues{grid-template-columns:1fr}}
+/* season three: the cup on TV. A broadcast scorebug (sets won beside the points), a LIVE bug, a wipe into replays and
+   the break between sets */
+.tk-root .tk-bug .tk-setrow{display:flex;justify-content:space-between;gap:8px;padding:1px 10px;font-size:.66em;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#f4e6b8;background:rgba(255,255,255,.06)}
+.tk-root .tk-bug .tk-setw{font-style:normal;font-weight:800;min-width:1.25em;text-align:center;font-size:.85em;padding:0 .2em;border-radius:3px;background:rgba(255,255,255,.14);color:#fff}
+.tk-root .tk-tv .tk-bug{background:linear-gradient(180deg,rgba(14,22,44,.94),rgba(8,12,26,.94));border:1px solid rgba(120,170,255,.35);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.tk-root .tk-tv .tk-bug .tk-top{background:linear-gradient(90deg,#d23a3a,#f4c95d);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.tk-root .tk-tv .tk-bug .tk-vrow{background:#1c3a7a}
+.tk-root .tk-tv .tk-bug .tk-setw{background:#f4c95d;color:#17150e}
+.tk-root .tk-live{position:absolute;right:1.4cqw;top:1.4cqw;display:flex;align-items:center;gap:7px;background:rgba(8,12,26,.88);border:1px solid rgba(255,255,255,.25);padding:.2em .7em;border-radius:4px;font:800 clamp(13px,1.7cqw,19px) 'Barlow Condensed',sans-serif;letter-spacing:2px;text-transform:uppercase;color:#fff;pointer-events:none}
+.tk-root .tk-live .tk-dot{width:.6em;height:.6em;border-radius:50%;background:#e2463b;animation:tk-pulse .8s infinite alternate}
+.tk-root .tk-wipe{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent 0 30%,#d23a3a 30% 38%,#f4c95d 38% 46%,#1c3a7a 46% 70%,transparent 70%);background-size:300% 100%;background-position:100% 0;animation:tk-wipe .55s ease-in forwards}
+@keyframes tk-wipe{from{background-position:100% 0}to{background-position:-50% 0}}
+.tk-root .tk-setbrk{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:.6em 1.6em;border-radius:8px;background:linear-gradient(180deg,rgba(14,22,44,.95),rgba(8,12,26,.95));border:2px solid #f4c95d;color:#fff;font-family:'Barlow Condensed',sans-serif;pointer-events:none;text-align:center;animation:tk-pop .35s ease-out}
+.tk-root .tk-setbrk strong{font-size:clamp(22px,3.6cqw,40px);font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#f4c95d}
+.tk-root .tk-setbrk .tk-sb-score{font-size:clamp(28px,4.6cqw,52px);font-weight:800;line-height:1}
+.tk-root .tk-setbrk small{font-size:clamp(13px,1.7cqw,19px);font-weight:600;letter-spacing:.5px;color:#e8eef9}
+@keyframes tk-pop{from{transform:translate(-50%,-50%) scale(.85);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.tk-root .tk-sets{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px;color:var(--ink);font:700 17px 'Barlow Condensed',sans-serif}
+.tk-root .tk-sets span{padding:2px 10px;border-radius:4px;background:rgba(255,255,255,.1)}
+.tk-root .tk-sets span.tk-sw-us{background:rgba(138,31,45,.7)}
+@media (prefers-reduced-motion:reduce){.tk-root .tk-wipe,.tk-root .tk-setbrk,.tk-root .tk-live .tk-dot{animation:none}.tk-root .tk-wipe{display:none}}

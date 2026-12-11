@@ -556,6 +556,87 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   await p.keyboard.press('Escape'); await p.click('#pQ');
   await p.close();
 }
+/* 13. season three, the national cup: the season-two Geckos beaten opens it with the invitation, Tukae joins (picked
+   and trained from the Teammate tab), the league lists the cup first, the quarter-final intro explains sets, and a cup
+   final at the stadium shows sets on the TV scorebug, the LIVE bug, the break between sets, the replay wipe and the
+   cup finale. Quick match offers the stadium and the cup clubs */
+{
+  const S1 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'];
+  const s2 = Object.fromEntries([...S1, ...S1.slice(0, 6).map((c) => c + '2')].map((c) => [c, true]));
+  // the rematch won: the invitation, then the league with the cup on top
+  const p = await page({ beaten: s2, drills: true, coins: 0, shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3 }, 4);
+  ok(/Season two · Week 7 of 7/.test(await p.locator('#mStory').innerText()), 'one week short of the cup');
+  await p.click('#tTeam'); ok(await p.locator('#lock-tukae').isVisible() && /win season two/.test(await p.locator('#lock-tukae').innerText()) && !(await p.locator('[data-t="tukae"]').count()), 'Tukae is shown locked, with what opens him');
+  await p.click('#mStory'); ok(await p.locator('#s3lock').isVisible(), 'the league says what opens the cup');
+  await p.click('[data-c="13"]'); while ((await tk(p)).overlay === 'talk') await p.click(await p.locator('#tS').count() ? '#tS' : '#tN');
+  await until(p, (s) => s.run, 15000); await p.evaluate(BOT, good);
+  const r0 = await until(p, (s) => s.overlay === 'result', 400000);
+  if (r0 && r0.us > r0.them) {
+    await p.click('#rC'); let sawTukae = false;
+    for (let i = 0; i < 20 && (await tk(p)).overlay === 'talk'; i++) { if (/Tukae · Toa Payoh CC/.test(await p.locator('.tk-who').innerText())) { sawTukae = true; await readable(p, 'cup invitation'); await shot(p, 'cup-invite'); } await p.click('#tN'); }
+    ok(sawTukae, 'beating the Geckos again brings the cup invitation, and Tukae speaks');
+    ok((await tk(p)).overlay === 'league' && await p.locator('#s3h').isVisible() && await p.locator('[data-c="14"]').isEnabled() && await p.locator('[data-c="15"]').isDisabled(), 'the league opens on the cup: the quarter-final open, the semi locked');
+    await readable(p, 'cup league'); await shot(p, 'cup-league');
+  } else ok(false, 'good bot lost the rematch, the invitation untested');
+  await p.close();
+}
+{
+  const S1 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'];
+  const s3 = Object.fromEntries([...S1, ...S1.map((c) => c + '2')].map((c) => [c, true]));
+  const p = await page({ beaten: s3, drills: true, coins: 500, shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3 }, 4);
+  ok(/The cup · Quarter-final: Pasir Ris Wild Boars/.test(await p.locator('#mStory').innerText()), 'the menu points at the cup');
+  // Tukae: picked and trained
+  await p.click('#tTeam'); await p.click('[data-m="tukae"]'); ok((await saveOf(p)).mate === 'tukae', 'Tukae picked');
+  await p.click('[data-t="tukae"]'); let sv = await saveOf(p); ok(sv.train.tukae === 1 && sv.coins === 470, 'Train Tukae: level 1 for 30 coins');
+  await readable(p, 'team with Tukae'); if (SHOTS) await p.locator('.tk-panel').screenshot({ path: `${SHOTS}/takraw-tukae-shop.png` });
+  // the quarter-final intro: the sets explained on its last line, the stadium on the card
+  await p.click('#mStory'); await p.click('[data-c="14"]');
+  ok(/Live · Singapore Indoor Stadium/.test(await p.locator('#talkVenue').innerText()), 'the intro card names the stadium');
+  for (let i = 0; i < 10 && await p.locator('#tS').count(); i++) await p.click('#tN');
+  ok(/best of three sets/.test(await p.locator('.tk-line').innerText()) && /Cikgu Salleh/.test(await p.locator('.tk-who').innerText()), 'Cikgu Salleh explains sets on the last line');
+  ok(/Stop the charge/.test(await p.locator('#chal').innerText()) && /25 bonus coins/.test(await p.locator('#chal').innerText()), 'the coach\'s challenge pays the cup bonus');
+  await readable(p, 'quarter-final intro'); await shot(p, 'cup-intro');
+  // the final: TV scorebug, LIVE, the set break, the replay wipe, then the cup finale
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('takraw-save-1')); s.beaten.boar = true; s.beaten.colugo = true; localStorage.setItem('takraw-save-1', JSON.stringify(s)); });
+  await p.reload(); await p.waitForSelector('main[data-ready="true"]');
+  await p.click('#mStory'); await p.click('[data-c="16"]'); for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) await p.click('#tN');
+  const s0 = await until(p, (s) => s.run, 20000); ok(s0 && s0.venue === 'stadium' && s0.bo3 && s0.set === 1, 'the final is best of three at the stadium');
+  ok(await p.locator('#stage').evaluate((e) => e.classList.contains('tk-tv')) && await p.locator('#live').isVisible(), 'the TV scorebug and the LIVE bug');
+  ok(/The cup · Final/.test(await p.locator('#bugTop').textContent()) && /Live · Singapore Indoor Stadium/.test(await p.locator('#bugVenue').textContent()), 'the scorebug names the round and the stadium');
+  ok(/Set 1 of 3/.test(await p.locator('#bugSet').innerText()) && (await p.locator('#usSets').innerText()) === '0' && (await p.locator('#thSets').innerText()) === '0', 'and the sets: set 1, none won yet');
+  await p.waitForTimeout(1500); await readable(p, 'stadium match'); await shot(p, 'stadium'); await zoom(p, 'stadium-zoom'); await canvasPng(p, 'stadium-canvas');
+  await p.evaluate(BOT, good);
+  let brk = null, wipe = false, mid = false;
+  for (let i = 0; i < 4000 && !brk; i++) {
+    const s = await tk(p);
+    if (!wipe && s.replay) wipe = await p.locator('#wipe').count() > 0;
+    if (!mid && s.run && !s.replay && s.rally >= 3) { mid = true; await canvasPng(p, 'cup-rally'); }
+    if (s.brk) brk = s; else await p.waitForTimeout(100);
+  }
+  ok(!!brk, 'a set ends: the break between sets');
+  if (brk) { await p.waitForTimeout(300); const t = await p.locator('#setBrk').innerText();
+    ok(new RegExp(`Set 1 to (Toa Payoh|the Herons)`).test(t) && /Set 2: .* serve first/.test(t), 'the set break says who took it and who serves next: ' + t.replace(/\n/g, ' / '));
+    await readable(p, 'set break'); await shot(p, 'set-break');
+    const n = await until(p, (s) => s.set === 2 && !s.brk, 20000); ok(n && n.us + n.them <= 1 && n.serve === (brk.brk.next), 'set two starts from 0–0, the other side serving');
+    ok(/Set 2 of 3/.test(await p.locator('#bugSet').innerText()) && (await p.locator(brk.brk.us ? '#usSets' : '#thSets').innerText()) === '1', 'the scorebug counts the set'); await shot(p, 'bug-sets'); }
+  ok(wipe, 'a replay at the stadium opens with the wipe');
+  const r = await until(p, (s) => s.overlay === 'result', 600000);
+  ok(!!r && /in sets/.test(await p.locator('#box h2').innerText()) && await p.locator('#rSets').isVisible(), 'the result is in sets, with each set\'s score');
+  if (r) { await readable(p, 'cup result'); await shot(p, 'cup-result'); }
+  if (r && r.won.us > r.won.them) {
+    await p.click('#rC'); while ((await tk(p)).overlay === 'talk') await p.click('#tN');
+    ok((await tk(p)).overlay === 'cupFinale' && await p.locator('#cupH').isVisible(), 'winning the final plays the cup finale');
+    await readable(p, 'cup finale'); await shot(p, 'cup-finale');
+    await p.click('#fB'); ok((await tk(p)).overlay === 'league', 'and back to the league, the game goes on');
+  } else ok(false, 'good bot lost the final, the cup finale untested');
+  // Quick match: the stadium and the cup clubs, one game to 21
+  await p.click('#bk'); await p.click('#mQuick');
+  ok(await p.locator('#qv-stadium').isVisible() && await p.locator('[data-c="9"]').isVisible() && /Changi Herons/.test(await p.locator('[data-c="9"]').innerText()), 'Quick match offers the stadium and the cup clubs');
+  await readable(p, 'quick with the cup'); await p.click('#qv-stadium'); await p.click('[data-c="7"]');
+  const q = await until(p, (s) => s.run, 20000); ok(q && q.venue === 'stadium' && !q.bo3 && !(await p.locator('#bugSet').count()), 'a quick match at the stadium is one game to 21');
+  ok(/Stadium friendly/.test(await p.locator('#bugTop').textContent()), 'and the scorebug calls it a friendly');
+  await p.close();
+}
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
 await b.close();
