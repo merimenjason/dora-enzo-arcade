@@ -1,4 +1,4 @@
-/* Otter Defence (game 134). Everything is scoped under .od-root. The stage is a fixed 1536×1024 painted scene scaled to
+/* Otter Defence (game 135). Everything is scoped under .od-root. The stage is a fixed 1536×1024 painted scene scaled to
    the window; the cards, bag and panels are solid-backed so their text stays readable over any painting
    (globals.css greys bare p tags, so .od-root resets them). Deep rainforest greens, wet dawn gold, notebook paper. */
 .od-root{color-scheme:dark;--ink:#f3f6e8;--soft:#d6e3c4;--leaf:#2f6b3a;--leaf2:#1b3f24;--moss:#7fae4e;--dawn:#f2c46b;--coral:#e98b5a;--paper:#f8f1dc;--paper-ink:#1f2a17;min-height:100vh;background:#08140c;color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}

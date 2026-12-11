@@ -1,4 +1,4 @@
-// Otter Defence (game 134): the five cases as data. docs/otter-defence.md has the same tables with the reasoning.
+// Otter Defence (game 135): the five cases as data. docs/otter-defence.md has the same tables with the reasoning.
 // Every item says what its card shows (`card`) and, in one sentence, what it proves (`shows`), which also starts the
 // line for a wrong present. Each statement names its topic, which ends that line, so no wrong line is generic.
 // `facts` and `claims` are tags for the reasoning bot (tests/otter-defence-bot.mjs); the engine never reads them.
