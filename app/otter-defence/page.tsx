@@ -171,6 +171,7 @@ export default function OtterDefencePage() {
     const it = search(cc, h); if (!it) return;
     const side = spot.x > 1300 ? -120 : 120;
     const to = { x: Math.max(260, Math.min(1290, spot.x + side)), y: spot.y > 620 ? Math.min(1010, spot.y + 150) : 1010 };
+    if (to.y > 800) to.x = Math.min(to.x, 1160);   // keep Enzo clear of the field bag dock
     fx('walk', { x0: enzoAt.current.x, y0: enzoAt.current.y, x1: to.x, y1: to.y }); enzoAt.current = to;
     setFound(null); snd('step');
     setTimeout(() => { setFound(it.id); snd('find'); bump(); }, 2000);
@@ -211,7 +212,7 @@ export default function OtterDefencePage() {
         thenRef.current = closeCase; fx('won');
       }
       setQueue(q); setSay(null); setBagSel(null); setSnap(before);
-    } else if (r.kind === 'nudge') { fx('nudge'); snd('nudge'); setSay({ who: 'wit', text: r.line, name: who }); }
+    } else if (r.kind === 'nudge') { fx('nudge'); snd('nudge'); setSay({ who: 'wit', text: `${r.line} (No leaf lost.)`, name: who }); }
     else if (r.kind === 'wrong') { fx('wrong'); snd('leaf'); setSay({ who: 'judge', text: `${r.line} (Justice Kenyalang drops a leaf: ${cc.leaves} left.)`, name: 'Justice Kenyalang' }); }
     else if (r.kind === 'adjourn') {
       fx('adjourn'); snd('adjourn');
@@ -467,7 +468,7 @@ export default function OtterDefencePage() {
             <div key={x.id} className={'od-card' + (i === snap.broke ? ' od-broken' : ' od-faded')}>
               <span className="od-card-n">{i + 1}</span>
               <span className="od-card-text">{x.text}</span>
-              {i === snap.broke && <span className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={96} /></span>}
+              {i === snap.broke && <span className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={80} /></span>}
             </div>
           ))}
         </div>
@@ -637,6 +638,9 @@ export default function OtterDefencePage() {
             {ready && screen === 'title' && (
               <div className="od-scene">
                 <Plate name="title" />
+                <At x={920} y={505} z={3}><Spr sheet="judge" i={poses?.judge ?? 0} h={230} /></At>
+                <At x={250} y={960} z={4}><Spr sheet="enzo" i={0} h={250} /></At>
+                <At x={1290} y={960} z={4} className="od-flip"><Spr sheet="dora" i={1} h={300} /></At>
                 <div className="od-titlecard">
                   <h2>Otter Defence</h2>
                   <p>The news blamed the otters. And the macaques, the rooster, the boar and the crow. At dawn in the Botanic Gardens bandstand, Dora defends them, with the evidence Enzo finds.</p>
@@ -687,6 +691,10 @@ export default function OtterDefencePage() {
             {ready && screen === 'ending' && (
               <div className="od-scene">
                 <Plate name="ending" />
+                <At x={770} y={520} z={3}><Spr sheet="judge" i={alt(500) ? 7 : 0} h={220} /></At>
+                {(['otters', 'macaques', 'rooster', 'boar', 'crow'] as Accused[]).map((a, k) => <At key={a} x={[220, 470, 1060, 1300, 1450][k]} y={[640, 620, 620, 640, 600][k]} z={4}><Spr sheet="accused" i={ACC[a] + 1} h={[170, 190, 170, 190, 140][k]} /></At>)}
+                <At x={200} y={1010} z={5}><Spr sheet="enzo" i={6} h={250} /></At>
+                <At x={1360} y={1010} z={5} className="od-flip"><Spr sheet="dora" i={6} h={300} /></At>
                 <div className="od-overlay od-bottom">
                   <div className="od-panel" role="dialog" aria-label="All five cases won">
                     <h2>Five cases, five not guilty!</h2>

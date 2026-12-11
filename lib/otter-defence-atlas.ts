@@ -16,4 +16,4 @@ export const ATLAS: Record<string, Sheet> = {
   witD: { w: 1593, h: 288, ref: 280, f: [[4, 4, 213, 253], [221, 4, 189, 251], [414, 4, 196, 248], [614, 4, 198, 239], [816, 4, 196, 238], [1016, 4, 191, 280], [1211, 4, 183, 265], [1398, 4, 191, 247]] },
 };
 /** painted 1536×1024 plates that exist in public/otter-defence/ */
-export const PLATES: string[] = ['hearing',  'scene1',  'scene2',  'scene3',  'scene4',  'scene5'];
+export const PLATES: string[] = ['hearing',  'title',  'ending',  'scene1',  'scene2',  'scene3',  'scene4',  'scene5'];
