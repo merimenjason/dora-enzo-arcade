@@ -1,6 +1,7 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
 import { CROWD, CROWD_POSES, EXTRA_POSES, NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { VENUES, type VenueId } from './takraw-data';
 
 export const IMG: Record<string, HTMLImageElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
@@ -14,26 +15,36 @@ export function loadSet(sprs: string[], poses: string[]) {
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
 }
 
-export function loadCrowd() { return Promise.all(CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))); }
+export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
+/** an away court's painted surroundings: transparent over the court and the floor beside it, so the lines that
+ *  `proj` was measured from are court.jpg's own pixels */
+export function loadVenue(v: VenueId) { const src = VENUES[v].img; return src ? loadImg('venue-' + v, src) : Promise.resolve(true); }
 
-/** where each neighbour stands or sits behind the far baseline, in canvas pixels: x is the middle, y the feet, h the
- *  height of the watch pose. The two seated ones take the painted orange chairs; `lag` is how long after the
- *  point they react (the cat takes its time) */
+/** the portable stand behind the far baseline (painted, 1100×220), between the pavilion's inner pillars. Its three
+ *  benches' tops are at y 240, 286 and 334; the far baseline is at 393, and a rival at the back of the court stands
+ *  about 140 px tall from y 410 to 450, so the top two tiers stay clear of their heads */
+const STAND = { x: 218, y: 168, w: 1100, h: 220 };
+/** where each neighbour stands or sits on the stand, in canvas pixels: x is the middle, y the feet, h the height of
+ *  the watch pose. The auntie and the grandma sit on the middle bench; `lag` is how long after the point they react
+ *  (the cat takes its time) */
 export const SPOTS: Record<string, { x: number; y: number; h: number; lag: number }> = {
-  cat: { x: 712, y: 392, h: 40, lag: .55 },
-  auntie: { x: 457, y: 384, h: 84, lag: 0 },
-  uncle: { x: 300, y: 387, h: 108, lag: .12 },
-  twins: { x: 612, y: 388, h: 82, lag: .05 },
-  grandma: { x: 1076, y: 384, h: 76, lag: .25 },
-  rider: { x: 1228, y: 387, h: 112, lag: .08 },
+  cat: { x: 1190, y: 336, h: 46, lag: .55 },
+  auntie: { x: 560, y: 308, h: 88, lag: 0 },
+  uncle: { x: 400, y: 242, h: 106, lag: .12 },
+  twins: { x: 785, y: 242, h: 88, lag: .05 },
+  grandma: { x: 985, y: 308, h: 84, lag: .25 },
+  rider: { x: 1140, y: 242, h: 110, lag: .08 },
 };
 function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
   const c = g.crowd(), t = g.clock;
+  if (IMG.stand) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
   CROWD.slice(0, c.n).forEach((k, i) => {
     const s = SPOTS[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
     const mood = c.mood !== 'watch' && c.since >= s.lag ? c.mood : 'watch', im = IMG[`crowd-${k}-${mood}`] || base;
     const f = s.h / base.height, w = im.width * f, h = im.height * f;
-    const lift = mood === 'cheer' && k !== 'cat' ? Math.abs(Math.sin((t - s.lag) * 9 + i)) * s.h * .07 : Math.sin(t * 1.6 + i * 1.9) * .8;
+    // cheering and standing ones bounce, clapping ones bob in time; the cat only stretches
+    const lift = (mood === 'cheer' || mood === 'stand') && k !== 'cat' ? Math.abs(Math.sin((t - s.lag) * 9 + i)) * s.h * (mood === 'stand' ? .1 : .07)
+      : mood === 'clap' ? Math.abs(Math.sin((t - s.lag) * 7 + i * .7)) * s.h * .025 : Math.sin(t * 1.6 + i * 1.9) * .8;
     cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(s.x, s.y, w * .32, s.h * .05, 0, 0, 7); cx.fill();
     cx.drawImage(im, s.x - w / 2, s.y - h - lift, w, h);
   });
@@ -126,6 +137,9 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (shake > 0 && live && !still) cx.translate(jr(-6, 6) * shake * 3, jr(-4, 4) * shake * 3);
   cx.clearRect(-20, -20, 1576, 1064);
   if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
+  const venue = g.G.venue, vim = IMG['venue-' + venue];
+  if (vim) cx.drawImage(vim, 0, 0, 1536, 1024);
+  if (venue === 'voiddeck') drawWet(cx, view.t);
   drawCrowd(cx, g);
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name;
@@ -138,5 +152,30 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
   if (live) drawFx(cx, g.fx);
+  if (venue === 'voiddeck') drawRain(cx, view.t);
   cx.restore();
+}
+/** the void deck court in the rain: a wet shine on the court (the painting keeps it dry, so the lines stay exact)
+ *  and rain over everything. Positions come from the clock, never the game's dice */
+function drawWet(cx: CanvasRenderingContext2D, t: number) {
+  cx.save(); cx.globalCompositeOperation = 'screen';
+  for (let i = 0; i < 9; i++) {
+    const z = 1 + (i * 1.47) % 12, x = .6 + (i * 2.31) % 5, p = proj(x, z), r = p.ppm * (.5 + (i % 3) * .25);
+    const a = .06 + .03 * Math.sin(t * .8 + i);
+    const gr = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); gr.addColorStop(0, `rgba(190,220,255,${a})`); gr.addColorStop(1, 'rgba(190,220,255,0)');
+    cx.fillStyle = gr; cx.beginPath(); cx.ellipse(p.x, p.y, r, r * .3, 0, 0, 7); cx.fill();
+  }
+  cx.restore();
+}
+function drawRain(cx: CanvasRenderingContext2D, t: number) {
+  cx.save(); cx.strokeStyle = 'rgba(200,220,255,.28)'; cx.lineWidth = 2; cx.beginPath();
+  for (let i = 0; i < 150; i++) {
+    const sp = 1300 + (i % 5) * 120, x = (i * 97.3 + t * 140) % 1600 - 40, y = ((i * 61.7) % 1100 + t * sp) % 1100 - 40, l = 22 + (i % 4) * 6;
+    cx.moveTo(x, y); cx.lineTo(x - l * .2, y + l);
+  }
+  cx.stroke();
+  // splashes on the floor
+  cx.fillStyle = 'rgba(210,230,255,.3)';
+  for (let i = 0; i < 24; i++) { const k = (t * 3 + i * .37) % 1, p = proj((i * 1.9) % 6.1, (i * 3.7) % 13.4); cx.beginPath(); cx.ellipse(p.x, p.y, 3 + k * 9, (3 + k * 9) * .3, 0, 0, 7); cx.globalAlpha = 1 - k; cx.fill(); }
+  cx.globalAlpha = 1; cx.restore();
 }

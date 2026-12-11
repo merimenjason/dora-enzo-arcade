@@ -10,6 +10,8 @@ const b = await chromium.launch({ args: ['--mute-audio'] });
 const errs = [];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const shot = (p, f) => (SHOTS ? p.screenshot({ path: `${SHOTS}/takraw-${f}.png` }) : null);
+// a close-up of the canvas: the crowd's stand at the top, or the whole court
+const zoom = async (p, f, stand = false) => { if (!SHOTS) return; const r = await p.locator('canvas').first().boundingBox(); if (r) await p.screenshot({ path: `${SHOTS}/takraw-${f}.png`, clip: stand ? { x: r.x + r.width * .1, y: r.y, width: r.width * .8, height: r.height * .42 } : r, scale: 'device' }); };
 async function page(save, speed = 4, init = null) {
   const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
   if (init) await p.addInitScript(init);
@@ -70,7 +72,7 @@ const BOT = (P) => {
     else if (s.need && s.clock >= s.need.showAt && !s.need.swung) { key = 'n' + s.need.Tc; tx = s.need.x; tz = s.need.z; T = s.need.Tc; }
     else if (s.threat && !s.threat.done && !s.threat.jumped) { key = 't' + s.threat.Ts + s.threat.switched; tx = s.threat.x; T = s.threat.Ts; }
     // touches play themselves: Space only tosses, calls the spike and blocks
-    if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : key === 'toss' ? s.clock + P.react + Math.random() * .5 : key[0] === 't' ? T + g() * P.sd : s.need.kind === 'spike' ? Math.min(T - .12, s.clock + P.react + Math.random() * .3) : null; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
+    if (key !== st.key) { st.key = key; st.seen = s.clock; st.at = T == null ? null : key === 'toss' ? s.clock + P.react + Math.random() * .5 : key[0] === 't' ? T + g() * P.sd : s.need.kind === 'spike' ? Math.min(T - (P.sun ? .6 : .12), s.clock + P.react + Math.random() * .3) : null; st.off = [g() * P.pos, g() * P.pos]; st.wait = !!(s.threat && s.threat.fake && !s.threat.switched); }
     let ax = 0, az = 0;
     if (key && s.me && s.clock - st.seen > P.react && !st.wait) { const dx = tx + st.off[0] - s.me.x; if (Math.abs(dx) > .12) ax = Math.sign(dx);
       if (tz != null) { const dz = tz + st.off[1] - s.me.z; if (Math.abs(dz) > .12) az = Math.sign(dz); } }
@@ -79,7 +81,7 @@ const BOT = (P) => {
     (ax > 0 || (aimR && aiming)) ? down('ArrowRight') : up('ArrowRight');
     (ax < 0 || (aimL && aiming)) ? down('ArrowLeft') : up('ArrowLeft');
     az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
-    if (key && st.at != null && s.clock >= st.at && !st.wait) { st.at = null; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); }
+    if (key && st.at != null && s.clock >= st.at && !st.wait) { st.at = null; const c = P.sun && s.need && s.need.kind === 'spike' && s.need.who === 'dora' && Math.random() < P.sun ? 'KeyX' : 'Space'; dispatchEvent(new KeyboardEvent('keydown', { code: c })); dispatchEvent(new KeyboardEvent('keyup', { code: c })); }
   };
 };
 const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, pos: .1 };
@@ -266,6 +268,54 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await tap(0); const s2 = await tk(p); ok(s && (!s2.need || s2.need.swung || s2.need.Tc !== s.need.Tc), 'A calls the spike');
   await tap(9); ok((await tk(p)).overlay === 'pause', 'Start pauses');
   await tap(9); ok((await tk(p)).overlay === '' && (await tk(p)).run, 'and Start resumes');
+  await p.close();
+}
+/* 8. season two: the story's away week (intro card and scorebug), then the sunback on X, an away court picked in Quick
+   match, the crowd on its stand */
+{
+  const beaten = { monitor: true, otter: true, macaque: true, hornbill: true, mousedeer: true, pangolin: true, gecko: true, monitor2: true, otter2: true };
+  const p = await page({ beaten, drills: true }, 3);
+  await p.click('#mStory'); await p.click('[data-c="9"]');
+  ok((await tk(p)).overlay === 'talk' && await p.locator('#talkVenue').isVisible() && /Away · Void deck/.test(await p.locator('#talkVenue').innerText()), 'the away week names its court on the intro card');
+  for (let i = 0; i < 30 && await p.locator('#tS').count(); i++) await p.click('#tN');
+  await readable(p, 'away intro, last line'); await shot(p, 'away-intro');
+  await p.click('#tN'); const s = await until(p, s => s.run, 20000); ok(s && s.venue === 'voiddeck', 'the story plays week 3 on the void deck');
+  ok(/Season two · Week 3/.test(await p.locator('#bugTop').textContent()) && /Away · Void deck/.test(await p.locator('#bugVenue').textContent()), 'the scorebug shows the week and the away court');
+  await p.waitForTimeout(1200); await readable(p, 'away story match'); await shot(p, 'away-bug');
+  await p.close();
+}
+{
+  const beaten = Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'].map((c) => [c, true]));
+  const p = await page({ beaten, drills: true, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, replays: false }, 3);   // no replays, so the live crowd is on screen after a point
+  await p.click('#mQuick'); await readable(p, 'quick venues');
+  ok(await p.locator('#qv-home').getAttribute('aria-checked') === 'true', 'Quick match starts at home');
+  await p.click('#qv-voiddeck'); ok(await p.locator('#qv-voiddeck').getAttribute('aria-checked') === 'true', 'a court can be picked'); await shot(p, 'quick-venues');
+  await p.click('[data-c="1"]'); const s0 = await until(p, s => s.run, 20000);
+  ok(s0 && s0.venue === 'voiddeck', 'the match is on the void deck');
+  ok(/Away · Void deck/.test(await p.locator('#bugVenue').textContent()), 'the scorebug says away');
+  ok(/Away tonight, at the Blk 92 void deck/.test(await p.locator('#tick').innerText()), 'the ticker names the court');
+  ok(await p.locator('#helpSun').isVisible() && /X.*sunback/.test(await p.locator('#helpSun').innerText()), 'the help bar shows X for the sunback');
+  await p.waitForTimeout(1500); await shot(p, 'venue-voiddeck'); await readable(p, 'void deck match');
+  await p.evaluate(BOT, { ...casual, sun: .6 });
+  let sun = null, clap = null, stand = null;
+  for (let i = 0; i < 1200 && !(sun && clap && stand); i++) {
+    const s = await tk(p);
+    // shoot once the pose is on screen: Dora in the air in her sunback pose, and the crowd past the cat's 0.55 s lag
+    if (!sun && s.dora === 'sunback') { sun = s; await shot(p, 'sunback'); await zoom(p, 'sunback-zoom'); }
+    if (!clap && s.crowd && s.crowd.mood === 'clap' && s.crowd.since > .7) { clap = s; await shot(p, 'crowd-clap'); await zoom(p, 'crowd-clap-zoom', true); }
+    if (!stand && s.crowd && s.crowd.mood === 'stand' && s.crowd.since > .7 && s.crowd.since < 1.6) { stand = s; await shot(p, 'crowd-stand'); await zoom(p, 'crowd-stand-zoom', true); }
+    if (s.overlay === 'result') break;
+    await p.waitForTimeout(100);
+  }
+  ok(!!sun, 'X calls the sunback in a real match, and Dora plays it in her sunback pose'); ok(!!clap, 'the crowd claps a long rally'); ok(!!stand, 'and stands for a Gunting or a sunback point');
+  const r = await until(p, s => s.overlay === 'result', 300000); ok(!!r, 'the away match ends');
+  if (r) { const rows = await p.$$eval('#rStats dt', (d) => d.map((x) => x.textContent)); ok(rows.includes('Sunbacks'), 'the stats sheet counts sunbacks'); await readable(p, 'result with sunbacks'); await shot(p, 'result-sunback'); }
+  ok((await saveOf(p)).sunback === true, 'the save remembers the sunback was found');
+  // the hall: a low roof
+  await p.click('#rM').catch(() => {}); await until(p, s => s.overlay === 'menu', 10000);
+  await p.click('#mQuick'); await p.click('#qv-hall'); await p.click('[data-c="2"]');
+  const h = await until(p, s => s.run, 20000); ok(h && h.venue === 'hall', 'the hall is playable from Quick match');
+  await p.waitForTimeout(1500); await shot(p, 'venue-hall'); await readable(p, 'hall match');
   await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
