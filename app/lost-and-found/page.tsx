@@ -370,7 +370,7 @@ export default function LostAndFoundPage() {
             return (
               <button type="button" key={p} className={'lf-slot lf-stagebtn' + (on ? ' lf-on' : '')} onClick={() => doPick(p)} aria-pressed={on} aria-label={`Item ${k + 1}: ${it.name}. ${it.caption}`}>
                 <kbd>{k + 1}</kbd>
-                <ItemArt c={c} p={p} h={100} />
+                <ItemArt c={c} p={p} h={90} />
                 <span>{it.name}</span>
               </button>
             );
