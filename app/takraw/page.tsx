@@ -139,8 +139,9 @@ export default function TakrawPage() {
   const togglePause = () => {
     const RG = ragaRef.current;
     if (RG) { if (!RG.R.run || RG.R.over) return; if (RG.R.paused) { RG.setPaused(false); closeBox(); } else { RG.setPaused(true); setOver({ k: 'pause' }); } return; }
-    const G = g(); if (!G.G.run || G.G.over) return;
-    if (G.G.paused) { G.setPaused(false); closeBox(); return; }
+    const G = g();
+    if (G.G.paused || overRef.current?.k === 'pause') { G.setPaused(false); closeBox(); return; }   // Resume always gets out
+    if (!G.G.run || G.G.over) return;
     G.setPaused(true); setOver({ k: 'pause' });
   };
   const leave = () => { const daily = !ragaRef.current && !!g().G.daily; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); };

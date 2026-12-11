@@ -317,7 +317,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       return;
     }
     const n = need; if (!n || n.kind !== 'spike' || n.swung || clock < n.showAt) return;
-    n.swung = true; n.aim = keysAim(); n.pressAt = clock; say('Spike!', .5);
+    n.swung = true; n.aim = keysAim(); n.pressAt = clock; say(n.aim.az < 0 ? 'Soft drop!' : 'Spike!', .5);
   }
   /** X: Dora's sunback, called like the spike but early. Too late, or with Enzo under the set, it is a normal spike */
   function sunback() {
@@ -667,7 +667,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       const a = A[ctrl], left = need.Tc - clock;
       if (a.h === 0 && left < .27 && left > .05 && Math.hypot(a.x - need.x, a.z - need.z) < reachOf('spike') * 1.25) { need.prejump = true; jump(a, need.sun && G.meter < 5 ? 'sunback' : 'spike'); }
     }
-    let keep: Need | null = null;
+    let keep: Need | null = null, keepAt: [number, number] = [0, 0];
     for (const k in A) {
       const a = A[k];
       if (a.h > 0 || a.vh > 0) { a.h += a.vh * dt; a.vh -= 9.8 * dt; if (a.h <= 0) { a.h = 0; a.vh = 0; a.air = null; a.land = clock; puff(a.x, a.z, 3); } }
@@ -677,9 +677,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       else if (!a.them && k === ctrl && G.run && !(k === 'mate' && (toss || (need && need.kind === 'serve')))) {
         const kx = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0), kz = (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
         const inRing = !!need && !threat && clock >= need.showAt && Math.hypot(a.x - need.x, a.z - need.z) <= reachOf(need.kind);
-        // under the set, once in the ring the arrows never run the spiker out of it (they can still step to the gold
-        // middle): an arrow held to aim or for the soft drop stops at the ring's edge
-        if (inRing && need!.kind === 'spike') keep = need;
+        // under the set, once in the ring the arrows never take the spiker further from its middle (they can still step
+        // in to the gold): an arrow held to aim or for the soft drop leaves her where she stands
+        if (inRing && need!.kind === 'spike') { keep = need; keepAt = [a.x, a.z]; }
         const planted = inRing && (need!.Tc - clock < PLANT || (need!.kind === 'spike' && need!.swung));
         if (planted) {   /* feet planted in the ring: the arrows only aim */
           if (need!.plantAt == null) {
@@ -701,7 +701,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (!a.them && k !== ctrl) { a.tx = HOME[k][0]; a.tz = threat && k === 'enzo' ? 3.4 : HOME[k][1]; }
       a.x = clamp(a.x + vx * dt, .2, CW - .2);
       a.z = a.them ? clamp(a.z + vz * dt, NZ + .4, CL - .3) : clamp(a.z + vz * dt, .3, NZ - .4);
-      if (keep && k === ctrl) { const dx = a.x - keep.x, dz = a.z - keep.z, d = Math.hypot(dx, dz), R = reachOf('spike') - .005; if (d > R) { a.x = keep.x + dx / d * R; a.z = keep.z + dz / d * R; } keep = null; }
+      if (keep && k === ctrl) { const d = Math.hypot(a.x - keep.x, a.z - keep.z), d0 = Math.hypot(keepAt[0] - keep.x, keepAt[1] - keep.z); if (d > d0 && d > .1) { a.x = keepAt[0]; a.z = keepAt[1]; vx = 0; vz = 0; } keep = null; }
       const v = Math.hypot(vx, vz); a.moving = v > .4 && a.h === 0; a.dist += v * dt;
       if (a.moving && Math.abs(vx) > .3 && !(a.act && clock < a.actUntil)) a.flip = vx < 0 ? -1 : 1;
     }
@@ -812,11 +812,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan');
     emit({ type: 'result', ...res });
   }
-  function setPaused(on: boolean) { if (!G.run || G.over) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
+  function setPaused(on: boolean) { if (on && (!G.run || G.over)) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
   function leave() {
     const D = G.daily;   // leaving the paid go books it as a loss (the card says so before it starts)
     if (D && D.paid && G.run && !G.over && P.daily) { recordDay(P.daily, D.date, { r: 'left', us: G.us, them: G.them, goal: false, coins: G.earned }); save(); }
-    G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toss = null; toMenu(); }
+    G.paused = false; G.run = false; G.over = false; timers = []; need = null; threat = null; toss = null; G.drill = null; call = ''; callT = 0; ticker = null; tickT = 0; ctrl = null; toMenu(); }
 
   /* ---------- training drills ---------- */
   function startDrills(i: number) { G.mode = 'drill'; G.over = false; G.paused = false; G.daily = null; G.story = false; G.club = CLUBS[1]; G.venue = 'home'; G.skipped = i > 0; }
@@ -860,7 +860,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       ctrl = 'mate'; ball.x = A.enzo.x; ball.z = A.enzo.z - .2; ball.h = .9; ballOn = true; B = null;
       say(d.target! < 3 ? 'LEFT corner: hold ←, press Space to toss' : 'RIGHT corner: hold →, press Space to toss', 5);
       const f = () => { act(A.enzo, 'toss', .3); incoming({ x: A.mate.x + .2, z: A.mate.z + .15 }, 1.0, 1.6, 'serve', 'mate'); };
-      act(A.enzo, 'feed', 5.1); toss = f; after(5, () => { if (toss === f) { toss = null; f(); } });
+      act(A.enzo, 'feed', 1e9); toss = f;   // waits for Space: a drill never serves itself
     }
   }
   function drillResult(ok: boolean, msg: string) {
