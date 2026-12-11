@@ -17,6 +17,8 @@ export const SAVE_KEY = 'takraw-save-1';
 export interface Save { sunback: boolean; coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; sleeves: number; drink: number; balm: number; milo: number; band: number; train: Record<string, number>; stars: Record<string, boolean>; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
 /** a club's best match numbers: winning margin (negative for a loss), longest rally in touches, perfect touches */
 export interface Best { margin: number; rally: number; perfect: number }
+/** the sepak raga circle's bests (lib/takraw-raga.ts): absent until the first round, added without a key bump */
+export interface Save { raga?: { score: number; touches: number; combo: number } }
 export const freshSave = (): Save => ({ sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
 /** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
 export function parseSave(raw: string | null | undefined): Save {
@@ -39,6 +41,9 @@ export function parseSave(raw: string | null | undefined): Save {
   const num = (v: unknown, lo: number, hi: number) => clamp(Math.floor(Number.isFinite(v) ? (v as number) : 0), lo, hi);
   Q.bests = {};
   for (const c of ALL_CLUBS) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
+  // the raga bests: kept field by field (numbers clamped), and left out when missing or not an object
+  let rg: unknown; try { rg = (JSON.parse(raw || '{}') || {}).raga; } catch { /* unreadable */ }
+  if (rg && typeof rg === 'object' && !Array.isArray(rg)) { const o = rg as Record<string, unknown>; Q.raga = { score: num(o.score, 0, 999999), touches: num(o.touches, 0, 99999), combo: num(o.combo, 0, 99999) }; }
   return Q;
 }
 
@@ -751,7 +756,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins -= TRAIN_COSTS[lv]; P.train[id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { Object.assign(P, { sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); save(); hud(); }
+  function reset() { Object.assign(P, { sunback: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); if (code === 'KeyX' && !repeat) sunback(); if (!K[code]) downAt[code] = clock; K[code] = true; }

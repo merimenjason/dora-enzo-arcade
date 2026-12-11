@@ -318,6 +318,118 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.waitForTimeout(1500); await shot(p, 'venue-hall'); await readable(p, 'hall match');
   await p.close();
 }
+/* 9. the sepak raga circle: the card, a round played by a keyboard bot (← → ↑ and the no-pick safe pass), pause,
+   the drop, the result, coins and the best in the save, Again, Leave, and the best on the menu after a reload */
+const RAGA_BOT = (plan) => {
+  // plan: the picks in order ('ArrowLeft' | 'ArrowUp' | 'ArrowRight' | null for no pick); after them the bot stands still
+  const held = {}, calls = new Set(); let key = null, seen = 0, at = null, i = 0;
+  const down = (c) => { if (!held[c]) { held[c] = 1; dispatchEvent(new KeyboardEvent('keydown', { code: c })); } };
+  const up = (c) => { if (held[c]) { held[c] = 0; dispatchEvent(new KeyboardEvent('keyup', { code: c })); } };
+  window.__ragaCalls = calls;
+  window.__tkBot = () => {
+    const t = window.__tk(), r = t.raga; calls.add(document.querySelector('#call')?.textContent || '');
+    if (!r || !r.run || r.over || t.overlay) return;
+    const k = r.pick ? 'p' + r.pick.at : r.need ? 'n' + r.need.Tc : null;
+    if (k !== key) { key = k; seen = r.clock; at = r.pick ? r.clock + .3 : null; if (r.pick) for (const c of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) up(c); }
+    if (r.pick) { if (at != null && r.clock >= at) { at = null; const c = plan[i++]; if (c) { down(c); setTimeout(() => up(c), 60); } } return; }
+    const idle = i >= plan.length;
+    let ax = 0, az = 0;
+    if (!idle && r.need && r.clock - seen > .25) { const dx = r.need.x - r.me.x, dz = r.need.z - r.me.z; if (Math.abs(dx) > .06) ax = Math.sign(dx); if (Math.abs(dz) > .06) az = Math.sign(dz); }
+    ax > 0 ? down('ArrowRight') : up('ArrowRight'); ax < 0 ? down('ArrowLeft') : up('ArrowLeft');
+    az > 0 ? down('ArrowUp') : up('ArrowUp'); az < 0 ? down('ArrowDown') : up('ArrowDown');
+  };
+};
+{
+  const p = await page({ drills: true, coins: 0 }, 1);
+  ok(/Sepak raga circle/.test(await p.locator('#mRaga').innerText()), 'the menu offers the sepak raga circle');
+  await p.click('#mRaga'); ok((await tk(p)).overlay === 'raga', 'it opens on its card'); await readable(p, 'raga card'); await shot(p, 'raga-card');
+  ok(/white ring/.test(await p.locator('#ragaHow').innerText()) && /No best yet/.test(await p.locator('#ragaBest').innerText()), 'the card says how to play, and there is no best yet');
+  await p.click('#bk'); ok((await tk(p)).overlay === 'menu', 'Back goes to the menu');
+  await p.click('#mRaga'); await p.click('#gS');
+  ok(!!(await until(p, (s) => s.raga?.run, 20000)), 'Start the circle starts a round'); await p.waitForTimeout(900); await shot(p, 'raga-ring');
+  ok(await p.locator('#ragaBug').isVisible() && !(await p.locator('#bug').isVisible()), 'its own scorebug, not the match\'s');
+  ok(/pick the pass/.test(await p.locator('#help').innerText()), 'and its own help line');
+  await p.evaluate(RAGA_BOT, ['ArrowLeft', 'ArrowUp', 'ArrowRight', null, 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowUp']);
+  const pk = await until(p, (s) => s.raga?.pick && s.raga.touches >= 2, 40000); await shot(p, 'raga-pick'); ok(!!pk, 'Dora touches and picks');
+  const ps = await p.waitForFunction(() => /^(To|Across to) /.test(document.querySelector('#call')?.textContent || ''), null, { polling: 'raf', timeout: 30000 }).then(() => true, () => false);
+  await shot(p, 'raga-pass'); ok(ps, 'a pass is called as Dora plays it');
+  ok(await p.evaluate(() => { const c = document.querySelector('#cv'); return c.width === 1536; }), 'canvas up');
+  await until(p, (s) => s.raga?.touches >= 3 && !s.raga.pick, 30000);
+  await p.keyboard.press('Escape'); ok((await tk(p)).overlay === 'pause' && (await tk(p)).raga.paused, 'Esc pauses the circle');
+  ok(/Sepak raga circle/.test(await p.locator('#box').innerText()), 'and the pause says where we are'); await shot(p, 'raga-pause'); await readable(p, 'raga pause');
+  const c0 = (await tk(p)).raga.clock; await p.waitForTimeout(500); ok((await tk(p)).raga.clock === c0, 'the circle stops while paused');
+  await p.click('#pR'); ok(!(await tk(p)).raga.paused, 'Resume');
+  const dr = await p.waitForFunction(() => { const t = window.__tk(); return t.raga?.over && !t.overlay; }, null, { polling: 'raf', timeout: 120000 }).then(() => true, () => false);
+  await shot(p, 'raga-drop'); ok(dr, 'the drop shows on the court before the result');
+  const d = await until(p, (s) => s.overlay === 'ragaDone', 120000);
+  ok(!!d, 'standing still, Dora drops it and the round ends');
+  const r = d.raga, calls = await p.evaluate(() => [...window.__ragaCalls]);
+  ok(r.touches >= 8 && r.far >= 3 && r.near >= 5, `every pass played: ${r.touches} touches, ${r.far} far, ${r.near} near`);
+  ok(calls.some((c) => /^To Tupai/.test(c)) && calls.some((c) => /^Across to Uncle/.test(c)) && calls.some((c) => /^To Enzo/.test(c)), '← to Tupai, ↑ across to Uncle, → to Enzo');
+  ok(calls.some((c) => /^No pick: a safe pass/.test(c)), 'and no pick is a safe pass, said on screen');
+  ok(calls.some((c) => /It drops!$/.test(c)), 'the drop is called');
+  await readable(p, 'raga result'); await shot(p, 'raga-done');
+  ok(new RegExp(`^It drops! ${r.touches} touches`).test(await p.locator('#box h2').innerText()), 'the result names the touches');
+  const rows = await p.$$eval('#ragaStats dt', (x) => x.map((e) => e.textContent)); ok(['Points', 'Touches', 'Perfect touches', 'Best combo', 'Far passes', 'Near passes', 'Time'].every((k) => rows.includes(k)), 'and the round\'s numbers');
+  const sv = await saveOf(p), coinTxt = await p.locator('#ragaCoins').innerText();
+  ok(sv.raga && sv.raga.score === r.score && sv.raga.touches === r.touches, `the best is saved (${JSON.stringify(sv.raga)})`);
+  ok(sv.coins > 0 && coinTxt.includes(`earned ${sv.coins} coin`), `coins earned and saved: ${coinTxt}`);
+  ok((await p.locator('#coins').innerText()) === `${sv.coins} coins`, 'the side panel shows them');
+  await p.click('#gA'); ok(!!(await until(p, (s) => s.raga?.run && s.overlay === '', 15000)), 'Again starts a new round');
+  await p.keyboard.press('Escape'); await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await tk(p)).raga, 'Leave the circle goes to the menu');
+  await p.reload(); await p.waitForSelector('main[data-ready="true"]', { timeout: 60000 });
+  ok(new RegExp(`Best ${sv.raga.score} points, ${sv.raga.touches} touches`).test(await p.locator('#mRaga').innerText()), 'after a reload the menu shows the best');
+  await p.click('#mRaga'); ok(/^Best: /.test(await p.locator('#ragaBest').innerText()), 'and so does the card');
+  await p.close();
+}
+/* 10. the circle on a gamepad: the D-pad to the menu entry, A to start, the stick runs Dora, a stick held into the
+   touch picks nothing, a D-pad tap picks, Start pauses, B backs out */
+{
+  const stub = () => {
+    const pad = { id: 'stub', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    window.__pad = pad; navigator.getGamepads = () => [pad, null, null, null];
+  };
+  const p = await page({ drills: true }, 1, stub);
+  const btn = async (i, on) => { await p.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on]); await p.waitForTimeout(120); };
+  const tap = async (i) => { await btn(i, true); await btn(i, false); };
+  const focused = () => p.evaluate(() => document.activeElement?.id || '');
+  for (let i = 0; i < 3; i++) await tap(13);
+  ok(await focused() === 'mRaga', 'the D-pad reaches the circle on the menu');
+  await tap(0); ok((await tk(p)).overlay === 'raga', 'A opens it');
+  await tap(1); ok((await tk(p)).overlay === 'menu', 'B backs out');
+  await tap(0); ok((await tk(p)).overlay === 'raga', 'and A opens it again (the focus stayed)');
+  await tap(0); ok(!!(await until(p, (s) => s.raga?.run, 15000)), 'A starts the circle');
+  // a pad bot: the stick runs Dora to the ring and stays held into the touch; then it lets go and taps the D-pad
+  await p.evaluate(() => {
+    const pad = window.__pad; window.__padLog = [];
+    let key = null, at = 0, held = false;
+    window.__padCalls = new Set();
+    window.__tkBot = () => {
+      const r = window.__tk().raga; window.__padCalls.add(document.querySelector('#call')?.textContent || ''); if (!r || !r.run || r.over) return;
+      const k = r.pick ? 'p' + r.pick.at : r.need ? 'n' + r.need.Tc : null;
+      if (k !== key) { key = k; at = r.clock; if (r.pick) window.__padLog.push({ held: pad.axes[0] !== 0 || pad.axes[1] !== 0, near: r.near, far: r.far }); }
+      if (r.pick) {
+        if (r.clock - at > .3 && pad.axes.some((a) => a)) pad.axes = [0, 0, 0, 0];   // let go of the stick
+        const b = r.touches % 2 ? 12 : 14;   // up, then left
+        if (r.clock - at > .45 && !held) { held = true; pad.buttons[b] = { pressed: true, touched: true, value: 1 }; setTimeout(() => { pad.buttons[b] = { pressed: false, touched: false, value: 0 }; held = false; }, 150); }
+        return;
+      }
+      if (!r.need || r.clock - at < .2) return;
+      const dx = r.need.x - r.me.x, dz = r.need.z - r.me.z, m = Math.hypot(dx, dz);
+      // run to the middle; in the last 0.3 s, when her feet are planted, push the stick again and hold it into the touch
+      pad.axes = r.need.Tc - r.clock < .3 && m < .5 ? [.9, 0, 0, 0] : m > .08 ? [dx / m, -dz / m, 0, 0] : [0, 0, 0, 0];
+    };
+  });
+  const s = await until(p, (s) => s.raga && s.raga.touches >= 4, 60000);
+  const log = await p.evaluate(() => window.__padLog);
+  ok(!!s && s.raga.far >= 1 && s.raga.near >= 1, `the D-pad picks: ${s && s.raga.far} far, ${s && s.raga.near} near`);
+  ok(log.some((l) => l.held), 'the stick was still held at a touch');
+  const pc = await p.evaluate(() => [...window.__padCalls]);
+  ok(!pc.some((c) => /^No pick|^To Enzo/.test(c)) && pc.some((c) => /^To Tupai/.test(c)) && pc.some((c) => /^Across to Uncle/.test(c)), 'a stick held right into the touch never picked: only the D-pad taps did (' + pc.filter((c) => /^To|^Across|^No pick/.test(c)).join(' / ') + ')');
+  await tap(9); ok((await tk(p)).overlay === 'pause', 'Start pauses the circle');
+  await tap(9); ok((await tk(p)).overlay === '' && !(await tk(p)).raga.paused, 'and Start resumes');
+  await p.close();
+}
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
 await b.close();

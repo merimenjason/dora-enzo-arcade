@@ -8,13 +8,17 @@ import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, TRA
 import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { IMG, loadCrowd, loadImg, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
+import { createRaga, type Raga, type RagaResult } from '@/lib/takraw-raga';
+import { loadRaga, renderRaga } from '@/lib/takraw-raga-scene';
+import { RagaBug, RagaCard, RagaDone, RagaHelp } from './raga';
 import './takraw.css';
 
 type Over =
   | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string }
   | { k: 'talk'; lines: Line[]; i: number; twist: string; chal?: string; venue?: VenueId; done: () => void }
   | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; earned: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[]; challenge: ChallengeResult | null }
-  | { k: 'finale' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean };
+  | { k: 'finale' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean }
+  | { k: 'raga' } | { k: 'ragaDone'; r: RagaResult };
 type Tab = 'team' | 'kit' | 'set';
 declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void } }
 
@@ -31,6 +35,10 @@ export default function TakrawPage() {
   const redraw = () => bump((v) => v + 1);
   const setOver = (o: Over | null) => { overRef.current = o; setOverS(o); };
   const g = () => gRef.current!;
+  /** the sepak raga circle, while it is on screen (its card, a round or its result); null for everything else */
+  const ragaRef = useRef<Raga | null>(null), [ragaOn, setRagaOn] = useState(false);
+  /** a button for the next screen to focus instead of its first one (Back from the raga card lands on its menu entry) */
+  const focusRef = useRef('');
 
   /* ---------- overlays ---------- */
   const closeBox = () => { setOver(null); stageRef.current?.focus({ preventScroll: true }); };
@@ -60,7 +68,26 @@ export default function TakrawPage() {
     if (dirty) redraw();
   };
 
-  const menu = () => { g().toMenu(); setBugS(false); flush(); setOver({ k: 'menu' }); };
+  const menu = () => { ragaRef.current?.leave(); ragaRef.current = null; setRagaOn(false); g().toMenu(); setBugS(false); flush(); setOver({ k: 'menu' }); };
+  /** the raga circle's events: sounds, saves (it shares the match's save object), the scorebug and the result */
+  const flushRaga = () => {
+    const RG = ragaRef.current; if (!RG) return; let dirty = false;
+    for (const e of RG.events.splice(0)) {
+      if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
+      else if (e.type === 'save') { save(); dirty = true; }
+      else if (e.type === 'hud') dirty = true;
+      else if (e.type === 'result') setOver({ k: 'ragaDone', r: e.r });
+    }
+    if (dirty) redraw();
+  };
+  const startRaga = async () => {
+    audioOn(); setOver({ k: 'loading', title: 'Loading…', text: 'Down to the void deck.' });
+    await loadRaga(g().mateSel().spr);
+    let RG = ragaRef.current;
+    if (!RG) { RG = createRaga({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, save: g().P }); RG.beforeStep = () => { if (RG!.events.length) flushRaga(); window.__tkBot?.(); }; ragaRef.current = RG; }
+    RG.start(); setRagaOn(true); setBugS(false); closeBox(); flushRaga();
+  };
+
   const league = () => setOver({ k: 'league' });
   const quick = () => setOver({ k: 'quick' });
   const talk = (lines: Line[], done: () => void, twist = '', chal = '', venue?: VenueId) => setOver({ k: 'talk', lines, i: 0, twist, chal, venue, done });
@@ -82,11 +109,13 @@ export default function TakrawPage() {
   };
   const finale = () => setOver({ k: 'finale' });
   const togglePause = () => {
+    const RG = ragaRef.current;
+    if (RG) { if (!RG.R.run || RG.R.over) return; if (RG.R.paused) { RG.setPaused(false); closeBox(); } else { RG.setPaused(true); setOver({ k: 'pause' }); } return; }
     const G = g(); if (!G.G.run || G.G.over) return;
     if (G.G.paused) { G.setPaused(false); closeBox(); return; }
     G.setPaused(true); setOver({ k: 'pause' });
   };
-  const leave = () => { g().leave(); menu(); };
+  const leave = () => { if (!ragaRef.current) g().leave(); menu(); };
 
   /* ---------- the engine, the loop and the keys ---------- */
   useEffect(() => {
@@ -95,7 +124,7 @@ export default function TakrawPage() {
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
     soundRef.current = new TakrawSound(() => G.P.sound);
-    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current });
+    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
     let last = performance.now(), raf = 0, alive = true, callTxt = '', tickTxt = '';
@@ -103,8 +132,9 @@ export default function TakrawPage() {
       if (!alive) return;
       pollPad();
       const dt = Math.min(.1, (now - last) / 1000) * SPEED; last = now;
-      const R = replayRef.current;
-      if (R) {
+      const R = replayRef.current, RG = ragaRef.current;
+      if (RG) { RG.advance(dt); renderRaga(cx, RG); flushRaga(); }
+      else if (R) {
         R.i += dt * 60 * R.spd;
         const fI = Math.min(R.frames.length - 1, Math.floor(R.i));
         render(cx, G, R.frames[fI], false, still());
@@ -114,8 +144,9 @@ export default function TakrawPage() {
         render(cx, G, G.viewNow(), true, still());
       }
       flush();
-      if (G.call !== callTxt && callRef.current) { callTxt = G.call; callRef.current.textContent = callTxt; }
-      const t = G.ticker, tt = t ? t.head + '\n' + t.text : '';
+      const call = RG ? RG.call : G.call;
+      if (call !== callTxt && callRef.current) { callTxt = call; callRef.current.textContent = callTxt; }
+      const t = RG ? null : G.ticker, tt = t ? t.head + '\n' + t.text : '';
       if (tt !== tickTxt && tickRef.current) { tickTxt = tt; tickRef.current.replaceChildren(...(t ? [Object.assign(document.createElement('b'), { textContent: t.head }), document.createTextNode(t.text)] : [])); }
       raf = requestAnimationFrame(frame);
     };
@@ -125,6 +156,13 @@ export default function TakrawPage() {
     raf = requestAnimationFrame(frame);
 
     const down = (e: KeyboardEvent) => {
+      const RG = ragaRef.current;
+      if (RG) {   // the raga circle: Esc pauses, the arrows run Dora and pick the pass
+        if ((e.code === 'Escape' || e.code === 'KeyP') && RG.R.run && !RG.R.over) { e.preventDefault(); togglePause(); return; }
+        if (!RG.R.run || overRef.current) return;
+        if (GAMEKEYS.includes(e.code)) e.preventDefault();
+        RG.keyDown(e.code); return;
+      }
       const playing = G.G.run && !overRef.current;
       if ((e.code === 'Escape' || e.code === 'KeyP') && G.G.run && !G.G.over) { e.preventDefault(); togglePause(); return; }
       if (!playing && !replayRef.current) return;
@@ -133,7 +171,7 @@ export default function TakrawPage() {
       if (e.code === 'KeyX' && !e.repeat && !replayRef.current) G.sunback();
       G.keyDown(e.code, true); flush();
     };
-    const up = (e: KeyboardEvent) => { if (G.G.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); G.keyUp(e.code); };
+    const up = (e: KeyboardEvent) => { const RG = ragaRef.current; if (RG) { if (RG.R.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); RG.keyUp(e.code); return; } if (G.G.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); G.keyUp(e.code); };
     /* the gamepad: polled each frame, and each change of a button sent through the keyboard's own handlers. On a
        screen (menu, dialogue, results, pause) the stick moves the focus between its buttons, A presses the focused
        one and B presses Back or Skip. */
@@ -160,11 +198,11 @@ export default function TakrawPage() {
       const now = new Set<string>();
       for (const p of pads) if (p && p.connected) for (const c of padCodes(p.axes, p.buttons.map((b) => b.pressed))) now.add(c);
       for (const c of now) if (!padHeld.has(c)) padDown(c);
-      for (const c of padHeld) if (!now.has(c)) G.keyUp(c);
+      for (const c of padHeld) if (!now.has(c)) (ragaRef.current ?? G).keyUp(c);
       padHeld = now;
     };
-    const blur = () => G.releaseKeys();
-    const vis = () => { if (document.hidden && G.G.run && !G.G.paused && !G.G.over) togglePause(); };
+    const blur = () => { G.releaseKeys(); ragaRef.current?.releaseKeys(); };
+    const vis = () => { const RG = ragaRef.current; if (document.hidden && (RG ? RG.R.run && !RG.R.paused && !RG.R.over : G.G.run && !G.G.paused && !G.G.over)) togglePause(); };
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur); document.addEventListener('visibilitychange', vis);
     setReady(true); redraw();
     return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(pre); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); soundRef.current?.dispose(); delete window.__tk; };
@@ -172,7 +210,7 @@ export default function TakrawPage() {
   }, []);
 
   /* the first button of every new screen takes the focus, as in the prototype (in Quick match, the first club: the courts are one step up) */
-  useEffect(() => { if (!over) return; const b = boxRef.current; const f = (b?.querySelector('.tk-go, [data-first]') || b?.querySelector('button')) as HTMLElement | null; f?.focus({ preventScroll: true }); }, [over, ready]);
+  useEffect(() => { if (!over) return; const b = boxRef.current, at = focusRef.current; focusRef.current = ''; const f = ((at && b?.querySelector('#' + at)) || b?.querySelector('.tk-go, [data-first]') || b?.querySelector('button')) as HTMLElement | null; f?.focus({ preventScroll: true }); }, [over, ready]);
 
   /* ---------- side panel ---------- */
   useEffect(() => { tabRef.current = tab; }, [tab]);
@@ -216,6 +254,7 @@ export default function TakrawPage() {
             <button className="tk-mode tk-go" id="mStory" type="button" onClick={() => { audioOn(); league(); }}><strong>Night league</strong><small>{prog}</small><em>Story</em></button>
             <button className="tk-mode" id="mQuick" type="button" onClick={() => { audioOn(); quick(); }}><strong>Quick match</strong><small>One match, first to 21, against any club.</small><em>Play</em></button>
             <button className="tk-mode" id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.drills ? 'Done. Run the drills again any time.' : 'Six short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
+            <button className="tk-mode" id="mRaga" type="button" onClick={() => { audioOn(); setOver({ k: 'raga' }); }}><strong>Sepak raga circle</strong><small>{P.raga ? `Keep the ball up at the void deck. Best ${P.raga.score} points, ${P.raga.touches} touches.` : 'Between league nights: keep the ball up with the neighbours at the void deck. No net.'}</small><em>Play</em></button>
           </div></>;
       }
       case 'league': {
@@ -257,8 +296,11 @@ export default function TakrawPage() {
       }
       case 'finale': return <><img className="tk-finale" src="/takraw/finale.jpg" alt="The Toa Payoh regu lifting the night league trophy" /><h2>Night league champions</h2><p>Toa Payoh CC, champions of the night league. Cikgu Salleh says next season starts in two weeks.</p>
         <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={league}>Back to the league</button></div></>;
-      case 'pause': return <><h2>Paused</h2><p>{G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${G.G.club.name} · ${G.G.us}–${G.G.them}`}</p>
-        <div className="tk-row"><button className="tk-go" type="button" id="pR" onClick={togglePause}>Resume</button><button type="button" id="pQ" onClick={leave}>Leave {G.G.mode === 'drill' ? 'training' : 'match'}</button></div></>;
+      case 'pause': { const RG = ragaRef.current;
+        return <><h2>Paused</h2><p>{RG ? `Sepak raga circle · ${RG.R.score} points, ${RG.R.touches} touches` : G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${G.G.club.name} · ${G.G.us}–${G.G.them}`}</p>
+        <div className="tk-row"><button className="tk-go" type="button" id="pR" onClick={togglePause}>Resume</button><button type="button" id="pQ" onClick={leave}>{RG ? 'Leave the circle' : `Leave ${G.G.mode === 'drill' ? 'training' : 'match'}`}</button></div></>; }
+      case 'raga': return <RagaCard best={P.raga} mate={G.mateSel().name} onStart={startRaga} onBack={() => { focusRef.current = 'mRaga'; menu(); }} />;
+      case 'ragaDone': return <RagaDone r={over.r} onAgain={startRaga} onMenu={menu} />;
       case 'drill': {
         const d = DRILLS[over.i];
         return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh · {d.title}</p><p className="tk-line">{d.txt}</p></div></div>
@@ -274,7 +316,7 @@ export default function TakrawPage() {
   return (
     <main className="tk-root" data-ready={ready ? 'true' : 'false'}>
       <div className="tk-wrap">
-        <header><h1>Takraw</h1><p>Toa Payoh CC night league · first to 21, win by two · the team that scores serves</p><a className="tk-home" href="/">‹ Arcade</a></header>
+        <header><h1>Takraw</h1><p>{ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? 'Sepak raga circle · Blk 92 void deck · keep the ball off the ground' : 'Toa Payoh CC night league · first to 21, win by two · the team that scores serves'}</p><a className="tk-home" href="/">‹ Arcade</a></header>
         <div className="tk-grid">
           <div>
             <div className={`tk-stage${replay ? ' tk-rp' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { if (replayRef.current) endReplay(); }}>
@@ -287,12 +329,13 @@ export default function TakrawPage() {
                 {gs?.story && gs.mode === 'match' && CHALLENGES[gs.club.id] && (() => { const ch = CHALLENGES[gs.club.id], got = Math.max(0, G!.challengeGot(ch.stat)), ok = got >= ch.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugChal" title={ch.txt}><span>Coach</span>{CH_LABEL[ch.stat] ?? ch.stat} {ch.stat === 'margin' ? `+${got}` : got}/{ch.stat === 'margin' ? `+${ch.n}` : ch.n}{ok ? ' ✓' : ''}</div>; })()}
                 <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
               </div>
+              {ragaOn && ragaRef.current && <RagaBug g={ragaRef.current} />}
               <div className="tk-call" id="call" ref={callRef} aria-live="polite" />
               <div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" />
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
-              <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
+              <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : over?.k === 'raga' ? ' tk-rcard' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
-            <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span>{P?.beaten.gecko && <span id="helpSun"><kbd>X</kbd> Dora&apos;s sunback: call it early, as Enzo sets</span>}<span>Hold an arrow as you call it to aim; <kbd>↓</kbd> plays it short</span><span>Under the set: tap <kbd>↑</kbd> high, <kbd>↓</kbd> quick</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>X</kbd> for X, <kbd>Start</kbd> pause</span></div>
+            {ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? <RagaHelp /> : <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span>{P?.beaten.gecko && <span id="helpSun"><kbd>X</kbd> Dora&apos;s sunback: call it early, as Enzo sets</span>}<span>Hold an arrow as you call it to aim; <kbd>↓</kbd> plays it short</span><span>Under the set: tap <kbd>↑</kbd> high, <kbd>↓</kbd> quick</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>X</kbd> for X, <kbd>Start</kbd> pause</span></div>}
           </div>
           <aside className="tk-panel">
             <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
