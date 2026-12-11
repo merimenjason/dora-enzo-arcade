@@ -2,13 +2,16 @@
 // casual and idle logic as the prototype's browser bot (reaction delay, position noise, block timing noise, late blocks
 // against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
-//     [--kit mid] [--venue home|voiddeck|hall|story] [--sunback 0..1]
+//     [--kit mid] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--daily [--days N] [--from YYYY-MM-DD]]
+// --daily plays the daily rally instead: one game to 11 a day for N days from a fixed date (never today, so CI is
+// stable), each on the day's club, court and dice, and checks wins, minutes and coins a minute against the story.
 // --kit mid plays with the kit a player has by season two (Asics, level 2 of the first five upgrades); --venue picks the
 // court (`story` plays each week where the league plays it, the default with --season2); --sunback is the share of
 // spike calls the bot makes with X, early enough to count.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
 import { CLUBS as S1, SEASON2, VENUE_OF } from '../.checks/takraw-data.js';
+import { addDays, dailyOf, DAILY_GOALS } from '../.checks/takraw-daily.js';
 
 const season2 = process.argv.includes('--season2'), CLUBS = season2 ? SEASON2 : S1;
 /** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
@@ -58,13 +61,43 @@ export function play(ci, profile = 'casual', seed = 1, o = {}) {
   const g = createTakraw({ seed, save }), P = PROF[profile];
   if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0);
   const v = o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue;
-  g.startMatch(CLUBS[ci], false, v || 'home');
-  let steps = 0, done = false;
-  while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') done = true; g.events.length = 0; }
-  return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, minutes: steps / 120 / 60, done };
+  if (o.daily) g.startMatch(o.daily.club, false, undefined, o.daily); else g.startMatch(CLUBS[ci], false, v || 'home');
+  let steps = 0, done = false, daily = null;
+  while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') { done = true; daily = e.daily || null; } g.events.length = 0; }
+  return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, daily, coins: g.P.coins };
 }
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
+/** the daily rally from a fresh save, `days` days from `from`; the bot's own dice come from the date's seed */
+export function playDailies(from, days, profile = 'casual', o = {}) {
+  const rows = [];
+  for (let i = 0; i < days; i++) { const day = dailyOf(addDays(from, i)); rows.push({ day, ...play(0, profile, day.seed % 100000 + 1, { ...o, daily: day }) }); }
+  return rows;
+}
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--daily')) {
+  const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual');
+  const from = arg('--from', '2026-12-14'), days = +arg('--days', quick ? 14 : 56), kit = arg('--kit', 'none');
+  const rows = playDailies(from, days, profile, { kit });
+  for (const r of rows) assert.ok(r.done && Math.max(r.us, r.them) >= 11 && Math.max(r.us, r.them) <= 13, `${r.day.date} finished to 11 (${r.us}–${r.them})`);
+  const won = rows.filter((r) => r.us > r.them), mean = (a, f) => a.reduce((s, r) => s + f(r), 0) / Math.max(1, a.length);
+  const mins = mean(rows, (r) => r.minutes), coins = mean(rows, (r) => r.coins), goals = rows.filter((r) => r.daily.goal).length;
+  console.log(`daily ${profile}${kit !== 'none' ? ' kit ' + kit : ''} ${from} +${days} days: won ${won.length}/${rows.length}, mean ${mean(rows, (r) => r.us).toFixed(1)}–${mean(rows, (r) => r.them).toFixed(1)}, ${mins.toFixed(2)} min a daily (play only), goal met ${goals}/${rows.length}, ${coins.toFixed(1)} coins a paid go, ${(coins / mins).toFixed(2)} coins a minute`);
+  const by = {}; for (const r of rows) { const k = r.day.club.id; by[k] ??= [0, 0]; by[k][1]++; if (r.us > r.them) by[k][0]++; }
+  console.log('  by club: ' + Object.entries(by).map(([k, [w, n]]) => `${k} ${w}/${n}`).join(', '));
+  const bg = {}; for (const r of rows) { const k = r.day.goal.stat; bg[k] ??= [0, 0]; bg[k][1]++; if (r.daily.goal) bg[k][0]++; }
+  console.log('  goals met: ' + Object.entries(bg).map(([k, [w, n]]) => `${k} ${w}/${n}`).join(', '));
+  if (profile === 'casual' && kit === 'none') {
+    assert.ok(won.length / rows.length >= .75, `a casual player wins most dailies (${won.length}/${rows.length})`);
+    assert.ok(mins >= 1.5 && mins <= 3.5, `a daily is short (${mins.toFixed(2)} min of play)`);
+    // a week of the night league for the same player, to compare coins a minute: the daily must not beat it
+    const story = S1.slice(0, 6).map((c, i) => play(i, 'casual', i + 1)), sMin = mean(story, (r) => r.minutes), sCoins = mean(story, (r) => r.us * 2 + (r.us > r.them ? 25 : 5));
+    console.log(`  night league, season one weeks 1–6: ${(sCoins / sMin).toFixed(2)} coins a minute`);
+    assert.ok(coins / mins < sCoins / sMin, `the daily pays less a minute than the league (${(coins / mins).toFixed(2)} < ${(sCoins / sMin).toFixed(2)})`);
+  }
+  if (profile === 'idle') for (const r of rows) assert.ok(r.them > r.us, `standing still loses the daily (${r.us}–${r.them})`);
+  console.log(`takraw bots: daily ${profile} thresholds hold`);
+  process.exit(0);
+}
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
   const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 ? 'story' : 'home'), sun: +arg('--sunback', 0) };
