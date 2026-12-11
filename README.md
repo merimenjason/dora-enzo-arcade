@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -143,6 +143,7 @@ Listed in arcade-menu order.
 | 131 | The Ship: Marina Bay Sands | `/the-ship` | Metroidvania platformer |
 | 132 | Haw Par Afterhours | `/haw-par` | Metroidvania |
 | 133 | Court Clerk | `/court-clerk` | Deduction |
+| 134 | Lost and Found, Changi | `/lost-and-found` | Courtroom argument |
 
 ## Run
 
@@ -2038,6 +2039,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:court-clerk` runs the engine suite (every case has exactly one consistent gate, every wrong open gate has a "why" line that names the clue, each day adds exactly its gates and its first case uses the new thing, frown and adjourn, determinism and the save loader) and the bot. `npm run bot:court-clerk` plays all ten days with the rule-based solver and checks that idling never moves the frown. `npm run test:e2e:court-clerk` (dev server running, muted Chromium) clicks every action from the menu card through the ending, checks every pose moves and the text on every card is readable.
 
 **Docs:** [`docs/court-clerk.md`](docs/court-clerk.md). Engine and cases in [`lib/court-clerk-game.ts`](lib/court-clerk-game.ts), sprite atlas in [`lib/court-clerk-atlas.ts`](lib/court-clerk-atlas.ts), page in [`app/court-clerk/page.tsx`](app/court-clerk/page.tsx) with [`court-clerk.css`](app/court-clerk/court-clerk.css) and WebAudio sound in [`sound.ts`](app/court-clerk/sound.ts). Painted art in `public/court-clerk/`.
+
+### 134 · Lost and Found, Changi (`/lost-and-found`)
+
+**Play:** a courtroom-argument game at the lost-property counter under the Jewel's rain vortex. In each of five cases two travellers claim the same lost item, and a neat mousedeer in an airport staff waistcoat hears them. First pick five of the luggage's seven pockets for Enzo the baggage handler to open; the shape through the fabric hints at what is inside, and every choice of five can still win. Then Dora hears both claimants' testimony, a list of statements: press a statement to hear more, or present an item from the opened pockets that shows it can't be true. A caught fib cracks that claimant's claim bar, and once the thief's claim breaks the real owner gets the item back. Each case adds one new thing: a flamingo's snow globe that shows a beach, not the Alps (case 1: open, press, present); vague statements that only become catchable once pressed (2); torn halves of a picture, presented two at a time (3); an owner who tells a harmless white fib, which cracks her bar but not her claim (4); and on the Canopy Bridge a peacock who, when caught, tells a whole new story (5). Every contradiction is readable on screen; nothing needs outside knowledge. Pressing is free. A wrong present costs one of the mousedeer's four orchids of patience and says why the item doesn't fit; lose all four and the hearing starts again with the same pockets open. A case won with no wrong presents earns a star in the logbook.
+
+**Controls:** mouse, or keys: `1`–`7` open pockets and `Enter` starts the hearing; in the hearing `↑` `↓` pick a statement, `Tab` (or `←` `→`) switches claimant, `1`–`5` pick an item (a second number adds a second item from case 3), `Q` presses, `E` or `Enter` presents, `I` inspects the picked item, `Esc` pauses. Desktop only. Progress (cases stamped, stars, the pockets opened in an unfinished case, sound) is saved in `localStorage` under `lost-and-found-v1`.
+
+**Tests:** `npm run test:lost-and-found` runs the engine suite (every fib has a breaker, no true statement is contradicted, every choice of five pockets keeps a catch for every round, one new thing per case, the state machine for each case, patience and recess, the save loader and determinism). `npm run bot:lost-and-found` plays all 21 choices of five pockets in every case with a careful solver (no wrong presents), then a careless player who still wins through recesses with the same pockets, and checks that idling costs no patience. `npm run test:e2e:lost-and-found` (dev server running, muted Chromium) clicks every action from the menu card through the ending, checks the poses change and that the text on every card is readable.
+
+**Docs:** [`docs/lost-and-found.md`](docs/lost-and-found.md). Engine and cases in [`lib/lost-and-found-game.ts`](lib/lost-and-found-game.ts), sprite atlas in [`lib/lost-and-found-atlas.ts`](lib/lost-and-found-atlas.ts), page in [`app/lost-and-found/page.tsx`](app/lost-and-found/page.tsx) with [`lost-and-found.css`](app/lost-and-found/lost-and-found.css) and WebAudio sound in [`sound.ts`](app/lost-and-found/sound.ts). Painted art in `public/lost-and-found/`.
 
 ## Validation
 
