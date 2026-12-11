@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, MATES, SEASON2, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type Club, type Line, type VenueId } from '@/lib/takraw-data';
 import { GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
-import { IMG, loadCrowd, loadImg, loadSet, loadVenue, render } from '@/lib/takraw-scene';
+import { DRAWN, IMG, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
 import { createRaga, type Raga, type RagaResult } from '@/lib/takraw-raga';
 import { loadRaga, renderRaga } from '@/lib/takraw-raga-scene';
@@ -92,7 +92,7 @@ export default function TakrawPage() {
   const quick = () => setOver({ k: 'quick' });
   const talk = (lines: Line[], done: () => void, twist = '', chal = '', venue?: VenueId) => setOver({ k: 'talk', lines, i: 0, twist, chal, venue, done });
   const chapter = (i: number) => { const c = ALL_CLUBS[i], ch = CHALLENGES[c.id]; g().G.club = c; talk(STORY[c.id].intro, () => startMatch(c, true), c.twist, ch ? ch.txt + (g().P.stars[c.id] ? ' (done ★)' : ` Win it this way for ${c.id.endsWith('2') ? 20 : 15} bonus coins and a star.`) : '', VENUE_OF[c.id]); };
-  const need4 = (c: Club) => [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : k))];
+  const need4 = (c: Club) => [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : g().kitSpr(k)))];
   const startMatch = async (club: Club, story: boolean, venue?: VenueId) => {
     audioOn();
     const G = g(); G.G.club = club; G.G.story = story; G.G.mode = 'match';
@@ -124,7 +124,7 @@ export default function TakrawPage() {
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
     soundRef.current = new TakrawSound(() => G.P.sound);
-    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null });
+    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice() } });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
     let last = performance.now(), raf = 0, alive = true, callTxt = '', tickTxt = '';
@@ -150,8 +150,8 @@ export default function TakrawPage() {
       if (tt !== tickTxt && tickRef.current) { tickTxt = tt; tickRef.current.replaceChildren(...(t ? [Object.assign(document.createElement('b'), { textContent: t.head }), document.createTextNode(t.text)] : [])); }
       raf = requestAnimationFrame(frame);
     };
-    loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp'); loadCrowd();
-    loadSet(['dora', 'enzo', G.mateSel().spr, 'otter'], POSES);
+    loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp'); loadCrowd(); loadKit();
+    loadSet(['dora', 'enzo', G.kitSpr('dora'), G.kitSpr('enzo'), G.mateSel().spr, 'otter'], POSES);
     const pre = setTimeout(() => { for (const src of ['/takraw/coach.jpg', '/takraw/duo.jpg', '/takraw/finale.jpg', ...CLUBS.map((c) => c.capImg), ...SHOES.map((x) => x.img), ...UPGRADES.map((u) => u.img)]) new Image().src = src; }, 300);
     raf = requestAnimationFrame(frame);
 
@@ -227,7 +227,7 @@ export default function TakrawPage() {
     if (tab === 'kit') return <div className="tk-list">
       {SHOES.map((s, i) => { const own = i <= P.shoes, on = P.shoesOn === i, buyable = i === P.shoes + 1;
         const note = on ? 'Wearing' : own ? 'Owned · tap to wear' : buyable ? `Buy · ${s.cost} coins` : `Buy ${SHOES[i - 1].n.split(' ')[0]} first`;
-        return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); refocus(); }}><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}<span className="tk-buy">{note}</span></span></button>; })}
+        return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); loadSet([G.kitSpr('dora'), G.kitSpr('enzo')], POSES); refocus(); }}><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}<span className="tk-look"><img src={`/takraw/dora${s.look ? '-' + s.look : ''}-ready.webp`} alt="" />{s.kit}</span><span className="tk-buy">{note}</span></span></button>; })}
       {UPGRADES.map((u) => { const lv = P[u.id], open = G.proOpen(), max = lv >= u.costs.length, locked = !max && lv >= u.pro && !open, cost = max ? 0 : u.costs[lv];
         if (u.pro === 0 && !open) return <div key={u.id} className="tk-card tk-locked" data-u={u.id}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-buy">Opens when you win the night league</span></span></div>;
         const note = max ? 'Max level' : locked ? 'Pro levels open when you win the night league' : `${lv >= u.pro && u.pro > 0 ? 'Pro level' : 'Level'} ${lv + 1} · ${cost} coins`;

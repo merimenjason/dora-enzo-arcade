@@ -430,6 +430,51 @@ const RAGA_BOT = (plan) => {
   await tap(9); ok((await tk(p)).overlay === '' && !(await tk(p)).raga.paused, 'and Start resumes');
   await p.close();
 }
+// the canvas at its own 1536×1024, sharper than a screenshot of it, for checking the kit at full size
+const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } = await import('node:fs'); const d = await p.evaluate(() => document.querySelector('canvas').toDataURL('image/png')); writeFileSync(`${SHOTS}/takraw-${f}.png`, Buffer.from(d.split(',')[1], 'base64')); };
+/* 11. the kit shows on court: the shoes worn pick Dora and Enzo's kit look, the ball upgrade brings the competition
+   ball, and owned 100PLUS, Tiger Balm and MILO stand by the court. Checked on what the canvas last drew */
+{
+  const champ = { coins: 2000, beaten: Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'].map((c) => [c, true])) };
+  const p = await page(champ, 2);
+  await p.click('#tKit');
+  for (const i of [0, 1, 2]) ok(await p.locator(`[data-s="${i}"] .tk-look img`).evaluate((im) => im.complete && im.naturalWidth > 100), `shoe ${i} shows Dora in its look`);
+  ok(/Club kit on court: Asics, knee guards and ankle tape/.test(await p.locator('[data-s="1"]').innerText()), 'Asics says what it adds');
+  ok(/Pro kit on court/.test(await p.locator('[data-s="2"]').innerText()), 'and Mizuno');
+  await p.click('[data-s="1"]'); await readable(p, 'kit with looks'); await shot(p, 'kit-looks');
+  const rally = async (look, f) => {
+    await p.click('#mQuick'); await p.click('[data-c="1"]'); await until(p, (s) => s.run, 15000);
+    await p.evaluate(BOT, good);
+    const s = await until(p, (s) => s.run && !s.replay && s.rally >= 2 && /-(run|kick|set|spike)/.test(s.drawn.actors.dora || ''), 60000);
+    await p.evaluate(() => { window.__tkBot = null; });
+    if (SHOTS) { await shot(p, f); await zoom(p, f + '-zoom'); await canvasPng(p, f + '-canvas'); }
+    const d = (await tk(p)).drawn;
+    ok(!!s && d.actors.dora.startsWith(look ? `dora-${look}-` : 'dora-') && !/-(club|pro)-/.test(look ? '' : d.actors.dora), `${look || 'training'}: Dora is drawn as ${d.actors.dora}`);
+    ok(d.actors.enzo.startsWith(look ? `enzo-${look}-` : 'enzo-') && (look || !/-(club|pro)-/.test(d.actors.enzo)), `and Enzo as ${d.actors.enzo}`);
+    ok(!/-(club|pro)-/.test(d.actors.mate + d.actors.o1), `the teammate and rivals keep theirs: ${d.actors.mate}, ${d.actors.o1}`);
+    return d;
+  };
+  let d = await rally('club', 'look-club');
+  ok(d.ball === 'ball' && d.props.length === 0, 'no ball upgrade or props yet: the plain ball, nothing by the court');
+  await p.keyboard.press('Escape'); await p.click('#pQ');
+  await p.click('#tKit'); await p.click('[data-s="2"]');
+  for (const u of ['ball', 'drink', 'balm', 'milo']) await p.click(`[data-u="${u}"]`);
+  d = await rally('pro', 'look-pro');
+  ok(d.ball === 'ballpro', 'the competition ball is on court at level 1');
+  ok(d.props.join() === 'drink,balm,milo', 'the 100PLUS, Tiger Balm and MILO stand by the court: ' + d.props.join());
+  // a replay keeps the look that was worn
+  await p.evaluate(BOT, good);
+  const rp = await until(p, (s) => s.replay && !!s.drawn.actors.dora, 120000);
+  ok(!!rp && rp.drawn.actors.dora.startsWith('dora-pro-'), 'a replay shows the pro kit: ' + (rp && rp.drawn.actors.dora));
+  if (rp) await canvasPng(p, 'look-pro-replay');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  await p.click('#tKit'); await p.click('[data-s="0"]');
+  d = await rally('', 'look-training');
+  await p.close();
+}
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
 await b.close();
