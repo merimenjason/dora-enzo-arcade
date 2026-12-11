@@ -31,6 +31,10 @@ Icons for game 123 (Whisker Smash) and every later game must match the **house s
 - **Characters.** Dora is ivory-white with ruby eyes; Enzo is soft grey with dark eyes. Clothing is minimal: name the one item each wears, and say nothing else goes on their heads.
 - **Delivery.** Keep the high-resolution source in `art/arcade-icons/` and generate the 512×512 transparent PNG with the existing pipeline (`scripts/arcade-icons.py`).
 - **Review.** Compare every result beside icons from games 1 to 120 (for example Pips, Market, Dust Bath and Clocktower) at the menu's 128×128 size. Revise any icon that stands out before you continue.
+- **Prompt.** Use the **Shared prompt (house style)** in [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md) word for word, followed by the game's own paragraph; do not write a one-off style description.
+- **Painter.** Codex's image tool matches the house style best. Another painter (for example the Antigravity CLI, the fallback when Codex is out of credit) tends to paint thinner outlines and flatter colour, so its icon must still pass the automatic check and the 128×128 review below, or be repainted with Codex later.
+- **Trim and pad.** Trim every painting to its painted area and centre it with 6% transparent padding before it goes in `art/arcade-icons/`; never use a painting as delivered.
+- **Automatic check.** `npm test` runs `tests/icon-style.mjs`, which measures every icon from game 123 on against games 1 to 120: the share of dark outline pixels, how much of the square it fills, and the vignette's width-to-height ratio. An icon that fails will stand out in the menu; repaint it rather than loosen the check.
 
 The prompts used are in [`art/arcade-icons/high-resolution-icons.md`](art/arcade-icons/high-resolution-icons.md).
 

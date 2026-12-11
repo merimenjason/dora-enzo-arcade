@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 11-12-2026
 
+### Fixed
+
+- **The Ship: Marina Bay Sands** and **Haw Par Afterhours**: new menu icons in the arcade's house style (round chunky chinchillas, thick soft outline), so they no longer stand out from the older games. A new check in `npm test` now fails any icon from game 123 on that drifts from the house style.
+
 ### Added
 
 - **The Ship: Marina Bay Sands** (`/the-ship`, game 131): a side-view metroidvania where the SkyPark is a sleeping ship. Dora the bellhop and Enzo the shipyard engineer climb from the Shoppes canal up the three towers, peeling each area's glossy hotel back to the red steel underneath to open new routes, then fly the ship over the bay and bring it home. 31 rooms in seven areas, a new ability in each (a spanner, a suitcase, a trolley rail ride, a window-cleaning gondola, a pool dive and a line launcher), five bosses, a map, ship's bells to save, and assist on by default. Painted art; keyboard or gamepad, for desktop.
