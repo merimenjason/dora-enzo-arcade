@@ -1,6 +1,9 @@
 // Takraw: everything that is content, not engine. Ported verbatim from the prototype's data.js.
 export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string }
-export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number }
+/** `look` is the kit Dora and Enzo wear on court with these shoes (their sprites `dora-<look>-<pose>`); '' is the
+ *  training kit, the plain sprites. `kit` says what the look adds, under the shoes in the shop */
+export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number; look: Look; kit: string }
+export type Look = '' | 'club' | 'pro';
 export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten) */
 export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string }
@@ -26,9 +29,13 @@ export const MATES: Mate[] = [
   perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and the team slows down less.'}];
 
 export const SHOES: Shoe[] = [
- {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0},
- {n:'Asics court shoes', cost:30, img:'/takraw/shoe2.webp', txt:'Run 10% faster and jump higher.', spd:.45, jump:.35},
- {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump highest.', spd:.9, jump:.7}];
+ {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0, look:'', kit:'Training kit on court: the team jersey and socks.'},
+ {n:'Asics court shoes', cost:30, img:'/takraw/shoe2.webp', txt:'Run 10% faster and jump higher.', spd:.45, jump:.35, look:'club', kit:'Club kit on court: Asics, knee guards and ankle tape.'},
+ {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump highest.', spd:.9, jump:.7, look:'pro', kit:'Pro kit on court: Mizuno, knee guards, tape, sleeves and a headband.'}];
+/** the kit looks Dora and Enzo have besides the training kit; every pose of both is painted for each */
+export const LOOKS: Look[] = ['club', 'pro'];
+/** the owned items that sit by the bench on court, from the side panel's own paintings */
+export const PROPS: UpgradeId[] = ['drink', 'balm', 'milo'];
 
 export const UPGRADES: Upgrade[] = [
  {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100], pro:3, txt:'Each level: a bigger perfect spot and longer reach on digs.'},

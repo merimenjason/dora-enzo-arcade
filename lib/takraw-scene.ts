@@ -1,7 +1,7 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
-import { CROWD, CROWD_POSES, EXTRA_POSES, NZ, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
-import { VENUES, type VenueId } from './takraw-data';
+import { CROWD, CROWD_POSES, NZ, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { PROPS, UPGRADES, VENUES, type VenueId } from './takraw-data';
 
 export const IMG: Record<string, HTMLImageElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
@@ -9,12 +9,17 @@ export function loadImg(key: string, src: string) {
   if (!loading[key]) loading[key] = new Promise((res) => { const im = new Image(); im.onload = () => { IMG[key] = im; res(true); }; im.onerror = () => res(false); im.src = src; });
   return loading[key];
 }
+const POSES_N = posesOf('').length;
 export function loadSet(sprs: string[], poses: string[]) {
   const ps: Promise<boolean>[] = [];
-  for (const s of sprs) for (const p of [...poses, ...(EXTRA_POSES[s] || [])]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  for (const s of sprs) for (const p of [...poses, ...posesOf(s).slice(POSES_N)]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
 }
 
+/** the competition ball and the bench props, from the shop's own paintings */
+export function loadKit() { return Promise.all([loadImg('ballpro', '/takraw/ballpro.webp'), ...PROPS.map((k) => loadImg('prop-' + k, UPGRADES.find((u) => u.id === k)!.img))]); }
+/** what the last frame drew, for the browser tests: each actor's image key, the ball's, and the props */
+export const DRAWN: { actors: Record<string, string>; ball: string; props: string[] } = { actors: {}, ball: '', props: [] };
 export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
 /** an away court's painted surroundings: transparent over the court and the floor beside it, so the lines that
  *  `proj` was measured from are court.jpg's own pixels */
@@ -55,8 +60,11 @@ let jit = 7;
 const jr = (a: number, b: number) => { jit = (jit * 16807) % 2147483647; return a + (jit / 2147483647) * (b - a); };
 
 export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string) {
-  const base = IMG[v.spr + '-ready']; if (!base) return;
-  const im = IMG[v.spr + '-' + v.pose] || base;
+  // a kit look (`dora-club`) is painted to its plain set's scale, so the plain ready pose sets the size for all of
+  // them; until the look has loaded, the plain pose stands in
+  const plain = v.spr.split('-')[0], base = IMG[plain + '-ready']; if (!base) return;
+  const key = IMG[v.spr + '-' + v.pose] ? v.spr + '-' + v.pose : IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready', im = IMG[key];
+  DRAWN.actors[v.k] = key;
   const p = proj(v.x, v.z), hpx = v.hm * p.ppm * .72, f = hpx / base.height;
   let w = im.width * f, h = im.height * f;
   if (v.sq) { w *= 1.06; h *= .92; }
@@ -85,7 +93,8 @@ function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: 
       cx.beginPath(); cx.arc(q.x, q.y - r, r * (.5 + a * .5), 0, 7); cx.fill(); });
   }
   const p = proj(b.x, b.z, b.h);
-  if (IMG.ball) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(IMG.ball, -r, -r, r * 2, r * 2); cx.restore(); }
+  const key = b.pro && IMG.ballpro ? 'ballpro' : 'ball', im = IMG[key]; DRAWN.ball = key;
+  if (im) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(im, -r, -r, r * 2, r * 2); cx.restore(); }
   else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
 }
 function drawNet(cx: CanvasRenderingContext2D) {
@@ -130,6 +139,20 @@ function drawFx(cx: CanvasRenderingContext2D, fx: Fx[]) {
     cx.fillStyle = f.col! + (.35 * (1 - k)) + ')'; cx.beginPath(); cx.ellipse(p.x, p.y - r * .2, r, r * .4, 0, 0, 7); cx.fill();
   }
 }
+/** the owned 100PLUS, Tiger Balm and MILO stand on the floor by our side of the net, left of the court and clear
+ *  of the stand: canvas pixels, x the middle, y the base, h the drawn height */
+export const PROP_SPOTS: Record<string, { x: number; y: number; h: number }> = {
+  drink: { x: 92, y: 668, h: 52 }, balm: { x: 140, y: 676, h: 34 }, milo: { x: 58, y: 684, h: 50 },
+};
+function drawProps(cx: CanvasRenderingContext2D, g: Takraw) {
+  DRAWN.props = [];
+  for (const k of PROPS) {
+    const im = IMG['prop-' + k], s = PROP_SPOTS[k]; if (!im || !(g.P[k] > 0)) continue;
+    const w = im.width * s.h / im.height;
+    cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(s.x, s.y, w * .55, s.h * .08, 0, 0, 7); cx.fill();
+    cx.drawImage(im, s.x - w / 2, s.y - s.h, w, s.h); DRAWN.props.push(k);
+  }
+}
 /** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
 export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean) {
   cx.save();
@@ -141,6 +164,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (vim) cx.drawImage(vim, 0, 0, 1536, 1024);
   if (venue === 'voiddeck') drawWet(cx, view.t);
   drawCrowd(cx, g);
+  drawProps(cx, g);
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);

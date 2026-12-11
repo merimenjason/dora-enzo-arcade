@@ -72,6 +72,8 @@ export const OURS = ['dora', 'enzo', 'mate'], THEIRS = ['o1', 'o2', 'o3'];
  *  painted from the front, so he faces the server behind him as he holds the ball and lobs it, as a real feeder does */
 export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'head'];
 export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss'], dora: ['sunback'] };
+/** every pose a sprite set has; a kit look (`dora-club`, `enzo-pro`) has the same ones as its plain set */
+export const posesOf = (spr: string) => [...POSES, ...(EXTRA_POSES[spr.split('-')[0]] || [])];
 /** the neighbours who come down to watch, in the order they first turn up. The void deck cat lives here, so it
  *  watches the drills too; in the story the crowd grows by one a week until everyone is there for the final */
 export const CROWD = ['cat', 'auntie', 'uncle', 'twins', 'grandma', 'rider'];
@@ -120,7 +122,9 @@ export interface Threat { x: number; Ts: number; jumped: number; drop: boolean; 
 interface Flight { x0: number; z0: number; h0: number; x1: number; z1: number; h1: number; t0: number; T: number; peak: number; then?: () => void }
 export interface Fx { x: number; z: number; h?: number; r?: number; vr?: number; life: number; t: number; col?: string; ring?: boolean }
 export interface ActorView { k: string; spr: string; hm: number; x: number; z: number; h: number; pose: string; flip: number; sq: number; bob: number; me: boolean }
-export interface View { actors: ActorView[]; ball: { x: number; z: number; h: number; spin: number; on: boolean }; trail: string | null; t: number }
+/** `ball.pro`: the Marathon competition ball is on court (the ball upgrade at level 1 or more). Recorded in every view,
+ *  with each actor's `spr` (which carries the kit look), so a replay shows what was worn and played with */
+export interface View { actors: ActorView[]; ball: { x: number; z: number; h: number; spin: number; on: boolean; pro: boolean }; trail: string | null; t: number }
 export type Sfx = 'kick' | 'spike' | 'block' | 'bounce' | 'net' | 'whiff' | 'jump' | 'perfect' | 'cheer' | 'groan' | 'whistle' | 'coin';
 export type TkEvent =
   | { type: 'sfx'; n: Sfx; q?: number }
@@ -182,7 +186,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const A: Record<string, Actor> = {};
   function makeActors() { for (const [k, [x, z]] of Object.entries(HOME)) A[k] = { k, x, z, h: 0, vh: 0, them: k[0] === 'o', tx: x, tz: z, act: null, actUntil: 0, air: null, flip: 1, dist: 0, moving: false, land: -9, snap: null, ph: rnd() * 6 }; }
   makeActors();
-  const sprOf = (a: Actor) => a.them ? G.club.spr : a.k === 'mate' ? G.mateNow.spr : a.k;
+  /** Dora and Enzo wear the kit look of the shoes they have on (`dora-club`, `enzo-pro`); everyone else keeps theirs */
+  const kitSpr = (k: string) => shoe().look ? `${k}-${shoe().look}` : k;
+  const sprOf = (a: Actor) => a.them ? G.club.spr : a.k === 'mate' ? G.mateNow.spr : kitSpr(a.k);
   const hmOf = (a: Actor) => a.them ? G.club.hm : a.k === 'mate' ? G.mateNow.hm : 1.25;
   const speedOf = (a: Actor) => a.them ? G.club.p.spd : (4.4 + shoe().spd) * (G.mateNow.id === 'boon' ? .9 + tr('boon') * .03 : 1);
   function act(a: Actor, name: string, dur: number, flip?: number) { a.act = name; a.actUntil = clock + dur; if (flip) a.flip = flip; }
@@ -612,7 +618,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function viewNow(): View {
     return {
       actors: Object.values(A).map((a) => ({ k: a.k, spr: sprOf(a), hm: hmOf(a), x: a.x, z: a.z, h: a.h, pose: poseOf(a), flip: a.flip, sq: clock - a.land < .12 ? 1 : 0, bob: a.moving || a.h > 0 ? 0 : Math.sin(clock * 4 + a.ph), me: a.k === ctrl && G.run })),
-      ball: { x: ball.x, z: ball.z, h: ball.h, spin: ball.spin, on: ballOn }, trail: trailKind, t: clock,
+      ball: { x: ball.x, z: ball.z, h: ball.h, spin: ball.spin, on: ballOn, pro: P.ball >= 1 }, trail: trailKind, t: clock,
     };
   }
   function trailFrom(t: number) {
@@ -771,7 +777,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       threat: threat && { x: threat.x, Ts: threat.Ts, jumped: !!threat.jumped, fake: threat.fake, switched: threat.switched, done: threat.done },
       me: ctrl && A[ctrl] ? { x: A[ctrl].x, z: A[ctrl].z, h: A[ctrl].h } : null,
       drill: G.drill && { id: G.drill.id, got: G.drill.got, goal: G.drill.goal, target: G.drill.target },
-      venue: G.venue, spikes: { ...G.spikes }, sunOpen: sunOpen(), rally: G.rally, crowd: crowd(), dora: A.dora ? poseOf(A.dora) : null };
+      venue: G.venue, spikes: { ...G.spikes }, sunOpen: sunOpen(), rally: G.rally, crowd: crowd(), dora: A.dora ? poseOf(A.dora) : null,
+      look: shoe().look, sprs: { dora: kitSpr('dora'), enzo: kitSpr('enzo') } };
   }
   /* ---------- the crowd ---------- */
   let moodAt = -1e9, moodUs = true, moodFor = 0, moodStand = false, clapAt = -1;
@@ -800,7 +807,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G, P, A, ball, hist, events, POSES, challengeGot,
     get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
-    mateSel, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
+    mateSel, kitSpr, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
     press, sunback, sunOpen, keyDown, keyUp, releaseKeys,
     toMenu, startMatch, setPaused, leave,
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
