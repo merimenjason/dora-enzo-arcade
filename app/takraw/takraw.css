@@ -158,6 +158,6 @@
 @media (prefers-reduced-motion:reduce){.tk-root .tk-wipe,.tk-root .tk-setbrk,.tk-root .tk-live .tk-dot{animation:none}.tk-root .tk-wipe{display:none}}
 .tk-root .tk-bug.tk-bo3 .tk-row .tk-setw{margin-left:auto;min-width:1.6em}
 .tk-root .tk-bug.tk-bo3 .tk-row b{margin-left:0;min-width:1.7em;text-align:right}
-.tk-root .tk-bug .tk-setcols{display:flex;gap:0;font-size:.95em}
+.tk-root .tk-bug .tk-setcols{display:flex;gap:0;font-size:max(11px,1em)}
 .tk-root .tk-bug .tk-setcols i{font-style:normal;text-align:center;min-width:2.9em}
 .tk-root .tk-bug .tk-setcols i+i{text-align:right;min-width:3.2em}
