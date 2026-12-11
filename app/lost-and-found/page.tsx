@@ -33,6 +33,8 @@ const PAIR_ART: Record<string, [string, number]> = { photo: ['itemsB', 2], postc
 const UI = { bar: 0, crack: 1, broken: 2, stamp: 3, star: 4, card: 5, tag: 6, gavel: 7, burst: 8, bell: 9, bubble: 10, badge: 11 };
 const POCKET_ZIP: [string, number] = ['itemsC', 8], POCKET_OPEN: [string, number] = ['itemsC', 9], ORCHID: [string, number] = ['itemsC', 10], WILTED: [string, number] = ['itemsC', 11];
 const CL_SHEET = ['clA', 'clB', 'clC', 'clD', 'clE'];
+/** which painted claimants face away from the counter and are mirrored: [left, right] per case */
+const CL_FLIP: [boolean, boolean][] = [[false, false], [false, true], [false, false], [false, false], [false, false]];
 const GOODS = [0, 1, 2, 3, 4];
 /** claimant frames on its sheet: left claimant 0-4, right 5-9 */
 const CF = { talk: 0, pressed: 1, shock: 2, end: 3, wait: 4 };
@@ -197,8 +199,8 @@ export default function LostAndFoundPage() {
     let enzo: [string, number] = ['enzoA', blink(2900, 260, 900) ? 1 : 0], enzoAnim = 'idle', enzoX = 1090;
     const ot = since('open'), op = fxOf('open')?.p;
     if (screen === 'pockets' && ot < 1300 && op != null) { enzo = ['enzoA', ot < 650 ? 2 : 3]; enzoAnim = 'unzip'; enzoX = pocketX(op); }
-    else if (screen === 'pockets' && s.opened.length < POCKETS_TO_OPEN) { enzo = ['enzoB', 4 + alt(1100)]; enzoAnim = 'rummage'; enzoX = 1290; }
-    else if (screen === 'pockets') { enzo = ['enzoA', 0]; enzoX = 1290; }
+    else if (screen === 'pockets' && s.opened.length < POCKETS_TO_OPEN) { enzo = ['enzoB', 4 + alt(1100)]; enzoAnim = 'rummage'; enzoX = 1180; }
+    else if (screen === 'pockets') { enzo = ['enzoA', 0]; enzoX = 1180; }
     else if (won) { enzo = ['enzoB', alt(300)]; enzoAnim = 'cheer'; }
     else if (card && (card.kind === 'wrong' || card.kind === 'recess')) { enzo = ['enzoB', 2 + (cardT < 900 ? 0 : 1)]; enzoAnim = 'shrug'; }
     else if (pt < 900) { enzo = ['enzoA', 5]; enzoAnim = 'holdup'; }
@@ -272,10 +274,9 @@ export default function LostAndFoundPage() {
         const cl = c.claimants[who], broken = s.broken === who, cracked = s.crack[who];
         return (
           <button type="button" key={who} className={'lf-bar lf-stagebtn lf-bar' + who + (s.speaker === who && screen === 'hearing' ? ' lf-speaking' : '')} onClick={() => doSpeaker(who)} disabled={screen !== 'hearing'} aria-label={`${cl.name}'s claim: ${broken ? 'broken' : cracked ? 'cracked' : 'whole'}. Hear ${cl.short}'s testimony.`}>
-            <span className="lf-bar-frame"><Spr sheet="ui" i={broken ? UI.broken : UI.bar} h={74} /></span>
             <span className="lf-bar-slot"><i className={broken ? 'lf-empty' : cracked ? 'lf-half' : ''} /></span>
-            {cracked && !broken && <span className="lf-bar-crack"><Spr sheet="ui" i={UI.crack} h={52} /></span>}
-            <span className="lf-portrait"><Spr sheet={CL_SHEET[s.ci]} i={(who === 0 ? 0 : 5) + CF.wait} h={150} /></span>
+            {(cracked || broken) && <span className={'lf-bar-crack' + (broken ? ' lf-bar-broken' : '')}><Spr sheet="ui" i={UI.crack} h={broken ? 86 : 56} /></span>}
+            <span className="lf-portrait"><Spr sheet={CL_SHEET[s.ci]} i={(who === 0 ? 0 : 5) + CF.wait} h={300} /></span>
             <span className="lf-bar-name">{cl.short}{broken ? ': broken' : cracked ? ': cracked' : ''}</span>
           </button>
         );
@@ -290,18 +291,18 @@ export default function LostAndFoundPage() {
   const stage = s && c && poses && (
     <div className="lf-scene">
       <img className="lf-bg" src={stageBg} alt="" draggable={false} />
-      <At x={768} y={566} z={2}><Spr sheet="judge" i={poses.judge} h={205} className={'lf-judge-' + poses.judgeAnim} /></At>
-      <At x={768} y={668} z={3}><Spr sheet="goods" i={GOODS[s.ci]} h={c.n === 1 ? 175 : 160} title={`The lost ${c.item}`} className="lf-goods" /></At>
+      <At x={c.stage === 'bridge' ? 660 : 700} y={600} z={2}><Spr sheet="judge" i={poses.judge} h={250} className={'lf-judge-' + poses.judgeAnim} /></At>
+      <At x={c.stage === 'bridge' ? 840 : 940} y={628} z={3}><Spr sheet="goods" i={GOODS[s.ci]} h={c.n === 1 ? 165 : 150} title={`The lost ${c.item}`} className="lf-goods" /></At>
       {([0, 1] as const).map((who) => (
         <At key={who} x={who === 0 ? 165 : 1371} y={890} z={4} className={'lf-cl lf-cl-' + poses.cl[who].anim}>
-          <Spr sheet={CL_SHEET[s.ci]} i={poses.cl[who].f} h={440} />
+          <span className={'lf-face' + (CL_FLIP[s.ci][who] ? ' lf-flip' : '')}><Spr sheet={CL_SHEET[s.ci]} i={poses.cl[who].f} h={440} /></span>
         </At>
       ))}
       {screen !== 'pockets' && <At x={470} y={880} z={6} className={'lf-dora lf-dora-' + poses.doraAnim}>
         <Spr sheet={poses.dora[0]} i={poses.dora[1]} h={290} />
         {poses.doraAnim === 'present' && presentFx?.p != null && <span className="lf-held lf-held-dora"><ItemArt c={c} p={presentFx.p} h={110} /></span>}
       </At>}
-      <At x={poses.enzoX} y={screen === 'pockets' ? 690 : 880} z={screen === 'pockets' ? 12 : 6} className={'lf-enzo lf-enzo-' + poses.enzoAnim}>
+      <At x={poses.enzoX} y={screen === 'pockets' ? 616 : 880} z={screen === 'pockets' ? 12 : 6} className={'lf-enzo lf-enzo-' + poses.enzoAnim}>
         <Spr sheet={poses.enzo[0]} i={poses.enzo[1]} h={screen === 'pockets' ? 230 : 280} />
         {poses.enzoAnim === 'hand' && s.picked[0] != null && <span className="lf-held lf-held-enzo"><ItemArt c={c} p={s.picked[s.picked.length - 1]} h={90} /></span>}
       </At>
@@ -314,15 +315,15 @@ export default function LostAndFoundPage() {
         <div key={who} className={'lf-opening lf-opening' + who} role="note"><b>{c.claimants[who].name}</b><span>“{c.claimants[who].opening}”</span></div>
       ))}
       <div className="lf-pockets" role="group" aria-label={`The ${c.item}'s seven pockets`}>
-        <div className="lf-pockets-head"><b>The {c.item}: {pocketsLeft(s)} of {POCKETS_TO_OPEN} pockets left to open</b><span>Found at {c.found}</span></div>
+        <div className="lf-pockets-head"><b>The {c.item}, found at {c.found}: {pocketsLeft(s)} of {POCKETS_TO_OPEN} pockets left to open</b></div>
         <div className="lf-pocket-row">
           {c.pockets.map((it, p) => {
             const open = s.opened.includes(p);
             return (
               <button type="button" key={p} className={'lf-pocket lf-stagebtn' + (open ? ' lf-open' : '')} onClick={() => doOpen(p)} disabled={open || pocketsLeft(s) === 0} aria-label={open ? `${it.pocket}: ${it.name}` : `Open the ${it.pocket} (key ${p + 1}): ${it.cue}`}>
                 <span className="lf-pocket-art">
-                  <Spr sheet={open ? POCKET_OPEN[0] : POCKET_ZIP[0]} i={open ? POCKET_OPEN[1] : POCKET_ZIP[1]} h={118} className="lf-pocket-bg" />
-                  <span className="lf-pocket-item"><ItemArt c={c} p={p} h={open ? 92 : 78} silhouette={!open} /></span>
+                  <Spr sheet={open ? POCKET_OPEN[0] : POCKET_ZIP[0]} i={open ? POCKET_OPEN[1] : POCKET_ZIP[1]} h={96} className="lf-pocket-bg" />
+                  <span className="lf-pocket-item"><ItemArt c={c} p={p} h={open ? 80 : 64} silhouette={!open} /></span>
                 </span>
                 <kbd>{p + 1}</kbd>
                 <b>{it.pocket}</b>
@@ -357,6 +358,7 @@ export default function LostAndFoundPage() {
             );
           })}
         </ol>
+        {hint && <div className="lf-hint lf-hint-card" role="status">{hint}</div>}
         {ev && (ev.kind === 'press' || ev.kind === 'reveal') && ev.who === s.speaker && (
           <div className="lf-reply" role="status"><b>{c.claimants[ev.who].short}:</b> “{ev.line}”{ev.kind === 'reveal' && <em> A new statement joins the testimony.</em>}</div>
         )}
@@ -368,7 +370,7 @@ export default function LostAndFoundPage() {
             return (
               <button type="button" key={p} className={'lf-slot lf-stagebtn' + (on ? ' lf-on' : '')} onClick={() => doPick(p)} aria-pressed={on} aria-label={`Item ${k + 1}: ${it.name}. ${it.caption}`}>
                 <kbd>{k + 1}</kbd>
-                <ItemArt c={c} p={p} h={84} />
+                <ItemArt c={c} p={p} h={100} />
                 <span>{it.name}</span>
               </button>
             );
@@ -461,7 +463,7 @@ export default function LostAndFoundPage() {
                 <img className="lf-bg" src="/lost-and-found/bg.webp" alt="" draggable={false} />
                 <At x={560} y={930} z={3} className="lf-dora lf-dora-idle"><Spr sheet="doraA" i={blink(3400, 260) ? 1 : 0} h={320} /></At>
                 <At x={980} y={930} z={3} className="lf-enzo lf-enzo-idle"><Spr sheet="enzoA" i={blink(2900, 260, 900) ? 1 : 0} h={310} /></At>
-                <At x={768} y={566} z={2}><Spr sheet="judge" i={blink(3800, 240) ? 1 : 0} h={205} className="lf-judge-calm" /></At>
+                <At x={768} y={600} z={2}><Spr sheet="judge" i={blink(3800, 240) ? 1 : 0} h={250} className="lf-judge-calm" /></At>
                 <div className="lf-titlecard">
                   <h2>Lost and Found, Changi</h2>
                   <p>Two travellers claim the same lost item. Enzo opens five pockets, Dora questions both claimants, and the luggage itself shows who is fibbing.</p>
@@ -480,7 +482,7 @@ export default function LostAndFoundPage() {
                 {bars}
                 {pocketsUi}
                 {hearingUi}
-                {hint && <div className={'lf-hint' + (screen === 'pockets' ? ' lf-hint-top' : '')} role="status">{hint}</div>}
+                {hint && screen === 'pockets' && <div className="lf-hint lf-hint-top" role="status">{hint}</div>}
                 <div className="lf-topbar">
                   <button type="button" className="lf-btn lf-small" onClick={() => setPanel('pause')}>Pause <kbd>Esc</kbd></button>
                   <span className="lf-casetag">Case {c.n} · {c.title}</span>
@@ -586,4 +588,4 @@ export default function LostAndFoundPage() {
 }
 
 /** the stage x of pocket p's tile in the pocket row (for Enzo to stand over while he unzips it) */
-function pocketX(p: number) { return 768 + (p - 3) * 152; }
+function pocketX(p: number) { return 341 + p * 142; }

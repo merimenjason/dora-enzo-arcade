@@ -335,3 +335,11 @@ Source: [single-haw-par.png](single-haw-par.png), variant a of two. Output: [haw
 ```text
 Game: Haw Par Afterhours, a night-time adventure in Haw Par Villa, Singapore's park of painted concrete statues. Prop: one small chunky painted-concrete statue of a smiling Chinese temple guardian on a little red plinth, glossy red and jade-green paint, with a small round red paper lantern hanging beside it. Dora holds the lantern up happily and wears a red lantern-festival jacket; Enzo holds a small paintbrush and wears an indigo coat.
 ```
+
+### lost-and-found (house style)
+
+Source: [single-lost-and-found.png](single-lost-and-found.png). Output: [lost-and-found.png](../../public/arcade/icons/lost-and-found.png). Painted on 12-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`) and image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath, Clocktower and Court Clerk.
+
+```text
+Game: Lost and Found, Changi, a gentle courtroom-argument game at the airport lost-property counter. Prop: one small chunky battered blue hard-shell suitcase lying open between them, with a snow globe and a folded shirt peeking out. Dora holds up a little snow globe with a palm tree inside, smiling proudly; Enzo kneels beside the suitcase, pulling open a zip pocket and grinning. DORA is ivory-white with ruby eyes and wears only a small navy-blue blazer; ENZO is soft grey with black eyes and wears only a small orange hi-vis vest. Nothing else on either of them: no bandana, no scarf, no lanyard, nothing on their heads.
+```
