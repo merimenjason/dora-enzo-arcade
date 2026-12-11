@@ -126,9 +126,9 @@ export const CASES: CaseDef[] = [
     newThing: 'A second witness', teachAt: 'second',
     teach: 'A second witness takes the stand. Each witness has their own testimony to break, and the evidence stays in your bag.',
     hotspots: [
-      { label: 'The seventh-floor ledge', x: 1080, y: 300, item: 'ledgeFeather', guide: 'koel', find: 'Enzo climbs the stairs and finds a feather on the seventh-floor ledge.' },
-      { label: 'The hibiscus bush', x: 430, y: 800, item: 'roostFeather', guide: 'junglefowl', find: 'Enzo finds a feather in the rooster\'s roost, a knee-high hibiscus bush.' },
-      { label: 'The rain tree', x: 250, y: 380, item: 'rainTree', find: 'Enzo looks up the rain tree by the block.' },
+      { label: 'The seventh-floor ledge', x: 900, y: 330, item: 'ledgeFeather', guide: 'koel', find: 'Enzo climbs the stairs and finds a feather on the seventh-floor ledge.' },
+      { label: 'The hibiscus bush', x: 270, y: 780, item: 'roostFeather', guide: 'junglefowl', find: 'Enzo finds a feather in the rooster\'s roost, a knee-high hibiscus bush.' },
+      { label: 'The rain tree', x: 330, y: 330, item: 'rainTree', find: 'Enzo looks up the rain tree by the block.' },
     ],
     items: [
       I('ledgeFeather', 'Ledge feather', 'feather', 'A feather from the seventh-floor ledge where the noise comes from: all glossy black.', 'The ledge feather shows what sat on the seventh-floor ledge: a glossy black bird.', ['ledge-bird:black']),

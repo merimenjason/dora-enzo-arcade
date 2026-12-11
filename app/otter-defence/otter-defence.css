@@ -95,7 +95,7 @@
 .od-root .od-faded{opacity:.75}
 
 /* the witness label */
-.od-root .od-witname{position:absolute;left:1100px;top:656px;transform:translateX(-50%);z-index:6;background:rgba(10,26,14,.92);color:var(--paper);border:2px solid var(--dawn);border-radius:8px;padding:0 12px;font-weight:900;font-size:19px;text-align:center;white-space:nowrap}
+.od-root .od-witname{position:absolute;left:1100px;top:700px;transform:translateX(-50%);z-index:6;background:rgba(10,26,14,.92);color:var(--paper);border:2px solid var(--dawn);border-radius:8px;padding:0 12px;font-weight:900;font-size:19px;text-align:center;white-space:nowrap}
 .od-root .od-witname small{display:block;font-size:14px;color:var(--soft);font-weight:700;line-height:1.2}
 
 /* the talk box */
