@@ -138,8 +138,8 @@ export const CASES: Case[] = [
       I('photoR', 'half a photo (tortoise)', 'side pocket', 'a flat card', 'Half a photo: a little tortoise in a party hat.', {}, 'photo'),
       I('postL', 'half a postcard (house)', 'back pocket', 'a stiff card', 'Half a postcard: a wooden house on stilts in a jungle.', {}, 'postcard'),
       I('postR', 'half a postcard (window)', 'front pocket', 'a stiff card', 'Half a postcard: a tortoise peeking out of a round window.', {}, 'postcard'),
-      I('drawL', 'half a drawing (egg)', 'mat pocket', 'a crinkly paper', 'Half a crayon drawing: a big egg in a nest of leaves.', {}, 'drawing'),
-      I('drawR', 'half a drawing (nose)', 'strap pocket', 'a crinkly paper', 'Half a crayon drawing: a long tapir nose, smiling.', {}, 'drawing'),
+      I('drawL', 'half a drawing (egg)', 'mat pocket', 'a crinkly paper', 'Half a crayon drawing: a smiling tapir\'s head and a big egg in a nest of leaves.', {}, 'drawing'),
+      I('drawR', 'half a drawing (back)', 'strap pocket', 'a crinkly paper', 'Half a crayon drawing: a tapir\'s back and tail, sitting very still.', {}, 'drawing'),
       I('lettuce', 'lettuce', 'bottom pocket', 'something leafy and crunchy', 'A bag of fresh lettuce: tortoise lunch.', { food: 'lettuce' }),
     ],
     pairs: [

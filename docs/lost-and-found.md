@@ -143,8 +143,8 @@ Opening claims: Teo: "My Kopi! I've looked after him since he was an egg." Monty
 | 2 | side pocket | a flat card | photo, right half | Half a photo: a little tortoise in a party hat. | (half of the photo) |
 | 3 | back pocket | a stiff card | postcard, left half | Half a postcard: a wooden house on stilts in a jungle. | (half of the postcard) |
 | 4 | front pocket | a stiff card | postcard, right half | Half a postcard: a tortoise peeking out of a round window. | (half of the postcard) |
-| 5 | mat pocket | a crinkly paper | drawing, left half | Half a crayon drawing: a big egg in a nest of leaves. | (half of the drawing) |
-| 6 | strap pocket | a crinkly paper | drawing, right half | Half a crayon drawing: a long tapir nose, smiling. | (half of the drawing) |
+| 5 | mat pocket | a crinkly paper | drawing, left half | Half a crayon drawing: a smiling tapir's head and a big egg in a nest of leaves. | (half of the drawing) |
+| 6 | strap pocket | a crinkly paper | drawing, right half | Half a crayon drawing: a tapir's back and tail, sitting very still. | (half of the drawing) |
 | 7 | bottom pocket | something leafy and crunchy | lettuce | A bag of fresh lettuce: tortoise lunch. | food = lettuce |
 
 Each pair is painted as one whole picture and torn in two by the cutter along a jagged line. The torn edges match on screen.
