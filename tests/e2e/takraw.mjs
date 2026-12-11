@@ -439,7 +439,7 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   const champ = { coins: 2000, beaten: Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'].map((c) => [c, true])) };
   const p = await page(champ, 2);
   await p.click('#tKit');
-  for (const i of [0, 1, 2]) ok(await p.locator(`[data-s="${i}"] .tk-look img`).evaluate((im) => im.complete && im.naturalWidth > 100), `shoe ${i} shows Dora in its look`);
+  for (const i of [0, 1, 2]) ok(await p.locator(`[data-s="${i}"] .tk-look img`).evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.addEventListener('load', r); im.addEventListener('error', r); setTimeout(r, 8000); })).then(() => im.complete && im.naturalWidth > 100)), `shoe ${i} shows Dora in its look`);
   ok(/Club kit on court: Asics, knee guards and ankle tape/.test(await p.locator('[data-s="1"]').innerText()), 'Asics says what it adds');
   ok(/Pro kit on court/.test(await p.locator('[data-s="2"]').innerText()), 'and Mizuno');
   await p.click('[data-s="1"]'); await readable(p, 'kit with looks'); await shot(p, 'kit-looks');
