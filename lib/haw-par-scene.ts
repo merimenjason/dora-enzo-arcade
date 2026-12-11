@@ -2,7 +2,7 @@
 // atlases (lib/haw-par-atlas.ts). The room is drawn once into a cached layer (backdrop + painted cement), then each
 // frame adds what moves: statues, judges, the heroes, shots, the dark and its lantern light.
 import { ATLAS } from './haw-par-atlas';
-import { COLS, H, ROWS, T, W, ST_SIZE, KNOCK_REACH, type Game, type Hero, type Statue } from './haw-par-game';
+import { COLS, H, ROWS, T, W, ST_SIZE, KNOCK_REACH, lively, type Game, type Hero, type Statue } from './haw-par-game';
 import { KEEPSAKES } from './haw-par-world';
 import type { Ent, Room } from './haw-par-types';
 
@@ -123,10 +123,32 @@ function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
   }
   // frozen: the standable top (the tablet held overhead, the tiger's back) sits exactly on the box top
   const sc = s.st === 'frozen' ? (z.fh + 4) / f[3] : 0.72;
-  const flip = s.face < 0;
+  const flip = s.face < 0, live = lively(s);
+  // awake and able to hurt: a red glow on the floor under it, and it breathes (a slow rise and fall)
+  if (live) {
+    const p = 0.5 + 0.5 * Math.sin(t * 4 + s.x * 0.01);
+    ctx.save(); ctx.fillStyle = `rgba(255,40,24,${0.22 + 0.16 * p})`; ctx.shadowColor = '#ff2a18'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y - 3, z.w * 0.7 + 4 * p, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
   if (s.hitT > 0) ctx.filter = 'brightness(2.4)';
-  spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
+  if (live) {
+    const k = 1 + 0.035 * Math.sin(t * 4 + s.x * 0.01);
+    ctx.save(); ctx.translate(s.x + sh, s.y); ctx.scale(1, k); spr(ctx, sheet, i, 0, 0, sc, flip); ctx.restore();
+  } else spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
   ctx.filter = 'none';
+  // and a red glint in its eye
+  if (live) {
+    const ex = s.x + sh + s.face * z.w * 0.2, ey = s.y - z.h * 0.84, p = 0.6 + 0.4 * Math.sin(t * 7 + s.x);
+    ctx.save(); ctx.fillStyle = '#ff3a1e'; ctx.shadowColor = '#ff2a10'; ctx.shadowBlur = 12 * p + 6;
+    ctx.beginPath(); ctx.arc(ex, ey, 3.5 + p, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff1c8'; ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(ex + 0.8, ey - 0.8, 1.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // asleep: drowsy z's drift up off it (it wakes when you come near)
+  if (s.st === 'sleep') {
+    ctx.save(); ctx.font = '900 20px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0f0c'; ctx.fillStyle = '#cfe3ff';
+    for (let k = 0; k < 2; k++) { const ph = (t * 0.6 + k * 0.5) % 1, zx = s.x + 14 + ph * 16, zy = s.y - z.h - 6 - ph * 30; ctx.globalAlpha = 1 - ph; ctx.strokeText('z', zx, zy); ctx.fillText('z', zx, zy); }
+    ctx.restore();
+  }
   if (s.hitT > 0.12) fx(ctx, 1, s.x - s.face * 10, s.y - z.h * 0.6, 70 * (1.2 - s.hitT), t);
   // winding up to lunge: a red '!' over its head, the moment to knock it or step away
   if (s.wu || (s.st === 'charge' && s.t < 0.6)) {
@@ -397,6 +419,16 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,243,214,0.4)'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
     ctx.beginPath(); ctx.ellipse(b.x, b.y - 4, r, r * 0.55, 0, right ? -1.2 : Math.PI - 0.08, right ? 0.08 : Math.PI + 1.2); ctx.stroke(); ctx.restore();
   }
+  // where a knock would send the dizzy statue in her reach: a dashed arc out to the spot it would stop on
+  if (G.push && G.lead === 'dora' && G.mode === 'play' && Math.abs(G.push.x1 - G.push.x0) > 4) {
+    const { x0, x1, y } = G.push, d = Math.sign(x1 - x0), y0 = y - 30, mx = (x0 + x1) / 2, top = y0 - 26 - Math.min(30, Math.abs(x1 - x0) * 0.15);
+    ctx.save(); ctx.strokeStyle = 'rgba(255,236,170,0.95)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40;
+    ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, top, x1, y0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,236,170,0.95)'; ctx.beginPath(); ctx.moveTo(x1 + d * 6, y0 + 4); ctx.lineTo(x1 - d * 10, y0 - 10); ctx.lineTo(x1 - d * 12, y0 + 8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,170,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x1, y - 3, 22, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   // the hero you steer
   drawHero(G.heroes[G.lead]);
   // live statues in front of the heroes: you always see the one that can hurt you. A judge's guards come out of the
@@ -435,6 +467,8 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     if (room.grid[r][cc] !== 'L') continue;
     const v = G.lit[r * COLS + cc];
     if (v <= 0) continue;
+    // solid until the last second, which it blinks through, so a ledge never just vanishes under a jump
+    if (v < 1 && Math.floor(t * 8) % 2) continue;
     ctx.save(); ctx.globalAlpha = Math.min(1, v / 0.3);
     band(ctx, kitFor(room), cc * T - 1, r * T - 4, T + 2, 20);
     ctx.fillStyle = '#ffd86a'; ctx.fillRect(cc * T - 1, r * T - 4, T + 2, 3);
@@ -483,6 +517,14 @@ function drawShot(ctx: CanvasRenderingContext2D, k: string, x: number, y: number
 }
 
 function exitArrow(ctx: CanvasRenderingContext2D, e: Extract<Ent, { t: 'gate' }>, t: number) {
+  if (e.way) {
+    // the way on is down a ladder: a bobbing gold arrow pointing down its top
+    const ax = (e.way.x + 0.5) * T, ay = e.way.y * T - 46 + Math.abs(Math.sin(t * 3)) * 10;
+    ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,200,60,0.9)'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.moveTo(ax - 9, ay - 22); ctx.lineTo(ax + 9, ay - 22); ctx.lineTo(ax + 9, ay); ctx.lineTo(ax + 20, ay); ctx.lineTo(ax, ay + 22); ctx.lineTo(ax - 20, ay); ctx.lineTo(ax - 9, ay); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+    ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeText('EXIT', ax, ay - 30); ctx.fillStyle = '#fff3d6'; ctx.fillText('EXIT', ax, ay - 30);
+    ctx.restore(); return;
+  }
   const dir = e.x < COLS / 2 ? -1 : 1, ax = (e.x + 0.5) * T + dir * (T * 0.6 + Math.abs(Math.sin(t * 3)) * 10), ay = (e.y + e.h) * T - T * 1.4;
   ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,200,60,0.9)'; ctx.shadowBlur = 14;
   ctx.beginPath(); ctx.moveTo(ax - dir * 22, ay - 9); ctx.lineTo(ax, ay - 9); ctx.lineTo(ax, ay - 20); ctx.lineTo(ax + dir * 22, ay); ctx.lineTo(ax, ay + 20); ctx.lineTo(ax, ay + 9); ctx.lineTo(ax - dir * 22, ay + 9); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();

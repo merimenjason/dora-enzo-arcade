@@ -65,6 +65,9 @@
 .hp-root .hp-introart{position:absolute;inset:0;background:#0b0807 url(/haw-par/intro.webp) center/cover}
 .hp-root .hp-titlecard{display:flex;align-items:center;gap:18px;max-width:900px}
 .hp-root .hp-menu{display:flex;flex-direction:column;gap:8px;min-width:320px}
+.hp-root .hp-over.hp-pause{place-items:center start;background:rgba(6,3,2,.74);padding:2cqw 3cqw}
+.hp-root .hp-pause .hp-menu{min-width:0;width:min(250px,34cqw);padding:12px 14px;gap:6px}
+.hp-root .hp-pause .hp-btn{font-size:15px;padding:6px 12px}
 .hp-root .hp-row{display:flex;flex-wrap:wrap;gap:8px}
 .hp-root .hp-btn{font:800 16px Nunito,sans-serif;background:var(--cream);color:#2a1a10;border:2px solid #6b4a30;border-radius:6px;padding:7px 16px;cursor:pointer}
 .hp-root .hp-btn:hover{background:#fff6de}

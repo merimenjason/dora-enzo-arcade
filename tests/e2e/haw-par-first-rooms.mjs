@@ -73,10 +73,14 @@ async function walkTo(x, dir, jumps = [], room) {
     if (await knockAhead(dir)) continue;
     const j = jumps.find((j) => !done.has(j.at) && (L.x - j.at) * dir >= 0 && (L.x - j.at) * dir < 60 && L.ground);
     if (j) { done.add(j.at); await down(key); await tap('Space', j.hold); continue; }
+    // a dizzy statue in the way is solid: hop over it, as its caption says
+    if (L.ground && L.s.statues.some((q) => q.st === 'stun' && Math.abs(q.y - L.y) < 4 && (q.x - L.x) * dir > 0 && (q.x - L.x) * dir < 80)) { await down(key); await tap('Space', 300); continue; }
     await down(key); await wait(60);
+    if (i % 50 === 49) log(`  walking to ${x}: at ${L.x},${L.y} ground ${L.ground} hearts ${lastHearts}`);
   }
   await up(key);
-  throw new Error(`could not walk to ${x}`);
+  const L = await me();
+  throw new Error(`could not walk to ${x} (stuck at ${L.x},${L.y} in ${L.s.room})`);
 }
 async function waitRoom(id, ms = 4000) { for (let t = 0; t < ms; t += 100) { const s = await snap(); if (s.room === id) return; await wait(100); } throw new Error(`never reached ${id}`); }
 const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-${n}.png` }); };
@@ -211,8 +215,16 @@ ok(hurt <= 6, `a first-timer's route through Ox-Head costs at most 6 hearts (${h
 
 /** walk the lead to x (stopping within 14 px) */
 async function goX(x) {
-  const k = x > (await me()).x ? 'ArrowRight' : 'ArrowLeft';
-  await down(k); for (let i = 0; i < 120 && Math.abs((await me()).x - x) > 14; i++) { await wait(25); if ((await me()).x > x === (k === 'ArrowRight')) break; } await up(k);
+  const k = x > (await me()).x ? 'ArrowRight' : 'ArrowLeft', dir = k === 'ArrowRight' ? 1 : -1;
+  await down(k);
+  for (let i = 0; i < 120 && Math.abs((await me()).x - x) > 14; i++) {
+    await wait(25);
+    const s = await snap(), L = s[s.lead];
+    if (L.x > x === (k === 'ArrowRight')) break;
+    // a dizzy statue in the way is solid: hop over it, as a player would
+    if (L.ground && s.statues.some((q) => q.st === 'stun' && Math.abs(q.y - L.y) < 4 && (q.x - L.x) * dir > 0 && (q.x - L.x) * dir < 80 && (x - q.x) * dir > 0)) { await down('Space'); await wait(300); await up('Space'); }
+  }
+  await up(k);
 }
 /** Dora: get the statue onto the mark, the obvious way. Knock it when it comes at her (a red '!' as it winds up), then
  * keep knocking the dizzy statue toward the mark from its far side until the mark pulls it on and holds it; then Tab to
@@ -398,7 +410,8 @@ await walkTo(16 * T + 30, -1, [{ at: 20 * T + 30, hold: 300 }], 'c4a');
 ok((await me()).y === 15 * T, `on the first lit ledge (${(await me()).y})`);
 await walkTo(12 * T, -1, [{ at: 16 * T + 18, hold: 300 }], 'c4a');
 ok((await me()).y === 13 * T, `on the second lit ledge (${(await me()).y})`);
-// the deliberate fall: walk straight off the left end
+// the deliberate fall: a beat on the ledge (a ledge only counts as safe once she has stood on it), then walk straight off the left end
+await wait(600);
 const hf = (await snap()).hearts;
 await down('ArrowLeft'); for (let i = 0; i < 60 && (await me()).y <= 13 * T + 4; i++) await wait(25); await up('ArrowLeft');
 await wait(1800);

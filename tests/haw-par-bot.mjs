@@ -77,7 +77,7 @@ const lead = () => G.heroes[G.lead];
 const ents = (t) => G.room.ents.filter((e) => e.t === t);
 
 /* ---------- moving with the planner ---------- */
-function ctxNow() { return { room: G.room, boxes: g.space().boxes, can: g.can(), lantern: G.lead === 'dora' && g.has('lantern') }; }
+function ctxNow() { return { room: G.room, boxes: g.space().boxes, stops: g.stops(), can: g.can(), lantern: G.lead === 'dora' && g.has('lantern') }; }
 function plan(goal, touch) {
   const ex = explore(ctxNow(), { ...lead().b }, { goal, touch, maxNodes: 9000 });
   return ex.goal >= 0 ? { moves: route(ex, ex.goal), ex } : null;
@@ -172,8 +172,8 @@ function paint(t) {
   const z = ST_SIZE[t.kind];
   for (let i = 0; i < 120 && t.st === 'stun'; i++) {
     const b = lead().b, dir = Math.sign(t.x - b.x) || 1, dx = Math.abs(t.x - b.x) - z.w / 2;
-    if (b.face !== dir || dx > 50) { step(dir > 0 ? K.r : K.l); continue; }
-    if (dx < -10) { step(dir > 0 ? K.l : K.r); continue; }
+    // paint turns him to the dizzy statue in reach, so near enough is enough (a dizzy statue is solid to walk into)
+    if (dx > 50) { step(dir > 0 ? K.r : K.l); continue; }
     tap('KeyX'); wait(14);
   }
   return t.st === 'frozen';

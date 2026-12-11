@@ -9,7 +9,7 @@
 // lantern), which lights 'L' ledges within the raised radius for 2.5 s; while moving, the light follows the hero at
 // the normal radius. Only Dora carries the lantern, so the planner is told whether the lead lights the room.
 import { T, COLS, ROWS, W, H, type Room } from './haw-par-types.js';
-import { DT, HW, HH, LOW_H, blocked, bodyH, cloneBody, newBody, onFloor, step, type Body, type Box, type Can, type Inp, type Space } from './haw-par-phys.js';
+import { DT, HW, HH, LOW_H, blocked, bodyH, cloneBody, newBody, onFloor, sideStop, step, type Body, type Box, type Can, type Inp, type Space } from './haw-par-phys.js';
 
 /** one tick of keys: bits l=1 r=2 u=4 d=8 jump=16 */
 export const K = { l: 1, r: 2, u: 4, d: 8, j: 16 } as const;
@@ -24,6 +24,8 @@ export interface PlanCtx {
   lantern: boolean;
   /** extra rectangles to stay out of (a live statue's patrol, say) */
   avoid?: Box[];
+  /** dizzy statues: solid to walk into from the side, not to stand on, as the game's stops() has them */
+  stops?: Box[];
 }
 export interface PNode { key: string; b: Body; parent: number; move: Move | null; exit?: string; depth: number; frames: number }
 export interface Explored { nodes: PNode[]; exits: Record<string, number>; goal: number }
@@ -87,8 +89,9 @@ export function simulate(ctx: PlanCtx, b0: Body, keys: number[], opts: { maxSett
   for (; i < keys.length + settle; i++) {
     const k = i < keys.length ? keys[i] : 0;
     now = i + 1;
-    const wasClimb = b.climb;
+    const wasClimb = b.climb, bx0 = b.x;
     step(b, inp(k, prev), S, ctx.can);
+    if (ctx.stops && !b.climb) sideStop(b, bx0, ctx.stops);
     if (until) glow(b.x, b.y, (k & K.u) && !(k & (K.l | K.r)) && b.ground && !b.climb && !wasClimb ? LIT_UP : LIT_R);
     prev = k;
     opts.visit?.(b, false);

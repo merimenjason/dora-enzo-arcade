@@ -412,7 +412,7 @@ eq(new Set(Object.values(ROOMS).flatMap((r) => ents(r, 'abil').map((a) => a.a)))
 {
   // the lantern lights its ledges, further when raised
   const g = game(['lantern']);
-  at(g, 'c3b', 22, 12, -1); ticks(g, 2);
+  at(g, 'c3b', 24, 12, -1); ticks(g, 2);
   const litN = () => [...g.G.lit].filter((v) => v > 0).length;
   const near = litN();
   g.key('ArrowUp', true); ticks(g, 3);
@@ -769,6 +769,122 @@ for (const room of Object.values(ROOMS)) {
   // a hint for Dora's move tells Enzo to swap first
   const g5 = at(game(), 'c1b', 14, 16, 1); g5.G.st = []; g5.swap(); ticks(g5, 240);
   ok(/^Tab to Dora first/.test(g5.G.cap?.text ?? ''), `with Enzo leading, the Hall of the Mirror hint says to Tab to Dora first (${g5.G.cap?.text}, ${g5.G.lead}, ${Math.round(g5.G.heroes.enzo.b.x)})`);
+}
+
+/* ---------- sixth blind playtest: the Second King's how-to, which statues hurt, pushes, steps, ladders, exits ---------- */
+{
+  // the Second King: how to beat him shows the moment his fight starts, and the goal says how to get up to him
+  const g = game(); g.P.seen.push('b1'); g.enterVia('b1', '1');
+  eq(g.G.dialog?.kind, 'boss', 'the Second King opens with his words');
+  while (g.G.dialog) g.advance();
+  ok(/Bait an Ox-Head past the gold mark/.test(g.G.cap?.text ?? '') && g.G.cap.t > 5, 'as his fight starts, the how-to shows (before any hit)');
+  ok(/Get up to his bench: bait an Ox-Head onto the gold mark/.test(g.goal()), `the goal says how to reach him (${g.goal()})`);
+  const hn = ents(ROOMS.b1, 'hint').find((h) => /Bait an Ox-Head/.test(h.text)), lb = g.G.heroes.dora.b;
+  ok(lb.x >= hn.x * T && lb.x <= (hn.x + hn.w) * T && lb.y >= hn.y * T && lb.y <= (hn.y + hn.h) * T, 'and the how-to hint covers the floor where she comes in');
+}
+{
+  // which statues hurt: one predicate, true only while awake (the scene draws the red tell from it)
+  const g = at(game(), 'p1', 18, 16, 1), s = g.G.st[0];
+  ok(s.st === 'sleep', 'the Ticket Gate guard starts asleep');
+  const lively = (q) => q.st === 'walk' || q.st === 'charge' || q.st === 'rest';
+  for (const st of ['walk', 'charge', 'rest', 'sleep', 'stun', 'frozen']) { s.st = st; eq(lively(s), ['walk', 'charge', 'rest'].includes(st), `a ${st} statue ${lively(s) ? 'can' : 'cannot'} hurt`); }
+  // a knock at point-blank lands, on every side and state, standing still
+  for (const st of ['sleep', 'walk']) for (const dx of [-40, -20, -6, 0, 6, 20, 40, 60]) {
+    const gk = at(game(), 'p1', 18, 16, 1), q = gk.G.st[0]; gk.G.calm = 9; q.st = st; q.calm = 9; q.x = gk.G.heroes.dora.b.x + dx; q.vx = 0;
+    press(gk, 'KeyX'); ticks(gk, 10);
+    eq(q.st, 'stun', `a knock lands on a ${st} statue ${dx} px off`);
+  }
+  // a knock already swinging beats a lunge at point-blank: the statue is stunned, no heart lost
+  const gt = at(game(), 'p1', 18, 16, 1), q = gt.G.st[0], d = gt.G.heroes.dora.b; q.st = 'walk'; q.x = d.x + 30; q.face = -1; q.calm = 0; q.wu = 0; q.lg = 0.3;
+  const h0 = gt.G.hearts; press(gt, 'KeyX'); ticks(gt, 20);
+  ok(q.st === 'stun' && gt.G.hearts === h0, 'X pressed as a statue lunges at point-blank: the knock lands first, no heart lost');
+}
+{
+  // the push path: where a dizzy statue in reach will slide is where a knock really sends it
+  for (const [room, x, side] of [['c1a', 19, 1], ['c1a', 20, -1], ['c1b', 18, -1], ['c2a', 8, 1], ['c3c', 14, -1]]) {
+    const g = at(game(['lantern']), room, x, 16, side), s = g.G.st.find((q) => q.y === 17 * T && (q.kind === 'ox' || q.kind === 'guard'));
+    s.st = 'stun'; s.t = s.tm = 9; s.kx = 0; s.vx = 0; s.x = g.G.heroes.dora.b.x + side * 70; s.ground = true; ticks(g, 2);
+    const p = g.G.push;
+    ok(p && Math.abs(p.x0 - s.x) < 1, `${room}: the push path shows for the dizzy statue in reach`);
+    press(g, 'KeyX'); ticks(g, 120);
+    ok(Math.abs(s.x - p.x1) < 3, `${room}: the knock sends it where the path said (${Math.round(p.x1)} → ${Math.round(s.x)})`);
+  }
+  // a dizzy statue is solid to walk into: she stops at its side and does not pass through
+  const g = at(game(), 'p1', 18, 16, 1), s = g.G.st[0]; g.G.calm = 0; s.st = 'stun'; s.t = s.tm = 9; s.x = g.G.heroes.dora.b.x + 90;
+  g.key('ArrowRight', true); ticks(g, 60); g.key('ArrowRight', false);
+  const d = g.G.heroes.dora.b;
+  ok(d.x + HW / 2 <= s.x - ST_SIZE.guard.w / 2 + 0.5 && d.x > s.x - 90, `walking into a dizzy statue she stops at its side (${Math.round(d.x)} by ${Math.round(s.x)})`);
+  g.key('ArrowRight', true); g.key('Space', true); ticks(g, 30); g.key('Space', false); ticks(g, 40); g.key('ArrowRight', false); ticks(g, 20);
+  ok(g.G.heroes.dora.b.x > s.x + 30, 'a held jump hops her over it');
+}
+{
+  // the Dark Gap: a ledge the light finds is lit whole, stays while she is in the air, and lasts past the light
+  const g = at(game(['lantern'], { b1: true }), 'c3b', 24, 12, -1); ticks(g, 2);
+  const lit = (c, r) => g.G.lit[r * COLS + c];
+  g.key('ArrowUp', true); ticks(g, 4); g.key('ArrowUp', false);
+  ok([16, 17, 18, 19].every((c) => lit(c, 13) > 0), 'the raised light finds the whole ledge, not part of it');
+  ticks(g, 90); ok([16, 17, 18, 19].every((c) => lit(c, 13) > 0), 'and the ledge is still there 1.5 s after the light shrinks');
+  const v = lit(16, 13); g.G.heroes.dora.b.y -= 80; g.G.heroes.dora.b.vy = -400; g.G.heroes.dora.b.ground = false; g.tick();
+  ok(lit(16, 13) >= v - 1e-6, 'it does not run down while she is in the air');
+  // a ledge she only passed over is not the one a fall brings her back to: she has to stand on it a moment
+  const g2 = at(game(['lantern'], { b1: true }), 'c3b', 24, 12, -1); g2.G.lit.fill(3);
+  g2.placeHeroes(17.5 * T, 13 * T, -1); ticks(g2, 40); const safe0 = { ...g2.G.safe };
+  const d2 = g2.G.heroes.dora.b; d2.x = 7.5 * T; d2.y = 13 * T; d2.vy = 0; g2.tick(); d2.x = 6 * T; d2.y = 14 * T; d2.vy = 400; d2.ground = false;
+  for (let i = 0; i < 60; i++) g2.tick();
+  const b2 = g2.G.heroes.dora.b;
+  ok(Math.abs(b2.y - safe0.y) < 1 && Math.abs(b2.x - safe0.x) < T, `a tick on a ledge does not make it the respawn: back to the ledge she stood on (${Math.round(b2.x)},${Math.round(b2.y)})`);
+}
+{
+  // walking into a painted step from its own floor steps her up onto it
+  for (const kind of ['guard', 'ox']) for (const dir of [1, -1]) {
+    const g = at(game(), 'c1a', 12, 16, dir); g.G.st = [];
+    const sx = g.G.heroes.dora.b.x + dir * 120;
+    g.G.st.push({ id: 'p', kind, x: sx, y: 17 * T, vx: 0, vy: 0, face: -1, st: 'frozen', t: 0, l: 0, r: W, hop: 1, ground: true, boss: false, shake: 0, hitT: 0, kx: 0, calm: 0, sp: 1, tm: 1 });
+    g.key(dir > 0 ? 'ArrowRight' : 'ArrowLeft', true); for (let i = 0; i < 60 && g.G.heroes.dora.b.y > 17 * T - 10; i++) g.tick(); g.key(dir > 0 ? 'ArrowRight' : 'ArrowLeft', false); ticks(g, 5);
+    const d = g.G.heroes.dora.b;
+    ok(d.ground && Math.abs(d.y - (17 * T - ST_SIZE[kind].fh)) < 1, `walking ${dir > 0 ? 'right' : 'left'} into a painted ${kind} steps her up onto it (${Math.round(d.x)},${Math.round(d.y)})`);
+  }
+}
+{
+  // the Lantern Boy's way on points down the ladder; the Black Stair has no ledge to tempt a climb
+  const gate = ents(ROOMS.c3a, 'gate')[0];
+  ok(gate.way && ROOMS.c3a.grid[gate.way.y][gate.way.x] === 'H', 'the Lantern Boy room\'s exit arrow points down the ladder');
+  ok(!ROOMS.c3c.grid.some((r) => r.includes('L')), 'the Black Stair has no lantern ledge over its mark');
+  ok(ents(ROOMS.c3c, 'hint').some((h) => /floor plate/.test(h.text)), 'and says the mark is a floor plate');
+}
+{
+  // X pressed twice fast: both knocks swing
+  const g = at(game(), 'p1', 18, 16, 1); g.G.st = [];
+  let n = 0; const sw = () => { if (g.G.swing && g.G.swing.t > 0.24) n++; };
+  press(g, 'KeyX'); for (let i = 0; i < 6; i++) { g.tick(); sw(); } press(g, 'KeyX'); for (let i = 0; i < 60; i++) { g.tick(); sw(); }
+  eq(n, 2, 'a quick double X gives two knocks, the second as soon as the first ends');
+}
+{
+  // ladders: quicker, Left or Right steps off onto floor beside them, and a talk never leaves her on the rungs
+  const g = at(game(), 'c1b', 9, 16, -1); g.G.st = [];
+  const d = () => g.G.heroes.dora.b;
+  g.placeHeroes(6.5 * T, 15 * T + 20, -1, true); ticks(g, 2);
+  ok(d().climb, 'she hangs on the Hall of the Mirror ladder');
+  g.key('ArrowRight', true); ticks(g, 2); g.key('ArrowRight', false); ticks(g, 30);
+  ok(!d().climb && d().ground && d().y === 17 * T, `Right steps her off onto the floor beside it, though she was mid-rung (${Math.round(d().y)})`);
+  const g2 = game(); g2.enterVia('c1a', '1');
+  ok(g2.G.dialog && !g2.G.heroes.dora.b.climb && g2.G.heroes.dora.b.ground, 'coming down into the First Court, she is off the ladder while it talks');
+  const g3 = at(game(), 'c1a', 3, 10, 1); g3.placeHeroes(3.5 * T, 10 * T, 1, true); const y0 = g3.G.heroes.dora.b.y;
+  g3.key('ArrowDown', true); ticks(g3, 60); g3.key('ArrowDown', false);
+  ok(g3.G.heroes.dora.b.y - y0 >= 230, 'she climbs about five tiles a second');
+}
+{
+  // walking on into a side exit takes her through from just inside it
+  const g = at(game(), 'p1', 27, 16, 1); g.G.st = [];
+  g.key('ArrowRight', true); ticks(g, 30); g.key('ArrowRight', false);
+  eq(g.G.room.id, 'p2', 'walking into the right-hand exit goes through');
+  ok(g.G.heroes.dora.b.x < W / 2, 'and she arrives on the left of the next room');
+}
+{
+  // the partner does not float after her through the air: standing, he waits while she jumps
+  const g = at(game(), 'p1', 18, 16, 1); g.G.st = []; ticks(g, 60);
+  let air = 0; g.key('Space', true); for (let i = 0; i < 50; i++) { g.tick(); const e = g.G.heroes.enzo.b; if (!onFloor(g.space(), e.x, e.y, HW)) air++; } g.key('Space', false); ticks(g, 30);
+  eq(air, 0, 'Enzo stays on the ground while Dora jumps in place');
 }
 
 /* ---------- the map, stage by stage ---------- */
