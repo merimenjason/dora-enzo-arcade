@@ -133,18 +133,18 @@ Breakers are in 3 of the 7 pockets, so every five keeps at least one. When he br
 
 ### Case 3 · T3: the pet carrier
 
-Teo the tapir (left) against Monty the monitor lizard (right). Kopi the tortoise is asleep in the carrier under a blanket, so nobody can see him. The intro card says: "Kopi nibbles paper, so some things in here are torn in two. Click one half, then its other half, and present both together."
+Teo the tapir (left) against Monty the monitor lizard (right). Kopi the tortoise is asleep in the carrier under a blanket, so nobody can see him. The intro card says: "Kopi the tortoise nibbles paper, so some things in here are torn in two. Click one half, then its other half, and present both together."
 
 Opening claims: Teo: "My Kopi! I've looked after him since he was an egg." Monty: "Your Kopi? That's my tortoise, in my carrier."
 
 | # | Pocket | Cue | Item | Caption | Shows |
 |---|---|---|---|---|---|
-| 1 | lid pocket | a flat card | photo, left half | Half a photo, torn down the middle: a smiling tapir. | (half of the photo) |
-| 2 | side pocket | a flat card | photo, right half | Half a photo: a little tortoise in a party hat. | (half of the photo) |
-| 3 | back pocket | a stiff card | postcard, left half | Half a postcard: a wooden house on stilts in a jungle. | (half of the postcard) |
-| 4 | front pocket | a stiff card | postcard, right half | Half a postcard: a tortoise peeking out of a round window. | (half of the postcard) |
-| 5 | mat pocket | a crinkly paper | drawing, left half | Half a crayon drawing: a smiling tapir's head and a big egg in a nest of leaves. | (half of the drawing) |
-| 6 | strap pocket | a crinkly paper | drawing, right half | Half a crayon drawing: a tapir's back and tail, sitting very still. | (half of the drawing) |
+| 1 | lid pocket | a glossy photo card | photo, left half | Half a photo, torn down the middle: a smiling tapir. | (half of the photo) |
+| 2 | side pocket | a glossy photo card | photo, right half | Half a photo: a little tortoise in a party hat. | (half of the photo) |
+| 3 | back pocket | a stiff postcard with a stamp | postcard, left half | Half a postcard: a wooden house on stilts in a jungle. | (half of the postcard) |
+| 4 | front pocket | a stiff postcard with a stamp | postcard, right half | Half a postcard: a tortoise peeking out of a round window. | (half of the postcard) |
+| 5 | mat pocket | crinkly crayon paper | drawing, left half | Half a crayon drawing: a smiling tapir's head and a big egg in a nest of leaves. | (half of the drawing) |
+| 6 | strap pocket | crinkly crayon paper | drawing, right half | Half a crayon drawing: a tapir's back and tail, sitting very still. | (half of the drawing) |
 | 7 | bottom pocket | something leafy and crunchy | lettuce | A bag of fresh lettuce: tortoise lunch. | food = lettuce |
 
 Each pair is painted as one whole picture and torn in two by the cutter along a jagged line. The torn edges match on screen.
@@ -168,7 +168,7 @@ There are three disjoint pairs. Leaving two pockets shut breaks at most two pair
 
 ### Case 4 · T4: the bag of durians
 
-Mac the macaque (left) against Auntie Musang the civet (right). Both are fibbing. The intro card says: "This time both of them fib. A fib about something else only cracks a claim. The claim that breaks is the one that lied about whose durians they are."
+Mac the macaque (left) against Auntie Musang the civet (right). Both are fibbing. The intro card says: "Both of them fib. A small fib only cracks a claim; a fib about whose durians they are breaks it." Catching Auntie Musang's small fib is optional: it shows the crack, but the case is won by breaking Mac.
 
 Opening claims: Mac: "Those durians are mine. Fresh off my own tree." Auntie Musang: "Aiyo, my durians! Six of them, for the family dinner."
 
