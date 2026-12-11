@@ -324,7 +324,7 @@ With the kit a buyer has (`--kit mid` for the Nanyang, `--kit pro` for the end-g
 | Adidas | pro | 6.0 | 5.5 | 3.4 |
 | Vans | pro | 7.0 | 4.6 | 3.3 |
 
-So no pair is a must-buy and none is worse at everything: each is within a point or so of Mizuno, ahead somewhere and behind somewhere. The traits show where they should: Nanyang misses fewer balls (faster to the ring) but plays fewer perfect touches (so the Sepak meter fills slower); Adidas stuffs more blocks; Vans kills more (most against the Pangolins, who dig everything). Candidates tried and dropped: speed 1.4 with a 20% smaller spot, a 0.15 to 0.3 m dig reach (weakest of all) and a 25% bigger perfect spot (too close to the ankle tape). With Kopi on court the Adidas block adds little (4.23 stuffs a match against Mizuno's 4.34 at the pro kit), since Kopi's block already nearly spans the gap between lanes; it is for players with another teammate.
+So no pair is a must-buy and none is worse at everything: each is within a point or so of Mizuno, ahead somewhere and behind somewhere. The traits show where they should: Nanyang misses fewer balls (faster to the ring) but plays fewer perfect touches (so the Sepak meter fills slower); Adidas stuffs more blocks; Vans kills more. Candidates tried and dropped: speed 1.4 with a 20% smaller spot, a 0.15 to 0.3 m dig reach (weakest of all) and a 25% bigger perfect spot (too close to the ankle tape). With Kopi on court the Adidas block adds little (4.23 stuffs a match against Mizuno's 4.34 at the pro kit), since Kopi's block already nearly spans the gap between lanes; it is for players with another teammate.
 
 ## Sepak raga circle
 
