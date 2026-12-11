@@ -140,6 +140,22 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.close();
 }
 
+/* 3b. end-game kit: a champion's save opens pro levels, the three new items and teammate training */
+{
+  const beaten = Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'].map((c) => [c, true]));
+  const p = await page({ coins: 3000, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3, beaten });
+  await p.click('#tKit'); await readable(p, 'pro kit'); await shot(p, 'pro-kit');
+  for (const u of ['knees', 'tape', 'ball', 'sleeves', 'drink']) for (let i = 0; i < 2; i++) await p.click(`[data-u="${u}"]`);
+  for (const u of ['balm', 'milo', 'band']) { ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`); for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
+  let s = await saveOf(p);
+  ok(['knees', 'tape', 'ball', 'sleeves', 'drink'].every((u) => s[u] === 5) && s.balm === 3 && s.milo === 3 && s.band === 3 && s.coins === 3000 - 860 - 560, 'pro levels and the new kit bought, coins ' + s.coins);
+  ok(await p.locator('[data-u="knees"]').isDisabled() && /Max level/.test(await p.locator('[data-u="knees"]').innerText()), 'level 5 is max');
+  await p.click('#tTeam'); await readable(p, 'training'); await shot(p, 'training');
+  for (const m of ['tupai', 'kopi', 'mochi', 'lulu', 'boon']) for (let i = 0; i < 3; i++) await p.click(`[data-t="${m}"]`);
+  s = await saveOf(p); ok(Object.values(s.train).every((v) => v === 3) && Object.keys(s.train).length === 5 && s.coins === 3000 - 860 - 560 - 900, 'every teammate trained to 3, coins ' + s.coins);
+  ok(/fully trained/.test(await p.locator('[data-t="lulu"]').innerText()) && await p.locator('[data-t="lulu"]').isDisabled(), 'fully trained is shown and disabled');
+  await p.close();
+}
 /* 3. kit, teammates, settings */
 {
   const p = await page({ coins: 1000 });
@@ -151,7 +167,9 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   for (const u of ['knees', 'tape', 'ball', 'sleeves', 'drink']) { for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
   s = await saveOf(p); ok(s.knees === 3 && s.tape === 3 && s.ball === 3 && s.sleeves === 3 && s.drink === 3 && s.coins === 900 - 95 - 80 - 130 - 110 - 97, 'all upgrades maxed, sleeves and 100PLUS included, coins ' + s.coins);
   for (const u of ['sleeves', 'drink']) ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`);
-  ok(await p.locator('[data-u="ball"]').isDisabled(), 'maxed upgrade disabled');
+  ok(await p.locator('[data-u="ball"]').isDisabled(), 'level 3 is the cap before the night league is won');
+  for (const u of ['balm', 'milo', 'band']) ok(/Opens when you win the night league/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u} shown locked`);
+  await p.click('#tTeam'); ok(await p.locator('#trLock').isVisible() && !(await p.locator('[data-t]').count()), 'training locked, with a note'); await p.click('#tKit');
   await p.click('#tTeam');
   for (const m of ['kopi', 'mochi', 'lulu', 'boon', 'tupai']) { await p.click(`[data-m="${m}"]`); ok((await saveOf(p)).mate === m, 'teammate ' + m); }
   await p.click('[data-m="boon"]');
