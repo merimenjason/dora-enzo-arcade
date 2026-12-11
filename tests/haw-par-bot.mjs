@@ -48,7 +48,7 @@ function step(m = 0) {
   setKeys(m);
   g.tick(); frames++; g.events.length = 0;
   if (frames > 60 * 60 * 200) stuck('ran out of time');
-  if (G.hearts < lastHearts && G.mode !== 'ko') stats.hurt += lastHearts - G.hearts;
+  if (G.hearts < lastHearts && G.mode !== 'ko') { stats.hurt += lastHearts - G.hearts; log(`HURT -${lastHearts - G.hearts} near ${G.st.filter((q) => Math.abs(q.x - lead().b.x) < 120).map((q) => q.kind + ':' + q.st).join(',') || 'no statue'}`); }
   lastHearts = G.hearts;
   if (G.room.id !== roomIn.id) { if (roomIn.id) stats.rooms.push({ id: roomIn.id, t: G.P.time - roomIn.t }); roomIn = { id: G.room.id, t: G.P.time }; }
   if (G.mode === 'dialog' || G.mode === 'ko') { setKeys(0); handleModes(); return false; }
