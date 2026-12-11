@@ -1,4 +1,4 @@
-// Otter Defence (game 134): the rules. Deterministic and DOM-free. A case is an investigation (search every hotspot,
+// Otter Defence (game 135): the rules. Deterministic and DOM-free. A case is an investigation (search every hotspot,
 // each gives one piece of evidence) then a hearing: testimonies of statements, where pressing is free and presenting
 // an item against a statement breaks it, nudges (free, names the missing step) or is wrong (costs a leaf of patience).
 // The page (app/otter-defence/page.tsx) animates around this; tests/otter-defence.mjs and the bot drive it directly.

@@ -1,6 +1,6 @@
 # Otter Defence
 
-Game 134, at `/otter-defence`. A courtroom-argument game set at dawn in the white Victorian bandstand on the hill in the Singapore Botanic Gardens. Animals the Singapore news blamed go on trial before the judge, Justice Kenyalang, an oriental pied hornbill who sits on the bandstand rail with a seed-pod gavel. Dora defends the accused. The accused cannot speak, so every case is argued from what Enzo finds before the hearing: tracks, camera-trap photos, feathers, droppings and bite marks.
+Game 135, at `/otter-defence`. A courtroom-argument game set at dawn in the white Victorian bandstand on the hill in the Singapore Botanic Gardens. Animals the Singapore news blamed go on trial before the judge, Justice Kenyalang, an oriental pied hornbill who sits on the bandstand rail with a seed-pod gavel. Dora defends the accused. The accused cannot speak, so every case is argued from what Enzo finds before the hearing: tracks, camera-trap photos, feathers, droppings and bite marks.
 
 The cases are inspired by real Singapore news but are made up. Every character apart from Dora and Enzo is an animal.
 

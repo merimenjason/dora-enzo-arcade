@@ -1,5 +1,5 @@
 'use client';
-// Otter Defence (game 134): the page. Each scene is one painted 1536×1024 stage that scales to the window (fixed camera):
+// Otter Defence (game 135): the page. Each scene is one painted 1536×1024 stage that scales to the window (fixed camera):
 // the investigation is the scene of the crime, the hearing is the bandstand in the Botanic Gardens. Painted sprites
 // (public/otter-defence/, frames in lib/otter-defence-atlas.ts) play their own pose for every action. The rules live in
 // lib/otter-defence-game.ts and the cases in lib/otter-defence-cases.ts.
@@ -320,9 +320,9 @@ export default function OtterDefencePage() {
     // Dora
     let dora = 0, doraAnim = 'idle';
     if (since('present') < 1200) { dora = 3; doraAnim = 'present'; }
+    else if (since('wrong') < 2600 || since('adjourn') < 2500) { dora = 5; doraAnim = 'oops'; }
     else if (since('break') < 2600 || (head?.who === 'dora')) { dora = 6; doraAnim = 'delighted'; }
     else if (won || since('won') < 4000) { dora = alt(400) ? 7 : 6; doraAnim = 'cheer'; }
-    else if (since('wrong') < 2000 || since('adjourn') < 2500) { dora = 5; doraAnim = 'oops'; }
     else if (since('nudge') < 1800) { dora = 4; doraAnim = 'think'; }
     else if (since('press') < 1200) { dora = 2; doraAnim = 'press'; }
     else if (panel === 'notebook' || panel === 'bag' || screen === 'investigate') { dora = 1; doraAnim = 'read'; }
