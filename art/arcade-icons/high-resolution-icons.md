@@ -320,6 +320,14 @@ Source: [single-court-clerk.png](single-court-clerk.png), variant a of two. Outp
 Game: Court Clerk, a gentle deduction game at a painted underworld court in Haw Par Villa, Singapore. Prop: one small chunky red lacquered clerk's desk with a big round red seal stamp on it and a little open ledger book. Dora sits at the desk holding the seal stamp up, smiling proudly; Enzo stands beside the desk holding up a small rolled-open parchment scroll, grinning. DORA is ivory-white with ruby eyes and wears only a small dark-blue official robe and a tiny black scholar's cap; ENZO is soft grey with black eyes and wears only a small red runner's vest. Nothing else on either of them: no bandana, no scarf, nothing else on their heads.
 ```
 
+### otter-defence (house style)
+
+Source: [single-otter-defence.png](single-otter-defence.png), variant b of two. Output: [otter-defence.png](../../public/arcade/icons/otter-defence.png). Painted on 12-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and the game's mock-up as image 3. Variant a was dropped because its warm-brown outline was too light for `tests/icon-style.mjs`; variant b asks for the darker outline in the game paragraph. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath, Court Clerk and Haw Par.
+
+```text
+Game: Otter Defence, a courtroom game where Dora defends animals wrongly accused in Singapore. Prop: one small chunky rounded smooth-coated otter (soft brown, a round cheerful face) sitting between them holding a little white plaster footprint cast. Dora stands on the left holding up a small brown notebook, smiling proudly; Enzo on the right holds a round magnifying glass up to his eye, grinning. DORA is ivory-white with ruby eyes and wears only a small khaki ranger shirt; ENZO is soft grey with black eyes and wears only a small olive vest. Nothing else on either of them: no hat, no bandana, no scarf, nothing on their heads. Draw every shape with the same thick, DARK chocolate-brown outline as image 1, nearly black, clearly darker than the brown otter.
+```
+
 ## Superseded first icons for games 131 and 132
 
 ### the-ship
