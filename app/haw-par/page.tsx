@@ -251,10 +251,9 @@ export default function HawParPage() {
           )}
 
           {panel === 'pause' && (
-            <div className="hp-over" role="dialog" aria-label="Paused">
+            <div className="hp-over hp-pause" role="dialog" aria-label="Paused">
               <div className="hp-card hp-menu">
                 <h2>Paused</h2>
-                <p>{ui?.goal}</p>
                 <button className="hp-btn hp-primary" onClick={() => setPanel('')}>Resume</button>
                 <button className="hp-btn" onClick={() => setPanel('map')}>Map</button>
                 <button className="hp-btn" onClick={() => setPanel('settings')}>Settings</button>

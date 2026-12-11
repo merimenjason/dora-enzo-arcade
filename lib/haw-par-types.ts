@@ -22,7 +22,7 @@ export type Ent =
   | { t: 'shrine'; id: string; x: number; y: number }
   | { t: 'statue'; id: string; x: number; y: number; kind: StatueKind; l: number; r: number; sleep?: boolean; frozen?: boolean; face?: 1 | -1; /** walking speed, as a share of the kind's own */ sp?: number }
   | { t: 'mark'; id: string; x: number; y: number; w: number }
-  | { t: 'gate'; id: string; x: number; y: number; h: number; need: Need; msg: string }
+  | { t: 'gate'; id: string; x: number; y: number; h: number; need: Need; msg: string; /** where the way on is once it opens, if not through the gate itself: the top of a ladder down (tile x, the floor row) */ way?: { x: number; y: number } }
   | { t: 'door'; id: string; x: number; y: number; to: [string, string]; inside?: boolean }
   | { t: 'abil'; id: string; x: number; y: number; a: Ability }
   | { t: 'keep'; id: string; x: number; y: number; n: number }
@@ -46,6 +46,8 @@ export interface BossCfg {
   /** after each hit: 'wake' wakes every frozen statue (the steps must be made again), 'move' sends him to his next perch */
   onHit: 'wake' | 'move' | 'none';
   intro: Line[]; outro: Line[];
+  /** how the fight is won, shown as the fight starts; and the goal line while it lasts */
+  how?: string; goal?: string;
   /** the flag his pass sets */
   flag: string;
 }

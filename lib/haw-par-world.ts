@@ -64,6 +64,8 @@ const bossLines = (judge: string, intro: string, outro: string): Pick<BossCfg, '
   outro: [L('judge', outro, judge), L('enzo', 'He stamped us a pass. The door behind him is open.')],
 });
 
+const B1_HOW = 'Bait an Ox-Head past the gold mark, knock him onto it, paint him, jump up from him and knock the judge (Dora, X). Step out of the red ring!';
+
 const R: Room[] = [
   /* ================= THE PARK: Dora's knock ================= */
   {
@@ -191,13 +193,14 @@ const R: Room[] = [
     ents: [
       { t: 'mark', id: 'b1', x: 16, y: 16, w: 3 },
       { t: 'gate', id: 'gb1', x: 29, y: 10, h: 3, need: { flag: 'b1' }, msg: 'The judge\'s door. Only his pass opens it.' },
-      hint(12, 13, 10, 4, 'Bait an Ox-Head past the gold mark, knock him onto it, paint him, jump up from him and knock the judge (Dora, X). Step out of the red ring!', { noflag: 'b1' }),
+      hint(1, 12, 21, 5, B1_HOW, { noflag: 'b1' }),
     ],
     boss: {
       id: 'b1', name: 'King of the Second Court', judge: 'judge1', hp: 3, flag: 'b1',
       perches: [{ x: 27, y: 12, strike: [24, 12, 3, 1] }],
       attacks: ['seal', 'summon', 'seal'], every: [3, 2.8, 2.6], floor: 17,
       summon: { kind: 'ox', x: 5, y: 16, max: 2, l: 4, r: 21 }, onHit: 'none',
+      how: B1_HOW, goal: 'Beat the Judge of the Second Court. Get up to his bench: bait an Ox-Head onto the gold mark.',
       ...bossLines('King of the Second Court', 'Two small furry things, in MY court, after closing? Guards!', 'Enough, enough! You knock like your grandmother scolds. Go on, then. Here is your pass.'),
     },
   },
@@ -210,7 +213,7 @@ const R: Room[] = [
     ents: [
       { t: 'abil', id: 'lantern', x: 13, y: 16, a: 'lantern' },
       { t: 'shrine', id: 'sL', x: 19, y: 16 },
-      { t: 'gate', id: 'gc3a', x: 24, y: 13, h: 4, need: { abil: 'lantern' }, msg: 'Pitch black down there. Wake the Lantern Boy statue first (Dora, X).' },
+      { t: 'gate', id: 'gc3a', x: 24, y: 13, h: 4, need: { abil: 'lantern' }, msg: 'Pitch black down there. Wake the Lantern Boy statue first (Dora, X).', way: { x: 26, y: 17 } },
       hint(12, 14, 3, 3, 'X to knock the Lantern Boy awake', { lack: 'lantern', by: 'dora' }),
       hint(21, 13, 6, 4, 'The red door is gone: the way on is down the ladder (↓).', { need: 'lantern' }),
     ],
@@ -228,14 +231,15 @@ const R: Room[] = [
   },
   {
     id: 'c3c', name: 'The Black Stair', area: 'c34', map: [8, 2], bg: 'c34', dark: true,
-    grid: grid((b) => b.fill(25, 13, 5, 7).floor(17).ladder(24, 13, 16).fill(14, 10, 3, 1, 'L').fill(8, 12, 3, 1, 'L').exit('R', 10, 12, '1').exit('L', 14, 16, '2')),
+    grid: grid((b) => b.fill(25, 13, 5, 7).floor(17).ladder(24, 13, 16).exit('R', 10, 12, '1').exit('L', 14, 16, '2')),
     exits: { 1: ['c3b', '2'], 2: ['c4a', '1'] },
     ents: [
       { t: 'shrine', id: 's4', x: 20, y: 16 },
       { t: 'statue', id: 'o1', x: 15, y: 16, kind: 'ox', l: 4, r: 22 },
       { t: 'mark', id: 'c3c', x: 8, y: 16, w: 3 },
-      { t: 'gate', id: 'gc3c', x: 3, y: 13, h: 4, need: { mark: 'c3c' }, msg: 'Locked. Its red line runs to a floor mark in the dark.' },
+      { t: 'gate', id: 'gc3c', x: 3, y: 13, h: 4, need: { mark: 'c3c' }, msg: 'Locked. Its red line runs to the gold plate on the floor: paint Ox-Head on the plate to open it.' },
       hint(17, 12, 7, 5, 'Too dark to see the mark? Hold ↑ (standing still) to raise the lantern.', { noflag: 'mark:c3c' }),
+      hint(4, 12, 9, 5, 'The gold mark is a floor plate, not a way up: paint Ox-Head on it and the door opens.', { noflag: 'mark:c3c' }),
     ],
   },
   {

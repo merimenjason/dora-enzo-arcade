@@ -11,7 +11,7 @@ import { T, COLS, ROWS } from './haw-par-types.js';
 export const DT = 1 / 60;
 export const HW = 28, HH = 60, LOW_H = 26;
 export const PH = {
-  run: 280, low: 150, climb: 190, g: 2300, jump: 860, jumpCut: 470, maxFall: 1150,
+  run: 280, low: 150, climb: 240, g: 2300, jump: 860, jumpCut: 470, maxFall: 1150,
   pounceVx: 560, pounceVy: 560, vault: 1150, dj: 780, coyote: 0.16, buffer: 0.16,
 };
 
@@ -133,10 +133,15 @@ export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
       b.climb = false; b.vy = -PH.jump * 0.72; b.mode = ''; out.jumped = 'jump'; b.buf = 0;
       if (dir) b.face = dir as 1 | -1;
     } else {
-      // Left or Right on the rungs within a few pixels of a floor beside the ladder steps off onto it
+      // Left or Right on the rungs steps off onto any floor beside the ladder: a floor line within half a tile she steps
+      // straight onto, one up to two tiles below she lets go and drops to
       if (dir && !inp.u && !inp.d) {
         const top = Math.round(b.y / T) * T, nx = b.x + dir * 6;
-        if (Math.abs(b.y - top) <= 12 && onFloor(S, b.x + dir * HW, top, HW) && !blocked(S, nx, top, HW, HH)) { b.x = nx; b.y = top; b.climb = false; b.ground = true; b.vy = 0; b.face = dir as 1 | -1; out.climbedOff = true; return out; }
+        if (onFloor(S, b.x + dir * HW, top, HW) && !blocked(S, nx, top, HW, HH)) { b.x = nx; b.y = top; b.climb = false; b.ground = true; b.vy = 0; b.face = dir as 1 | -1; out.climbedOff = true; return out; }
+        for (let fy = top + T; fy <= b.y + 2 * T; fy += T) {
+          if (blocked(S, b.x + dir * HW, fy - 1, HW, 1)) break;
+          if (onFloor(S, b.x + dir * HW, fy, HW) && !blocked(S, nx, b.y, HW, HH)) { b.x = nx; b.climb = false; b.ground = false; b.vy = 0; b.face = dir as 1 | -1; return out; }
+        }
       }
       b.vx = 0; b.vy = ((inp.d ? 1 : 0) - (inp.u ? 1 : 0)) * PH.climb;
       const r = moveBox(b, HW, HH, S, dt, false);
@@ -189,6 +194,16 @@ export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
   b.ground = r.landed;
   if (r.landed) { out.landed = !was; out.fallV = Math.max(vy0, 0); b.mode = ''; b.air = 0; }
   return out;
+}
+
+/** boxes a hero cannot walk into from the side but is not stood on either (a dizzy statue): coming from beside one, she
+ * stops at its edge; already inside one (it slid onto her) she walks out freely */
+export function sideStop(b: Body, x0: number, stops: Box[]) {
+  for (const s of stops) {
+    if (!(b.y > s.y + 6 && b.y - bodyH(b) < s.y + s.h - 2)) continue;
+    if (x0 + HW / 2 <= s.x + 0.5 && b.x + HW / 2 > s.x) b.x = s.x - HW / 2;
+    else if (x0 - HW / 2 >= s.x + s.w - 0.5 && b.x - HW / 2 < s.x + s.w) b.x = s.x + s.w + HW / 2;
+  }
 }
 
 /** push a body that ended up inside something (a statue frozen on top of it) up onto it, if there is room */
