@@ -73,7 +73,8 @@ export function play(ci, profile = 'casual', seed = 1, o = {}) {
   return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, daily, coins: g.P.coins };
 }
 
-const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
+// `--kit mid` or `--kit=mid` (the CI sharder only splits flags written the second way)
+const arg = (k, d) => { const e = process.argv.find((x) => x.startsWith(k + '=')); if (e) return e.slice(k.length + 1); const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 /** the daily rally from a fresh save, `days` days from `from`; the bot's own dice come from the date's seed */
 export function playDailies(from, days, profile = 'casual', o = {}) {
   const rows = [];
