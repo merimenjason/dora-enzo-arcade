@@ -184,3 +184,38 @@ Season two's curve was tuned on 11-12-2026 (with the away courts in) so that the
 | 7 | Geckos | 18.9 (14) | 18.9 (14) | 7.9 (30) | 7.9 (30) |
 
 "Before" is the engine with the away courts and the sunback but the old numbers (the courts alone moved the Macaques from 8.2 to 10.0 conceded); "mid kit" is `--kit mid`. With a mid kit the curve is gentler, as it should be for a player who has spent their coins: it never falls, and only the Otters and the Macaques tie (4.5 each). With a mid kit the casual bot also wins every rematch, so `--kit mid` fails the Geckos threshold by design.
+
+## Sepak raga circle
+
+Added 11-12-2026. A side mode, the last button on the Takraw menu (**Sepak raga circle**): takraw's kampung ancestor at the void deck, with no net and no rivals. Six stand in a ring of radius 2.6 m (`RING_R`): Dora nearest the camera, seen from behind; Enzo on her right and the chosen teammate on her left, also from behind; the delivery rider, Uncle and Auntie facing us across the ring. Grandma, the twins and the cat watch from the back with their crowd poses. Engine in `lib/takraw-raga.ts` (seeded, fixed 1/120 s steps, no DOM), drawing in `lib/takraw-raga-scene.ts`, the card, result, scorebug and help line in `app/takraw/raga.tsx` and `raga.css`. The page swaps the match's loop, keys and HUD for the circle's while a round is on.
+
+Rules, one new idea on top of the match's touch:
+
+- **The touch is the match's.** A white ring marks where the ball comes down to Dora; standing in it when it lands plays the touch by itself, and the gold middle is a perfect touch. The same reach (0.66 m, 0.72 m with assist) and perfect spot (`PERF_R`, plus assist and ankle tape) as a match, and the same plant in the last 0.35 s.
+- **The pass is the new idea.** After each touch the ball pops up over Dora for 1.1 s (`JUGGLE`) and labels show who she can pass to: `←` the teammate or `→` Enzo, a near pass worth 1, or `↑` Uncle across the ring, worth 3. Only an arrow pressed after the touch picks (one held from running in does not); a tap that goes down and up between two engine steps still counts. A picking arrow is spent until it is let go, so it never runs Dora off afterwards. No pick in time is a safe near pass, said on screen. The first three touches show *Pick a pass: ← ↑ →*.
+- **The return.** A near pass comes back 0.55 to 1.1 m from Dora's spot after 1.4 s; a far one 0.95 to 1.75 m away after 1.1 s (`RETURN`). A third of passes go once round the ring to a neighbour before they come back. Every touch makes returns 1.2% faster (up to twice as fast) and land 1% further off (up to 90% further), so a round always ends (`rampOf`). Landings stay in Dora's zone (`ZONE`, x ±1.6 m, z −2.95 to −1.6 m), never far towards the camera, so the white ring stays on screen.
+- **Combo.** Perfect touches in a row build a combo; every 4 (`COMBO_STEP`) add ×1 to the points, up to ×4. A good touch ends it. The rider and Auntie cheer each new multiplier (their painted `cheer` pose), and so do the watchers.
+- **The drop.** A ball that lands outside the ring ends the round (*Just outside the ring* or *Too far from the ring*). The ring groans, and the result follows 1.6 s later.
+
+Controls: arrows, `WASD` or the left stick run Dora; `←` `↑` `→` (or `A` `W` `D`, or the D-pad) pick the pass; Space does nothing here; `Esc`, `P` or Start pause. Pause offers Resume and Leave the circle.
+
+Coins and save: a round pays `floor(sqrt(score) × 1.45 − 1)` coins into the match's own save (`takraw-save-1`), so they buy kit like match coins. Kept sublinear so no player earns faster than the slowest quick match (9.15 coins a minute for the casual match bot). The save gains an optional `raga` field (best score, touches and combo), read field by field by `parseSave` without a key bump; Reset clears it. The menu and the card show the best.
+
+Tests:
+
+- `npm run test:takraw-raga` (also part of `test:takraw` and `npm test`) runs `tests/takraw-raga.mjs`: every painting present, the touch matching the match's numbers, the pick (fresh arrows only, spent arrows, a quick tap between steps, the no-pick safe pass, WASD), near and far points, the combo, the drop, coins, the result and best, the save field and determinism. Then a quick bot sweep.
+- `npm run bot:takraw-raga` runs `tests/takraw-raga-bot.mjs`, 30 seeds a profile. The human-like bot reacts 0.35 s late, aims with 0.25 m of position noise (it does not correct, so it is harsher than a player watching the ring), and picks a pass 0.2 to 0.5 s after the touch. Enforced: the casual median round lasts at least a minute; idle drops out in under 20 s with at most 2 coins; nobody earns faster than the slowest quick match.
+
+Bot numbers, 30 seeds, 11-12-2026:
+
+| Profile | Median round | Touches | Points | Coins a round | Coins a minute |
+|---|---|---|---|---|---|
+| Casual (30% far passes) | 144 s | 49.8 | 81.7 | 11.1 | 5.04 |
+| Near passes only | 272 s | 105.7 | 106.8 | 12.2 | 2.84 |
+| Far passes only | 126 s | 45.0 | 135.7 | 15.4 | 7.71 |
+| Good (always far) | 168 s | 69.0 | 225.8 | 20.3 | 7.17 |
+| Idle | 3 s | 0.4 | 0.4 | 0.1 | 1.39 |
+
+With full kit (`--kit`: tape 5, the best shoes) the casual median is 164 s and the good bot earns 8.79 a minute, still under a quick match. About one casual round in fifteen drops before 10 touches (4 of 60 seeds); with the aim noise set to 0 none do (median 61 touches), so those early drops come from the bot's uncorrected aim, which a player watching the ring corrects.
+
+- `node tests/e2e/takraw.mjs` sections 8 and 9 play the circle in the browser: the card, Back, Start, a keyboard bot passing `←`, `↑`, `→` and not picking, Esc, Resume, a pass and the drop on court, the result, the coins in the save and the side panel, Again, Leave the circle, the best on the menu after a reload, and a gamepad round (the D-pad to the menu entry, A, B, the stick held into a touch never picking, D-pad picks, Start pausing).

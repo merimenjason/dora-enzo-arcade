@@ -1,0 +1,9 @@
+/* Takraw · Sepak raga circle: the round's card, scorebug and best line. Scoped to .tk-root like takraw.css. */
+.tk-root .tk-rhow{margin:0 0 12px;padding-left:1.3em;display:grid;gap:6px;color:var(--ink);font-size:clamp(14px,1.8cqw,17px);line-height:1.4}
+.tk-root .tk-rhow b{color:var(--gold)}
+.tk-root .tk-rhow kbd{font-size:.95em}
+.tk-root .tk-box p.tk-rbest{color:var(--gold);font:700 18px 'Barlow Condensed',sans-serif;margin-bottom:4px}
+.tk-root .tk-rbug .tk-row span{color:var(--soft)}
+.tk-root .tk-rbug .tk-row.tk-rhot b{color:var(--gold)}
+.tk-root .tk-rbug{padding-bottom:4px}
+.tk-root .tk-over.tk-rcard{background:linear-gradient(rgba(6,14,11,.3),rgba(6,14,11,.72)),url(/takraw/raga-voiddeck.jpg) center/cover}
