@@ -2,6 +2,7 @@
 // Each sheet: atlas size, ref = the pixel height of its tallest frame, f = [x, y, w, h] per frame.
 export interface Sheet { w: number; h: number; ref: number; f: [number, number, number, number][] }
 export const ATLAS: Record<string, Sheet> = {
+  dora: { w: 2217, h: 368, ref: 360, f: [[4, 4, 244, 356], [252, 4, 268, 335], [524, 4, 294, 322], [822, 4, 308, 349], [1134, 4, 253, 360], [1391, 4, 273, 327], [1668, 4, 238, 359], [1910, 4, 303, 350]] },
 };
 /** painted 1536×1024 plates that exist in public/otter-defence/ */
-export const PLATES: string[] = [];
+export const PLATES: string[] = ['hearing'];
