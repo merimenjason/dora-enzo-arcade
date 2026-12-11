@@ -12,7 +12,7 @@ const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed,
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
-eq(MATES.length, 6); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
+eq(MATES.length, 6); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -85,6 +85,18 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq([t.coins, t.shoes, t.shoesOn, t.knees, t.tape, t.ball, t.mate, t.beaten, t.drills, t.assist], [0, 2, 2, 5, 0, 0, 'tupai', {}, false, false], 'clamped, wrong types ignored');
   ok(!('extra' in t), 'unknown keys dropped');
   eq(parseSave(JSON.stringify({ shoes: 1, shoesOn: 2 })).shoesOn, 1, 'cannot wear shoes not bought');
+  // side-grade pairs (11-12-2026): owned one by one in `pairs`, added without a key bump; `shoes` stays the ladder
+  for (const old of [{ coins: 40 }, { shoes: 2, shoesOn: 1, coins: 7 }, { shoes: 1, shoesOn: 1, knees: 2 }]) {
+    const q = parseSave(JSON.stringify(old)); ok(!('pairs' in q) && q.shoes === (old.shoes || 0) && q.shoesOn === (old.shoesOn || 0), `an older save loads unchanged (${JSON.stringify(old)})`);
+    eq(JSON.parse(JSON.stringify(q)), { ...freshSave(), ...old }, 'and saves back the same fields');
+  }
+  eq(parseSave(JSON.stringify({ shoes: 5, shoesOn: 5 })).shoes, 2, 'the ladder stops at Mizuno: a big shoes number owns no side pair');
+  eq(parseSave(JSON.stringify({ shoes: 5, shoesOn: 5 })).shoesOn, 2, 'so it cannot be worn');
+  const pq = parseSave(JSON.stringify({ shoes: 2, shoesOn: 4, pairs: ['adidas', 'rat', 'adidas', 3, 'nanyang'] }));
+  eq([pq.pairs, pq.shoesOn], [['nanyang', 'adidas'], 4], 'known pairs once each, in shop order; an owned pair stays worn');
+  eq(parseSave(JSON.stringify({ shoes: 2, shoesOn: 5, pairs: ['adidas'] })).shoesOn, 2, 'an unowned side pair is not worn');
+  eq(parseSave(JSON.stringify({ shoes: 0, shoesOn: 3, pairs: ['nanyang'] })).shoesOn, 3, 'a side pair owned is worn whatever the ladder');
+  ok(!('pairs' in parseSave(JSON.stringify({ pairs: 'vans' }))) && !('pairs' in parseSave(JSON.stringify({ pairs: [] }))), 'a broken or empty pairs field is dropped');
   eq(parseSave(JSON.stringify({ mate: 'boon', beaten: { otter: true } })).beaten, { otter: true });
 }
 
@@ -96,6 +108,32 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   for (const u of ['knees', 'tape', 'ball']) for (let i = 0; i < 4; i++) g.buyUpgrade(u);
   eq([g.P.knees, g.P.tape, g.P.ball, g.P.coins], [3, 3, 3, 900 - 95 - 80 - 130], 'three levels each, then the pro levels wait for the league');
   const poor = fresh(1); ok(!poor.shoeClick(1) && !poor.buyUpgrade('tape'), 'no coins, no kit');
+  // the side-grades: Nanyang opens once Mizuno is owned, Adidas and Vans with the end-game kit; any order after that
+  const { shoeOwned, shoeStats } = await import('../.checks/takraw-game.js');
+  const h = fresh(1, { ...freshSave(), coins: 1000 });
+  eq([3, 4, 5].map((i) => h.shoeState(i)), ['locked', 'locked', 'locked'], 'all three side pairs locked on a fresh save');
+  ok(!h.shoeClick(3) && h.P.coins === 1000, 'Nanyang cannot be bought before Mizuno');
+  h.shoeClick(1); h.shoeClick(2); eq([h.shoeState(3), h.shoeState(4)], ['buy', 'locked'], 'Mizuno opens Nanyang; Adidas waits for the league');
+  ok(h.shoeClick(3) && h.P.coins === 1000 - 100 - 80 && h.P.shoesOn === 3 && h.P.shoes === 2, 'buy Nanyang for 80 and wear it; the ladder stays at Mizuno');
+  eq(h.P.pairs, ['nanyang']); ok(shoeOwned(h.P, 3) && !shoeOwned(h.P, 4) && h.shoeState(3) === null, 'owned');
+  ok(h.shoeClick(2) && h.P.shoesOn === 2 && h.P.coins === 820, 'swap back to Mizuno for free'); ok(h.shoeClick(3) && h.P.coins === 820, 'and Nanyang again for free');
+  ok(!h.shoeClick(5), 'Vans locked before the league is won');
+  h.P.beaten.gecko = true; eq([h.shoeState(4), h.shoeState(5)], ['buy', 'buy'], 'the league won: both open');
+  ok(h.shoeClick(5) && h.P.coins === 710 && h.P.shoesOn === 5, 'buy Vans first, out of shop order'); ok(h.shoeClick(4) && h.P.coins === 600, 'then Adidas');
+  eq(h.P.pairs, ['nanyang', 'vans', 'adidas']); eq(parseSave(JSON.stringify(h.P)).pairs, ['nanyang', 'adidas', 'vans'], 'saved and loaded back');
+  ok(h.shoeClick(0) && h.P.shoesOn === 0 && h.P.coins === 600, 'and the Bata are still free');
+  const tight = fresh(1, { ...freshSave(), coins: 79, shoes: 2, shoesOn: 2 }); ok(!tight.shoeClick(3) && tight.P.pairs === undefined, 'not enough coins: no Nanyang');
+  h.reset(); ok(!('pairs' in h.P) && h.P.shoes === 0 && h.P.shoesOn === 0, 'reset clears the side pairs');
+  // each side-grade has one trait of its own, and none is better than Mizuno at everything
+  const side = SHOES.filter((x) => x.side);
+  eq(side.map((x) => [x.look, x.side]), [['nanyang', 'mizuno'], ['adidas', 'pro'], ['vans', 'pro']], 'three side-grades');
+  ok(side.every((x) => ['perf', 'dig', 'block', 'kill'].filter((k) => x[k] != null).length === 1), 'one trait each');
+  ok(side.every((x) => x.spd > SHOES[2].spd ? (x.perf ?? 1) < 1 : x.spd < SHOES[2].spd), 'faster than Mizuno only with a cost; else slower');
+  ok(SHOES.slice(0, 3).every((x) => x.perf == null && x.dig == null && x.block == null && x.kill == null), 'the ladder pairs have no trait, so nothing they did changes');
+  eq(shoeStats(SHOES[3]).map((r) => r.join(' ')), ['Speed 4 +30% true', 'Jump 2  true', 'Perfect spot -1 −12% false'], 'the shop compares speed, jump and the trait');
+  eq(shoeStats(SHOES[5])[2], ['Rivals dig', -1, '−30% of spikes', true], 'Vans: fewer spikes dug, shown as good');
+  eq(shoeStats(SHOES[0])[0][2], null, 'Bata: no +0%');
+  eq(shoeStats(SHOES[2]).map((r) => r[0]), ['Speed', 'Jump'], 'Mizuno: no trait row');
   g.setMate('boon'); eq([g.P.mate, g.G.mateNow.id], ['boon', 'boon'], 'swapping teammates off court is immediate');
   g.startMatch(CLUBS[0], false); g.setMate('kopi'); eq(g.G.mateNow.id, 'boon', 'in a match the swap waits for the next rally');
   g.point(true, 'x'); run(g, 2); eq(g.G.mateNow.id, 'kopi', 'and takes effect at the serve');
@@ -216,9 +254,11 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   // the kit looks: Dora and Enzo have every pose of theirs painted in the club and pro kit too
   const { LOOKS, PROPS } = await import('../.checks/takraw-data.js');
   const { posesOf } = await import('../.checks/takraw-game.js');
-  eq(LOOKS, ['club', 'pro'], 'two kit looks besides the training kit');
+  eq(LOOKS, ['club', 'pro', 'nanyang', 'adidas', 'vans'], 'five kit looks besides the training kit');
+  eq(SHOES.slice(1).map((x) => x.look), LOOKS, 'every pair but the Bata has its own look');
   const lookFiles = ['dora', 'enzo'].flatMap((k) => LOOKS.flatMap((l) => posesOf(k).map((p) => `${k}-${l}-${p}`)));
-  eq(lookFiles.length, 66, '66 kit-look frames: Dora 16 poses and Enzo 17, in two looks');
+  eq(lookFiles.length, 165, '165 kit-look frames: Dora 16 poses and Enzo 17, in five looks');
+  ok(SHOES.every((x) => existsSync(new URL(`../public${x.img}`, import.meta.url))), 'every pair has its shop painting');
   eq(lookFiles.filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url))), [], 'every pose of Dora and Enzo in every kit look');
   ok(existsSync(new URL('../public/takraw/ballpro.webp', import.meta.url)) && PROPS.every((k) => existsSync(new URL(`../public/takraw/${k}.webp`, import.meta.url))), 'the competition ball and the bench props are painted');
 }
@@ -237,6 +277,44 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(g.hist.length > 0 && g.hist.every((v) => v.actors.find((a) => a.k === 'dora').spr === 'dora-pro'), 'replays record the look');
   ok(g.buyUpgrade('ball'), 'buy the competition ball'); ok(g.viewNow().ball.pro, 'level 1 puts it on court');
   ok(g.shoeClick(0), 'back to the Bata'); eq(sprs().dora, 'dora', 'and the training kit again');
+}
+/* the side-grades' looks on court: a bot match in each new look draws Dora and Enzo only in that look's frames, all
+   painted, and shows every pose a match shows; the trait numbers reach the engine, and the ladder's are unchanged */
+{
+  const { existsSync } = await import('node:fs');
+  const { makeBot, PROF, wear } = await import('./takraw-bot.mjs');
+  const { posesOf } = await import('../.checks/takraw-game.js');
+  const want = (look) => [...['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'set', 'land', 'spike', 'block', 'dig', 'cheer', 'sad', 'sunback'].map((p) => `dora-${look}-${p}`), ...['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'set', 'land', 'spike', 'cheer', 'sad', 'feed', 'toss'].map((p) => `enzo-${look}-${p}`)];
+  for (const i of [3, 4, 5]) {
+    // up to three matches (a single match can pass without, say, Enzo kicking), all in the look
+    const look = SHOES[i].look, drawn = new Set(); let done = false;
+    for (let m = 0; m < 3; m++) {
+      const g = fresh(21 + m, { ...freshSave(), ...wear(i), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) });
+      g.beforeStep = makeBot(g, PROF.casual, rng(31 + m), .4); g.startMatch(CLUBS[3], false); done = false;
+      for (let k = 0; k < 120 * 60 * 8 && !done; k++) { g.step(1 / 120); if (drain(g).some((e) => e.type === 'result')) done = true; if (k % 3 === 0) for (const a of g.viewNow().actors) if (a.k === 'dora' || a.k === 'enzo') drawn.add(`${a.spr}-${a.pose}`); }
+      ok(done, `a ${look} match finishes`);
+      if (want(look).every((f) => drawn.has(f))) break;
+    }
+    ok([...drawn].every((f) => f.startsWith(`dora-${look}-`) || f.startsWith(`enzo-${look}-`)), `${look}: Dora and Enzo are drawn only in the ${look} look`);
+    eq([...drawn].filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url))), [], `${look}: every frame drawn is painted`);
+    eq(want(look).filter((f) => !drawn.has(f)), [], `${look}: the match shows every pose Dora and Enzo play in`);
+    ok(posesOf(`dora-${look}`).length === 16 && posesOf(`enzo-${look}`).length === 17, `${look}: the same pose sets as the plain sprites`);
+  }
+  // the traits reach the engine: block width, dig reach and the perfect spot read the pair worn
+  const at = (i, save = {}) => fresh(1, { ...freshSave(), ...wear(i), ...save });
+  const miz = at(2), nan = at(3), adi = at(4), van = at(5);
+  ok(Math.abs(nan.perfR('recv') - miz.perfR('recv') * .88) < 1e-12 && Math.abs(nan.perfR('dig') - miz.perfR('dig') * .88) < 1e-12, 'Nanyang: a 12% smaller perfect spot');
+  ok(nan.speedOf(nan.A.dora) > miz.speedOf(miz.A.dora) && adi.speedOf(adi.A.dora) < miz.speedOf(miz.A.dora), 'Nanyang runs faster than Mizuno, Adidas slower');
+  ok(Math.abs(adi.blockReach() - miz.blockReach() - .3) < 1e-12 && adi.perfR('recv') === miz.perfR('recv'), 'Adidas: the block 0.3 m wider, the spot unchanged');
+  ok(van.reachOf('dig') === miz.reachOf('dig') && van.blockReach() === miz.blockReach(), 'Vans: no change to reach or block');
+  // Vans' trait is in the rivals' dig odds: kills per point played, over ten matches each against the Mousedeer and the
+  // Pangolins (who dig everything), rise as the odds fall; at 0 every spike past the block and the net is a kill
+  const kills = (kill) => { const was = SHOES[5].kill; SHOES[5].kill = kill; let n = 0, pts = 0;
+    for (const c of [3, 5]) for (let seed = 1; seed <= 10; seed++) { const g = fresh(seed, { ...freshSave(), ...wear(5) }); g.beforeStep = makeBot(g, PROF.casual, rng(seed)); g.startMatch(CLUBS[c], false);
+      for (let k = 0; k < 120 * 60 * 6 && g.G.run; k++) { g.step(1 / 120); drain(g); } n += g.G.st.kills; pts += g.G.us + g.G.them; }
+    SHOES[5].kill = was; return n / pts; };
+  const k0 = kills(0), k7 = kills(.7), k1 = kills(1);
+  ok(k0 > k7 && k7 > k1, `Vans: spikes dug less, so more kills a point (${[k0, k7, k1].map((v) => v.toFixed(3)).join(', ')})`);
 }
 /* set selection: press ↑ once your feet plant for a high set, ↓ for a quick one; nothing (or an arrow held from running in) is the old set */
 {

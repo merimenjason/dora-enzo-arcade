@@ -163,8 +163,11 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   const p = await page({ coins: 1000 });
   await p.click('#tKit'); await readable(p, 'kit'); await shot(p, 'kit');
   ok(await p.locator('[data-s="2"]').isDisabled(), 'Mizuno locked before Asics');
+  ok(/Opens once you own Mizuno/.test(await p.locator('[data-s="3"]').innerText()) && (await p.locator('[data-s="3"]').evaluate((e) => e.tagName)) === 'DIV', 'Nanyang shown locked until Mizuno');
+  for (const i of [4, 5]) ok(/Opens when you win the night league/.test(await p.locator(`[data-s="${i}"]`).innerText()), `side pair ${i} waits for the night league`);
   await p.click('[data-s="1"]'); let s = await saveOf(p); ok(s.shoes === 1 && s.shoesOn === 1 && s.coins === 970, 'buy Asics');
   await p.click('[data-s="2"]'); s = await saveOf(p); ok(s.shoes === 2 && s.shoesOn === 2 && s.coins === 900, 'buy Mizuno');
+  ok(/Buy · 80 coins/.test(await p.locator('[data-s="3"]').innerText()) && !(await p.locator('[data-s="3"]').isDisabled()), 'Mizuno owned: Nanyang can be bought');
   await p.click('[data-s="0"]'); s = await saveOf(p); ok(s.shoesOn === 0 && s.coins === 900, 'wear Bata again free');
   for (const u of ['knees', 'tape', 'ball', 'sleeves', 'drink']) { for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
   s = await saveOf(p); ok(s.knees === 3 && s.tape === 3 && s.ball === 3 && s.sleeves === 3 && s.drink === 3 && s.coins === 900 - 95 - 80 - 130 - 110 - 97, 'all upgrades maxed, sleeves and 100PLUS included, coins ' + s.coins);
@@ -635,6 +638,62 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   await readable(p, 'quick with the cup'); await p.click('#qv-stadium'); await p.click('[data-c="7"]');
   const q = await until(p, (s) => s.run, 20000); ok(q && q.venue === 'stadium' && !q.bo3 && !(await p.locator('#bugSet').count()), 'a quick match at the stadium is one game to 21');
   ok(/Stadium friendly/.test(await p.locator('#bugTop').textContent()), 'and the scorebug calls it a friendly');
+  await p.close();
+}
+/* 14. the side-grade shoes (11-12-2026): with a champion's save, buy Nanyang, Adidas and Vans, wear each and see
+   Dora and Enzo in its look on court, swap back to Mizuno for free; every shop card shows its numbers, readably */
+{
+  const champ = { coins: 2000, shoes: 2, shoesOn: 2, beaten: Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'].map((c) => [c, true])) };
+  const p = await page(champ, 2);
+  await p.click('#tKit'); await readable(p, 'kit with side pairs'); await shot(p, 'kit-sidepairs');
+  // every shoe card: speed and jump pips, the side pairs' trait, Dora in its look, and text that contrasts with the card
+  const cards = await p.evaluate(() => [...document.querySelectorAll('[data-s]')].map((c) => ({ i: +c.dataset.s, rows: [...c.querySelectorAll('.tk-stat b')].map((b) => b.textContent), pips: c.querySelectorAll('.tk-pips i').length, look: c.querySelector('.tk-look img')?.naturalWidth || 0, shoe: c.querySelector('img')?.naturalWidth || 0 })));
+  ok(cards.length === 6 && cards.every((c) => c.rows[0] === 'Speed' && c.rows[1] === 'Jump' && c.pips === 8 && c.look > 100 && c.shoe > 100), 'six pairs, each with speed and jump bars, its painting and Dora in its look');
+  ok(cards[3].rows[2] === 'Perfect spot' && cards[4].rows[2] === 'Block' && cards[5].rows[2] === 'Rivals dig' && cards.slice(0, 3).every((c) => c.rows.length === 2), 'each side pair shows its own trait');
+  const contrast = () => p.evaluate(() => {
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    const bg = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > .5) return c.slice(0, 3); } return [12, 35, 28]; };
+    const out = [];
+    for (const el of document.querySelectorAll('[data-s] *')) {
+      if (![...el.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim())) continue;
+      let op = 1; for (let e = el; e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+      const a = lum(rgb(getComputedStyle(el).color)), z = lum(bg(el)), r = (Math.max(a, z) + .05) / (Math.min(a, z) + .05);
+      const need = op < 1 ? 3 : 4.5;   // a greyed (locked or disabled) card needs 3:1
+      if (r < need) out.push(`"${el.textContent.trim().slice(0, 24)}" ${r.toFixed(1)}:1`);
+    }
+    return out;
+  });
+  let bad = await contrast(); ok(!bad.length, 'every shoe card text has contrast ' + bad.join('; '));
+  const rally = async (look, f) => {
+    await p.click('#mQuick'); await p.click('[data-c="1"]'); await until(p, (s) => s.run, 15000);
+    await p.evaluate(BOT, good);
+    const s = await until(p, (s) => s.run && !s.replay && s.rally >= 2 && /-(run|kick|set|spike)/.test(s.drawn.actors.dora || ''), 60000);
+    await p.evaluate(() => { window.__tkBot = null; });
+    if (SHOTS) { await shot(p, f); await zoom(p, f + '-zoom'); await canvasPng(p, f + '-canvas'); }
+    const d = (await tk(p)).drawn;
+    ok(!!s && d.actors.dora.startsWith(`dora-${look}-`), `${look}: Dora is drawn as ${d.actors.dora}`);
+    ok(d.actors.enzo.startsWith(`enzo-${look}-`), `and Enzo as ${d.actors.enzo}`);
+    ok((await tk(p)).look === look, `the snapshot says ${look}`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+    await p.click('#pQ'); await p.click('#tKit');
+  };
+  let coins = 2000;   // a quit quick match keeps its points' coins, so each check counts from the save just before it
+  for (const [i, look, cost] of [[3, 'nanyang', 80], [4, 'adidas', 110], [5, 'vans', 110]]) {
+    ok(/Buy · \d+ coins/.test(await p.locator(`[data-s="${i}"]`).innerText()), `${look}: on sale`);
+    coins = (await saveOf(p)).coins - cost; await p.click(`[data-s="${i}"]`); const s = await saveOf(p);
+    ok(s.shoesOn === i && s.coins === coins && s.pairs.includes(look) && s.shoes === 2, `buy ${look} for ${cost} and wear it (coins ${s.coins}, pairs ${s.pairs})`);
+    ok(/Wearing/.test(await p.locator(`[data-s="${i}"]`).innerText()), `${look}: the card says Wearing`);
+    bad = await contrast(); ok(!bad.length, `${look} worn: the card text still contrasts ` + bad.join('; '));
+    if (i === 3) await shot(p, 'kit-nanyang-on');
+    await rally(look, `look-${look}`);
+  }
+  coins = (await saveOf(p)).coins; await p.click('[data-s="2"]'); let s = await saveOf(p); ok(s.shoesOn === 2 && s.coins === coins, `swap back to Mizuno for free (wearing ${s.shoesOn}, coins ${s.coins} of ${coins})`);
+  ok(/Owned · tap to wear/.test(await p.locator('[data-s="5"]').innerText()), 'Vans owned, to wear again');
+  await rally('pro', 'look-pro-again');
+  coins = (await saveOf(p)).coins; await p.click('[data-s="3"]'); s = await saveOf(p); ok(s.shoesOn === 3 && s.coins === coins, `and Nanyang again for free (wearing ${s.shoesOn}, coins ${s.coins})`);
+  await p.reload(); await p.waitForSelector('main[data-ready="true"]'); await p.click('#tKit');
+  s = await tk(p); ok(s.look === 'nanyang' && /Wearing/.test(await p.locator('[data-s="3"]').innerText()), 'a reload keeps the pair worn');
   await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
