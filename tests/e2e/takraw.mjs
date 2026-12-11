@@ -647,6 +647,7 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   const p = await page(champ, 2);
   await p.click('#tKit'); await readable(p, 'kit with side pairs'); await shot(p, 'kit-sidepairs');
   // every shoe card: speed and jump pips, the side pairs' trait, Dora in its look, and text that contrasts with the card
+  await p.evaluate(() => Promise.all([...document.querySelectorAll('[data-s] img')].map((im) => im.complete ? 0 : new Promise((r) => { im.addEventListener('load', r); im.addEventListener('error', r); setTimeout(r, 8000); }))));   // the pictures load first
   const cards = await p.evaluate(() => [...document.querySelectorAll('[data-s]')].map((c) => ({ i: +c.dataset.s, rows: [...c.querySelectorAll('.tk-stat b')].map((b) => b.textContent), pips: c.querySelectorAll('.tk-pips i').length, look: c.querySelector('.tk-look img')?.naturalWidth || 0, shoe: c.querySelector('img')?.naturalWidth || 0 })));
   ok(cards.length === 6 && cards.every((c) => c.rows[0] === 'Speed' && c.rows[1] === 'Jump' && c.pips === 8 && c.look > 100 && c.shoe > 100), 'six pairs, each with speed and jump bars, its painting and Dora in its look');
   ok(cards[3].rows[2] === 'Perfect spot' && cards[4].rows[2] === 'Block' && cards[5].rows[2] === 'Rivals dig' && cards.slice(0, 3).every((c) => c.rows.length === 2), 'each side pair shows its own trait');
