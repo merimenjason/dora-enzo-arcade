@@ -2,8 +2,8 @@
 // before every decision, no debug hooks (the game state is only read, the way a player reads the screen). From New
 // game through the Ticket Gate, the Tiger Diorama, the Laughing Pavilion, the Mural Wall and the Gate of the Ten
 // Courts, down the ladder into the First Court, where Dora knocks the guard onto the gold mark, Enzo paints it still,
-// and they climb it to the exit. Then the Hall of the Mirror: Dora knocks Ox-Head as he charges, knocks him along
-// onto the gold mark, Enzo paints him there, the gate opens, and they jump him and go on to the Second Court. Fails if it takes more than 6 hearts or any knock-out, or if a held key walks a hero
+// and they climb it to the exit. Then the Hall of the Mirror: Ox-Head stamps, charges and stops dazed, Dora knocks
+// him along onto the gold mark if he needs it, Enzo paints him there, the gate opens, and they go on to the Second Court. Fails if it takes more than 6 hearts or any knock-out, or if a held key walks a hero
 // on her own after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
 // per room.
 import assert from 'node:assert/strict';
@@ -154,8 +154,8 @@ await waitRoom('c1b', 6000); await up('ArrowRight');
 await shot('c1b');
 log(`through the First Court; hearts lost ${hurt}`);
 
-// the Hall of the Mirror: Ox-Head stamps and charges. Knock him as he comes (the obvious read), then knock him along
-// onto the gold mark, swap, and paint him there
+// the Hall of the Mirror: Ox-Head stamps and charges, and his run ends dazed. As the hint says: wait for that, knock
+// him along onto the gold mark if he is not on it, swap, and paint him there
 await readDialogs();
 log('c1b'); await shot('c1b-in');
 const m2 = { x0: 12 * T, x1: 16 * T }, mid2 = 14 * T;
@@ -163,7 +163,7 @@ await walkTo(9 * T, 1, [], 'c1b');
 for (let tries = 0; tries < 40; tries++) {
   const s = await track(); if (s.flags['mark:c1b']) break;
   const o = s.statues[0], D = s.dora;
-  if (tries % 4 === 0) log(`ox try ${tries}: lead ${s.lead} dora ${D.x} enzo ${s.enzo.x} ox ${o.st} ${o.x} hearts ${s.hearts}`);
+  if (tries % 4 === 0) log(`ox try ${tries}: lead ${s.lead} dora ${D.x},${D.y} enzo ${s.enzo.x},${s.enzo.y} ox ${o.st} ${o.x} hearts ${s.hearts}`);
   if (o.st === 'stun' && o.x >= m2.x0 && o.x <= m2.x1) {
     // on the mark and dizzy: Tab to Enzo, walk up beside him, X
     if (s.lead !== 'enzo') { await tap('Tab'); await wait(REACT); }
@@ -182,13 +182,12 @@ for (let tries = 0; tries < 40; tries++) {
     await wait(REACT); await tap('KeyX'); await wait(500);
     continue;
   }
-  // lively: face him and knock when he is close (as he charges in)
-  if (Math.abs(o.x - D.x) < 125) { await tap('KeyX'); await wait(450); continue; }
-  if (o.st === 'walk' && Math.abs(o.x - D.x) > 300) { const k = o.x > D.x ? 'ArrowRight' : 'ArrowLeft'; await tap(k, 120); }
-  await wait(40);
+  // lively: do what the hint says. Wait by the shrine for his charge to end dazed, and jump if he comes right at her
+  if (o.st === 'charge' && Math.abs(o.x - D.x) < 110) { await tap('Space', 250); await wait(REACT); continue; }
+  await wait(REACT);
 }
 ok((await snap()).flags['mark:c1b'], 'Ox-Head is painted still on the gold mark and the gate opens');
-await shot('c1b-frozen');
+await shot('c1b-frozen'); log(`Ox-Head frozen on the mark; hearts lost so far ${hurt}`);
 if ((await snap()).lead !== 'dora') { await tap('Tab'); await wait(REACT); }
 await walkTo(1500, 1, [{ at: mid2 - 90, hold: 300 }], 'c1b');
 await waitRoom('c2a', 6000);

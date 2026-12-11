@@ -62,7 +62,7 @@ export interface Boss { cfg: BossCfg; hp: number; perch: number; t: number; ai: 
 export type Anim = 'idle' | 'run' | 'start' | 'skid' | 'turn' | 'rise' | 'apex' | 'fall' | 'land' | 'climb' | 'climboff' | 'knock' | 'paint' | 'lantern' | 'read' | 'pounce' | 'coil' | 'vault' | 'slither' | 'double' | 'hurt' | 'ko' | 'revive' | 'crouch' | 'cheer';
 /** g false: a point in the air (a jump or a fall), which the partner passes through but never stops on */
 export interface Trail { x: number; y: number; a: Anim; f: 1 | -1; g?: boolean }
-export interface Hero { id: Hid; b: Body; anim: Anim; animT: number; act: '' | 'knock' | 'paint' | 'read'; actT: number; hit: boolean; inv: number; runT: number; still: number; moving: boolean; prevFace?: 1 | -1; af?: 1 | -1 }
+export interface Hero { id: Hid; b: Body; anim: Anim; animT: number; act: '' | 'knock' | 'paint' | 'read'; actT: number; hit: boolean; inv: number; runT: number; still: number; moving: boolean; prevFace?: 1 | -1; af?: 1 | -1; tgt?: string }
 export interface Cap { text: string; t: number; who: Hid | 'gate' }
 export interface Dialog { lines: Line[]; i: number; kind: 'talk' | 'ability' | 'boss' | 'ending' | 'keep'; ability?: Ability; then?: 'outro' | 'ending' | 'finale' }
 export type Ev = { t: 'sfx'; n: Sfx } | { t: 'save' } | { t: 'room'; id: string } | { t: 'ending' };
@@ -224,7 +224,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     loadRoom(room);
     const s = ents('shrine').find((e) => e.id === id) ?? ents('shrine')[0];
     placeHeroes((s.x + 0.5) * T + 30, (s.y + 1) * T, 1);
-    if (revive) { lead().anim = 'revive'; lead().animT = 0; lead().act = ''; }
+    if (revive) { lead().anim = 'revive'; lead().animT = 0; lead().act = ''; lead().inv = 2; }
     G.touching['shrine:' + s.id] = true;
     afterEnter();
   }
@@ -296,7 +296,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     // mercy carries over: swapping does not reset the blink after a hit
     b.inv = Math.max(b.inv, a.inv, 0.6);
     b.act = ''; b.anim = nb.climb ? 'climb' : 'idle';
-    G.trail = [{ x: a.b.x, y: a.b.y, a: a.anim, f: a.b.face }, { x: b.b.x, y: b.b.y, a: b.anim, f: b.b.face }];
+    const held = (x: Body) => x.climb || onFloor(S, x.x, x.y, HW);
+    G.trail = [{ x: a.b.x, y: a.b.y, a: a.anim, f: a.b.face, g: held(a.b) }, { x: b.b.x, y: b.b.y, a: b.anim, f: b.b.face, g: held(b.b) }];
     sfx('swap');
     caption(b.id === 'dora' ? 'Dora: X knocks paint loose' : 'Enzo: X paints a stunned statue still', b.id, 1.6);
   }
@@ -317,16 +318,25 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     const h = lead();
     if (h.act || h.b.climb || h.b.low || G.mode !== 'play') return;
     h.act = h.id === 'dora' ? 'knock' : 'paint'; h.actT = 0; h.hit = false; h.af = undefined;
-    // she turns to the nearest statue in reach, so a knock never goes the wrong way
-    const reach = h.act === 'knock' ? KNOCK_REACH : PAINT_REACH;
-    let best: Statue | null = null, bd = 1e9;
+    // she turns to the statue in reach that the action is for, so it never goes the wrong way
+    const best = target(h, h.act === 'knock' ? KNOCK_REACH : PAINT_REACH, h.act);
+    h.tgt = best?.id;
+    if (best && Math.abs(best.x - h.b.x) > 2) { h.b.face = best.x > h.b.x ? 1 : -1; h.af = h.b.face; }
+  }
+  /** the statue an action is for: for a knock a lively one first, then a dizzy one, then a painted step; for paint a
+   * dizzy one first. Nearest wins within the same kind of target */
+  function target(h: Hero, reach: number, act: 'knock' | 'paint', only?: string) {
+    const rank = (s: Statue) => act === 'knock' ? (s.st === 'frozen' ? 2 : s.st === 'stun' ? 1 : 0) : (s.st === 'stun' ? 0 : s.st === 'frozen' ? 2 : 1);
+    let best: Statue | null = null, bk = 1e9;
     for (const s of G.st) {
+      if (only && s.id !== only) continue;
       const z = ST_SIZE[s.kind], hw = (s.st === 'frozen' ? z.fw : z.w) / 2, top = s.y - (s.st === 'frozen' ? z.fh : z.h);
       const d = Math.abs(s.x - h.b.x) - hw;
       if (d > reach || top > h.b.y || s.y < h.b.y - HH - 10) continue;
-      if (d < bd) { bd = d; best = s; }
+      const k = rank(s) * 1e4 + d;
+      if (k < bk) { bk = k; best = s; }
     }
-    if (best && Math.abs(best.x - h.b.x) > 2) { h.b.face = best.x > h.b.x ? 1 : -1; h.af = h.b.face; }
+    return best;
   }
   function actHit(h: Hero) {
     if (h.act === 'knock') {
@@ -338,7 +348,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       }
       const ab = ents('abil').find((e) => !has(e.a) && Math.abs((e.x + 0.5) * T - h.b.x) < 90 && Math.abs((e.y + 1) * T - h.b.y) < 60);
       if (ab) { learn(ab.a); return; }
-      const s = inFront(h, KNOCK_REACH, () => true);
+      const s = (h.tgt && target(h, KNOCK_REACH + 30, 'knock', h.tgt)) || inFront(h, KNOCK_REACH, () => true);
       if (!s) { sfx('whiff'); return; }
       const was = s.st;
       // a knock always (re)stuns for the full time: a dizzy statue knocked again never wakes from it
@@ -349,7 +359,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       if (was === 'frozen') { caption('Its paint cracks and it wakes up again.', 'dora', 2); unfreezeMark(s); }
       else if (!flag('tip:knocked')) { P.flags['tip:knocked'] = true; caption(has('lantern') || flag('boss1') || G.room.area !== 'park' ? 'Stunned! Tab to Enzo, then X to paint it still.' : 'Stunned! It will wake again soon, so slip past.', 'dora', 3); }
     } else if (h.act === 'paint') {
-      const s = inFront(h, PAINT_REACH, () => true);
+      const s = (h.tgt && target(h, PAINT_REACH + 30, 'paint', h.tgt)) || inFront(h, PAINT_REACH, () => true);
       if (!s) { sfx('whiff'); return; }
       if (s.st === 'stun' && s.ground) {
         s.st = 'frozen'; s.vx = 0; sfx('freeze');
@@ -719,18 +729,26 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     }
     // never stop in the air: an air point is only a waypoint. Look on to a clear point on the ground beyond it
     // (where she landed), else back to where she took off, and wait there out of her way
+    // a standable spot just beside her on her own floor, on the given side
+    const beside = (side: number): Trail | null => {
+      const x = clamp(L.x + side * (HW + 14), HW, W - HW);
+      return onFloor(space(), x, L.y, HW) && !blocked(space(), x, L.y, HW, HH) ? { x, y: L.y, a: 'run', f: f.b.face } : null;
+    };
+    let near: Trail | null = null;
     if (found >= 0 && G.trail[found].g === false) {
-      const leadStill = L.ground && Math.abs(L.vx) < 1;
+      const leadStill = L.ground && !L.climb && Math.abs(L.vx) < 1;
       let j = -1;
       for (let k = found + 1; k < G.trail.length; k++) { const q = G.trail[k]; if (q.g !== false && clear(q.x, q.y)) { j = k; break; } }
-      if (j < 0 || !leadStill) {
-        // still moving: keep tracing her arc so he follows her jump; stopped: settle on the ground
-        if (leadStill) { j = -1; for (let k = found - 1; k >= 0; k--) if (G.trail[k].g !== false) { j = k; break; } }
-        else j = found;
-      }
+      if (j < 0 && leadStill) {
+        // she dropped straight down and stopped: come down beside her rather than wait up on the ledge
+        const side = Math.sign(G.trail[found].x - L.x) || -L.face;
+        near = beside(side) ?? beside(-side);
+        if (!near) for (let k = found - 1; k >= 0; k--) if (G.trail[k].g !== false) { j = k; break; }
+      } else if (j < 0) j = found; // still moving: keep tracing her arc so he follows her jump
       found = j;
     }
-    if (found >= 0) tp = G.trail[found];
+    if (near) tp = near;
+    else if (found >= 0) tp = G.trail[found];
     else {
       // nowhere clear on her trail: hold still, or if she has come back onto him, step off beside her
       tp = { x: f.b.x, y: f.b.y, a: 'idle', f: f.b.face };
@@ -738,6 +756,13 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
         // back away on the side he is already on, so he never walks through her
         const mine = (Math.sign(f.b.x - L.x) || -L.face) as 1 | -1;
         for (const side of [mine, -mine]) { const x = clamp(L.x + side * (HW + 14), HW, W - HW); if (onFloor(space(), x, L.y, HW) && !blocked(space(), x, L.y, HW, HH)) { tp = { x, y: L.y, a: 'run', f: f.b.face }; break; } }
+      }
+      // never left hanging in the air (a swap mid-jump): come down beside her once she stands, or to where she last stood
+      else if (!f.b.climb && !onFloor(space(), f.b.x, f.b.y, HW)) {
+        const side = Math.sign(f.b.x - L.x) || -L.face;
+        const spot = L.ground && !L.climb ? beside(side) ?? beside(-side) : null;
+        if (spot) tp = spot;
+        else for (let k = G.trail.length - 1; k >= 0; k--) if (G.trail[k].g !== false && clear(G.trail[k].x, G.trail[k].y)) { tp = G.trail[k]; break; }
       }
     }
     const dx = tp.x - f.b.x, dy = tp.y - f.b.y, dd = Math.hypot(dx, dy), mx = 520 * DT;
