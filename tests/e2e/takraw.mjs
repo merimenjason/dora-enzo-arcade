@@ -487,7 +487,7 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const setT = (iso) => p.evaluate((t) => { window.__T = t; }, Date.parse(iso));
   const txt = (sel) => p.locator(sel).innerText();
-  const dl = await txt('#mDaily'); ok(/Daily rally/.test(dl) && /Today: Macaques · School hall, low roof/.test(dl) && /One paid go/.test(dl), 'the menu shows today\'s daily: ' + dl.replace(/\s+/g, ' '));
+  const dl = await txt('#mDaily'); ok(/Daily rally/.test(dl) && /Today: Macaques · School hall, low roof/.test(dl) && /One go for coins/.test(dl), 'the menu shows today\'s daily: ' + dl.replace(/\s+/g, ' '));
   await p.click('#mDaily'); ok((await tk(p)).overlay === 'daily', 'Daily rally opens its card');
   ok(/Mon 14-12-2026/.test(await txt('.tk-box h2')), 'the card names the day');
   ok(/Bukit Timah Macaques/.test(await txt('#dClub')) && /School hall/.test(await txt('#dCourt')) && (await txt('#dGoal')).length > 10, 'club, court and goal');
@@ -506,6 +506,7 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   await readable(p, 'daily pause'); await shot(p, 'daily-pause'); await p.click('#pR');
   await p.evaluate(BOT, good);
   const r1 = await until(p, (s) => s.overlay === 'dailyDone', 240000); ok(!!r1, 'the daily plays to the end');
+  await p.keyboard.press('Space'); await p.waitForTimeout(200); ok((await tk(p)).overlay === 'dailyDone' && await p.locator('#dAgain').isDisabled(), 'a Space mashed from the match does not skip the result');
   const sv1 = await saveOf(p), d1 = sv1.daily?.days?.['2026-12-14'];
   ok(r1 && Math.max(r1.us, r1.them) >= 11 && Math.max(r1.us, r1.them) <= 13, `a game to 11 (${r1 && r1.us}–${r1 && r1.them})`);
   ok(d1 && d1.r === (r1.us > r1.them ? 'won' : 'lost') && sv1.coins === d1.coins && d1.coins >= r1.us * 2, `booked and paid (${JSON.stringify(d1)}, ${sv1.coins} coins)`);
@@ -539,8 +540,8 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   // leaving the paid go burns it
   await p.click('#dPlay'); await until(p, (s) => s.run, 15000); await p.waitForTimeout(500);
   await p.keyboard.press('Escape'); await p.click('#pQ');
-  const sv3 = await saveOf(p); ok((await tk(p)).overlay === 'menu' && sv3.daily.days['2026-12-15']?.r === 'left' && sv3.daily.streak === 0 && !sv3.daily.started, 'leaving the paid go books it as a loss and ends the streak');
-  await p.click('#mDaily'); ok(/Left early, lost/.test(await txt('#dRule')), 'the card says so');
+  const sv3 = await saveOf(p); ok((await tk(p)).overlay === 'daily' && sv3.daily.days['2026-12-15']?.r === 'left' && sv3.daily.streak === 0 && !sv3.daily.started, 'leaving the paid go books it as a loss and ends the streak');
+  ok(/Left early, lost/.test(await txt('#dRule')), 'the card says so');
   ok((await p.$$eval('#dWeek li', (l) => l.map((x) => x.dataset.r)))[6] === 'lost', 'and the row shows a loss today');
   await p.click('#bk');
   // a go started before midnight belongs to the day it started

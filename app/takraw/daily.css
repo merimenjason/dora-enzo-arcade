@@ -1,6 +1,6 @@
 /* Takraw · Daily rally: the day's card, its result, the 7-day row and the share line. Scoped to .tk-root like takraw.css. */
 .tk-root .tk-box p.tk-dintro{color:var(--ink);margin-bottom:10px}
-.tk-root .tk-dday{display:grid;grid-template-columns:clamp(80px,15cqw,140px) minmax(0,1fr);gap:14px;align-items:start;margin:0 0 12px}
+.tk-root .tk-dday{display:grid;grid-template-columns:clamp(72px,12cqw,116px) minmax(0,1fr);gap:14px;align-items:start;margin:0 0 12px}
 .tk-root .tk-dday img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#0a1d17}
 .tk-root .tk-dday dl{margin:0;display:grid;gap:7px}
 .tk-root .tk-dday dl>div{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px}
@@ -13,21 +13,26 @@
 .tk-root .tk-sline b{color:var(--gold);font-size:1.15em}
 .tk-root .tk-week{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .tk-root .tk-week li{display:grid;justify-items:center;gap:1px;padding:4px 2px;border-radius:6px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink)}
-.tk-root .tk-week .tk-wd{font:700 13px 'Barlow Condensed',sans-serif;color:var(--soft)}
+.tk-root .tk-week .tk-wd{font:700 14px 'Barlow Condensed',sans-serif;color:var(--ink)}
 .tk-root .tk-week b{font-size:19px;line-height:1.1}
-.tk-root .tk-week .tk-wl{font-size:12px;color:var(--soft)}
+.tk-root .tk-week .tk-wl{font-size:13px;color:var(--ink)}
 .tk-root .tk-week li.tk-wk-won{background:#2f6b3f;border-color:#7bd88f}
 .tk-root .tk-week li.tk-wk-won .tk-wd,.tk-root .tk-week li.tk-wk-won .tk-wl{color:#eaf7ec}
 .tk-root .tk-week li.tk-wk-lost{background:#6b2a2f;border-color:#e0808a}
 .tk-root .tk-week li.tk-wk-lost .tk-wd,.tk-root .tk-week li.tk-wk-lost .tk-wl{color:#fbe9ea}
-.tk-root .tk-week li.tk-wk-none{opacity:.75;border-style:dotted}
+.tk-root .tk-week li.tk-wk-none{border-style:dotted}
 .tk-root .tk-week li.tk-wk-open{border-color:var(--gold);border-style:dashed}
 .tk-root .tk-box p.tk-snote{font-size:14px;margin:0}
 .tk-root .tk-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.06)}
 .tk-root .tk-share span{flex:1 1 260px;color:var(--ink);font:600 15px Barlow,sans-serif;user-select:all}
 .tk-root .tk-share button{padding:4px 14px;font-size:16px}
+.tk-root .tk-share .tk-slabel{flex:0 0 100%;color:var(--gold);font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.8px;text-transform:uppercase}
+/* the buttons stay in view at the foot of the box while the card scrolls */
+.tk-root .tk-box .tk-dbtns{position:sticky;bottom:calc(-1*clamp(14px,2.4cqw,26px));margin-bottom:calc(-1*clamp(14px,2.4cqw,26px));padding:10px 0 clamp(14px,2.4cqw,26px);background:rgba(12,30,24,.98)}
+.tk-root .tk-box .tk-dbtns button:disabled{opacity:.55}
 .tk-root .tk-share em{font-style:normal;color:var(--gold);font-size:14px}
-.tk-root .tk-box p.tk-next{color:var(--ink);margin-bottom:4px}
+.tk-root .tk-box .tk-dbtns{align-items:center}
+.tk-root .tk-box p.tk-next{color:var(--ink);margin:0 0 0 auto;font-size:15px;text-align:right;flex:1 1 200px}
 .tk-root .tk-next b{color:var(--gold)}
 .tk-root .tk-box p.tk-dcoins{color:var(--ink)}
 @media(max-width:600px){.tk-root .tk-dday{grid-template-columns:70px minmax(0,1fr)}.tk-root .tk-week .tk-wl{display:none}}
