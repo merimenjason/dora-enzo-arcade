@@ -52,7 +52,7 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
 
   The Hornbills (steep serves and a high-set challenge) and the Geckos rematch stay at home, and both away challenges remain reachable: over 12 seeds the casual bot met the void deck's 26 perfect touches in 3 wins and the hall's 3 Gunting kicks in 1 (the good bot, 11 and 5). Quick match has a court choice (home, void deck or hall) above the club list; Rematch keeps the court. The court paintings (Codex) are overlays: they are transparent over the court and the floor beside it, so the lines `proj` was measured from are still court.jpg's own pixels (overlay alpha over the court is at most 9 of 255).
 - **Training with Cikgu Salleh**: six drills of three passes each (receive, run to it, spike, aim, block, serve). Finishing all six by playing them pays 15 coins once. Skipping gives nothing.
-- **Quick match**: any club, at any time.
+- **Quick match**: any club, at any time. Once the cup opens it also lists the three cup clubs and the stadium court. A quick match is always one game to 21, at the stadium too.
 - **Daily rally**: one fixed match a day, the same for everyone, first to 11; one paid go and a streak. See **Daily rally** below.
 
 ## Daily rally
@@ -92,6 +92,44 @@ Bot numbers, `node tests/takraw-bot.mjs --daily`, 56 days from 14-12-2026, fresh
 
 The casual bot lost 3 of 8 Sunday finals and one each against the Macaques and the Hornbills, and won every other day. An idle player can still meet a 14-touch rally or 12 perfect touches now and then, since touches play themselves and both sides' touches count in a rally.
 
+## Season three: the national cup
+
+Added 11-12-2026. Win season two and Toa Payoh CC is picked for the national inter-constituency cup at the **Singapore Indoor Stadium**, live on TV. It opens once the season-two Geckos are beaten (`cupOpen()`, `P.beaten.gecko2`). That first win plays the invitation (`CUP_INVITE`): Cikgu Salleh reads the letter, and Tukae, the old Geckos captain, asks to join. The league screen then shows the cup first, above seasons two and one, and the menu points at the next round. The page header names the cup's format in a cup match and its intro (*best of three sets, each to 11*), and both formats on the league screen; the intro shows the stadium behind the dialogue. No save fields were added: the cup clubs join `ALL_CLUBS`, so their wins, stars and bests load and save like any week's, and older saves load unchanged.
+
+**Three rounds, knockout**: the quarter-final, the semi-final and the final, each against a new club (`CUP` in `lib/takraw-data.ts`). A lost round is played again, as a lost week is; nobody is knocked out. Each club mixes tricks the league already taught, with no new club rules (`tests/takraw.mjs` checks that every key of their `p` is one season one used). Each has intro, win and lose lines, a twist and a coach's challenge:
+
+- **Quarter-final, Pasir Ris Wild Boars** (captain Taring): a wall down the middle like the Monitors, and two hitters like the Otters, hard and straight, but no fakes. Challenge: stuff 6 of their spikes.
+- **Semi-final, MacRitchie Colugos** (captain Kubung): steep serves like the Hornbills, a lane that drifts late like the Mousedeer's (`retarget`), and soft drops (0.4). They dig almost everything (0.985). Challenge: win in straight sets.
+- **Final, Changi Herons** (captain Bangau): two hitters, fakes (0.38), the fastest spikes in the game (0.372 s), almost no errors (0.01) and long legs that dig nearly everything (0.99). Challenge: a rally of 20 touches.
+
+The places and animals are real, and none repeats a league club's: wild boars roam around Pasir Ris and Pulau Ubin, colugos glide in the MacRitchie forest, and grey herons fish along the Changi coast. All three play at the stadium (`VENUE_OF`). A cup club heads every third touch, and a cup club's steep serve is kicked every other point, so every pose of theirs shows; neither draws from the dice.
+
+**Best of three sets, the one new thing.** A cup match is best of three sets (`BO3` in the engine). Each set is first to **11**, win by two, and 13 wins it outright. This is the same rule as the game to 21, which caps at 25.
+
+The pitch said sets to 15, capped at 17. On the bots, a best of three to 15 took 1.9 to 2 times as long as a game to 21 against the same club, far over the 1.3 target. To 11 it takes 1.1 to 1.3 times as long (table below), so sets are to 11.
+
+- **Serving**: the scorer serves as always. The first serve of each set alternates: us, them, us.
+- **The break**: between sets the engine holds a 3.2 s break (`G.brk`, timed on the engine clock, so the bots replay it exactly). The court shows a banner with *Set 1 to Toa Payoh*, the set's score, the sets so far and who serves next. The crowd stands for a set we won. No serve or point happens during the break.
+- **Counting**: the stats sheet, the challenges and the bests count over the whole match. The bests' winning margin is total points over every set.
+- **Telling the player**: Cikgu Salleh explains sets on the last line of the quarter-final intro. At the first set point of each cup match, Uncle Lim reminds once what a set is. After that he calls *Set point!*, *Match point!* (when the side that could win the point already has a set) and *Ten all! Must win by two, up to 13* (`SET_CALL`).
+- **Determinism**: the flag `G.bo3` is set only for story matches against the cup clubs, and nothing behind it draws from the dice. So the bot logs of seasons one and two and of quick matches are byte-identical, checked against the 448 recorded matches of the golden run before and after.
+
+**The stadium** (`VENUES.stadium`) is a painted overlay (Codex) over court.jpg, like the void deck and the hall. It uses the void deck overlay's own alpha mask, so it is transparent over the court and `proj` still measures court.jpg's lines. The painting has a packed stand of animal fans, a ribbon of LED boards, TV cameras on both sides and empty courtside seats.
+
+- **Play**: the venue changes nothing (`flight: 1`, no low roof).
+- **The neighbours**: the portable stand is not drawn here. The six neighbours sit courtside instead, three by each camera, on the floor beside the far end and clear of the rivals' court (`SPOTS_STADIUM` in the scene). They keep their usual moods.
+- **The TV feel**: at the stadium the scorebug becomes a broadcast bug: a red-to-gold title bar, a navy body, gold boxes for sets won beside each score, short names (Toa Payoh, Wild Boars) so they never cut, and a *Set 1 of 3 · to 11* row that labels the *Sets* and *Pts* columns. A red *Live* bug sits top right, and each replay opens with a red, gold and navy wipe.
+
+**Tukae joins** as a sixth teammate once the cup opens (`MATES`, `MATE_OPENS`). Before then he is locked in `setMate`, `trainMate`, `parseSave` and the Teammate tab, which shows him greyed out with *Joins Toa Payoh for the national cup: win season two*. Like the other teammates he is painted from behind, in the Toa Payoh home kit, with all 15 poses and a shop portrait. His perk is **the captain's calm**: in the rally after the rivals score, every perfect spot is 20% bigger, plus 8% a training level (no dice; `G.lostLast`). He trains like the others (30/60/90).
+
+**Coins**:
+
+- A cup win pays 50 (`WIN_BONUS`; season one pays 25, season two 35).
+- A cup challenge pays 25 the first time (`CH_BONUS`; 15 and 20 before).
+- Every point still pays 2.
+
+Winning the final the first time plays the cup finale (`finale-cup.jpg`: the team lifts the cup as the stadium stands). Then the game goes on: replay any round, or play the cup clubs in Quick match.
+
 ## The sunback
 
 Season two (once the Geckos are beaten, `sunOpen()`) gives Dora a second spike: the **sunback**, a backward horse-kick. Press `X` (or the pad's left face button, `padCodes` index 2) while Enzo's set is in the air; aiming works as for the spike. It has to be called at least 0.45 s before contact (`SPIKES.sunback.early`), so the player commits early; called later, it falls back to a normal spike with the call "Too late for the sunback: call it as Enzo sets". Only Dora has it. A full Sepak meter still makes it a Gunting.
@@ -109,9 +147,9 @@ It is introduced one thing at a time: Cikgu Salleh mentions it on the last line 
 
 ## Coach's challenges
 
-Every story week, in both seasons, has an optional challenge from Cikgu Salleh (`CHALLENGES` in `lib/takraw-data.ts`). It is shown under the club's twist on the last line of the week's intro and in the ticker about five seconds into the match, and the ticker cheers once it is reached mid-match (except for win-by challenges). A Coach row on the scorebug counts progress all match, so it is there even if the intro was skipped. The match (win, coins, star, bests) is saved at the final point, before the replay, so closing the page then loses nothing. It counts only when you win the week. The first time, it pays a bonus (15 coins, 20 in season two) and a star, saved in `stars` and shown beside the week in the league list. The result screen shows the challenge and how far you got. Quick matches have none.
+Every story week, in both seasons, has an optional challenge from Cikgu Salleh (`CHALLENGES` in `lib/takraw-data.ts`). It is shown under the club's twist on the last line of the week's intro and in the ticker about five seconds into the match, and the ticker cheers once it is reached mid-match (except for win-by challenges). A Coach row on the scorebug counts progress all match, so it is there even if the intro was skipped. The match (win, coins, star, bests) is saved at the final point, before the replay, so closing the page then loses nothing. It counts only when you win the week. The first time, it pays a bonus (15 coins, 20 in season two, 25 in the cup) and a star, saved in `stars` and shown beside the week in the league list. The result screen shows the challenge and how far you got. Quick matches have none.
 
-Each challenge counts one thing the match records: a stats-sheet number (soft drops, stuff blocks, aces, Gunting kicks, the longest rally, perfect touches), a set kind (quick or high sets) or the winning margin. Season one: Monitors 3 soft drops, Otters 3 stuff blocks, Macaques win by 12, Hornbills 8 aces, Mousedeer 2 Gunting kicks, Pangolins a 20-touch rally, Geckos 28 perfect touches. Season two: Monitors 5 quick sets, Otters 4 stuff blocks, Macaques 26 perfect touches, Hornbills 5 high sets, Mousedeer 3 Gunting kicks, Pangolins 4 soft drops, Geckos win by 6. The numbers were set so the casual bot (which never plays soft drops or set choices) completes each of the others in a third to two thirds of its wins.
+Each challenge counts one thing the match records: a stats-sheet number (soft drops, stuff blocks, aces, Gunting kicks, the longest rally, perfect touches), a set kind (quick or high sets) or the winning margin. Season one: Monitors 3 soft drops, Otters 3 stuff blocks, Macaques win by 12, Hornbills 8 aces, Mousedeer 2 Gunting kicks, Pangolins a 20-touch rally, Geckos 28 perfect touches. Season two: Monitors 5 quick sets, Otters 4 stuff blocks, Macaques 26 perfect touches, Hornbills 5 high sets, Mousedeer 3 Gunting kicks, Pangolins 4 soft drops, Geckos win by 6. The cup: Boars 6 stuff blocks, Colugos straight sets (`sets`, our sets minus theirs, n 2), Herons a 20-touch rally; each counts over all the sets of a match. The numbers were set so the casual bot (which never plays soft drops or set choices) completes each of the others in a third to two thirds of its wins.
 
 ## Kit and teammates
 
@@ -141,7 +179,8 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Kopi: wider block;
   - Mochi: bigger perfect spot on digs;
   - Lulu: sets land on Dora's spot;
-  - Ah Boon the capybara: wider block, but a slightly slower team.
+  - Ah Boon the capybara: wider block, but a slightly slower team;
+  - Tukae, the old Geckos captain, once the cup opens: a bigger perfect spot for everyone in the rally after a lost point.
 
   A swap during a match waits for the next rally.
 - **Teammate training** opens with the end-game kit: three levels a teammate (30/60/90, `TRAIN_COSTS`), shown as a Train button under each teammate. Training only helps while that teammate is on court, and each level strengthens their own perk:
@@ -149,9 +188,10 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Kopi: Dora's block 0.1 m wider;
   - Mochi: the dig perfect spot 10% bigger;
   - Lulu: Enzo's sets miss Dora's spot less (the error falls from 0.3 to 0.09 of normal);
-  - Ah Boon: the block 0.08 m wider, and the team 3% less slow.
+  - Ah Boon: the block 0.08 m wider, and the team 3% less slow;
+  - Tukae: the calm spot 8% bigger again.
 
-  Everything end-game together costs 2,320 coins; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
+  Everything end-game together costs 2,320 coins, and training Tukae 180 more once the cup opens; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays.
 - **The kit on court** (added 11-12-2026; visuals only, no numbers changed, so the bot logs are byte-identical). The shoes worn (`P.shoesOn`) dress Dora and Enzo in one of three looks (`look` on each of `SHOES`, `LOOKS` in `lib/takraw-data.ts`):
   - Bata: the **training kit**, the plain sprites (`dora-ready.webp`);
   - Asics: the **club kit**, Asics court shoes, black McDavid knee guards and ankle tape (`dora-club-*.webp`, `enzo-club-*.webp`);
@@ -164,13 +204,13 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 ## Poses
 
-Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+Each of the 18 sprite sets (Dora, Enzo, six teammates, seven league clubs and three cup clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
 
 Dora's 16 poses and Enzo's 17 are painted again for each kit look, `club` and `pro` (66 frames, `<spr>-<look>-<pose>.webp`; Codex, 11-12-2026). Each strip was painted over a reference strip laid out from the plain poses at their true relative size, with the shop paintings of the kit beside it and, after the first strip of a look, that look's run strip, so the kit is the same on every pose (Enzo's pro head, feed and toss strip was painted before the run strip and only had the shop paintings). A strip is cut with one scale factor, fitted so its frames are as tall as the plain poses, and every frame is checked against its plain pose: height within 6%, width within 12%, and the middle of the painted area within 6% of the width, since `drawActor` anchors a sprite at its bottom centre. So a look switches without popping, and the run cycle steps as the plain one does.
 
 ## The crowd
 
-Six neighbours watch from a portable stand behind the far baseline (`CROWD`, in the order they first turn up): the void deck cat, an auntie with her kopi, an uncle in a singlet, twin kids with a cardboard heart, a grandma with a paper fan and a delivery rider. The stand is painted (`bleachers.webp`, Codex) and drawn at 1100×220 px with three benches whose tops are at y 240, 286 and 334, above the far baseline (y 393), so those on the top two benches stay clear of the rivals' heads. The auntie and the grandma sit on the middle bench, the cat on the bottom one; `SPOTS` in the scene places each one in canvas pixels. The cat lives there, so it alone watches the drills. In the night league the crowd grows by one a week, from the cat and the auntie in week 1 to all six from week 5; quick matches and season two get everyone.
+Six neighbours watch from a portable stand behind the far baseline (`CROWD`, in the order they first turn up): the void deck cat, an auntie with her kopi, an uncle in a singlet, twin kids with a cardboard heart, a grandma with a paper fan and a delivery rider. The stand is painted (`bleachers.webp`, Codex) and drawn at 1100×220 px with three benches whose tops are at y 240, 286 and 334, above the far baseline (y 393), so those on the top two benches stay clear of the rivals' heads. The auntie and the grandma sit on the middle bench, the cat on the bottom one; `SPOTS` in the scene places each one in canvas pixels. The cat lives there, so it alone watches the drills. In the night league the crowd grows by one a week, from the cat and the auntie in week 1 to all six from week 5; quick matches, season two and the cup get everyone. At the stadium the packed stand is part of the court painting, and the six sit courtside (see Season three).
 
 `crowd()` in the engine gives the count and the mood: `stand` for 1.8 s after a Gunting or sunback point, `cheer` after any other point of ours, `groan` after theirs, `clap` while a rally of 6 touches or more (`CLAP_AT`) is still in play, else `watch`. `snapshot()` carries it as `crowd`. After the last point of a match they keep the mood through the result screen; a new match starts calm. Each spectator has a `lag` before reacting (the cat takes 0.55 s); cheering and standing ones bounce, clapping ones bob. The mood uses no dice, so the bots and replays are unchanged. Each has five poses (`CROWD_POSES`: `watch`, `cheer`, `groan`, `clap`, `stand`). The first three were painted as one strip, by Antigravity (Gemini) for five of them and Codex for the auntie; `clap` and `stand` were painted by Codex on 11-12-2026 against the watch pose. All are cut with the watch pose 240 px tall.
 
@@ -236,6 +276,18 @@ Season two's curve was tuned on 11-12-2026 (with the away courts in) so that the
 | 7 | Geckos | 18.9 (14) | 18.9 (14) | 7.9 (30) | 7.9 (30) |
 
 "Before" is the engine with the away courts and the sunback but the old numbers (the courts alone moved the Macaques from 8.2 to 10.0 conceded); "mid kit" is `--kit mid`. With a mid kit the curve is gentler, as it should be for a player who has spent their coins: it never falls, and only the Otters and the Macaques tie (4.5 each). With a mid kit the casual bot also wins every rematch, so `--kit mid` fails the Geckos threshold by design.
+
+The cup was tuned on 11-12-2026 with `--season3 --kit mid`, since by the cup a player has won 14 weeks of coins; `--season3` alone is a fresh save, where the casual bot wins the quarter-final 10 of 16 and loses every semi-final and final. Those thresholds are enforced only with `--kit mid`: the casual bot must win the quarter-final 60–100% of the time, the semi-final 30–80% and the final 20–65%; the good bot must win 75% of each; and standing still must lose every round 0–2, never scoring more than 8 in a set. Mid kit, 32 seeds for the casual bot and 16 for the good bot:
+
+| Round | Club | Casual wins | Casual sets | Challenge met (casual) | Good wins | Challenge met (good) | Casual match |
+|---|---|---|---|---|---|---|---|
+| Quarter-final | Wild Boars | 32/32 | 2.0–0.1 | 16 of 32 wins | 16/16 | 10 of 16 | 4.6 min |
+| Semi-final | Colugos | 20/32 | 1.5–1.0 | 13 of 20 | 16/16 | 16 of 16 | 7.2 min |
+| Final | Herons | 12/32 | 1.1–1.5 | 4 of 12 | 16/16 | 1 of 16 | 7.0 min |
+
+Match length against a game to 21 with the same club, kit and bot (casual, mid kit, 24 seeds): the Wild Boars 4.69 min against 4.20 (1.12×), the Colugos 6.96 against 5.48 (1.27×), the Herons 7.05 against 5.51 (1.28×). With sets to 15 the same matches took 1.9 to 2 times as long. The good bot rarely plays the Herons' 20-touch rally, since it ends rallies fast; the casual bot reaches it in a third of its wins.
+
+`tests/takraw.mjs` also checks the cup's data (no new rules, the intro's last line, the coins), plays a whole best of three by hand through the engine (11–0, the break, who serves each set, ten all up to 13, the cap at 13, the third set, match point, the result in sets, the margin over all sets), checks that league and quick matches stay single games, Tukae's lock (in the tab, `setMate`, `trainMate` and an old save naming him) and his perk, and has the bot play each cup club until every one of its 15 poses has been drawn, and Tukae's own. The e2e suite (section 12) wins the Geckos rematch and reads the invitation, checks the cup league and the locked semi-final, picks and trains Tukae, reads the quarter-final intro, plays the final at the stadium with the good bot (the TV bug, LIVE, *Set 1 of 3*, the set break and its banner, set two's serve, the replay wipe, the result in sets, the cup finale and back to the league), and picks the stadium and a cup club in Quick match.
 
 ## Sepak raga circle
 
