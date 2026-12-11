@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-five original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -144,6 +144,7 @@ Listed in arcade-menu order.
 | 132 | Haw Par Afterhours | `/haw-par` | Metroidvania |
 | 133 | Court Clerk | `/court-clerk` | Deduction |
 | 134 | Lost and Found, Changi | `/lost-and-found` | Courtroom argument |
+| 135 | Otter Defence | `/otter-defence` | Courtroom deduction |
 
 ## Run
 
@@ -2049,6 +2050,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:lost-and-found` runs the engine suite (every fib has a breaker, no true statement is contradicted, every choice of five pockets keeps a catch for every round, one new thing per case, the state machine for each case, patience and recess, the save loader and determinism). `npm run bot:lost-and-found` plays all 21 choices of five pockets in every case with a careful solver (no wrong presents), then a careless player who still wins through recesses with the same pockets, and checks that idling costs no patience. `npm run test:e2e:lost-and-found` (dev server running, muted Chromium) clicks every action from the menu card through the ending, checks the poses change and that the text on every card is readable.
 
 **Docs:** [`docs/lost-and-found.md`](docs/lost-and-found.md). Engine and cases in [`lib/lost-and-found-game.ts`](lib/lost-and-found-game.ts), sprite atlas in [`lib/lost-and-found-atlas.ts`](lib/lost-and-found-atlas.ts), page in [`app/lost-and-found/page.tsx`](app/lost-and-found/page.tsx) with [`lost-and-found.css`](app/lost-and-found/lost-and-found.css) and WebAudio sound in [`sound.ts`](app/lost-and-found/sound.ts). Painted art in `public/lost-and-found/`.
+
+### 135 · Otter Defence (`/otter-defence`)
+
+**Play:** a courtroom deduction game at dawn in the white bandstand of the Singapore Botanic Gardens. Animals the news blamed go on trial before Justice Kenyalang, an oriental pied hornbill, and Dora defends them. The accused can't speak, so each case starts at the scene: click the glowing spots and Enzo walks over, searches and brings back evidence (plaster casts of tracks, camera-trap photos, feathers, droppings, bite marks) and sometimes a new page for the field guide in Dora's notebook. Then the hearing: the witness's testimony runs along the top as statement cards. Press a statement to hear more; when one can't be true, select it, open the field bag and present the evidence that proves it wrong. The field guide explains every contradiction, so no outside knowledge is needed. Five cases, each adding one new thing: the koi pond by Swan Lake (otters; press and present), a grocery bag at Bukit Timah (macaques; pressing can add a statement), a rooster crowing at 5 a.m. in Sin Ming (junglefowl; a second witness), a boar at a Punggol bus stop (compare two pieces of evidence) and a crow at a hawker centre (name the real culprit). There is no clock. A wrong present costs one of the judge's five leaves and says why it doesn't fit; a present that is half right costs nothing and says what to try. Losing all five leaves sends the judge off for a fig break and restarts the hearing, keeping the evidence. A case won without losing a leaf earns a gold leaf on the case board.
+
+**Controls:** mouse: click the glowing spots, the statement cards, Press, Present…, an item in the bag, Present it, Compare with…, a suspect, and the Notebook and Pause buttons. Keys: `1`–`4` search a spot, `H` go to the hearing, `←` `→` pick a statement, `P` press, `E` open or close the bag, a number then `Enter` present an item, `C` compare (from case 4), `1`–`5` name the culprit (case 5), `N` the notebook (`Tab` switches tabs, `←` `→` turn pages), `Enter` or `Space` go on, `Esc` pause. Desktop only. Progress (cases won, gold leaves, the case in progress, sound) is saved in `localStorage` under `otter-defence-v1`.
+
+**Tests:** `npm run test:otter-defence` runs the engine suite (every case's data is whole and adds exactly one new thing, every statement-and-item pair is a break, a free nudge or a wrong present with a line that names the item and the statement, the patience rule and the fig-break restart, determinism and the save loader). `npm run bot:otter-defence` clears all five cases by reasoning from the field guide alone, with no leaf lost, and checks an idle player never loses a leaf. `npm run test:e2e:otter-defence` (dev server running, muted Chromium) clicks every action from the menu card through the ending, checks every pose changes and the text on every card and overlay is readable.
+
+**Docs:** [`docs/otter-defence.md`](docs/otter-defence.md). Engine in [`lib/otter-defence-game.ts`](lib/otter-defence-game.ts), cases in [`lib/otter-defence-cases.ts`](lib/otter-defence-cases.ts), sprite atlas in [`lib/otter-defence-atlas.ts`](lib/otter-defence-atlas.ts), page in [`app/otter-defence/page.tsx`](app/otter-defence/page.tsx) with [`otter-defence.css`](app/otter-defence/otter-defence.css) and WebAudio sound in [`sound.ts`](app/otter-defence/sound.ts). Painted art in `public/otter-defence/`.
 
 ## Validation
 

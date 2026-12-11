@@ -7,6 +7,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Lost and Found, Changi** (`/lost-and-found`, game 134): a courtroom-argument game at the lost-property counter under the Jewel's rain vortex. Two travellers claim the same lost item; Enzo opens five of its seven pockets, Dora presses each statement and presents the item that proves a fib, and a mousedeer judge hands it back to its real owner. Five cases, from a flamingo whose snow globe shows a beach to a peacock on the Canopy Bridge, one new idea each. Any five pockets can win, a wrong present only costs a little patience and says why, and running out just restarts the hearing.
+- **Otter Defence**, game 135 (`/otter-defence`): a courtroom deduction game at dawn in the Botanic Gardens bandstand. Animals the news blamed (the otters, the macaques, a rooster, a wild boar and a crow) go on trial before Justice Kenyalang the hornbill; Enzo searches each scene for tracks, camera-trap photos, feathers and droppings, and Dora presses the witnesses and presents the evidence that proves them wrong. Five cases, each adding one new thing, a field guide that explains every clue, cheap mistakes, and a gold leaf for a case won without losing the judge's patience
 
 ## 11-12-2026
 
