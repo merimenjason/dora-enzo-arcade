@@ -5,7 +5,9 @@
 // Fibs; a wrong send and its message naming the clue; three wrong sends adjourning the court and the day restarting;
 // Enter/Space stamping; Esc pause, Resume, Restart the day, Settings, the stamp book, the ending after day 10, Reset
 // progress, and the back link. Checks every painted animation really changes frames, text contrast on every overlay
-// (4.5:1), no sideways scroll, and no page errors. Needs `npm run dev` (or BASE_URL) and Playwright.
+// (4.5:1), no sideways scroll, and no page errors. Also: the sentence picture shows the sentenced soul (two souls sent to
+// the same court get different pictures), the painted stamp book shows an imprint in the box of every day done and a star
+// where earned, and no witness bubble overlaps a guard (asked on every case, checked again while the gate opens). Needs `npm run dev` (or BASE_URL) and Playwright.
 // SHOTS=<dir> saves screenshots there.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -24,7 +26,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|fonts\.g/.test(m.text())) errors.push(m.text()); });
 page.setDefaultTimeout(15000);
 const wait = (ms) => page.waitForTimeout(ms);
-const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/court-clerk-${n}.png` }); };
+const shot = async (n) => { if (!SHOTS) return; await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {})))); await page.screenshot({ path: `${SHOTS}/court-clerk-${n}.png` }); };
 const st = () => page.evaluate(() => window.__clerk());
 const btn = (name) => page.getByRole('button', { name });
 const until = async (fn, msg, ms = 8000) => { const t = Date.now(); for (;;) { const s = await st(); if (fn(s)) return s; if (Date.now() - t > ms) throw new Error('timed out: ' + msg + ' ' + JSON.stringify({ ...s, poses: undefined })); await wait(80); } };
@@ -59,9 +61,56 @@ const moves = async (sel, ms, what) => {
 const recordPoses = () => page.evaluate(() => { const w = window; clearInterval(w.__poseT); w.__seen = {}; w.__poseT = setInterval(() => { const p = w.__clerk?.().poses; if (!p) return; for (const k of ['doraAnim', 'enzoAnim', 'magAnim', 'guard', 'gateOpen', 'soulAnim']) { (w.__seen[k] ??= {})[String(p[k])] = 1; } }, 60); });
 const sawPoses = async (key, want, what) => { const seen = await page.evaluate((k) => Object.keys(window.__seen?.[k] ?? {}), key); for (const v of want) ok(seen.includes(String(v)), `${what}: ${key} showed ${v} (saw ${seen.join(', ')})`); };
 const answer = async () => (await st()).answer;
+const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+/** no witness bubble's box intersects a guard's box (Ox-Head, Horse-Face), the soul, or another bubble */
+const bubblesClear = async (where) => {
+  const r = await page.evaluate(() => {
+    const box = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+    return { bubbles: [...document.querySelectorAll('.cc-bubble')].map(box), guards: [...document.querySelectorAll('.cc-spr[data-sheet="ox"], .cc-spr[data-sheet="horse"]')].map(box), soul: [...document.querySelectorAll('.cc-soul .cc-spr')].map(box) };
+  });
+  ok(r.guards.length === 2, `${where}: both guards on stage`);
+  r.bubbles.forEach((b, i) => {
+    for (const g of r.guards) ok(!overlap(b, g), `${where}: bubble ${i} ${JSON.stringify(b)} clears the guard ${JSON.stringify(g)}`);
+    for (const so of r.soul) ok(!overlap(b, so), `${where}: bubble ${i} clears the soul`);
+    r.bubbles.forEach((c, j) => { if (j > i) ok(!overlap(b, c), `${where}: bubbles ${i} and ${j} apart`); });
+  });
+  return r.bubbles.length;
+};
+/** ask every witness of the case, check the bubbles, and return how many there were */
+const askAll = async (where) => {
+  const n = await page.locator('.cc-wit').count();
+  for (let i = 0; i < n; i++) if (!(await st()).asked[i]) { await page.locator('.cc-wit').nth(i).click(); await until((x) => x.asked[i], 'asked witness ' + i); }
+  if (n) { await wait(700); ok(await bubblesClear(where) === n, `${where}: ${n} bubble(s) shown`); } // 700ms: the soul has walked in
+  return n;
+};
+/** the painted stamp book shows one imprint in each done day's box and a star in each starred day's box, nothing else */
+const bookShows = async (where) => {
+  const r = await page.evaluate(() => [...document.querySelectorAll('.cc-bookbox')].map((b) => {
+    const in_ = (e) => { if (!e) return null; const a = e.getBoundingClientRect(), o = b.getBoundingClientRect(), cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2; return cx > o.left && cx < o.right && cy > o.top && cy < o.bottom; };
+    const im = b.querySelector('.cc-book-imprint'), stx = b.querySelector('.cc-book-star');
+    return { day: +b.dataset.day, imprint: !!im, imIn: in_(im), imOk: im ? im.dataset.sheet === 'ui' && im.dataset.frame === '2' : true, star: !!stx, starIn: in_(stx) };
+  }));
+  const sv = (await st()).save;
+  ok(r.length === 10, `${where}: ten boxes in the painted book`);
+  for (const b of r) {
+    ok(b.imprint === sv.done.includes(b.day), `${where}: day ${b.day} box ${sv.done.includes(b.day) ? 'has' : 'has no'} imprint`);
+    ok(b.star === sv.stars.includes(b.day), `${where}: day ${b.day} box ${sv.stars.includes(b.day) ? 'has' : 'has no'} star`);
+    if (b.imprint) ok(b.imIn && b.imOk, `${where}: day ${b.day} imprint sits in its box`);
+    if (b.star) ok(b.starIn !== false, `${where}: day ${b.day} star sits on its box`);
+  }
+  ok(r.filter((b) => b.imprint).length === sv.done.length, `${where}: imprints match days done (${sv.done.length})`);
+};
+/** the sentence picture on the verdict card: the court's scene and the soul standing in it */
+const sentencePic = async () => {
+  const el = page.locator('.cc-verdict .cc-vigbox');
+  const d = await el.evaluate((e) => { const k = (s) => { const x = e.querySelector(s); return x ? `${x.dataset.sheet}:${x.dataset.frame}` : ''; }; return { scene: k('.cc-vig'), soul: k('.cc-vig-soul') }; });
+  return { ...d, png: await el.screenshot() };
+};
 const pickByKey = async (g) => { await page.keyboard.press(g === 10 ? '0' : String(g)); await until((s) => s.pick === g, 'picked ' + g); };
 const stampRight = async () => {
+  const pre = await st(); const asked = await askAll('case ' + pre.caseId);
   const g = await answer(); await pickByKey(g); await page.keyboard.press('Enter');
+  if (asked) { await until((s) => s.poses?.gateOpen, 'the gate opens'); await bubblesClear('case ' + pre.caseId + ', gate opening'); }
   await until((s) => s.phase === 'right', 'right verdict');
   await page.locator('.cc-verdict').waitFor();
   await page.keyboard.press('Enter');
@@ -120,9 +169,17 @@ await moves('.cc-at .cc-spr[data-sheet^="dora"]', 900, 'Dora cheering');
 await moves('.cc-at .cc-spr[data-sheet^="mag"]', 1200, 'the magistrate nodding');
 await moves('.cc-soul .cc-spr', 900, 'the relieved soul');
 await shot('06-right'); await readable('right card');
+const pic1 = await sentencePic(); s = await st(); ok(s.caseId === '1-1' && s.answer === 1, 'case 1-1 goes to the Court of Trays');
 await btn(/Next soul/).click();
-await clearDay();
-await until((x) => x.screen === 'done', 'day 1 stamped'); await readable('day done'); await shot('07-day-done');
+await stampRight(); // 1-2
+s = await st(); ok(s.caseId === '1-3' && s.answer === 1, 'case 1-3 also goes to the Court of Trays');
+await pickByKey(1); await page.keyboard.press('Enter'); await until((x) => x.phase === 'right', 'right 1-3'); await page.locator('.cc-verdict').waitFor(); await wait(400);
+const pic3 = await sentencePic(); await shot('06b-right-other-soul');
+ok(pic1.scene === pic3.scene && pic1.scene !== '', `one court, one scene (${pic1.scene})`);
+ok(pic1.soul !== pic3.soul && pic1.soul && pic3.soul, `the sentence picture shows the sentenced soul (${pic1.soul} vs ${pic3.soul})`);
+ok(!pic1.png.equals(pic3.png), 'two souls in the same court get different sentence pictures');
+await page.keyboard.press('Enter');
+await until((x) => x.screen === 'done', 'day 1 stamped'); await readable('day done'); await shot('07-day-done'); await bookShows('day 1 done');
 ok((await st()).save.done.includes(1) && !(await st()).save.stars.includes(1), 'day 1 saved with no star (one wrong send)');
 await btn('Day 2').click();
 
@@ -145,7 +202,7 @@ ok(await page.locator('.cc-bubble .cc-pic').count() >= 1, 'the witness bubble sh
 await stampRight(); s = await st();
 await page.keyboard.press('w'); await until((x) => x.asked[0], 'W asks the witness');
 await clearDay(); await until((x) => x.screen === 'done', 'day 2 stamped');
-ok((await st()).save.stars.includes(2), 'a clean day earns a star');
+ok((await st()).save.stars.includes(2), 'a clean day earns a star'); await bookShows('day 2 done'); await shot('07b-day2-done');
 await btn('Day 3').click();
 
 // ---- day 3: Enzo's scroll
@@ -166,9 +223,10 @@ await clearDay(); await until((x) => x.screen === 'done', 'day 3 stamped'); awai
 await openCourt(); s = await st();
 ok(await page.locator('.cc-wit').count() === 2, 'two witnesses');
 await page.keyboard.press('w'); await page.keyboard.press('w'); await until((x) => x.asked.every(Boolean), 'both asked');
+await wait(300); ok(await bubblesClear('day 4, two witnesses') === 2, 'two bubbles up'); await shot('10a-two-bubbles');
 await page.keyboard.press('e'); await until((x) => x.poses?.enzoAnim === 'holdScroll', 'scroll', 5000);
 await shot('10-disagree'); await stampRight();
-await clearDay(); await until((x) => x.screen === 'done', 'day 4 stamped'); await btn('Day 5').click();
+await clearDay(); await until((x) => x.screen === 'done', 'day 4 stamped'); await bookShows('day 4 done'); await btn('Day 5').click();
 
 // ---- day 5: the mistaken soul goes to The Wheel
 await openCourt(); s = await st(); ok(s.answer === 6, 'day 5 opens with an innocent soul');
@@ -179,7 +237,7 @@ await clearDay(); await until((x) => x.screen === 'done', 'day 5 stamped'); awai
 
 // ---- day 6: heard, not seen
 await openCourt(); await page.keyboard.press('w'); await until((x) => x.asked[0], 'asked');
-ok(await page.locator('.cc-bubble [aria-label="heard it"]').count() === 1, 'the bubble shows a sound'); await shot('12-heard');
+ok(await page.locator('.cc-bubble [aria-label="heard it"]').count() === 1, 'the bubble shows a sound'); await wait(300); await bubblesClear('day 6, a two-picture bubble'); await shot('12-heard');
 await clearDay(); await until((x) => x.screen === 'done', 'day 6 stamped'); await btn('Day 7').click();
 
 // ---- day 7: two deeds on one page

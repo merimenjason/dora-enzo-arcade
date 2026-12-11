@@ -26,8 +26,57 @@ const PICS: Record<Pic, [string, number]> = {
 const PIC_NAME: Partial<Record<Pic, string>> = { tray: 'tray left on a table', queue: 'cutting a queue', chope: 'tissue packet on a seat', litter: 'dropped wrapper', durian: 'durian on the MRT', wheel: 'did nothing', phone: 'loud phone on the bus', samples: 'every free sample', fib: 'crossed fingers', rude: 'angry words', ring: 'a ringtone', clatter: 'clattering tray', yell: 'shouting', stink: 'a stink', blot: 'ink blot', pigeon: 'a pigeon', wind: 'the wind', monkey: 'a monkey', king: 'the King', hawker: 'hawker centre', mrt: 'MRT', bus: 'bus', market: 'supermarket', toast: 'kaya toast', ear: 'heard it' };
 const WIT: Record<Who, [string, number]> = { cat: ['witA', 0], hawker: ['witA', 2], cleaner: ['witA', 4], pigeon: ['witA', 6], driver: ['witB', 0], schoolboy: ['witB', 2], guard: ['witB', 4], lion: ['witB', 6] };
 const WIT_X = [330, 1090, 500];
+// the guards stand behind the witness statues; a witness's bubble moves sideways (toward the middle) until it clears
+// both guards' widest frames (open-gate poses included) by BUBBLE_GAP stage pixels
+const GUARD_H = 400, BUBBLE_H = 150, BUBBLE_GAP = 12;
+const GUARDS: [string, number][] = [['ox', 330], ['horse', 1180]];
+const bubbleDX = (x: number) => {
+  const bw = (ATLAS.ui.f[5][2] * BUBBLE_H) / ATLAS.ui.ref;
+  const boxes = GUARDS.map(([sh, gx]) => { const a = ATLAS[sh], hw = (Math.max(...a.f.map((f) => f[2])) * GUARD_H) / a.ref / 2; return [gx - hw - BUBBLE_GAP, gx + hw + BUBBLE_GAP]; });
+  const clear = (c: number) => c - bw / 2 >= 0 && c + bw / 2 <= SW && boxes.every(([l, r]) => c + bw / 2 <= l || c - bw / 2 >= r);
+  const cands = [x, ...boxes.flatMap(([l, r]) => [l - bw / 2, r + bw / 2])].filter(clear);
+  cands.sort((a, b) => Math.abs(a - x) - Math.abs(b - x) || Math.abs(a - SW / 2) - Math.abs(b - SW / 2));
+  return Math.round((cands[0] ?? x) - x);
+};
+const BUBBLE_DX = WIT_X.map(bubbleDX);
+/** the ten stamp boxes painted in book.webp, day 1 to 10 ([left, top, right, bottom] in stage pixels, measured from the painting) */
+const BOOK_BOXES: [number, number, number, number][] = [
+  [284, 154, 455, 322], [506, 154, 678, 322], [284, 357, 455, 527], [506, 357, 678, 527], [385, 563, 567, 736],
+  [818, 154, 986, 322], [1037, 154, 1207, 322], [818, 357, 986, 527], [1037, 357, 1207, 527], [921, 563, 1102, 736],
+];
+/** the painted book with an imprint in the box of every day done and a star where one was earned; `fresh` thumps in */
+const BookStamps = ({ save, fresh }: { save: Save; fresh?: number }) => (
+  <div className="cc-bookstamps" aria-hidden="true">
+    {BOOK_BOXES.map(([l, t, r, b], i) => {
+      const d = i + 1, done = save.done.includes(d), star = save.stars.includes(d);
+      return (
+        <span key={d} className="cc-bookbox" data-day={d} data-done={done} data-star={star} style={{ left: l, top: t, width: r - l, height: b - t }}>
+          {done && <Spr sheet="ui" i={2} h={138} className={'cc-book-imprint' + (d === fresh ? ' cc-thump' : '')} />}
+          {star && <Spr sheet="ui" i={3} h={66} className={'cc-book-star' + (d === fresh ? ' cc-thump' : '')} />}
+        </span>
+      );
+    })}
+  </div>
+);
 const gateSprite = (g: number, open: boolean): [string, number] => (g <= 5 ? ['gatesA', g - 1 + (open ? 5 : 0)] : ['gatesB', g - 6 + (open ? 5 : 0)]);
-const vig = (g: number): [string, number] => (g <= 6 ? ['vigA', g - 1] : ['vigB', g - 7]);
+/** each court's sentence scene, painted empty (vigC, vigD) so the sentenced soul can stand in it */
+const scene = (g: number): [string, number] => (g <= 6 ? ['vigC', g - 1] : ['vigD', g - 7]);
+/** where the soul stands in each court's scene: [centre x, feet y] as fractions of the panel, and its height in pixels */
+const SPOT: Record<number, [number, number, number]> = {
+  1: [.28, .93, 170], 2: [.3, .93, 170], 3: [.3, .93, 170], 4: [.34, .93, 170], 5: [.22, .93, 170],
+  6: [.47, .45, 100], 7: [.3, .93, 170], 8: [.3, .93, 170], 9: [.3, .93, 170], 10: [.3, .93, 170],
+};
+const VIG_H = 250;
+/** the sentence picture: the court's scene with the sentenced soul, relieved, standing in it */
+const SentencePic = ({ gate, soul }: { gate: number; soul: string }) => {
+  const [sh, fi] = scene(gate), so = SOULS[soul], [x, y, h] = SPOT[gate], f = ATLAS[sh].f[fi], w = (f[2] * VIG_H) / ATLAS[sh].ref;
+  return (
+    <span className="cc-vigbox" style={{ width: Math.round(w), height: VIG_H }} role="img" aria-label={`${so.name} serving the sentence`}>
+      <Spr sheet={sh} i={fi} h={VIG_H} className="cc-vig" />
+      <span className="cc-vig-spot" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><Spr sheet={so.sheet} i={so.row * 3 + 1} h={h} className="cc-vig-soul" /></span>
+    </span>
+  );
+};
 const ASSETS = [...Object.keys(ATLAS).map((k) => `/court-clerk/${k}.webp`), '/court-clerk/bg.webp', '/court-clerk/title.webp', '/court-clerk/ending.webp', '/court-clerk/book.webp'];
 
 /** one painted frame, drawn so the sheet's tallest frame is h pixels tall (all frames of a sheet share one scale) */
@@ -232,15 +281,15 @@ export default function CourtClerkPage() {
         <div className="cc-frown-slot"><i style={{ width: `${(s.frown / MAX_FROWN) * 100}%` }} />{[1, 2].map((n) => <b key={n} style={{ left: `${(n / MAX_FROWN) * 100}%` }} />)}</div>
         <span className="cc-frown-label">Frown {s.frown}/{MAX_FROWN}</span>
       </div>
-      <At x={330} y={560} z={2}><Spr sheet="ox" i={poses.guard} h={400} className={poses.gateOpen ? '' : 'cc-breathe'} /></At>
-      <At x={1180} y={560} z={2}><Spr sheet="horse" i={poses.guard} h={400} className={poses.gateOpen ? '' : 'cc-breathe2'} /></At>
+      <At x={GUARDS[0][1]} y={560} z={2}><Spr sheet="ox" i={poses.guard} h={GUARD_H} className={poses.gateOpen ? '' : 'cc-breathe'} /></At>
+      <At x={GUARDS[1][1]} y={560} z={2}><Spr sheet="horse" i={poses.guard} h={GUARD_H} className={poses.gateOpen ? '' : 'cc-breathe2'} /></At>
       <At x={755} y={470} z={3}><Spr sheet={poses.mag[0]} i={poses.mag[1]} h={400} className={'cc-mag-' + poses.magAnim} /></At>
       {/* witnesses */}
       {canAsk(s) && c.witnesses.map((w, i) => (
         <At key={i} x={WIT_X[i]} y={712} z={5} onClick={() => doAsk(i)} label={`Witness: the ${WITNESS_NAMES[w.who]}. Click to see what it saw.`} className={'cc-wit' + (s.asked[i] ? ' cc-asked' : ' cc-glow')}>
           <Spr sheet={WIT[w.who][0]} i={poses.wit[i].f} h={210} className={poses.wit[i].talking ? 'cc-talk' : 'cc-breathe'} />
           <span className="cc-tag">{WITNESS_NAMES[w.who]}</span>
-          {s.asked[i] && <span className="cc-bubble" role="note" aria-label={witnessLine(w, SOULS[c.soul])}><Spr sheet="ui" i={5} h={150} className="cc-bubble-bg" /><span className="cc-bubble-pics">{w.saw.map((p, k) => <PicTile key={k} p={p} h={w.saw.length > 1 ? 62 : 80} />)}</span></span>}
+          {s.asked[i] && <span className="cc-bubble" role="note" aria-label={witnessLine(w, SOULS[c.soul])} style={{ transform: `translateX(calc(-50% + ${BUBBLE_DX[i]}px))` }}><Spr sheet="ui" i={5} h={BUBBLE_H} className={'cc-bubble-bg' + (BUBBLE_DX[i] < 0 ? ' cc-flip' : '')} /><span className="cc-bubble-pics">{w.saw.map((p, k) => <PicTile key={k} p={p} h={w.saw.length > 1 ? 62 : 80} />)}</span></span>}
         </At>
       ))}
       {/* the soul */}
@@ -297,7 +346,7 @@ export default function CourtClerkPage() {
           <div className={'cc-card cc-verdict ' + (s.phase === 'right' ? 'cc-ok' : 'cc-bad')} role="dialog" aria-label="Verdict">
             {s.phase === 'right' && <>
               <h2>{GATES[s.last.gate - 1].name}!</h2>
-              <Spr sheet={c.soul === 'king' ? 'vigB' : vig(s.last.gate)[0]} i={c.soul === 'king' ? 4 : vig(s.last.gate)[1]} h={250} className="cc-vig" />
+              {c.soul === 'king' ? <span className="cc-vigbox"><Spr sheet="vigB" i={4} h={VIG_H} className="cc-vig" /></span> : <SentencePic gate={s.last.gate} soul={c.soul} />}
               <p className="cc-sentence">{c.soul === 'king' ? 'The King laughs till his hat falls off. His sentence: make kaya toast for the whole court.' : s.last.sentence}</p>
               <p className="cc-small-line">{s.last.line} The King nods.</p>
               <button type="button" className="cc-btn cc-main" onClick={doNext} autoFocus>{s.ci + 1 >= casesFor(s.day).length ? 'Close the day' : 'Next soul'} <kbd>Enter</kbd></button>
@@ -386,10 +435,10 @@ export default function CourtClerkPage() {
             {ready && screen === 'done' && s && (
               <div className="cc-scene">
                 <img className="cc-bg" src="/court-clerk/book.webp" alt="" draggable={false} />
-                <div className="cc-overlay">
-                  <div className="cc-card" role="dialog" aria-label="Day stamped">
+                <BookStamps save={save} fresh={s.day} />
+                <div className="cc-overlay cc-under-book">
+                  <div className="cc-card cc-donecard" role="dialog" aria-label="Day stamped">
                     <h2>Day {s.day} stamped!</h2>
-                    <div className="cc-row cc-center"><Spr sheet="ui" i={2} h={120} className="cc-thump" />{starEarned(s) && <Spr sheet="ui" i={3} h={90} />}</div>
                     <p className="cc-teach">{starEarned(s) ? 'Not one wrong send: a gold star for the stamp book.' : `Done, with ${s.wrongs} wrong send${s.wrongs === 1 ? '' : 's'}. Play it again any time for a star.`}</p>
                     <div className="cc-row">
                       <button type="button" className="cc-btn cc-main" autoFocus onClick={() => beginDay(s.day + 1)}>Day {s.day + 1}</button>

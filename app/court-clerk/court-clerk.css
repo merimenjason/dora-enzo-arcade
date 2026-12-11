@@ -62,7 +62,8 @@
 .cc-root .cc-tag{margin-top:4px;background:rgba(20,10,6,.92);color:var(--paper);border:2px solid var(--gold);border-radius:6px;padding:0 10px;font-weight:800;font-size:17px;white-space:nowrap}
 .cc-root .cc-bubble{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:-24px;display:grid;place-items:center}
 .cc-root .cc-bubble-bg{grid-area:1/1}
-.cc-root .cc-bubble-pics{grid-area:1/1;display:flex;gap:6px;margin-top:-26px}
+.cc-root .cc-bubble-bg.cc-flip{transform:scaleX(-1)}
+.cc-root .cc-bubble-pics{grid-area:1/1;position:relative;display:flex;gap:6px;margin-top:-26px}
 
 /* the soul */
 .cc-root .cc-name{position:absolute;left:768px;top:836px;transform:translateX(-50%);z-index:7;background:rgba(20,10,6,.92);color:var(--paper);border:2px solid var(--red);border-radius:8px;padding:2px 14px;font-weight:800;font-size:20px;text-align:center;white-space:nowrap}
@@ -163,3 +164,19 @@
 .cc-root .cc-help{max-width:1100px;margin:18px auto 40px;padding:0 max(2vw,12px);display:flex;flex-direction:column;gap:8px;color:var(--soft)}
 .cc-root .cc-help h2{color:var(--gold);font-size:24px}
 .cc-root .cc-help b{color:var(--ink)}
+
+/* the painted stamp book: imprints and stars sit in its boxes; the "Day stamped" card sits below the book */
+.cc-root .cc-bookstamps{position:absolute;inset:0;z-index:2;pointer-events:none}
+.cc-root .cc-bookbox{position:absolute;display:grid;place-items:center}
+.cc-root .cc-book-imprint{grid-area:1/1;opacity:.92}
+.cc-root .cc-book-imprint.cc-thump{animation:cc-thump .5s ease-out both}
+.cc-root .cc-book-star{position:absolute;right:-8px;bottom:-8px}
+.cc-root .cc-overlay.cc-under-book{align-items:end;padding-bottom:12px}
+.cc-root .cc-card.cc-donecard{width:min(820px,90%);padding:12px 30px 14px;gap:8px}
+.cc-root .cc-card.cc-donecard h2{font-size:32px}
+.cc-root .cc-card.cc-donecard .cc-teach{font-size:21px}
+
+/* the sentence picture: the court's empty scene with the sentenced soul standing in it */
+.cc-root .cc-vigbox{position:relative;display:inline-block;overflow:hidden;border-radius:12px;flex:none}
+.cc-root .cc-vig-spot{position:absolute;transform:translate(-50%,-100%);line-height:0}
+.cc-root .cc-vig-soul{filter:drop-shadow(0 4px 3px rgba(0,0,0,.45))}
