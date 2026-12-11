@@ -292,6 +292,28 @@ Source: [single-takraw.png](single-takraw.png), variant a. Output: [takraw.png](
 Game: Takraw, kick volleyball with a woven rattan ball. Prop: a short little net between two green posts on a small patch of green court. Dora kicks a woven yellow rattan ball up with one foot; Enzo beside her cheers. Both wear a simple maroon T-shirt.
 ```
 
+## Games 131 and 132 repainted (11-12-2026)
+
+The first icons for The Ship and Haw Par stood out in the menu. The Ship's used a one-off prompt and was used as painted (tall, with almost no outline). Haw Par's was painted by the Antigravity CLI, whose finish has thin outlines and flatter colour. Both were repainted with the Codex image tool using the shared house-style prompt above, with `pips.png` and `market.png` attached and no previous icon. Two variants were painted per game, then trimmed, given 6% padding and compared at 128×128 beside Pips, Market, Dust Bath and Takraw. `tests/icon-style.mjs` was added at the same time so the next drift fails `npm test`.
+
+### the-ship (house style)
+
+Source: [single-the-ship.png](single-the-ship.png), variant a of two. Output: [the-ship.png](../../public/arcade/icons/the-ship.png).
+
+```text
+Game: The Ship: Marina Bay Sands, a metroidvania in Singapore where the SkyPark on top of the three hotel towers is a sleeping ship. Prop: one small, simple, chunky rounded boat hull (soft red-oxide and slate-grey, like a toy boat) that the two chinchillas sit inside, peeking over its rim, with a tiny chunky cartoon of three pale towers holding up a flat deck behind them, kept small and simple. DORA is ivory-white with ruby eyes and wears only a small red bellhop pillbox cap; ENZO is soft grey with black eyes and wears only a small yellow hard hat. Nothing else on either of them.
+```
+
+### haw-par (house style, repainted)
+
+Source: [single-haw-par.png](single-haw-par.png), variant a of two. Output: [haw-par.png](../../public/arcade/icons/haw-par.png).
+
+```text
+Game: Haw Par Afterhours, a night-time adventure in Haw Par Villa, Singapore's park of brightly painted concrete statues. Prop: one small chunky painted-concrete statue of a smiling round tiger (glossy orange with simple dark stripes) sitting on a little red plinth, with a small round red paper lantern hanging from a short pole beside it. Dora holds the lantern pole and smiles; Enzo holds up a small paintbrush with a dab of jade-green paint. DORA is ivory-white with ruby eyes and wears only a tiny red lantern-festival scarf; ENZO is soft grey with black eyes and wears only a tiny indigo scarf. Nothing else on either of them.
+```
+
+## Superseded first icons for games 131 and 132
+
 ### the-ship
 
 Source: [single-the-ship.png](single-the-ship.png). Output: [the-ship.png](../../public/arcade/icons/the-ship.png). Image 1: [pips.png](../../public/arcade/icons/pips.png) and image 2: [market.png](../../public/arcade/icons/market.png) for style. Painted by Codex on a transparent background, used as painted.
