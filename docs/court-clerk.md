@@ -26,17 +26,17 @@ Ten gates stand down the right side of the screen. Each has one painted icon. On
 A soul walks in and stands before the desk, nervous. Dora has:
 
 - **The ledger** (always): a page of pictograms of what the soul did that day. Each deed pictogram matches one gate's icon, so the first cases need nothing else.
-- **Witnesses** (from day 2): one to three small statues stand to the side. Click one and a picture bubble shows what they saw.
+- **Witnesses** (from day 2): one or two small statues stand to the side (the page has a third spot, unused by the cases as built). Click one and a picture bubble shows what they saw. The statues stand in front of the guards, so each bubble floats beside its statue, toward the middle of the court: the page works out the offset from the guards' widest painted frames (open-gate poses included) so a bubble never overlaps Ox-Head or Horse-Face.
 - **Enzo's scroll** (from day 3): a "Send Enzo" button. Enzo runs off and comes back with a scroll showing a picture of the scene, which is always true.
 
 Dora picks a gate, then presses **Stamp** (the red seal). The guards open that gate.
 
-- **Right:** the soul goes through, the comic line plays, the magistrate nods, next case.
+- **Right:** the soul goes through, the comic line plays, the magistrate nods, next case. The sentence picture is the court's empty scene (`vigC`, `vigD`) with the sentenced soul standing in it in their relieved pose, so two souls sent to one court get different pictures. The King's own sentence on day 10 keeps its painted vignette.
 - **Wrong:** the gate sends the soul back, and the line names the clue that pointed elsewhere, e.g. "The Court of Trays sends him back. The cat saw him cut the queue, not leave a tray." The magistrate's frown grows one notch.
 
 **The frown.** The meter at the top moves only on wrong sends. There is no clock and asking for clues costs nothing. Three wrong sends in one day and the King adjourns: the day restarts, with no other loss. (The pitch said "before the magistrate loses patience"; this keeps the idea without time pressure.)
 
-A day is 3 to 5 cases. Finishing a day gives a stamp in the clerk's book, and a star for a day with no wrong sends. The stamp book is the day select.
+A day is 3 to 5 cases. Finishing a day gives a stamp in the clerk's book, and a star for a day with no wrong sends. The stamp book is the day select. The "Day stamped" card sits under the painted book (`book.webp`), and the book shows the existing imprint and star sprites from `ui` in its ten painted boxes (days 1 to 5 on the left page, 6 to 10 on the right; the box rectangles are `BOOK_BOXES` in the page, measured from the painting): an imprint for every day done, a star where earned, and today's thumping in.
 
 ## One new thing a day
 
@@ -89,7 +89,7 @@ interface Case {
 - **Days:** each day adds exactly the gates in the table, and the first case of each day uses its new thing.
 - A bot plays every day with the solver; an idle player sends nothing and the frown never moves.
 
-As built: `tests/court-clerk.mjs` (engine: all of the above, plus frown, adjourn and restart, determinism and the save loader), `tests/court-clerk-bot.mjs` (the solver plays all ten days: 39 sends, none wrong) and `tests/e2e/court-clerk.mjs` (muted Chromium from the menu card: title, settings, stamp book, every day's new thing, a wrong send and its line, an adjourn and restart, every key, pause, reset and the back link; it checks that every pose really moves and that the text on every card has at least 4.5:1 contrast). Run with `npm run test:court-clerk`, `npm run bot:court-clerk` and `npm run test:e2e:court-clerk`.
+As built: `tests/court-clerk.mjs` (engine: all of the above, plus frown, adjourn and restart, determinism and the save loader), `tests/court-clerk-bot.mjs` (the solver plays all ten days: 39 sends, none wrong) and `tests/e2e/court-clerk.mjs` (muted Chromium from the menu card: title, settings, stamp book, every day's new thing, a wrong send and its line, an adjourn and restart, every key, pause, reset and the back link; it checks that every pose really moves and that the text on every card has at least 4.5:1 contrast; that two souls sent to the Court of Trays on day 1 get different sentence pictures; that the painted stamp book shows an imprint in each done day's box and a star in each starred one; and, on every case with witnesses, that no bubble's box overlaps a guard's, the soul's or another bubble's, checked again while the gate opens). Run with `npm run test:court-clerk`, `npm run bot:court-clerk` and `npm run test:e2e:court-clerk`.
 
 ## Save
 
@@ -101,7 +101,7 @@ Desktop, mouse and keyboard (no phone layout). Mouse: click the witnesses, Send 
 
 ## Art manifest (as built)
 
-All painted with Codex (31 images: 30 game paintings and the menu icon), with the mock-up `clerk.png`, Haw Par's judge, guard and soul paintings and the Dora/Enzo reference pair as references. Sprites were painted as strips on a flat background and cut into atlases by `cut.py`; sources, prompts and the cutter live outside the repo in `arcade-protos/court-clerk/`. Output: `public/court-clerk/*.webp` and the frame table `lib/court-clerk-atlas.ts`.
+All painted with Codex (33 images: 32 game paintings and the menu icon), with the mock-up `clerk.png`, Haw Par's judge, guard and soul paintings and the Dora/Enzo reference pair as references. Sprites were painted as strips on a flat background and cut into atlases by `cut.py`; sources, prompts and the cutter live outside the repo in `arcade-protos/court-clerk/`. Output: `public/court-clerk/*.webp` and the frame table `lib/court-clerk-atlas.ts`.
 
 | Sheet | Frames |
 |---|---|
@@ -114,7 +114,8 @@ All painted with Codex (31 images: 30 game paintings and the menu icon), with th
 | `witA`, `witB` | 8 witness statues (cat, hawker, cleaner auntie, pigeon, bus driver, schoolboy, security guard, temple lion): idle, talking |
 | `gatesA`, `gatesB` | the ten gates, closed and open |
 | `pictoA`, `pictoB` | 30 parchment pictograms: deeds, sounds, culprits, places, marks |
-| `vigA`, `vigB` | ten comic sentence vignettes, the King with his toast, and the King napping (adjourned) |
+| `vigA`, `vigB` | ten comic sentence vignettes, the King with his toast, and the King napping (adjourned); only the last two are shown now |
+| `vigC`, `vigD` | the ten sentence scenes again, painted empty (from `vigA`/`vigB` as references) so the sentenced soul's own sprite stands in them |
 | `ui` | the seal stamp, the frown plaque, the stamp imprint, the star, the ledger, the speech and thought bubbles, Enzo's flag |
 
 Single-frame poses also get a small CSS motion (breathing, trembling, hopping), and the browser suite checks that every pose changes on screen.

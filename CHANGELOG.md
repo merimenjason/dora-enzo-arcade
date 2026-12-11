@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Fixed
 
+- **Court Clerk**: three rough edges. The sentence picture now shows the soul who was actually sentenced, standing in that court's scene, so Auntie Lim and Ah Gong Seah no longer turn into the same man at the Court of Trays. The "Day stamped" card now sits under the stamp book, and the book shows a red imprint in the box of every day you have closed, with a gold star where you earned one, instead of empty boxes. Witness speech bubbles now float beside their statue, clear of Ox-Head and Horse-Face.
 - **The Ship: Marina Bay Sands** and **Haw Par Afterhours**: new menu icons in the arcade's house style (round chunky chinchillas, thick soft outline), so they no longer stand out from the older games. A new check in `npm test` now fails any icon from game 123 on that drifts from the house style.
 
 ### Added
