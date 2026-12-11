@@ -88,9 +88,9 @@ export const CASES: CaseDef[] = [
     newThing: 'Pressing can add a statement', teachAt: 'hearing',
     teach: 'Some witnesses know more than they say. Press every statement: a new one may appear in the row.',
     hotspots: [
-      { label: 'The camera trap', x: 1150, y: 470, item: 'photo', guide: 'civet', find: 'Enzo opens the ranger\'s camera trap on the tree.' },
-      { label: 'The bench', x: 620, y: 760, item: 'bag', find: 'Enzo looks over the torn grocery bag on the bench.' },
-      { label: 'The macaques\' tree', x: 260, y: 420, item: 'sleepTree', guide: 'macaque', find: 'Enzo snaps the macaques\' sleeping tree, far up the hill.' },
+      { label: 'The camera trap', x: 1330, y: 410, item: 'photo', guide: 'civet', find: 'Enzo opens the ranger\'s camera trap on the tree.' },
+      { label: 'The bench', x: 645, y: 650, item: 'bag', find: 'Enzo looks over the torn grocery bag on the bench.' },
+      { label: 'The macaques\' tree', x: 280, y: 250, item: 'sleepTree', guide: 'macaque', find: 'Enzo snaps the macaques\' sleeping tree, far up the hill.' },
     ],
     items: [
       I('photo', 'Camera-trap photo', 'photo', 'The ranger\'s camera trap at the trail gate, 2:14 a.m.: a masked face with glowing eyes, and a long tail with dark rings, at the bench.', 'The camera-trap photo shows who was at the bench in the night: a masked face and a ringed tail.', ['night-visitor:ringed-tail', 'night-visitor:masked-face']),
