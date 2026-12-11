@@ -10,7 +10,7 @@ export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
-export type Who = 'coach' | 'cap' | 'duo';
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -213,7 +213,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null }
@@ -221,6 +221,78 @@ export const VENUES: Record<VenueId, Venue> = {
   home: { id: 'home', name: 'Toa Payoh CC', short: 'Home', txt: 'Our own court under the pavilion roof.', flight: 1, lowRoof: false, img: null },
   voiddeck: { id: 'voiddeck', name: 'the Blk 92 void deck', short: 'Void deck, in the rain', txt: 'Open air, and raining: the ball is heavy and drops faster, for both sides.', flight: .9, lowRoof: false, img: '/takraw/venue-voiddeck.webp' },
   hall: { id: 'hall', name: 'Bartley Secondary school hall', short: 'School hall, low roof', txt: 'A low roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-hall.webp' },
+  stadium: { id: 'stadium', name: 'the Singapore Indoor Stadium', short: 'Singapore Indoor Stadium', txt: 'The national cup, live on TV, in front of a packed stadium. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-stadium.webp' },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
+
+/* ---------- season three: the national inter-constituency cup ---------- */
+/* Opens once the season-two Geckos are beaten. Toa Payoh CC is picked for the cup at the Singapore Indoor Stadium:
+   three knockout rounds against three new clubs, each match best of three sets to 11 (the one new rule; see BO3 in the
+   engine). The clubs only mix tricks the league already taught. A lost round is replayed, like a lost week. */
+export const CUP: Club[] = [
+ {id:'boar', name:'Pasir Ris Wild Boars', short:'Wild Boars', spr:'boar', hm:1.35, col:'#2f7a3e', cap:'Taring', capImg:'/takraw/cap-boar.jpg',
+  twist:'The charge: a wall down the middle, and either boar can spike, hard and straight. Corners and soft drops, and watch which boar steps in.',
+  p:{dig:0.9, srv:.93, guess:.5, midWall:true, stuff:.88, err:.03, drop:.08, spikeT:0.42, aim:0.8, spd:4.2, twoHitters:true}},
+ {id:'colugo', name:'MacRitchie Colugos', short:'Colugos', spr:'colugo', hm:1.2, col:'#7b5bc4', cap:'Kubung', capImg:'/takraw/cap-colugo.jpg',
+  twist:'The gliders: serves drop out of the sky, the lane drifts late, and they glide it short. Run to the ring early and commit late.',
+  p:{dig:0.985, srv:.95, guess:.74, stuff:.9, err:.012, drop:.4, spikeT:0.375, aim:0.88, spd:4.6, steep:true, retarget:true}},
+ {id:'heron', name:'Changi Herons', short:'Herons', spr:'heron', hm:1.6, col:'#4aa8e0', cap:'Bangau', capImg:'/takraw/cap-heron.jpg',
+  twist:'The patient hunters: they stand still, then strike. Two hitters, fakes, the fastest spikes in the cup, and long legs that dig almost anything.',
+  p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
+ALL_CLUBS.push(...CUP);
+/** which season a story club belongs to: the cup is three, an id ending in 2 is season two */
+export const seasonOf = (id: string) => (CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+/** coins for a story win, and for a coach's challenge done the first time, by season */
+export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50 };
+export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25 };
+export const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
+for (const c of CUP) VENUE_OF[c.id] = 'stadium';
+
+/** the old Geckos captain joins Toa Payoh once the cup opens: a sixth teammate, seen from behind like the others */
+MATES.push({id:'tukae', name:'Tukae', kind:'Tokay gecko, ex-Geckos captain', spr:'tukae', img:'/takraw/mate-tukae.webp', hm:1.3,
+  perk:'The captain\u2019s calm: after the rivals score, a bigger perfect spot for everyone, all the next rally.', train:'Each level: a bigger spot still after a lost point.'});
+/** teammates that open later, and what opens them (the save field `beaten` holds the club id) */
+export const MATE_OPENS: Record<string, { club: string; note: string }> = { tukae: { club: 'gecko2', note: 'Joins Toa Payoh for the national cup: win season two.' } };
+
+/* after the season-two Geckos are beaten the first time: the invitation, and Tukae joins */
+export const CUP_INVITE: Line[] = [
+  ['coach','A letter from the People\u2019s Association. Toa Payoh CC is picked for the national inter-constituency cup. At the Singapore Indoor Stadium. On TV.'],
+  ['tukae','Toa Payoh. It is me, Tukae. My work posted me here, to Lorong 4. Residents can play for their CC, yes?'],
+  ['coach','Two seasons you tried to beat us. Now you want to play for us?'],
+  ['tukae','Two seasons you beat me. I would rather be on your side of the net. Put me in the team, coach.'],
+  ['duo','Welcome to Toa Payoh, captain!'],
+  ['coach','Three rounds, knockout. Lose one and we play it again until we win. Tukae is in the Teammate tab.']];
+
+STORY.boar = {title:'The cup · Quarter-final · The charge', intro:[
+  ['coach','The Singapore Indoor Stadium. Ten thousand people, and the cameras. Breathe.'],
+  ['cap','Pasir Ris. We charge. You chinchillas better get out of the way.'],
+  ['coach','They wall the middle like the Monitors, and either boar can spike like the Otters. Corners, soft drops, and watch which one steps in.'],
+  ['coach','One new thing tonight: cup matches are best of three sets. Each set is first to 11, win by two, and 13 wins it outright. Win two sets and we are through. We serve first in set one, they serve first in set two.']],
+  win:[['cap','Hmph. Fast little things. Good luck in the semi.'],['coach','Through to the semi-final. Next, the Colugos from MacRitchie. They glide.']],
+  lose:[['coach','Out of the quarter-final, for now. Their wall is the middle: hold an arrow for the corners, or ↓ for a soft drop. We go again.']]};
+STORY.colugo = {title:'The cup · Semi-final · The gliders', intro:[
+  ['cap','Kubung. From the trees of MacRitchie. We have been watching you from up high.'],
+  ['coach','Their serves drop out of the sky, like the Hornbills: run to the ring the moment it shows.'],
+  ['tukae','And their lane drifts at the last moment, like Kancil\u2019s. Keep Dora in the middle and go late.'],
+  ['coach','They glide it short too. Keep the back player awake.']],
+  win:[['cap','You do not fall for the drift. Respect.'],['coach','The final. The Changi Herons. Tukae, tell them.'],['tukae','Patient. Tall. They wait for you to move first. Do not.']],
+  lose:[['coach','The drift got you. Watch the lane, not the colugo, and wait for it to settle. Again.']]};
+STORY.heron = {title:'The cup · Final · The hunters', intro:[
+  ['coach','The cup final. Toa Payoh CC against the Changi Herons, live on national TV.'],
+  ['cap','Bangau. We do not hurry. We wait. Then we strike.'],
+  ['tukae','I know this kind. Two hitters, fakes and fast spikes. A \u201c?\u201d over the lane means wait.'],
+  ['coach','Everything you have learnt, three seasons of it. Corners, patience, late feet. Go and win the cup.']],
+  win:[['cap','\u2026We waited too long. Champions, Toa Payoh.'],['tukae','Champions. Like old times, only better.'],['coach','National champions. Two chinchillas, a gecko and the whole of Toa Payoh. Not bad.']],
+  lose:[['coach','So close. They wait for you to move first: let the lane settle, then block. We go again.']]};
+
+CHALLENGES.boar = { txt: 'Stop the charge: stuff 6 of their spikes at the net.', stat: 'stuffs', n: 6 };
+CHALLENGES.colugo = { txt: 'No third set: win in straight sets, 2\u20130.', stat: 'sets', n: 2 };
+CHALLENGES.heron = { txt: 'Outlast the hunters: play a rally of 20 touches.', stat: 'longest', n: 20 };
+
+/** the cup's own calls: Uncle Lim on TV between sets and at the set points */
+export const SET_CALL = {
+  deuce: ['Ten all! Must win by two, up to 13.'],
+  setPoint: ['Set point!', 'One more for the set!'],
+  matchPoint: ['Match point!', 'One point from the next round!'],
+};
