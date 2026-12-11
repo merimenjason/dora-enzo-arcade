@@ -4,7 +4,7 @@
 import { ATLAS } from './haw-par-atlas';
 import { COLS, H, ROWS, T, W, ST_SIZE, KNOCK_REACH, type Game, type Hero, type Statue } from './haw-par-game';
 import { KEEPSAKES } from './haw-par-world';
-import type { Room } from './haw-par-types';
+import type { Ent, Room } from './haw-par-types';
 
 type Fr = [number, number, number, number, number];
 const BASE = '/haw-par/';
@@ -303,12 +303,8 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
       if (!lit) fx(ctx, 3, sx, sy - 176 - Math.abs(Math.sin(t * 3)) * 8, 30, t);
     } else if (e.t === 'gate') {
       if (G.open[e.id]) {
-        // the way on, once it opens: a bobbing gold arrow through the doorway, toward the room's edge
-        const dir = e.x < COLS / 2 ? -1 : 1, ax = (e.x + 0.5) * T + dir * (T * 0.6 + Math.abs(Math.sin(t * 3)) * 10), ay = (e.y + e.h) * T - T * 1.4;
-        ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(ax - dir * 22, ay - 9); ctx.lineTo(ax, ay - 9); ctx.lineTo(ax, ay - 20); ctx.lineTo(ax + dir * 22, ay); ctx.lineTo(ax, ay + 20); ctx.lineTo(ax, ay + 9); ctx.lineTo(ax - dir * 22, ay + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeText('EXIT', ax, ay - 28); ctx.fillStyle = '#fff3d6'; ctx.fillText('EXIT', ax, ay - 28);
-        ctx.restore();
+        // the way on, once it opens: a bobbing gold arrow through the doorway (drawn over the dark in a dark room)
+        if (!room.dark) exitArrow(ctx, e, t);
         continue;
       }
       const f = frameOf('props', 2); if (!f) continue;
@@ -424,14 +420,24 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   }
 
   // the dark, and the lantern's hard-edged light
-  if (room.dark) drawDark(ctx, G, X);
-  // lantern ledges show while lit
+  if (room.dark) {
+    drawDark(ctx, G, X);
+    for (const e of room.ents) if (e.t === 'gate' && G.open[e.id]) exitArrow(ctx, e, t);
+    // the lantern light's edge: a bright warm ring, so you can judge what the light reaches
+    if (X.has('lantern')) {
+      const d = G.heroes.dora.b;
+      ctx.save(); ctx.strokeStyle = 'rgba(255,214,120,0.75)'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,190,80,0.9)'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(d.x, d.y - 40, X.lanternRadius, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  }
+  // lantern ledges show while lit: solid, with a bright top edge (only the last moment fades)
   for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
     if (room.grid[r][cc] !== 'L') continue;
     const v = G.lit[r * COLS + cc];
     if (v <= 0) continue;
-    ctx.save(); ctx.globalAlpha = Math.min(1, v / 0.6);
+    ctx.save(); ctx.globalAlpha = Math.min(1, v / 0.3);
     band(ctx, kitFor(room), cc * T - 1, r * T - 4, T + 2, 20);
+    ctx.fillStyle = '#ffd86a'; ctx.fillRect(cc * T - 1, r * T - 4, T + 2, 3);
     ctx.restore();
   }
   // which hero you are: a small painted marker over the lead's head
@@ -476,6 +482,13 @@ function drawShot(ctx: CanvasRenderingContext2D, k: string, x: number, y: number
   ctx.restore();
 }
 
+function exitArrow(ctx: CanvasRenderingContext2D, e: Extract<Ent, { t: 'gate' }>, t: number) {
+  const dir = e.x < COLS / 2 ? -1 : 1, ax = (e.x + 0.5) * T + dir * (T * 0.6 + Math.abs(Math.sin(t * 3)) * 10), ay = (e.y + e.h) * T - T * 1.4;
+  ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#1a0f0c'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,200,60,0.9)'; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.moveTo(ax - dir * 22, ay - 9); ctx.lineTo(ax, ay - 9); ctx.lineTo(ax, ay - 20); ctx.lineTo(ax + dir * 22, ay); ctx.lineTo(ax, ay + 20); ctx.lineTo(ax, ay + 9); ctx.lineTo(ax - dir * 22, ay + 9); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+  ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeText('EXIT', ax, ay - 28); ctx.fillStyle = '#fff3d6'; ctx.fillText('EXIT', ax, ay - 28);
+  ctx.restore();
+}
 function drawDark(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
   if (!darkC.c) { darkC.c = document.createElement('canvas'); darkC.c.width = W; darkC.c.height = H; }
   const c = darkC.c, g = c.getContext('2d')!;

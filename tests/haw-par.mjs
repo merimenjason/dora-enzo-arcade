@@ -684,6 +684,93 @@ for (const room of Object.values(ROOMS)) {
   ok(gd.l >= 16, 'the ledge guard\'s walk leaves two tiles of ledge behind him');
 }
 
+/* ---------- fifth blind playtest: one paint rule, a fair Second King, the Fourth Court, words ---------- */
+{
+  // one rule everywhere: dizzy stars mean Enzo can paint it (a dizzy one a little past his reach is still the one he paints)
+  const g = at(game(), 'c1b', 14, 16, 1), o = g.G.st.find((q) => q.id === 'o1'), e = g.G.heroes.enzo.b;
+  g.swap(); ticks(g, 30); o.st = 'stun'; o.t = o.tm = 9; o.kx = 0; o.x = g.G.heroes.enzo.b.x + 110; o.calm = 0;
+  press(g, 'KeyX'); ticks(g, 40);
+  eq(o.st, 'frozen', 'Enzo paints the dizzy Ox-Head just past his reach');
+  const g2 = at(game(), 'c1b', 14, 16, 1), o2 = g2.G.st.find((q) => q.id === 'o1');
+  g2.swap(); ticks(g2, 30); o2.st = 'rest'; o2.t = 9; o2.x = g2.G.heroes.enzo.b.x + 60;
+  press(g2, 'KeyX'); ticks(g2, 40);
+  ok(/Dizzy stars mean Enzo can paint it/.test(g2.G.cap?.text ?? ''), 'painting a lively one says the one rule: dizzy stars mean paintable');
+  void e;
+}
+{
+  // the Second King: his mark is three tiles off the wall, a knock on him never wakes a painted guard, his seal is slow
+  const m = ents(ROOMS.b1, 'mark')[0], row = ROOMS.b1.grid[16];
+  ok(row.slice(m.x + m.w, m.x + m.w + 3) === '...', 'the Second King\'s mark has three tiles of floor between it and the wall');
+  const sum = ROOMS.b1.boss.summon; ok(sum.r >= m.x + m.w + 1 && sum.l <= m.x, 'his guards walk over the mark and on past it');
+  eq(ROOMS.b1.boss.onHit, 'none', 'a knock on the Second King leaves painted guards painted');
+  ok(Math.min(...ROOMS.b1.boss.every) * 1.4 >= 3.6, 'the Second King throws about every four seconds (with assist)');
+  // a fight: an ox painted on the mark stays a step for the whole fight
+  const g = at(game(), 'b1', 14, 16, 1); g.G.boss.on = true; g.G.boss.t = 99;
+  g.G.st.push({ id: 'bx', kind: 'ox', x: 17.5 * T, y: 17 * T, vx: 0, vy: 0, face: -1, st: 'frozen', t: 0, l: 4 * T, r: 21 * T, hop: 1, ground: true, boss: true, shake: 0, hitT: 0, kx: 0, calm: 0, sp: 1, tm: 1 });
+  const d = g.G.heroes.dora.b; g.placeHeroes(25 * T, 13 * T, 1); ticks(g, 5); press(g, 'KeyX'); ticks(g, 60 * 6);
+  ok(g.G.boss.hp === 2, 'Dora knocks the judge from his bench');
+  eq(g.G.st.find((q) => q.id === 'bx').st, 'frozen', 'the painted guard is still a step six seconds after a knock on the judge');
+  // from the painted guard on the mark, a plain held jump right reaches the bench ledge
+  const gj = at(game(), 'b1', 14, 16, 1); gj.G.boss.on = true; gj.G.boss.t = 99;
+  gj.G.st.push({ id: 'bx', kind: 'ox', x: 17.5 * T, y: 17 * T, vx: 0, vy: 0, face: -1, st: 'frozen', t: 0, l: 4 * T, r: 21 * T, hop: 1, ground: true, boss: true, shake: 0, hitT: 0, kx: 0, calm: 0, sp: 1, tm: 1 });
+  gj.placeHeroes(17.5 * T, 17 * T - 72, 1); ticks(gj, 5);
+  gj.key('ArrowRight', true); gj.key('Space', true); ticks(gj, 18); gj.key('Space', false); ticks(gj, 60); gj.key('ArrowRight', false); ticks(gj, 10);
+  eq(gj.G.heroes.dora.b.y, 13 * T, 'from the painted guard on the mark, a plain jump right lands on the bench ledge');
+  ok(gj.G.heroes.dora.b.y === 13 * T && !ROOMS.b1.grid.slice(13, 17).some((r) => r[17] === '#'), 'and nothing else gets her there: the floor under the ledge is open');
+  // no seal while she climbs or stands on a painted step; a seal at the follower costs nothing
+  const gs = at(game(), 'b1', 10, 16, 1); gs.G.boss.on = true;
+  gs.G.st.push({ id: 'bx', kind: 'ox', x: 10.5 * T, y: 17 * T, vx: 0, vy: 0, face: -1, st: 'frozen', t: 0, l: 4 * T, r: 21 * T, hop: 1, ground: true, boss: true, shake: 0, hitT: 0, kx: 0, calm: 0, sp: 1, tm: 1 });
+  gs.placeHeroes(10.5 * T, 17 * T - 72, 1); ticks(gs, 3); gs.G.boss.ai = 0; gs.G.boss.t = 0; gs.tick();
+  eq(gs.G.shots.length, 0, 'no seal falls on her while she stands on a painted step');
+  const gf = at(game(), 'b1', 10, 16, 1); gf.G.boss.on = true; gf.G.boss.ai = 0; gf.G.boss.t = 0; gf.tick();
+  ok(gf.G.shots.length === 1 && /red ring/.test(gf.G.cap?.text ?? ''), 'the first seal says: step out of the red ring');
+  const h0 = gf.G.hearts; gf.G.boss.t = 99; gf.swap(); ticks(gf, 2); gf.G.heroes.enzo.b.x = 4 * T; ticks(gf, 120);
+  eq(gf.G.hearts, h0, 'a seal thrown at Dora costs nothing once she is the follower');
+  // beaten: no stale caption, and the goal named him during the fight
+  const gb = at(game(), 'b1', 25, 12, 1); gb.G.boss.on = true; gb.G.boss.t = 99;
+  ok(/^Beat the Judge of the Second Court/.test(gb.snapshot().goal), 'during the fight the goal says to beat the judge');
+  gb.G.boss.hp = 1; gb.placeHeroes(25 * T, 13 * T, 1); ticks(gb, 3); gb.G.cap = { text: 'One more knock!', t: 9, who: 'dora' }; press(gb, 'KeyX'); ticks(gb, 30);
+  ok(gb.G.boss.done && (gb.G.cap?.text ?? '') !== 'One more knock!', 'beating him clears the stale caption');
+  void d;
+}
+{
+  // the Fourth Court: no ox on the start floor, one-tile gaps, and a fall puts her back on the last lantern ledge
+  eq(ents(ROOMS.c4a, 'statue').length, 0, 'no statue paces the Fourth Court\'s start floor');
+  const g = at(game(['lantern'], { b1: true }), 'c4a', 22, 16, -1);
+  g.G.lit.fill(3); g.placeHeroes(17.5 * T, 15 * T, -1); ticks(g, 40); const d = g.G.heroes.dora.b;
+  ok(d.ground && d.y === 15 * T, 'she stands on the first lantern ledge');
+  const h0 = g.G.hearts; g.G.heroes.dora.inv = 0; d.x = 15 * T; d.y = 16 * T + 20; d.vy = 300; ticks(g, 40); const dd = g.G.heroes.dora.b;
+  ok(g.G.hearts === h0 - 1 && Math.abs(dd.y - 15 * T) < 1 && dd.x >= 16 * T && dd.x <= 20 * T, `a fall puts her back on the last lantern ledge (${Math.round(dd.x)},${Math.round(dd.y)})`);
+  ok(g.G.calm > 0.5, 'with a moment of mercy');
+  // a plain held jump from the end of each ledge reaches the next
+  for (const [x, y] of [[16, 15], [11, 13], [6, 11]]) {
+    const gj = at(game(['lantern'], { b1: true }), 'c4a', 22, 16, -1); gj.G.lit.fill(3); gj.placeHeroes(x * T + 16, y * T, -1); ticks(gj, 30);
+    gj.key('ArrowLeft', true); gj.key('Space', true); ticks(gj, 18); gj.key('Space', false);
+    for (let i = 0; i < 60 && !gj.G.heroes.dora.b.ground; i++) gj.tick(); gj.key('ArrowLeft', false); ticks(gj, 10);
+    ok(gj.G.heroes.dora.b.ground && gj.G.heroes.dora.b.y === (y - 2) * T, `a plain jump left from the ledge at ${x},${y} lands on the next one up`);
+  }
+  // the Dark Gap: a fall comes back to the last lit ledge, not the room's start
+  const g2 = at(game(['lantern'], { b1: true }), 'c3b', 24, 12, -1);
+  g2.G.lit.fill(3); g2.placeHeroes(17.5 * T, 13 * T, -1); ticks(g2, 40); let d2 = g2.G.heroes.dora.b; d2.x = 15 * T; d2.y = 15 * T; ticks(g2, 60); d2 = g2.G.heroes.dora.b;
+  ok(Math.abs(d2.y - 13 * T) < 1 && d2.x >= 16 * T && d2.x <= 20 * T, `a Dark Gap fall comes back to the first lit ledge (${Math.round(d2.x)},${Math.round(d2.y)})`);
+}
+{
+  // the Lantern Boy's prompt only shows where X reaches him, and X turns her to him
+  const g = at(game([], { b1: true }), 'c3a', 9, 16, 1); ticks(g, 3);
+  ok(!/Lantern Boy/.test(g.G.cap?.text ?? ''), 'no Lantern Boy prompt from three tiles off');
+  const g2 = at(game([], { b1: true }), 'c3a', 14, 16, -1); g2.placeHeroes(14.6 * T, 17 * T, 1); ticks(g2, 3);
+  ok(/Lantern Boy/.test(g2.G.cap?.text ?? ''), 'the prompt shows beside him');
+  press(g2, 'KeyX'); ticks(g2, 30);
+  ok(g2.P.abil.includes('lantern'), 'X wakes him even when she faced away');
+  // words: no skipped court, and the First Court does not name Ox-Head before you meet him
+  const g3 = game(['lantern'], { b1: true }); ok(/Third Court has no judge/.test(g3.goal()), 'the goal after the Lantern Boy says the Third Court has no judge');
+  const g4 = game(); g4.P.flags['mark:c1a'] = true; g4.P.seen.push('c1a'); g4.enterVia('c1a', '1');
+  ok(!/Ox-Head/.test(g4.goal()), 'after the First Court, the goal does not name Ox-Head before he is met');
+  // a hint for Dora's move tells Enzo to swap first
+  const g5 = at(game(), 'c1b', 14, 16, 1); g5.G.st = []; g5.swap(); ticks(g5, 240);
+  ok(/^Tab to Dora first/.test(g5.G.cap?.text ?? ''), `with Enzo leading, the Hall of the Mirror hint says to Tab to Dora first (${g5.G.cap?.text}, ${g5.G.lead}, ${Math.round(g5.G.heroes.enzo.b.x)})`);
+}
+
 /* ---------- the map, stage by stage ---------- */
 // What can be done in a room from each way in, with a state of abilities and flags. A room is one standing graph
 // built from all its ways in at once; marks a hero can reach are taken as solved (a statue frozen on them is then
@@ -824,7 +911,7 @@ for (const [kind, what] of ORDER) {
 // after the Second King, his court keeps a ladder up to the way on: the Ox-Heads he summoned are gone for good
 {
   const after = { abil: [], flags: { b1: true, 'mark:b1': true } };
-  ok(roomFor('b1', after.flags).grid[14][23] === 'H' && ROOMS.b1.grid[14][23] !== 'H', 'b1: a ladder stands up to the ledge only once the judge is beaten');
+  ok(roomFor('b1', after.flags).grid[14][18] === 'H' && ROOMS.b1.grid[14][18] !== 'H', 'b1: a ladder stands up to the ledge only once the judge is beaten');
   ok(roomFrom('b1', 'x1', after).got.has('x2'), 'b1 after the judge: from the Queue Hall up to the Third Court, with no Ox-Head to paint');
   ok(roomFrom('b1', 'x2', after).got.has('x1'), 'b1 after the judge: back down to the Queue Hall');
   for (const id of ['b1', 'b3', 'c10a']) for (const [e] of entriesOf(ROOMS[id])) {
