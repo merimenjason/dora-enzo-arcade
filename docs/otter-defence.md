@@ -14,7 +14,7 @@ Each case has two scenes, each one painted stage with a fixed camera.
    - **Present** (`E` opens the bag, a number or click picks the item, `Enter` presents): show a piece of evidence against the selected statement. Every (statement, item) pair has one of three outcomes:
      - **Break:** the statement can't be true given that evidence. The card cracks, the witness flinches, and the case moves on. A statement may have more than one item that breaks it.
      - **Nudge:** the right idea, one step early (the witness hasn't said enough yet, or the item needs comparing first). The witness objects in a way that names the missing step ("Press her", "Compare it with something"). No leaf is lost.
-     - **Wrong:** the judge loses one leaf of patience and the line says what that evidence shows and why that doesn't touch this statement.
+     - **Wrong:** the judge loses one leaf of patience and the line says what that evidence shows and why that doesn't touch this statement. The engine builds it from the item's "shows" text and the statement's topic: "*The fence cast shows what crossed the pond fence: long claws and a tail drag.* This statement is about *Mr Musang's morning jog*." No wrong line is generic.
 
 When the last testimony breaks, the real culprit is revealed (they have been lurking in the background of the hearing all along) and the accused go free.
 
@@ -83,11 +83,7 @@ The koi in the pond by the Botanic Gardens' Swan Lake have been disappearing. A 
 
 *Why a first-timer can see it:* the fence cast's card says "the only prints at the pond fence" and shows long claws and a drag line; the field guide's otter page says webbed, no tail drag, and the monitor lizard page says long claws and a wavy tail line. Press 3 even mentions feet.
 
-**Wrong presents** (each costs a leaf):
-
-- Holt cast, any statement: "That's the otters' own print, from their holt by the river. It shows where they live, not what came over the fence."
-- Koi scale, any statement: "The scale shows a fish was eaten. It doesn't say who ate it."
-- Fence cast on 1, 2 or 4: "The fence cast shows what crossed the fence. Mr Musang's jog, the splash and the run to the river are not about that."
+**Wrong presents** (each costs a leaf): every other pair. The line is built from the item and the statement, for example the fence cast on 1: "The fence cast shows what crossed the pond fence: long claws and a tail drag. This statement is about Mr Musang's morning jog."
 
 **Break line (Dora):** "The only prints at that fence have long claws and a tail drag, and no webbing. Otters have webbed feet and hold their tails up. Whatever came over that fence, it wasn't an otter!"
 **Reveal:** the hornbill swivels round. In the ferns, the water monitor lizard freezes with a koi tail hanging out of its mouth. The otters are free; the lizard is sent to fish in the reservoir instead.
@@ -110,19 +106,17 @@ Auntie Tupai's grocery bag of rambutans was torn open overnight on the bench at 
 |---|---|---|---|
 | 1 | I left my rambutans on the bench at the trail gate last night. | A whole kilo, in a blue grocery bag. | |
 | 2 | This morning the bag was torn open and every rambutan was gone. | Only the skins left, peeled ever so neatly. | |
-| 3 | It was the macaques. Everyone knows they snatch bags. | Know? Of course I know! I saw it with my own eyes. **Adds 3b.** | |
+| 3 | It was the macaques. Everyone knows they snatch bags. | Know? Of course I know! I saw it with my own eyes. **Adds 3b.** | **Camera-trap photo**, once 3b has been said |
 | 3b | I saw its long tail swishing in the moonlight, a monkey's tail! | Long and swishy. A monkey's tail, sure as sure. | **Camera-trap photo** |
 | 4 | Rangers should keep those monkeys off the trail! | Hmph. Every week it's something. | |
 
 *Why a first-timer can see it:* the photo shows a tail with dark rings at the bench at night; the field guide says a macaque's tail is plain with no stripes and a civet's has dark rings. Statement 3b appears only after pressing 3, and the case's opening card says to press every statement.
 
-**Wrong presents:**
+**Nudges and wrong presents:**
 
 - *Nudge* (free): camera-trap photo on 3 before 3b appears: "Auntie Tupai sniffs: 'A tail? I know what I saw!' She saw something she hasn't told you. Press her."
 - *Nudge* (free): sleeping tree on 3 or 3b: "'Maybe one woke up and came down!' The tree can't show none of them came down. Is there a picture of the tail itself?"
-- Camera-trap photo on 1, 2 or 4: "The photo shows who was at the bench in the night. This statement isn't about who it was."
-- Torn bag, any statement: "The torn bag shows something ate the rambutans. It doesn't say what."
-- Sleeping tree on 1, 2 or 4: "The sleeping tree shows where the macaques sleep. This statement isn't about where they were."
+- Every other present costs a leaf, with the line built from what the item shows and what the statement is about (see the rules above).
 
 **Break line:** "This photo is from the bench at 2:14 in the morning. That tail has dark rings, and the field guide says a macaque's tail is plain. A ringed tail and a masked face, out at night: that's a civet!"
 **Reveal:** everyone turns to the gallery, where Mr Musang the jogger is licking rambutan juice off his paw. The macaques go home.
@@ -156,17 +150,15 @@ Every morning at five, something wakes up the whole of a seventh floor in Sin Mi
 |---|---|---|---|
 | 1 | I heard it with my own ears at five o'clock. | Five sharp. I sing at six, so I know. | |
 | 2 | That rooster sleeps up in the rain tree, right by the seventh floor. | Top branches! Practically in my window. | **Roost feather** |
-| 3 | So the noise has to be him. Case closed. | Unless you've got a better idea, little ranger? | |
+| 3 | So the noise has to be him. Case closed. | Unless you've got a better idea, little ranger? | **Roost feather** |
 
 *Why:* the roost feather's card says the rooster sleeps in a knee-high hibiscus bush, and the field guide says junglefowl roost in low bushes and can only flutter up a little way.
 
-**Wrong presents:**
+**Nudges and wrong presents:**
 
 - *Nudge* (free): roost feather on testimony 1, statement 3: "'He could have flown up!' says Chik-chak. That's his own golden feather from his bush. What was actually on the ledge?"
 - *Nudge* (free): ledge feather on testimony 2, statement 3: "'Black feather, golden feather, I heard what I heard!' Show her he can't even get up there."
-- Ledge feather on testimony 2, statements 1 and 2, or testimony 1, statements 1, 2 and 4: "The ledge feather shows what sat on the ledge. This statement isn't about that."
-- Roost feather anywhere else: "The roost feather shows where the rooster sleeps. This statement isn't about that."
-- Rain tree, any statement: "The rain tree shows something could reach the seventh floor from it. It doesn't show who was up there."
+- Every other present costs a leaf, with the line built from what the item shows and what the statement is about (see the rules above).
 
 **Break lines:** 1: "The feather on the ledge is all black. A rooster's neck feathers are golden-orange. Whatever sat on your ledge, it wasn't him." 2: "The rooster sleeps in a knee-high hibiscus bush; we found his feather there. The field guide says junglefowl can only flutter up a little way. He can't get anywhere near the seventh floor!"
 **Reveal:** from the top of the rain tree: "KO-EL! KO-EL! KO-EL!", louder and louder. A glossy black bird with red eyes looks down. The rooster goes back to his bush.
@@ -196,13 +188,12 @@ The flower planter at a Punggol bus stop was dug up and every flower eaten. A wi
 
 *Why:* the compared item says in words that the planter's and the boar's droppings came from two different animals, and both jars are shown side by side; the field guide's rabbit page says tiny round pellets.
 
-**Wrong presents:**
+**Nudges and wrong presents:**
 
 - *Nudge* (free): planter droppings alone on 3 or 4: "Kak Pipit: 'Droppings are droppings! Have you even seen the boar's?' Set them beside his own: open the bag and Compare."
 - *Nudge* (free): wallow droppings alone on 3 or 4: "'So the boar makes droppings. So what?' Put them beside the planter's: open the bag and Compare."
 - Droppings side by side on 4: a second **break** (it disproves "so the boar did it" just as well).
-- Lost poster, any statement: "The poster shows a pet rabbit is lost nearby. It doesn't show where she went."
-- Droppings side by side, planter or wallow droppings on 1 or 2: "The droppings show who was in the planter. This statement isn't about who."
+- Every other present costs a leaf, with the line built from what the item shows and what the statement is about (see the rules above).
 
 **Break line:** "The droppings in the planter are tiny round pellets. The boar's own droppings, from his wallow, are big lumpy clumps. Those didn't come from the same animal!"
 **Reveal:** a twitch under the bench: Bun-bun the rabbit hops out with a purple flower in her mouth, just like the one on the lost poster. The boar trots back to the scrub, and Bun-bun goes home.
@@ -226,7 +217,7 @@ A chicken drumstick vanished from table 12 at the hawker centre at lunchtime. A 
 |---|---|---|---|
 | 1 | I was sitting on a chair at table 12 at lunch. | Waiting for rice. Patiently. | |
 | 2 | The auntie turned round to get more chilli. | She likes a lot of chilli. | |
-| 3 | A black bird swooped down and grabbed the drumstick. | Well, I saw a black shape. I was facing the drinks stall. **Adds 3b.** | |
+| 3 | A black bird swooped down and grabbed the drumstick. | Well, I saw a black shape. I was facing the drinks stall. **Adds 3b.** | **Chewed drumstick**, once 3b has been said |
 | 3b | And it flew off with the drumstick in its beak! | Up, up and away over the stalls. | **Chewed drumstick** |
 
 *Why:* the drumstick's card says it was found under table 12. Nothing flew off with it.
@@ -251,11 +242,11 @@ A chicken drumstick vanished from table 12 at the hawker centre at lunchtime. A 
 
 *Why:* the chilli prints by table 12 are round, four toes, no claws, which the field guide says is a cat's print.
 
-**Name the culprit** (new): the gallery shows five portraits (house crow, Javan myna, Oyen the cat, a pigeon, a monitor lizard). Picking the cat wins. Picking another costs a leaf with a line: "The crow's beak leaves V-shaped stabs; the drumstick has two round holes." / "Encik Mynah has a beak, not fangs." / "The pigeon was nowhere near table 12." / "The lizard is in the reservoir now, remember?"
+**Name the culprit** (new): the gallery shows five portraits (house crow, Javan myna, Oyen the cat, Mr Musang the civet, the monitor lizard). Picking the cat wins. Picking another costs a leaf with a line: "A crow's beak leaves V-shaped stabs. The drumstick has two round holes." / "Encik Mynah has a beak, not fangs. And he was facing the drinks stall." / "Mr Musang only snacks at two in the morning. This was lunch." / "The lizard is fishing in the reservoir now, remember? And it has no fangs like those."
 
 **Nudges** (free): the drumstick on testimony 1, statement 3 before 3b appears: "'I saw it grab it!' Did he see where it went? Press him." The paw prints on testimony 2, statement 1: "'Most of lunch, anyway.' He hasn't said he never left. Keep listening." The crow's crust on testimony 2, statement 2: "That shows what a crow's beak does. Now show what's on the drumstick."
 
-**Wrong presents:** the drumstick on testimony 3: "The drumstick shows something bit it. Oyen already agrees." The drumstick elsewhere: "The drumstick shows what bit it and where it was found. This statement isn't about that." The paw prints elsewhere: "The paw prints show who was by table 12. This statement isn't about that." The crow's crust elsewhere: "The crust shows how a crow's beak bites. This statement isn't about that." The drinks stall: "The drinks stall is where Oyen naps. It doesn't show where he was at lunch."
+**Wrong presents:** every other present costs a leaf, with the line built from what the item shows and what the statement is about (see the rules above).
 
 **Break lines:** 1: "The drumstick was found under table 12. Nothing flew off with it!" 2: "Two neat round holes, and no stab marks. A crow's beak leaves V-shaped stabs, like on this crust. Those holes are from fangs." 3: "Round prints, four toes, no claws, in the chilli right by table 12. That's a cat's paw print."
 **Reveal:** Oyen looks at his chilli-red paws, then at the hornbill, and confesses ("It smelled so good"). The crow is free. This is the last case: the ending card shows all the freed animals at the bandstand at sunrise.
