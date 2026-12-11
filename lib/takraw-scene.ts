@@ -227,7 +227,8 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate) }));
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
-  if (live) { drawLaneTop(cx, g); drawMarker(cx, view, mate); } else MARKER.k = '';
+  // the tag shows only while play is on (not behind a drill card); it appears on the player at once, then glides
+  if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate); } else { MARKER.k = ''; TAG.k = ''; }
   if (live) drawFx(cx, g.fx);
   if (venue === 'voiddeck') drawRain(cx, view.t);
   cx.restore();

@@ -384,14 +384,18 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
     if (ph >= 50 && (!n || n.kind !== 'spike')) { m.keyUp('ArrowDown'); ph = 0; } };
   run(m, 90, () => m.G.st.drops >= 1 && tries >= 3);
   ok(m.G.st.drops >= 1 && tries >= 3 && still, `↓ held in the ring before Space calls the spike plays soft drops in a match (${m.G.st.drops} won in ${tries} calls) and never runs the spiker out of the ring`);
-  // the aim drill: held in the ring, → stops at the edge; a missed corner stays the target
+  // the aim drill: in the ring, a held → does not move Dora at all, though she can still step in to the gold; a missed
+  // corner stays the target; the serve drill waits for Space
   const r = fresh(13); r.startDrills(3); r.drillsReady(3); r.drillStart();
   ok(run(r, 4, () => r.snapshot().need?.kind === 'spike' && r.clock >= r.snapshot().need.showAt), 'the aim drill set');
-  r.A.dora.x = r.A.dora.tx = r.snapshot().need.x; r.A.dora.z = r.A.dora.tz = r.snapshot().need.z; run(r, 1 / 60);
-  r.keyDown('ArrowRight'); run(r, .6); const nn = r.snapshot().need;
-  ok(Math.abs(Math.hypot(r.A.dora.x - nn.x, r.A.dora.z - nn.z) - r.reachOf('spike')) < .02, 'an arrow held in the ring under the set stops Dora at its edge'); r.keyUp('ArrowRight');
+  { const n0 = r.snapshot().need; r.A.dora.x = r.A.dora.tx = n0.x - .3; r.A.dora.z = r.A.dora.tz = n0.z; run(r, 1 / 60);
+    r.keyDown('ArrowLeft'); run(r, .3); ok(Math.abs(r.A.dora.x - (n0.x - .3)) < .01, 'an arrow held in the ring under the set does not move Dora away from its middle'); r.keyUp('ArrowLeft');
+    r.keyDown('ArrowRight'); run(r, 1 / 15); ok(r.A.dora.x > n0.x - .3 + .05, 'but she can still step in toward the gold'); r.keyUp('ArrowRight'); }
   const tg = r.G.drill.target; r.press(); run(r, 3, () => r.G.drill.got === 1 || /corner/.test(r.call));
   if (r.G.drill.got === 0) { run(r, 3, () => r.snapshot().need?.kind === 'spike'); eq(r.G.drill.target, tg, 'a missed corner stays the target'); }
+  { const v = fresh(14); v.startDrills(6); v.drillsReady(6); v.drillStart();
+    ok(run(v, 2, () => v.snapshot().toss), 'the serve drill: Enzo holds the ball for the toss');
+    run(v, 12); ok(v.snapshot().toss && v.G.drill.got === 0 && !/corner\./.test(v.call), 'and waits for Space, never serving (and missing) by itself'); }
 }
 /* season two: the same seven clubs come back sharper once the Geckos are beaten, pays 35, keeps its own bests */
 {
