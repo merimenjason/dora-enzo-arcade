@@ -292,7 +292,7 @@ export default function LostAndFoundPage() {
     <div className="lf-scene">
       <img className="lf-bg" src={stageBg} alt="" draggable={false} />
       <At x={c.stage === 'bridge' ? 660 : 700} y={600} z={2}><Spr sheet="judge" i={poses.judge} h={250} className={'lf-judge-' + poses.judgeAnim} /></At>
-      <At x={c.stage === 'bridge' ? 840 : 940} y={628} z={3}><Spr sheet="goods" i={GOODS[s.ci]} h={c.n === 1 ? 165 : 150} title={`The lost ${c.item}`} className="lf-goods" /></At>
+      {!(screen === 'won' && c.n !== 3) && <At x={c.stage === 'bridge' ? 840 : 940} y={628} z={3}><Spr sheet="goods" i={GOODS[s.ci]} h={c.n === 1 ? 165 : 150} title={`The lost ${c.item}`} className="lf-goods" /></At>}
       {([0, 1] as const).map((who) => (
         <At key={who} x={who === 0 ? 165 : 1371} y={890} z={4} className={'lf-cl lf-cl-' + poses.cl[who].anim}>
           <span className={'lf-face' + (CL_FLIP[s.ci][who] ? ' lf-flip' : '')}><Spr sheet={CL_SHEET[s.ci]} i={poses.cl[who].f} h={440} /></span>
@@ -497,7 +497,7 @@ export default function LostAndFoundPage() {
                   <div className="lf-row lf-center"><Spr sheet="goods" i={GOODS[s.ci]} h={120} /></div>
                   <p className="lf-lead">Found at {c.found}. {c.claimants[0].name} and {c.claimants[1].name} both say it is theirs.</p>
                   <p className="lf-teach"><b>New:</b> {c.teach}</p>
-                  <p className="lf-small">Pressing is free. A wrong present costs one of the mousedeer&apos;s {MAX_PATIENCE} orchids of patience; run out and the hearing simply starts again, with the same pockets open.</p>
+                  <p className="lf-small">{c.n > 1 ? 'Pressing is free. ' : ''}A wrong present costs one of the mousedeer&apos;s {MAX_PATIENCE} orchids of patience; run out and the hearing simply starts again, with the same pockets open.</p>
                   <button type="button" className="lf-btn lf-main" autoFocus onClick={leaveIntro}>{s.phase === 'hearing' ? 'Back to the hearing' : 'Open the pockets'} <kbd>Enter</kbd></button>
                 </div>
               </div>
@@ -527,7 +527,7 @@ export default function LostAndFoundPage() {
                 <div className="lf-overlay lf-top">
                   <div className="lf-card" role="dialog" aria-label="Every case closed">
                     <h2>Every lost thing, home again</h2>
-                    <p className="lf-lead">The suitcase, the pram, Kopi, the durians and the camera bag are all back with their owners. The mousedeer files the logbook and treats everyone to teh tarik.</p>
+                    <p className="lf-lead">The suitcase, the pram, Kopi, the durians and the camera bag are all back with their owners. The mousedeer files the logbook, and Dora and Enzo treat everyone to teh tarik.</p>
                     <p className="lf-small">Stamps: {save.done.length}/{CASES.length} · Stars: {save.stars.length}/{CASES.length}</p>
                     <div className="lf-row">
                       <button type="button" className="lf-btn lf-main" autoFocus onClick={() => setScreen('log')}>Logbook</button>

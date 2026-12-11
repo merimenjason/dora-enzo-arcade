@@ -29,7 +29,7 @@ const F = (attr: string, value: string, kind?: Kind) => (kind ? { attr, value, k
 export const CASES: Case[] = [
   {
     id: 't1', n: 1, title: 'The blue suitcase', item: 'suitcase', found: 'T1 arrival belt', stage: 'counter',
-    newThing: 'Open, press, present',
+    newThing: 'Open and present',
     teach: 'Enzo opens five pockets. Then pick a statement and present an item that shows it can\'t be true.',
     claimants: [
       {
@@ -109,7 +109,7 @@ export const CASES: Case[] = [
   {
     id: 't3', n: 3, title: 'The pet carrier', item: 'pet carrier', found: 'T3 departure hall', stage: 'counter',
     newThing: 'Two halves together',
-    teach: 'Kopi nibbles paper, so some things are torn in two. Pick one half, then its other half, and present both together.',
+    teach: 'Kopi the tortoise nibbles paper, so some things are torn in two. Pick one half, then its other half, and present both together.',
     claimants: [
       {
         id: 'tapir', name: 'Teo the tapir', short: 'Teo', he: 'she', owner: true,
@@ -134,12 +134,12 @@ export const CASES: Case[] = [
       },
     ],
     pockets: [
-      I('photoL', 'half a photo (tapir)', 'lid pocket', 'a flat card', 'Half a photo, torn down the middle: a smiling tapir.', {}, 'photo'),
-      I('photoR', 'half a photo (tortoise)', 'side pocket', 'a flat card', 'Half a photo: a little tortoise in a party hat.', {}, 'photo'),
-      I('postL', 'half a postcard (house)', 'back pocket', 'a stiff card', 'Half a postcard: a wooden house on stilts in a jungle.', {}, 'postcard'),
-      I('postR', 'half a postcard (window)', 'front pocket', 'a stiff card', 'Half a postcard: a tortoise peeking out of a round window.', {}, 'postcard'),
-      I('drawL', 'half a drawing (egg)', 'mat pocket', 'a crinkly paper', 'Half a crayon drawing: a smiling tapir\'s head and a big egg in a nest of leaves.', {}, 'drawing'),
-      I('drawR', 'half a drawing (back)', 'strap pocket', 'a crinkly paper', 'Half a crayon drawing: a tapir\'s back and tail, sitting very still.', {}, 'drawing'),
+      I('photoL', 'half a photo (tapir)', 'lid pocket', 'a glossy photo card', 'Half a photo, torn down the middle: a smiling tapir.', {}, 'photo'),
+      I('photoR', 'half a photo (tortoise)', 'side pocket', 'a glossy photo card', 'Half a photo: a little tortoise in a party hat.', {}, 'photo'),
+      I('postL', 'half a postcard (house)', 'back pocket', 'a stiff postcard with a stamp', 'Half a postcard: a wooden house on stilts in a jungle.', {}, 'postcard'),
+      I('postR', 'half a postcard (window)', 'front pocket', 'a stiff postcard with a stamp', 'Half a postcard: a tortoise peeking out of a round window.', {}, 'postcard'),
+      I('drawL', 'half a drawing (egg)', 'mat pocket', 'crinkly crayon paper', 'Half a crayon drawing: a smiling tapir\'s head and a big egg in a nest of leaves.', {}, 'drawing'),
+      I('drawR', 'half a drawing (back)', 'strap pocket', 'crinkly crayon paper', 'Half a crayon drawing: a tapir\'s back and tail, sitting very still.', {}, 'drawing'),
       I('lettuce', 'lettuce', 'bottom pocket', 'something leafy and crunchy', 'A bag of fresh lettuce: tortoise lunch.', { food: 'lettuce' }),
     ],
     pairs: [
@@ -152,7 +152,7 @@ export const CASES: Case[] = [
   {
     id: 't4', n: 4, title: 'The bag of durians', item: 'durians', found: 'T4 heritage zone', stage: 'counter',
     newThing: 'Both of them fib',
-    teach: 'This time both of them fib. A fib about something else only cracks a claim; a fib about whose durians they are breaks it.',
+    teach: 'Both of them fib. A small fib only cracks a claim; a fib about whose durians they are breaks it.',
     whiteJudge: 'A fib, but not about whose durians they are. Your claim is cracked, Auntie, not broken.',
     claimants: [
       {
