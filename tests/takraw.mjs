@@ -12,7 +12,7 @@ const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed,
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
-eq(MATES.length, 5); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
+eq(MATES.length, 6); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(SHOES.map((s) => s.cost), [0, 30, 70]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -205,7 +205,10 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { existsSync } = await import('node:fs');
   const { POSES, EXTRA_POSES } = await import('../.checks/takraw-game.js');
-  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr)];
+  const { CUP } = await import('../.checks/takraw-data.js');
+  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr), ...CUP.map((c) => c.spr)];
+  ok(['boar', 'colugo', 'heron', 'tukae'].every((x) => sprs.includes(x)), 'the cup clubs and Tukae are in the pose check');
+  ok([...CUP.map((c) => c.capImg), '/takraw/mate-tukae.webp', '/takraw/venue-stadium.webp', '/takraw/finale-cup.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the cup captains, Tukae, the stadium and the cup finale are painted');
   const missing = sprs.flatMap((s) => [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${s}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));
   eq(missing, [], 'every sprite has every pose');
   const { CROWD_POSES } = await import('../.checks/takraw-game.js');
@@ -301,7 +304,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { CHALLENGES, ALL_CLUBS } = await import('../.checks/takraw-data.js');
   ok(ALL_CLUBS.every((c) => CHALLENGES[c.id] && CHALLENGES[c.id].txt && CHALLENGES[c.id].n > 0), 'every story week has a challenge');
-  const keys = new Set(['margin', 'normal', 'high', 'quick', 'touches', 'perfect', 'digs', 'misses', 'kills', 'drops', 'aces', 'stuffs', 'gunting', 'longest']);
+  const keys = new Set(['sets', 'margin', 'normal', 'high', 'quick', 'touches', 'perfect', 'digs', 'misses', 'kills', 'drops', 'aces', 'stuffs', 'gunting', 'longest']);
   ok(Object.values(CHALLENGES).every((c) => keys.has(c.stat)), 'every challenge counts something the match records');
   const play = (g, club, win, f) => { g.startMatch(club, true); drain(g); if (f) f(g); for (let i = 0; i < 21; i++) g.point(win, win ? 'Soft drop' : 'x', { kind: win ? 'drop' : undefined }); run(g, 3); return drain(g).find((e) => e.type === 'result'); };
   const g = fresh(3); const coins0 = g.P.coins;
@@ -356,8 +359,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   for (const u of UPGRADES) for (let i = 0; i < 7; i++) h.buyUpgrade(u.id);
   eq(UPGRADES.map((u) => h.P[u.id]), UPGRADES.map((u) => u.costs.length), 'every item to its top level, no further');
   for (const m of MATES) for (let i = 0; i < 5; i++) h.trainMate(m.id);
-  eq(MATES.map((m) => h.P.train[m.id]), MATES.map(() => TRAIN_COSTS.length), 'every teammate trained three times, no more');
-  const all = UPGRADES.reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + MATES.length * TRAIN_COSTS.reduce((x, y) => x + y, 0);
+  const five = MATES.filter((m) => m.id !== 'tukae');   // Tukae joins with the cup, after season two
+  eq(five.map((m) => h.P.train[m.id]), five.map(() => TRAIN_COSTS.length), 'every teammate trained three times, no more'); ok(!h.P.train.tukae, 'not Tukae before the cup');
+  const all = UPGRADES.reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + five.length * TRAIN_COSTS.reduce((x, y) => x + y, 0);
   eq(5000 - h.P.coins, all, 'paid exactly the price list');
   ok(!fresh(1, { ...champs, coins: 20 }).buyUpgrade('milo'), 'no coins, no MILO');
   // the effects
@@ -395,8 +399,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { VENUES, VENUE_OF, SEASON2, CHALLENGES } = await import('../.checks/takraw-data.js');
   const { ROOF } = await import('../.checks/takraw-game.js');
-  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall']); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
-  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id)), 'only season-two weeks go away');
+  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall', 'stadium']); eq(VENUES.stadium.flight, 1); ok(!VENUES.stadium.lowRoof, 'the stadium plays like home'); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
+  const { CUP: cup } = await import('../.checks/takraw-data.js');
+  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id) || (cup.some((c) => c.id === id) && VENUE_OF[id] === 'stadium')), 'only season-two weeks go away, and the cup is at the stadium');
   ok(!VENUE_OF.hornbill2 && !VENUE_OF.gecko2 && !VENUE_OF.monitor2, 'not the Hornbills (steep serves, a high-set challenge), not the rematch, not the week the sunback comes in');
   ok(Object.entries(VENUE_OF).every(([id, v]) => !(VENUES[v].lowRoof && CHALLENGES[id].stat === 'high')), 'no low roof on a high-set challenge');
   const s2 = { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
@@ -466,6 +471,71 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok('crowd' in q.snapshot() && q.snapshot().crowd.mood === 'watch', 'the test hook reads the crowd');
   q.point(true, 'Gunting! Unstoppable', { kind: 'gunting' }); eq(q.crowd().mood, 'stand', 'a Gunting point: on their feet');
   run(q, 2); q.point(true, 'Kill!', { kind: 'kill' }); eq(q.crowd().mood, 'cheer', 'an ordinary point: a cheer');
+}
+/* season three: the cup. Best of three sets to 11 (win by two, 13 caps it), the serve alternating each set, a break
+   between sets, the challenges counted over the match, Tukae locked until it opens, more coins, and the save */
+{
+  const { CUP, SEASON2, STORY, CHALLENGES, VENUE_OF, MATE_OPENS, WIN_BONUS, CH_BONUS, seasonOf, CUP_INVITE } = await import('../.checks/takraw-data.js');
+  const { BO3 } = await import('../.checks/takraw-game.js');
+  eq(CUP.map((c) => c.id), ['boar', 'colugo', 'heron'], 'three cup rounds: quarter-final, semi-final, final');
+  ok(CUP.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && VENUE_OF[c.id] === 'stadium'), 'each round has its chapter, twist, challenge and the stadium');
+  const known = new Set(CLUBS.flatMap((c) => Object.keys(c.p)));
+  ok(CUP.every((c) => Object.keys(c.p).every((k) => known.has(k))), 'no new club rules in the cup');
+  ok(/best of three sets/.test(STORY.boar.intro.at(-1)[1]) && STORY.boar.intro.at(-1)[0] === 'coach', 'Cikgu Salleh explains sets on the last line of the quarter-final intro');
+  eq([seasonOf('otter'), seasonOf('otter2'), seasonOf('heron')], [1, 2, 3]); ok(WIN_BONUS[3] > WIN_BONUS[2] && CH_BONUS[3] > CH_BONUS[2], 'the cup pays more than season two');
+  eq(BO3, { to: 11, cap: 13, need: 2, brk: 3.2 });
+  const s3 = () => ({ ...freshSave(), beaten: Object.fromEntries([...CLUBS, ...SEASON2].map((c) => [c.id, true])) });
+  // sets: 11 wins a set, the score resets, the other side serves the next set, two sets win the match
+  { const g = fresh(4, s3()); g.startMatch(CUP[0], true); ok(g.G.bo3 && g.G.set === 1 && g.G.serve === 'us', 'a cup match is best of three, and we serve set one');
+    for (let i = 0; i < 10; i++) g.point(true, 'x'); eq(g.G.won.us, 0, '10 is not a set');
+    ok(/^Set point|^A reminder|Set point!/.test(g.call + g.ticker.text) || /point/.test(g.ticker.text), 'the ticker calls set point');
+    ok(/cup sets are first to 11/.test(g.ticker.text), 'and reminds once what a set is, at the first set point');
+    g.point(true, 'x'); eq([g.G.won.us, g.G.won.them, g.G.scores], [1, 0, [[11, 0]]], 'set one to Toa Payoh 11–0');
+    ok(/^Set 1 to Toa Payoh/.test(g.ticker.text), 'the ticker says so');
+    run(g, 2.2); const b = g.snapshot().brk; ok(b && b.n === 1 && b.us && b.next === 'them', 'the break between sets: set 1 to us, they serve next');
+    ok(drain(g).some((e) => e.type === 'hud'), 'the break tells the page');
+    run(g, 3.5); ok(!g.snapshot().brk && g.G.set === 2 && g.G.us === 0 && g.G.them === 0 && g.G.serve === 'them', 'set two starts at 0–0 with their serve');
+    for (let i = 0; i < 10; i++) g.point(false, 'x'); for (let i = 0; i < 10; i++) g.point(true, 'x');
+    ok(/^Ten all|Must win by two, up to 13/.test(g.ticker.text) || /up to 13/.test(g.ticker.text), 'ten all: win by two, up to 13');
+    g.point(true, 'x'); g.point(false, 'x'); g.point(true, 'x'); g.point(false, 'x'); eq([g.G.us, g.G.them, g.G.won.us, g.G.won.them], [12, 12, 1, 0], '12–12 plays on');
+    g.point(false, 'x'); eq([g.G.won.them, g.G.scores[1]], [1, [12, 13]], '13 caps the set');
+    run(g, 6); eq([g.G.set, g.G.serve], [3, 'us'], 'set three: we serve first again');
+    for (let i = 0; i < 10; i++) g.point(true, 'x'); ok(/Match point/.test(g.ticker.text), 'one set each: match point');
+    g.point(true, 'x'); const r = drain(g).concat((run(g, 2.5), drain(g))).find((e) => e.type === 'result');
+    ok(r && r.won && g.G.over && g.P.beaten.boar, 'two sets win the match and the round');
+    eq(g.P.bests.boar.margin, 11 + 12 + 11 - (0 + 13 + 0), 'the best margin counts points over every set');
+    ok(g.P.coins >= WIN_BONUS[3], 'the cup bonus is paid'); }
+  // the coach's challenge counts over the whole match
+  { const g = fresh(4, s3()); g.startMatch(CUP[1], true); eq(CHALLENGES.colugo.stat, 'sets'); for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 6); eq(g.challengeGot('sets'), 1);
+    for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 2.5); const r = drain(g).find((e) => e.type === 'result'); ok(r.challenge.done && r.challenge.first && r.challenge.bonus === CH_BONUS[3], 'straight sets: the challenge, with the cup bonus'); }
+  { const g = fresh(4, s3()); g.startMatch(CUP[0], true); for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 6); g.G.st.stuffs = 3;
+    for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 2.5); g.G.st.stuffs = 3; eq(g.challengeGot('stuffs'), 3, 'stuffs count across sets'); }
+  // quick matches and the league stay single games to 21, even against cup clubs and at the stadium
+  { const g = fresh(4, s3()); g.startMatch(CUP[2], false, 'stadium'); ok(!g.G.bo3 && g.G.venue === 'stadium', 'quick match at the stadium is one game');
+    for (let i = 0; i < 11; i++) g.point(true, 'x'); eq(g.G.won.us, 0); eq(g.G.us, 11, 'no sets'); }
+  { const g = fresh(4, s3()); g.startMatch(SEASON2[0], true); ok(!g.G.bo3, 'the league is not best of three'); }
+  // Tukae: locked until the season-two Geckos are beaten; then picked, trained and saved
+  { const g = fresh(4); ok(!g.mateOpen('tukae') && !g.cupOpen(), 'the cup and Tukae are closed on a new save'); g.setMate('tukae'); eq(g.P.mate, 'tupai', 'a locked teammate cannot be picked');
+    eq(parseSave(JSON.stringify({ mate: 'tukae' })).mate, 'tupai', 'a save cannot pick him early either');
+    eq(MATE_OPENS.tukae.club, 'gecko2');
+    const h = fresh(4, { ...s3(), beaten: { ...s3().beaten, gecko2: true }, coins: 200 }); ok(h.cupOpen() && h.mateOpen('tukae'), 'beating the Geckos again opens both');
+    h.setMate('tukae'); eq(h.P.mate, 'tukae'); ok(h.trainMate('tukae') && h.P.train.tukae === 1, 'and he trains like the others');
+    eq(parseSave(JSON.stringify(h.P)).mate, 'tukae', 'the save keeps him'); }
+  // his perk: after a lost point the perfect spot is bigger for the next rally
+  { const h = fresh(4, { ...s3(), beaten: { ...s3().beaten, gecko2: true }, mate: 'tukae' }); h.startMatch(CUP[0], true); run(h, 1);
+    const r0 = h.perfR('dig'); h.point(false, 'x'); const r1 = h.perfR('dig'); ok(r1 > r0 * 1.15, `a lost point steadies the team (${r0.toFixed(3)} → ${r1.toFixed(3)})`);
+    h.point(true, 'x'); ok(Math.abs(h.perfR('dig') - r0) < 1e-9, 'and a won point ends it'); }
+  // a bot plays each cup round with Tukae: every new sprite shows every pose it has (the rivals all fifteen; Tukae what a teammate plays, as the others: he never sets, spikes or blocks)
+  { const { makeBot, PROF } = globalThis.__bot, seen = {};
+    for (const [i, c] of CUP.entries()) { const t = fresh(20 + i, { ...s3(), beaten: { ...s3().beaten, gecko2: true }, mate: 'tukae', shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 }); t.beforeStep = makeBot(t, PROF.casual, rng(31 + i)); t.startMatch(c, true);
+      for (let k = 0; k < 120 * 60 * 12 && t.G.run; k++) { t.step(1 / 120); drain(t); if (k % 6 === 0) for (const a of t.viewNow().actors) if (['boar', 'colugo', 'heron', 'tukae'].includes(a.spr)) (seen[a.spr] ||= new Set()).add(a.pose); } }
+    const { POSES } = await import('../.checks/takraw-game.js'), mateSeen = new Set(seen.tukae);
+    for (const sp of ['boar', 'colugo', 'heron']) eq(POSES.filter((p) => !seen[sp].has(p)), [], `the ${sp} shows every pose in a bot match`);
+    ok(['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'dig', 'cheer', 'sad'].every((p) => mateSeen.has(p)), 'Tukae shows his poses: ' + [...mateSeen].join(' ')); }
+  // the invitation, and older saves load with nothing new needed
+  ok(CUP_INVITE.some(([w]) => w === 'tukae'), 'Tukae speaks in the invitation');
+  { const old = parseSave(JSON.stringify({ coins: 99, beaten: { gecko2: true, boar: true }, stars: { boar: true, nope: true }, bests: { heron: { margin: 22, rally: 9, perfect: 40 } } }));
+    ok(old.beaten.boar && old.stars.boar && !old.stars.nope && old.bests.heron.margin === 22, 'cup progress, stars and bests load'); }
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }

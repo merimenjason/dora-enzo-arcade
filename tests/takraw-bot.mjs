@@ -3,17 +3,20 @@
 // against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
 //     [--kit mid] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--daily [--days N] [--from YYYY-MM-DD]]
+//     [--season3] [--mate tukae]
 // --daily plays the daily rally instead: one game to 11 a day for N days from a fixed date (never today, so CI is
 // stable), each on the day's club, court and dice, and checks wins, minutes and coins a minute against the story.
+// --season3 plays the three cup rounds as the story plays them: best of three sets to 11, at the stadium, from a save
+// with both seasons won; the score printed is in sets, and each run reports the minutes and the coach's challenges met.
 // --kit mid plays with the kit a player has by season two (Asics, level 2 of the first five upgrades); --venue picks the
 // court (`story` plays each week where the league plays it, the default with --season2); --sunback is the share of
 // spike calls the bot makes with X, early enough to count.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS as S1, SEASON2, VENUE_OF } from '../.checks/takraw-data.js';
+import { CLUBS as S1, CUP, SEASON2, VENUE_OF } from '../.checks/takraw-data.js';
 import { addDays, dailyOf, DAILY_GOALS } from '../.checks/takraw-daily.js';
 
-const season2 = process.argv.includes('--season2'), CLUBS = season2 ? SEASON2 : S1;
+const season2 = process.argv.includes('--season2'), season3 = process.argv.includes('--season3'), CLUBS = season3 ? CUP : season2 ? SEASON2 : S1;
 /** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
 export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 } };
 
@@ -57,13 +60,16 @@ export function makeBot(g, P, random, sun = 0) {
 
 /** one quick match from a fresh save; returns the score and the point log */
 export function play(ci, profile = 'casual', seed = 1, o = {}) {
-  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}) };
+  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
+    ...(season3 ? { beaten: Object.fromEntries([...S1, ...SEASON2].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}) };
   const g = createTakraw({ seed, save }), P = PROF[profile];
   if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0);
   const v = o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue;
-  if (o.daily) g.startMatch(o.daily.club, false, undefined, o.daily); else g.startMatch(CLUBS[ci], false, v || 'home');
-  let steps = 0, done = false, daily = null;
-  while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') { done = true; daily = e.daily || null; } g.events.length = 0; }
+  if (o.daily) g.startMatch(o.daily.club, false, undefined, o.daily); else g.startMatch(CLUBS[ci], o.story ?? season3, v || 'home');
+  let steps = 0, done = false, daily = null, ch = null;
+  while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') { done = true; daily = e.daily || null; ch = e.challenge; } g.events.length = 0; }
+  // a cup match is scored in sets (`setScores` holds each set); a quick, league or daily match in points
+  if (g.G.bo3) return { us: g.G.won.us, them: g.G.won.them, setScores: g.G.scores, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, ch, coins: g.P.coins };
   return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, daily, coins: g.P.coins };
 }
 
@@ -100,7 +106,7 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
-  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 ? 'story' : 'home'), sun: +arg('--sunback', 0) };
+  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 || season3 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai') };
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {
@@ -109,13 +115,24 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const won = rows.filter((r) => r.us > r.them).length, mean = (k) => (rows.reduce((a, r) => a + r[k], 0) / rows.length).toFixed(1);
     console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
     for (const r of rows) assert.ok(r.done, `${CLUBS[ci].id} seed match finished`);
+    if (season3) { const w = rows.filter((r) => r.us > r.them), chal = w.filter((r) => r.ch && r.ch.done).length;
+      console.log(`           sets ${rows.map((r) => r.setScores.map(([a, b]) => `${a}-${b}`).join(',')).join('  ')}\n           coach's challenge met in ${chal}/${w.length} wins`); }
   }
   // the prototype's baseline: a casual player beats the first six clubs and finds the Geckos close; standing still loses
-  if (profile === 'casual') for (const [id, rows] of Object.entries(res)) {
+  // the cup: the quarter-final is won most of the time, the semi about half, the final less; the good bot wins them all.
+  // Tuned for a season-two champion's kit (`--kit mid`): by the cup a player has won 14 weeks of coins
+  if (season3 && profile === 'casual' && !quick && o.kit === 'mid') for (const [id, rows] of Object.entries(res)) {
+    const won = rows.filter((r) => r.us > r.them).length / rows.length, [lo, hi] = { boar: [.6, 1], colugo: [.3, .8], heron: [.2, .65] }[id];
+    assert.ok(won >= lo && won <= hi, `the cup's ${id} round for a casual player: ${won} not in ${lo}–${hi}`);
+  }
+  if (season3 && profile === 'good') for (const [id, rows] of Object.entries(res)) assert.ok(rows.filter((r) => r.us > r.them).length / rows.length >= (quick ? .6 : .75), `a good player wins the cup's ${id} round`);
+  if (season3 && profile === 'casual' && quick) for (const [id, rows] of Object.entries(res)) assert.ok(rows.some((r) => r.us > r.them) || id === 'heron', `a casual player can win the cup's ${id} round`);
+  if (!season3 && profile === 'casual') for (const [id, rows] of Object.entries(res)) {
     const won = rows.filter((r) => r.us > r.them).length / rows.length;
     if (id.startsWith('gecko')) assert.ok(won >= .2 && won <= .95, `the Geckos are close for a casual player (${won})`);
     else assert.ok(won >= (quick ? .5 : .75), `a casual player beats the ${id} (${won})`);
   }
-  if (profile === 'idle') for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 10, `standing still loses to the ${id} (${r.us}–${r.them})`);   // touches play themselves, so balls hit straight at a still player and rival errors still score
+  if (profile === 'idle' && season3) for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them === 2 && r.us === 0 && r.setScores.every(([a]) => a <= 8), `standing still loses the cup's ${id} round in straight sets`);
+  if (profile === 'idle' && !season3) for (const [id, rows] of Object.entries(res)) for (const r of rows) assert.ok(r.them > r.us && r.us <= 10, `standing still loses to the ${id} (${r.us}–${r.them})`);   // touches play themselves, so balls hit straight at a still player and rival errors still score
   console.log(`takraw bots: ${profile} thresholds hold`);
 }
