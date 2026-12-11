@@ -4,6 +4,37 @@ Ideas for future games that haven't been built yet, newest first. Each comes wit
 
 Painted mock-ups (Codex) are in [`ideas/`](ideas/). There is a page with all of them and their interfaces at https://claude.ai/artifact/4jSWyhexvhzJtC67u7UUzM (private to the owner).
 
+## More Haw Par games (11-12-2026)
+
+Four pitches for games in the Haw Par Villa world that aren't metroidvanias, all in the painted-concrete look of Haw Par Afterhours. The user picked **Court Clerk**, built as game 133 (`docs/court-clerk.md`). The other three are below. Page with all four: https://claude.ai/artifact/PoUH1h2uvKSbuYNdzaqCyr (private to the owner).
+
+### Night Repaint (recommended)
+
+Mock-up: `ideas/haw-par-repaint.webp`.
+
+A calm restoration puzzle. After closing, Dora and Enzo repaint the villa's faded statues: each diorama is half chalky and peeling, and an old picture postcard shows how it should look. The paint tins are limited, so you plan which colour goes where; some postcards are sepia, so the story tells you the colour. Finishing a diorama plays its fable. One diorama a night: the White Snake, the Eight Immortals, the Laughing Buddha, the tiger, then the Ten Courts gate. The real statues are repainted by hand and their colours drift between repaints, which is the hook.
+
+- **Dora:** paints, from a trestle, in paint-spattered denim overalls.
+- **Enzo:** holds the postcard and spots what's wrong, in a khaki groundskeeper shirt.
+
+### Meng Po's Soup Stall
+
+Mock-up: `ideas/haw-par-soup.webp`.
+
+A time-management cooking game, played for laughs. At the end of the Ten Courts every soul drinks Meng Po's soup of forgetting before the Wheel of Rebirth, and Dora and Enzo run the stall. Souls queue holding their verdicts and each wants a different bowl; the bowl decides what they come back as (a greedy uncle returns as a pigeon on the wheel). A lunch rush, a festival night, then Meng Po's inspection.
+
+- **Dora:** ladles and tops the bowls, in a white hawker apron with a red towel.
+- **Enzo:** carries the trays, in a blue apron.
+
+### Eight Immortals Cross the Sea
+
+Mock-up: `ideas/haw-par-immortals.webp`.
+
+A turn-based crossing puzzle with no timing. In the legend each immortal crosses the sea on their own treasure; here the sea is a board of painted cement waves. Plan each treasure's moves, then press go and watch: the fan blows others sideways, the gourd carries two, the flute calms a row of waves. Short boards that add one treasure at a time, up to all eight.
+
+- **Dora:** rides along and picks the order, in a striped sailor top.
+- **Enzo:** waits on the shore with the passengers, in a yellow rain cape.
+
 ## Metroidvanias (11-12-2026)
 
 Five pitches for a 2D side-view metroidvania set in Singapore. The user picked **Haw Par Afterhours** (art style approved) and **Marina Bay Sands: The Ship** (art style under review), to be built in parallel. Shared rules for both: direct controls with no momentum, a fixed camera per room (the screen flips between rooms, it doesn't scroll), one new ability or rule per area, a full animation set for every action, and a blind first-timer playtest of every room before handover.
