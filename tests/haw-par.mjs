@@ -6,7 +6,7 @@
 // puzzle has a cue a first-timer can see. Run after compiling the engine into .checks/ (npm test does).
 import assert from 'node:assert/strict';
 import { createHawPar, parseSave, freshSave, SAVE_KEY, ST_SIZE, T, COLS, ROWS, W, H, INTRO } from '../.checks/haw-par-game.js';
-import { ROOMS, KEEPSAKES, FINALE, AREAS, START_ROOM } from '../.checks/haw-par-world.js';
+import { ROOMS, KEEPSAKES, FINALE, AREAS, START_ROOM, roomFor } from '../.checks/haw-par-world.js';
 import { roomGraph, reachable, entryBody, standAt, explore, hazardAt, roomSpace, simulate, K } from '../.checks/haw-par-plan.js';
 import { blocked, onFloor, HW, HH, LOW_H } from '../.checks/haw-par-phys.js';
 
@@ -33,7 +33,7 @@ function at(g, id, x, y, face = 1) {
   if (ROOMS[id].boss) g.P.seen.push('boss:' + ROOMS[id].boss.id);
   g.loadRoom(id); g.G.mode = 'play'; g.G.dialog = null;
   g.placeHeroes((x + 0.5) * T, (y + 1) * T, face);
-  g.G.calm = 0; // as if they had been here a while: the statues are already moving
+  g.G.calm = 0; for (const s of g.G.st) s.calm = 0; // as if they had been here a while: the statues are already moving
   return g;
 }
 
@@ -252,13 +252,13 @@ const oxRoom = (col = 9) => { const g = at(game(), 'c1b', col, 16, 1); const s =
   for (const off of [10, 40, 70]) {
     const g = at(game(), 'c2a', 6, 16, 1), s = g.G.st.find((q) => q.id === 'o1'), m = ents(ROOMS.c2a, 'mark').find((q) => q.id === 'c2a1');
     const d = g.G.heroes.dora.b, mid = (m.x + m.w / 2) * T;
-    s.x = m.x * T - off - 84; s.st = 'stun'; s.t = s.tm = 3; s.face = 1; d.x = s.x - 80; d.face = 1;
+    s.x = m.x * T - off - 133; s.st = 'stun'; s.t = s.tm = 3; s.face = 1; d.x = s.x - 80; d.face = 1;
     press(g, 'KeyX'); ticks(g, 90);
     eq(s.x, mid, `a slide ending ${off} px short of the mark is pulled onto its middle`);
   }
   {
     const g = at(game(), 'c2a', 6, 16, 1), s = g.G.st.find((q) => q.id === 'o1'), m = ents(ROOMS.c2a, 'mark').find((q) => q.id === 'c2a1');
-    s.x = m.x * T - 2.2 * T - 84; s.st = 'stun'; s.t = s.tm = 3; const d = g.G.heroes.dora.b; d.x = s.x - 80; d.face = 1;
+    s.x = m.x * T - 2.2 * T - 133; s.st = 'stun'; s.t = s.tm = 3; const d = g.G.heroes.dora.b; d.x = s.x - 80; d.face = 1;
     press(g, 'KeyX'); ticks(g, 90);
     ok(s.x < m.x * T - T, 'a slide that ends well short of the mark stays where it stops');
   }
@@ -504,12 +504,25 @@ for (const room of Object.values(ROOMS).filter((r) => r.boss)) {
     const pp = B.perches[g.G.boss.perch];
     g.G.st = []; g.G.shots = []; g.G.hearts = 8;
     g.placeHeroes((pp.strike[0] + 1) * T, (pp.strike[1] + 1) * T, 1);
+    if (i === B.hp - 1) {
+      // the last knock: a shot in the air, a summoned guard dizzy and one painted, and two hearts left
+      g.G.hearts = 2; g.G.shots = [{ k: 'seal', x: 600, y: 300, vx: 0, vy: 0, w: 34, h: 34, t: 0, mx: 600, my: 816, warn: 1.5, live: true }];
+      const z = { vx: 0, vy: 0, face: -1, t: 5, tm: 5, l: 0, r: W, hop: 1, ground: true, boss: true, shake: 0, hitT: 0, kx: 0, calm: 0, sp: 1 };
+      g.G.st.push({ ...z, id: 'bx', kind: 'ox', x: 300, y: 17 * T, st: 'stun' }, { ...z, id: 'by', kind: 'ox', x: 500, y: 17 * T, st: 'frozen' });
+    }
     press(g, 'KeyX'); ticks(g, 12);
     eq(g.G.boss.hp, B.hp - i - 1, `${room.id}: knock ${i + 1} lands from the bench`);
     ticks(g, 75);
   }
   while (g.G.dialog) g.advance();
   ok(g.P.flags[B.flag], `${room.id}: three knocks from the bench and ${B.name} gives his pass`);
+  // beaten: nothing in his court can hurt any more, the hearts are full, and the way on does not need his guards
+  eq(g.G.hearts, g.maxHearts(), `${room.id}: beating the judge fills the hearts`);
+  eq(g.G.shots.length, 0, `${room.id}: his shots are gone`);
+  ok(!g.G.st.some((q) => q.boss && q.st !== 'frozen'), `${room.id}: his lively guards are gone`);
+  const step = g.G.st.find((q) => q.id === 'by');
+  if (step) { g.placeHeroes(step.x - 80, step.y, 1); g.G.hearts = 3; press(g, 'KeyX'); ticks(g, 400); ok(step.st === 'frozen' && g.G.hearts === 3, `${room.id}: a painted guard of a beaten judge stays a step, even knocked`); }
+  if (room.after) ok(room.after.ladders.every(([c, r0]) => g.G.room.grid[r0][c] === 'H'), `${room.id}: his court has its ladder the moment he is beaten`);
   ok(ents(room, 'gate').every((gt) => g.G.open[gt.id]), `${room.id}: his door opens`);
   if (B.id === 'b4') ok(g.P.flags.craneFree, 'judge 4 frees the crane');
   ok(ents(room, 'hint').some((h) => h.noflag === B.flag), `${room.id}: a hint says how to reach his bench`);
@@ -610,12 +623,74 @@ for (const room of Object.values(ROOMS)) {
   if (room.dark) ok(ents(room, 'hint').some((h) => /lantern/i.test(h.text)) || (room.intro ?? []).some((l) => /lantern/i.test(l.text)), `${room.id}: a dark room says to raise the lantern`);
 }
 
+/* ---------- fourth blind playtest: no softlock after a judge, words, the knock, menus ---------- */
+{
+  // a shrine just past the Second King, and the Dark Gap says how it works the moment you come in
+  ok(ents(ROOMS.c3a, 'shrine').length === 1, 'the Lantern Boy\'s room has a shrine, just past the Second King');
+  const g = game(['lantern'], { b1: true }); g.P.seen.push('c3b'); g.enterVia('c3b', '1');
+  ok(/lantern light/.test(g.G.cap?.text ?? ''), 'entering the Dark Gap says the ledges need the lantern');
+  ok(ROOMS.c3b.grid[13].slice(16, 20) === 'LLLL', 'the Dark Gap\'s first lantern ledge is four tiles wide');
+  // falling there costs one heart and puts her back on the last ledge, not at a shrine
+  const g2 = at(game(['lantern'], { b1: true }), 'c3b', 24, 12, -1); g2.G.safe = { x: 24.5 * T, y: 13 * T }; const h0 = g2.G.hearts;
+  g2.G.heroes.dora.b.x = 10 * T; g2.G.heroes.dora.b.y = 19 * T; ticks(g2, 30);
+  ok(g2.G.room.id === 'c3b' && g2.G.hearts === h0 - 1 && g2.G.mode === 'play', 'a fall in the Dark Gap costs one heart and puts her back on the ledge');
+}
+{
+  // flavour never takes a rule's or a hint's place, and each soul speaks once
+  const g = at(game(), 'c1b', 3, 11, -1); ticks(g, 3);
+  ok(g.G.cap?.flav, 'a soul\'s line is flavour');
+  g.G.heroes.dora.b.x = 12 * T; g.G.heroes.dora.b.y = 17 * T; ticks(g, 2);
+  ok(!g.G.cap?.flav, 'a hint takes the place of a soul\'s line');
+  const g2 = at(g, 'c1b', 3, 11, -1); g2.G.cap = null; ticks(g2, 3);
+  ok(!/^A soul/.test(g2.G.cap?.text ?? ''), 'a soul speaks once: not again on the way back');
+  const g3 = at(game(), 'c1b', 3, 11, -1); ticks(g3, 3); g3.enterVia('c2a', '1');
+  ok(!g3.G.cap?.flav && /gold marks/.test(g3.G.cap?.text ?? ''), 'a soul\'s line does not follow her into the next room, where the room\'s rule shows');
+  // the First Court's objective is its own puzzle from the first frame, never the judge's
+  const g4 = game(); g4.P.seen.push('c1a', 'c1b'); g4.enterVia('c1a', '1'); g4.enterVia('c1b', '1');
+  ok(/gold mark/.test(g4.snapshot().goal), 'in the Hall of the Mirror before the First Court is solved, the goal is still the First Court');
+}
+{
+  // every knock swings visibly, and says when it misses
+  const g = at(game(), 'c1a', 4, 16, 1); g.G.st = [];
+  press(g, 'KeyX'); ticks(g, 6);
+  ok(g.G.swing && !g.G.swing.hit, 'a knock at nothing shows a miss');
+  const g2 = at(game(), 'c1a', 4, 16, 1), s = g2.G.st[0], d = g2.G.heroes.dora.b; s.x = d.x + 100 + 22; s.st = 'rest'; s.t = 9;
+  press(g2, 'KeyX'); ticks(g2, 6);
+  ok(g2.G.swing?.hit && s.st === 'stun', 'a knock lands on a statue whose edge is 100 px off');
+  // a dizzy statue knocked again slides far: about three tiles
+  const x0 = s.x; d.x = s.x - 70; ticks(g2, 20); press(g2, 'KeyX'); ticks(g2, 120);
+  ok(s.x - x0 > 2.4 * T, `a knocked dizzy statue slides about three tiles (${Math.round(s.x - x0)} px)`);
+  // a charger never charges in the first moments after she comes in
+  const g3 = game(); g3.P.seen.push('c2a'); g3.enterVia('c2a', '1'); while (g3.G.dialog) g3.advance();
+  const o = g3.G.st.find((q) => q.id === 'o1'); let first = -1;
+  for (let i = 0; i < 240 && first < 0; i++) { g3.tick(); if (o.st === 'charge') first = i; }
+  ok(first < 0 || first >= 2.3 * 60, `Ox-Head waits before his first charge after she enters (${first} ticks)`);
+  // walking into a painted statue says it is a step
+  const g5 = at(game(), 'c1a', 4, 16, 1), q = g5.G.st[0], d5 = g5.G.heroes.dora.b; q.x = d5.x + 70; q.st = 'frozen';
+  g5.key('ArrowRight', true); ticks(g5, 40); g5.key('ArrowRight', false);
+  ok(/now it's a step/.test(g5.G.cap?.text ?? ''), 'walking into a painted statue says it is a step to jump on');
+  // on a ladder a little short of the top, Left steps off onto the floor beside it
+  const gl = at(game(['lantern'], { b1: true }), 'c3a', 6, 16, -1), lb = gl.G.heroes.dora.b;
+  lb.x = 6.5 * T; lb.y = 13 * T + 4; lb.climb = true; lb.ground = false;
+  gl.key('ArrowLeft', true); ticks(gl, 20); gl.key('ArrowLeft', false);
+  ok(!lb.climb && lb.y === 13 * T && lb.x < 6 * T, `Left near the top of a ladder steps off onto the ledge (${Math.round(lb.x)},${Math.round(lb.y)})`);
+  // a jump that just misses the top of a wall she is running into is lifted onto it (from the Second Court's guard step)
+  const gj = at(game(), 'c2a', 20, 12, 1), gq = gj.G.st.find((q) => q.id === 'g1'); gj.G.st = [gq];
+  gq.x = 20.5 * T; gq.y = 13 * T; gq.st = 'frozen'; gj.placeHeroes(20 * T, 13 * T - 72, 1); gj.G.calm = 0; ticks(gj, 5);
+  gj.key('ArrowRight', true); gj.key('Space', true); ticks(gj, 15); gj.key('Space', false); ticks(gj, 60); gj.key('ArrowRight', false);
+  eq(gj.G.heroes.dora.b.y, 10 * T, 'a full jump right from the guard step reaches the high block');
+  // the Second Court's ledge guard always has room behind him on the ledge
+  const gd = ents(ROOMS.c2a, 'statue').find((e) => e.id === 'g1');
+  ok(gd.l >= 16, 'the ledge guard\'s walk leaves two tiles of ledge behind him');
+}
+
 /* ---------- the map, stage by stage ---------- */
 // What can be done in a room from each way in, with a state of abilities and flags. A room is one standing graph
 // built from all its ways in at once; marks a hero can reach are taken as solved (a statue frozen on them is then
 // a step, and their gates are open). Cached on what in the state the room cares about.
 const gateOpen = (g, st) => { const n = g.need; return n.mark ? !!st.flags['mark:' + n.mark] : n.flag ? !!st.flags[n.flag] : st.abil.includes(n.abil); };
-const markStatue = (room, m) => [...ents(room, 'statue'), ...(room.boss?.summon ? [room.boss.summon] : [])].find((s) => s.y === m.y && s.l <= m.x + m.w - 1 && s.r >= m.x);
+// a judge's summoned guards only exist while he is unbeaten: after that a mark needs a statue of the room's own
+const markStatue = (room, m, st) => [...ents(room, 'statue'), ...(room.boss?.summon && !st.flags[room.boss.flag] ? [room.boss.summon] : [])].find((s) => s.y === m.y && s.l <= m.x + m.w - 1 && s.r >= m.x);
 function entriesOf(room) {
   const out = Object.keys(room.exits).map((k) => ['x' + k, entryBody(room, k)]);
   for (const d of ents(room, 'door')) out.push(['d:' + d.id, standAt(d.x, d.y)]);
@@ -626,14 +701,15 @@ const cache = new Map();
 let explored = 0;
 function canIn(room, st) { return { pounce: st.abil.includes('pounce'), staff: st.abil.includes('staff'), slither: st.abil.includes('slither'), dj: st.abil.includes('crane') && (!!room.mural || !!st.flags.craneFree) }; }
 function analyse(id, st, solved) {
-  const room = ROOMS[id], can = canIn(room, st);
+  const room = roomFor(id, st.flags), can = canIn(room, st);
   const dark = room.grid.some((r) => r.includes('L')) && st.abil.includes('lantern');
   const gates = ents(room, 'gate').filter((g) => !gateOpen(g, st) && !(g.need.mark && solved.includes(g.need.mark))).map((g) => g.id);
   const doors = ents(room, 'door').filter((d) => d.inside && st.flags['door:' + d.id]).map((d) => d.id);
-  const key = `${id}|${JSON.stringify(can)}|${dark}|${gates}|${doors}|${solved}`;
+  const beaten = room.boss ? !!st.flags[room.boss.flag] : false;
+  const key = `${id}|${JSON.stringify(can)}|${dark}|${gates}|${doors}|${solved}|${beaten}`;
   if (cache.has(key)) return cache.get(key);
   const boxes = ents(room, 'gate').filter((g) => gates.includes(g.id)).map((g) => ({ x: g.x * T + 6, y: g.y * T, w: T - 12, h: g.h * T }));
-  for (const mid of solved) { const m = ents(room, 'mark').find((e) => e.id === mid), z = ST_SIZE[markStatue(room, m).kind]; boxes.push({ x: (m.x + m.w / 2) * T - z.fw / 2, y: (m.y + 1) * T - z.fh, w: z.fw, h: z.fh }); }
+  for (const mid of solved) { const m = ents(room, 'mark').find((e) => e.id === mid), z = ST_SIZE[markStatue(room, m, st).kind]; boxes.push({ x: (m.x + m.w / 2) * T - z.fw / 2, y: (m.y + 1) * T - z.fh, w: z.fw, h: z.fh }); }
   const tags = new Map(); // node → things done there
   const tag = (i, t) => { let s = tags.get(i); if (!s) tags.set(i, (s = new Set())); s.add(t); };
   const near = (b, x, y, rx, ry) => Math.abs((x + 0.5) * T - b.x) < rx && Math.abs((y + 1) * T - b.y) < ry;
@@ -645,7 +721,7 @@ function analyse(id, st, solved) {
     for (const a of ents(room, 'abil')) if (Math.abs((a.x + 0.5) * T - b.x) < 90 && Math.abs((a.y + 1) * T - b.y) < 60) tag(i, 'a:' + a.a);
     for (const d of ents(room, 'door')) if (near(b, d.x, d.y, T * 0.9, T) && (!d.inside || st.flags['door:' + d.id])) tag(i, 'd:' + d.id);
     if (room.boss) for (const p of room.boss.perches) { const [x, y, w, hh] = p.strike; if (b.x > x * T && b.x < (x + w) * T && b.y > y * T && b.y <= (y + hh) * T + 1) tag(i, 'strike'); }
-    for (const m of ents(room, 'mark')) if (markStatue(room, m) && Math.abs(b.y - (m.y + 1) * T) < 1 && b.x > (m.x - 3) * T && b.x < (m.x + m.w + 3) * T) tag(i, 'm:' + m.id);
+    for (const m of ents(room, 'mark')) if (markStatue(room, m, st) && Math.abs(b.y - (m.y + 1) * T) < 1 && b.x > (m.x - 3) * T && b.x < (m.x + m.w + 3) * T) tag(i, 'm:' + m.id);
   };
   const E = entriesOf(room);
   const G = roomGraph({ room, boxes, can, lantern: dark }, E.map((e) => e[1]), visit);
@@ -693,6 +769,7 @@ const ORDER = [['flag', 'b1'], ['abil', 'lantern'], ['flag', 'b2'], ['abil', 'cr
 const AREA_OF = { lantern: 'c34', crane: 'mural', pounce: 'c56', staff: 'c78', slither: 'c910' };
 const st = { abil: [], flags: {} };
 let shrine = `${START_ROOM}|s:s0`, prevW = null;
+const allShrines = new Set(), allRooms = new Set();
 const stageLog = [];
 for (const [kind, what] of ORDER) {
   let W = null, found = null;
@@ -732,6 +809,28 @@ for (const [kind, what] of ORDER) {
   while (q.length && !best) { const n = q.shift(), e = W.get(n); if (!e) continue; const s = [...e.got].find((t) => t.startsWith('s:')); if (s) { best = `${n.split('|')[0]}|${s}`; break; } for (const o of e.out) if (!seen.has(o)) { seen.add(o); q.push(o); } }
   if (best) shrine = best;
   prevW = W;
+  // no softlocks: with this stage's new ability or beaten judge, from EVERY shrine reached so far (where a knock-out or
+  // Continue puts you), every room reached so far can still be reached
+  for (const [n] of W) if (n.includes('|s:')) allShrines.add(n);
+  for (const r of rooms) allRooms.add(r);
+  for (const sh of allShrines) {
+    const st3 = { abil: [...st.abil], flags: { ...st.flags } };
+    let got = new Set();
+    for (let pass = 0; pass < 3; pass++) got = new Set([...world(sh, st3).keys()].map((n) => n.split('|')[0]));
+    const lost = [...allRooms].filter((r) => !got.has(r));
+    eq(lost, [], `after ${kind} ${what ?? ''}: from the shrine ${sh}, every room reached so far is still reachable`);
+  }
+}
+// after the Second King, his court keeps a ladder up to the way on: the Ox-Heads he summoned are gone for good
+{
+  const after = { abil: [], flags: { b1: true, 'mark:b1': true } };
+  ok(roomFor('b1', after.flags).grid[14][23] === 'H' && ROOMS.b1.grid[14][23] !== 'H', 'b1: a ladder stands up to the ledge only once the judge is beaten');
+  ok(roomFrom('b1', 'x1', after).got.has('x2'), 'b1 after the judge: from the Queue Hall up to the Third Court, with no Ox-Head to paint');
+  ok(roomFrom('b1', 'x2', after).got.has('x1'), 'b1 after the judge: back down to the Queue Hall');
+  for (const id of ['b1', 'b3', 'c10a']) for (const [e] of entriesOf(ROOMS[id])) {
+    const b = ROOMS[id].boss, got = roomFrom(id, e, { abil: ['lantern', 'crane', 'pounce', 'staff', 'slither'], flags: { [b.flag]: true, craneFree: true } }).got;
+    ok(Object.keys(ROOMS[id].exits).every((k) => got.has('x' + k)), `${id} after its judge: every way out from ${e}`);
+  }
 }
 // after the Fourth King, his court goes both ways: down the ledges to c4b, and back up the ladder to c4a
 {

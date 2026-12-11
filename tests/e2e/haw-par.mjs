@@ -53,6 +53,7 @@ const noSideways = async (where) => ok(await page.evaluate(() => document.docume
 const watch = () => page.evaluate(() => { window.__seen = new Set(); clearInterval(window.__seenT); window.__seenT = setInterval(() => { const s = window.__hawpar(); window.__seen.add(s[s.lead].anim); window.__seen.add('act:' + s[s.lead].act); }, 8); });
 const seen = () => page.evaluate(() => [...window.__seen]);
 const dbg = (fn, arg) => page.evaluate(fn, arg);
+const T = 48;
 /** put both heroes on open floor in a room, at rest, with full hearts */
 const placeAt = (room, x, y) => dbg(([room, x, y]) => { window.__hawparDebug.goto(room, x, y); }, [room, x, y]);
 const settle = () => wait(400);
@@ -230,9 +231,28 @@ await watch(); await hold('ArrowDown', 400);
 ok((await seen()).includes('slither'), 'Down slithers once the White Snake has woken');
 await settle();
 
+// ── the knock lands at its stated reach, turns her to the statue, and shows a miss when there is nothing there
+for (const [off, side] of [[100, 1], [90, -1]]) {
+  await placeAt('c1a', 8 * T, 17 * T); await settle();
+  await dbg(([off, side]) => { const g = window.__hawparDebug.g, d = g.G.heroes.dora.b, s = g.G.st[0]; g.G.st = [s]; s.x = d.x + side * (off + 22); s.y = d.y; s.st = 'rest'; s.t = 30; s.calm = 30; d.face = 1; g.G.calm = 0; }, [off, side]);
+  await page.keyboard.press('KeyX'); await wait(250);
+  s = await snap();
+  ok(s.statues[0].st === 'stun', `X (a real key) knocks a statue whose edge is ${off} px ${side > 0 ? 'ahead' : 'behind'}`);
+  ok(s.dora.face === side, 'she turns to the statue she knocks');
+}
+await placeAt('c1a', 8 * T, 17 * T); await settle(); await dbg(() => { window.__hawparDebug.g.G.st = []; });
+await dbg(() => { window.__miss = false; clearInterval(window.__missT); window.__missT = setInterval(() => { const w = window.__hawparDebug.g.G.swing; if (w && !w.hit) window.__miss = true; }, 8); });
+await page.keyboard.press('KeyX'); await wait(400);
+ok(await dbg(() => { clearInterval(window.__missT); return window.__miss; }), 'a knock at nothing shows its swing as a miss');
+
 // ── pause, map, settings, save and quit, continue
 await page.keyboard.press('Escape'); await wait(200);
 ok((await snap()).panel === 'pause', 'Esc pauses');
+{
+  await page.keyboard.press('ArrowDown'); await wait(60); await page.keyboard.press('ArrowDown'); await wait(60);
+  ok(await page.evaluate(() => document.activeElement?.textContent === 'Map'), 'Down twice in the pause menu reaches Map');
+  await page.evaluate(() => document.activeElement?.blur());
+}
 await readable('pause'); await shot('pause');
 await btn('Resume').click(); await wait(200);
 ok((await snap()).panel === '' && !(await snap()).paused, 'Resume closes the pause card');
@@ -243,7 +263,16 @@ ok((await snap()).panel === '', 'Esc again resumes');
 await page.keyboard.press('Escape'); await wait(150);
 await btn('Map').click(); await wait(150);
 ok((await snap()).panel === 'map', 'Map opens'); await readable('map'); await shot('map');
+await page.mouse.move(2, 2); await wait(80);
 ok(/You are here: /.test(await page.getByTestId('map-name').textContent()), 'the map names the room you are in');
+ok(await page.getByTestId('map-legend').isVisible(), 'the map has its legend inline');
+ok(await page.locator('.hp-mc em').count() > 0, 'visited rooms are labelled on the map');
+{
+  const y0 = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('ArrowDown'); await wait(80); await page.keyboard.press('ArrowUp'); await wait(80); await page.keyboard.press('ArrowDown'); await wait(80);
+  ok(await page.evaluate(() => document.activeElement?.tagName === 'BUTTON'), 'the arrows move focus between the map card\'s buttons');
+  ok(await page.evaluate(() => window.scrollY) === y0, 'the arrows never scroll the page in a menu');
+}
 await btn('Back').click(); await wait(150);
 await btn('Settings').click(); await wait(150);
 ok((await snap()).panel === 'settings', 'Settings opens from pause'); await readable('settings from pause');
@@ -255,8 +284,8 @@ ok(await btn('Continue').isVisible(), 'Continue shows once there is a save');
 await btn('New game').click(); await wait(150);
 ok(await btn(/Start over/).isVisible(), 'New game asks before replacing the save');
 ok((await snap()).mode === 'title', 'and has not started yet');
-await btn('Continue').click(); await wait(400);
-s = await snap(); ok(s.mode === 'play' || s.mode === 'dialog', 'Continue resumes play');
+await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Enter'); await wait(400);
+s = await snap(); ok(s.mode === 'play' || s.mode === 'dialog', 'Enter on the title presses its main button: Continue resumes play');
 
 // ── knocked flat, and the way back
 await dbg(() => { const g = window.__hawparDebug.g; g.G.mode = 'ko'; g.G.hearts = 0; g.G.koT = 0; });

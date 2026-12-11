@@ -85,7 +85,16 @@
 .hp-root .hp-shr{background:var(--gold)}
 .hp-root .hp-saved{box-shadow:inset 0 0 0 3px var(--jade)}
 .hp-root .hp-here{background:var(--red);border-color:var(--red2)}
-.hp-root .hp-mc{cursor:default}
+.hp-root .hp-mc{cursor:default;display:flex;align-items:center;justify-content:center;overflow:hidden;min-width:0}
+.hp-root .hp-mc em{font-style:normal;font-size:9px;line-height:1.05;font-weight:800;color:#1e130b;text-align:center;padding:0 2px;overflow:hidden;max-height:100%}
+.hp-root .hp-here em{color:#fff}
+.hp-root .hp-maps-one{grid-template-columns:1fr}
+.hp-root .hp-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;font-weight:700;color:#2a1a10;margin:0 0 8px}
+.hp-root .hp-lg{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle}
+.hp-root .hp-lg-here{background:var(--red)}
+.hp-root .hp-lg-seen{background:#b9a27a;border:2px solid #6b4a30}
+.hp-root .hp-lg-shr{background:var(--gold)}
+.hp-root .hp-lg-saved{background:#b9a27a;box-shadow:inset 0 0 0 3px var(--jade)}
 .hp-root .hp-mapname{font-weight:800;color:#2a1a10;margin:4px 0 8px;min-height:1.4em}
 
 /* help under the game */
