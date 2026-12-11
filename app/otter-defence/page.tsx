@@ -26,6 +26,8 @@ type Fx = { kind: FxKind; at: number; x0?: number; y0?: number; x1?: number; y1?
 
 const ITEM_FRAME: Record<string, number> = { fenceCast: 0, holtCast: 1, scale: 2, photo: 3, bag: 4, sleepTree: 5, ledgeFeather: 6, roostFeather: 7, rainTree: 8, planterJar: 9, wallowJar: 10, sideBySide: 11, poster: 12, drumstick: 13, chilli: 14, crust: 15, stall: 16 };
 const GUIDE_FRAME: Record<GuideId | 'hornbill', number> = { otter: 0, monitor: 1, macaque: 2, civet: 3, junglefowl: 4, koel: 5, boar: 6, rabbit: 7, crow: 8, myna: 9, cat: 10, hornbill: 11 };
+/** witnesses painted facing right, flipped so they face Dora */
+const FLIP_SHEET = new Set<string>(['witB']);
 const WIT: Record<Who, [string, number]> = { civet: ['witA', 0], squirrel: ['witA', 4], gecko: ['witB', 0], robin: ['witB', 4], sparrow: ['witC', 0], myna: ['witC', 4], cat: ['witD', 0] };
 const ACC: Record<Accused, number> = { otters: 0, macaques: 2, rooster: 4, boar: 6, crow: 8 };
 /** each case's real culprit: lurking frame, caught frame, where it lurks in the hearing and how tall */
@@ -454,7 +456,7 @@ export default function OtterDefencePage() {
       {poses.lk && poses.caught && d.lurker !== 'cat' && <At x={Math.min(1440, poses.lk.x)} y={Math.max(poses.lk.y, 640)} z={9} className={'od-caught' + (poses.lk.flip ? ' od-flip' : '')}><Spr sheet={poses.lk.caught[0]} i={poses.lk.caught[1]} h={poses.lk.hc} /></At>}
       <At x={768} y={455 + poses.judgeY} z={3}><Spr sheet="judge" i={poses.judge} h={250} className={'od-judge-' + poses.judgeAnim} /></At>
       <At x={290} y={650} z={4}><Spr sheet="accused" i={poses.acc} h={230} className={'od-acc-' + poses.accAnim} /></At>
-      {poses.witSheet && <At x={1100} y={650} z={5}><Spr sheet={poses.witSheet[0]} i={poses.witFrame} h={250} className={'od-wit-' + poses.witAnim} /></At>}
+      {poses.witSheet && <At x={1100} y={650} z={5} className={FLIP_SHEET.has(poses.witSheet[0]) ? 'od-flip' : ''}><Spr sheet={poses.witSheet[0]} i={poses.witFrame} h={250} className={'od-wit-' + poses.witAnim} /></At>}
       {poses.witSheet && (snap || ts) && <div className="od-witname">{WITNESS[(snap ?? ts)!.who].name}<small>{WITNESS[(snap ?? ts)!.who].kind}</small></div>}
       <At x={545} y={985} z={8}><Spr sheet="dora" i={poses.dora} h={330} className={'od-dora-' + poses.doraAnim} /></At>
       <At x={ENZO_HOME.x} y={ENZO_HOME.y} z={8}><Spr sheet="enzo" i={poses.enzo} h={240} className={'od-enzo-' + poses.enzoAnim} /></At>
