@@ -61,7 +61,7 @@ export function compare(c: Case, a: string, b: string): { made: Item | null; lin
   const have = bag(c).map((i) => i.id);
   if (c.stage === 'won' || !canCompare(c) || a === b || !have.includes(a) || !have.includes(b)) return { made: null, line: '' };
   const k = caseDef(c.n).compares.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
-  if (!k) return { made: null, line: `${itemDef(c.n, a).name} and ${itemDef(c.n, b).name} don't tell you anything new side by side.` };
+  if (!k) return { made: null, line: `${itemDef(c.n, a).name} and ${itemDef(c.n, b).name} don't make a new clue together. Each can still count on its own.` };
   if (c.made.includes(k.make.id)) return { made: null, line: `You already compared these: see "${k.make.name}" in the bag.` };
   c.made.push(k.make.id);
   return { made: k.make, line: k.line };

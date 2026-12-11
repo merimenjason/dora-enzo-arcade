@@ -114,7 +114,7 @@ for (const d of CASES) {
 {
   const c = inHearing(4); select(c, 2);
   let r = present(c, 'planterJar'); eq(r.kind, 'nudge'); ok(/Compare/.test(r.line)); eq(c.leaves, LEAVES);
-  eq(compare(c, 'planterJar', 'poster').made, null, 'a pair that says nothing'); ok(/don't tell you anything new/.test(compare(c, 'poster', 'planterJar').line));
+  eq(compare(c, 'planterJar', 'poster').made, null, 'a pair that says nothing'); ok(/don't make a new clue together/.test(compare(c, 'poster', 'planterJar').line));
   eq(compare(c, 'planterJar', 'planterJar').made, null, 'not with itself');
   const k = compare(c, 'wallowJar', 'planterJar'); eq(k.made.id, 'sideBySide', 'either order makes the side-by-side card'); eq(c.leaves, LEAVES, 'comparing is free');
   eq(compare(c, 'planterJar', 'wallowJar').made, null, 'only once'); eq(bag(c).at(-1).id, 'sideBySide', 'it goes in the bag');

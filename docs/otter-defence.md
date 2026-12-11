@@ -16,7 +16,7 @@ Each case has two scenes, each one painted stage with a fixed camera.
      - **Nudge:** the right idea, one step early (the witness hasn't said enough yet, or the item needs comparing first). The witness objects in a way that names the missing step ("Press her", "Compare it with something"). No leaf is lost.
      - **Wrong:** the judge loses one leaf of patience and the line says what that evidence shows and why that doesn't touch this statement. The engine builds it from the item's "shows" text and the statement's topic: "*The fence cast shows what crossed the pond fence: long claws and a tail drag.* This statement is about *Mr Musang's morning jog*." No wrong line is generic.
 
-When the last testimony breaks, the real culprit is revealed (they have been lurking in the background of the hearing all along) and the accused go free.
+When the last testimony breaks, the real culprit is revealed (a dark shape has been lurking in the background of the hearing all along, and only shows its colours when caught) and the accused go free.
 
 ## The field guide
 
@@ -175,7 +175,7 @@ The flower planter at a Punggol bus stop was dug up and every flower eaten. A wi
 | 2 · The boar's wallow in the scrub | **Wallow droppings** (droppings) | A jar of droppings from the boar's own wallow: big lumpy clumps. | Wild boar |
 | 3 · The bus-stop pole | **Lost poster** | A poster on the pole: a lost pet rabbit, with her picture. | — |
 
-**Compare** (new): `Planter droppings` + `Wallow droppings` → **Droppings side by side**: "The planter's droppings are tiny round pellets. The boar's are big lumpy clumps. They came from two different animals." Any other pair: "These two don't tell you anything new side by side." Comparing costs nothing.
+**Compare** (new): `Planter droppings` + `Wallow droppings` → **Droppings side by side**: "The planter's droppings are tiny round pellets. The boar's are big lumpy clumps. They came from two different animals." Any other pair: "These two don't make a new clue together. Each can still count on its own." Comparing costs nothing.
 
 **Testimony: Kak Pipit.**
 
