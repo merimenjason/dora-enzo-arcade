@@ -48,7 +48,7 @@ export const SHOES: Shoe[] = [
   kit:'Nanyang kit on court: the green-soled canvas and a green headband.'},
  {n:'Adidas court shoes', cost:110, img:'/takraw/shoe5.webp', txt:'Springy. Jump highest: Dora\'s block reaches wider. Run only 10% faster.', spd:.45, jump:1, look:'adidas', side:'pro', block:.3,
   kit:'Adidas kit on court: red Adidas and striped black sleeves.'},
- {n:'Vans Old Skool', cost:110, img:'/takraw/shoe6.webp', txt:'Flat and firm. Spikes are much harder to dig. Run only 10% faster.', spd:.45, jump:.5, look:'vans', side:'pro', kill:.7,
+ {n:'Vans Old Skool', cost:110, img:'/takraw/shoe6.webp', txt:'Flat and firm. Your spikes are harder to dig. Run only 10% faster.', spd:.45, jump:.5, look:'vans', side:'pro', kill:.7,
   kit:'Vans kit on court: Old Skools and a checkerboard headband.'}];
 /** the shoes bought in order (Bata, Asics, Mizuno); `shoes` in the save counts along these, and the side-grades after
  *  them are owned one by one (`pairs`) */
