@@ -202,11 +202,14 @@ export default function CourtClerkPage() {
   const hint = useMemo(() => {
     if (!s || !c || s.phase !== 'case' || busy) return '';
     const blotted = c.blot != null, anyAsked = s.asked.some(Boolean);
+    if (s.scroll && !scrollShown) return 'Enzo is running for the scroll. Wait for him to hold it up.';
     if (blotted && c.witnesses.length && !anyAsked) return 'An ink blot hides the deed! Click a witness statue (or press W) to see what it saw.';
-    if (canSendEnzo(s) && !s.scroll && (blotted || c.witnesses.length > 1 || s.day >= 5) && (!c.witnesses.length || anyAsked)) return 'Want the true story? Send Enzo (E): his scroll is always right.';
+    if (canSendEnzo(s) && !s.scroll && blotted && !c.witnesses.length) return 'An ink blot hides the deed and nobody saw it. Send Enzo (E): his scroll shows what really happened.';
+    if (canSendEnzo(s) && !s.scroll && c.witnesses.length > 1 && anyAsked) return 'Witnesses can be wrong. Send Enzo (E): his scroll is always right.';
+    if (canSendEnzo(s) && !s.scroll && s.day >= 5 && (!c.witnesses.length || anyAsked)) return 'Is the ledger even right about who did it? Send Enzo (E) to check.';
     if (s.pick == null) return s.day === 1 ? 'Find the deed in the ledger, then click the gate with the same picture (or press its number).' : 'Pick the gate on the right that fits the clues (keys 1 to 0).';
     return `${GATES[s.pick - 1].name} picked. Press the red Stamp (Enter) to send ${SOULS[c.soul].name} through.`;
-  }, [s, c, busy, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, c, busy, ver, scrollShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const w = window as unknown as { __clerk?: () => unknown };
@@ -252,7 +255,7 @@ export default function CourtClerkPage() {
       <At x={150} y={1018} z={8}><Spr sheet={poses.dora[0]} i={poses.dora[1]} h={300} className={'cc-dora-' + poses.doraAnim} /></At>
       <div className="cc-ledger" aria-label={`Ledger of ${SOULS[c.soul].name}`}>
         <Spr sheet="ui" i={4} h={200} className="cc-ledger-bg" />
-        <span className="cc-ledger-pics">{c.ledger.map((p, k) => <span key={k} className={k === c.blot ? 'cc-blotted' : ''}><PicTile p={k === c.blot ? 'blot' : p} h={c.ledger.length > 2 ? 92 : 104} /></span>)}</span>
+        <span className="cc-ledger-pics">{c.ledger.map((p, k) => <span key={k} className={'cc-lp' + (k === c.blot ? ' cc-blotted' : '')}><PicTile p={k === c.blot ? 'blot' : p} h={c.ledger.length > 2 ? 92 : 104} /><small>{k === 0 ? (p === 'toast' ? 'the case' : 'where') : 'what they did'}</small></span>)}</span>
         <span className="cc-ledger-cap">Ledger</span>
       </div>
       <button type="button" className={'cc-stamp' + (s.pick != null && s.phase === 'case' ? ' cc-ready' : '')} onClick={doStamp} disabled={s.pick == null || busy || verdictShown} aria-label="Stamp: send the soul through the picked gate (Enter)">
