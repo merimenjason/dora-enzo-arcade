@@ -53,13 +53,24 @@ A day is 3 to 5 cases. Finishing a day gives a stamp in the clerk's book, and a 
 | 9 | Busy night: everything mixed | all | 5 |
 | 10 | The last case: the King's own kaya toast has gone missing, and the clues point at the King himself | all | 3 |
 
-Every rule in this table is the whole of the logic, and the case data says which clues each case uses. The day's intro card states its one new thing in one line and the first case of the day is the easiest example of it.
+Every rule in this table is the whole of the logic, and the case data says which clues each case uses. The day's intro card states its one new thing in one line and lists the gates opened that day; the first case of the day is the easiest example of it.
+
+As built there are 39 cases (3, 3, 4, 4, 4, 4, 4, 5, 5, 3). Notes on how the rules came out:
+
+- **Culprits** (day 5 on): the scroll can show the deed with someone else beside it: a pigeon, the wind, a monkey or, on day 10, the King. Then the soul did nothing and goes to The Wheel.
+- **Sounds** (day 6 on): a witness bubble with an ear and a sound means it only heard it. A ringtone points to Loud Phones, a clatter to Trays, shouting to Rude Words, a stink to Durians.
+- **Excuses** (day 8 on): the soul's speech bubble names a deed. If the excuse matches the clues it is just the deed; if a clue shows something else, the soul lied, and lying to the court is the Court of Fibs.
+- **Day 10:** two souls are blamed for the missing toast but the scroll shows the King took it (The Wheel); then the King himself comes before his own bench, claims he did nothing (The Wheel), and the scroll shows him at the free samples, so he goes to Fibs.
+
+The clerk's note at the top left always says what to do next: read the ledger, ask the witness when an ink blot hides the deed, send Enzo when the witnesses could be wrong, pick a gate, press Stamp.
 
 ## Case data
 
+Cases are data in `lib/court-clerk-game.ts`; the `why` lines are written by the solver from the first clue that rules each wrong gate out, so they never drift from the clues.
+
 ```ts
-type Pic = string;                 // pictogram id, e.g. 'tray', 'queue', 'phone', 'ringtone', 'cat'
-interface Witness { who: string; saw: Pic[]; wrong?: boolean }
+type Pic = 'tray' | 'queue' | ... | 'ring' | 'clatter' | 'yell' | 'stink' | 'blot' | 'pigeon' | 'wind' | 'monkey' | 'king' | ...;
+interface Witness { who: Who; saw: Pic[]; wrong?: boolean }   // Who: cat, hawker, cleaner, pigeon, driver, schoolboy, guard, lion
 interface Case {
   id: string; day: number; soul: string;          // soul sprite id
   ledger: Pic[]; blot?: number;                   // index of the blotted pictogram
@@ -78,20 +89,34 @@ interface Case {
 - **Days:** each day adds exactly the gates in the table, and the first case of each day uses its new thing.
 - A bot plays every day with the solver; an idle player sends nothing and the frown never moves.
 
+As built: `tests/court-clerk.mjs` (engine: all of the above, plus frown, adjourn and restart, determinism and the save loader), `tests/court-clerk-bot.mjs` (the solver plays all ten days: 39 sends, none wrong) and `tests/e2e/court-clerk.mjs` (muted Chromium from the menu card: title, settings, stamp book, every day's new thing, a wrong send and its line, an adjourn and restart, every key, pause, reset and the back link; it checks that every pose really moves and that the text on every card has at least 4.5:1 contrast). Run with `npm run test:court-clerk`, `npm run bot:court-clerk` and `npm run test:e2e:court-clerk`.
+
+## Save
+
+`localStorage` key `court-clerk-v1`: `{ v: 1, done: number[], stars: number[], sound: boolean }`. Day N opens when day N−1 is done. Bump the key's version if the shape changes.
+
 ## Controls
 
-Mouse or touch: click the witnesses, Send Enzo, a gate, then Stamp. Keyboard: `1` to `9` and `0` pick a gate, `W` cycles witnesses, `E` sends Enzo, `Enter` or `Space` stamps, `Esc` pauses.
+Desktop, mouse and keyboard (no phone layout). Mouse: click the witnesses, Send Enzo, a gate, then Stamp. Keyboard: `1` to `9` and `0` pick a gate, `W` cycles witnesses, `E` sends Enzo, `Enter` or `Space` stamps and moves on from a verdict card, `Esc` pauses. Enter and Space stamp even when a gate or witness button has focus, so click-then-Enter works. The camera is fixed: the whole court is one painted stage (1536×1024, scaled to the window).
 
-## Art manifest (all painted, Codex; references: `clerk.png` mock-up, `public/haw-par/` court paintings, `ref-pair.png`)
+## Art manifest (as built)
 
-- Court backdrop (the Second Court interior: the high bench, pillars, rockwork, floodlit), plus a title card and an ending card.
-- The magistrate (red face, green and gold robe): calm, frown 1, frown 2, angry (adjourn), nod, laugh (the last case).
-- Ox-Head and Horse-Face guards: stand, open the gate.
-- Dora, cream-white fur, ruby eyes, in a dark blue official robe and a small black scholar's cap, nothing else on her head: idle reading, writing, looking at a witness, stamping, cheering, worried.
-- Enzo, grey fur, in a red runner's vest, nothing on his head: idle, run off, run back, holding up the scroll, shrug, cheer.
-- About 16 souls (aunties, uncles, a student, a delivery rider, a bus commuter, the King himself for day 10), each a strip of 3: nervous, relieved (sent right), dismayed (sent back).
-- About 8 witness statues (the cat, a hawker, a cleaner auntie, a pigeon, a bus driver, a schoolboy, a security guard, a temple lion), each idle and talking.
-- The ten gates, closed and open, with their icon plaques.
-- About 30 pictograms on parchment: each deed, places, people, sounds, a clock.
-- Ten small comic sentence vignettes, one per court (no harm shown).
-- The 512 menu icon in the house style.
+All painted with Codex (31 images: 30 game paintings and the menu icon), with the mock-up `clerk.png`, Haw Par's judge, guard and soul paintings and the Dora/Enzo reference pair as references. Sprites were painted as strips on a flat background and cut into atlases by `cut.py`; sources, prompts and the cutter live outside the repo in `arcade-protos/court-clerk/`. Output: `public/court-clerk/*.webp` and the frame table `lib/court-clerk-atlas.ts`.
+
+| Sheet | Frames |
+|---|---|
+| `bg`, `title`, `ending`, `book` | the court backdrop, the title card, the kaya-toast ending, the stamp book on its desk |
+| `magA`, `magB` | the King: calm, blink, frown 1, frown 2; angry, nod, laugh ×2 |
+| `ox`, `horse` | Ox-Head and Horse-Face: stand ×2, open the gate ×2 |
+| `doraA`–`doraC` | Dora (cream-white, ruby eyes, dark-blue robe, black scholar's cap only): reading ×2, writing ×2; looking at a witness ×2, stamping ×2; cheering ×2, worried ×2 |
+| `enzoA`–`enzoC` | Enzo (grey, red runner's vest, bare head): idle ×2, running off ×2; running back ×2, holding up the scroll ×2; shrug ×2, cheer ×2 |
+| `soulA`–`soulG` | 14 souls (Auntie Lim, Uncle Tan, Mei Ling, Ah Huat the rider, Ms Goh, Ah Gong Seah, Darren, Mr Ong, Mrs Rao, Uncle Kopi, Auntie Siti, Recruit Wei Jie, Trishaw Uncle Ali, the King): nervous, relieved, dismayed |
+| `witA`, `witB` | 8 witness statues (cat, hawker, cleaner auntie, pigeon, bus driver, schoolboy, security guard, temple lion): idle, talking |
+| `gatesA`, `gatesB` | the ten gates, closed and open |
+| `pictoA`, `pictoB` | 30 parchment pictograms: deeds, sounds, culprits, places, marks |
+| `vigA`, `vigB` | ten comic sentence vignettes, the King with his toast, and the King napping (adjourned) |
+| `ui` | the seal stamp, the frown plaque, the stamp imprint, the star, the ledger, the speech and thought bubbles, Enzo's flag |
+
+Single-frame poses also get a small CSS motion (breathing, trembling, hopping), and the browser suite checks that every pose changes on screen.
+
+The menu icon is `art/arcade-icons/single-court-clerk.png` (house-style prompt, Pips and Market as references).

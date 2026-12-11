@@ -25,7 +25,7 @@ const PICS: Record<Pic, [string, number]> = {
 };
 const PIC_NAME: Partial<Record<Pic, string>> = { tray: 'tray left on a table', queue: 'cutting a queue', chope: 'tissue packet on a seat', litter: 'dropped wrapper', durian: 'durian on the MRT', wheel: 'did nothing', phone: 'loud phone on the bus', samples: 'every free sample', fib: 'crossed fingers', rude: 'angry words', ring: 'a ringtone', clatter: 'clattering tray', yell: 'shouting', stink: 'a stink', blot: 'ink blot', pigeon: 'a pigeon', wind: 'the wind', monkey: 'a monkey', king: 'the King', hawker: 'hawker centre', mrt: 'MRT', bus: 'bus', market: 'supermarket', toast: 'kaya toast', ear: 'heard it' };
 const WIT: Record<Who, [string, number]> = { cat: ['witA', 0], hawker: ['witA', 2], cleaner: ['witA', 4], pigeon: ['witA', 6], driver: ['witB', 0], schoolboy: ['witB', 2], guard: ['witB', 4], lion: ['witB', 6] };
-const WIT_X = [250, 1150, 410];
+const WIT_X = [330, 1090, 500];
 const gateSprite = (g: number, open: boolean): [string, number] => (g <= 5 ? ['gatesA', g - 1 + (open ? 5 : 0)] : ['gatesB', g - 6 + (open ? 5 : 0)]);
 const vig = (g: number): [string, number] => (g <= 6 ? ['vigA', g - 1] : ['vigB', g - 7]);
 const ASSETS = [...Object.keys(ATLAS).map((k) => `/court-clerk/${k}.webp`), '/court-clerk/bg.webp', '/court-clerk/title.webp', '/court-clerk/ending.webp', '/court-clerk/book.webp'];
@@ -54,7 +54,7 @@ export default function CourtClerkPage() {
   const [ready, setReady] = useState(false);
   const [screen, setScreenState] = useState<Screen>('title');
   const [panel, setPanelState] = useState<Panel>('');
-  const [, setVer] = useState(0);
+  const [ver, setVer] = useState(0);
   const [now, setNow] = useState(0);
   const [scale, setScale] = useState(1);
   const [save, setSaveState] = useState<Save>(freshSave());
@@ -178,7 +178,7 @@ export default function CourtClerkPage() {
     let mag: [string, number], magAnim: string;
     if (s.phase === 'adjourned' && after >= 0) { mag = ['magB', 0]; magAnim = 'angry'; }
     else if (after >= 0 && s.phase === 'right' && c.soul === 'king') { mag = ['magB', 2 + alt(300)]; magAnim = 'laugh'; }
-    else if (after >= 0 && s.phase === 'right') { mag = after < 2400 ? ['magB', alt(400) ? 1 : 1] : ['magA', 0]; if (after < 2400) mag = alt(420) ? ['magB', 1] : ['magA', 0]; magAnim = 'nod'; }
+    else if (after >= 0 && s.phase === 'right') { mag = after < 2400 && alt(420) ? ['magB', 1] : ['magA', 0]; magAnim = 'nod'; }
     else if (s.frown >= 2) { mag = ['magA', 3]; magAnim = 'frown2'; }
     else if (s.frown === 1) { mag = ['magA', 2]; magAnim = 'frown1'; }
     else { mag = ['magA', blink(3600, 260) ? 1 : 0]; magAnim = 'calm'; }
@@ -196,7 +196,7 @@ export default function CourtClerkPage() {
     const askF = fxOf('ask');
     const wit = c.witnesses.map((w, i) => { const talking = askF?.i === i && now - askF.at < 2200; return { talking, f: WIT[w.who][1] + (talking ? alt(200) : 0) }; });
     return { dora, doraAnim, enzo, enzoX, enzoHidden, enzoAnim, mag, magAnim, guard, gateOpen, soulSheet: soul.sheet, soulF, soulAnim, soulDX, soulOp, wit };
-  }, [s, c, now, stampFx, enzoT, scrollShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, c, now, stampFx, enzoT, scrollShown, ver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the clerk's note: always says what to do next
   const hint = useMemo(() => {
@@ -206,7 +206,7 @@ export default function CourtClerkPage() {
     if (canSendEnzo(s) && !s.scroll && (blotted || c.witnesses.length > 1 || s.day >= 5) && (!c.witnesses.length || anyAsked)) return 'Want the true story? Send Enzo (E): his scroll is always right.';
     if (s.pick == null) return s.day === 1 ? 'Find the deed in the ledger, then click the gate with the same picture (or press its number).' : 'Pick the gate on the right that fits the clues (keys 1 to 0).';
     return `${GATES[s.pick - 1].name} picked. Press the red Stamp (Enter) to send ${SOULS[c.soul].name} through.`;
-  }, [s, c, busy]);
+  }, [s, c, busy, ver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const w = window as unknown as { __clerk?: () => unknown };
@@ -234,7 +234,7 @@ export default function CourtClerkPage() {
       <At x={755} y={470} z={3}><Spr sheet={poses.mag[0]} i={poses.mag[1]} h={400} className={'cc-mag-' + poses.magAnim} /></At>
       {/* witnesses */}
       {canAsk(s) && c.witnesses.map((w, i) => (
-        <At key={i} x={WIT_X[i]} y={790} z={5} onClick={() => doAsk(i)} label={`Witness: the ${WITNESS_NAMES[w.who]}. Click to see what it saw.`} className={'cc-wit' + (s.asked[i] ? ' cc-asked' : ' cc-glow')}>
+        <At key={i} x={WIT_X[i]} y={712} z={5} onClick={() => doAsk(i)} label={`Witness: the ${WITNESS_NAMES[w.who]}. Click to see what it saw.`} className={'cc-wit' + (s.asked[i] ? ' cc-asked' : ' cc-glow')}>
           <Spr sheet={WIT[w.who][0]} i={poses.wit[i].f} h={210} className={poses.wit[i].talking ? 'cc-talk' : 'cc-breathe'} />
           <span className="cc-tag">{WITNESS_NAMES[w.who]}</span>
           {s.asked[i] && <span className="cc-bubble" role="note" aria-label={witnessLine(w, SOULS[c.soul])}><Spr sheet="ui" i={5} h={150} className="cc-bubble-bg" /><span className="cc-bubble-pics">{w.saw.map((p, k) => <PicTile key={k} p={p} h={w.saw.length > 1 ? 62 : 80} />)}</span></span>}
