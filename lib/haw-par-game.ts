@@ -10,11 +10,13 @@
 // Deterministic (a seeded generator; 60 ticks a second) and no DOM: the scene is lib/haw-par-scene.ts, the page
 // app/haw-par/page.tsx, the rooms lib/haw-par-world.ts, movement lib/haw-par-phys.ts.
 import { T, COLS, ROWS, W, H, ABILITIES, type Ability, type Area, type BossCfg, type Ent, type Hid, type Line, type Room, type StatueKind } from './haw-par-types.js';
-import { DT, HW, HH, LOW_H, PH, blocked, bodyH, moveBox, newBody, onFloor, step, unstick, type Body, type Box, type Can, type Inp, type Space } from './haw-par-phys.js';
+import { DT, HW, HH, LOW_H, PH, blocked, bodyH, ladderGrab, moveBox, newBody, onFloor, step, unstick, type Body, type Box, type Can, type Inp, type Space } from './haw-par-phys.js';
 import { ROOMS, START_ROOM, KEEPSAKES, FINALE } from './haw-par-world.js';
 
 export { T, COLS, ROWS, W, H, DT };
 export const SAVE_KEY = 'haw-par-v1';
+/** how far Dora's knock reaches past a statue's edge; paint reaches half again as far, so Enzo need not walk right up */
+export const KNOCK_REACH = 104, PAINT_REACH = 156;
 export function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -48,7 +50,13 @@ export function parseSave(raw: string | null | undefined): Save {
 
 /* ---------- the things in a room ---------- */
 export type StState = 'sleep' | 'walk' | 'charge' | 'rest' | 'stun' | 'frozen';
-export interface Statue { id: string; kind: StatueKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: StState; t: number; l: number; r: number; hop: number; ground: boolean; boss: boolean; shake: number; hitT: number; kx: number; calm: number; sp: number; tm: number }
+export interface Statue { id: string; kind: StatueKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: StState; t: number; l: number; r: number; hop: number; ground: boolean; boss: boolean; shake: number; hitT: number; kx: number; calm: number; sp: number; tm: number;
+  /** a walker's wind-up before it lunges (seconds left), then the lunge itself: it can only hurt while lunging */
+  wu?: number; lg?: number;
+  /** dizzy and resting on a gold mark not yet done: the mark holds it (no waking) until it is painted */
+  hold?: boolean;
+  /** the middle of a mark a sliding statue is being pulled onto */
+  pull?: number }
 export const ST_SIZE: Record<StatueKind, { w: number; h: number; fw: number; fh: number; speed: number }> = {
   guard: { w: 44, h: 104, fw: 64, fh: 72, speed: 46 },
   ox: { w: 50, h: 108, fw: 64, fh: 72, speed: 50 },
@@ -80,6 +88,10 @@ export interface Game {
   calm: number;
   /** the flare of a shrine just lit */
   flare: { x: number; y: number; t: number } | null;
+  /** a statue is in Dora's knock reach: the side it is on (-1, 1), else 0. The scene draws her reach then */
+  reach: number;
+  /** how far along the trail the partner has walked (an index into `trail`) */
+  fi: number;
 }
 
 const ROOM_IDS = Object.keys(ROOMS);
@@ -99,7 +111,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     P, mode: 'title', paused: false, t: 0,
     room: ROOMS[START_ROOM], st: [], open: {}, boss: null, shots: [], lit: new Float32Array(COLS * ROWS),
     heroes: { dora: mkHero('dora'), enzo: mkHero('enzo') }, lead: 'dora', trail: [],
-    hearts: 5, cap: null, toast: null, dialog: null, entry: { x: 0, y: 0 }, safe: { x: 0, y: 0 }, lanternUp: false, koT: 0, fade: 0, swapT: 0, touching: {}, calm: 0, flare: null,
+    hearts: 5, cap: null, toast: null, dialog: null, entry: { x: 0, y: 0 }, safe: { x: 0, y: 0 }, lanternUp: false, koT: 0, fade: 0, swapT: 0, touching: {}, calm: 0, flare: null, reach: 0, fi: 0,
   };
   function mkHero(id: Hid): Hero { return { id, b: newBody(0, 0), anim: 'idle', animT: 0, act: '', actT: 0, hit: false, inv: 0, runT: 0, still: 0, moving: false }; }
 
@@ -160,9 +172,20 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   }
   function placeHeroes(x: number, y: number, face: 1 | -1, climb = false) {
     for (const h of Object.values(G.heroes)) { h.b = newBody(x, y, face); h.act = ''; h.anim = climb ? 'climb' : 'idle'; h.b.climb = climb && h.id === G.lead; }
-    const f = other(); f.b.x = clamp(x - face * 52, 30, W - 30);
-    G.trail = [{ x: f.b.x, y, a: 'idle', f: face }, { x, y, a: 'idle', f: face }];
+    partnerBehind(x, y, face, climb);
     G.entry = { x, y }; G.safe = { x, y };
+  }
+  /** the partner a step behind her (or ahead, if behind is a wall or a drop), on screen and on the floor, never on top of her */
+  function partnerBehind(x: number, y: number, face: 1 | -1, climb = false) {
+    const f = other(), S = space();
+    f.b = newBody(x, y, face); f.act = ''; f.anim = climb ? 'climb' : 'idle';
+    let fx = x;
+    if (!climb) for (const cx of [x - face * 52, x + face * 52, x - face * 40, x + face * 40]) {
+      if (cx < HW || cx > W - HW) continue;
+      if (!blocked(S, cx, y, HW, LOW_H) && (climb || (onFloor(S, cx, y, HW) && walkable(cx, x, y, LOW_H)))) { fx = cx; break; }
+    }
+    f.b.x = fx;
+    setTrail(line({ x: fx, y }, { x, y }, climb ? 'climb' : 'idle'));
   }
   function cellsOf(room: Room, k: string) { const out: [number, number][] = []; room.grid.forEach((row, r) => [...row].forEach((v, c) => { if (v === k) out.push([c, r]); })); return out; }
   function enterVia(roomId: string, exitKey: string) {
@@ -172,25 +195,34 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     const [c0, r0] = cells[0], last = cells[cells.length - 1];
     if (c0 === 0 || c0 === COLS - 1) {
       const left = c0 === 0, rb = Math.max(...cells.map((c) => c[1]));
-      placeHeroes(left ? T * 0.75 : W - T * 0.75, (rb + 1) * T, left ? 1 : -1);
+      // nearly two tiles in, so the partner fits in sight behind her; nearer the door if a gate stands there
+      let x = left ? T * 1.9 : W - T * 1.9; const y = (rb + 1) * T;
+      while (blocked(space(), x, y, HW, LOW_H) && (left ? x > T * 0.75 : x < W - T * 0.75)) x += left ? -4 : 4;
+      // (a judge's door still shut behind her: just inside it)
+      if (blocked(space(), x, y, HW, LOW_H)) { x = left ? T * 1.9 : W - T * 1.9; while (blocked(space(), x, y, HW, LOW_H) && x > 0 && x < W) x += left ? 4 : -4; }
+      placeHeroes(x, y, left ? 1 : -1);
     } else if (r0 === 0) {
       const cx = (cells[0][0] + last[0] + 1) / 2 * T, lad = ladderAt(cells[0][0], 1);
       placeHeroes(cx, lad ? T * 0.5 + HH : HH + 6, lead().b.face, lad);
       if (lad) {
         // a few rungs down, clear of the hearts and the goal at the top of the screen, the partner on the rungs above
         let r = 1; while (r < 6 && ladderAt(cells[0][0], r + 1)) r++;
-        const lb = lead().b, fb = other().b; lb.y = T * (r + 0.9); fb.x = lb.x; fb.y = lb.y - HH - 12;
-        other().anim = 'climb';
-        G.trail = [{ x: fb.x, y: fb.y, a: 'climb', f: lb.face }, { x: lb.x, y: lb.y, a: 'climb', f: lb.face }];
+        const lb = lead().b, fb = other().b; lb.y = T * (r + 0.9); fb.x = lb.x; fb.y = Math.max(lb.y - HH - 12, HH + 4);
+        other().anim = 'climb'; fb.climb = true;
+        setTrail(line(fb, lb, 'climb'));
         G.entry = G.safe = { x: lb.x, y: lb.y };
       }
     } else {
       const cx = (cells[0][0] + last[0] + 1) / 2 * T;
       placeHeroes(cx, H - 6, lead().b.face, true);
+      // up from below: she a body above the bottom edge, the partner on the rungs under her, both in sight
+      const lb = lead().b, fb = other().b; lb.y = H - 6 - HH - 12; fb.x = lb.x; fb.y = H - 6; fb.climb = true; other().anim = 'climb';
+      setTrail(line(fb, lb, 'climb'));
+      G.entry = { x: lb.x, y: lb.y }; G.safe = { x: lb.x, y: lb.y };
     }
     // coming in through a crack: still slithering
     const lb = lead().b;
-    if (!lb.climb && blocked(space(), lb.x, lb.y, HW, HH) && !blocked(space(), lb.x, lb.y, HW, LOW_H)) { lb.low = true; lead().anim = 'slither'; for (const t of G.trail) t.a = 'slither'; }
+    if (!lb.climb && blocked(space(), lb.x, lb.y, HW, HH) && !blocked(space(), lb.x, lb.y, HW, LOW_H)) { lb.low = true; lead().anim = 'slither'; for (const t of G.trail) t.a = 'slither'; other().b.low = true; other().anim = 'slither'; }
     afterEnter();
   }
   function afterEnter() {
@@ -198,6 +230,12 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (room.intro && !P.seen.includes(room.id)) { P.seen.push(room.id); talk(room.intro, 'talk'); }
     else if (G.boss && !G.boss.done && !G.boss.on) startBoss();
     G.fade = 0.25; G.calm = Math.max(G.calm, 1.2); G.flare = null;
+    if (!G.dialog) showRule();
+  }
+  /** the room's rule in a few words, every time it is entered while its marks are still to do */
+  function showRule() {
+    const r = G.room.rule;
+    if (r && ents('mark').some((m) => !flag('mark:' + m.id))) caption(r, G.lead, 6);
   }
   function startBoss() {
     const B = G.boss!; if (B.on || B.done) return;
@@ -249,6 +287,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     if (D.then === 'ending') { G.mode = 'ending'; P.done = true; save(); events.push({ t: 'ending' }); return; }
     if (D.then === 'finale') { finale(); return; }
     if (G.boss && !G.boss.done && !G.boss.on) startBoss();
+    else if (D.kind === 'talk') showRule();
   }
 
   /* ---------- the heroes ---------- */
@@ -272,7 +311,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     h.b = newBody(p.x, p.y, h.b.face); h.inv = 1.5; h.anim = 'hurt'; h.animT = 0;
     h.b.kb = 0.4; // a moment to stand before the keys move her again, so a held arrow does not walk her straight back in
     G.calm = Math.max(G.calm, 0.8);
-    G.trail = [{ x: p.x, y: p.y, a: 'idle', f: h.b.face }];
+    partnerBehind(p.x, p.y, h.b.face);
     caption(P.assist ? 'Ouch! Back to the last ledge.' : 'Ouch! Back to the doorway.', G.lead, 1.8);
   }
   function revive() {
@@ -283,6 +322,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   function swap() {
     if (G.swapT > 0 || G.mode !== 'play') return;
     const a = lead(), b = other();
+    // the new partner walks back the way the two came, not straight through the air to the new lead
+    const back = G.trail.slice(G.fi).reverse();
     if (a.b.climb && !b.b.climb) { /* swapping off a ladder: the partner takes the ladder spot */ }
     G.lead = b.id; G.swapT = 0.25;
     const nb = newBody(b.b.x, b.b.y, b.b.face); nb.climb = ladderAt(Math.floor(nb.x / T), Math.floor((nb.y - 1) / T)) && !onFloor(space(), nb.x, nb.y, HW);
@@ -297,7 +338,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     b.inv = Math.max(b.inv, a.inv, 0.6);
     b.act = ''; b.anim = nb.climb ? 'climb' : 'idle';
     const held = (x: Body) => x.climb || onFloor(S, x.x, x.y, HW);
-    G.trail = [{ x: a.b.x, y: a.b.y, a: a.anim, f: a.b.face, g: held(a.b) }, { x: b.b.x, y: b.b.y, a: b.anim, f: b.b.face, g: held(b.b) }];
+    const traded = nb.x === a.b.x && nb.y === a.b.y;
+    setTrail([{ x: a.b.x, y: a.b.y, a: a.anim, f: a.b.face, g: held(a.b) }, ...(traded ? [] : back), { x: b.b.x, y: b.b.y, a: b.anim, f: b.b.face, g: held(b.b) }]);
     sfx('swap');
     caption(b.id === 'dora' ? 'Dora: X knocks paint loose' : 'Enzo: X paints a stunned statue still', b.id, 1.6);
   }
@@ -352,9 +394,9 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       if (!s) { sfx('whiff'); return; }
       const was = s.st;
       // a knock always (re)stuns for the full time: a dizzy statue knocked again never wakes from it
-      s.st = 'stun'; s.t = s.tm = P.assist ? 7 : 5; s.vx = 0; s.shake = 0.25; s.hitT = 0.3;
+      s.st = 'stun'; s.t = s.tm = P.assist ? 7 : 5; s.vx = 0; s.shake = 0.25; s.hitT = 0.3; s.wu = s.lg = 0; s.pull = undefined;
       // a statue already dizzy slides about two tiles along the floor when knocked again (so it can be knocked onto a mark)
-      if (was === 'stun' && s.ground && !s.boss) s.kx = h.b.face * 330;
+      if (was === 'stun' && s.ground) s.kx = h.b.face * 330;
       sfx('knock');
       if (was === 'frozen') { caption('Its paint cracks and it wakes up again.', 'dora', 2); unfreezeMark(s); }
       else if (!flag('tip:knocked')) { P.flags['tip:knocked'] = true; caption(has('lantern') || flag('boss1') || G.room.area !== 'park' ? 'Stunned! Tab to Enzo, then X to paint it still.' : 'Stunned! It will wake again soon, so slip past.', 'dora', 3); }
@@ -396,7 +438,6 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   }
   function unfreezeMark(s: Statue) { void s; /* a mark, once satisfied, stays done: the gate it opened stays open */ }
 
-  const KNOCK_REACH = 104, PAINT_REACH = 104;
 
   /* ---------- the judges ---------- */
   function judgeHit() {
@@ -472,9 +513,36 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   const CHARGE_WIND = 0.6;
   /** a charge that ends (a wall, the end of his walk, running past her, or a blow landed) leaves him dazed and open */
   function daze(s: Statue) {
-    s.st = 'stun'; s.t = s.tm = P.assist ? 4 : 3; s.vx = 0; s.kx = 0; s.shake = 0.4; s.face = (s.face * -1) as 1 | -1;
+    s.st = 'stun'; s.t = s.tm = P.assist ? 4 : 3; s.vx = 0; s.kx = 0; s.shake = 0.4; s.face = (s.face * -1) as 1 | -1; s.wu = s.lg = 0;
+    magnet(s);
     if (!flag('tip:dazed')) { P.flags['tip:dazed'] = true; caption('He is dazed! Knock him now (X): a dizzy statue slides.', 'dora', 3.2); }
   }
+  /** the unfinished floor mark a statue's middle is on, if any */
+  function markUnder(s: Statue) {
+    return ents('mark').find((m) => !flag('mark:' + m.id) && Math.abs(s.y - (m.y + 1) * T) < 4 && s.x >= m.x * T && s.x <= (m.x + m.w) * T);
+  }
+  /** a dizzy statue near an unfinished mark on its own floor is drawn onto it: within MAGNET of the mark's edge, with
+   * unbroken floor and no wall between. Returns true if it is now being pulled (or is already on it) */
+  const MAGNET = T * 1.5;
+  function magnet(s: Statue) {
+    if (s.st !== 'stun' || !s.ground) return false;
+    const z = ST_SIZE[s.kind], S = space(s);
+    for (const m of ents('mark')) {
+      if (flag('mark:' + m.id) || Math.abs(s.y - (m.y + 1) * T) > 4) continue;
+      const x0 = m.x * T, x1 = (m.x + m.w) * T, mid = (x0 + x1) / 2;
+      const d = s.x < x0 ? x0 - s.x : s.x > x1 ? s.x - x1 : 0;
+      if (d > MAGNET) continue;
+      let clear = true;
+      for (let x = s.x; Math.abs(x - mid) > 6; x += Math.sign(mid - x) * 6) if (!onFloor(S, x, s.y, 4) || blocked(S, x, s.y, z.w, z.h)) { clear = false; break; }
+      if (!clear) continue;
+      s.kx = 0; s.vx = 0;
+      if (Math.abs(s.x - mid) > 1) s.pull = mid; else s.x = mid;
+      return true;
+    }
+    return false;
+  }
+  /** a walker about to touch her stops and winds up first (a visible shake), then lunges: only the lunge can hurt */
+  const WIND = 0.35, LUNGE = 0.3;
   function statuesStep(dt: number) {
     const hb = lead().b;
     for (const s of G.st) {
@@ -488,9 +556,15 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
         continue;
       }
       if (s.st === 'stun') {
-        s.t -= dt; s.vx = s.kx; s.kx *= Math.pow(0.02, dt); if (Math.abs(s.kx) < 8) s.kx = 0;
+        s.vx = s.kx; s.kx *= Math.pow(0.02, dt); if (Math.abs(s.kx) < 8) s.kx = 0;
+        // being drawn onto a mark: a short visible glide to its middle
+        if (s.pull !== undefined) { const d = s.pull - s.x, mv = 420 * dt; s.kx = 0; s.vx = 0; if (Math.abs(d) <= mv) { s.x = s.pull; s.pull = undefined; } else s.x += Math.sign(d) * mv; }
+        // a gold mark holds a dizzy statue: it does not wake there until it is painted
+        s.hold = s.pull === undefined && s.kx === 0 && s.ground && !!markUnder(s);
+        if (s.hold) s.t = s.tm; else s.t -= dt;
+        if (s.hold && !flag('tip:held')) { P.flags['tip:held'] = true; caption('The gold mark holds it dizzy! Tab to Enzo, then X to paint it there.', G.lead, 4); }
         // waking with a hero right there: it turns away from her and does not hurt until they are apart
-        if (s.t <= 0) { s.st = 'walk'; s.shake = 0.3; s.kx = 0; if (Math.abs(hb.x - s.x) < 2 * T) { s.face = hb.x < s.x ? 1 : -1; s.calm = 1.2; } }
+        if (s.t <= 0) { s.st = 'walk'; s.shake = 0.3; s.kx = 0; s.wu = s.lg = 0; if (Math.abs(hb.x - s.x) < 2 * T) { s.face = hb.x < s.x ? 1 : -1; s.calm = 1.2; } }
       }
       else if (s.st === 'rest') { s.t -= dt; s.vx = 0; if (s.t <= 0) s.st = 'walk'; }
       else {
@@ -499,12 +573,17 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
           if (s.st === 'walk' && see && s.ground) { s.st = 'charge'; s.t = 0; s.shake = CHARGE_WIND; }
         }
         if (s.st === 'charge') s.t += dt;
+        // a walker that comes up to her (from either side) turns to her, shakes, then lunges a short way
+        const close = Math.abs(hb.y - s.y) < 40 && Math.abs(hb.x - s.x) < z.w / 2 + HW / 2 + 20;
+        if (s.st === 'walk' && !s.wu && !s.lg && close && G.mode === 'play' && s.calm <= 0) { s.wu = WIND; s.shake = WIND; s.face = hb.x < s.x ? -1 : 1; }
         // a charger stamps and lowers his head first (the tell), then runs straight
-        const sp = s.st === 'charge' ? (s.t < CHARGE_WIND ? 0 : s.kind === 'ox' ? 290 : 320) : z.speed * s.sp;
+        let sp = s.st === 'charge' ? (s.t < CHARGE_WIND ? 0 : s.kind === 'ox' ? 290 : 320) : z.speed * s.sp;
+        if (s.st === 'walk' && s.wu) { sp = 0; s.wu = Math.max(0, s.wu - dt); if (!s.wu) s.lg = LUNGE; }
+        else if (s.st === 'walk' && s.lg) { sp = 170; s.lg = Math.max(0, s.lg - dt); }
         s.vx = s.face * sp;
         // run past her by a few steps and he skids to a stop, dazed
         if (s.st === 'charge' && s.t >= CHARGE_WIND && (s.x - hb.x) * s.face > 2.5 * T) { daze(s); continue; }
-        if (s.kind === 'horse' && s.ground) { s.hop -= dt; if (s.hop <= 0) { s.hop = 1.5; s.vy = -560; s.ground = false; } }
+        if (s.kind === 'horse' && s.ground && !s.wu && !s.lg) { s.hop -= dt; if (s.hop <= 0) { s.hop = 1.5; s.vy = -560; s.ground = false; } }
       }
       const S = space(s);
       const prevX = s.x;
@@ -515,12 +594,8 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       const out = s.x < s.l || s.x > s.r;
       // a knocked statue slides no further than an edge, a wall or the end of its walk
       if (s.st === 'stun' && s.vx !== 0) { const edge = s.ground && !onFloor(S, s.x + Math.sign(s.vx) * (z.w / 2 + 4), s.y, 4); if (edge && !r.wall) s.x = prevX; if (r.wall || edge || out) { s.kx = 0; s.x = clamp(s.x, s.l, s.r); } }
-      // a slide that reaches a floor mark not yet done stops on its middle
-      if (s.st === 'stun' && s.kx !== 0) for (const m of ents('mark')) {
-        if (flag('mark:' + m.id) || Math.abs(s.y - (m.y + 1) * T) > 4) continue;
-        const x0 = m.x * T, x1 = (m.x + m.w) * T, mid = (x0 + x1) / 2;
-        if ((s.x >= x0 && s.x <= x1) || (prevX - mid) * (s.x - mid) < 0) { s.x = mid; s.kx = 0; s.vx = 0; }
-      }
+      // a slide that comes near a floor mark not yet done ends on its middle
+      if (s.st === 'stun' && s.kx !== 0 && s.ground) magnet(s);
       if (s.st === 'walk' || s.st === 'charge') {
         if (r.wall || atEdge || out || (s.st !== 'charge' && Math.abs(s.x - prevX) < 0.01 && s.vx !== 0 && s.ground)) {
           s.x = clamp(s.x, s.l, s.r);
@@ -531,14 +606,15 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       }
       if (s.y > H + 200) { s.st = 'frozen'; s.y = H + 400; }
       // touching a waking statue hurts
-      if ((s.st === 'walk' || s.st === 'charge') && G.mode === 'play' && s.calm <= 0) {
+      const lunging = (s.st === 'walk' && !!s.lg) || (s.st === 'charge' && s.t >= CHARGE_WIND);
+      if (lunging && G.mode === 'play' && s.calm <= 0) {
         const top = s.y - z.h + 16;
         if (Math.abs(s.x - hb.x) < z.w / 2 + HW / 2 - 16 && hb.y > top && hb.y - bodyH(hb) < s.y - 4) {
           const was = G.hearts; hurt(s.x);
           // after it lands a blow, a charger reels dazed and a walker stops, then turns away, so one touch is one heart
           if (G.hearts < was) {
             if (s.st === 'charge') daze(s);
-            else { s.st = 'rest'; s.t = 0.9; s.vx = 0; s.face = hb.x < s.x ? 1 : -1; s.calm = 2.2; }
+            else { s.st = 'rest'; s.t = 0.9; s.vx = 0; s.wu = s.lg = 0; s.face = hb.x < s.x ? 1 : -1; s.calm = 2.2; }
           }
         }
       }
@@ -573,6 +649,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       : { l: held.l, r: held.r, u: held.u, d: held.d, jump: held.jump, jumpP: pressed.jump };
     pressed.jump = pressed.act = pressed.swap = pressed.up = false;
     const wasClimb = h.b.climb, x0 = h.b.x, wasGround = h.b.ground;
+    landAssist(h.b, S);
     const o = step(h.b, inp, S, can());
     if (h.act === 'knock' && h.af) h.b.face = h.af;
     if (o.jumped) sfx(o.jumped === 'jump' ? 'jump' : o.jumped);
@@ -599,8 +676,11 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     }
     // the trail the partner walks
     const last = G.trail[G.trail.length - 1];
-    if (!last || Math.hypot(last.x - h.b.x, last.y - h.b.y) >= 2 || last.a !== h.anim || last.g !== (h.b.ground || h.b.climb)) { G.trail.push({ x: h.b.x, y: h.b.y, a: h.anim, f: h.b.face, g: h.b.ground || h.b.climb }); if (G.trail.length > 600) G.trail.splice(0, 100); }
+    if (!last || Math.hypot(last.x - h.b.x, last.y - h.b.y) >= 2 || last.a !== h.anim || last.g !== (h.b.ground || h.b.climb)) { G.trail.push({ x: h.b.x, y: h.b.y, a: h.anim, f: h.b.face, g: h.b.ground || h.b.climb }); if (G.trail.length > 1200) { const k = Math.min(G.fi, G.trail.length - 600); if (k > 0) { G.trail.splice(0, k); G.fi -= k; } } }
     follow(f);
+    // Dora's reach, drawn while a lively or dizzy statue is in it
+    G.reach = 0;
+    if (h.id === 'dora' && !h.b.climb) { const s = target(h, KNOCK_REACH, 'knock'); if (s && s.st !== 'frozen') G.reach = s.x >= h.b.x ? 1 : -1; }
     // lantern light
     lightStep();
     statuesStep(DT);
@@ -615,6 +695,19 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
     else if (b.y - bodyH(b) > H - 2) { if (!exitAt(Math.floor(b.x / T), ROWS - 1)) pit(); }
     else if (b.y < T * 0.6 && (b.climb || b.vy < 0 || b.y - HH < 0)) exitAt(Math.floor(b.x / T), 0, true);
     if (G.boss && !G.boss.on && !G.boss.done && !G.dialog) startBoss();
+  }
+  /** coming down just past the edge of a painted statue: she lands on it, not beside it (its top is a small target) */
+  function landAssist(b: Body, S: Space) {
+    if (b.ground || b.climb || b.vy <= 0) return;
+    const ny = b.y + Math.min(PH.maxFall, b.vy + PH.g * DT) * DT;
+    for (const s of G.st) {
+      if (s.st !== 'frozen') continue;
+      const fb = frozenBox(s);
+      if (b.y > fb.y + 0.5 || ny < fb.y) continue;
+      const l = b.x - HW / 2, r = b.x + HW / 2;
+      const off = r < fb.x ? fb.x - r + 1 : l > fb.x + fb.w ? fb.x + fb.w - l - 1 : 0;
+      if (off && Math.abs(off) <= 16 && !blocked(S, b.x + off, b.y, HW, bodyH(b))) b.x += off;
+    }
   }
   function hazardAt(b: Body) {
     const c0 = Math.floor((b.x - HW / 2 + 4) / T), c1 = Math.floor((b.x + HW / 2 - 4) / T), r = Math.floor((b.y - 4) / T);
@@ -691,6 +784,7 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
       if (hn.lack && has(hn.lack)) continue;
       if (hn.flag && !flag(hn.flag)) continue;
       if (hn.noflag && flag(hn.noflag)) continue;
+      if (hn.grab && (b.climb || ladderGrab(space(), b, hn.grab) < 0)) continue;
       if (!G.cap || G.cap.t < 0.3 || G.cap.text === hn.text) G.cap = { text: hn.text, t: 0.35, who: G.lead };
     }
     G.touching = now;
@@ -709,73 +803,91 @@ export function createHawPar(opts: { seed?: number; save?: Save } = {}) {
   }
   const lanternRadius = () => (G.lanternUp ? 330 : 200);
 
-  /* the partner walks the lead's trail a little way behind, never faster than a quick trot, and never into her:
-     a trail point counts only if he would stand clear of her there (beside her on the ground, below or above her on a
-     ladder); with none, he waits where he is, or if she has come back onto him, steps back off */
+  /* the partner walks the lead's own trail, point by point, a little way behind: he only ever goes where she went, so he
+     never cuts through the air or turns up on a ledge he did not climb to. He stops only on the ground or a ladder, clear
+     of her (beside her on the floor, below or above her on a ladder). When the two stand on one floor with open floor
+     between, he takes the short way to her; when she comes back onto him, he steps aside */
   function follow(f: Hero) {
-    const L = lead().b;
+    const L = lead().b, S = space();
+    if (G.fi > G.trail.length - 1) G.fi = G.trail.length - 1;
     const gap = P.assist && (lead().act || G.st.some((s) => s.st === 'stun')) ? 46 : 64;
     const clear = (x: number, y: number) => Math.abs(x - L.x) >= HW + 10 || (L.climb && Math.abs(y - L.y) >= HH + 4);
-    let i = G.trail.length - 1, dist = 0, found = -1;
-    while (i > 0) {
-      const a = G.trail[i], p = G.trail[i - 1]; dist += Math.hypot(a.x - p.x, a.y - p.y); i--;
-      if (dist >= gap && clear(G.trail[i].x, G.trail[i].y)) { found = i; break; }
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const standing = !f.b.climb && onFloor(S, f.b.x, f.b.y, HW);
+    const leadStands = L.ground && !L.climb;
+    const sameFloor = standing && leadStands && Math.abs(f.b.y - L.y) < 2;
+    // the short way: one floor, nothing between
+    if (sameFloor) {
+      let rem = 0; for (let k = G.fi; k < G.trail.length - 1; k++) rem += dist(G.trail[k], G.trail[k + 1]);
+      if (rem > Math.abs(f.b.x - L.x) + 2 * T && walkable(f.b.x, L.x, L.y)) setTrail(line(f.b, L, 'run'));
     }
-    let tp: Trail;
-    // reaching that point would mean walking through her (she has turned back towards him): back away instead
-    if (found >= 0) {
-      const p = G.trail[found], sf = Math.sign(f.b.x - L.x);
-      if (sf && Math.sign(p.x - L.x) !== sf && Math.abs(f.b.y - L.y) < HH && Math.abs(p.y - L.y) < HH) found = -1;
+    const tr = G.trail;
+    let target = -1;
+    {
+      let d = 0;
+      for (let i = tr.length - 1; i > G.fi; i--) {
+        d += dist(tr[i], tr[i - 1]); const q = tr[i - 1];
+        if (d >= gap && q.g !== false && clear(q.x, q.y)) { target = i - 1; break; }
+      }
     }
-    // never stop in the air: an air point is only a waypoint. Look on to a clear point on the ground beyond it
-    // (where she landed), else back to where she took off, and wait there out of her way
-    // a standable spot just beside her on her own floor, on the given side
-    const beside = (side: number): Trail | null => {
-      const x = clamp(L.x + side * (HW + 14), HW, W - HW);
-      return onFloor(space(), x, L.y, HW) && !blocked(space(), x, L.y, HW, HH) ? { x, y: L.y, a: 'run', f: f.b.face } : null;
-    };
-    let near: Trail | null = null;
-    if (found >= 0 && G.trail[found].g === false) {
-      const leadStill = L.ground && !L.climb && Math.abs(L.vx) < 1;
-      let j = -1;
-      for (let k = found + 1; k < G.trail.length; k++) { const q = G.trail[k]; if (q.g !== false && clear(q.x, q.y)) { j = k; break; } }
-      if (j < 0 && leadStill) {
-        // she dropped straight down and stopped: come down beside her rather than wait up on the ledge
-        const side = Math.sign(G.trail[found].x - L.x) || -L.face;
-        near = beside(side) ?? beside(-side);
-        if (!near) for (let k = found - 1; k >= 0; k--) if (G.trail[k].g !== false) { j = k; break; }
-      } else if (j < 0) j = found; // still moving: keep tracing her arc so he follows her jump
-      found = j;
+    // reaching that point would mean walking through her (she has turned back towards him): wait, or step aside
+    if (target >= 0) {
+      const q = tr[target], sf = Math.sign(f.b.x - L.x);
+      if (sf && Math.sign(q.x - L.x) !== sf && Math.abs(f.b.y - L.y) < HH && Math.abs(q.y - L.y) < HH) target = -1;
     }
-    if (near) tp = near;
-    else if (found >= 0) tp = G.trail[found];
-    else {
-      // nowhere clear on her trail: hold still, or if she has come back onto him, step off beside her
-      tp = { x: f.b.x, y: f.b.y, a: 'idle', f: f.b.face };
-      if (Math.abs(f.b.x - L.x) < HW + 14 && L.ground && !L.climb && Math.abs(f.b.y - L.y) < 4) {
-        // back away on the side he is already on, so he never walks through her
+    if (target <= G.fi) {
+      const here = tr[G.fi]; target = -1;
+      const dropped = leadStands && Math.abs(L.vx) < 1 && !sameFloor && Math.abs(f.b.y - L.y) > 4 && tr.slice(G.fi).some((q) => q.g === false);
+      if (sameFloor && Math.abs(f.b.x - L.x) < HW + 14) {
+        // she has come back onto him: step off beside her on the side he is already on
         const mine = (Math.sign(f.b.x - L.x) || -L.face) as 1 | -1;
-        for (const side of [mine, -mine]) { const x = clamp(L.x + side * (HW + 14), HW, W - HW); if (onFloor(space(), x, L.y, HW) && !blocked(space(), x, L.y, HW, HH)) { tp = { x, y: L.y, a: 'run', f: f.b.face }; break; } }
-      }
-      // never left hanging in the air (a swap mid-jump): come down beside her once she stands, or to where she last stood
-      else if (!f.b.climb && !onFloor(space(), f.b.x, f.b.y, HW)) {
-        const side = Math.sign(f.b.x - L.x) || -L.face;
-        const spot = L.ground && !L.climb ? beside(side) ?? beside(-side) : null;
-        if (spot) tp = spot;
-        else for (let k = G.trail.length - 1; k >= 0; k--) if (G.trail[k].g !== false && clear(G.trail[k].x, G.trail[k].y)) { tp = G.trail[k]; break; }
+        for (const side of [mine, -mine]) {
+          const x = clamp(L.x + side * (HW + 14), HW, W - HW);
+          if (onFloor(S, x, L.y, HW) && !blocked(S, x, L.y, HW, HH) && walkable(f.b.x, x, L.y)) { setTrail(line(f.b, { x, y: L.y }, 'run')); target = G.trail.length - 1; break; }
+        }
+      } else if ((!standing && !f.b.climb) || here.g === false || dropped) {
+        // never left in the air, and never left up on a ledge she dropped down from: on to the next ground point, or to her
+        for (let k = G.fi + 1; k < tr.length; k++) if (tr[k].g !== false && clear(tr[k].x, tr[k].y)) { target = k; break; }
+        if (target < 0) target = tr.length - 1;
       }
     }
-    const dx = tp.x - f.b.x, dy = tp.y - f.b.y, dd = Math.hypot(dx, dy), mx = 520 * DT;
-    const k = dd > mx ? mx / dd : 1;
-    f.b.x += dx * k; f.b.y += dy * k;
-    const moving = dd > 0.6;
-    if (Math.abs(dx) > 0.5) f.b.face = dx > 0 ? 1 : -1; else if (!moving) f.b.face = tp.f;
+    const t2 = G.trail;
+    // never stop in the air: an air point is only a waypoint on her arc
+    if (target >= 0) while (target < t2.length - 1 && t2[target].g === false) target++;
+    // walk the trail to the target, quicker when far behind
+    let left = 0; for (let k = G.fi; k < target; k++) left += dist(t2[k], t2[k + 1]);
+    let budget = Math.max(520, Math.min(1400, left * 2.5)) * DT;
+    const x0 = f.b.x, y0 = f.b.y;
+    while (budget > 0 && G.fi < target) {
+      const q = t2[G.fi + 1], d = dist(q, f.b);
+      if (d <= budget) { f.b.x = q.x; f.b.y = q.y; G.fi++; budget -= d; }
+      else { f.b.x += (q.x - f.b.x) * budget / d; f.b.y += (q.y - f.b.y) * budget / d; budget = 0; }
+    }
+    const dx = f.b.x - x0, moving = Math.hypot(dx, f.b.y - y0) > 0.3;
+    const tp = t2[Math.min(G.fi + (moving ? 1 : 0), t2.length - 1)];
+    if (Math.abs(dx) > 0.2) f.b.face = dx > 0 ? 1 : -1; else if (!moving) f.b.face = tp.f;
     f.moving = moving;
     const a = tp.a;
     const nextAnim: Anim = a === 'climb' || a === 'climboff' ? 'climb' : !moving ? (a === 'slither' ? 'slither' : 'idle') : ['rise', 'apex', 'fall', 'double', 'pounce', 'vault', 'slither'].includes(a) ? a : 'run';
     if (nextAnim !== f.anim) { f.anim = nextAnim; f.animT = 0; } else f.animT += DT;
     f.b.climb = nextAnim === 'climb'; f.b.low = nextAnim === 'slither';
   }
+  /** open floor all the way from one x to another at feet height y, nothing in the way */
+  function walkable(xa: number, xb: number, y: number, h = HH) {
+    const S = space(), dir = Math.sign(xb - xa);
+    for (let x = xa; ; x += dir * 8) {
+      if (dir > 0 ? x > xb : x < xb) x = xb;
+      if (!onFloor(S, x, y, HW) || blocked(S, x, y, HW, h)) return false;
+      if (x === xb || !dir) return true;
+    }
+  }
+  /** a straight walk between two points, a point every 6 px */
+  function line(a: { x: number; y: number }, b: { x: number; y: number }, an: Anim, g = true): Trail[] {
+    const d = Math.hypot(b.x - a.x, b.y - a.y), k = Math.max(1, Math.ceil(d / 6)), f: 1 | -1 = b.x >= a.x ? 1 : -1, out: Trail[] = [];
+    for (let i = 0; i <= k; i++) out.push({ x: a.x + (b.x - a.x) * i / k, y: a.y + (b.y - a.y) * i / k, a: an, f, g });
+    return out;
+  }
+  function setTrail(t: Trail[]) { G.trail = t; G.fi = 0; }
 
   /* the lead's pose from what the body just did */
   function animate(h: Hero, o: ReturnType<typeof step>, wasGround: boolean, moved: number) {

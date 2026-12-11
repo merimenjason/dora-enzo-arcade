@@ -183,7 +183,7 @@ const oxRoom = (col = 9) => { const g = at(game(), 'c1b', col, 16, 1); const s =
   for (let i = 0; i < 300; i++) { if (i % 25 === 0 && g.G.hearts < h0) press(g, 'Tab', 1); g.tick(); }
   ok(h0 - g.G.hearts <= 1, `one charge into her, five seconds standing there and swapping, costs at most one heart (${h0 - g.G.hearts})`);
   const g2 = at(game(), 'c1a', 18, 16, 1); const q = g2.G.st[0]; q.x = g2.G.heroes.dora.b.x + 10; q.face = -1; q.st = 'walk';
-  const h1 = g2.G.hearts; ticks(g2, 10); eq(g2.G.hearts, h1 - 1, 'a touch costs a heart'); press(g2, 'Tab'); const e = g2.G.heroes.enzo.b; q.x = e.x + 20; q.st = 'walk'; q.calm = 0; ticks(g2, 30);
+  const h1 = g2.G.hearts; ticks(g2, 10); eq(g2.G.hearts, h1, 'a touch starts its wind-up: no heart yet'); ticks(g2, 30); eq(g2.G.hearts, h1 - 1, 'standing there through the wind-up, its lunge costs a heart'); press(g2, 'Tab'); const e = g2.G.heroes.enzo.b; q.x = e.x + 20; q.st = 'walk'; q.calm = 0; ticks(g2, 30);
   eq(g2.G.hearts, h1 - 1, 'the mercy blink carries over a swap');
   // a statue walking through the partner costs nothing: only the hero you steer can be hurt
   const g3 = at(game(), 'c1a', 10, 16, 1); const q3 = g3.G.st[0], e3 = g3.G.heroes.enzo.b; const h3 = g3.G.hearts;
@@ -240,10 +240,161 @@ const oxRoom = (col = 9) => { const g = at(game(), 'c1b', col, 16, 1); const s =
   // the words: the objective waits for the First Court puzzle, the souls are named, Ox-Head's hint says onto the mark first
   const g = game(); g.P.seen.push('c1a'); g.enterVia('c1a', '1'); while (g.G.dialog) g.advance();
   ok(/gold mark/.test(g.snapshot().goal), 'in the First Court the objective is its own puzzle');
-  ok(ents(ROOMS.c1b, 'hint').some((h) => /ONTO the gold mark first/.test(h.text)), 'the Ox-Head hint says onto the mark first, then paint');
+  ok(ents(ROOMS.c1b, 'hint').some((h) => /gold mark/.test(h.text) && /holds him/.test(h.text)), 'the Ox-Head hint says his run ends on the mark, and it holds him');
   ok(!/red gate/.test(JSON.stringify(ROOMS.p5.intro)), 'no talk of a red gate that is not there');
   const g2 = at(game(), 'c1b', 3, 11, -1); ticks(g2, 3);
   ok(/^A soul in the queue/.test(g2.G.cap?.text ?? ''), 'a soul\'s line says who says it');
+}
+
+/* ---------- third blind playtest: the puzzle is the idea, not the timing ---------- */
+{
+  // the mark magnet: a dizzy statue knocked toward a mark from up to a tile and a half off it ends on the mark's middle
+  for (const off of [10, 40, 70]) {
+    const g = at(game(), 'c2a', 6, 16, 1), s = g.G.st.find((q) => q.id === 'o1'), m = ents(ROOMS.c2a, 'mark').find((q) => q.id === 'c2a1');
+    const d = g.G.heroes.dora.b, mid = (m.x + m.w / 2) * T;
+    s.x = m.x * T - off - 84; s.st = 'stun'; s.t = s.tm = 3; s.face = 1; d.x = s.x - 80; d.face = 1;
+    press(g, 'KeyX'); ticks(g, 90);
+    eq(s.x, mid, `a slide ending ${off} px short of the mark is pulled onto its middle`);
+  }
+  {
+    const g = at(game(), 'c2a', 6, 16, 1), s = g.G.st.find((q) => q.id === 'o1'), m = ents(ROOMS.c2a, 'mark').find((q) => q.id === 'c2a1');
+    s.x = m.x * T - 2.2 * T - 84; s.st = 'stun'; s.t = s.tm = 3; const d = g.G.heroes.dora.b; d.x = s.x - 80; d.face = 1;
+    press(g, 'KeyX'); ticks(g, 90);
+    ok(s.x < m.x * T - T, 'a slide that ends well short of the mark stays where it stops');
+  }
+  // the mark holds him: dizzy on an unfinished mark he never wakes, until he is painted
+  {
+    const { g, s, d } = oxRoom(9), m = ents(ROOMS.c1b, 'mark')[0];
+    s.x = d.x + 6 * T; s.face = -1; s.st = 'walk';
+    for (let i = 0; i < 300 && s.st !== 'stun'; i++) g.tick();
+    ok(s.st === 'stun' && s.x >= m.x * T && s.x <= (m.x + m.w) * T, 'Ox-Head\'s charge ends on the Hall of the Mirror mark');
+    ticks(g, 60 * 20);
+    ok(s.st === 'stun' && s.hold, 'twenty seconds later the mark still holds him dizzy');
+    press(g, 'Tab'); const e = g.G.heroes.enzo.b; e.x = s.x - 150; e.y = 17 * T; e.face = -1; ticks(g, 2);
+    press(g, 'KeyX'); ticks(g, 30);
+    ok(s.st === 'frozen' && g.flag('mark:c1b'), 'Enzo paints him from 150 px away, turning to him: the mark is done');
+    eq(g.G.heroes.enzo.b.face, 1, 'paint turns Enzo to the dizzy statue');
+  }
+  // paint reaches half again as far as the knock
+  {
+    const g = at(game(), 'c1a', 12, 16, 1), s = g.G.st[0]; press(g, 'Tab'); ticks(g, 2);
+    const e = g.G.heroes.enzo.b; s.x = e.x + 150 + ST_SIZE.guard.w / 2 - 4; s.st = 'stun'; s.t = s.tm = 5; s.kx = 0;
+    press(g, 'KeyX'); ticks(g, 30);
+    eq(s.st, 'frozen', 'paint reaches a dizzy statue 150 px off');
+  }
+  // the wind-up: a walker that reaches her shakes first; a knock in that time always lands first
+  for (const kind of ['guard', 'mguard', 'horse']) {
+    const g = at(game(), 'c1a', 14, 16, 1), s = g.G.st[0], d = g.G.heroes.dora.b; s.kind = kind;
+    s.x = d.x + 90; s.face = -1; s.st = 'walk'; s.l = 0; s.r = W; const h0 = g.G.hearts;
+    let i = 0; for (; i < 200 && !s.wu; i++) g.tick();
+    ok(s.wu > 0 && s.shake > 0, `${kind}: coming up to her, it stops and shakes (wind-up)`);
+    press(g, 'KeyX'); ticks(g, 20);
+    ok(s.st === 'stun' && g.G.hearts === h0, `${kind}: a knock pressed in the wind-up stuns it, no heart lost`);
+    // standing still through the wind-up, the lunge costs a heart, but only after the shake
+    const g2 = at(game(), 'c1a', 14, 16, 1), s2 = g2.G.st[0], d2 = g2.G.heroes.dora.b; s2.kind = kind;
+    s2.x = d2.x + 12; s2.face = -1; s2.st = 'walk'; s2.l = 0; s2.r = W; const h2 = g2.G.hearts;
+    ticks(g2, 18); eq(g2.G.hearts, h2, `${kind}: even right on top of her, nothing in the first 0.3 s`);
+    ticks(g2, 40); eq(g2.G.hearts, h2 - 1, `${kind}: its lunge after the wind-up costs one heart`);
+  }
+  {
+    // a charger standing in his stamp does not hurt; the knock lands in it
+    const { g, s, d } = oxRoom(16); s.x = d.x + 20; s.face = -1; s.st = 'charge'; s.t = 0; const h0 = g.G.hearts;
+    ticks(g, 20); eq(g.G.hearts, h0, 'touching Ox-Head while he stamps costs nothing');
+  }
+  // the knock reach shows while a statue is in it
+  {
+    const g = at(game(), 'c1a', 12, 16, 1), s = g.G.st[0], d = g.G.heroes.dora.b;
+    s.x = d.x + 300; s.st = 'rest'; s.t = 9; ticks(g, 2); eq(g.G.reach, 0, 'no statue in reach: no reach shown');
+    s.x = d.x + 100; ticks(g, 2); eq(g.G.reach, 1, 'a statue in reach to her right: her reach shows that way');
+  }
+  // every way into every room: no patrol in the first three tiles, and the partner on screen, on the floor, beside her
+  for (const room of Object.values(ROOMS)) for (const k of Object.keys(room.exits)) {
+    // (a judge's door is only come through from the far side once he has given his pass)
+    const g = game(); if (room.boss) g.P.flags[room.boss.flag] = true; g.enterVia(room.id, k); while (g.G.dialog) g.advance();
+    const L =g.G.heroes[g.G.lead].b, F = g.G.heroes[g.G.lead === 'dora' ? 'enzo' : 'dora'].b, S = g.space();
+    let x0, x1, fy = L.y;
+    if (L.x < 3 * T) { x0 = 0; x1 = 4 * T; } else if (L.x > W - 3 * T) { x0 = W - 4 * T; x1 = W; }
+    else { x0 = L.x - 3 * T; x1 = L.x + 3 * T; const c = Math.floor(L.x / T); let r = Math.floor((L.y - 1) / T); while (r < ROWS && !['#', '='].includes(room.grid[r]?.[c])) r++; fy = r * T; }
+    for (const e of [...ents(room, 'statue'), ...(room.boss?.summon ? [{ ...room.boss.summon, id: 'summoned ' + room.boss.summon.kind }] : [])]) if (Math.abs((e.y + 1) * T - fy) < 4) ok((e.r + 1) * T <= x0 || e.l * T >= x1, `${room.id} via ${k}: ${e.id} patrols clear of the doorway`);
+    ok(F.x - HW / 2 >= 0 && F.x + HW / 2 <= W && F.y - HH >= 0 && F.y <= H, `${room.id} via ${k}: the partner is on screen`);
+    ok(F.climb || onFloor(S, F.x, F.y, HW), `${room.id} via ${k}: the partner stands on something`);
+    ok(!blocked(S, F.x, F.y, HW, F.low ? LOW_H : HH) || F.climb, `${room.id} via ${k}: the partner is not inside a wall`);
+    ok(Math.abs(F.x - L.x) >= HW || Math.abs(F.y - L.y) >= HH, `${room.id} via ${k}: the partner is not hidden behind her`);
+  }
+  // a room with marks says its rule each time you come in
+  {
+    const g = game(); g.P.seen.push('c1b'); g.enterVia('c1b', '1');
+    eq(g.G.cap?.text, ROOMS.c1b.rule, 'entering the Hall of the Mirror shows Ox-Head\'s rule');
+    const g2 = game(); g2.enterVia('c1b', '1'); ok(g2.G.dialog, 'the first time, his intro'); while (g2.G.dialog) g2.advance();
+    eq(g2.G.cap?.text, ROOMS.c1b.rule, 'and his rule right after it');
+    for (const id of ['c1a', 'c1b', 'c2a']) ok(ROOMS[id].rule && ROOMS[id].rule.length < 140, `${id}: a short rule`);
+  }
+  // ladders: Up or Down half a tile off still takes it; the ladder hint shows only where Down works
+  {
+    const g = at(game(), 'p5', 24, 16, 1); g.G.st = []; const d = g.G.heroes.dora.b; d.x = 24.5 * T - 1.3 * T; ticks(g, 2);
+    ok(g.G.cap === null || !/ladder/.test(g.G.cap.text), 'just off the ladder\'s reach, no ladder hint');
+    d.x = 24.5 * T - 0.5 * T; ticks(g, 2);
+    ok(/ladder/.test(g.G.cap?.text ?? ''), 'half a tile off the ladder top, the hint shows');
+    g.key('ArrowDown', true); ticks(g, 4); g.key('ArrowDown', false);
+    ok(d.climb && Math.abs(d.x - 24.5 * T) < 1, 'and Down takes the ladder from there');
+    const g2 = at(game(), 'c1b', 7, 16, 1); g2.G.st = []; const d2 = g2.G.heroes.dora.b; d2.x = 6.5 * T + 0.55 * T; ticks(g2, 2);
+    g2.key('ArrowUp', true); ticks(g2, 4); g2.key('ArrowUp', false);
+    ok(d2.climb, 'Up beside a ladder takes it');
+  }
+  // the Laughing Pavilion: wide stepping stones and a forgiving take-off
+  {
+    const g = at(game(), 'p3', 7, 10, 1); g.G.st = []; const d = g.G.heroes.dora.b;
+    ok(g.can && ROOMS.p3.grid[12].slice(10, 14) === '####' && ROOMS.p3.grid[13].slice(15, 19) === '####', 'the first two stepping stones are four tiles wide');
+    // run right and press jump a beat after running off the edge: still a jump
+    g.key('ArrowRight', true); for (let i = 0; i < 120 && d.ground; i++) g.tick(); ticks(g, 6); press(g, 'Space', 12); g.key('ArrowRight', false);
+    ok(g.events.some((e) => e.t === 'sfx' && e.n === 'jump'), 'a jump pressed 0.1 s after the edge still jumps');
+  }
+  // landing on a painted statue: coming down just past its edge, she lands on top
+  {
+    const g = at(game(), 'c1a', 12, 16, 1); const s = g.G.st[0], d = g.G.heroes.dora.b; s.st = 'frozen'; s.x = 16 * T; s.y = 17 * T;
+    const top = s.y - ST_SIZE.guard.fh, right = s.x + ST_SIZE.guard.fw / 2;
+    d.x = right + HW / 2 + 10; d.y = top - 30; d.vy = 300; d.ground = false; ticks(g, 20);
+    ok(Math.abs(d.y - top) < 1, `coming down 10 px past a painted step's edge, she lands on it (${d.x.toFixed(0)}, ${d.y.toFixed(0)})`);
+  }
+  // the partner never teleports and never rests in the air: a long scripted walk with jumps, ladders, drops and swaps
+  for (const [room, ex] of [['c1b', '1'], ['p2', '1'], ['c2a', '1'], ['c1a', '2']]) {
+    const g = game(); g.P.seen.push(room); g.enterVia(room, ex); while (g.G.dialog) g.advance(); g.G.st = [];
+    const plan = 'RRRRJRRRRRUUUUDDDDLLLLSRRRRJRRRRSLLLLJLLLLDDDDSRRRRRRUUUURRRRJRRRRSLLLLLLLLRRRRRRRRJRRRS';
+    const keys = { R: 'ArrowRight', L: 'ArrowLeft', U: 'ArrowUp', D: 'ArrowDown' };
+    let worst = 0, airRest = 0, prev = null; const S = g.space();
+    for (const c of plan) {
+      if (c === 'S') { press(g, 'Tab'); prev = null; continue; }
+      if (c === 'J') { g.key('Space', true); }
+      else g.key(keys[c], true);
+      for (let i = 0; i < 12; i++) {
+        g.events.length = 0; g.tick(); if (g.G.room.id !== room) break;
+        const F = g.G.heroes[g.G.lead === 'dora' ? 'enzo' : 'dora'];
+        // (a fall into a gap puts both back at the doorway: that is not the partner's walk)
+        if (prev && prev.id === F.id && !g.events.some((e) => e.n === 'pit')) worst = Math.max(worst, Math.hypot(F.b.x - prev.x, F.b.y - prev.y));
+        prev = { id: F.id, x: F.b.x, y: F.b.y };
+        if (!F.moving && !F.b.climb && !onFloor(S, F.b.x, F.b.y, HW)) airRest++;
+      }
+      g.key('Space', false); for (const k of Object.values(keys)) g.key(k, false);
+      if (g.G.room.id !== room) break;
+    }
+    ticks(g, 120);
+    const F = g.G.heroes[g.G.lead === 'dora' ? 'enzo' : 'dora'];
+    ok(worst <= 1400 / 60 + 1, `${room}: the partner never jumps more than a quick step in a tick (${worst.toFixed(1)} px)`);
+    eq(airRest, 0, `${room}: the partner never stands still in the air`);
+    ok(F.b.climb || onFloor(S, F.b.x, F.b.y, HW), `${room}: he ends on the ground`);
+  }
+  // after a swap the new partner walks back the way they came: never straight up to a ledge he did not climb
+  {
+    const g = game(); g.P.seen.push('c1b'); g.enterVia('c1b', '1'); while (g.G.dialog) g.advance(); g.G.st = [];
+    // Dora climbs down the ladder and walks right; Enzo follows down. Then swap, and Enzo (lead) walks on
+    g.key('ArrowRight', true); for (let i = 0; i < 200 && g.G.heroes.dora.b.x < 6.5 * T; i++) g.tick(); g.key('ArrowRight', false);
+    g.key('ArrowDown', true); ticks(g, 90); g.key('ArrowDown', false);
+    g.key('ArrowRight', true); ticks(g, 40); g.key('ArrowRight', false); ticks(g, 60);
+    const ys = []; press(g, 'Tab'); g.key('ArrowRight', true);
+    for (let i = 0; i < 60; i++) { g.tick(); ys.push(g.G.heroes.dora.b.y); }
+    g.key('ArrowRight', false);
+    ok(ys.every((y) => y > 14 * T), `after the swap at the bottom Dora never goes back up to the ledge (${Math.min(...ys).toFixed(0)})`);
+  }
 }
 
 /* ---------- abilities ---------- */
@@ -333,8 +484,8 @@ eq(new Set(Object.values(ROOMS).flatMap((r) => ents(r, 'abil').map((a) => a.a)))
   const g2 = game(); at(g2, 'c1a', 16, 16, 1);
   const s2 = g2.G.st[0]; s2.x = g2.G.heroes.dora.b.x + 20; s2.st = 'stun'; s2.t = 5; ticks(g2, 5);
   eq(g2.G.hearts, g2.maxHearts(), 'a stunned statue is safe to touch');
-  s2.st = 'walk'; ticks(g2, 3);
-  eq(g2.G.hearts, g2.maxHearts() - 1, 'a walking one hurts');
+  s2.st = 'walk'; ticks(g2, 45);
+  eq(g2.G.hearts, g2.maxHearts() - 1, 'a walking one hurts (after its wind-up)');
 }
 // every mark is on a statue's patrol (or a summoned one's), on the same floor
 for (const room of Object.values(ROOMS)) for (const m of ents(room, 'mark')) {
