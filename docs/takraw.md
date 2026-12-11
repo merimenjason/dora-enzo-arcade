@@ -17,7 +17,7 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
   - **The block**, below.
   - **The toss.** On our serve, Space tosses and the serve plays itself, aimed like the spike: by the arrow held or tapped with the press, else the one held as it lands. If nobody presses for 4 s, Enzo tosses anyway and the serve is a soft lob (a free ball). A serve is perfect 55% of the time with Tupai and 35% with anyone else.
 - On our set (the second touch), press ↑ for a **high set** or ↓ for a **quick set** once the setter's feet are planted (the first six sets of a match prompt it on screen); nothing pressed, or an arrow held from running in, is the normal set. `SETS` holds the numbers: the time to Dora's spike (1.05 s normal, 1.45 s high, 0.75 s quick), the ball's peak, and multipliers on the blockers' read (high 1.25, quick 0.45), their stuff (quick 0.8) and their dig odds against the spike (high 0.8). The first set of each match puts the choice in the ticker. Only an arrow pressed after the feet plant counts, so a casual bot that just plays (holding arrows only to run) picks the normal set every time. (With the timed kick it picked a non-normal set 5 times in about 1,690 sets.) Bots that always set high or always quick both still beat the first six clubs: quick set did best against the Macaques and Pangolins (21–6.9 and 21–4.9, against 21–9.3 and 21–9.0 with the normal set) and worst against the Otters and Mousedeer; high set did best against the Pangolins (21–7.0) and was worse elsewhere for a bot that never needs the extra time.
-- **Gamepad**: any standard-mapping pad. `padCodes` in the engine turns it into keys: the left stick (past half-way) or the D-pad are the arrows, A is Space, B is Back and Start is Esc. The page polls it every frame and sends each change through the keyboard's own handlers, so aiming, the spike call, soft drops and set choice work the same way. On a menu, dialogue, result or pause screen, the stick moves the focus between buttons, A presses the focused one and B presses Back, Skip or Menu.
+- **Gamepad**: any standard-mapping pad. `padCodes` in the engine turns it into keys: the left stick (past half-way) or the D-pad are the arrows, A is Space, B is Back and Start is Esc. The page polls it every frame and sends each change through the keyboard's own handlers, so aiming, the spike call, soft drops and set choice work the same way. On a menu, dialogue, result or pause screen, the stick moves the focus between buttons, A presses the focused one and B presses Back, Skip or Menu. Quick match opens on the first club, with the court choice one step up.
 - When the rivals set up a spike, a red lane lights up. Move Dora into it and press Space once the lane by the net turns gold to block: it turns gold 0.5 s before the kick (`BLOCK_EARLY`), and a press from then until 0.15 s after it (0.19 s with assist) counts, so it is a reaction, not a timed press. Dora must be within 0.4 m of the lane (wider with Kopi or Ah Boon); the press lunges her up to 0.25 m toward it. Some clubs fake the lane or switch it late, and a fake is called out ("A fake! Wait for the lane to move").
 - Each perfect kick fills the Sepak meter. A full meter (5) turns Dora's next spike into the Gunting scissor kick, which is far harder to return.
 - A match goes to 21. The team that scores serves, you must win by two, and the cap is 25. We serve first: Enzo tosses when you press Space and the back player serves.
@@ -45,8 +45,29 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
   - Mousedeer: faster, with more soft drops.
   - Pangolins: dig everything and wall the middle.
   - Geckos: the rematch, with stickier blocks, more fakes and fewer errors.
+
+  Two season-two weeks are played away, and each away court changes one thing for both sides (`VENUES` and `VENUE_OF` in `lib/takraw-data.ts`). The week's intro, the scorebug (`Away · …`) and the first ticker line name the court.
+  - Week 3, the Macaques, at the **Blk 92 void deck, in the rain**: every flight is 10% shorter (`flight: .9`), ours and theirs, so the ball drops faster. A wet shine lies on the court and rain falls over the scene, drawn from the clock (no dice).
+  - Week 5, the Mousedeer, in the **Bartley Secondary school hall, with a low roof**: no arc bulges more than `ROOF` (2.2 m) above the straight line between its ends, so ↑ plays a normal set with the call "Low roof: no high sets", and their lobs and steep serves come in flatter (a steep serve shows its ring at once, instead of 0.8 s before it lands).
+
+  The Hornbills (steep serves and a high-set challenge) and the Geckos rematch stay at home, and both away challenges remain reachable: over 12 seeds the casual bot met the void deck's 26 perfect touches in 3 wins and the hall's 3 Gunting kicks in 1 (the good bot, 11 and 5). Quick match has a court choice (home, void deck or hall) above the club list; Rematch keeps the court. The court paintings (Codex) are overlays: they are transparent over the court and the floor beside it, so the lines `proj` was measured from are still court.jpg's own pixels (overlay alpha over the court is at most 9 of 255).
 - **Training with Cikgu Salleh**: six drills of three passes each (receive, run to it, spike, aim, block, serve). Finishing all six by playing them pays 15 coins once. Skipping gives nothing.
 - **Quick match**: any club, at any time.
+
+## The sunback
+
+Season two (once the Geckos are beaten, `sunOpen()`) gives Dora a second spike: the **sunback**, a backward horse-kick. Press `X` (or the pad's left face button, `padCodes` index 2) while Enzo's set is in the air; aiming works as for the spike. It has to be called at least 0.45 s before contact (`SPIKES.sunback.early`), so the player commits early; called later, it falls back to a normal spike with the call "Too late for the sunback: call it as Enzo sets". Only Dora has it. A full Sepak meter still makes it a Gunting.
+
+The blockers read a sunback less (`read` 0.85) and stuff it less (`stuff` 0.9), and they learn within each match: each kind's read is multiplied by 0.4 + 0.6 × its share of our spikes so far (`learn`). A match with no sunbacks has a normal share of 1, so it plays exactly as before (the bot logs are byte-identical), and all sunbacks reads at the full 0.85. Mixing pays. Against the season-two Geckos, the casual bot over 30 seeds:
+
+| Sunbacks | Wins | Score | Stuffed a match |
+|---|---|---|---|
+| none | 14/30 | 17.8–18.9 | 5.5 |
+| 30% | 18/30 | 19.1–17.6 | 4.1 |
+| 60% | 23/30 | 19.8–15.7 | 3.2 |
+| all | 18/30 | 19.1–17.6 | 3.8 |
+
+It is introduced one thing at a time: Cikgu Salleh mentions it on the last line of season two week 1, the ticker explains it at the first set of any season-two match until the player has used it once (`sunback` in the save), and the help bar shows `X` only once it is open. A sunback point gets its own call, a *Sunback* replay, a row on the stats sheet, and Dora's painted `sunback` pose (in `EXTRA_POSES`).
 
 ## Coach's challenges
 
@@ -97,17 +118,17 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 ## Poses
 
-Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+Each of the 14 sprite sets (Dora, Enzo, five teammates, seven clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
 
 ## The crowd
 
-Six neighbours watch from behind the far baseline (`CROWD`, in the order they first turn up): the void deck cat, an auntie with her kopi, an uncle in a singlet, twin kids with a cardboard heart, a grandma with a paper fan and a delivery rider. The auntie and the grandma sit on the painted orange chairs; `SPOTS` in the scene places each one in canvas pixels. The cat lives there, so it alone watches the drills. In the night league the crowd grows by one a week, from the cat and the auntie in week 1 to all six from week 5; quick matches and season two get everyone.
+Six neighbours watch from a portable stand behind the far baseline (`CROWD`, in the order they first turn up): the void deck cat, an auntie with her kopi, an uncle in a singlet, twin kids with a cardboard heart, a grandma with a paper fan and a delivery rider. The stand is painted (`bleachers.webp`, Codex) and drawn at 1100×220 px with three benches whose tops are at y 240, 286 and 334, above the far baseline (y 393), so those on the top two benches stay clear of the rivals' heads. The auntie and the grandma sit on the middle bench, the cat on the bottom one; `SPOTS` in the scene places each one in canvas pixels. The cat lives there, so it alone watches the drills. In the night league the crowd grows by one a week, from the cat and the auntie in week 1 to all six from week 5; quick matches and season two get everyone.
 
-`crowd()` in the engine gives the count and the mood: `cheer` for 1.8 s after our point, `groan` after theirs, else `watch`. After the last point of a match they keep the mood through the result screen; a new match starts calm. Each spectator has a `lag` before reacting (the cat takes 0.55 s), and cheering ones bounce. The mood uses no dice, so the bots and replays are unchanged. Each has three poses (`CROWD_POSES`: `watch`, `cheer`, `groan`), painted as one strip, by Antigravity (Gemini) for five of them and Codex for the auntie, and cut with the watch pose 240 px tall.
+`crowd()` in the engine gives the count and the mood: `stand` for 1.8 s after a Gunting or sunback point, `cheer` after any other point of ours, `groan` after theirs, `clap` while a rally of 6 touches or more (`CLAP_AT`) is still in play, else `watch`. `snapshot()` carries it as `crowd`. After the last point of a match they keep the mood through the result screen; a new match starts calm. Each spectator has a `lag` before reacting (the cat takes 0.55 s); cheering and standing ones bounce, clapping ones bob. The mood uses no dice, so the bots and replays are unchanged. Each has five poses (`CROWD_POSES`: `watch`, `cheer`, `groan`, `clap`, `stand`). The first three were painted as one strip, by Antigravity (Gemini) for five of them and Codex for the auntie; `clap` and `stand` were painted by Codex on 11-12-2026 against the watch pose. All are cut with the watch pose 240 px tall.
 
 ## Match stats
 
-`G.st` counts our touches, perfect touches, digs and missed kicks, our winning shots by kind (kills, soft drops, aces, stuff blocks, Gunting) and the longest rally, in touches by both sides, blocks included. The result screen shows them beside the club's bests from the save (`bests`, per club: winning margin, longest rally, perfect touches), and the `result` event names the bests a match improved. The first match against a club sets the bests without calling them new. `bests` was added to `takraw-save-1` without bumping the key: `parseSave` validates it field by field (unknown clubs dropped, numbers clamped), older saves load with no bests, and Reset clears them.
+`G.st` counts our touches, perfect touches, digs and missed kicks, our winning shots by kind (kills, sunbacks, soft drops, aces, stuff blocks, Gunting) and the longest rally, in touches by both sides, blocks included. The result screen shows them beside the club's bests from the save (`bests`, per club: winning margin, longest rally, perfect touches), and the `result` event names the bests a match improved. The first match against a club sets the bests without calling them new. `bests` was added to `takraw-save-1` without bumping the key: `parseSave` validates it field by field (unknown clubs dropped, numbers clamped), older saves load with no bests, and Reset clears them.
 
 Points earn a slow-motion replay, unless replays are off or the system asks for reduced motion. `replayOf` in the engine picks it, first match wins: a perfect dig of their spike in the last 8 s (from 0.6 s before the dig, labelled *Great dig*, or *Great dig, then the point* when it led to our winner); the Gunting; a kill off three perfect touches in a row (*Perfect chain*, from 2.6 s back); a kill, ace or stuff block (the last 110 frames, as before); otherwise any rally of 8 touches or more (*Long rally*, the last 2.6 s). The `replay` event carries the start time and the label, and the page plays the recorded views from there: at most 300 frames (the history is 600, 10 s deep), at 0.35× for short clips and up to 0.8× for long ones, so none runs much past 6 s. Space or a click skips the replay. Over 21 casual-bot matches (623 points) about 73% of points earned a replay, against about 60% before; the new ones are perfect digs on lost points and long rallies.
 
@@ -131,21 +152,35 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
   - The Geckos are close: on 09-12-2026, after the change to automatic touches, the casual bot won 6 of 8 against the Geckos and 4 of 8 against the season-two Geckos, who spike faster (0.5 s) and aim better (0.75) than in season one.
   - An idle player loses every match, scoring at most 10 from rival errors and balls hit straight at a player.
 
-  The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close.
-- `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load.
+  The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close. Season two plays each week at its story court (`--venue story`, the default there); `--venue home|voiddeck|hall` forces one. `--kit mid` gives the bot a mid-season kit (Asics, level 2 of each upgrade); the thresholds are only meant for the default fresh save. `--sunback 0..1` has the bot call that share of Dora's spikes as sunbacks.
+- `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load. With a season-two save it picks the void deck in Quick match, calls sunbacks with `X` and waits for the crowd to clap and stand, then plays the hall.
 
-Casual-bot means over 30 seeds at the port:
+Casual-bot means over 30 seeds, season one, at the port and on 11-12-2026 (after the move to automatic touches and the later rule changes; this branch leaves season one byte-identical):
 
-| Club | Score | Wins |
-|---|---|---|
-| Monitors | 21–4.7 | 30/30 |
-| Otters | 21–6.8 | 30/30 |
-| Macaques | 21–8.8 | 30/30 |
-| Hornbills | 21–7.8 | 30/30 |
-| Mousedeer | 21–7.7 | 30/30 |
-| Pangolins | 21–8.7 | 30/30 |
-| Geckos | 20.6–14.7 | 27/30 |
+| Club | Score, port | Wins, port | Score, 11-12-2026 | Wins, 11-12-2026 |
+|---|---|---|---|---|
+| Monitors | 21–4.7 | 30/30 | 21–4.7 | 30/30 |
+| Otters | 21–6.8 | 30/30 | 21–6.5 | 30/30 |
+| Macaques | 21–8.8 | 30/30 | 21–10.3 | 29/30 |
+| Hornbills | 21–7.8 | 30/30 | 21–8.3 | 30/30 |
+| Mousedeer | 21–7.7 | 30/30 | 20.9–10.9 | 29/30 |
+| Pangolins | 21–8.7 | 30/30 | 20.9–9.6 | 29/30 |
+| Geckos | 20.6–14.7 | 27/30 | 18.2–16.6 | 19/30 |
 
-The prototype's baseline was the same.
+The prototype's baseline at the port was the same. The good bot won all 210 in season one and all 210 in season two on 11-12-2026 (the season-two Geckos at 21–8.0).
 
 Season two, casual bot, eight seeds a club (09-12-2026): every club from the Monitors to the Pangolins won 8/8, conceding a mean of 5.6 to 10.6 points against 5.9 to 8.3 in season one. The Geckos rematch went 5/8 at 18.5–19.6, against 7/8 at 20.9–14.1 in season one. The good bot won all 56.
+
+Season two's curve was tuned on 11-12-2026 (with the away courts in) so that the points conceded rise every week and the rematch is the hardest, without touching the thresholds or season one (whose bot logs are byte-identical). The changes, all in `S2`: Otters spike at the season-one pace (0.66 s, was 0.6) with fewer fakes (0.25) and digs (0.64); Macaques fake a little less (0.45); Hornbills spike faster (0.48 s) and aim better (0.62); Mousedeer drop short more (0.45) and aim better (0.65); Pangolins spike faster (0.46 s), aim better (0.8), read and stuff better (guess 0.62, stuff 0.85), move faster (4.2) and err less (0.04). Casual bot, 30 seeds a club, mean points conceded (wins):
+
+| Week | Club | Fresh save, before | Fresh save, after | Mid kit, before | Mid kit, after |
+|---|---|---|---|---|---|
+| 1 | Monitors | 4.9 (30) | 4.9 (30) | 4.1 (30) | 4.1 (30) |
+| 2 | Otters | 8.9 (30) | 7.7 (30) | 4.8 (30) | 4.5 (30) |
+| 3 | Macaques, void deck | 10.0 (29) | 9.4 (30) | 5.2 (30) | 4.5 (30) |
+| 4 | Hornbills | 9.5 (30) | 10.8 (30) | 5.1 (30) | 5.2 (30) |
+| 5 | Mousedeer, hall | 11.3 (30) | 12.0 (27) | 5.9 (30) | 5.7 (30) |
+| 6 | Pangolins | 6.0 (30) | 13.2 (26) | 4.6 (30) | 6.6 (30) |
+| 7 | Geckos | 18.9 (14) | 18.9 (14) | 7.9 (30) | 7.9 (30) |
+
+"Before" is the engine with the away courts and the sunback but the old numbers (the courts alone moved the Macaques from 8.2 to 10.0 conceded); "mid kit" is `--kit mid`. With a mid kit the curve is gentler, as it should be for a player who has spent their coins: it never falls, and only the Otters and the Macaques tie (4.5 each). With a mid kit the casual bot also wins every rematch, so `--kit mid` fails the Geckos threshold by design.

@@ -367,6 +367,82 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(parseSave(JSON.stringify({ milo: 7 })).milo, 3, 'and so are the new items');
   h.reset(); eq([h.P.balm, h.P.milo, h.P.band, h.P.knees, h.P.train], [0, 0, 0, 0, {}], 'reset clears the end-game kit');
 }
+/* away courts: two season-two weeks are played away, and each court changes one thing */
+{
+  const { VENUES, VENUE_OF, SEASON2, CHALLENGES } = await import('../.checks/takraw-data.js');
+  const { ROOF } = await import('../.checks/takraw-game.js');
+  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall']); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
+  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id)), 'only season-two weeks go away');
+  ok(!VENUE_OF.hornbill2 && !VENUE_OF.gecko2 && !VENUE_OF.monitor2, 'not the Hornbills (steep serves, a high-set challenge), not the rematch, not the week the sunback comes in');
+  ok(Object.entries(VENUE_OF).every(([id, v]) => !(VENUES[v].lowRoof && CHALLENGES[id].stat === 'high')), 'no low roof on a high-set challenge');
+  const s2 = { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
+  const at = (club, story, v) => { const g = fresh(4, s2); g.startMatch(club, story, v); return g; };
+  eq(at(SEASON2[2], true).G.venue, VENUE_OF[SEASON2[2].id], 'a story week plays where the league says');
+  eq(at(SEASON2[3], true).G.venue, 'home'); eq(at(CLUBS[2], false).G.venue, 'home', 'a quick match is at home by default');
+  eq(at(CLUBS[2], false, 'hall').G.venue, 'hall', 'or where the player picked');
+  { const g = at(CLUBS[2], false, 'voiddeck'); ok(/^Away tonight, at .*void deck/.test(g.ticker.text), 'the ticker names the court'); ok(g.snapshot().venue === 'voiddeck', 'and the test hook');
+    run(g, 6); ok(g.ticker.text.startsWith(CLUBS[2].name), 'then the club'); g.leave(); eq(g.G.venue, 'home', 'the menu is back at home'); }
+  // rain: every flight is 10% shorter, ours and theirs
+  const flights = (v) => { const g = at(CLUBS[1], false, v), { makeBot, PROF } = globalThis.__bot; g.beforeStep = makeBot(g, PROF.casual, rng(3)); const out = {}; let was = null;
+    for (let i = 0; i < 120 * 60 * 2; i++) { g.step(1 / 120); drain(g); const s = g.snapshot(); if (s.need && s.need.Tc !== was) { was = s.need.Tc; (out[s.need.kind] ||= []).push(+(s.need.Tc - s.clock).toFixed(3)); } }
+    return out; };
+  globalThis.__bot = await import('./takraw-bot.mjs');
+  const dry = flights('home'), wet = flights('voiddeck');
+  ok(dry.serve.every((t) => Math.abs(t - 1) < .01) && wet.serve.every((t) => Math.abs(t - .9) < .01), 'the toss to our server: 1.0 s at home, 0.9 s in the rain');
+  ok(wet.spike.every((t) => Math.abs(t - 1.05 * .9) < .01), 'the set to Dora: 0.945 s in the rain');
+  // the low roof: ↑ is a normal set, with a call, and no ball goes higher than the roof
+  const g = at(CLUBS[5], false, 'hall'), bot = globalThis.__bot.makeBot(g, globalThis.__bot.PROF.casual, rng(5));
+  let mine = false, called = false, top = 0;
+  g.beforeStep = () => { bot(); const s = g.snapshot(); const on = s.need && s.need.kind === 'recv' && s.need.Tc - s.clock < .3 && Math.hypot(s.me.x - s.need.x, s.me.z - s.need.z) <= .78; if (on && !mine && s.need.Tc - s.clock < .2) { g.keyUp('KeyW'); g.keyDown('KeyW'); mine = true; } else if (!on && mine) { g.keyUp('KeyW'); mine = false; } };
+  for (let i = 0; i < 120 * 60 * 3; i++) { g.step(1 / 120); drain(g); if (g.call === 'Low roof: no high sets') called = true; top = Math.max(top, g.ball.h); if (g.ticker && /no high sets tonight/.test(g.ticker.text)) called = called || false; }
+  ok(g.G.sets.high === 0 && g.G.sets.normal > 3 && called, `under a low roof ↑ plays a normal set, and says so (${g.G.sets.normal} sets)`);
+  ok(top <= ROOF + 1.76, `nothing flies above the roof (${top.toFixed(2)} m)`);
+  { const h = at(CLUBS[5], false, 'home'); let hi = 0; h.beforeStep = globalThis.__bot.makeBot(h, globalThis.__bot.PROF.casual, rng(5)); for (let i = 0; i < 120 * 60; i++) { h.step(1 / 120); drain(h); hi = Math.max(hi, h.ball.h); } ok(hi > ROOF + 1.76, `at home it does (${hi.toFixed(2)} m)`); }
+}
+/* the sunback: X while the set is up, called early; harder to read; the blockers learn from the mix */
+{
+  const { SPIKES } = await import('../.checks/takraw-game.js');
+  const { makeBot, PROF } = await import('./takraw-bot.mjs');
+  ok(SPIKES.sunback.read < 1 && SPIKES.sunback.stuff < 1 && SPIKES.sunback.early >= .45, 'harder to read and stuff, and called early');
+  const champ0 = { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) }, champ = () => structuredClone(champ0);
+  const L = fresh(1, champ()); L.startMatch(CLUBS[0], false);
+  eq([L.learn('normal'), L.learn('sunback')], [1, .4], 'before any spike, the blockers read a normal spike as ever');
+  L.G.spikes = { normal: 3, sunback: 1 }; eq([+L.learn('normal').toFixed(3), +L.learn('sunback').toFixed(3)], [.85, .55], 'each read grows with its share');
+  L.G.spikes = { normal: 9, sunback: 0 }; eq(L.learn('normal'), 1, 'normal spikes only: exactly as before');
+  // reach a set in the air with Dora under it, and press X `early` s before contact
+  const setUp = (save, early) => { const g = fresh(21, save); const bot = makeBot(g, PROF.good, rng(2)); let pressed = false;
+    g.beforeStep = () => { const s = g.snapshot(); if (!pressed && s.need && s.need.kind === 'spike' && s.need.who === 'dora' && !s.need.swung && s.clock >= s.need.showAt) { if (s.need.Tc - s.clock <= early) { g.keyDown('KeyX'); g.keyUp('KeyX'); pressed = true; } return; } if (!pressed) bot(); };
+    g.startMatch(CLUBS[0], false); ok(run(g, 120, () => pressed), 'a set reaches Dora'); return g; };
+  { const g = setUp(freshSave(), .8); ok(!g.snapshot().need?.swung, 'before season two, X does nothing'); }
+  { const g = setUp(champ(), .8); const n = g.snapshot().need; ok(n.swung && n.sun && g.call === 'Sunback!', 'called early: the sunback'); ok(g.P.sunback, 'and the save remembers it was found'); }
+  { const g = setUp(champ(), .3); const n = g.snapshot().need; ok(n.swung && !n.sun && /^Too late for the sunback/.test(g.call), 'called late: a normal spike, and the call says why'); }
+  // a match of sunbacks: Dora's own pose, the stats sheet, the replay label, the crowd on its feet
+  const g = fresh(8, champ()); g.beforeStep = makeBot(g, PROF.casual, rng(9), 1); g.startMatch(CLUBS[2], false);
+  const poses = new Set(), moods = new Set(), labels = new Set(); let told = false, stoodAfterSun = false;
+  for (let i = 0; i < 120 * 60 * 30 && !g.G.over; i++) { g.step(1 / 120); for (const e of drain(g)) if (e.type === 'replay') labels.add(e.label);
+    if (i % 3 === 0) { for (const a of g.viewNow().actors) if (a.k === 'dora') poses.add(a.pose); const c = g.snapshot().crowd; moods.add(c.mood); if (c.mood === 'stand' && /^\+ Sunback/.test(g.G.log.at(-1))) stoodAfterSun = true; }
+    if (g.ticker && /the sunback\. Press X early/.test(g.ticker.text)) told = true; }
+  ok(g.G.spikes.sunback > 5 && g.G.st.sunbacks > 0, `sunbacks called (${g.G.spikes.sunback}) and scored (${g.G.st.sunbacks})`);
+  eq(g.G.log.filter((l) => l === '+ Sunback! Over the top').length, g.G.st.sunbacks, 'sunbacks on the sheet match the point log');
+  ok(poses.has('sunback'), 'Dora shows her sunback pose'); ok(labels.has('Sunback'), 'a sunback point gets its own replay label');
+  ok(stoodAfterSun && moods.has('clap'), 'the crowd stands for a sunback and claps a long rally');
+  ok(!told, 'the ticker does not explain the sunback to someone already using it');
+  { const t = fresh(8, champ()); t.beforeStep = makeBot(t, PROF.casual, rng(9)); t.startMatch(CLUBS[2], false); let seen = false;
+    for (let i = 0; i < 120 * 60 * 4 && !seen; i++) { t.step(1 / 120); drain(t); if (t.ticker && /the sunback\. Press X early/.test(t.ticker.text)) seen = true; } ok(seen, 'a season-two player who has not found it is told in the ticker'); }
+  // a full Sepak meter still makes it a Gunting
+  const m = fresh(3, { ...champ(), drink: 5, ball: 5, tape: 5 }); m.beforeStep = makeBot(m, PROF.good, rng(4), 1); m.startMatch(CLUBS[0], false);
+  ok(run(m, 600, () => m.G.st.gunting > 0), 'a sunback called on a full meter is a Gunting');
+  eq(parseSave(JSON.stringify({ coins: 3 })).sunback, false, 'an older save has not found it'); m.reset(); eq(m.P.sunback, false, 'reset forgets it');
+  const { padCodes } = await import('../.checks/takraw-game.js');
+  eq(padCodes([0, 0], Array.from({ length: 17 }, (_, i) => i === 2)), ['KeyX'], 'the pad\'s left face button is X');
+}
+/* the crowd's new moods: clapping a long rally while the ball is in play, standing for a Gunting */
+{
+  const q = fresh(); q.startMatch(CLUBS[3], false); run(q, 1);
+  ok('crowd' in q.snapshot() && q.snapshot().crowd.mood === 'watch', 'the test hook reads the crowd');
+  q.point(true, 'Gunting! Unstoppable', { kind: 'gunting' }); eq(q.crowd().mood, 'stand', 'a Gunting point: on their feet');
+  run(q, 2); q.point(true, 'Kill!', { kind: 'kill' }); eq(q.crowd().mood, 'cheer', 'an ordinary point: a cheer');
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

@@ -123,3 +123,13 @@
 .tk-root .tk-train strong{display:block;font:700 16px 'Barlow Condensed',sans-serif}
 .tk-root .tk-train small{display:block;font-size:14px;opacity:.85}
 .tk-root .tk-lock{font:600 15px 'Barlow Condensed',sans-serif;color:var(--gold);margin:0 0 4px}
+/* away courts: the quick match court picker, the intro line and the scorebug row */
+.tk-root .tk-venues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.tk-root .tk-vn{display:grid;gap:2px;text-align:left;padding:8px 12px}
+.tk-root .tk-vn strong{font:800 19px 'Barlow Condensed',sans-serif}
+.tk-root .tk-vn small{font:400 14px/1.3 Barlow,sans-serif;color:var(--soft)}
+.tk-root .tk-vn.tk-on{border-color:var(--gold);background:rgba(244,201,93,.14);color:var(--gold)}
+.tk-root .tk-venue{border-left-color:#7fb6e0}
+.tk-root .tk-venue strong{color:#a9d3f2;margin-right:4px}
+.tk-root .tk-bug .tk-vrow{background:#244f6b;color:#e6f2fa;font-weight:700;font-size:.68em;letter-spacing:1px;text-transform:uppercase;padding:1px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.tk-root .tk-venues{grid-template-columns:1fr}}

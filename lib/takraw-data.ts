@@ -11,7 +11,7 @@ export type Who = 'coach' | 'cap' | 'duo';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'block' | 'serve'; title: string; goal: number; txt: string }
-export type CallKind = 'kill' | 'gunting' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -111,15 +111,15 @@ const S2: Record<string, { twist: string; p: Partial<ClubPlay> }> = {
  monitor:{twist:'The wall learned to dig: still a wall down the middle, and now the corners come back too. Drop it short, or win the long rally.',
   p:{dig:.7, stuff:.85, err:.1}},
  otter:{twist:'The family bluffs: either otter can spike, and now the lane can be a fake. Wait for the “?” to resolve.',
-  p:{fake:.3, spikeT:.6, dig:.66}},
+  p:{fake:.25, spikeT:.66, dig:.64}},
  macaque:{twist:'The double bluff: fakes more often, and the lane can switch again mid-set. Commit as late as you dare.',
-  p:{fake:.5, retarget:true, dig:.7}},
+  p:{fake:.45, retarget:true, dig:.7}},
  hornbill:{twist:'Two headers at the net: steep serves, fast headers, and either bird can hit. Get under the serve early.',
-  p:{twoHitters:true, srv:.96, spikeT:.52, dig:.7}},
+  p:{twoHitters:true, srv:.96, spikeT:.48, aim:.62, dig:.7}},
  mousedeer:{twist:'Quicker feet: they switch lanes mid-set and drop it short more often. Still too short to block a perfect spike.',
-  p:{spd:5.2, drop:.4, dig:.78}},
+  p:{spd:5.2, drop:.45, aim:.65, dig:.78}},
  pangolin:{twist:'The curl wall: they dig almost everything and now wall the middle. Corners, then the Gunting.',
-  p:{dig:.88, midWall:true, stuff:.7}},
+  p:{dig:.88, midWall:true, stuff:.85, spikeT:.46, aim:.8, guess:.62, err:.04, spd:4.2}},
  gecko:{twist:'The champions want it back: stickier blocks, sharper fakes, faster spikes into your gaps, fewer errors. Everything you have.',
   p:{guess:.55, stuff:.75, fake:.25, err:.05, dig:.78, spikeT:.5, aim:.75}}};
 export const SEASON2: Club[] = CLUBS.map((c) => ({ ...c, id: c.id + '2', twist: S2[c.id].twist, p: { ...c.p, ...S2[c.id].p } }));
@@ -128,7 +128,8 @@ export const ALL_CLUBS: Club[] = [...CLUBS, ...SEASON2];
 STORY.monitor2 = {title:'Season two · Week 1 · The wall digs', intro:[
   ['coach','New season. Everyone watched the final, so everyone has been practising. Starting with the Monitors.'],
   ['cap','We heard about the corners, small ones. We practised the corners.'],
-  ['coach','Then go short. A soft drop over the wall, ↓ as you spike. Or win the long rally.']],
+  ['coach','Then go short. A soft drop over the wall, ↓ as you spike. Or win the long rally.'],
+  ['coach','And Dora has a new kick for season two: the sunback, a backward horse-kick. Press X instead of Space, early, as soon as Enzo sets. Blockers cannot read it, until you use nothing else.']],
   win:[['cap','Hmm. Next season we practise the drop.'],['coach','Next week, Bishan. The Otters have learnt to bluff.']],
   lose:[['coach','They dig the corners now. Mix in the soft drop: hold ↓ as you spike.']]};
 STORY.otter2 = {title:'Season two · Week 2 · The family bluffs', intro:[
@@ -174,6 +175,7 @@ export const DRILLS: Drill[] = [
 export const CALL: Record<CallKind, string[]> = {
  kill:['Wah, kill shot!','Down the line, unstoppable!','Nobody move, nobody get hurt.','That one, cannot save one.'],
  gunting:['GUNTING! The scissor kick!','Gunting! Like the old days!','Scissor kick! The crowd is on its feet!'],
+ sunback:['Sunback! Backwards over her head!','The horse kick! Nobody read that one.','Sunback! The whole crowd is standing!'],
  ace:['Ace! They never touched it.','Serve also can win points, you know.'],
  stuff:['Stuffed! Right back down!','Block! Dora says no!'],
  drop:['Soft drop, nobody home.','So gentle. So rude.'],
@@ -202,3 +204,16 @@ export const CHALLENGES: Record<string, Challenge> = {
   pangolin2: { txt: 'Round the curl wall: 4 soft drops.', stat: 'drops', n: 4 },
   gecko2: { txt: 'Prove it was no fluke: win by 6 or more.', stat: 'margin', n: 6 },
 };
+
+/* ---------- away courts ---------- */
+export type VenueId = 'home' | 'voiddeck' | 'hall';
+/** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
+ *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
+export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null }
+export const VENUES: Record<VenueId, Venue> = {
+  home: { id: 'home', name: 'Toa Payoh CC', short: 'Home', txt: 'Our own court under the pavilion roof.', flight: 1, lowRoof: false, img: null },
+  voiddeck: { id: 'voiddeck', name: 'the Blk 92 void deck', short: 'Void deck, in the rain', txt: 'Open air, and raining: the ball is heavy and drops faster, for both sides.', flight: .9, lowRoof: false, img: '/takraw/venue-voiddeck.webp' },
+  hall: { id: 'hall', name: 'Bartley Secondary school hall', short: 'School hall, low roof', txt: 'A low roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-hall.webp' },
+};
+/** the season-two weeks played away; every other week is at home */
+export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };

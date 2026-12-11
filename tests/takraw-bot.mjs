@@ -2,16 +2,22 @@
 // casual and idle logic as the prototype's browser bot (reaction delay, position noise, block timing noise, late blocks
 // against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
+//     [--kit mid] [--venue home|voiddeck|hall|story] [--sunback 0..1]
+// --kit mid plays with the kit a player has by season two (Asics, level 2 of the first five upgrades); --venue picks the
+// court (`story` plays each week where the league plays it, the default with --season2); --sunback is the share of
+// spike calls the bot makes with X, early enough to count.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS as S1, SEASON2 } from '../.checks/takraw-data.js';
+import { CLUBS as S1, SEASON2, VENUE_OF } from '../.checks/takraw-data.js';
 
 const season2 = process.argv.includes('--season2'), CLUBS = season2 ? SEASON2 : S1;
+/** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
+export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 } };
 
 export const PROF = { casual: { react: .35, sd: .085, pos: .35, lateBlock: .6 }, good: { react: .22, sd: .045, pos: .2, lateBlock: .85 }, idle: null };
 
 /** the prototype's bot, called at the start of every sim step like window.__tkBot */
-export function makeBot(g, P, random) {
+export function makeBot(g, P, random, sun = 0) {
   const st = { key: null, seen: 0, pressAt: null, held: {}, off: [0, 0], waitSwitch: false };
   const down = (c) => { if (!st.held[c]) { st.held[c] = 1; g.keyDown(c); } };
   const up = (c) => { if (st.held[c]) { st.held[c] = 0; g.keyUp(c); } };
@@ -25,7 +31,7 @@ export function makeBot(g, P, random) {
     if (key !== st.key) {
       st.key = key; st.seen = s.clock;
       // touches play themselves: Space is only the spike call (some time after reacting, while the set is up) and the block
-      st.pressAt = T == null ? null : key === 'toss' ? s.clock + P.react + random() * .6 : key[0] === 't' ? T + gs() * P.sd : s.need.kind === 'spike' ? Math.min(T - .12, s.clock + P.react + random() * .35) : null;
+      st.pressAt = T == null ? null : key === 'toss' ? s.clock + P.react + random() * .6 : key[0] === 't' ? T + gs() * P.sd : s.need.kind === 'spike' ? Math.min(T - (sun ? .5 : .12), s.clock + P.react + random() * .35) : null;
       st.off = [gs() * P.pos, gs() * P.pos];
       if (s.threat && key && key[0] === 't' && s.threat.fake && !s.threat.switched && random() < P.lateBlock) st.waitSwitch = true; else st.waitSwitch = false;
     }
@@ -39,31 +45,36 @@ export function makeBot(g, P, random) {
       st.pressAt = null;
       // random aim when spiking or serving
       if (key === 'toss' || (s.need && s.need.kind === 'spike')) { const r = random(); if (r < .3) down('ArrowLeft'); else if (r < .6) down('ArrowRight'); }
-      g.keyDown('Space'); g.keyUp('Space');
+      // the sunback: X instead of Space, on a share of spike calls (its own draw only when asked, so the default bot is unchanged)
+      if (sun && s.need && s.need.kind === 'spike' && random() < sun) { g.keyDown('KeyX'); g.keyUp('KeyX'); }
+      else { g.keyDown('Space'); g.keyUp('Space'); }
     }
   };
 }
 
 /** one quick match from a fresh save; returns the score and the point log */
-export function play(ci, profile = 'casual', seed = 1) {
-  const g = createTakraw({ seed, save: freshSave() }), P = PROF[profile];
-  if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17));
-  g.startMatch(CLUBS[ci], false);
+export function play(ci, profile = 'casual', seed = 1, o = {}) {
+  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}) };
+  const g = createTakraw({ seed, save }), P = PROF[profile];
+  if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0);
+  const v = o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue;
+  g.startMatch(CLUBS[ci], false, v || 'home');
   let steps = 0, done = false;
   while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') done = true; g.events.length = 0; }
-  return { us: g.G.us, them: g.G.them, log: g.G.log, minutes: steps / 120 / 60, done };
+  return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, minutes: steps / 120 / 60, done };
 }
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
+  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 ? 'story' : 'home'), sun: +arg('--sunback', 0) };
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {
-    const rows = []; for (let s = 1; s <= seeds; s++) rows.push(play(ci, profile, s));
+    const rows = []; for (let s = 1; s <= seeds; s++) rows.push(play(ci, profile, s, o));
     res[CLUBS[ci].id] = rows;
     const won = rows.filter((r) => r.us > r.them).length, mean = (k) => (rows.reduce((a, r) => a + r[k], 0) / rows.length).toFixed(1);
-    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
+    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
     for (const r of rows) assert.ok(r.done, `${CLUBS[ci].id} seed match finished`);
   }
   // the prototype's baseline: a casual player beats the first six clubs and finds the Geckos close; standing still loses
