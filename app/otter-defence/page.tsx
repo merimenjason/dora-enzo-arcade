@@ -29,11 +29,11 @@ const GUIDE_FRAME: Record<GuideId | 'hornbill', number> = { otter: 0, monitor: 1
 const WIT: Record<Who, [string, number]> = { civet: ['witA', 0], squirrel: ['witA', 4], gecko: ['witB', 0], robin: ['witB', 4], sparrow: ['witC', 0], myna: ['witC', 4], cat: ['witD', 0] };
 const ACC: Record<Accused, number> = { otters: 0, macaques: 2, rooster: 4, boar: 6, crow: 8 };
 /** each case's real culprit: lurking frame, caught frame, where it lurks in the hearing and how tall */
-const LURK: Record<string, { lurk: [string, number] | null; caught: [string, number]; x: number; y: number; h: number; hc: number }> = {
-  monitor: { lurk: ['lurk', 0], caught: ['lurk', 1], x: 1390, y: 720, h: 110, hc: 170 },
+const LURK: Record<string, { lurk: [string, number] | null; caught: [string, number]; x: number; y: number; h: number; hc: number; flip?: boolean }> = {
+  monitor: { lurk: ['lurk', 0], caught: ['lurk', 1], x: 1390, y: 720, h: 110, hc: 170, flip: true },
   civet: { lurk: ['witA', 0], caught: ['witD', 5], x: 1440, y: 700, h: 150, hc: 220 },
   koel: { lurk: ['witD', 7], caught: ['witD', 6], x: 1430, y: 330, h: 110, hc: 160 },
-  rabbit: { lurk: ['lurk', 2], caught: ['lurk', 3], x: 1360, y: 760, h: 80, hc: 150 },
+  rabbit: { lurk: ['lurk', 2], caught: ['lurk', 3], x: 1360, y: 760, h: 80, hc: 150, flip: true },
   cat: { lurk: null, caught: ['witD', 4], x: 0, y: 0, h: 0, hc: 0 },
 };
 const ENZO_HOME = { x: 230, y: 1000 };
@@ -325,9 +325,9 @@ export default function OtterDefencePage() {
     else if (panel === 'notebook' || panel === 'bag' || screen === 'investigate') { dora = 1; doraAnim = 'read'; }
     else if (blink(7000, 1600)) { dora = 4; doraAnim = 'think'; }
     // Enzo
-    let enzo = 0, enzoAnim = 'idle', ex = enzoAt.current.x, ey = enzoAt.current.y;
+    let enzo = 0, enzoAnim = 'idle', ex = enzoAt.current.x, ey = enzoAt.current.y, enzoFlip = false;
     const w = fxRef.current.find((f) => f.kind === 'walk'), wt = since('walk');
-    if (screen === 'investigate' && w && wt < 1000) { const p = wt / 1000; ex = w.x0! + (w.x1! - w.x0!) * p; ey = w.y0! + (w.y1! - w.y0!) * p; enzo = 1 + alt(160); enzoAnim = 'walk'; }
+    if (screen === 'investigate' && w && wt < 1000) { const p = wt / 1000; ex = w.x0! + (w.x1! - w.x0!) * p; ey = w.y0! + (w.y1! - w.y0!) * p; enzo = 1 + alt(160); enzoAnim = 'walk'; enzoFlip = w.x1! < w.x0!; }
     else if (screen === 'investigate' && wt < 2000) { enzo = 3 + alt(450); enzoAnim = 'crouch'; }
     else if (screen === 'investigate' && wt < 3600) { enzo = 5; enzoAnim = 'holdup'; }
     else if (since('break') < 2600 || since('won') < 5000 || won) { enzo = 6; enzoAnim = 'cheer'; }
@@ -357,7 +357,7 @@ export default function OtterDefencePage() {
     // accused and the lurker
     const acc = d ? ACC[d.accused] + (won ? 1 : 0) : 0, accAnim = won ? 'freed' : 'worried';
     const lk = d ? LURK[d.lurker] : null, caught = won || (head?.who === 'story' && head.text === d?.reveal);
-    return { dora, doraAnim, enzo, enzoAnim, ex, ey, judge, judgeAnim, judgeY, witSheet, witFrame, witAnim, acc, accAnim, lk, caught };
+    return { dora, doraAnim, enzo, enzoAnim, enzoFlip, ex, ey, judge, judgeAnim, judgeY, witSheet, witFrame, witAnim, acc, accAnim, lk, caught };
   }, [c, d, now, head, say, panel, screen, ver, snap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // what to do next, always on screen
@@ -436,7 +436,7 @@ export default function OtterDefencePage() {
         );
       })}
       <At x={140} y={1016} z={6}><Spr sheet="dora" i={poses.dora} h={300} className={'od-dora-' + poses.doraAnim} /></At>
-      <At x={poses.ex} y={poses.ey} z={7}><Spr sheet="enzo" i={poses.enzo} h={230} className={'od-enzo-' + poses.enzoAnim} /></At>
+      <At x={poses.ex} y={poses.ey} z={7} className={poses.enzoFlip ? 'od-flip' : ''}><Spr sheet="enzo" i={poses.enzo} h={230} className={'od-enzo-' + poses.enzoAnim} /></At>
       {topButtons}
       <div className="od-casetag">Case {c.n} · {d.title} · searching {d.place}</div>
       {hint && !panel && <div className="od-hint" role="status">{hint}</div>}
@@ -450,8 +450,8 @@ export default function OtterDefencePage() {
   const hearing = c && d && poses && (
     <div className="od-scene">
       <Plate name="hearing" />
-      {poses.lk?.lurk && !poses.caught && <At x={poses.lk.x} y={poses.lk.y} z={2} className="od-lurker"><Spr sheet={poses.lk.lurk[0]} i={poses.lk.lurk[1]} h={poses.lk.h} /></At>}
-      {poses.lk && poses.caught && d.lurker !== 'cat' && <At x={Math.min(1440, poses.lk.x)} y={Math.max(poses.lk.y, 640)} z={9} className="od-caught"><Spr sheet={poses.lk.caught[0]} i={poses.lk.caught[1]} h={poses.lk.hc} /></At>}
+      {poses.lk?.lurk && !poses.caught && <At x={poses.lk.x} y={poses.lk.y} z={2} className={'od-lurker' + (poses.lk.flip ? ' od-flip' : '')}><Spr sheet={poses.lk.lurk[0]} i={poses.lk.lurk[1]} h={poses.lk.h} /></At>}
+      {poses.lk && poses.caught && d.lurker !== 'cat' && <At x={Math.min(1440, poses.lk.x)} y={Math.max(poses.lk.y, 640)} z={9} className={'od-caught' + (poses.lk.flip ? ' od-flip' : '')}><Spr sheet={poses.lk.caught[0]} i={poses.lk.caught[1]} h={poses.lk.hc} /></At>}
       <At x={768} y={455 + poses.judgeY} z={3}><Spr sheet="judge" i={poses.judge} h={250} className={'od-judge-' + poses.judgeAnim} /></At>
       <At x={290} y={650} z={4}><Spr sheet="accused" i={poses.acc} h={230} className={'od-acc-' + poses.accAnim} /></At>
       {poses.witSheet && <At x={1100} y={650} z={5}><Spr sheet={poses.witSheet[0]} i={poses.witFrame} h={250} className={'od-wit-' + poses.witAnim} /></At>}
@@ -465,7 +465,7 @@ export default function OtterDefencePage() {
             <div key={x.id} className={'od-card' + (i === snap.broke ? ' od-broken' : ' od-faded')}>
               <span className="od-card-n">{i + 1}</span>
               <span className="od-card-text">{x.text}</span>
-              {i === snap.broke && <span className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={150} /></span>}
+              {i === snap.broke && <span className="od-crack" aria-hidden="true"><Spr sheet="ui" i={3} h={96} /></span>}
             </div>
           ))}
         </div>

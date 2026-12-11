@@ -56,9 +56,9 @@ export const CASES: CaseDef[] = [
     newThing: 'Press and present', teachAt: 'hearing',
     teach: 'Find the statement that can\'t be true. Select it, open the bag and present the evidence that proves it wrong. Press a statement to hear more. The field guide in your notebook (N) says what each animal leaves behind.',
     hotspots: [
-      { label: 'The pond fence', x: 1010, y: 560, item: 'fenceCast', guide: 'monitor', find: 'Enzo pours plaster into the only prints at the fence.' },
-      { label: 'The otters\' holt', x: 330, y: 690, item: 'holtCast', guide: 'otter', find: 'Enzo takes a cast of the otters\' own prints at their holt.' },
-      { label: 'The path', x: 700, y: 860, item: 'scale', find: 'Enzo finds a koi scale on the path.' },
+      { label: 'The pond fence', x: 1000, y: 640, item: 'fenceCast', guide: 'monitor', find: 'Enzo pours plaster into the only prints at the fence.' },
+      { label: 'The otters\' holt', x: 290, y: 520, item: 'holtCast', guide: 'otter', find: 'Enzo takes a cast of the otters\' own prints at their holt.' },
+      { label: 'The path', x: 760, y: 925, item: 'scale', find: 'Enzo finds a koi scale on the path.' },
     ],
     items: [
       I('fenceCast', 'Fence cast', 'tracks', 'Plaster cast of the only prints at the pond fence: long thin toes with long claw marks, and a wavy line dragged between them.', 'The fence cast shows what crossed the pond fence: long claws and a tail drag.', ['fence-prints:claws', 'fence-prints:tail-drag', 'fence-prints:no-webbing']),
@@ -178,7 +178,7 @@ export const CASES: CaseDef[] = [
     items: [
       I('planterJar', 'Planter droppings', 'droppings', 'A jar of droppings from the dug-up planter: tiny round pellets, like peas.', 'The planter droppings show what was in the planter: tiny round pellets.', ['planter-droppings:pellets']),
       I('wallowJar', 'Wallow droppings', 'droppings', 'A jar of droppings from the boar\'s own wallow: big lumpy clumps.', 'The wallow droppings show what the boar\'s own droppings look like: big lumpy clumps.', ['boar-droppings:clumps']),
-      I('poster', 'Lost poster', 'thing', 'A poster on the bus-stop pole: LOST, a white pet rabbit called Bun-bun, pictured nibbling a purple flower, her favourite food.', 'The poster shows a pet rabbit is lost nearby, but not where she went.', ['lost-rabbit-nearby']),
+      I('poster', 'Lost poster', 'thing', 'A poster on the bus-stop pole: LOST, a pet rabbit called Bun-bun, with her picture. "Loves purple flowers!"', 'The poster shows a pet rabbit is lost nearby, but not where she went.', ['lost-rabbit-nearby']),
     ],
     compares: [{
       a: 'planterJar', b: 'wallowJar', line: 'Side by side, the two jars look nothing alike. Enzo labels a new card.',
@@ -205,7 +205,7 @@ export const CASES: CaseDef[] = [
       after: 'Kak Pipit\'s feathers puff up. "Two different animals? Oh dear. I told all the pigeons."',
     }],
     lurker: 'rabbit',
-    reveal: 'A twitch under the bus-stop bench: a rabbit hops out with a purple flower in her mouth, just like the one on the lost poster.',
+    reveal: 'A twitch under the bus-stop bench: a rabbit hops out with a purple flower in her mouth. It\'s Bun-bun, from the lost poster!',
     free: 'The boar trots back to the scrub, and the rabbit goes home to her family.',
   },
   {
