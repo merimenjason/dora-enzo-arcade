@@ -6,16 +6,15 @@
 // Enter/Space stamping; Esc pause, Resume, Restart the day, Settings, the stamp book, the ending after day 10, Reset
 // progress, and the back link. Checks every painted animation really changes frames, text contrast on every overlay
 // (4.5:1), no sideways scroll, and no page errors. Needs `npm run dev` (or BASE_URL) and Playwright.
-// SHOTS=<dir> saves screenshots (default /Users/jasonchua/arcade-protos/court-clerk/shots when it exists).
+// SHOTS=<dir> saves screenshots there.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = createRequire(process.cwd() + '/')('playwright')); }
 
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
-const SHOTS = process.env.SHOTS ?? (existsSync('/Users/jasonchua/arcade-protos/court-clerk/shots') ? '/Users/jasonchua/arcade-protos/court-clerk/shots' : '');
+const SHOTS = process.env.SHOTS ?? '';
 const browser = await chromium.launch({ args: ['--mute-audio'] });
 const errors = [];
 let checks = 0;
