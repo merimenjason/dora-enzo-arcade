@@ -2,7 +2,7 @@
 // time (ms since the epoch) or an SG date string ('YYYY-MM-DD'), never reads the clock, so the tests can stand
 // anywhere in time. The engine (lib/takraw-game.ts) plays the match and books it with `recordDay`; the page
 // (app/takraw/daily.tsx) draws the card and the result.
-import { CLUBS, type Club, type VenueId } from './takraw-data.js';
+import { CLUBS, HINT, type Club, type VenueId } from './takraw-data.js';
 
 /** Singapore is UTC+8 all year, so the day rolls over at 16:00 UTC */
 export const SG_OFFSET = 8 * 3600e3;
@@ -41,15 +41,15 @@ export const DAILY_CLUBS = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedee
 export const DAILY_SUNDAY = 'gecko';
 export const DAILY_VENUES: VenueId[] = ['home', 'voiddeck', 'hall'];
 export const DAILY_GOALS: DailyGoal[] = [
-  { stat: 'drops', n: 2, txt: 'Play 2 soft drops: hold ↓ as you call the spike.', short: '2 soft drops' },
+  { stat: 'drops', n: 2, txt: `Play 2 soft drops: ${HINT.drop}.`, short: '2 soft drops' },
   { stat: 'stuffs', n: 1, txt: 'Stuff one of their spikes: block it straight back down.', short: 'a stuff block' },
   { stat: 'margin', n: 7, txt: 'Win by 7 or more.', short: 'win by 7' },
   { stat: 'aces', n: 3, txt: 'Serve 3 aces.', short: '3 aces' },
   { stat: 'gunting', n: 1, txt: 'Land a Gunting: five perfect touches fill the Sepak meter, then spike.', short: 'a Gunting' },
   { stat: 'longest', n: 14, txt: 'Play a rally of 14 touches (both sides count).', short: 'a 14-touch rally' },
   { stat: 'perfect', n: 12, txt: 'Make 12 perfect touches: stand in the gold middle of the ring.', short: '12 perfect touches' },
-  { stat: 'quick', n: 3, txt: 'Play 3 quick sets: tap ↓ as the ball reaches your setter.', short: '3 quick sets' },
-  { stat: 'high', n: 3, txt: 'Play 3 high sets: tap ↑ as the ball reaches your setter.', short: '3 high sets' },
+  { stat: 'quick', n: 3, txt: `Play 3 quick sets: ${HINT.quick}.`, short: '3 quick sets' },
+  { stat: 'high', n: 3, txt: `Play 3 high sets: ${HINT.high}.`, short: '3 high sets' },
 ];
 export interface Daily { date: string; club: Club; venue: VenueId; goal: DailyGoal; seed: number }
 

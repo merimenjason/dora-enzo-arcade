@@ -11,7 +11,7 @@ const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed,
 /* content */
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
-eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'block', 'serve'], 'six drills');
+eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'set', 'block', 'serve'], 'seven drills, setting and the soft drop among them');
 eq(MATES.length, 6); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
@@ -21,14 +21,16 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq([g.G.serve, g.G.us, g.G.them, g.G.run], ['us', 0, 0, true], 'a match starts 0–0 with our serve');
   // the toss waits for Space, and the serve plays itself: no timing
   ok(run(g, 3, () => g.snapshot().toss) && !g.snapshot().need, 'the toss waits for Space');
-  const s = g.snapshot(); eq(s.ctrl, 'mate', 'the teammate serves'); ok(g.call.startsWith('Your serve: Space to toss'), 'and the call says so');
+  const s = g.snapshot(); eq(s.ctrl, 'mate', 'the teammate serves'); ok(g.call.startsWith('Your serve: press Space to toss'), 'and the call says so');
+  run(g, 1.5); ok(g.call.startsWith('Your serve'), 'the serve call stays up until the toss');
   g.keyDown('ArrowLeft'); run(g, 1); const m = g.snapshot().me; g.keyUp('ArrowLeft');
   ok(m.x === g.A.mate.x && g.snapshot().toss, 'holding an arrow to aim does not walk the server away');
-  g.press(); ok(!g.snapshot().toss && g.snapshot().need?.kind === 'serve', 'Space tosses');
+  g.press(); ok(!g.snapshot().toss && g.snapshot().need?.kind === 'serve', 'Space tosses'); ok(g.call === '', 'and the serve call goes with the toss');
   ok(run(g, 2, () => !g.snapshot().need || g.snapshot().need.kind !== 'serve'), 'and the serve goes over by itself');
   ok(g.G.them === 0, 'not a fault');
   const h = fresh(4); h.startMatch(CLUBS[1], false);
   ok(run(h, 6, () => h.snapshot().need?.kind === 'serve'), 'an idle server tosses by itself after a few seconds');
+  ok(run(h, 2, () => /^Too slow: a soft lob/.test(h.call)), 'and the call says it was a lob and why: ' + h.call);
   const k = fresh(6); k.startMatch(CLUBS[1], false); run(k, .8); k.point(false, 'x'); eq(k.G.serve, 'them', 'the scoring team serves');
   ok(run(k, 3, () => k.call === 'Otters serve'), 'then the Otters serve');
   ok(run(k, 4, () => k.snapshot().need?.kind === 'recv') && !k.snapshot().toss, 'to us, and no toss is left waiting');
@@ -144,11 +146,19 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const g = fresh(7); g.startDrills(0); g.drillsReady(0);
   ok(drain(g).some((e) => e.type === 'drillIntro' && e.i === 0), 'drill 1 introduces itself'); eq(g.G.drill.id, 'recv');
-  g.drillStart();
-  const hit = () => { const got = g.G.drill.got; ok(run(g, 5, () => g.G.drill.got > got), 'standing in the ring plays the ball by itself'); };
+  eq([g.call, g.ticker], ['', null], 'a drill card starts with no old banner or ticker');
+  g.drillStart(); eq(g.snapshot().ctrl, 'enzo', 'the marker is on Enzo from the first frame');
+  // even drill 1 lands a step away: the player has to move
+  ok(run(g, 4, () => g.snapshot().need && g.clock >= g.snapshot().need.showAt), 'the first ball');
+  { const s = g.snapshot(); const d = Math.hypot(s.need.x - s.me.x, s.need.z - s.me.z); ok(d > g.reachOf('recv') + .1, `drill 1's ring is out of reach of Enzo's start (${d.toFixed(2)} m)`); }
+  ok(run(g, 4, () => /ring/.test(g.call)) && g.G.drill.got === 0, 'so standing still does not pass drill 1: ' + g.call);
+  // step into the ring (the test puts Enzo on the spot) and it plays itself
+  const hit = () => { const got = g.G.drill.got; run(g, 5, () => g.snapshot().need && g.clock >= g.snapshot().need.showAt && g.snapshot().need.Tc - g.clock > .5); const n = g.snapshot().need; g.A.enzo.x = g.A.enzo.tx = n.x; g.A.enzo.z = g.A.enzo.tz = n.z;
+    ok(run(g, 5, () => g.G.drill.got > got), 'standing in the ring plays the ball by itself'); };
   hit(); eq(g.G.drill.got, 1, 'no button: a pass'); eq(g.call, 'Perfect touch!', 'dead centre of the ring is a perfect touch');
   ok(run(g, 4, () => g.snapshot().need), 'the next ball');
-  g.keyDown('ArrowRight'); ok(run(g, 4, () => g.call === 'Too far from the ring'), 'running away: it drops, and the call says why'); g.keyUp('ArrowRight');
+  { const n = g.snapshot().need; g.A.enzo.x = g.A.enzo.tx = n.x; g.A.enzo.z = g.A.enzo.tz = n.z; }
+  g.keyDown(g.snapshot().need.x > 3 ? 'ArrowLeft' : 'ArrowRight'); ok(run(g, 4, () => g.call === 'Too far from the ring'), 'running away: it drops, and the call says why'); g.keyUp('ArrowLeft'); g.keyUp('ArrowRight');
   ok(run(g, 3, () => g.call.endsWith('Try again.')), 'the drill says try again'); eq(g.G.drill.got, 1, 'a miss does not count');
   g.events.length = 0; hit(); hit(); eq(g.G.drill.got, 3);
   ok(g.events.some((e) => e.type === 'drillComplete' && e.i === 0) && !g.G.run, 'three passes finish the drill');
@@ -157,7 +167,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   g.drillStart(); ok(run(g, 5, () => /ring/.test(g.call)) && /^(Too far from|Just outside) the ring$/.test(g.call), 'a ball out of reach says how far');
   // the edge of the ring is a good touch, the middle a perfect one
   { const e = fresh(21); e.startDrills(0); e.drillsReady(0); e.drillStart(); run(e, 4, () => e.snapshot().need);
-    e.A.enzo.x = e.snapshot().need.x + .6; e.A.enzo.tx = e.A.enzo.x; ok(run(e, 4, () => e.G.drill.got === 1) && e.call === 'Good touch.', 'the edge of the ring is a good touch'); }
+    e.A.enzo.x = e.snapshot().need.x + .6; e.A.enzo.tx = e.A.enzo.x; e.A.enzo.z = e.A.enzo.tz = e.snapshot().need.z; ok(run(e, 4, () => e.G.drill.got === 1) && e.call === 'Good touch.', 'the edge of the ring is a good touch'); }
   // skipping to the end gives no coins and does not mark training done
   const h = fresh(8); h.startDrills(0); h.drillsReady(0); for (let i = 0; i < DRILLS.length; i++) h.drillSkip(i);
   const done = drain(h).find((e) => e.type === 'drillsDone'); ok(done && done.skipped && !done.first && !h.P.drills && h.P.coins === 0, 'skipped training pays nothing');
@@ -169,12 +179,13 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const key = g.G.drill.target < 3 ? 'ArrowLeft' : 'ArrowRight';
   g.press(); run(g, .1); g.keyDown(key); run(g, 1 / 60); g.keyUp(key);
   ok(run(g, 3, () => g.G.drill.got === 1), 'an arrow tapped 0.1 s after Space aims the spike: ' + g.call);
-  const b = fresh(14); b.startDrills(4); b.drillsReady(4); b.drillStart();
+  const b = fresh(14); b.startDrills(5); b.drillsReady(5); b.drillStart(); eq(b.G.drill.id, 'block');
+  ok(run(b, 6, () => b.snapshot().threat) && /into the red lane, Space on the gold/.test(b.call), 'the block drill says the whole rule before the gold: ' + b.call);
   ok(run(b, 6, () => b.snapshot().threat && b.marks().threat?.now), 'the lane turns gold');
   const t = b.snapshot().threat; ok(t.Ts - b.clock > .4, 'well before the kick'); b.A.dora.x = t.x; b.A.dora.tx = t.x; b.press();
   ok(run(b, 3, () => b.G.drill.got === 1) && b.call === 'Stuffed it!', 'a block pressed as soon as it turns gold stuffs it');
 }
-/* finishing all six drills by playing them pays 15 coins once */
+/* finishing all seven drills by playing them pays 15 coins once */
 {
   const g = fresh(11); g.startDrills(0); g.drillsReady(0); drain(g);
   for (let i = 0; i < DRILLS.length; i++) {
@@ -185,6 +196,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
       g.keyUp('ArrowLeft'); g.keyUp('ArrowRight'); g.keyUp('ArrowUp'); g.keyUp('ArrowDown');
       const aim = s.drill.target == null ? null : s.drill.target < 3 ? 'ArrowLeft' : 'ArrowRight';
       if (s.toss) { g.keyDown(aim, true); g.press(); }
+      else if (s.need && s.need.want) { if (s.need.Tc - g.clock < .3) g.keyDown(s.need.want === 'high' ? 'ArrowUp' : 'ArrowDown'); }
+      else if (s.need && s.need.kind === 'spike' && s.drill.id === 'set') { if (!s.need.swung && g.clock >= s.need.showAt) { g.keyDown('ArrowDown'); g.press(); } }
       else if (s.need && s.need.kind === 'serve') g.keyDown(aim, true);
       else if (s.need && s.me && g.clock >= s.need.showAt) {
         if (s.need.x - s.me.x > .1) g.keyDown('ArrowRight', true); else if (s.me.x - s.need.x > .1) g.keyDown('ArrowLeft', true);
@@ -331,13 +344,54 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
     for (let i = 0; i < 120 * 60 * 4; i++) {
       g.step(1 / 120); drain(g);
       const s = g.snapshot(); if (s.need && s.need.kind === 'spike' && s.need.Tc !== was) { was = s.need.Tc; Ts.push(s.need.Tc - s.clock); }
-      if (g.ticker && /hold ↑ as the ball reaches you for a high set/.test(g.ticker.text)) told = true;
+      if (g.ticker && /tap ↑ as the ball reaches your setter for a high set, ↓ for a quick set/.test(g.ticker.text)) told = true;
     }
     ok(g.G.sets[kind] > 3 && Object.entries(g.G.sets).every(([k, v]) => k === kind || v === 0), `holding ${hold || 'nothing'} plays ${kind} sets`);
     ok(Ts.length > 3 && Ts.every((t) => Math.abs(t - SETS[kind].T) < .02), `${kind} sets reach Dora in ${SETS[kind].T} s`);
     ok(told, 'the first set of a match explains the choice');
   }
   eq(SETS.normal, { T: 1.05, peak: 3.2, read: 1, stuff: 1, dig: 1 }, 'the normal set is the old set');
+}
+/* one rule per action, worded the same everywhere: a tap of ↑ or ↓ as the ball reaches the setter picks the set (let go
+ *  before the touch, it still counts), and ↓ held as Space calls the spike is a soft drop; under the set, the arrows
+ *  never run the spiker out of the ring */
+{
+  const { HINT, CHALLENGES } = await import('../.checks/takraw-data.js');
+  const { DAILY_GOALS } = await import('../.checks/takraw-daily.js');
+  ok(CHALLENGES.monitor.txt.includes(HINT.drop) && DAILY_GOALS.find((d) => d.stat === 'drops').txt.includes(HINT.drop), 'the challenge and the daily goal say the soft drop the same way');
+  ok(DAILY_GOALS.find((d) => d.stat === 'quick').txt.includes(HINT.quick) && DAILY_GOALS.find((d) => d.stat === 'high').txt.includes(HINT.high), 'and the sets');
+  ok(DRILLS.find((d) => d.id === 'set').txt.includes('hold ↓ as you press Space to spike'), 'the set drill teaches the same soft drop');
+  // the set drill: tap (and let go of) ↑ for the high set, then ↓ + Space as Dora, already in her ring
+  const g = fresh(17); g.startDrills(4); g.drillsReady(4); g.drillStart(); eq([g.G.drill.id, g.snapshot().ctrl], ['set', 'enzo'], 'drill 5 starts as Enzo, the setter');
+  ok(run(g, 4, () => g.snapshot().need?.want === 'high' && g.snapshot().need.Tc - g.clock < .25), 'the coach asks for a high set');
+  ok(/^Enzo sets: tap ↑ for a high set/.test(g.call), 'the set call names the setter, once his feet plant: ' + g.call);
+  g.keyDown('ArrowUp'); run(g, 1 / 30); g.keyUp('ArrowUp');
+  ok(run(g, 1, () => g.snapshot().need?.kind === 'spike'), 'a tap let go before the touch still sets');
+  eq([g.snapshot().need.Tc - g.clock > 1.3, g.snapshot().ctrl], [true, 'dora'], 'a high set, and now you are Dora');
+  ok(run(g, 2, () => g.clock >= g.snapshot().need.showAt && Math.hypot(g.A.dora.x - g.snapshot().need.x, g.A.dora.z - g.snapshot().need.z) <= g.reachOf('spike')), 'Dora is in her ring');
+  const at = { x: 0, z: 0 }, inRing = (a, n) => Math.hypot(a.x - n.x, a.z - n.z) <= g.reachOf('spike');
+  g.keyDown('ArrowDown'); run(g, .5); g.press();
+  ok(inRing(g.A.dora, g.snapshot().need), 'holding ↓ in the ring before Space does not run Dora off it');
+  ok(run(g, 3, () => g.G.drill.got === 1) && g.call === 'Soft drop. Lovely.', 'and Space plays the soft drop: ' + g.call); g.keyUp('ArrowDown');
+  // the same rule in a match: Dora planted under the set, ↓ then Space is a drop that wins a point as a drop
+  const m = fresh(19); m.startMatch(CLUBS[0], false); let ph = 0, still = true, Tc = 0, who = 'dora', tries = 0;
+  m.beforeStep = () => { const s = m.snapshot(), n = s.need;
+    if (s.toss) m.press();
+    if (n && n.kind !== 'spike' && n.kind !== 'serve' && m.clock >= n.showAt) { const a = m.A[n.who]; a.x = a.tx = n.x; a.z = a.tz = n.z; }
+    if (n && n.kind === 'spike' && n.Tc !== Tc && m.clock >= n.showAt) { Tc = n.Tc; ph = 1; who = n.who; const a = m.A[who]; a.x = a.tx = n.x; a.z = a.tz = n.z; at.x = a.x; at.z = a.z; return; }
+    if (ph === 1) { m.keyDown('ArrowDown'); ph = 2; return; }   // ↓ pressed once she is in the ring
+    if (ph >= 2 && ph < 50 && n && n.kind === 'spike') { if (Math.hypot(m.A[who].x - n.x, m.A[who].z - n.z) > m.reachOf('spike')) still = false; if (++ph === 50) { m.press(); tries++; } return; }
+    if (ph >= 50 && (!n || n.kind !== 'spike')) { m.keyUp('ArrowDown'); ph = 0; } };
+  run(m, 90, () => m.G.st.drops >= 1 && tries >= 3);
+  ok(m.G.st.drops >= 1 && tries >= 3 && still, `↓ held in the ring before Space calls the spike plays soft drops in a match (${m.G.st.drops} won in ${tries} calls) and never runs the spiker out of the ring`);
+  // the aim drill: held in the ring, → stops at the edge; a missed corner stays the target
+  const r = fresh(13); r.startDrills(3); r.drillsReady(3); r.drillStart();
+  ok(run(r, 4, () => r.snapshot().need?.kind === 'spike' && r.clock >= r.snapshot().need.showAt), 'the aim drill set');
+  r.A.dora.x = r.A.dora.tx = r.snapshot().need.x; r.A.dora.z = r.A.dora.tz = r.snapshot().need.z; run(r, 1 / 60);
+  r.keyDown('ArrowRight'); run(r, .6); const nn = r.snapshot().need;
+  ok(Math.abs(Math.hypot(r.A.dora.x - nn.x, r.A.dora.z - nn.z) - r.reachOf('spike')) < .02, 'an arrow held in the ring under the set stops Dora at its edge'); r.keyUp('ArrowRight');
+  const tg = r.G.drill.target; r.press(); run(r, 3, () => r.G.drill.got === 1 || /corner/.test(r.call));
+  if (r.G.drill.got === 0) { run(r, 3, () => r.snapshot().need?.kind === 'spike'); eq(r.G.drill.target, tg, 'a missed corner stays the target'); }
 }
 /* season two: the same seven clubs come back sharper once the Geckos are beaten, pays 35, keeps its own bests */
 {
@@ -369,7 +423,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 }
 /* new kit: compression sleeves widen Dora's block, 100PLUS starts the Sepak meter fuller */
 {
-  const blockAt = (sleeves) => { const b = fresh(14, { ...freshSave(), sleeves }); b.startDrills(4); b.drillsReady(4); b.drillStart();
+  const blockAt = (sleeves) => { const b = fresh(14, { ...freshSave(), sleeves }); b.startDrills(5); b.drillsReady(5); b.drillStart();
     run(b, 6, () => b.snapshot().threat && b.marks().threat?.now); const t = b.snapshot().threat;
     b.A.dora.x = t.x + (t.x > 3 ? -.75 : .75); b.A.dora.tx = b.A.dora.x; b.press(); run(b, 3, () => b.G.drill.got === 1 || /^(Press Space as|Get Dora|Jumped)/.test(b.call)); return b.G.drill.got; };
   eq([blockAt(0), blockAt(1)], [0, 1], '0.75 m from the lane: a miss without sleeves, a block with one level');
@@ -606,9 +660,11 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
     h.point(true, 'x'); ok(Math.abs(h.perfR('dig') - r0) < 1e-9, 'and a won point ends it'); }
   // a bot plays each cup round with Tukae: every new sprite shows every pose it has (the rivals all fifteen; Tukae what a teammate plays, as the others: he never sets, spikes or blocks)
   { const { makeBot, PROF } = globalThis.__bot, seen = {};
-    for (const [i, c] of CUP.entries()) { const t = fresh(20 + i, { ...s3(), beaten: { ...s3().beaten, gecko2: true }, mate: 'tukae', shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 }); t.beforeStep = makeBot(t, PROF.casual, rng(31 + i)); t.startMatch(c, true);
+    const { POSES } = await import('../.checks/takraw-game.js');
+    // a second match for a club whose rarest pose (the heron's header serve, every other point it serves) did not come up
+    for (const [i, c] of CUP.entries()) for (let j = 0; j < 3 && (j === 0 || POSES.some((p) => !seen[c.spr].has(p))); j++) { const t = fresh(20 + i + 10 * j, { ...s3(), beaten: { ...s3().beaten, gecko2: true }, mate: 'tukae', shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 }); t.beforeStep = makeBot(t, PROF.casual, rng(31 + i + 10 * j)); t.startMatch(c, true);
       for (let k = 0; k < 120 * 60 * 12 && t.G.run; k++) { t.step(1 / 120); drain(t); if (k % 6 === 0) for (const a of t.viewNow().actors) if (['boar', 'colugo', 'heron', 'tukae'].includes(a.spr)) (seen[a.spr] ||= new Set()).add(a.pose); } }
-    const { POSES } = await import('../.checks/takraw-game.js'), mateSeen = new Set(seen.tukae);
+    const mateSeen = new Set(seen.tukae);
     for (const sp of ['boar', 'colugo', 'heron']) eq(POSES.filter((p) => !seen[sp].has(p)), [], `the ${sp} shows every pose in a bot match`);
     ok(['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 'dig', 'cheer', 'sad'].every((p) => mateSeen.has(p)), 'Tukae shows his poses: ' + [...mateSeen].join(' ')); }
   // the invitation, and older saves load with nothing new needed
