@@ -12,7 +12,7 @@ export const DT = 1 / 60;
 export const HW = 28, HH = 60, LOW_H = 26;
 export const PH = {
   run: 280, low: 150, climb: 190, g: 2300, jump: 860, jumpCut: 470, maxFall: 1150,
-  pounceVx: 560, pounceVy: 560, vault: 1150, dj: 780, coyote: 0.12, buffer: 0.16,
+  pounceVx: 560, pounceVy: 560, vault: 1150, dj: 780, coyote: 0.16, buffer: 0.16,
 };
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -98,6 +98,22 @@ export function onFloor(S: Space, x: number, y: number, w: number) {
 }
 
 const colOf = (x: number) => Math.floor(x / T), rowOf = (y: number) => Math.floor(y / T);
+/** how far from a ladder's middle Up or Down still takes it: the ladder's own tile and about half a tile either side */
+export const GRAB = T * 1.05;
+/** the column of the ladder Up ('u') or Down ('d', from the floor at its top) would take from here, or -1 */
+export function ladderGrab(S: Space, b: Body, k: 'u' | 'd') {
+  const c0 = colOf(b.x), midR = rowOf(b.y - HH / 2), feetR = rowOf(b.y - 1);
+  const cols = [c0, c0 - 1, c0 + 1].sort((p, q) => Math.abs(b.x - (p + 0.5) * T) - Math.abs(b.x - (q + 0.5) * T));
+  for (const c of cols) {
+    if (Math.abs(b.x - (c + 0.5) * T) > GRAB) continue;
+    if (k === 'u' ? S.ladder(c, feetR) || S.ladder(c, midR) : b.ground && S.ladder(c, rowOf(b.y + 1)) && !S.ladder(c, feetR)) {
+      // never through a wall: the ladder's column has to be open at her height
+      if (c !== c0 && blocked(S, (c + 0.5) * T, b.y + (k === 'd' ? 2 : 0), HW, HH)) continue;
+      return c;
+    }
+  }
+  return -1;
+}
 
 /** one tick of a hero's movement */
 export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
@@ -105,16 +121,14 @@ export function step(b: Body, inp: Inp, S: Space, can: Can, dt = DT): StepOut {
   const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
   b.buf = inp.jumpP ? PH.buffer : Math.max(0, b.buf - dt);
   b.coyote = b.ground ? PH.coyote : Math.max(0, b.coyote - dt);
-  const c = colOf(b.x);
 
-  /* ladders */
-  if (!b.climb && b.kb <= 0) {
-    const midR = rowOf(b.y - HH / 2), feetR = rowOf(b.y - 1);
-    if (inp.u && !inp.jumpP && (S.ladder(c, feetR) || S.ladder(c, midR))) { b.climb = true; }
-    else if (inp.d && b.ground && S.ladder(c, rowOf(b.y + 1)) && !S.ladder(c, feetR)) { b.climb = true; b.y += 2; }
-    if (b.climb) { b.x = c * T + T / 2; b.vx = 0; b.vy = 0; b.low = false; b.mode = ''; b.air = 0; }
+  /* ladders: Up or Down within about half a tile of one takes it */
+  if (!b.climb && b.kb <= 0 && !inp.jumpP) {
+    const lc = inp.u ? ladderGrab(S, b, 'u') : inp.d ? ladderGrab(S, b, 'd') : -1;
+    if (lc >= 0) { b.climb = true; if (inp.d && !inp.u) b.y += 2; b.x = lc * T + T / 2; b.vx = 0; b.vy = 0; b.low = false; b.mode = ''; b.air = 0; }
   }
   if (b.climb) {
+    const c = colOf(b.x);
     if (inp.jumpP) {
       b.climb = false; b.vy = -PH.jump * 0.72; b.mode = ''; out.jumped = 'jump'; b.buf = 0;
       if (dir) b.face = dir as 1 | -1;

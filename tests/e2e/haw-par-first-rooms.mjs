@@ -3,8 +3,11 @@
 // game through the Ticket Gate, the Tiger Diorama, the Laughing Pavilion, the Mural Wall and the Gate of the Ten
 // Courts, down the ladder into the First Court, where Dora knocks the guard onto the gold mark, Enzo paints it still,
 // and they climb it to the exit. Then the Hall of the Mirror: Ox-Head stamps, charges and stops dazed, Dora knocks
-// him along onto the gold mark if he needs it, Enzo paints him there, the gate opens, and they go on to the Second Court. Fails if it takes more than 6 hearts or any knock-out, or if a held key walks a hero
-// on her own after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
+// him along onto the gold mark if he needs it, Enzo paints him there, the gate opens, and they go on to the Second Court.
+// There, the two marks: Ox-Head knocked along onto the floor mark and painted, up him to the ledge, the ledge guard
+// knocked onto its mark and painted, up to the exit, through the Queue Hall to the Judge of the Second Court. Fails if
+// Ox-Head takes more than 6 hearts, the whole way more than 8, any knock-out, or if a held key walks a hero on her own
+// after a dialog. Muted. Needs `npm run dev` (or BASE_URL) and Playwright. SHOTS=<dir> saves a screenshot
 // per room.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -194,6 +197,79 @@ await waitRoom('c2a', 6000);
 await readDialogs(); await shot('c2a');
 log(`past Ox-Head; hearts lost ${hurt}`);
 ok(hurt <= 6, `a first-timer's route through Ox-Head costs at most 6 hearts (${hurt})`);
+
+/** walk the lead to x (stopping within 14 px) */
+async function goX(x) {
+  const k = x > (await me()).x ? 'ArrowRight' : 'ArrowLeft';
+  await down(k); for (let i = 0; i < 120 && Math.abs((await me()).x - x) > 14; i++) { await wait(25); if ((await me()).x > x === (k === 'ArrowRight')) break; } await up(k);
+}
+/** Dora: get the statue onto the mark, the obvious way. Knock it when it comes at her (a red '!' as it winds up), then
+ * keep knocking the dizzy statue toward the mark from its far side until the mark pulls it on and holds it; then Tab to
+ * Enzo and paint it from a step or so away */
+async function markPuzzle(id, mark, minX, flag) {
+  const mid = (mark.x0 + mark.x1) / 2;
+  for (let tries = 0; tries < 60; tries++) {
+    const s = await track(); if (s.flags[flag]) return;
+    const o = s.statues.find((q) => q.id === id), L = s[s.lead];
+    if (tries % 4 === 0) log(`${id} try ${tries}: lead ${s.lead} at ${L.x},${L.y} statue ${o.st} ${o.x},${o.y} hearts ${s.hearts}`);
+    const onMark = o.st === 'stun' && o.x >= mark.x0 && o.x <= mark.x1;
+    if (onMark) {
+      if (s.lead !== 'enzo') { await tap('Tab'); await wait(REACT); }
+      const E = await me(), side = E.x < o.x ? -1 : 1; await goX(Math.max(minX, o.x + side * 110));
+      await tap((await me()).x < o.x ? 'ArrowRight' : 'ArrowLeft', 30);
+      await wait(REACT); await tap('KeyX'); await wait(600);
+      continue;
+    }
+    if (s.lead !== 'dora') { await tap('Tab'); await wait(REACT); continue; }
+    if (o.st === 'stun') {
+      const dir = mid > o.x ? 1 : -1; await goX(Math.max(minX, o.x - dir * 85));
+      await tap(dir > 0 ? 'ArrowRight' : 'ArrowLeft', 30);
+      await wait(REACT); await tap('KeyX'); await wait(500);
+      continue;
+    }
+    // lively: knock it as it comes (in reach and on her floor), jump a charge that is right on her, else wait
+    if (Math.abs(o.y - L.y) < 50 && Math.abs(o.x - L.x) < 130 && o.st !== 'charge') { await tap(o.x > L.x ? 'ArrowRight' : 'ArrowLeft', 30); await tap('KeyX'); await wait(400); continue; }
+    if (o.st === 'charge' && Math.abs(o.x - L.x) < 110) { await tap('Space', 250); await wait(REACT); continue; }
+    await wait(REACT);
+  }
+  throw new Error(`could not get ${id} onto its mark`);
+}
+/** from beside a painted statue: hop onto it, then on up and right */
+async function climbStep(sx, hold2 = 300) {
+  if ((await snap()).lead !== 'dora') { await tap('Tab'); await wait(REACT); }
+  await goX(sx - 60); await wait(REACT);
+  await down('ArrowRight'); await down('Space');
+  for (let i = 0; i < 40 && (await me()).x < sx - 8; i++) await wait(15);
+  await up('ArrowRight'); await wait(150); await up('Space'); await wait(600);
+  log(`on the step? ${(await me()).x},${(await me()).y}`);
+  await wait(REACT); await down('ArrowRight'); await tap('Space', hold2); await wait(500); await up('ArrowRight');
+}
+
+// the Second Court: two marks. Ox-Head charges and ends dazed by the door; Dora knocks him along to the floor mark,
+// Enzo paints him; up him to the ledge, where a guard wakes: the same again onto the ledge mark, and up to the exit
+log('c2a two marks');
+L = await me(); ok(L.x > 1.5 * T, `the heroes come in clear of the door (${L.x})`);
+await markPuzzle('o1', { x0: 11 * T, x1: 14 * T }, 2 * T, 'mark:c2a1');
+ok((await snap()).flags['mark:c2a1'], 'Ox-Head is painted on the floor mark');
+await shot('c2a-ox');
+await climbStep((await snap()).statues.find((q) => q.id === 'o1').x);
+ok((await me()).y < 14 * T, `up on the Second Court ledge (${(await me()).y})`);
+await markPuzzle('g1', { x0: 19 * T, x1: 22 * T }, 14 * T + 16, 'mark:c2a2');
+ok((await snap()).flags['mark:c2a2'], 'the guard is painted on the ledge mark');
+await shot('c2a-guard');
+await climbStep((await snap()).statues.find((q) => q.id === 'g1').x);
+ok((await me()).y < 10 * T, `up on the high block (${(await me()).y})`);
+await walkTo(1500, 1, [], 'c2a');
+await waitRoom('c2b', 6000); await readDialogs();
+log(`through the Second Court; hearts lost ${hurt}`);
+// the Queue Hall: along the top, down, past the shrine and the souls
+log('c2b'); await shot('c2b');
+await walkTo(1500, 1, [], 'c2b');
+await waitRoom('b1', 6000);
+log('b1'); await readDialogs(); await shot('b1');
+ok((await snap()).boss?.id === 'b1', 'at the Judge of the Second Court');
+log(`reached the Judge of the Second Court; hearts lost ${hurt}`);
+ok(hurt <= 8, `a first-timer's route from New game to the second judge costs at most 8 hearts (${hurt})`);
 ok(errors.length === 0, `no page errors: ${errors.join('; ')}`);
 await browser.close();
 console.log(`haw-par first rooms e2e: ${checks} checks passed`);

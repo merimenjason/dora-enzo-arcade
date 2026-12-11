@@ -27,7 +27,7 @@ export type Ent =
   | { t: 'abil'; id: string; x: number; y: number; a: Ability }
   | { t: 'keep'; id: string; x: number; y: number; n: number }
   | { t: 'soul'; id: string; x: number; y: number; v: number; line: string }
-  | { t: 'hint'; x: number; y: number; w: number; h: number; text: string; need?: Ability; lack?: Ability; flag?: string; noflag?: string };
+  | { t: 'hint'; x: number; y: number; w: number; h: number; text: string; need?: Ability; lack?: Ability; flag?: string; noflag?: string; /** a ladder hint: shown only where that key would take the ladder */ grab?: 'u' | 'd' };
 
 export type Who = 'dora' | 'enzo' | 'judge' | 'ahma' | 'mengpo' | 'soul' | 'statue';
 export interface Line { who: Who; name?: string; text: string }
@@ -62,5 +62,7 @@ export interface Room {
   ents: Ent[];
   /** said the first time you come in */
   intro?: Line[];
+  /** the room's rule in a few words, shown each time it is entered until its marks are done */
+  rule?: string;
   boss?: BossCfg;
 }

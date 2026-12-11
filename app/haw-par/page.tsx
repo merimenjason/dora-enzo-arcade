@@ -182,8 +182,11 @@ export default function HawParPage() {
                 <span className="hp-room">{ui.roomName}</span>
                 <span className="hp-keeps"><Icon i={9} size={26} /> {ui.keep.length}/{KEEPSAKES.length}</span>
               </div>
-              <div className="hp-goal" data-testid="goal">{ui.goal}</div>
-              {ui.cap && mode === 'play' && <div className="hp-cap" data-testid="cap">{ui.cap}</div>}
+              {/* the objective, and any hint just under it: up top, off the floor where the play is */}
+              <div className="hp-top">
+                <div className="hp-goal" data-testid="goal">{ui.goal}</div>
+                {ui.cap && mode === 'play' && <div className="hp-cap" data-testid="cap">{ui.cap}</div>}
+              </div>
               {ui.toast && <div className="hp-toast">{ui.toast}</div>}
             </>
           )}

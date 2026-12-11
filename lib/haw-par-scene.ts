@@ -2,7 +2,7 @@
 // atlases (lib/haw-par-atlas.ts). The room is drawn once into a cached layer (backdrop + painted cement), then each
 // frame adds what moves: statues, judges, the heroes, shots, the dark and its lantern light.
 import { ATLAS } from './haw-par-atlas';
-import { COLS, H, ROWS, T, W, ST_SIZE, type Game, type Hero, type Statue } from './haw-par-game';
+import { COLS, H, ROWS, T, W, ST_SIZE, KNOCK_REACH, type Game, type Hero, type Statue } from './haw-par-game';
 import { KEEPSAKES } from './haw-par-world';
 import type { Room } from './haw-par-types';
 
@@ -114,7 +114,13 @@ function statueFrame(s: Statue, t: number): number {
 function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
   const sheet = ST_SHEET[s.kind], i = statueFrame(s, t), f = frameOf(sheet, i), z = ST_SIZE[s.kind];
   if (!f) return;
-  const sh = s.shake > 0 ? Math.sin(t * 90) * 3 : 0;
+  const sh = s.shake > 0 ? Math.sin(t * 90) * (s.wu ? 5 : 3) : 0;
+  // held by a gold mark: a glowing ring pins its feet to the mark
+  if (s.hold) {
+    const p = 0.5 + 0.5 * Math.sin(t * 5);
+    ctx.save(); ctx.shadowColor = '#ffd23a'; ctx.shadowBlur = 18 + 10 * p; ctx.strokeStyle = `rgba(255,224,110,${0.75 + 0.25 * p})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y - 4, z.w * 0.75 + 6 * p, 11, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
   // frozen: the standable top (the tablet held overhead, the tiger's back) sits exactly on the box top
   const sc = s.st === 'frozen' ? (z.fh + 4) / f[3] : 0.72;
   const flip = s.face < 0;
@@ -122,6 +128,11 @@ function drawStatue(ctx: CanvasRenderingContext2D, s: Statue, t: number) {
   spr(ctx, sheet, i, s.x + sh, s.y, sc, flip, s.st === 'sleep' ? 0.92 : 1);
   ctx.filter = 'none';
   if (s.hitT > 0.12) fx(ctx, 1, s.x - s.face * 10, s.y - z.h * 0.6, 70 * (1.2 - s.hitT), t);
+  // winding up to lunge: a red '!' over its head, the moment to knock it or step away
+  if (s.wu || (s.st === 'charge' && s.t < 0.6)) {
+    ctx.save(); ctx.font = '900 34px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0f0c'; ctx.fillStyle = '#ff3b24';
+    const y = s.y - z.h - 18; ctx.strokeText('!', s.x, y); ctx.fillText('!', s.x, y); ctx.restore();
+  }
   // dizzy: stars round its head that are the stun timer: they shrink as it runs down, and blink faster and faster at the end
   if (s.st === 'stun' && s.t < 900) {
     const left = Math.max(0, Math.min(1, s.t / (s.tm || 1)));
@@ -299,7 +310,10 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
       const done = X.flagDone('mark:' + e.id);
       blit(ctx, 'props', 3, e.x * T + 2, (e.y + 1) * T - 22, e.w * T - 4, 24);
       // painted bright and outlined, with arrows over it until a frozen statue stands there
-      ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = done ? '#e7b53c' : '#ffd23a'; ctx.fillStyle = done ? 'rgba(231,181,60,0.25)' : 'rgba(255,210,58,0.45)';
+      // glowing while it holds a dizzy statue
+      const holding = !done && G.st.some((q) => q.hold && q.x >= e.x * T && q.x <= (e.x + e.w) * T && Math.abs(q.y - (e.y + 1) * T) < 4);
+      ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = done ? '#e7b53c' : '#ffd23a'; ctx.fillStyle = done ? 'rgba(231,181,60,0.25)' : holding ? `rgba(255,236,140,${0.7 + 0.3 * Math.sin(t * 5)})` : 'rgba(255,210,58,0.45)';
+      if (holding) { ctx.shadowColor = '#ffd23a'; ctx.shadowBlur = 24; }
       ctx.fillRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.strokeRect(e.x * T + 2, (e.y + 1) * T - 10, e.w * T - 4, 10); ctx.restore();
       // no arrow over a tile a statue stands on, so the arrows never mix with its dizzy stars
       if (!done) for (let k = 0; k < e.w; k++) if (!G.st.some((q) => Math.abs(q.x - (e.x + k + 0.5) * T) < T * 0.9 && Math.abs(q.y - (e.y + 1) * T) < 8)) fx(ctx, 3, (e.x + k + 0.5) * T, (e.y + 1) * T - 60 - Math.abs(Math.sin(t * 3 + k)) * 10, 34, t);
@@ -361,6 +375,12 @@ export function draw(ctx: CanvasRenderingContext2D, G: Game, X: Extra) {
     drawShot(ctx, s.k, s.x, s.y, s.w, s.h, t);
   }
 
+  // Dora's knock reach, faint, while a statue is in it
+  if (G.reach && G.lead === 'dora' && G.mode === 'play') {
+    const b = G.heroes.dora.b, r = KNOCK_REACH + 14, right = G.reach > 0;
+    ctx.save(); ctx.strokeStyle = 'rgba(255,243,214,0.4)'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
+    ctx.beginPath(); ctx.ellipse(b.x, b.y - 4, r, r * 0.55, 0, right ? -1.2 : Math.PI - 0.08, right ? 0.08 : Math.PI + 1.2); ctx.stroke(); ctx.restore();
+  }
   // the hero you steer
   drawHero(G.heroes[G.lead]);
   // live statues in front of the heroes: you always see the one that can hurt you
