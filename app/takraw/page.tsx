@@ -130,7 +130,7 @@ export default function TakrawPage() {
     if (G.G.paused) { G.setPaused(false); closeBox(); return; }
     G.setPaused(true); setOver({ k: 'pause' });
   };
-  const leave = () => { if (!ragaRef.current) g().leave(); menu(); };
+  const leave = () => { const daily = !ragaRef.current && !!g().G.daily; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); };
 
   /* ---------- the engine, the loop and the keys ---------- */
   useEffect(() => {
@@ -348,7 +348,7 @@ export default function TakrawPage() {
             <div className={`tk-stage${replay ? ' tk-rp' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { if (replayRef.current) endReplay(); }}>
               <canvas id="cv" ref={cvRef} width={1536} height={1024} aria-label="The court from behind your baseline: your regu near, the rival club beyond the net" />
               <div className="tk-bug" id="bug" hidden={!bug}>
-                <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `Daily rally · ${gs.daily.date.split('-').reverse().join('-')}${gs.daily.paid ? '' : ' · practice'}` : gs.story ? (gs.club.id.endsWith('2') ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, gs.club.id.endsWith('2') ? 2 : 1).join(' · ') : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
+                <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `${gs.daily.paid ? 'Daily rally' : 'Daily practice'} · ${gs.daily.date.split('-').reverse().join('-')}` : gs.story ? (gs.club.id.endsWith('2') ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, gs.club.id.endsWith('2') ? 2 : 1).join(' · ') : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>
                 {gs && gs.mode === 'match' && gs.venue !== 'home' && <div className="tk-vrow" id="bugVenue">Away · {VENUES[gs.venue].short}</div>}
                 <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">Dora · Enzo · {gs?.mateNow.name ?? 'Tupai'}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} /><b id="usS">{gs?.us ?? 0}</b></div>
                 <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs?.club.name ?? 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} /><b id="thS">{gs?.them ?? 0}</b></div>
