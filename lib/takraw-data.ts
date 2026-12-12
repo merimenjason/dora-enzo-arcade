@@ -54,14 +54,14 @@ export const MATES: Mate[] = [
 export const SHOES: Shoe[] = [
  {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0, look:'', kit:'Training kit on court: the team jersey and socks.'},
  {n:'Asics court shoes', cost:30, img:'/takraw/shoe2.webp', txt:'Run 10% faster and jump higher.', spd:.45, jump:.35, look:'club', kit:'Club kit on court: Asics, knee guards and ankle tape.'},
- {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump high.', spd:.9, jump:.7, look:'pro', kit:'Pro kit on court: Mizuno, knee guards, tape, sleeves and a headband.'},
+ {n:'Mizuno court shoes', cost:70, img:'/takraw/shoe3.webp', txt:'Run 20% faster and jump high.', spd:.9, jump:.7, look:'pro', kit:'Pro kit on court: Mizuno, knee guards, tape and sleeves.'},
  // side-grades (11-12-2026): none is better than Mizuno at everything, each is better at one thing
  {n:'Nanyang 205-S', cost:80, img:'/takraw/shoe4.webp', txt:'The Thai takraw canvas. Run 30% faster, but a smaller perfect spot.', spd:1.3, jump:.35, look:'nanyang', side:'mizuno', perf:.88,
-  kit:'Nanyang kit on court: the green-soled canvas and a green headband.'},
+  kit:'Nanyang kit on court: the green-soled canvas.'},
  {n:'Adidas court shoes', cost:110, img:'/takraw/shoe5.webp', txt:'Springy. Jump highest: Dora\'s block reaches wider. Run only 10% faster.', spd:.45, jump:1, look:'adidas', side:'pro', block:.3,
   kit:'Adidas kit on court: red Adidas and striped black sleeves.'},
  {n:'Vans Old Skool', cost:110, img:'/takraw/shoe6.webp', txt:'Flat and firm. Your spikes are harder to dig. Run only 10% faster.', spd:.45, jump:.5, look:'vans', side:'pro', kill:.7,
-  kit:'Vans kit on court: Old Skools and a checkerboard headband.'}];
+  kit:'Vans kit on court: black-and-white Old Skools.'}];
 /** the shoes bought in order (Bata, Asics, Mizuno); `shoes` in the save counts along these, and the side-grades after
  *  them are owned one by one (`pairs`) */
 export const LADDER = 3;
