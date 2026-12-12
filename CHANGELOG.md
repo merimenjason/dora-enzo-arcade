@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 13-12-2026
+
+### Fixed
+
+- **Takraw**: Uncle Lim's lines no longer end in a burst of static. 62 of his clips, the point calls and the match win included, ended in a short hiss nearly as loud as his voice; it is cut off now.
+
 ## 12-12-2026
 
 ### Added
