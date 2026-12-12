@@ -243,10 +243,10 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 
 ## Code
 
-- `lib/takraw-game.ts`: the engine, a closure around one match world. It has no DOM, a fixed 1/120 s step and a seeded RNG, and it emits events (`sfx`, `save`, `hud`, `replay`, `result`, `drill*`) that the page drains. `parseSave` validates `takraw-save-1` field by field: wrong types fall back to the defaults, numbers are clamped, and you can't wear shoes you haven't bought.
+- `lib/takraw-game.ts`: the engine, a closure around one match world. It has no DOM, a fixed 1/120 s step and a seeded RNG, and it emits events (`sfx`, `voice`, `save`, `hud`, `replay`, `result`, `drill*`) that the page drains. `parseSave` validates `takraw-save-1` field by field: wrong types fall back to the defaults, numbers are clamped, and you can't wear shoes you haven't bought.
 - `lib/takraw-data.ts`: teammates, shoes, upgrades, clubs, the story, drills and Uncle Lim's commentary.
 - `lib/takraw-scene.ts`: Canvas 2D drawing of the court, net, painted sprites, ball trail, rings, lanes and effects.
-- `app/takraw/page.tsx`: input, the loop, overlays, the HUD, saving, replays and the side panel. `app/takraw/sound.ts` is the WebAudio synth. `app/takraw/takraw.css` is scoped under `.tk-root`, so the arcade's global `p` and `button` styles don't reach in.
+- `app/takraw/page.tsx`: input, the loop, overlays, the HUD, saving, replays and the side panel. `app/takraw/sound.ts` is the WebAudio synth, and plays the announcer's recorded clips (`public/takraw/voice/<kind>-<n>.mp3`, one per `CALL` line, listed in `VOICE` in `lib/takraw-data.ts`; Gemini TTS, the Puck voice, read as a Singaporean commentator). The match win (`won-0.mp3`) is not recorded yet, so that line shows on the ticker only. `app/takraw/takraw.css` is scoped under `.tk-root`, so the arcade's global `p` and `button` styles don't reach in.
 - Painted art (Codex) is in `public/takraw/`.
 - `lib/takraw-daily.ts`: the daily rally: dates in Singapore time, the day's club, court, goal and seed, the streak, the 7-day row and the share line. `app/takraw/daily.tsx` and `daily.css` draw its card and result.
 - Test hooks:

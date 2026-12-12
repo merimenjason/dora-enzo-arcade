@@ -689,6 +689,10 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
       ok(done && g.G.won.us + g.G.won.them >= 2, `${look}: the cup match plays out in sets (${g.G.won.us}–${g.G.won.them})`);
     } }
 }
+/* the announcer's voice (12-12-2026): every CALL line has a recorded clip, and every clip listed is on disk */
+{ const { VOICE } = await import('../.checks/takraw-data.js'); const { existsSync } = await import('node:fs');
+  for (const t of Object.values(CALL).flat()) ok(VOICE[t], `a clip for "${t}"`);
+  for (const f of Object.values(VOICE)) ok(existsSync(new URL('../public' + f, import.meta.url)), `the clip ${f} is on disk`); }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

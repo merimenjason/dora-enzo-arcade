@@ -5,7 +5,7 @@
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON2, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type Club, type Line, type VenueId } from '@/lib/takraw-data';
-import { CH_BONUS, CUP, CUP_INVITE, MATE_OPENS, ROUNDS, WIN_BONUS, seasonOf } from '@/lib/takraw-data';
+import { CH_BONUS, CUP, CUP_INVITE, MATE_OPENS, ROUNDS, VOICE, WIN_BONUS, seasonOf } from '@/lib/takraw-data';
 import { BO3, GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { DRAWN, IMG, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { TakrawSound } from './sound';
@@ -69,6 +69,7 @@ export default function TakrawPage() {
     const evs = G.events.splice(0); let dirty = false;
     for (const e of evs) {
       if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
+      else if (e.type === 'voice') { const f = VOICE[e.line]; if (f) soundRef.current?.say(f); }
       else if (e.type === 'save') { save(); dirty = true; }
       else if (e.type === 'hud') dirty = true;
       else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(e.from, e.label); }
