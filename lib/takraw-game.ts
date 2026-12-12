@@ -628,7 +628,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (ch && !G.chTold && ch.stat !== 'margin' && ch.stat !== 'sets' && challengeGot(ch.stat) >= ch.n) { G.chTold = true; after(1.7, () => { if (G.run) tick(G.daily ? "Today's goal done!" : "Coach's challenge done! Now win the match to bank it.", 4); }); }
     for (const k of OURS) act(A[k], us ? 'cheer' : 'sad', 1.3);
     for (const k of THEIRS) act(A[k], us ? 'sad' : 'cheer', 1.3);
-    sfx(us ? 'cheer' : 'groan');
+    sfx(us ? 'cheer' : 'groan', us && (o.kind === 'gunting' || o.kind === 'sunback' || o.kind === 'kuda') ? 2 : 1);   // 2: the whole hall roars
     say(why, 1.6);
     const a = G.us, b = G.them;
     // a cup set ends at 11 (win by two, 13 caps it); the match when a side has two sets. The daily is a game to 11
@@ -849,7 +849,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     return { won, firstWin: false, newBest: [], challenge: null, daily };
   }
   function endMatch(res: ReturnType<typeof settle>) {
-    G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan');
+    G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan', 2);
     emit({ type: 'result', ...res });
   }
   function setPaused(on: boolean) { if (on && (!G.run || G.over)) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
