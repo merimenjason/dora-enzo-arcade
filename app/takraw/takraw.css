@@ -63,6 +63,8 @@
 .tk-root .tk-mode em{grid-row:1/span 2;grid-column:2;font:600 15px 'Barlow Condensed',sans-serif;font-style:normal}
 .tk-root .tk-talk{display:grid;grid-template-columns:clamp(90px,18cqw,190px) minmax(0,1fr);gap:16px;align-items:center}
 .tk-root .tk-talk img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#0a1d17}
+.tk-root .tk-talk.wide{grid-template-columns:clamp(135px,27cqw,285px) minmax(0,1fr)}
+.tk-root .tk-talk.wide img{aspect-ratio:3/2}
 .tk-root .tk-talk .tk-who{font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin:0 0 4px}
 .tk-root .tk-talk .tk-line{font-size:clamp(16px,2cqw,20px);line-height:1.4;color:var(--ink);margin:0;min-height:3em}
 .tk-root .tk-twist{border-left:4px solid var(--gold);padding:6px 10px;background:rgba(255,255,255,.05);border-radius:4px;color:var(--ink)!important}
@@ -105,7 +107,7 @@
 .tk-root .tk-set input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--gold)}
 .tk-root .tk-set small{color:var(--soft);display:block;line-height:1.35}
 .tk-root .tk-note{color:var(--soft);font-size:14px;margin-top:16px}
-@media(max-width:600px){.tk-root h1{font-size:34px}.tk-root .tk-talk{grid-template-columns:80px minmax(0,1fr);gap:10px}}
+@media(max-width:600px){.tk-root h1{font-size:34px}.tk-root .tk-talk{grid-template-columns:80px minmax(0,1fr);gap:10px}.tk-root .tk-talk.wide{grid-template-columns:120px minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.tk-root .tk-bug .tk-meter.tk-full i{animation:none}}
 .tk-root .tk-home{font:600 18px 'Barlow Condensed',sans-serif;color:var(--gold);text-decoration:none;border:2px solid var(--line);border-radius:7px;padding:6px 12px;margin-left:auto;align-self:center}
 .tk-root .tk-home:hover{border-color:var(--gold)}

@@ -298,7 +298,7 @@ export default function TakrawPage() {
   };
 
   /* ---------- the overlay box ---------- */
-  const who = (w: string) => w === 'coach' ? { pic: '/takraw/coach.jpg', name: 'Cikgu Salleh · coach' } : w === 'duo' ? { pic: '/takraw/duo.jpg', name: 'Dora and Enzo' } : w === 'tukae' ? { pic: '/takraw/cap-gecko.jpg', name: 'Tukae · Toa Payoh CC' } : { pic: G!.G.club.capImg, name: `${G!.G.club.cap} · ${G!.G.club.name}` };
+  const who = (w: string) => w === 'coach' ? { pic: '/takraw/coach.jpg', name: 'Cikgu Salleh · coach' } : w === 'duo' ? { pic: '/takraw/duo.jpg', name: 'Dora and Enzo', wide: true } : w === 'tukae' ? { pic: '/takraw/cap-gecko.jpg', name: 'Tukae · Toa Payoh CC' } : { pic: G!.G.club.capImg, name: `${G!.G.club.cap} · ${G!.G.club.name}` };
   const box = () => {
     if (!over || !G || !P) return null;
     switch (over.k) {
@@ -344,7 +344,7 @@ export default function TakrawPage() {
       case 'loading': return <><h2>{over.title}</h2>{over.text && <p>{over.text}</p>}</>;
       case 'talk': {
         const [w, txt] = over.lines[over.i], c = who(w), lastLine = over.i === over.lines.length - 1;
-        return <><div className="tk-talk"><img src={c.pic} alt="" /><div><p className="tk-who">{c.name}</p><p className="tk-line">{txt}</p></div></div>
+        return <><div className={c.wide ? 'tk-talk wide' : 'tk-talk'}><img src={c.pic} alt="" /><div><p className="tk-who">{c.name}</p><p className="tk-line">{txt}</p></div></div>
           {over.venue && <p className="tk-twist tk-venue" id="talkVenue"><strong>{over.venue === 'stadium' ? 'Live' : 'Away'} · {VENUES[over.venue].short}</strong> {VENUES[over.venue].txt}</p>}
           {lastLine && over.twist && <p className="tk-twist">{over.twist}</p>}
           {lastLine && over.chal && <p className="tk-twist tk-chal" id="chal"><strong>Coach&apos;s challenge</strong> {over.chal}</p>}
