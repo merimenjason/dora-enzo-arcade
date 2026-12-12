@@ -226,10 +226,25 @@ export const CALL: Record<CallKind, string[]> = {
  deuce:['Twenty all. Must win by two!'],
  match:['Match point!'] };
 
+/** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long';
+export const RALLY_CALL: Record<RallyKind, string[]> = {
+ open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
+ serve:['Toa Payoh to serve.','Serving now, here it comes!'],
+ serveThem:['Over to them to serve.','They serve. Toa Payoh, be ready!'],
+ dig:['What a dig!','Off the floor, still alive!','Great save, great save!'],
+ theyDig:['Oh, they dig it out!','They dig it back!'],
+ setHigh:['Up nice and high!','High ball, take your time!'],
+ setQuick:['Quick set, here it comes!','Fast set, no time to block!'],
+ spike:['Big hit coming!','Here comes the spike!','Watch the block, watch the block!'],
+ long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'] };
+
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
- *  line, and `won-0.mp3` for the match win. A line with no clip just shows on the ticker. */
+ *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows
+ *  on the ticker. */
 export const VOICE: Record<string, string> = Object.fromEntries(
-  [...Object.entries(CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/${k}-${i}.mp3`])), ['Game, set and match to Toa Payoh!', '/takraw/voice/won-0.mp3']]);
+  [...Object.entries(CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/${k}-${i}.mp3`])),
+   ...Object.entries(RALLY_CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/r-${k}-${i}.mp3`])), ['Game, set and match to Toa Payoh!', '/takraw/voice/won-0.mp3']]);
 
 /** the coach's challenge for each story week: optional, checked when you win the week, paying a bonus and a star the
  *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
