@@ -180,6 +180,7 @@ export default function TakrawPage() {
         G.advance(dt);
         render(cx, G, G.viewNow(), true, still());
       }
+      soundRef.current?.bed(!RG && G.G.run && G.G.mode === 'match' && !G.G.over);
       flush();
       const call = RG ? RG.call : G.call;
       if (call !== callTxt && callRef.current) { callTxt = call; callRef.current.textContent = callTxt; }

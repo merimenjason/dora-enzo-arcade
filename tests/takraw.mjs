@@ -780,6 +780,11 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(a.us === b.us && a.them === b.them && a.log === b.log, 'and the talk takes no dice: the same seed plays the same match');
   const d = fresh(11); d.startDrills(0); d.drillsReady(0); d.drillStart(); let dv = 0; for (let k = 0; k < 120 * 30; k++) { d.step(1 / 120); dv += drain(d).filter((e) => e.type === 'voice' && e.low).length; }
   ok(dv === 0, 'no rally talk in training'); }
+/* the crowd (12-12-2026): real CC0 recordings, every clip the sound player loads is on disk */
+{ const { readFileSync, existsSync } = await import('node:fs'); const src = readFileSync(new URL('../app/takraw/sound.ts', import.meta.url), 'utf8');
+  const names = [...src.matchAll(/'((?:cheer|groan)-\d|roar|murmur)'/g)].map((m) => m[1]);
+  ok(names.length >= 7, `the sound player lists the crowd clips (${names.join(', ')})`);
+  for (const n of names) ok(existsSync(new URL(`../public/takraw/crowd/${n}.mp3`, import.meta.url)), `the crowd clip ${n}.mp3 is on disk`); }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

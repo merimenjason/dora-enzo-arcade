@@ -1,6 +1,11 @@
-// Takraw sound: kicks, whistles and the crowd, made in code with WebAudio. Ported from the prototype unchanged; the
+// Takraw sound: kicks and whistles made in code with WebAudio; the crowd (`public/takraw/crowd/`, real CC0 recordings) and
+// the announcer are recorded clips. Ported from the prototype unchanged; the
 // noise bursts use their own little generator so sound never touches the game's dice.
 import type { Sfx } from '@/lib/takraw-game';
+
+const C = (n: string) => `/takraw/crowd/${n}.mp3`;
+const CROWD = { cheer: ['cheer-0', 'cheer-1', 'cheer-2'].map(C), roar: [C('roar')], groan: ['groan-0', 'groan-1'].map(C), murmur: [C('murmur')] };
+const CROWD_FILES = Object.values(CROWD).flat();
 
 export class TakrawSound {
   private AC: AudioContext | null = null;
@@ -13,7 +18,7 @@ export class TakrawSound {
   audioOn() {
     if (!this.on() || this.held) return;
     try {
-      if (!this.AC) { this.AC = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); for (const v of this.voices) this.load(v); }
+      if (!this.AC) { this.AC = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); for (const v of [...this.voices, ...CROWD_FILES]) this.load(v); }
       if (this.AC.state !== 'running' && this.AC.state !== 'closed') this.AC.resume().catch(() => {});   // suspended, or interrupted by the browser while the tab was hidden
     } catch { this.AC = null; }
   }
@@ -43,8 +48,8 @@ export class TakrawSound {
         case 'whiff': this.noise(.18, .15, 1400, 0, .5); break;
         case 'jump': this.tone(300, .12, 'sine', .12, 200); break;
         case 'perfect': this.tone(880, .12, 'sine', .14); this.tone(1320, .16, 'sine', .12, 0, .06); break;
-        case 'cheer': this.noise(1.1, .22, 1100, 0, .4); this.noise(.8, .12, 2400, .15, .6); break;
-        case 'groan': this.tone(240, .5, 'sawtooth', .05, -120); break;
+        case 'cheer': if (!this.crowd(q === 2 ? CROWD.roar : CROWD.cheer, .7)) { this.noise(1.1, .22, 1100, 0, .4); this.noise(.8, .12, 2400, .15, .6); } break;
+        case 'groan': if (!this.crowd(CROWD.groan, .7)) this.tone(240, .5, 'sawtooth', .05, -120); break;
         case 'whistle': this.tone(2600, .12, 'sine', .12); this.tone(2600, .3, 'sine', .12, 0, .16); break;
         case 'coin': this.tone(990, .08, 'square', .06); this.tone(1480, .14, 'square', .06, 0, .08); break;
       }
@@ -52,11 +57,34 @@ export class TakrawSound {
   }
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private voiceSrc: AudioBufferSourceNode | null = null;
+  private ready = new Map<string, AudioBuffer>();
   private load(src: string) {
     const AC = this.AC!;
     let p = this.clips.get(src);
-    if (!p) { p = fetch(src).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((b) => AC.decodeAudioData(b)).catch(() => null); this.clips.set(src, p); }
+    if (!p) { p = fetch(src).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((b) => AC.decodeAudioData(b)).then((b) => { this.ready.set(src, b); return b; }).catch(() => null); this.clips.set(src, p); }
     return p;
+  }
+  /** one of the crowd's recorded reactions, if it has loaded (the synth stands in until then) */
+  private crowd(files: string[], v: number) {
+    const ok = files.filter((f) => this.ready.has(f)); if (!ok.length) return false;
+    const AC = this.AC!, s = AC.createBufferSource(), g = AC.createGain();
+    s.buffer = this.ready.get(ok[Math.floor(this.r() * ok.length)])!; g.gain.value = v; s.connect(g).connect(AC.destination); s.start();
+    return true;
+  }
+  private bedSrc: { s: AudioBufferSourceNode; g: GainNode } | null = null;
+  /** the murmur of the stands under a match, looped; faded in and out so it never clicks */
+  bed(on: boolean) {
+    const AC = this.AC; if (!AC || AC.state !== 'running') return;   // paused or asleep: the loop freezes where it is
+    on = on && this.on();
+    if (on && !this.bedSrc) {
+      const buf = this.ready.get(CROWD.murmur[0]); if (!buf) return;
+      const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true;
+      g.gain.setValueAtTime(0, AC.currentTime); g.gain.linearRampToValueAtTime(.55, AC.currentTime + 1.5);
+      s.connect(g).connect(AC.destination); s.start(0, this.r() * buf.duration); this.bedSrc = { s, g };
+    } else if (!on && this.bedSrc) {
+      const { s, g } = this.bedSrc; this.bedSrc = null;
+      try { g.gain.setTargetAtTime(0, AC.currentTime, .25); s.stop(AC.currentTime + 1.2); } catch { /* closed */ }
+    }
   }
   /** the announcer: a recorded clip, loaded once. A point's call cuts off the line still playing; a `low` line (mid-rally)
    *  is dropped instead if he is still talking, or if its clip is not loaded yet, since by then the moment has passed */
@@ -74,5 +102,5 @@ export class TakrawSound {
       s.start(); this.voiceSrc = s;
     });
   }
-  dispose() { this.AC?.close().catch(() => {}); this.AC = null; }
+  dispose() { this.bedSrc = null; this.AC?.close().catch(() => {}); this.AC = null; }
 }
