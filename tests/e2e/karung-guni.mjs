@@ -21,6 +21,8 @@ let checks = 0;
 const ok = (v, msg) => { assert.ok(v, msg); checks++; };
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 page.on('pageerror', (e) => errors.push(String(e)));
+const bad = [];
+page.on('response', (r) => { if (r.url().includes('/karung-guni/') && r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|fonts\.g/.test(m.text())) errors.push(m.text()); });
 page.setDefaultTimeout(15000);
 const wait = (ms) => page.waitForTimeout(ms);
@@ -70,7 +72,10 @@ await page.goto(`${base}/karung-guni?seed=7`, { waitUntil: 'load', timeout: 1800
 await page.waitForSelector('main[data-ready="true"]', { timeout: 180000 });
 await page.evaluate(() => localStorage.removeItem('karung-guni-v1'));
 await page.reload({ waitUntil: 'load' }); await page.waitForSelector('main[data-ready="true"]');
-let s = await st();
+// every painted sprite the scene uses loads (no 404s), before any screenshot
+let s = await until((x) => x.art && x.art.loaded + x.art.failed.length === x.art.total, 'the art loads', 60000);
+ok(s.art.total >= 90 && s.art.loaded === s.art.total && s.art.failed.length === 0, `all ${s.art.total} sprites loaded (${s.art.failed.join(', ')})`);
+ok(bad.length === 0, `no failed art requests: ${bad.join(', ')}`);
 ok(s.screen === 'menu' && s.assist === true && s.sound === true, 'opens on the stage select, assist on by default');
 await readable('stage select');
 await btn(/Stage 1: Stack it/).click();
@@ -142,9 +147,11 @@ await readable('stage 2 intro card'); await key('Space');
 s = await until((x) => x.phase === 'gate' && x.house?.who === 'siew', 'Auntie Siew at the gate');
 await readable('the gate panel');
 let wallet = s.wallet;
+await wait(900); await shot('2a-cheerful');
 await btn(/^Fair \$/).click(); s = await until((x) => x.phase === 'stack', 'Fair (button) buys');
 ok(s.wallet < wallet && s.hand.id === 'radio', 'paid from the wallet, the radio hangs over the cart');
 await level(); await key('Space'); s = await until((x) => x.phase === 'gate' && x.house?.who === 'ahhock', 'next gate');
+await wait(900); await shot('2b-neutral');
 await btn(/^No thanks/).click(); s = await until((x) => x.house?.who === 'rosnah', 'No thanks moves on');
 ok(s.log.at(-1).kind === 'noThanks' && s.pile.length === 1, 'No thanks buys nothing');
 ok(s.house.mood === 0, 'Mdm Rosnah looks grumpy');
@@ -154,7 +161,7 @@ await page.locator('.kg-say').waitFor(); await readable('the frown'); await shot
 await btn(/^Cheeky \$/).click();
 s = await until((x) => x.card?.kind === 'gate', 'two frowns shut the gate');
 ok(/Mdm Rosnah shut the gate: two cheeky offers in a row/.test(s.card.text), `the reason: ${s.card.text}`);
-await readable('gate-shut card');
+await readable('gate-shut card'); await shot('2c-gate-shut');
 await key('Space'); s = await until((x) => !x.card && x.house?.who === 'pillai', 'on to Mr Pillai');
 wallet = s.wallet; await btn(/^Full price \$/).click(); s = await until((x) => x.phase === 'stack', 'Full price (button) buys');
 ok(wallet - s.wallet === 20, 'Full price paid the asking price');
@@ -180,10 +187,10 @@ s = await until((x) => x.card?.kind === 'ride', 'the ride card'); await readable
 await btn(/^Ride!/).click(); s = await until((x) => x.phase === 'ride' && !x.card, 'Ride! starts the ride');
 const t0 = s.ride.t; await wait(400); s = await st(); ok(s.ride.t > t0 + 10, 'the road rolls');
 // lean both ways: direct, no inertia
-await page.keyboard.down('ArrowLeft'); s = await until((x) => x.ride.lean === -1, 'hold ← leans left');
+await page.keyboard.down('ArrowLeft'); s = await until((x) => x.ride.lean === -1, 'hold ← leans left'); await shot('3a-lean-left');
 ok(s.needle < s.base, 'the left lean moves the needle left');
 await page.keyboard.up('ArrowLeft'); s = await until((x) => x.ride.lean === 0, 'let go: straight at once');
-await page.keyboard.down('d'); s = await until((x) => x.ride.lean === 1, 'hold D leans right');
+await page.keyboard.down('d'); s = await until((x) => x.ride.lean === 1, 'hold D leans right'); await shot('3b-lean-right');
 await page.keyboard.up('d'); await until((x) => x.ride.lean === 0, 'let go of D');
 await page.keyboard.down('ArrowRight'); await until((x) => x.ride.lean === 1, 'hold → leans right'); await page.keyboard.up('ArrowRight');
 await page.keyboard.down('a'); await until((x) => x.ride.lean === -1, 'hold A leans left'); await page.keyboard.up('a');
@@ -195,6 +202,7 @@ await readable('ride HUD with a warning'); await shot('3-ride');
 // an item falling: make the next push too strong and don't lean
 const n0 = s.pile.length;
 await page.evaluate(() => { const g = window.__guni().g, r = g.ride; const e = r.evs.find((x) => x.at + x.dur > r.t); e.str = 2.2; });
+await until((x) => x.sliding, 'the top item tips off', 8000); await wait(120); await shot('3c-falling');
 s = await until((x) => x.lost.length > 0, 'the top item falls off onto the road', 8000);
 ok(s.pile.length === n0 - 1 && s.log.some((l) => l.kind === 'fall'), `one item fell: ${s.log.find((l) => l.kind === 'fall')?.text}`);
 await page.locator('.kg-toast-fall').waitFor(); await readable('the fall toast');

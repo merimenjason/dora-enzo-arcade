@@ -45,7 +45,7 @@ At the end of the stage the uncle's lorry comes, the pile is sold where it stand
 
 ## Stage 3: the ride (adds Enzo's lean)
 
-Now the cart has to be ridden to the scrap yard: about 40 seconds of road along the estate. The road scrolls under the cart, and speed bumps, kerbs and corners come by. Each one is shown as a sign about 2 seconds before it arrives, with an arrow above the pile showing which way it will push the needle and how hard.
+Now the cart has to be ridden to the scrap yard: about 40 seconds of road along the estate. The road scrolls under the cart, and speed bumps, kerbs and corners come by. Each one is shown as a sign about 2½ seconds before it arrives (just under 2 seconds with assist off), with an arrow above the pile showing which way it will push the needle and how hard.
 
 - Hold `←` or `→` (or `A`/`D`) to lean against it. The lean shifts the needle directly while held. There is no inertia.
 - A bump pushes the needle for a moment. If the needle reaches the red, the top item falls off onto the road. Fragile items break; others are left behind.

@@ -1,29 +1,24 @@
 'use client';
-// Karung Guni (game 136): the page. PROTOTYPE: placeholder shapes only, so the owner can judge stacking and the ride
-// lean before anything is painted. Fixed side-on camera on a 1280×800 Canvas 2D stage scaled to the window: the HDB
-// block on the left, the tricycle cart at its foot on the right, the tilt arc right above the pile. The goal line,
-// HUD, haggle buttons and every card are DOM over the canvas. Rules: lib/karung-guni-game.ts. Docs: docs/karung-guni.md.
+// Karung Guni (game 136): the page. Fixed side-on camera on a 1280×800 Canvas 2D stage scaled to the window: the HDB
+// block on the left, the tricycle cart at its foot on the right, the tilt arc right above the pile. The painted scene is
+// drawn by lib/karung-guni-scene.ts; the goal line, HUD, haggle buttons and every card are DOM over the canvas.
+// Rules: lib/karung-guni-game.ts. Docs: docs/karung-guni.md.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ITEMS, NEIGHBOURS, MOOD_NAME, STAGE_DEFS, SLOTS, SLIDE_TICKS, TPS, SAVE_KEY,
-  newGame, stageDef, setX, move, drop, offer, noThanks, house, dismiss, step, needle, baseTilt, preview, tiltOf, telegraph,
-  redAt, amberAt, zoneOf, warnTicks, offerPrice, canAfford, canDropAt, landY, goalLine, parseSave, freshSave, record, KINDS,
-  type Game, type Save, type OfferKind, type Placed,
+  ITEMS, NEIGHBOURS, MOOD_NAME, STAGE_DEFS, SLOTS, TPS, SAVE_KEY,
+  newGame, stageDef, setX, move, drop, offer, noThanks, house, dismiss, step, needle, baseTilt, preview, telegraph,
+  redAt, zoneOf, offerPrice, canAfford, canDropAt, goalLine, parseSave, freshSave, record, KINDS,
+  type Game, type Save, type OfferKind,
 } from '@/lib/karung-guni-game';
+import { W, H, SLOT_W, TRAY_X, drawScene, loadArt, newFx, type Art } from '@/lib/karung-guni-scene';
 import { GuniSound } from './sound';
 import './karung-guni.css';
 
-const W = 1280, H = 800;
-const SLOT_W = 64, ROW_H = 36, TRAY_CX = 1020, TRAY_Y = 600, GROUND = 690, ENZO_X = 800;
-const TRAY_X = TRAY_CX - (SLOTS / 2) * SLOT_W;
-const ROAD_SPEED = 1.6;     // px per tick that signs and road marks scroll by
 type Screen = 'menu' | 'play';
 
-const lumOf = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 /** money as the cards show it: a loss reads −$3, not $-3 */
 const money = (n: number) => (n < 0 ? `−$${-n}` : `$${n}`);
-const floorOf = (unit: string) => { const m = unit.match(/#(\d+)-/); return m ? +m[1] : 3; };
 
 export default function KarungGuniPage() {
   const gRef = useRef<Game | null>(null);
@@ -35,6 +30,8 @@ export default function KarungGuniPage() {
   const pausedRef = useRef(false), screenRef = useRef<Screen>('menu');
   const seenRef = useRef({ log: 0, warnE: null as unknown, recorded: false, rain: false });
   const fixedSeed = useRef<number | null>(null);
+  const artRef = useRef<Art | null>(null);
+  const fxRef = useRef(newFx());
   const [ready, setReady] = useState(false);
   const [screen, setScreenState] = useState<Screen>('menu');
   const [paused, setPausedState] = useState(false);
@@ -92,6 +89,7 @@ export default function KarungGuniPage() {
     const sv = parseSave(raw); saveRef.current = sv; setSaveState(sv);
     const q = new URLSearchParams(location.search).get('seed'); if (q && /^\d+$/.test(q)) fixedSeed.current = +q;
     sndRef.current = new GuniSound(() => saveRef.current.sound);
+    artRef.current = loadArt();
     const fit = () => { const w = wrapRef.current?.clientWidth ?? W; setScale(Math.max(0.3, Math.min(w / W, (window.innerHeight - 80) / H))); };
     fit(); window.addEventListener('resize', fit);
     (window as unknown as { __guni: () => unknown }).__guni = () => {
@@ -105,6 +103,7 @@ export default function KarungGuniPage() {
         ride: g?.ride ? { t: g.ride.t, len: g.ride.len, lean: g.ride.lean, push: g.ride.push, wet: g.ride.wet, short: g.ride.short } : null,
         telegraph: tg ? { kind: tg.e.kind, dir: tg.e.dir, level: tg.level, inT: tg.inT, active: tg.active } : null,
         log: g?.log.slice(-6) ?? [], result: g?.result ?? null, goal: g ? goalLine(g) : '', g,
+        art: artRef.current ? { total: artRef.current.total, loaded: artRef.current.loaded, failed: [...artRef.current.failed] } : null,
       };
     };
     setReady(true);
@@ -190,7 +189,7 @@ export default function KarungGuniPage() {
         const s = [g.phase, g.card?.kind, g.log.length, g.hand?.x, g.hand?.id, g.wallet, pausedRef.current, g.ride ? Math.floor(g.ride.t / 6) : -1, tg ? `${tg.e.at}:${Math.ceil(tg.inT / 6)}` : '', g.ride?.lean, g.sliding ? 1 : 0].join('|');
         if (s !== sig) { sig = s; setVer((v) => v + 1); }
       }
-      const cv = cvRef.current; if (cv) draw(cv, g, screenRef.current, saveRef.current);
+      const cv = cvRef.current; if (cv) drawScene(cv, g, screenRef.current === 'menu', artRef.current, fxRef.current, now);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -222,7 +221,7 @@ export default function KarungGuniPage() {
       <div className="kg-head">
         <Link className="kg-back" href="/">← Arcade</Link>
         <h1>Karung Guni</h1>
-        <span className="kg-tagline">Prototype · placeholder art · judge the stacking and the lean</span>
+        <span className="kg-tagline">Saturday rounds on a rag-and-bone tricycle</span>
       </div>
       <div className="kg-wrap" ref={wrapRef}>
         <div className="kg-frame" style={{ width: W * scale, height: H * scale }}>
@@ -312,7 +311,7 @@ export default function KarungGuniPage() {
                 <div className="kg-card kg-menu" role="dialog" aria-label="Stage select">
                   <h2>Karung Guni</h2>
                   <p className="kg-card-text">Saturday morning in an old HDB estate. Dora buys people&apos;s old things at the corridor gates, every buy goes on one wobbly pile on Enzo&apos;s tricycle cart, and the pile has to survive the ride to the scrap yard.</p>
-                  <p className="kg-card-keys">Prototype: all six stages are open. Pick one.</p>
+                  <p className="kg-card-keys">All six stages are open. Pick one.</p>
                   <div className="kg-stages">
                     {STAGE_DEFS.map((s) => (
                       <button key={s.n} type="button" className="kg-stagebtn" onClick={blurAfter(() => start(s.n))} aria-label={`Stage ${s.n}: ${s.title}, ${save.stars[s.n - 1]} stars`}>
@@ -341,207 +340,4 @@ export default function KarungGuniPage() {
       </section>
     </main>
   );
-}
-
-// ------------------------------------------------------------------------------------------------- drawing
-function draw(cv: HTMLCanvasElement, g: Game | null, screen: Screen, save: Save) {
-  const ctx = cv.getContext('2d'); if (!ctx) return;
-  const scroll = g?.ride && g.phase !== 'gate' ? g.ride.t * ROAD_SPEED : 0;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // sky
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, '#9fd3ef'); sky.addColorStop(1, '#e9f3f0');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  drawBlock(ctx, g, scroll);
-  // road
-  ctx.fillStyle = '#6f6a63'; ctx.fillRect(0, GROUND, W, H - GROUND);
-  ctx.fillStyle = '#8a857c'; ctx.fillRect(0, GROUND, W, 8);
-  ctx.fillStyle = '#e8e2c8';
-  for (let x = -((scroll * 1) % 120); x < W; x += 120) ctx.fillRect(x, 750, 60, 6);
-  if (g?.ride && (g.phase === 'ride' || g.phase === 'done' || g.phase === 'ready')) drawRoadThings(ctx, g);
-  if (g) drawCart(ctx, g);
-  if (g?.ride?.wet && g.phase === 'ride') {
-    ctx.strokeStyle = 'rgba(70,110,170,.45)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 90; i++) { const x = ((i * 137 + g.tick * 7) % (W + 100)) - 50, y = ((i * 89 + g.tick * 13) % H); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 18); ctx.stroke(); }
-  }
-  if (screen === 'menu' || !g) { ctx.fillStyle = 'rgba(10,14,20,.35)'; ctx.fillRect(0, 0, W, H); }
-  void save;
-}
-
-function drawBlock(ctx: CanvasRenderingContext2D, g: Game | null, scroll: number) {
-  const bx = 30 - (scroll * 0.35) % 1500;
-  for (const ox of [0, 1500]) {
-    const x0 = bx + ox, x1 = x0 + 700;
-    if (x1 < 0 || x0 > W) continue;
-    ctx.fillStyle = '#e7c9bd'; ctx.fillRect(x0, 70, 700, GROUND - 70);
-    ctx.fillStyle = '#cfe3d2'; ctx.fillRect(x0, 70, 700, 22);
-    for (let f = 0; f < 4; f++) {
-      const y = 120 + f * 140;
-      ctx.fillStyle = '#b7d3c4'; ctx.fillRect(x0, y + 86, 700, 18);         // corridor parapet
-      for (let k = 0; k < 5; k++) {
-        const gx = x0 + 30 + k * 136;
-        ctx.fillStyle = '#5c6b73'; ctx.fillRect(gx, y, 64, 86);              // gate
-        ctx.strokeStyle = '#3d474d'; ctx.lineWidth = 2;
-        for (let j = 1; j < 6; j++) { ctx.beginPath(); ctx.moveTo(gx + j * 11, y); ctx.lineTo(gx + j * 11, y + 86); ctx.stroke(); }
-        ctx.fillStyle = '#8fb3c9'; ctx.fillRect(gx + 76, y + 14, 44, 46);    // window
-      }
-    }
-    ctx.fillStyle = '#2b3440'; ctx.font = 'bold 22px system-ui, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(g?.stage === 6 && (g.hi >= 2 || (g.ride && !g.ride.short)) ? 'BLK 43' : 'BLK 41', x0 + 16, 60);
-  }
-  // the gate Dora is at
-  if (!g || g.phase !== 'gate') return;
-  const h = g.houses[g.hi]; if (!h) return;
-  const row = 2 - ((floorOf(h.unit) - 1) % 3), y = 120 + row * 140, k = g.hi % 5, gx = bx + 30 + k * 136;   // top three corridors: the gate panel covers the bottom one
-  ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 5; ctx.strokeRect(gx - 6, y - 6, 76, 98);
-  // the neighbour in the gate: a placeholder with a face
-  const nb = NEIGHBOURS[h.who];
-  const col: Record<string, string> = { siew: '#6c7d4a', ahhock: '#9a6a43', rosnah: '#8a6a4f', pillai: '#6b4f3a', twins: '#3b3a45' };
-  ctx.fillStyle = col[h.who]; ctx.beginPath(); ctx.arc(gx + 32, y + 40, 26, 0, Math.PI * 2); ctx.fill();
-  drawFace(ctx, gx + 32, y + 40, h.mood);
-  ctx.fillStyle = '#1b1f24'; ctx.fillRect(gx - 24, y - 34, 118, 24);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(nb.name, gx + 35, y - 17);
-  // Dora at the gate, and the item held out
-  drawChin(ctx, gx + 100, y + 84, '#f4efe2', '#b8332f', 0);
-  const it = ITEMS[h.item]; ctx.fillStyle = it.color; ctx.fillRect(gx + 4, y + 56, 56, 22); ctx.fillStyle = lumOf(it.color) > 0.5 ? '#1b1f24' : '#fff'; ctx.font = 'bold 11px system-ui'; ctx.fillText(it.name, gx + 32, y + 71);
-}
-
-function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, mood: number) {
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 9, y - 6, 6, 0, 7); ctx.arc(x + 9, y - 6, 6, 0, 7); ctx.fill();
-  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x - 9, y - 5, 3, 0, 7); ctx.arc(x + 9, y - 5, 3, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath();
-  if (mood === 2) ctx.arc(x, y + 4, 10, 0.15 * Math.PI, 0.85 * Math.PI);
-  else if (mood === 1) { ctx.moveTo(x - 9, y + 12); ctx.lineTo(x + 9, y + 12); }
-  else { ctx.arc(x, y + 20, 10, 1.15 * Math.PI, 1.85 * Math.PI); }
-  ctx.stroke();
-  if (mood === 0) { ctx.beginPath(); ctx.moveTo(x - 16, y - 16); ctx.lineTo(x - 4, y - 11); ctx.moveTo(x + 16, y - 16); ctx.lineTo(x + 4, y - 11); ctx.stroke(); }
-}
-
-/** a placeholder chinchilla: body, head, two round ears */
-function drawChin(ctx: CanvasRenderingContext2D, x: number, y: number, fur: string, shirt: string, rot: number) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = shirt; ctx.beginPath(); ctx.ellipse(0, -26, 22, 26, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = fur; ctx.beginPath(); ctx.arc(0, -64, 20, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(-13, -84, 10, 0, 7); ctx.arc(13, -84, 10, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f2b6c0'; ctx.beginPath(); ctx.arc(-13, -84, 5, 0, 7); ctx.arc(13, -84, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(7, -66, 2.5, 0, 7); ctx.fill();
-  ctx.restore();
-}
-
-function drawRoadThings(ctx: CanvasRenderingContext2D, g: Game) {
-  const r = g.ride!;
-  for (const e of r.evs) {
-    const x = TRAY_CX + (e.at - r.t) * ROAD_SPEED;
-    if (x < -120 || x > W + 60) continue;
-    // the thing on the road
-    ctx.fillStyle = e.kind === 'bump' ? '#e2b93b' : e.kind === 'kerb' ? '#cfcfcf' : '#6f6a63';
-    if (e.kind === 'bump') { ctx.beginPath(); ctx.ellipse(x, GROUND + 4, 40, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#222'; for (let i = -30; i < 40; i += 20) ctx.fillRect(x + i, GROUND - 6, 8, 8); }
-    else if (e.kind === 'kerb') { ctx.fillRect(x - 30, GROUND - 14, 60, 18); ctx.fillStyle = '#c33'; ctx.fillRect(x - 30, GROUND - 14, 15, 18); ctx.fillRect(x, GROUND - 14, 15, 18); }
-    // the sign post, ahead of it
-    const sx = x + 50;
-    ctx.fillStyle = '#555'; ctx.fillRect(sx - 3, GROUND - 120, 6, 120);
-    ctx.save(); ctx.translate(sx, GROUND - 140); ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#ffcc2e'; ctx.fillRect(-26, -26, 52, 52); ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.strokeRect(-26, -26, 52, 52); ctx.restore();
-    ctx.fillStyle = '#111'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(e.kind === 'bump' ? 'BUMP' : e.kind === 'kerb' ? 'KERB' : 'BEND', sx, GROUND - 145);
-    ctx.font = 'bold 18px system-ui'; ctx.fillText(e.dir < 0 ? '◀' : '▶', sx, GROUND - 126);
-  }
-}
-
-function itemRect(ctx: CanvasRenderingContext2D, p: { id: string; x: number; y: number }, alpha = 1, ghost = false, bad = false) {
-  const d = ITEMS[p.id], x = (p.x - SLOTS / 2) * SLOT_W, y = -(p.y + d.h) * ROW_H, w = d.w * SLOT_W, h = d.h * ROW_H;
-  ctx.globalAlpha = alpha;
-  if (ghost) { ctx.setLineDash([6, 5]); ctx.strokeStyle = bad ? '#d22' : '#fff'; ctx.lineWidth = 3; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4); ctx.setLineDash([]); ctx.globalAlpha = 1; return; }
-  ctx.fillStyle = d.color; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-  ctx.strokeStyle = '#2a2018'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-  ctx.fillStyle = lumOf(d.color) > 0.5 ? '#1b1f24' : '#ffffff';
-  ctx.textAlign = 'center';
-  const tag = `wt ${d.wt}${d.fragile ? ' · fragile' : ''}`;
-  if (d.h === 2) {   // name in the middle, weight underneath
-    const words = d.w === 1 ? d.name.split(' ') : [d.name];
-    ctx.font = `bold ${d.w === 1 ? 11 : 14}px system-ui, sans-serif`;
-    words.forEach((wd, i) => ctx.fillText(wd, x + w / 2, y + h / 2 - 2 + (i - (words.length - 1) / 2) * 13));
-    ctx.font = 'bold 10px system-ui'; ctx.fillText(tag, x + w / 2, y + h - 5);
-  } else if (d.w >= 2) {   // one row: name and weight on one line
-    ctx.font = 'bold 13px system-ui, sans-serif'; ctx.fillText(d.name, x + w / 2, y + h / 2 - 1);
-    ctx.font = 'bold 10px system-ui'; ctx.fillText(tag, x + w / 2, y + h / 2 + 12);
-  } else {   // one slot: the name only, and the weight in the corner
-    const words = d.name.split(' ');
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    words.forEach((wd, i) => ctx.fillText(wd, x + w / 2, y + h / 2 + 4 + (i - (words.length - 1) / 2) * 11));
-    ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'left'; ctx.fillText(String(d.wt), x + 4, y + 11);
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawCart(ctx: CanvasRenderingContext2D, g: Game) {
-  const r = g.ride, riding = g.phase === 'ride';
-  const n = needle(g), red = redAt(g);
-  const bob = riding ? Math.sin(g.tick * 0.4) * 1.5 + (r ? Math.abs(r.push) * Math.sin(g.tick * 1.3) * 4 : 0) : 0;
-  // Enzo on the saddle, leaning with the key
-  const lean = r && riding ? r.lean : 0;
-  ctx.fillStyle = '#3c3c3c'; ctx.beginPath(); ctx.arc(ENZO_X - 10, GROUND - 26, 26, 0, 7); ctx.fill(); ctx.fillStyle = '#999'; ctx.beginPath(); ctx.arc(ENZO_X - 10, GROUND - 26, 8, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#7a4b2a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(ENZO_X - 10, GROUND - 26); ctx.lineTo(ENZO_X + 20, GROUND - 80); ctx.lineTo(TRAY_X, TRAY_Y + 10); ctx.stroke();
-  drawChin(ctx, ENZO_X + 14, GROUND - 74 + bob, '#9a9a9f', '#f4f4ee', lean * 0.35);
-  // the cart
-  ctx.save(); ctx.translate(0, bob);
-  ctx.fillStyle = '#8b4b2a'; ctx.fillRect(TRAY_X - 6, TRAY_Y, SLOTS * SLOT_W + 12, 22);
-  ctx.fillStyle = '#a65d34'; for (let s = 0; s <= SLOTS; s++) ctx.fillRect(TRAY_X + s * SLOT_W - 2, TRAY_Y + 2, 3, 18);
-  ctx.restore();
-  for (const wx of [TRAY_X + 40, TRAY_X + SLOTS * SLOT_W - 40]) { ctx.fillStyle = '#2f2f2f'; ctx.beginPath(); ctx.arc(wx, GROUND - 32, 32, 0, 7); ctx.fill(); ctx.fillStyle = '#9b9b9b'; ctx.beginPath(); ctx.arc(wx, GROUND - 32, 10, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = '#5b3a22'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(TRAY_X + 40, GROUND - 32); ctx.lineTo(TRAY_X + 40, TRAY_Y + 22); ctx.moveTo(TRAY_X + SLOTS * SLOT_W - 40, GROUND - 32); ctx.lineTo(TRAY_X + SLOTS * SLOT_W - 40, TRAY_Y + 22); ctx.stroke();
-  // slot numbers on the tray
-  ctx.fillStyle = '#fbe9d0'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
-  for (let s = 0; s < SLOTS; s++) ctx.fillText(String(s + 1), TRAY_X + s * SLOT_W + SLOT_W / 2, TRAY_Y + 16 + bob);
-  // the pile, tipped a little by the needle
-  ctx.save(); ctx.translate(TRAY_CX, TRAY_Y + bob); ctx.rotate(Math.max(-1.5, Math.min(1.5, n)) * 0.07);
-  for (const p of g.pile) itemRect(ctx, p);
-  const t = tiltOf(g.pile, !!g.ride?.wet);
-  let topY = -(Math.max(0, ...g.pile.map((p) => p.y + ITEMS[p.id].h))) * ROW_H;
-  if (g.hand && g.phase === 'stack') {
-    const d = ITEMS[g.hand.id], ly = landY(g.pile, g.hand.x, d.w), ok = canDropAt(g, g.hand.x);
-    itemRect(ctx, { id: g.hand.id, x: g.hand.x, y: ly }, 1, true, !ok);
-    const hy = Math.max(ly + 1, ...g.pile.map((p) => p.y + ITEMS[p.id].h)) + 0.8;
-    itemRect(ctx, { id: g.hand.id, x: g.hand.x, y: hy }, 0.95);
-    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 2;
-    const cx = (g.hand.x + d.w / 2 - SLOTS / 2) * SLOT_W; ctx.beginPath(); ctx.moveTo(cx, -hy * ROW_H); ctx.lineTo(cx, -(ly + d.h) * ROW_H); ctx.stroke(); ctx.setLineDash([]);
-    topY = Math.min(topY, -(hy + d.h) * ROW_H);
-  }
-  // a slide-off or a fall, shown sliding away
-  if (g.sliding) {
-    const s = g.sliding, u = Math.min(1, (g.tick - s.t0) / SLIDE_TICKS), d = ITEMS[s.p.id];
-    ctx.save(); ctx.translate(s.dir * u * 170, u * u * 300); ctx.rotate(s.dir * u * 1.3);
-    if (s.how === 'break' && u > 0.6) { ctx.fillStyle = d.color; for (let i = 0; i < 7; i++) ctx.fillRect((s.p.x - SLOTS / 2) * SLOT_W + i * 12 - 20, -(s.p.y) * ROW_H + (i % 3) * 8, 10, 6); }
-    else itemRect(ctx, s.p as Placed, 1 - u * 0.4);
-    ctx.restore();
-  }
-  ctx.restore();
-  // the tilt arc, right above whatever is on top
-  const arcY = Math.max(180, TRAY_Y + topY - 22), R = 74, span = 1.4 * red, maxA = (80 * Math.PI) / 180;
-  const ang = (v: number) => -Math.PI / 2 + Math.max(-1, Math.min(1, v / span)) * maxA;
-  ctx.lineWidth = 16; ctx.lineCap = 'butt';
-  const seg = (a: number, b: number, c: string) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(TRAY_CX, arcY, R, ang(a), ang(b)); ctx.stroke(); };
-  const am = amberAt(g);
-  seg(-span, -red, '#d63a2f'); seg(-red, -am, '#f0a020'); seg(-am, am, '#3fb35a'); seg(am, red, '#f0a020'); seg(red, span, '#d63a2f');
-  ctx.fillStyle = 'rgba(20,24,30,.8)'; ctx.beginPath(); ctx.arc(TRAY_CX, arcY, 9, 0, 7); ctx.fill();
-  // overhang warning ticks on the arc
-  for (const o of new Set(t.over)) { const a = ang(o * red * 0.75); ctx.fillStyle = '#ffef5a'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.beginPath(); const px = TRAY_CX + Math.cos(a) * (R + 16), py = arcY + Math.sin(a) * (R + 16); ctx.moveTo(px, py - 9); ctx.lineTo(px - 8, py + 6); ctx.lineTo(px + 8, py + 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#222'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('!', px, py + 4); }
-  // assist: a ghost needle for where the drop would leave the pile
-  const pv = g.assist && g.phase === 'stack' && !g.card ? preview(g) : null;
-  const needleLine = (v: number, c: string, wdt: number, dash: number[]) => { const a = ang(v); ctx.strokeStyle = c; ctx.lineWidth = wdt; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(TRAY_CX, arcY); ctx.lineTo(TRAY_CX + Math.cos(a) * (R + 10), arcY + Math.sin(a) * (R + 10)); ctx.stroke(); ctx.setLineDash([]); };
-  if (pv != null) needleLine(pv, 'rgba(255,255,255,.9)', 3, [6, 5]);
-  const z = zoneOf(g, n);
-  needleLine(n, z === 'red' ? '#7a0000' : '#14181e', 6, []);
-  // the telegraph: an arrow above the pile pointing the way the push will go, one chevron per strength
-  const tg = telegraph(g);
-  if (tg) {
-    const dir = tg.e.dir, ay = arcY - R - 58, flash = tg.active || (tg.inT < 40 && Math.floor(g.tick / 6) % 2 === 0);
-    ctx.fillStyle = flash ? '#d63a2f' : '#f08a20'; ctx.strokeStyle = '#1b1f24'; ctx.lineWidth = 3;
-    for (let i = 0; i < tg.level; i++) {
-      const x0 = TRAY_CX + dir * (10 + i * 30);
-      ctx.beginPath(); ctx.moveTo(x0, ay - 16); ctx.lineTo(x0 + dir * 24, ay); ctx.lineTo(x0, ay + 16); ctx.lineTo(x0 + dir * 10, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    if (!tg.active) { const w = 120, f = tg.inT / warnTicks(g); ctx.fillStyle = 'rgba(20,24,30,.7)'; ctx.fillRect(TRAY_CX - w / 2, ay + 24, w, 6); ctx.fillStyle = '#ffd34d'; ctx.fillRect(TRAY_CX - w / 2, ay + 24, w * f, 6); }
-  }
-  // Enzo's lean shown on the arc as a small marker
-  if (riding && lean) { ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(lean < 0 ? '◀ leaning left' : 'leaning right ▶', TRAY_CX, arcY + 28); }
 }
