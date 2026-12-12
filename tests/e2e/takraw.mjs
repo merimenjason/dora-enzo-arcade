@@ -794,7 +794,14 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'aseanFinale' && await f.locator('#aseanH').isVisible() && await f.locator('#aseanImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the invitational finale');
     await readable(f, 'invitational finale'); await shot(f, 'asean-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    // season five's invitation (Wichien joins), then the coach's card for the dive save, then the league with it open
+    await f.click('#fB'); ok((await tk(f)).overlay === 'talk' && /island/i.test(await f.locator('#box').innerText()), 'Continue: the invitation to the island tour');
+    await readable(f, 'island invitation'); await shot(f, 'island-invite');
+    let wi = false; for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) { if (/Wichien/.test(await f.locator('.tk-who').textContent())) wi = true; await f.click('#tN'); }
+    ok(wi, 'Wichien speaks in the invitation');
+    ok((await tk(f)).overlay === 'dive' && /lights up blue/.test(await f.locator('#diveHow').textContent()), 'then the coach\'s card for the dive save');
+    await readable(f, 'dive card'); await shot(f, 'dive-card');
+    await f.click('#vL'); ok((await tk(f)).overlay === 'league' && await f.locator('#s5h').isVisible(), 'and the league, season five open: the game goes on');
   } else ok(false, 'good bot lost the invitational final, the finale untested');
   await f.close();
   // the other three captains and the away intro cards, from a save one week short of each
@@ -824,6 +831,120 @@ const RAGA_BOT = (plan) => {
     ok(!!(await until(t, (s) => s.overlay === 'drill', 20000)) && /Kuda drill/.test(await t.locator('.tk-who').textContent()), 'Try the kuda drill opens its card');
     await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.toss && s.venue === 'home', 15000)), 'and the drill starts at home, not the stadium');
   } else ok(false, 'good bot lost the cup final, the kuda card button untested');
+  await t.close();
+}
+/* 16. season five (13-12-2026): a save with the invitational won. The island tour in the league, the dive drill
+   played the way a first-timer would (Space a moment after the blue ring lights), week one's story cards with Jago, a
+   dive save in the match, the help line, the four island courts in Quick match, Wichien and the diving pads in the side
+   panel, the final won on Sentosa to its finale, and the dive card's own Try button */
+{
+  const S4 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan'];
+  const s5 = { coins: 400, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'tupai', kuda: true, kudaDrill: true, beaten: Object.fromEntries([...S4, 'siamese'].map((c) => [c, true])) };
+  // a first-timer's dive: Space 0.1 s after the blue ring lights
+  const DIVE = () => { const b = window.__tkBot; let st = {}; window.__tkBot = () => { b?.(); const s = window.__tk(); if (!s.run || s.overlay) return; const n = s.need;
+    if (n && n.dive && !n.dove && !n.diveEarly && st.k !== n.Tc && s.clock >= n.diveAt + .1) { st.k = n.Tc; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); } }; };
+  const p = await page(s5, 1);
+  ok(/island tour · Week 1/.test(await p.locator('main').innerText()), 'the menu points at the island tour, week 1');
+  await p.click('#mStory'); ok(await p.locator('#s5h').isVisible() && !(await p.locator('#s5lock').count()), 'the league opens on season five');
+  ok(await p.locator('[data-c="21"]').isEnabled() && !(await p.locator('[data-c="22"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  await readable(p, 'league, season five'); await shot(p, 'league-s5');
+  // the dive drill: its card, Menu, Esc and Leave, then played to the end, then Again
+  await p.click('#vD'); const di = await until(p, (s) => s.overlay === 'drill', 20000);
+  ok(di && /Dive drill/.test(await p.locator('.tk-who').textContent()) && !(await p.locator('#dK').count()) && !(await p.locator('.tk-prog').count()), 'the dive drill card: on its own, no Skip, no progress dots');
+  await readable(p, 'dive drill card'); await shot(p, 'dive-drill-card');
+  await p.click('#dM'); ok((await tk(p)).overlay === 'menu', 'Menu on the dive drill card goes to the menu');
+  await p.click('#mStory'); await p.click('#vD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  ok(!!(await until(p, (s) => s.run && s.need?.dive, 15000)), 'Start drill: a spike to a back corner, a blue ring');
+  await p.keyboard.press('Escape'); ok(!!(await until(p, (s) => s.overlay === 'pause', 5000)) && /Leave training/.test(await p.locator('#pQ').innerText()), 'Esc pauses the dive drill');
+  await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await saveOf(p)).diveDrill, 'Leave training: back to the menu, the drill not done');
+  await p.click('#mStory'); await p.click('#vD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  await p.evaluate(DIVE); let lit = false;
+  for (let i = 0; i < 400 && (await tk(p)).overlay !== 'diveDone'; i++) { const s = await tk(p); if (!lit && s.need?.dive && s.clock >= s.need.diveAt) { lit = true; await canvasPng(p, 'dive-ring'); } await p.waitForTimeout(100); }
+  ok((await tk(p)).overlay === 'diveDone' && (await saveOf(p)).diveDrill, 'three dive saves complete the drill, and the save keeps it');
+  await p.evaluate(() => { window.__tkBot = null; }); await readable(p, 'dive drill done'); await shot(p, 'dive-done');
+  await p.click('#vR'); ok(!!(await until(p, (s) => s.overlay === 'drill', 20000)), 'Again: the dive drill card once more');
+  await p.click('#dS'); await p.evaluate(DIVE);
+  ok(!!(await until(p, (s) => s.overlay === 'diveDone', 90000)), 'and the drill plays again to the end');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#vDL'); ok((await tk(p)).overlay === 'league' && /Done/.test(await p.locator('#vD').innerText()), 'back to the island tour, the drill marked done');
+  // week one: the story cards, Jago's portrait, the challenge, the court on Ubin
+  await p.click('[data-c="21"]'); ok((await tk(p)).overlay === 'talk' && /Ubin/.test(await p.locator('#box').innerText()), 'week one opens on its story cards');
+  ok(/Pulau Ubin/.test(await p.locator('#talkVenue').innerText()), 'the intro card names the court: ' + await p.locator('#talkVenue').innerText());
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Jago/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await p.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && /cap-junglefowl/.test(im.src))), 'Jago speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's5-captain'); }
+    if (await p.locator('#chal').count()) ok(/Dive saves/i.test(await p.locator('#chal').textContent()) && /35 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: dive saves, 35 bonus coins');
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'ubin' && !m.bo3, 'week one is on Ubin, one game to 21');
+  ok(await p.locator('#helpDive').isVisible() && /lights up blue/.test(await p.locator('#helpDive').innerText()), 'the help line has the dive save');
+  await p.evaluate(BOT, casual); await p.evaluate(DIVE);
+  const d = await until(p, (s) => s.drawn.actors && Object.values(s.drawn.actors).some((a) => /-dive$/.test(a || '')), 120000);
+  ok(!!d, 'a dive save in the match, the diver drawn in the dive pose'); if (d) { await shot(p, 's5-dive-match'); await canvasPng(p, 's5-dive-canvas'); }
+  await readable(p, 'week one match');
+  await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  // Quick match: the four island courts, against the island clubs
+  await p.click('#mQuick'); ok((await Promise.all(['ubin', 'kusu', 'tekong', 'sentosa'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /island club/.test(await p.locator('[data-c="17"]').textContent()), 'Quick match offers the island courts and clubs');
+  await readable(p, 'quick with the islands'); await shot(p, 'quick-s5');
+  for (const [v, c] of [['ubin', 14], ['kusu', 15], ['tekong', 16], ['sentosa', 17]]) {
+    await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
+    ok(q && q.venue === v && !q.bo3, `a quick match on ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
+  }
+  await p.click('#bk');
+  // the side panel: Wichien joins (pick him, train him), the diving pads can be bought
+  await p.click('#tTeam'); ok(await p.locator('button[data-m="wichien"]').isEnabled(), 'Wichien is in the team list, open');
+  await p.click('button[data-m="wichien"]'); ok((await saveOf(p)).mate === 'wichien', 'and can be picked'); await readable(p, 'team with Wichien'); await shot(p, 'team-wichien');
+  await p.click('#tKit'); const pads = p.locator('button[data-u="pads"]'); ok(await pads.isEnabled() && /Diving pads/.test(await pads.innerText()), 'the diving pads are on sale');
+  await pads.click(); ok((await saveOf(p)).pads === 1, 'and bought, level 1'); await readable(p, 'kit with pads'); await shot(p, 'kit-pads');
+  await p.close();
+  { const q = await page({ ...s5, beaten: { ...s5.beaten, siamese: false } }, 1);
+    await q.click('#tTeam'); ok(await q.locator('#lock-wichien').isVisible() && /invitational/i.test(await q.locator('#lock-wichien').innerText()), 'before the invitational is won: Wichien locked, saying why');
+    await q.click('#tKit'); ok(!(await q.locator('button[data-u="pads"]').count()) && /invitational/i.test(await q.locator('[data-u="pads"]').innerText()), 'and the pads locked, saying why');
+    await readable(q, 'kit, pads locked'); await shot(q, 'kit-pads-locked');
+    await q.click('#mStory'); ok(await q.locator('#s5lock').isVisible(), 'the invitational league says when the island tour opens'); await q.close(); }
+  // the final, with weeks 1–3 won: Sentosa, then the finale
+  const f = await page({ ...s5, beaten: { ...s5.beaten, junglefowl: true, hawksbill: true, leopardcat: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="24"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (s) => s.run, 20000); ok(s0 && s0.venue === 'sentosa', 'the final is on Sentosa');
+  await f.evaluate(BOT, good); await f.evaluate(DIVE);
+  const r = await until(f, (s) => s.overlay === 'result', 600000);
+  if (r) { await readable(f, 'island result'); await shot(f, 's5-result');
+    const sheet = await f.locator('#box').innerText(); ok(/Dive saves/.test(sheet), 'the stats sheet has the dive saves row'); }
+  if (r && r.us > r.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'islandFinale' && await f.locator('#islandH').isVisible() && await f.locator('#islandImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the island finale');
+    await readable(f, 'island finale'); await shot(f, 'island-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+  } else ok(false, 'good bot lost the island final, the finale untested');
+  await f.close();
+  // the other three captains and the island intro cards, from a save one week short of each
+  for (const [c, n, who, venue] of [[22, ['junglefowl'], 'Sisik', /Kusu/], [23, ['junglefowl', 'hawksbill'], 'Batu', /Tekong hall, low roof|low tin roof/], [24, ['junglefowl', 'hawksbill', 'leopardcat'], 'Merak', /Sentosa/]]) {
+    const q = await page({ ...s5, beaten: { ...s5.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 20}: its story cards`);
+    ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the court: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await q.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480)), `${who} speaks with his portrait`);
+        await readable(q, `${who}'s card`); await shot(q, `s5-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 20} match`); await shot(q, `s5-match-${c}`);
+    await q.close();
+  }
+  // the dive card's own button: win the invitational final once more on a fresh copy, then Try the dive drill from the card
+  const t = await page({ ...s5, beaten: { ...s5.beaten, siamese: false } }, 8);
+  await t.click('#mStory'); await t.click('[data-c="20"]'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+  await until(t, (s) => s.run, 20000); await t.evaluate(BOT, good);
+  const rr = await until(t, (s) => s.overlay === 'result', 600000);
+  if (rr && rr.us > rr.them) {
+    await t.evaluate(() => { window.__tkBot = null; });
+    await t.click('#rC'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+    await t.click('#fB'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+    ok((await tk(t)).overlay === 'dive', 'the dive card again'); await t.click('#vT');
+    ok(!!(await until(t, (s) => s.overlay === 'drill', 20000)) && /Dive drill/.test(await t.locator('.tk-who').textContent()), 'Try the dive drill opens its card');
+    await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.venue === 'home', 15000)), 'and the drill starts at home, not Bangkok');
+  } else ok(false, 'good bot lost the invitational final, the dive card button untested');
   await t.close();
 }
 /* 14. the side-grade shoes (11-12-2026): with a champion's save, buy Nanyang, Adidas and Vans, wear each and see
