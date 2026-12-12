@@ -56,7 +56,6 @@ export class TakrawSound {
     } catch { /* audio is optional */ }
   }
   private clips = new Map<string, Promise<AudioBuffer | null>>();
-  private voiceSrc: AudioBufferSourceNode | null = null;
   private ready = new Map<string, AudioBuffer>();
   private load(src: string) {
     const AC = this.AC!;
@@ -86,21 +85,29 @@ export class TakrawSound {
       try { g.gain.setTargetAtTime(0, AC.currentTime, .25); s.stop(AC.currentTime + 1.2); } catch { /* closed */ }
     }
   }
-  /** the announcer: a recorded clip, loaded once. A point's call cuts off the line still playing; a `low` line (mid-rally)
-   *  is dropped instead if he is still talking, or if its clip is not loaded yet, since by then the moment has passed */
-  say(src: string, low = false) {
-    if (!this.on() || !this.AC || this.AC.state !== 'running') return;
-    if (low && this.voiceSrc) return;
+  /** the announcer: recorded clips, loaded once and played back to back (a score is two numbers; banter is Uncle Lim
+   *  then Auntie Rosnah, after a short beat). A point's call cuts off whatever is still playing; a `low` line is dropped
+   *  instead if he is still talking, or if its clips are not loaded yet, since by then the moment has passed */
+  private voiceSrcs: AudioBufferSourceNode[] = [];
+  say(src: string | string[], low = false) {
+    const srcs = typeof src === 'string' ? [src] : src;
+    if (!srcs.length || !this.on() || !this.AC || this.AC.state !== 'running') return;
+    if (low && this.voiceSrcs.length) return;
     const AC = this.AC, t0 = AC.currentTime;
-    this.load(src).then((buf) => {
-      if (!buf || this.AC !== AC || !this.on()) return;
-      if (low && (this.voiceSrc || AC.currentTime - t0 > .3)) return;
-      try { this.voiceSrc?.stop(); } catch { /* already ended */ }
-      const s = AC.createBufferSource(), g = AC.createGain();
-      s.buffer = buf; g.gain.value = .9; s.connect(g).connect(AC.destination);
-      s.onended = () => { if (this.voiceSrc === s) this.voiceSrc = null; };
-      s.start(); this.voiceSrc = s;
+    Promise.all(srcs.map((f) => this.load(f))).then((bufs) => {
+      if (bufs.some((b) => !b) || this.AC !== AC || !this.on()) return;
+      if (low && (this.voiceSrcs.length || AC.currentTime - t0 > .3)) return;
+      for (const v of this.voiceSrcs) { try { v.stop(); } catch { /* already ended */ } }
+      this.voiceSrcs = [];
+      const g = AC.createGain(); g.gain.value = .9; g.connect(AC.destination);
+      let t = AC.currentTime;
+      bufs.forEach((buf, k) => {
+        const s = AC.createBufferSource(); s.buffer = buf; s.connect(g);
+        s.onended = () => { this.voiceSrcs = this.voiceSrcs.filter((x) => x !== s); };
+        s.start(t); this.voiceSrcs.push(s);
+        t += buf!.duration + (/-ros\.mp3$/.test(srcs[k + 1] ?? '') ? .35 : .06);   // a beat before Auntie Rosnah answers; a score's numbers run together
+      });
     });
   }
-  dispose() { this.bedSrc = null; this.AC?.close().catch(() => {}); this.AC = null; }
+  dispose() { this.bedSrc = null; this.voiceSrcs = []; this.AC?.close().catch(() => {}); this.AC = null; }
 }

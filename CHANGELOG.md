@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 12-12-2026
 
+### Added
+
+- **Takraw**: Uncle Lim fills the gap between points. As the next serve starts he calls the score ("twelve, nine", "seventeen all") and notices runs of points, comebacks and big leads. He counts a second Gunting, a third block or a fifth ace, and tells you when the coach's challenge is one or two away. He has two lines about each club and two about each court, and now and then trades a line with his new co-commentator, Auntie Rosnah. The kuda serve now has its own voiced calls too.
+
 ### Fixed
 
 - **Takraw**: pausing no longer leaves the game silent. The pause screen now holds the sound, the announcer mid-word included, and Resume brings it back; any key or tap also wakes sound the browser put to sleep while the tab was hidden.
