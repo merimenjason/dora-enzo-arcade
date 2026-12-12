@@ -328,6 +328,14 @@ Source: [single-otter-defence.png](single-otter-defence.png), variant b of two. 
 Game: Otter Defence, a courtroom game where Dora defends animals wrongly accused in Singapore. Prop: one small chunky rounded smooth-coated otter (soft brown, a round cheerful face) sitting between them holding a little white plaster footprint cast. Dora stands on the left holding up a small brown notebook, smiling proudly; Enzo on the right holds a round magnifying glass up to his eye, grinning. DORA is ivory-white with ruby eyes and wears only a small khaki ranger shirt; ENZO is soft grey with black eyes and wears only a small olive vest. Nothing else on either of them: no hat, no bandana, no scarf, nothing on their heads. Draw every shape with the same thick, DARK chocolate-brown outline as image 1, nearly black, clearly darker than the brown otter.
 ```
 
+### karung-guni (house style)
+
+Source: [single-karung-guni.png](single-karung-guni.png), variant a of two. Output: [karung-guni.png](../../public/arcade/icons/karung-guni.png). Painted on 12-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`) and image 2 (`market.png`) and no previous icon. Both variants passed `tests/icon-style.mjs`; variant b was dropped because Dora's tail came out grey and the junk pile read less clearly at 64×64. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Karung Guni, a Saturday-morning stacking game in an old Singapore HDB estate where the rag-and-bone tricycle collects junk. Prop: one small chunky rounded tricycle cart (a little three-wheeled trike with a flat wooden cargo tray, soft blue frame) carrying a small wobbly leaning pile of junk: a tiny old boxy TV, a bundle of tied newspapers and a little cardboard box. Enzo sits on the saddle holding the handlebars, leaning to one side to balance the pile, grinning; Dora stands beside the cart steadying the wobbly pile with one paw, smiling. DORA is ivory-white with ruby eyes and wears only a small short-sleeved batik shirt (soft teal and peach pattern); ENZO is soft grey with black eyes and wears only a small white singlet. Nothing else on either of them: no hat, no bandana, no scarf, nothing on their heads. Draw every shape with the same thick, DARK chocolate-brown outline as image 1, nearly black, clearly darker than the wooden cart.
+```
+
 ## Superseded first icons for games 131 and 132
 
 ### the-ship
