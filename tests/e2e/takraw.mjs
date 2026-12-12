@@ -12,6 +12,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const shot = (p, f) => (SHOTS ? p.screenshot({ path: `${SHOTS}/takraw-${f}.png` }) : null);
 // a close-up of the canvas: the crowd's stand at the top, or the whole court
 const zoom = async (p, f, stand = false) => { if (!SHOTS) return; const r = await p.locator('canvas').first().boundingBox(); if (r) await p.screenshot({ path: `${SHOTS}/takraw-${f}.png`, clip: stand ? { x: r.x + r.width * .1, y: r.y, width: r.width * .8, height: r.height * .42 } : r, scale: 'device' }); };
+const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } = await import('node:fs'); const d = await p.evaluate(() => document.querySelector('canvas').toDataURL('image/png')); writeFileSync(`${SHOTS}/takraw-${f}.png`, Buffer.from(d.split(',')[1], 'base64')); };
 async function page(save, speed = 4, init = null) {
   const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
   if (init) await p.addInitScript(init);
@@ -195,7 +196,44 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tTeam'); await readable(p, 'training'); await shot(p, 'training');
   for (const m of ['tupai', 'kopi', 'mochi', 'lulu', 'boon']) for (let i = 0; i < 3; i++) await p.click(`[data-t="${m}"]`);
   s = await saveOf(p); ok(Object.values(s.train).every((v) => v === 3) && Object.keys(s.train).length === 5 && s.coins === 3000 - 860 - 560 - 900, 'every teammate trained to 3, coins ' + s.coins);
-  ok(/fully trained/.test(await p.locator('[data-t="lulu"]').innerText()) && await p.locator('[data-t="lulu"]').isDisabled(), 'fully trained is shown and disabled');
+  ok(/levels 4 and 5 open when you win the cup/.test(await p.locator('[data-t="lulu"]').innerText()) && await p.locator('[data-t="lulu"]').isDisabled(), 'level 3 is the cap before the cup, with a note, disabled');
+  await p.click('#tKit');
+  for (const u of ['leds', 'stand', 'stall']) ok(/Opens when you win the cup/.test(await p.locator(`[data-u="${u}"]`).innerText()) && !(await p.locator(`button[data-u="${u}"]`).count()), `${u} shown locked until the cup`);
+  ok(/Toa Payoh CC home court/.test(await p.locator('#homeHead').innerText()), 'the home court group has its heading'); await readable(p, 'home court locked');
+  await p.close();
+}
+/* 3c. the home court and training levels 4 and 5, once the cup is won: every buy and Train level clicked, the lights,
+   the stall and the three new neighbours on the home court and none of it away, and the stall's coins on the result */
+{
+  const beaten = Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron'].map((c) => [c, true]));
+  const train = Object.fromEntries(['tupai', 'kopi', 'mochi', 'lulu', 'boon', 'tukae'].map((m) => [m, 3]));
+  const p = await page({ coins: 5000, drills: true, replays: false, beaten, train }, 8);
+  await p.click('#tKit'); await p.locator('#homeHead').scrollIntoViewIfNeeded(); await readable(p, 'home court shop'); await shot(p, 'home-court-shop');
+  for (const u of ['leds', 'stand', 'stall']) { ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`); for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
+  let s = await saveOf(p);
+  ok(s.leds === 3 && s.stand === 3 && s.stall === 3 && s.coins === 5000 - 310 - 280 - 400, 'the three home court upgrades bought to level 3, coins ' + s.coins);
+  for (const u of ['leds', 'stand', 'stall']) ok(await p.locator(`[data-u="${u}"]`).isDisabled() && /Max level/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: level 3 is max`);
+  await readable(p, 'home court bought');
+  await p.click('#tTeam'); await readable(p, 'training to 5'); await shot(p, 'training-cup');
+  for (const m of ['tupai', 'kopi', 'mochi', 'lulu', 'boon', 'tukae']) { ok(/level 4 · 120 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: Train level 4 offered`); await p.click(`[data-t="${m}"]`); ok(/level 5 · 150 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: then level 5`); await p.click(`[data-t="${m}"]`); }
+  s = await saveOf(p); ok(Object.values(s.train).every((v) => v === 5) && Object.keys(s.train).length === 6 && s.coins === 5000 - 990 - 6 * 270, 'every teammate trained to 5, coins ' + s.coins);
+  ok(/fully trained/.test(await p.locator('[data-t="tukae"]').innerText()) && await p.locator('[data-t="tukae"]').isDisabled(), 'fully trained at 5, disabled');
+  await readable(p, 'trained to 5');
+  // on court at home: the LED lights, the kopi stall and the three new neighbours; a quick match won pays the stall
+  await p.click('#tTeam'); await p.click('[data-m="tupai"]');
+  await p.click('#mQuick'); await p.click('#qv-home'); await p.click('[data-c="0"]'); await until(p, (x) => x.run, 20000); await p.waitForTimeout(1500);
+  let d = (await tk(p)).drawn;
+  ok(d.props.includes('leds') && d.props.includes('stall'), 'the lights and the stall are on the home court: ' + d.props.join());
+  ok(['makcik', 'ahgong', 'student'].every((k) => d.crowd.includes(k)) && d.crowd.length === 9, 'nine neighbours in the stand: ' + d.crowd.join());
+  await shot(p, 'home-court-upgrades'); await zoom(p, 'home-court-stand', true); await zoom(p, 'home-court-whole'); await canvasPng(p, 'home-court-canvas');
+  await p.evaluate(BOT, good);
+  const r = await until(p, (x) => x.overlay === 'result', 300000);
+  ok(!!r && r.us > r.them, `the good bot wins at home ${r && r.us}-${r && r.them}`);
+  if (r) { const t = await p.locator('#rCoins').innerText(); ok(/of them from the kopi stall/.test(t), 'the result names the kopi stall: ' + t); await readable(p, 'result with the stall'); }
+  // away: none of it
+  await p.click('#rM'); await p.click('#mQuick'); await p.click('#qv-voiddeck'); await p.click('[data-c="0"]'); await until(p, (x) => x.run, 20000); await p.waitForTimeout(1500);
+  d = (await tk(p)).drawn; ok(!d.props.includes('leds') && !d.props.includes('stall') && d.crowd.length === 6, 'away on the void deck: no lights, no stall, the usual six: ' + d.props.join() + ' / ' + d.crowd.join());
+  await zoom(p, 'away-no-upgrades');
   await p.close();
 }
 /* 3. kit, teammates, settings */
@@ -478,7 +516,6 @@ const RAGA_BOT = (plan) => {
   await p.close();
 }
 // the canvas at its own 1536×1024, sharper than a screenshot of it, for checking the kit at full size
-const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } = await import('node:fs'); const d = await p.evaluate(() => document.querySelector('canvas').toDataURL('image/png')); writeFileSync(`${SHOTS}/takraw-${f}.png`, Buffer.from(d.split(',')[1], 'base64')); };
 /* 11. the kit shows on court: the shoes worn pick Dora and Enzo's kit look, the ball upgrade brings the competition
    ball, and owned 100PLUS, Tiger Balm and MILO stand by the court. Checked on what the canvas last drew */
 {

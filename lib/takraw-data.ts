@@ -15,9 +15,11 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band';
-/** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten) */
-export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string }
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall';
+/** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
+ *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
+ *  its own heading in the shop */
+export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: 'cup'; group?: 'home' }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
@@ -51,7 +53,7 @@ export const MATES: Mate[] = [
  {id:'lulu', name:'Lulu', kind:'Degu', spr:'degu', img:'/takraw/mate-degu.webp', hm:1.15,
   perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.', train:'Each level: Enzo’s sets miss Dora’s spot even less.'},
  {id:'boon', name:'Ah Boon', kind:'Capybara', spr:'capy', img:'/takraw/mate-capy.webp', hm:1.5,
-  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and the team slows down less.'}];
+  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and (to level 3) the team slows down less.'}];
 
 export const SHOES: Shoe[] = [
  {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0, look:'', kit:'Training kit on court: the team jersey and socks.'},
@@ -80,9 +82,17 @@ export const UPGRADES: Upgrade[] = [
  {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95], pro:3, txt:'Each level: the Sepak meter starts every match a little fuller.'},
  {id:'balm', n:'Tiger Balm Red', img:'/takraw/balm.webp', costs:[30,60,90], pro:0, txt:'Each level: while you are behind, a bigger perfect spot on every kick.'},
  {id:'milo', n:'MILO tin', img:'/takraw/milo.webp', costs:[40,70,100], pro:0, txt:'Each level: after a Gunting, the Sepak meter keeps more of its fill.'},
- {id:'band', n:'Nike headband', img:'/takraw/band.webp', costs:[30,55,85], pro:0, txt:'Each level: your serves come off perfect more often.'}];
-/** teammate training: three levels a teammate, each making that teammate's own perk stronger; opens with the pro kit */
-export const TRAIN_COSTS = [30, 60, 90];
+ {id:'band', n:'Nike headband', img:'/takraw/band.webp', costs:[30,55,85], pro:0, txt:'Each level: your serves come off perfect more often.'},
+ // the Toa Payoh CC home court upgrades, once the cup is won: each is x1 or +0 at level 0, so nothing changes until bought
+ {id:'leds', n:'LED court lights', img:'/takraw/leds.webp', costs:[60,100,150], pro:0, opens:'cup', group:'home', txt:'Each level: at home, every perfect spot 4% bigger.'},
+ {id:'stand', n:'A bigger stand', img:'/takraw/stand.webp', costs:[50,90,140], pro:0, opens:'cup', group:'home', txt:'Each level: one more neighbour in the stand, and at home, after a lost point, a perfect spot 5% bigger for the next rally.'},
+ {id:'stall', n:'Kopi stall by the court', img:'/takraw/stall.webp', costs:[80,130,190], pro:0, opens:'cup', group:'home', txt:'Each level: 5% more coins from every match.'}];
+/** teammate training: five levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
+ *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`) */
+export const TRAIN_COSTS = [30, 60, 90, 120, 150];
+export const TRAIN_CUP = 3;
+/** the stand's extra neighbours, one a level, in the order they arrive; each has the five crowd poses */
+export const STAND_CROWD = ['makcik', 'ahgong', 'student'];
 
 export const CLUBS: Club[] = [
  {id:'monitor', name:'Sungei Buloh Monitors', short:'Monitors', spr:'monitor', hm:1.55, col:'#2bb3a3', cap:'Pak Biawak', capImg:'/takraw/cap-monitor.jpg',

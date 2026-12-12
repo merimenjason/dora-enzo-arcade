@@ -4,6 +4,11 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 13-12-2026
 
+### Added
+
+- **Takraw**: once the cup is won, Toa Payoh CC can upgrade its home court, in a new group in the Kit tab. LED court lights make every perfect spot 4% bigger a level at home. A bigger stand brings a new neighbour a level (a makcik with her tingkat, an ah gong with his kopi, a schoolgirl with a flag), and at home makes the perfect spot 5% bigger a level after a lost point. A kopi stall by the court pays 5% more coins a level from every match. Each has three levels, and the lights, the stall and the new neighbours show on the home court.
+- **Takraw**: teammate training goes to level 5 once the cup is won (120 and 150 coins), each level strengthening the teammate's own perk again.
+
 ### Fixed
 
 - **Takraw**: Uncle Lim's lines no longer end in a burst of static. 62 of his clips, the point calls and the match win included, ended in a short hiss nearly as loud as his voice; it is cut off now.

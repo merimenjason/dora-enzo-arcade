@@ -71,7 +71,7 @@ export function DailyCard({ P, now, onPlay, onBack }: { P: Save; now: number; on
 /** after a daily: the score, the goal, the coins, the streak, when the next one opens, the share line */
 export function DailyDone({ r, day, P, now, onAgain, onMenu }: { r: DailyResult; day: Daily; P: Save; now: number; onAgain: () => void; onMenu: () => void }) {
   const today = sgDate(now), res = P.daily?.days[r.date], again = isPaid(P.daily, today);
-  const pts = r.paid ? r.coins - r.bonus - r.goalBonus : 0;
+  const pts = r.paid ? r.coins - r.bonus - r.goalBonus - r.stall : 0;
   // the buttons wake after a moment, so a Space still held or mashed from the match can't skip the result
   const [live, setLive] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setLive(true); requestAnimationFrame(() => document.getElementById('dAgain')?.focus({ preventScroll: true })); }, 1200); return () => clearTimeout(t); }, []);
@@ -79,7 +79,7 @@ export function DailyDone({ r, day, P, now, onAgain, onMenu }: { r: DailyResult;
     <h2 id="dTitle">{r.won ? `You win ${r.us}–${r.them}!` : `The ${day.club.short} win ${r.them}–${r.us}.`}</h2>
     <p className="tk-dintro">Daily rally · {dayName(r.date)} · {day.club.name} · {r.paid ? 'today’s go' : 'practice'}</p>
     <p className={`tk-twist tk-chal${r.goal ? ' tk-chal-ok' : ''}`} id="dGoalRes"><strong>Goal</strong> {day.goal.txt} {r.goal ? `Done!${r.paid ? ` +${r.goalBonus} coins.` : ''}` : day.goal.stat === 'margin' ? `Not this time (${r.won ? `won by ${r.us - r.them}` : 'a loss'}).` : `Not this time: ${Math.min(r.got, r.n)} of ${r.n}.`}</p>
-    <p className="tk-dcoins" id="dCoins">{r.paid ? `You earned ${r.coins} coins: ${pts} for points, ${r.bonus} for the ${r.won ? 'win' : 'loss'}${r.goalBonus ? `, ${r.goalBonus} for the goal` : ''}.` : `Practice: no coins.${r.top ? ' Your best score today.' : ''}`}</p>
+    <p className="tk-dcoins" id="dCoins">{r.paid ? `You earned ${r.coins} coins: ${pts} for points, ${r.bonus} for the ${r.won ? 'win' : 'loss'}${r.goalBonus ? `, ${r.goalBonus} for the goal` : ''}${r.stall ? `, ${r.stall} from the kopi stall` : ''}.` : `Practice: no coins.${r.top ? ' Your best score today.' : ''}`}</p>
     <Streak P={P} today={today} />
     {res && <Share line={shareLine(day, res, streakNow(P.daily, r.date === today ? today : r.date))} label={r.paid ? undefined : 'Your go today'} />}
     <div className="tk-row tk-dbtns"><button className="tk-go" type="button" id="dAgain" disabled={!live} onClick={onAgain}>{again ? (today === r.date ? 'Play today’s go' : 'Play the new daily') : 'Practise again'}</button><button type="button" id="rM" disabled={!live} onClick={onMenu}>Menu</button><Next now={now} /></div>

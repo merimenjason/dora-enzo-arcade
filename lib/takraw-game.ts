@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, KUDA_DRILL, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
+import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, KUDA_DRILL, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, TRAIN_CUP, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave } from './takraw-daily.js';
 import { CH_BONUS, MATE_OPENS, SET_CALL, WIN_BONUS, seasonOf } from './takraw-data.js';
 import { BANTER, CLUB_TALK, COLOUR, MOMENTUM, STAT_TALK, scoreTalk, type MoKind, type Talk } from './takraw-talk.js';
@@ -17,7 +17,7 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 
 /* ---------- save (this browser only) ---------- */
 export const SAVE_KEY = 'takraw-save-1';
-export interface Save { sunback: boolean; kuda: boolean; kudaDrill: boolean; coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; sleeves: number; drink: number; balm: number; milo: number; band: number; train: Record<string, number>; stars: Record<string, boolean>; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
+export interface Save { sunback: boolean; kuda: boolean; kudaDrill: boolean; coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; sleeves: number; drink: number; balm: number; milo: number; band: number; leds: number; stand: number; stall: number; train: Record<string, number>; stars: Record<string, boolean>; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
 /** a club's best match numbers: winning margin (negative for a loss), longest rally in touches, perfect touches */
 export interface Best { margin: number; rally: number; perfect: number }
 /** the sepak raga circle's bests (lib/takraw-raga.ts): absent until the first round, added without a key bump */
@@ -40,7 +40,7 @@ export function shoeStats(s: Shoe): [string, number, string | null, boolean][] {
 }
 /** whether the save owns the pair SHOES[i] */
 export const shoeOwned = (P: Save, i: number) => i < LADDER ? i <= P.shoes : !!SHOES[i] && !!P.pairs?.includes(SHOES[i].look);
-export const freshSave = (): Save => ({ sunback: false, kuda: false, kudaDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
+export const freshSave = (): Save => ({ sunback: false, kuda: false, kudaDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
 /** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
 export function parseSave(raw: string | null | undefined): Save {
   const P = freshSave() as unknown as Record<string, unknown>;
@@ -169,7 +169,7 @@ export type TkEvent =
   | { type: 'hud' }
   | { type: 'replay'; from: number; label: string }
   | { type: 'endReplay' }
-  | { type: 'result'; won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult }
+  | { type: 'result'; won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number }
   | { type: 'drillComplete'; i: number }
   | { type: 'kudaDrillDone'; first: boolean }
   | { type: 'drillIntro'; i: number }
@@ -178,7 +178,7 @@ export type TkEvent =
 /** the coach's challenge after a story match: the text, how far we got, whether it is done, and whether this was the first time */
 export interface ChallengeResult { txt: string; got: number; n: number; done: boolean; first: boolean; bonus: number }
 /** a daily rally's result: whether this go paid, the goal, the coins and the streak after it */
-export interface DailyResult { date: string; paid: boolean; won: boolean; us: number; them: number; goal: boolean; got: number; n: number; bonus: number; goalBonus: number; coins: number; top: boolean; streak: number; best: number }
+export interface DailyResult { date: string; paid: boolean; won: boolean; us: number; them: number; goal: boolean; got: number; n: number; bonus: number; goalBonus: number; stall: number; coins: number; top: boolean; streak: number; best: number }
 /** the daily being played: the day's match, and whether this go pays (the day's first) */
 export type DailyMatch = Daily & { paid: boolean };
 export interface G { daily: DailyMatch | null }
@@ -224,10 +224,14 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const perfR = (kind: string) => ((P.assist ? PERF_R + .04 : PERF_R) + P.tape * .04) * (kind === 'dig' ? (1 + P.knees * .12 + (G.mateNow.id === 'mochi' ? .3 + tr('mochi') * .1 : 0)) : 1)
     * (G.mode === 'match' && G.them > G.us ? 1 + P.balm * .1 : 1)   // Tiger Balm: a bigger spot while behind
     * (G.mateNow.id === 'tukae' && G.lostLast && G.mode === 'match' ? 1.2 + tr('tukae') * .08 : 1)   // Tukae steadies the team after a lost point
-    * (shoe().perf ?? 1);   // a side-grade pair's perfect spot (1 for the ladder's, so nothing changes)
+    * (shoe().perf ?? 1)   // a side-grade pair's perfect spot (1 for the ladder's, so nothing changes)
+    * (G.venue === 'home' ? 1 + P.leds * .04 : 1)   // the LED court lights, at home only (x1 at level 0)
+    * (G.venue === 'home' && G.lostLast && G.mode === 'match' ? 1 + P.stand * .05 : 1);   // the bigger stand: the home crowd steadies us after a lost point
   const reachOf = (kind: string) => .66 + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 + (shoe().dig ?? 0) : 0);
   /** chance a serve comes off perfect: Tupai (and his training) and the Nike headband */
-  const servePerf = () => (G.mateNow.id === 'tupai' ? .55 + tr('tupai') * .05 : .35) + P.band * .07;
+  /** how far Enzo's sets to Dora's spike stray, times this: Lulu's perk, 0.07 less a training level to 3, then 0.03 (0.03 at 5) */
+  const setErr = () => (G.mateNow.id === 'lulu' ? .3 - Math.min(3, tr('lulu')) * .07 - Math.max(0, tr('lulu') - 3) * .03 : 1);
+  const servePerf = () => Math.min(.95, (G.mateNow.id === 'tupai' ? .55 + tr('tupai') * .05 : .35) + P.band * .07);   // the cap only bites past training level 3
   const blockReach = () => .4 + P.sleeves * .12 + (G.mateNow.id === 'kopi' ? .6 + tr('kopi') * .1 : G.mateNow.id === 'boon' ? .35 + tr('boon') * .08 : 0) + (shoe().block ?? 0);
   const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
   /** away courts: every flight time scaled (rain), and under a low roof no high sets and flatter balls */
@@ -248,7 +252,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const kitSpr = (k: string) => shoe().look ? `${k}-${shoe().look}` : k;
   const sprOf = (a: Actor) => a.them ? G.club.spr : a.k === 'mate' ? G.mateNow.spr : kitSpr(a.k);
   const hmOf = (a: Actor) => a.them ? G.club.hm : a.k === 'mate' ? G.mateNow.hm : 1.25;
-  const speedOf = (a: Actor) => a.them ? G.club.p.spd : (4.4 + shoe().spd) * (G.mateNow.id === 'boon' ? .9 + tr('boon') * .03 : 1);
+  const speedOf = (a: Actor) => a.them ? G.club.p.spd : (4.4 + shoe().spd) * (G.mateNow.id === 'boon' ? .9 + Math.min(3, tr('boon')) * .03 : 1);
   function act(a: Actor, name: string, dur: number, flip?: number) { a.act = name; a.actUntil = clock + dur; if (flip) a.flip = flip; }
   function jump(a: Actor, kind: string, v?: number) { if (a.h > 0) return; a.vh = v || (a.them ? 4.4 : 4.4 + shoe().jump); a.h = .001; a.air = kind; }
   function poseOf(a: Actor) {
@@ -466,7 +470,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (touch >= 3) return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1);
     const nxt = touch === 1 ? (p.k === 'enzo' ? 'dora' : 'enzo') : (p.k === 'dora' ? 'enzo' : 'dora');
     const spikeNext = touch === 2, tgt = A[nxt];
-    const err = (q === 2 ? .15 : .55) * (spikeNext && G.mateNow.id === 'lulu' ? .3 - tr('lulu') * .07 : 1);
+    const err = (q === 2 ? .15 : .55) * (spikeNext ? setErr() : 1);
     const L = { x: clamp(tgt.x, .6, CW - .6) + rr(-err, err), z: (spikeNext ? 5.7 : clamp(tgt.z, 1, 6)) + rr(-err, err) };
     if (!spikeNext) {
       incoming(L, .95, 2.4, 'recv', nxt);
@@ -863,7 +867,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     return G.st[stat as keyof Stats] ?? 0;
   }
   /** books the match the moment the last point lands, so closing the page during the replay keeps it */
-  function settle(): { won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult } {
+  function settle(): { won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number } {
     if (G.daily) return settleDaily(G.daily);
     const won = G.bo3 ? G.won.us > G.won.them : G.us > G.them, c = G.club;
     const bonus = won ? (G.story ? WIN_BONUS[seasonOf(c.id)] : 10) : 5;
@@ -877,26 +881,29 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (first) { P.stars[c.id] = true; P.coins += cb; G.earned += cb; }
       challenge = { txt: ch.txt, got: Math.max(0, got), n: ch.n, done, first, bonus: cb };
     }
+    const stall = stallPay();
     const was = P.bests[c.id], now: Best = { margin: challengeGot('margin'), rally: G.st.longest, perfect: G.st.perfect };
     const newBest = was ? (['margin', 'rally', 'perfect'] as const).filter((k) => now[k] > was[k]) : [];
     P.bests[c.id] = was ? { margin: Math.max(was.margin, now.margin), rally: Math.max(was.rally, now.rally), perfect: Math.max(was.perfect, now.perfect) } : now;
     save(); hud();
-    return { won, firstWin, newBest, challenge };
+    return { won, firstWin, newBest, challenge, stall };
   }
+  /** the kopi stall: 5% a level of everything this match paid, once, as the match is booked (0 at level 0) */
+  function stallPay() { const k = Math.floor(G.earned * P.stall * .05); if (k > 0) { P.coins += k; G.earned += k; } return k; }
   /** the daily's booking: the paid go pays its bonuses and goes in the streak; practice pays nothing. Neither touches the club's bests (a game to 11 is not a match to 21). */
   function settleDaily(D: DailyMatch) {
     const won = G.us > G.them, got = challengeGot(D.goal.stat), goal = got >= D.goal.n && (D.goal.stat !== 'margin' || won);
     const d = P.daily ??= freshDaily();
-    let bonus = 0, goalBonus = 0;
+    let bonus = 0, goalBonus = 0, stall = 0;
     if (D.paid) {
       bonus = won ? DAILY_WIN : DAILY_LOSS; goalBonus = goal ? DAILY_GOAL : 0;
-      P.coins += bonus + goalBonus; G.earned += bonus + goalBonus;
+      P.coins += bonus + goalBonus; G.earned += bonus + goalBonus; stall = stallPay();
       recordDay(d, D.date, { r: won ? 'won' : 'lost', us: G.us, them: G.them, goal, coins: G.earned });
     }
     const top = recordTop(d, D.date, G.us, G.them);
     save(); hud();
-    const daily: DailyResult = { date: D.date, paid: D.paid, won, us: G.us, them: G.them, goal, got: Math.max(0, got), n: D.goal.n, bonus, goalBonus, coins: G.earned, top, streak: d.streak, best: d.best };
-    return { won, firstWin: false, newBest: [], challenge: null, daily };
+    const daily: DailyResult = { date: D.date, paid: D.paid, won, us: G.us, them: G.them, goal, got: Math.max(0, got), n: D.goal.n, bonus, goalBonus, stall, coins: G.earned, top, streak: d.streak, best: d.best };
+    return { won, firstWin: false, newBest: [], challenge: null, daily, stall };
   }
   function endMatch(res: ReturnType<typeof settle>) {
     G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan', 2);
@@ -993,7 +1000,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
   function buyUpgrade(id: string) {
     const u = UPGRADES.find((x) => x.id === id); if (!u) return false; const lv = P[u.id];
-    if (lv >= u.costs.length || (lv >= u.pro && !proOpen()) || P.coins < u.costs[lv]) return false;
+    if (lv >= u.costs.length || (lv >= u.pro && !proOpen()) || (u.opens === 'cup' && !aseanOpen()) || P.coins < u.costs[lv]) return false;
     P.coins -= u.costs[lv]; P[u.id] = lv + 1; sfx('coin'); save(); return true;
   }
   /** pro kit and teammate training open once the night league is won */
@@ -1005,11 +1012,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const mateOpen = (id: string) => !MATE_OPENS[id] || !!P.beaten[MATE_OPENS[id].club];
   function trainMate(id: string) {
     if (!MATES.some((m) => m.id === id) || !proOpen() || !mateOpen(id)) return false; const lv = P.train[id] || 0;
-    if (lv >= TRAIN_COSTS.length || P.coins < TRAIN_COSTS[lv]) return false;
+    if (lv >= TRAIN_COSTS.length || (lv >= TRAIN_CUP && !aseanOpen()) || P.coins < TRAIN_COSTS[lv]) return false;
     P.coins -= TRAIN_COSTS[lv]; P.train[id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { Object.assign(P, { sunback: false, kuda: false, kudaDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; delete P.pairs; save(); hud(); }
+  function reset() { Object.assign(P, { sunback: false, kuda: false, kudaDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; delete P.pairs; save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); if (code === 'KeyX' && !repeat) sunback(); if (!K[code]) downAt[code] = clock; K[code] = true; }
@@ -1065,7 +1072,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
     setMate, shoeClick, shoeState, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, aseanOpen, mateOpen,
     /** what the kit and training add up to, for the tests */
-    perfR, reachOf, blockReach, servePerf, speedOf, learn,
+    perfR, reachOf, blockReach, servePerf, setErr, speedOf, learn,
     /** award a point directly: the rules tests use it to reach deuce and the cap without playing every rally */
     point,
     /* one ladder over both seasons: season two's first week opens once the Geckos are beaten */
