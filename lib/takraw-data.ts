@@ -15,7 +15,7 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
  *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
@@ -26,7 +26,7 @@ export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: b
   /** season six's power spikes: a single block stuffs them only this often (else half); a double block as usual */
   power?: number }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
-export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu';
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -47,8 +47,10 @@ export const HINT = {
   dive: 'when their spike lands out of reach, press Space as the ring lights up blue',
   /** the double block (season six): hold ↑ as Space blocks, and the teammate jumps beside Dora */
   dblock: 'hold ↑ as you press Space on the gold lane, and your teammate jumps with Dora',
+  /** the timeout (season seven): T or the on-screen button, once a match */
+  timeout: 'press T or the Timeout button, once a match',
 };
-export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -97,7 +99,8 @@ export const UPGRADES: Upgrade[] = [
  // season five: the dive save's own kit, open once the invitational is won
  {id:'pads', n:'Diving pads', img:'/takraw/pads.webp', costs:[60,100,150], pro:0, opens:'siamese', note:'Opens when you win the ASEAN invitational', txt:'Each level: the dive ring stays lit longer, so a dive save is easier to time.'},
  // season six: the double block's own kit, open once the island tour is won
- {id:'gloves', n:'Grip gloves', img:'/takraw/gloves.webp', costs:[70,110,160], pro:0, opens:'peacock', note:'Opens when you win the island tour', txt:'Each level: a double block stuffs the ball straight back down more often.'}];
+ {id:'gloves', n:'Grip gloves', img:'/takraw/gloves.webp', costs:[70,110,160], pro:0, opens:'peacock', note:'Opens when you win the island tour', txt:'Each level: a double block stuffs the ball straight back down more often.'},
+ {id:'clipboard', n:'Coach\u2019s clipboard', img:'/takraw/clipboard.webp', costs:[90,140,200], pro:0, opens:'sunbear', note:'Opens when you win the World Cup', txt:'Each level: your timeout (T) lasts one more rally.'}];
 /** teammate training: five levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
  *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`) */
 export const TRAIN_COSTS = [30, 60, 90, 120, 150];
@@ -158,13 +161,14 @@ export const STORY: Record<string, Chapter> = {
   lose:[['coach','You moved too early and they switched. Wait, watch, then go.']]},
  pangolin:{title:'Week 6 · The diggers', intro:[
   ['cap','Kick it hard as you like. We curl up. We wait.'],
-  ['coach','Normal spikes will not beat them. Perfect kicks fill your Sepak meter. When it is full, spike: the Gunting is too fast to dig.']],
+  ['coach','Normal spikes will not beat them. Perfect kicks fill your Sepak meter. When it is full, spike: the Gunting is too fast to dig.'],
+  ['coach','And they make every rally long. Stay patient: a long rally wears them down.']],
   win:[['coach','Patience. Good. Next week… the champions come from Bangkok.']],
   lose:[['coach','Count your perfect kicks. Five fills the meter. Save the Gunting for the spike.']]},
  gecko:{title:'Week 7 · The final', intro:[
   ['coach','The Tokay Geckos. Champions three years now.'],
   ['cap','Toa Payoh? Never heard of you. You will remember us.'],
-  ['coach','Everything you learnt: corners, patience, wait for the lane. Go and play.']],
+  ['coach','Everything you learnt: corners, patience, wait for the lane, and get to the gold middle for perfect touches. Go and play.']],
   win:[['cap','…Okay. I will remember you also.'],['coach','Champions of the night league. Not bad for two chinchillas.']],
   lose:[['coach','So close. They are good, but they always spike, never drop. Stay back and dig.']]}};
 
@@ -252,10 +256,12 @@ export const CALL: Record<CallKind, string[]> = {
  /** a point we win in a rally kept alive by a dive save (season five) */
  dive:['What a dive! And the point!', 'Full stretch, and Toa Payoh win it!', 'From the floor to the point! Unbelievable!'],
  /** a point we win by stuffing their spike with the double block (season six) */
- dblock:['Double block! A wall of two!', 'Two up, ball down! Double block!', 'Nothing gets past those two!'] };
+ dblock:['Double block! A wall of two!', 'Two up, ball down! Double block!', 'Nothing gets past those two!'],
+ /** the first point we win while our timeout lasts (season seven) */
+ timeout:['The timeout worked! Fresh plan, fresh point!', 'Whatever the coach said, it is working!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -267,14 +273,17 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  spike:['Big hit coming!','Here comes the spike!','Watch the block, watch the block!'],
  long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'],
  dive:['What a dive!','Full stretch! Still alive!','Off the floor! Keep it going!'],
- dblock:['Two up at the net!','Double block going up!','Wall of two!'] };
+ dblock:['Two up at the net!','Double block going up!','Wall of two!'],
+ timeout:['Timeout, Singapore! The coach has his clipboard out.','Timeout called. Deep breath, new plan.'] };
 
+/** the match win when Toa Payoh play for Singapore (the World Cup and the King's Cup) */
+export const WON_SG = 'Game, set and match to Singapore!';
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
  *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows
  *  on the ticker. */
 export const VOICE: Record<string, string> = Object.fromEntries(
   [...Object.entries(CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/${k}-${i}.mp3`])),
-   ...Object.entries(RALLY_CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/r-${k}-${i}.mp3`])), ['Game, set and match to Toa Payoh!', '/takraw/voice/won-0.mp3']]);
+   ...Object.entries(RALLY_CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/r-${k}-${i}.mp3`])), ['Game, set and match to Toa Payoh!', '/takraw/voice/won-0.mp3'], [WON_SG, '/takraw/voice/won-1.mp3']]);
 
 /** the coach's challenge for each story week: optional, checked when you win the week, paying a bonus and a star the
  *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
@@ -297,7 +306,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 /** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
@@ -308,7 +317,7 @@ export const VENUES: Record<VenueId, Venue> = {
   hall: { id: 'hall', name: 'Bartley Secondary school hall', short: 'School hall, low roof', txt: 'A low roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-hall.webp' },
   stadium: { id: 'stadium', name: 'the Singapore Indoor Stadium', short: 'Singapore Indoor Stadium', txt: 'The national cup, live on TV, in front of a packed stadium. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-stadium.webp', courtside: true },
   kuching: { id: 'kuching', name: 'Kampung Siol Kandis hall, Kuching', short: 'Kuching hall, low roof', txt: 'A kampung hall in Kuching with a low wooden roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-kuching.webp' },
-  bangkok: { id: 'bangkok', name: 'Nimibutr Stadium, Bangkok', short: 'Nimibutr Stadium, Bangkok', txt: 'The invitational final, in a packed Bangkok arena. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-bangkok.webp', courtside: true },
+  bangkok: { id: 'bangkok', name: 'Nimibutr Stadium, Bangkok', short: 'Nimibutr Stadium, Bangkok', txt: 'A packed Bangkok arena, in the home of takraw. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-bangkok.webp', courtside: true },
   // season five, the island tour
   ubin: { id: 'ubin', name: 'the kampong court, Pulau Ubin', short: 'Kampong court, Pulau Ubin', txt: 'A village court under the coconut trees on Singapore\'s last kampong island. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-ubin.webp' },
   kusu: { id: 'kusu', name: 'the temple courtyard, Kusu Island', short: 'Temple courtyard, Kusu', txt: 'A stone courtyard by the temple and the turtle pond. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-kusu.webp' },
@@ -317,6 +326,8 @@ export const VENUES: Record<VenueId, Venue> = {
   // season six, the World Cup at Kallang: both halls have their stands in the painting, so the neighbours sit courtside
   tampines: { id: 'tampines', name: 'the sports hall at Our Tampines Hub', short: 'Our Tampines Hub', txt: 'The World Cup group weeks, in front of the whole east side. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-tampines.webp', courtside: true },
   ocbc: { id: 'ocbc', name: 'OCBC Arena, Singapore Sports Hub', short: 'OCBC Arena, Kallang', txt: 'The World Cup, twelve thousand seats under the TV lights. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-ocbc.webp', courtside: true },
+  // season seven, the King's Cup: the weeks are in the Bangkok hall, the final in Chiang Mai, its stand in the painting
+  chiangmai: { id: 'chiangmai', name: 'the 700th Anniversary Stadium, Chiang Mai', short: 'Chiang Mai arena', txt: 'The King’s Cup final, under a thousand paper lanterns. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-chiangmai.webp', courtside: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -337,7 +348,7 @@ export const CUP: Club[] = [
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
 /** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+export const seasonOf = (id: string) => (KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
 export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70, 6: 80 };
 export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35, 6: 40 };
@@ -370,14 +381,14 @@ STORY.colugo = {title:'The cup · Semi-final · The gliders', intro:[
   ['cap','Kubung. From the trees of MacRitchie. We have been watching you from up high.'],
   ['coach','Their serves drop out of the sky, like the Hornbills: run to the ring the moment it shows.'],
   ['tukae','And their lane drifts at the last moment, like Kancil\u2019s. Keep Dora in the middle and go late.'],
-  ['coach','They glide it short too. Keep the back player awake.']],
+  ['coach','They glide it short too. Keep the back player awake, and win the first two sets: then there is no third.']],
   win:[['cap','You do not fall for the drift. Respect.'],['coach','The final. The Changi Herons. Tukae, tell them.'],['tukae','Patient. Tall. They wait for you to move first. Do not.']],
   lose:[['coach','The drift got you. Watch the lane, not the colugo, and wait for it to settle. Again.']]};
 STORY.heron = {title:'The cup · Final · The hunters', intro:[
   ['coach','The cup final. Toa Payoh CC against the Changi Herons, live on national TV.'],
   ['cap','Bangau. We do not hurry. We wait. Then we strike.'],
   ['tukae','I know this kind. Two hitters, fakes and fast spikes. A \u201c?\u201d over the lane means wait.'],
-  ['coach','Everything you have learnt, three seasons of it. Corners, patience, late feet. Go and win the cup.']],
+  ['coach','Everything you have learnt, three seasons of it. Corners, patience, late feet, and outlast them in the long rallies. Go and win the cup.']],
   win:[['cap','\u2026We waited too long. Champions, Toa Payoh.'],['tukae','Champions. Like old times, only better.'],['coach','National champions. Two chinchillas, a gecko and the whole of Toa Payoh. Not bad.']],
   lose:[['coach','So close. They wait for you to move first: let the lane settle, then block. We go again.']]};
 
@@ -588,14 +599,14 @@ STORY.redpanda = {title:'The World Cup · Group week 2 · Quiet and quick, Impha
   ['coach','Week two. The Red Pandas, from Imphal in Manipur. Polo was born there, so watch their feet.'],
   ['cap','Khamba. We bow to the net before we serve. After that, we are not so polite.'],
   ['wichien','Either panda can spike, and fast. You cannot guess which one, so make the wall wider.'],
-  ['coach','A double block covers twice the net. Hold ↑ with Space, and wait for the gold.']],
+  ['coach','A double block covers twice the net. Hold ↑ with Space, and wait for the gold. And serve sharp: an ace never reaches their quick feet.']],
   win:[['cap','You blocked like a mountain. We bow to you too, Toa Payoh.'],['coach','Two from two. Korea next week, and they never waste a step.']],
   lose:[['coach','Their spikes went past us. Get Dora near the lane, then go up with two. Again.']]};
 STORY.waterdeer = {title:'The World Cup · Group week 3 · Never a wasted step, Seoul', intro:[
   ['coach','The last group week. The Seoul Water Deer. Win and we are in the final.'],
   ['cap','Haneul. I count every step. Tonight I counted how many you will need. Too many.'],
   ['batu','Their lane moves late, like ours did on Tekong. Watch it settle, then block.'],
-  ['duo','And we dig like the Pangolins taught us!']],
+  ['duo','And we dig like the Pangolins taught us! Keep every rally going!']],
   win:[['cap','Hm. I counted wrong. Congratulations on the final.'],['coach','The final. OCBC Arena. The Sun Bears from Yangon.']],
   lose:[['coach','The lane moved and we went with the first one. Wait for it to settle, then block. Again.']]};
 STORY.sunbear = {title:'The World Cup · Final · The power, Yangon', intro:[
@@ -610,3 +621,84 @@ CHALLENGES.tanuki = { txt: `Build the wall: stuff 5 spikes with the double block
 CHALLENGES.redpanda = { txt: 'Faster than fast: serve 6 aces.', stat: 'aces', n: 6 };
 CHALLENGES.waterdeer = { txt: 'Out-tidy them: play a rally of 16 touches.', stat: 'longest', n: 16 };
 CHALLENGES.sunbear = { txt: 'Stop the durian: stuff 5 of their spikes at the net.', stat: 'stuffs', n: 5 };
+
+/* ---------- season seven: the King's Cup, Thailand ---------- */
+/* Opens once the World Cup final (the Sun Bears) is won. Thailand invites the world champions to the King's Cup, the
+   oldest world championship: three weeks in the Bangkok hall, then the final in a lantern-lit arena in Chiang Mai.
+   Games to 21; the one new thing is the timeout (see `TIMEOUT` in the engine). The clubs only mix tricks the league
+   already taught. */
+export const KINGS: Club[] = [
+ {id:'hedgehog', name:'Bremen Hedgehogs', short:'Hedgehogs', spr:'hedgehog', hm:1.0, col:'#2e9e48', cap:'Henning', capImg:'/takraw/cap-hedgehog.jpg',
+  twist:'The notebook: they write down every spike and read them better as the match goes on, and they dig almost anything. When their blockers start reading you, call your timeout (T).',
+  p:{dig:0.985, srv:.965, guess:.86, stuff:.92, err:.008, drop:.2, spikeT:0.35, aim:0.94, spd:4.5, power:.15}},
+ {id:'snowleopard', name:'Kathmandu Snow Leopards', short:'Snow Leopards', spr:'snowleopard', hm:1.45, col:'#1f4fb8', cap:'Tenzing', capImg:'/takraw/cap-snowleopard.jpg',
+  twist:'Patient hunters: either leopard can spike, and they fake until they are sure. Wait for the lane, then block.',
+  p:{dig:0.99, srv:.975, guess:.88, stuff:.94, err:.006, drop:.15, spikeT:0.33, aim:0.95, spd:4.9, twoHitters:true, fake:.3, power:.15}},
+ {id:'persian', name:'Tehran Persian Leopards', short:'Persian Leopards', spr:'persian', hm:1.5, col:'#f2f2ea', cap:'Dariush', capImg:'/takraw/cap-persian.jpg',
+  twist:'The poets: steep serves, headers (spikes off the head, fast) and a lane that drifts late. Get under the serve early and go late on the block.',
+  p:{dig:0.996, srv:.98, guess:.92, stuff:.95, err:.005, drop:.25, spikeT:0.32, aim:0.97, spd:4.9, steep:true, header:true, retarget:true, power:.15}},
+ {id:'elephant', name:'Chiang Mai Elephants', short:'Elephants', spr:'elephant', hm:1.7, col:'#6a2d9e', cap:'Phlai Kham', capImg:'/takraw/cap-elephant.jpg',
+  twist:'The memory: two hitters, fakes, a lane that drifts late and steep serves, and they read every spike you repeat. Everything at once.',
+  p:{dig:0.999, srv:.99, guess:.98, stuff:.99, err:.002, drop:.3, spikeT:0.28, aim:0.98, spd:5.0, twoHitters:true, fake:.35, retarget:true, steep:true, power:.15}}];
+ALL_CLUBS.push(...KINGS);
+export const KINGS_WEEKS = ['Week 1', 'Week 2', 'Week 3', 'Final'];
+VENUE_OF.hedgehog = 'bangkok'; VENUE_OF.snowleopard = 'bangkok'; VENUE_OF.persian = 'bangkok'; VENUE_OF.elephant = 'chiangmai';
+WIN_BONUS[7] = 90; CH_BONUS[7] = 45;
+
+/** Haneul, the Seoul captain, joins Toa Payoh once the World Cup is won: a ninth teammate */
+MATES.push({id:'haneul', name:'Haneul', kind:'Water deer, ex-Water Deer captain', spr:'haneul', img:'/takraw/mate-haneul.webp', hm:1.25,
+  perk:'Counts every step: the player you control runs faster, so more balls are reached in time.', train:'Each level: the player you control runs faster again.'});
+MATE_OPENS.haneul = { club: 'sunbear', note: 'Joins Toa Payoh for the King’s Cup: win the World Cup.' };
+
+/* after the World Cup final is won the first time (or the first time the league opens on a save that had already won
+   it): the invitation to the King's Cup */
+export const KINGS_INVITE: Line[] = [
+  ['coach','A letter from Bangkok, with a royal seal. The King’s Cup: the oldest world championship in takraw. They want the world champions.'],
+  ['haneul','Coach. Haneul, from Seoul. I counted: for Thailand you need one more teammate. I would like to be that one.'],
+  ['batu','He counts everything. Even the kopi. Welcome, Haneul.'],
+  ['duo','Bremen, Kathmandu, Tehran, and the Chiang Mai Elephants! In Thailand!'],
+  ['coach','Three weeks in the Bangkok hall, then the final in Chiang Mai. They will study how we play. So we learn one new thing: the timeout.']];
+/* the coach's card for the timeout, played after the invitation; its first use is guided in the first match */
+export const TIMEOUT_CARD: Line[] = [
+  ['coach','The timeout. Once a match you can stop play and call everyone over. Press T, or the Timeout button under the score.'],
+  ['coach','For the next three rallies the perfect spots are bigger, and their blockers forget what they have learnt about our spikes. They have to read us all over again.'],
+  ['coach','You get one, so keep it for when they start stuffing your spikes, or when a run of points goes against us. The coach’s clipboard in the Kit tab makes it last longer.']];
+/** what the coach says in the huddle, one line a timeout in turn (no dice) */
+export const TIMEOUT_TALK = [
+  'Breathe. The rings are bigger now: get to the gold middle.',
+  'They think they know us. Corners, and change it up.',
+  'Forget the score. One rally at a time.'];
+
+STORY.hedgehog = {title:'The King’s Cup · Week 1 · The notebook, Bremen', intro:[
+  ['coach','Nimibutr Stadium again, but this time it is the King’s Cup. First, the Bremen Hedgehogs from Germany.'],
+  ['cap','Henning. I write down every spike you play. By the second half, I know them all.'],
+  ['haneul','He counts like me. When his blockers start reading Dora, that is when we call the timeout.'],
+  ['coach','Press T, or the button under the score. For three rallies the rings are bigger and his notebook is no use. And they dig everything, so be patient: long rallies.']],
+  win:[['cap','Ja. I must buy a new notebook. Well played.'],['coach','One down. Next week, the Snow Leopards from Kathmandu.']],
+  lose:[['coach','His blockers learnt us and we kept spiking the same. Call the timeout when they start stuffing you: T, or the button. Again.']]};
+STORY.snowleopard = {title:'The King’s Cup · Week 2 · Patient hunters, Kathmandu', intro:[
+  ['coach','Week two. The Snow Leopards, down from the mountains of Nepal.'],
+  ['cap','Tenzing. In the mountains we wait a long time before we jump. We are never in a hurry.'],
+  ['batu','Fakes, like ours on Tekong. A “?” over the lane means wait. Then block.'],
+  ['coach','Either leopard can spike. Get Dora to the lane late, and stuff them.']],
+  win:[['cap','You waited longer than we did. That has not happened before.'],['coach','Two from two. Next, Tehran. The Persian Leopards.']],
+  lose:[['coach','We jumped at the fakes. Wait for the lane to move, then block. Again.']]};
+STORY.persian = {title:'The King’s Cup · Week 3 · The poets, Tehran', intro:[
+  ['coach','The last week before the final. The Persian Leopards, from Tehran.'],
+  ['cap','Dariush. A poet once wrote: the ball goes up, and only the patient see where it falls.'],
+  ['wichien','Steep serves and headers. Get under the ring the moment it shows.'],
+  ['coach','Their lane drifts late, so go late. And keep the ball in the gold: perfect touches win this one.']],
+  win:[['cap','Tonight the poem was yours. See you in Chiang Mai, I hope from the stands.'],['coach','The final. Chiang Mai. The Elephants, at home.']],
+  lose:[['coach','The steep serves rushed us. Run to the ring as soon as it shows, then perfect touches. Again.']]};
+STORY.elephant = {title:'The King’s Cup · Final · The memory, Chiang Mai', intro:[
+  ['coach','Chiang Mai. A thousand paper lanterns, and the whole of northern Thailand in the stands. The King’s Cup final.'],
+  ['cap','Phlai Kham. Welcome to my home. An elephant never forgets, little ones. By the end, I will know every kick you have.'],
+  ['tukae','Two hitters, fakes, a drifting lane, steep serves. Everything at once.'],
+  ['haneul','So we save the timeout for when he remembers us. Then he must start again.']],
+  win:[['cap','I will remember tonight for a very long time. Champions of the King’s Cup.'],['haneul','I counted. Every step was worth it.'],['coach','King’s Cup champions. From one void deck in Toa Payoh. Somebody call the kopi stall uncle.']],
+  lose:[['coach','So close. Save the timeout for when they start reading us, mix up the corners, and wait for the lane. Again.']]};
+
+CHALLENGES.hedgehog = { txt: 'Outlast the notebook: play a rally of 16 touches.', stat: 'longest', n: 16 };
+CHALLENGES.snowleopard = { txt: 'Catch the hunters: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
+CHALLENGES.persian = { txt: 'Write your own poem: win with 30 perfect touches.', stat: 'perfect', n: 30 };
+CHALLENGES.elephant = { txt: 'Make them forget: win the final by 4 or more.', stat: 'margin', n: 4 };
