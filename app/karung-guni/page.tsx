@@ -8,7 +8,7 @@ import Link from 'next/link';
 import {
   ITEMS, NEIGHBOURS, MOOD_NAME, STAGE_DEFS, SLOTS, TPS, SAVE_KEY,
   newGame, stageDef, setX, move, drop, offer, noThanks, house, dismiss, step, needle, baseTilt, preview, telegraph,
-  redAt, zoneOf, offerPrice, canAfford, canDropAt, goalLine, parseSave, freshSave, record, KINDS,
+  redAt, zoneOf, offerPrice, canAfford, canDropAt, goalLine, parseSave, freshSave, record, KINDS, sgn,
   type Game, type Save, type OfferKind,
 } from '@/lib/karung-guni-game';
 import { W, H, SLOT_W, TRAY_X, drawScene, loadArt, newFx, type Art } from '@/lib/karung-guni-scene';
@@ -18,7 +18,9 @@ import './karung-guni.css';
 type Screen = 'menu' | 'play';
 
 /** money as the cards show it: a loss reads −$3, not $-3 */
-const money = (n: number) => (n < 0 ? `−$${-n}` : `$${n}`);
+const money = sgn;
+/** a held arrow key moves the hanging item again after this delay, then this often (8 slots a second) */
+const REPEAT_DELAY = 260, REPEAT_EVERY = 125;
 
 export default function KarungGuniPage() {
   const gRef = useRef<Game | null>(null);
@@ -27,6 +29,7 @@ export default function KarungGuniPage() {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const keys = useRef({ left: false, right: false });
+  const held = useRef<{ dir: number; next: number } | null>(null);   // the arrow key moving the item, and when it repeats
   const pausedRef = useRef(false), screenRef = useRef<Screen>('menu');
   const seenRef = useRef({ log: 0, warnE: null as unknown, recorded: false, rain: false });
   const fixedSeed = useRef<number | null>(null);
@@ -48,7 +51,7 @@ export default function KarungGuniPage() {
     const seed = fixedSeed.current ?? ((Math.random() * 2 ** 31) >>> 0);
     gRef.current = newGame(n, { seed, assist: saveRef.current.assist });
     seenRef.current = { log: 0, warnE: null, recorded: false, rain: false };
-    keys.current = { left: false, right: false };
+    keys.current = { left: false, right: false }; held.current = null;
     setPaused(false); setScreen('play'); bump();
   }, [bump, setPaused, setScreen]);
 
@@ -75,10 +78,11 @@ export default function KarungGuniPage() {
     dismiss: () => { const g = gRef.current; if (g && !pausedRef.current && g.card && g.card.kind !== 'result' && dismiss(g)) { snd('click'); bump(); } },
     restart: () => { const g = gRef.current; if (g) { start(g.stage); snd('click'); } },
     next: () => { const g = gRef.current; if (!g) return; if (g.stage < STAGE_DEFS.length) start(g.stage + 1); else setScreen('menu'); snd('click'); },
-    pause: (p?: boolean) => { if (screenRef.current !== 'play' || !gRef.current) return; setPaused(p ?? !pausedRef.current); keys.current = { left: false, right: false }; snd('click'); },
+    // a finished stage has nothing to pause: P must not cover the scrap-yard sale or the result card
+    pause: (p?: boolean) => { const g = gRef.current; if (screenRef.current !== 'play' || !g || (g.result && !pausedRef.current)) return; setPaused(p ?? !pausedRef.current); held.current = null; snd('click'); },
     mute: () => { setSave({ ...saveRef.current, sound: !saveRef.current.sound }); sndRef.current?.wake(); },
     assist: () => { const sv = { ...saveRef.current, assist: !saveRef.current.assist }; setSave(sv); if (gRef.current) gRef.current.assist = sv.assist; bump(); },
-    menu: () => { setPaused(false); setScreen('menu'); keys.current = { left: false, right: false }; },
+    menu: () => { setPaused(false); setScreen('menu'); keys.current = { left: false, right: false }; held.current = null; },
   };
   const actRef = useRef(act); actRef.current = act;
 
@@ -102,12 +106,12 @@ export default function KarungGuniPage() {
         house: h ? { who: h.who, item: h.item, mood: h.mood, frowns: h.frowns, counter: h.counter } : null, hi: g?.hi ?? 0,
         ride: g?.ride ? { t: g.ride.t, len: g.ride.len, lean: g.ride.lean, push: g.ride.push, wet: g.ride.wet, short: g.ride.short } : null,
         telegraph: tg ? { kind: tg.e.kind, dir: tg.e.dir, level: tg.level, inT: tg.inT, active: tg.active } : null,
-        log: g?.log.slice(-6) ?? [], result: g?.result ?? null, goal: g ? goalLine(g) : '', g,
+        log: g?.log.slice(-6) ?? [], result: g?.result ?? null, sale: g?.sale ?? 0, lastFall: g?.lastFall ?? null, goal: g ? goalLine(g) : '', g,
         art: artRef.current ? { total: artRef.current.total, loaded: artRef.current.loaded, failed: [...artRef.current.failed] } : null,
       };
     };
     setReady(true);
-    const onBlur = () => { keys.current = { left: false, right: false }; };
+    const onBlur = () => { keys.current = { left: false, right: false }; held.current = null; };
     window.addEventListener('blur', onBlur);
     return () => { window.removeEventListener('resize', fit); window.removeEventListener('blur', onBlur); };
   }, []);
@@ -134,8 +138,8 @@ export default function KarungGuniPage() {
       const left = k === 'ArrowLeft' || k === 'a' || k === 'A', right = k === 'ArrowRight' || k === 'd' || k === 'D';
       if (left) keys.current.left = true;
       if (right) keys.current.right = true;
-      // a held key repeats: only moving the item may repeat; drops, offers and card buttons need a fresh press
-      if (e.repeat && !((left || right) && g.phase === 'stack' && !g.card)) return;
+      // the browser's own key repeat is ignored: a tap moves one slot, and the loop repeats a held arrow at a steady rate
+      if (e.repeat) return;
       if (g.card) {
         // the result card: Enter is its main button; Space does nothing, so a tap after the last drop can't wipe it
         if (g.card.kind === 'result') { if (k === 'Enter') { if (g.result?.cleared && g.stage < STAGE_DEFS.length) a.next(); else a.restart(); } }
@@ -143,8 +147,7 @@ export default function KarungGuniPage() {
         return;
       }
       if (g.phase === 'stack') {
-        if (left) a.move(-1);
-        if (right) a.move(1);
+        if (left || right) { const dir = left ? -1 : 1; a.move(dir); held.current = { dir, next: performance.now() + REPEAT_DELAY }; }
         if (k === ' ' || k === 'ArrowDown' || k === 'Enter') a.drop();
       } else if (g.phase === 'gate') {
         if (k === '1') a.offer('cheeky'); if (k === '2') a.offer('fair'); if (k === '3') a.offer('full'); if (k === '4' || k === 'n' || k === 'N') a.noThanks();
@@ -152,8 +155,8 @@ export default function KarungGuniPage() {
     };
     const up = (e: KeyboardEvent) => {
       const k = e.key;
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.current.left = false;
-      if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.current.right = false;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.current.left = false; if (held.current?.dir === -1) held.current = null; }
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.current.right = false; if (held.current?.dir === 1) held.current = null; }
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
@@ -166,6 +169,10 @@ export default function KarungGuniPage() {
       raf = requestAnimationFrame(frame);
       const g = gRef.current, dt = Math.min(100, now - last); last = now;
       if (g && !pausedRef.current && screenRef.current === 'play') {
+        // a held arrow key moves the hanging item at a steady 8 slots a second after a short delay
+        const hk = held.current;
+        if (hk && g.phase === 'stack' && !g.card && g.hand) { while (now >= hk.next) { hk.next += REPEAT_EVERY; actRef.current.move(hk.dir); } }
+        else if (hk && (g.phase !== 'stack' || !g.hand)) held.current = null;
         acc += dt; let n = 0;
         while (acc >= 1000 / TPS && n++ < 6) {
           acc -= 1000 / TPS;
@@ -195,15 +202,24 @@ export default function KarungGuniPage() {
     return () => cancelAnimationFrame(raf);
   }, [recordResult]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // mouse: hover moves the hanging item, a click drops it
+  // mouse: hover moves the hanging item, a click drops it at the slot under the cursor
   const toStage = (e: React.MouseEvent) => { const r = cvRef.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) }; };
+  /** where the hanging item goes for a cursor at stage x: it covers the slot under the cursor, centred on it as near as fits */
+  const slotFor = (x: number, w: number) => {
+    const u = (x - TRAY_X) / SLOT_W, s = Math.max(0, Math.min(SLOTS - 1, Math.floor(u)));
+    return Math.max(s - w + 1, Math.min(s, Math.round(u - w / 2)));
+  };
+  const overTray = (x: number) => x >= TRAY_X - SLOT_W / 2 && x <= TRAY_X + SLOTS * SLOT_W + SLOT_W / 2;
   const onMove = (e: React.MouseEvent) => {
     const g = gRef.current; if (!g || g.phase !== 'stack' || !g.hand || g.card || pausedRef.current) return;
-    const { x } = toStage(e); if (x < TRAY_X - 140 || x > TRAY_X + SLOTS * SLOT_W + 140) return;
-    const w = ITEMS[g.hand.id].w, nx = Math.round((x - TRAY_X) / SLOT_W - w / 2);
-    if (setX(g, nx)) { snd('move'); bump(); }
+    const { x } = toStage(e); if (!overTray(x)) return;
+    if (setX(g, slotFor(x, ITEMS[g.hand.id].w))) { snd('move'); bump(); }
   };
-  const onClick = (e: React.MouseEvent) => { sndRef.current?.wake(); const g = gRef.current; if (!g || g.phase !== 'stack' || g.card || pausedRef.current) return; onMove(e); act.drop(); };
+  const onClick = (e: React.MouseEvent) => {
+    sndRef.current?.wake(); const g = gRef.current; if (!g || g.phase !== 'stack' || !g.hand || g.card || pausedRef.current) return;
+    const { x } = toStage(e); if (!overTray(x)) return;   // a click away from the cart doesn't drop
+    setX(g, slotFor(x, ITEMS[g.hand.id].w)); act.drop();
+  };
   const blurAfter = (f: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { sndRef.current?.wake(); f(); e.currentTarget.blur(); };
 
   // ---------------------------------------------------------------- HUD
@@ -212,7 +228,7 @@ export default function KarungGuniPage() {
   const h = g ? house(g) : null;
   const tg = g ? telegraph(g) : null;
   const recent = g?.log.at(-1);
-  const showRecent = g && recent && g.tick - recent.tick < 4 * TPS && ['fall', 'rain', 'bought', 'tooTall', 'notTop', 'arrive', 'noThanks', 'rideStart'].includes(recent.kind);
+  const showRecent = g && recent && g.tick - recent.tick < 4 * TPS && ['fall', 'rain', 'bought', 'tooTall', 'notTop', 'arrive', 'noThanks', 'rideStart', 'overhang'].includes(recent.kind);
   const res = g?.result;
   const name = (id: string) => ITEMS[id].name;
 
@@ -250,7 +266,7 @@ export default function KarungGuniPage() {
                 return (
                   <div className="kg-gate" role="dialog" aria-label={`${nb.name}'s gate`}>
                     <p className="kg-gate-who"><b>{nb.name}</b> <span>({nb.kind}) · {h.unit}</span></p>
-                    <p className="kg-gate-item">Selling: <b>{it.name}</b> · asking <b>${it.ask}</b>{it.fragile ? ' · fragile' : ''}</p>
+                    <p className="kg-gate-item">Selling: <b>{it.name}</b> · asking <b>${it.ask}</b> · the yard pays <b>${it.sell}</b>{it.fragile ? ' · fragile' : ''}</p>
                     <p className={'kg-mood kg-mood-' + h.mood}>Face: {MOOD_NAME[h.mood]}{h.frowns ? ` · ${h.frowns} frown${h.frowns > 1 ? 's' : ''} (two shuts the gate)` : ''}</p>
                     {last?.kind === 'frown' && <p className="kg-say">{last.text}</p>}
                     {d.forecast && <p className="kg-forecast">{d.forecast}</p>}
@@ -262,7 +278,7 @@ export default function KarungGuniPage() {
                       ))}
                       <button type="button" className="kg-btn" onClick={blurAfter(() => act.noThanks())}>No thanks <kbd>4</kbd></button>
                     </div>
-                    <p className="kg-small-line">Wallet ${g.wallet}. Cheeky is about 40%, Fair about 70%. Fair is always accepted.</p>
+                    <p className="kg-small-line">Wallet ${g.wallet}. Cheeky is about 40%, Fair about 70%. Fair is always accepted. Profit = what the yard pays − what you paid.</p>
                   </div>
                 );
               })()}
@@ -271,9 +287,14 @@ export default function KarungGuniPage() {
                   <div className={'kg-card kg-card-' + g.card.kind} role="dialog" aria-label={g.card.title}>
                     <h2>{g.card.title}</h2>
                     <p className="kg-card-text">{g.card.text}</p>
+                    {g.card.kind === 'intro' && d.n === 1 && <ul className="kg-legend">
+                      <li><b className="kg-leg-slot">1</b>–<b className="kg-leg-slot">5</b> on the cart: the five slots an item can go in.</li>
+                      <li><b className="kg-leg-box">⬚</b> The dashed box: where the item will land (red: it can&apos;t go there).</li>
+                      <li><b className="kg-leg-warn">⚠</b> By the needle: an item hangs off that side with nothing under it, so that side pushes the pile over.</li>
+                    </ul>}
                     {g.card.kind === 'intro' && <p className="kg-card-keys">{d.n === 1 ? 'Keys: ← → (or A D, or the mouse) move the item · Space, ↓ or a click drops it.' : d.n === 2 ? 'Keys: 1 Cheeky · 2 Fair · 3 Full price · 4 No thanks.' : 'Keys: hold ← → (or A D) to lean in the ride.'} P pauses, R restarts.</p>}
                     {g.card.kind === 'result' && res && <>
-                      <p className="kg-stars" aria-label={`${res.stars} stars`}>{'★'.repeat(res.stars)}{'☆'.repeat(3 - res.stars)}</p>
+                      <p className="kg-stars" aria-label={`${res.stars} stars`}>{res.goals.map((x) => (x.met ? '★' : '☆')).join('')}</p>
                       {d.n > 1 && <table className="kg-sheet"><tbody>
                         <tr><th>Arrived</th><td>{res.arrived.length ? res.arrived.map(name).join(', ') : 'nothing'}</td></tr>
                         <tr><th>Fell off</th><td>{res.lost.length ? res.lost.map((l) => `${name(l.id)} (${l.how === 'broke' ? 'broke' : 'left behind'})`).join(', ') : 'nothing'}</td></tr>
@@ -281,7 +302,7 @@ export default function KarungGuniPage() {
                         <tr><th>Sold</th><td>${res.sold}</td></tr>
                         <tr><th>Profit</th><td><b>{money(res.profit)}</b> (target ${res.target})</td></tr>
                       </tbody></table>}
-                      <p className="kg-card-keys">{d.n === 1 ? '★ all six on · ★ needle green at the end · ★ nothing slid off' : '★ finished · ★ profit target · ★ nothing fell off'}</p>
+                      <ul className="kg-goals">{res.goals.map((x) => <li key={x.label} className={x.met ? 'kg-goal-met' : 'kg-goal-miss'}><b>{x.met ? '★' : '☆'}</b> {x.label}: <span>{x.why}</span></li>)}</ul>
                       <div className="kg-row">
                         {res.cleared && d.n < STAGE_DEFS.length && <button type="button" className="kg-btn kg-main" onClick={blurAfter(() => act.next())}>Next stage <kbd>Enter</kbd></button>}
                         <button type="button" className={'kg-btn' + (res.cleared && d.n < STAGE_DEFS.length ? '' : ' kg-main')} onClick={blurAfter(() => act.restart())}>Play again <kbd>{res.cleared && d.n < STAGE_DEFS.length ? 'R' : 'Enter'}</kbd></button>
@@ -335,8 +356,8 @@ export default function KarungGuniPage() {
       </div>
       <section className="kg-help">
         <h2>How to play</h2>
-        <p><b>Stacking:</b> the item hangs over the cart. Move it with <kbd>←</kbd> <kbd>→</kbd> (or <kbd>A</kbd> <kbd>D</kbd>, or the mouse) and drop it with <kbd>Space</kbd>, <kbd>↓</kbd> or a click. It lands on the highest thing under it. The needle above the pile shows the lean: green, amber, red. A drop into the red slides the top item off.</p>
-        <p><b>Haggling:</b> <kbd>1</kbd> Cheeky, <kbd>2</kbd> Fair, <kbd>3</kbd> Full price, <kbd>4</kbd> No thanks. Read the face: two frowns and the gate shuts. <b>The ride:</b> hold <kbd>←</kbd> or <kbd>→</kbd> against each push the sign warns about. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>L</kbd> stages, <kbd>M</kbd> sound.</p>
+        <p><b>Stacking:</b> each item starts over the middle of the cart. Tap <kbd>←</kbd> <kbd>→</kbd> (or <kbd>A</kbd> <kbd>D</kbd>) to move it one slot, hold to keep moving, or point with the mouse; drop it with <kbd>Space</kbd>, <kbd>↓</kbd> or a click on the slot. It lands on the highest thing under it. The needle above the pile shows the lean: green, amber, red. A drop into the red slides it off. An item hanging off one side (⚠ by the needle) pushes the pile that way.</p>
+        <p><b>Haggling:</b> <kbd>1</kbd> Cheeky, <kbd>2</kbd> Fair, <kbd>3</kbd> Full price, <kbd>4</kbd> No thanks. Read the face: two frowns and the gate shuts. Profit is what the scrap yard pays minus what you paid. <b>The ride:</b> when the line says NOW, hold the key it names (against the push) until the push has passed. Held in time, the lean soaks up the whole push. <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>L</kbd> stages, <kbd>M</kbd> sound.</p>
       </section>
     </main>
   );

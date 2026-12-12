@@ -1,10 +1,13 @@
 // Karung Guni in the browser, muted (Chromium with --mute-audio), at 1400×900, seed fixed by ?seed=. Drives every action
 // with real keys, mouse moves and clicks, and checks each one changed the game through window.__guni(): the stage
-// select, the intro card, move (arrows, A/D and the mouse), drop (Space, ↓ and a click), a slide-off and its card,
-// pause and resume, restart, the stage 1 result card and Next stage; at the gates Cheeky (key), Fair (button), Full
+// select, the intro card and its legend, the item starting centred, move (one tap is one slot, a held arrow repeats
+// steadily, A/D and the mouse), drop (Space, ↓ and a click at the slot under the cursor; a click off the cart doesn't
+// drop), a slide-off and its card, pause and resume, restart, the stage 1 result card (P doesn't pause over it) and
+// Next stage; at the gates Cheeky (key), Fair (button), Full
 // price (key), No thanks (button), a frown with its counter-offer, and the gate shutting after two frowns with its
-// reason; the stage 2 result; then the ride: the ride card, a telegraph, lean left and right (arrows and A/D, direct:
-// released is straight at once), an item falling onto the road, the ride's result card; mute (M and the button), the
+// reason; the yard price on the gate panel; the scrap-yard sale before the stage 2 result (P doesn't pause it); then
+// the ride: the ride card, a telegraph, lean left and right (arrows and A/D, direct: released is straight at once),
+// an item falling onto the road with a card that says why, the ride's result card with each star rule lit or not; mute (M and the button), the
 // assist toggle, and the save. Every card and the HUD pass a 4.5:1 text contrast check. No sideways scroll, no page
 // errors. Needs `npm run dev` (BASE_URL, default http://localhost:3000) and Playwright. SHOTS=<dir> saves screenshots.
 import assert from 'node:assert/strict';
@@ -82,12 +85,20 @@ await btn(/Stage 1: Stack it/).click();
 s = await until((x) => x.screen === 'play' && x.stage === 1, 'stage 1 starts');
 ok(s.card?.kind === 'intro' && /Stack it/.test(s.card.title), 'the intro card names the stage');
 await readable('stage 1 intro card');
+ok(await page.locator('.kg-legend').isVisible() && /five slots/.test(await page.locator('.kg-legend').innerText()) && /dashed box/.test(await page.locator('.kg-legend').innerText()) && /hangs off/.test(await page.locator('.kg-legend').innerText()), 'the intro explains the slot numbers, the dashed box and the ⚠');
 await btn(/^Start/).click(); s = await until((x) => !x.card, 'Start dismisses the intro');
+ok(s.hand.id === 'papers' && s.hand.x === 1, `the first item starts centred over the cart (x ${s.hand.x})`);
 ok(/^Stack all 6 on the cart — keep the needle out of the red/.test(s.goal), `the goal line: ${s.goal}`);
 ok(await page.locator('.kg-goal').isVisible(), 'the goal line is on screen');
 await readable('stage 1 HUD');
 
-// ── move: arrows, A/D, the mouse
+// ── move: one tap is one slot, a held arrow repeats steadily, A/D, the mouse
+await key('ArrowLeft'); await wait(450); s = await st(); ok(s.hand.x === 0, `one tap of ← moves exactly one slot (x ${s.hand.x})`);
+await key('ArrowRight'); await wait(450); s = await st(); ok(s.hand.x === 1, `one tap of → moves exactly one slot (x ${s.hand.x})`);
+await key('ArrowLeft'); await until((x) => x.hand.x === 0, 'back to the left edge');
+await page.keyboard.down('ArrowRight'); await wait(150); const early = (await st()).hand.x;
+await wait(400); const later = (await st()).hand.x; await page.keyboard.up('ArrowRight');
+ok(early === 1 && later === 3, `holding → moves one slot, then repeats after a short delay (${early} at 0.15 s, ${later} at 0.55 s)`);
 for (let i = 0; i < 5; i++) await key('ArrowLeft');
 s = await st(); ok(s.hand.x === 0, 'left arrow moves to the left edge');
 await key('ArrowRight'); s = await until((x) => x.hand.x === 1, 'right arrow moves one slot');
@@ -100,9 +111,13 @@ await page.mouse.move(toX(1020 + 2 * 64 - 2), toY(400)); s = await until((x) => 
 await level(); await key('Space'); s = await until((x) => x.pile.length === 1, 'Space drops');
 ok(s.log.at(-1).kind === 'drop', 'the drop is logged'); await shot('1-stack');
 await level(); await key('ArrowDown'); s = await until((x) => x.pile.length === 2, '↓ drops');
-s = await st(); const cx = 1020 + (s.hand.x + 0.5 - 2.5) * 64 + (s.hand.id === 'chair' ? 32 : 0);
-await page.mouse.click(toX(cx), toY(420)); s = await until((x) => x.pile.length === 3, 'a click drops');
-ok(s.pile.at(-1).y >= 0, 'it landed on the pile');
+// a click away from the cart doesn't drop; a click drops at the slot under the cursor
+await page.mouse.click(toX(300), toY(420)); await wait(200); s = await st(); ok(s.pile.length === 2, 'a click on the block does not drop');
+s = await st(); const w3 = s.hand.id === 'chair' ? 2 : 1, aim = s.hand.x === 0 ? 4 : 0;   // the far slot from where it hangs
+const want = aim === 4 ? 5 - w3 : 0;
+await page.mouse.click(toX(1020 + (aim + 0.5 - 2.5) * 64), toY(420)); s = await until((x) => x.pile.length === 3 || x.card, 'a click drops');
+ok(s.pile.length === 3 ? s.pile.at(-1).x === want : s.card?.kind === 'slide', `the click dropped it at the slot under the cursor (slot ${aim + 1}: x ${s.pile.at(-1).x}, wanted ${want})`);
+if (s.card) { await key('Space'); await until((x) => !x.card, 'closed'); await level(); await key('Space'); await until((x) => x.pile.length === 3, 'dropped'); }
 
 // ── a slide-off: everything heavy on one side
 await page.evaluate(() => { const g = window.__guni().g; g.pile = [{ uid: 900, id: 'tv', x: 3, y: 0, paid: 0 }, { uid: 901, id: 'tv', x: 3, y: 2, paid: 0 }]; g.hand = { id: 'tv', x: 3, paid: 0 }; });
@@ -138,6 +153,9 @@ for (let i = 0; i < 12 && !(await st()).result; i++) {
 }
 s = await until((x) => x.card?.kind === 'result', 'stage 1 result card');
 ok(s.result.cleared && s.result.stars >= 1, `stage 1 cleared (${s.result.stars} stars)`);
+ok(/^Stage 1 done$/.test(s.card.title) && !/cleared/i.test(s.card.title), `the result says "done": ${s.card.title}`);
+ok((await page.locator('.kg-goals li').count()) === 3 && (await page.locator('.kg-stars').innerText()).length === 3, 'three star rules, each lit or not');
+await key('p'); await wait(200); s = await st(); ok(!s.paused && s.card?.kind === 'result' && !(await page.locator('[aria-label="Paused"]').count()), 'P does not open Pause over the result card');
 await readable('stage 1 result card');
 ok((await page.evaluate(() => JSON.parse(localStorage.getItem('karung-guni-v1')).stars[0])) === s.result.stars, 'the stars are saved');
 await key('Enter'); s = await until((x) => x.stage === 2 && x.card?.kind === 'intro', 'Enter goes on to stage 2');
@@ -146,6 +164,8 @@ await readable('stage 2 intro card'); await key('Space');
 // ── stage 2: every haggle button
 s = await until((x) => x.phase === 'gate' && x.house?.who === 'siew', 'Auntie Siew at the gate');
 await readable('the gate panel');
+ok(/the yard pays \$19/.test(await page.locator('.kg-gate-item').innerText()), 'the gate panel shows what the scrap yard pays');
+ok(/profit = yard pays − what you paid/.test(s.goal), `the goal line explains profit: ${s.goal}`);
 let wallet = s.wallet;
 await wait(900); await shot('2a-cheerful');
 await btn(/^Fair \$/).click(); s = await until((x) => x.phase === 'stack', 'Fair (button) buys');
@@ -166,6 +186,8 @@ await key('Space'); s = await until((x) => !x.card && x.house?.who === 'pillai',
 wallet = s.wallet; await btn(/^Full price \$/).click(); s = await until((x) => x.phase === 'stack', 'Full price (button) buys');
 ok(wallet - s.wallet === 20, 'Full price paid the asking price');
 await level(); await key('Space');
+s = await until((x) => x.result, 'the stage ends'); ok(!s.card && s.sale > 0 && /buying/.test(s.goal), 'the scrap-yard uncle buys the pile before the result card');
+await key('p'); await wait(100); s = await st(); ok(!s.paused, 'P does not pause the sale');
 s = await until((x) => x.card?.kind === 'result', 'the lorry comes: stage 2 result');
 ok(s.result.arrived.length === 2 && s.result.sold > 0 && s.result.profit === s.result.sold - s.result.bought, 'bought, sold and profit');
 await readable('stage 2 result card');
@@ -205,11 +227,17 @@ await page.evaluate(() => { const g = window.__guni().g, r = g.ride; const e = r
 await until((x) => x.sliding, 'the top item tips off', 8000); await wait(120); await shot('3c-falling');
 s = await until((x) => x.lost.length > 0, 'the top item falls off onto the road', 8000);
 ok(s.pile.length === n0 - 1 && s.log.some((l) => l.kind === 'fall'), `one item fell: ${s.log.find((l) => l.kind === 'fall')?.text}`);
-await page.locator('.kg-toast-fall').waitFor(); await readable('the fall toast');
+s = await until((x) => x.card?.kind === 'fall', 'the fall card');
+ok(/fell off/.test(s.card.title) && /^(You weren't leaning|Leaned the wrong way|Let go too early|The pile was too lopsided even with the lean)\./.test(s.card.text), `the fall card says why: ${s.card.text}`);
+ok(['notLeaning', 'letGo'].includes(s.lastFall?.why) && /hold(ing)? [←→]/.test(s.card.text), `no lean was held during the push, and the card names the key to hold: ${JSON.stringify(s.lastFall)}`);
+const tf = s.ride.t; await wait(300); ok((await st()).ride.t === tf, 'the ride waits while the fall card is up');
+await readable('the fall card'); await shot('3d-fall-card');
+await key('Space'); await until((x) => !x.card, 'Space closes the fall card');
 // to the scrap yard
 await page.evaluate(() => { const r = window.__guni().g.ride; r.evs = r.evs.filter((e) => e.at + e.dur < r.t); r.t = r.len - 30; });
 s = await until((x) => x.card?.kind === 'result', 'arrived: the result card');
 ok(s.result.lost.length === 1 && s.result.arrived.length === n0 - 1, 'the result lists what arrived and what fell');
+ok((await page.locator('.kg-goals .kg-goal-miss').allInnerTexts()).join(' | ').includes('Nothing fell off: 1 item fell off') && (await page.locator('.kg-stars').innerText()).endsWith('☆'), 'the missed star rule is unlit, with its reason');
 ok((await page.locator('.kg-sheet').innerText()).includes('Fell off'), 'the sheet shows Fell off');
 await readable('stage 3 result card'); await shot('4-result');
 await key('Space'); await wait(200); s = await st(); ok(s.card?.kind === 'result' && s.result, 'Space does not wipe the result card');

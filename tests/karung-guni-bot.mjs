@@ -1,13 +1,23 @@
-// Karung Guni casual bot: plays like a first-timer, using only what the screen shows. Stacking: it eyeballs the most
-// level spot (the assist ghost needle) but one drop in four goes a slot off. Haggling: it reads the face (Cheeky to a
+// Karung Guni casual bot: plays like a first-timer, using only what the screen shows. Stacking: it slides the item
+// along the tray one slot at a time and eyeballs the most level spot: with assist on it watches the ghost needle; with
+// assist off (no ghost) it only sees where things sit and the weight badges, so it balances those by eye; and one drop
+// in four goes a slot off. A red landing box (too tall, or not on top for the birdcage) is skipped. Haggling: it reads the face (Cheeky to a
 // cheerful face, Fair otherwise, now and then a cheeky try at an okay face) and never sees the hidden floor. The ride:
 // it sees the sign and the arrow through a human reaction delay of 12-15 ticks, leans against the push once it sees
 // it land, lets go late, sometimes leans the wrong way first, sometimes fidgets on an empty road, and never reads the
 // schedule. It must clear stages 1-3 with assist on; it reports clear rates, stars and falls for all six stages, with
 // assist on and off. Run after compiling the engine into .checks/ (see package.json). --quick plays fewer seeds.
 import assert from 'node:assert/strict';
-import { ITEMS, SLOTS, STAGES, newGame, dismiss, setX, drop, offer, house, step, preview, telegraph, canDropAt } from '../.checks/karung-guni-game.js';
+import { ITEMS, SLOTS, STAGES, newGame, dismiss, setX, move, drop, offer, house, step, preview, telegraph, canDropAt, landY } from '../.checks/karung-guni-game.js';
 
+/** with no ghost needle: how lopsided the pile looks with the item dropped at x, from where things sit and their
+ *  weight badges (the centre of the weights off the middle, a little worse the taller it gets) */
+function byEye(g, id, x) {
+  const all = [...g.pile.map((p) => [p.id, p.x, p.y]), [id, x, landY(g.pile, x, ITEMS[id].w)]];
+  let m = 0, mx = 0, top = 0;
+  for (const [i, px, py] of all) { const d = ITEMS[i]; m += d.wt; mx += d.wt * (px + d.w / 2); top = Math.max(top, py + d.h); }
+  return Math.abs(mx / m - SLOTS / 2) * (1 + top / 6);
+}
 const RUNS = process.argv.includes('--quick') ? 60 : 200;
 /** the bot's own dice, separate from the game's seed */
 const dice = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -25,12 +35,17 @@ function play(stage, seed, assist) {
       offer(g, k); continue;
     }
     if (g.phase === 'stack') {
-      const w = ITEMS[g.hand.id].w, ok = [];
-      for (let x = 0; x <= SLOTS - w; x++) if (canDropAt(g, x)) { g.hand.x = x; ok.push([x, Math.abs(preview(g))]); }
+      const id = g.hand.id, w = ITEMS[id].w, ok = [];
+      while (move(g, -1));                                 // slide to the left edge, then step right looking
+      for (let x = 0; x <= SLOTS - w; x++) {
+        if (x > 0) move(g, 1);
+        if (!canDropAt(g, x)) continue;                    // the landing box is red
+        ok.push([x, assist ? Math.abs(preview(g)) : byEye(g, id, x)]);
+      }
       ok.sort((a, b) => a[1] - b[1]);
       let x = ok[0][0];
       if (r() < 0.25) { const near = ok.filter(([v]) => Math.abs(v - x) === 1); if (near.length) x = near[Math.floor(r() * near.length)][0]; }
-      g.hand.x = -1; setX(g, x); g.hand.x = x; drop(g); continue;
+      setX(g, x); drop(g); continue;
     }
     // the ride (and anything else ticking)
     const tg = telegraph(g);

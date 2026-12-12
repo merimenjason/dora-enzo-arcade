@@ -11,7 +11,8 @@ export const SAVE_VERSION = 1;
 export const TPS = 60;                // ticks per second
 export const SLOTS = 5;               // the tray is 5 slots wide
 export const MAX_ROWS = 9;            // the tallest pile the cart can hold
-export const LEAN = 0.65;             // how far a held lean key shifts the needle
+export const LEAN = 0.65;             // how far a held lean key shifts the needle on a quiet road
+export const SALE_TICKS = 90;         // the scrap-yard sale plays this long (1.5 s) before the result card
 export const SLIDE_TICKS = 40;        // how long a slide-off or fall is shown
 export const GRACE = 50;              // after a fall in the ride, no second fall for this long
 export const STAGES = 6;
@@ -82,7 +83,7 @@ export const STAGE_DEFS: StageDef[] = [
     intro: 'The scrap-yard uncle\'s lorry is late. Six things wait on the void deck. Move each one over the cart and drop it. Keep the needle above the pile out of the red, or the top item slides off.',
     queue: ['papers', 'tv', 'chair', 'cooker', 'fan', 'tins'], houses: [], rides: [], wallet: 0, target: 0 },
   { n: 2, title: 'Haggle', newThing: 'Haggling at the gate',
-    intro: 'Four neighbours call down. Dora goes up to each gate and offers Cheeky, Fair or Full price. Watch their face: a cheeky offer to a grumpy face gets a frown, and two frowns shut the gate. Fair is always accepted.',
+    intro: 'Four neighbours call down. Dora goes up to each gate and offers Cheeky, Fair or Full price. Watch their face: a cheeky offer to a grumpy face gets a frown, and two frowns shut the gate. Fair is always accepted. The scrap-yard uncle buys the pile at the end: profit = what the yard pays − what you paid, so a thin wallet now is fine.',
     houses: [
       { who: 'siew', item: 'radio', mood: 2, unit: '#03-11' },
       { who: 'ahhock', item: 'keyboard', mood: 1, unit: '#05-07' },
@@ -98,7 +99,7 @@ export const STAGE_DEFS: StageDef[] = [
       { who: 'rosnah', item: 'chair', mood: 0, unit: '#02-14' },
     ], rides: [{ after: 3, len: 2400 }], wallet: 60, target: 20 },
   { n: 4, title: 'Rain clouds', newThing: 'A rain shower on the ride',
-    intro: 'Rain is coming. During the ride a shower soaks anything made of paper: newspapers, comics and cardboard get 1 heavier, so the pile shifts toward them. Keep paper near the middle.',
+    intro: 'Rain is coming. During the ride a shower soaks anything made of paper (newspapers, comics and cardboard), so the pile shifts toward them. Keep paper near the middle.',
     forecast: 'Forecast: a shower during the ride. Paper gets 1 heavier when wet.',
     houses: [
       { who: 'ahhock', item: 'comics', mood: 1, unit: '#05-07' },
@@ -119,9 +120,9 @@ export const STAGE_DEFS: StageDef[] = [
     houses: [
       { who: 'twins', item: 'papers', mood: 2, unit: 'Blk 41 #04-09' },
       { who: 'ahhock', item: 'sewing', mood: 1, unit: 'Blk 41 #05-07' },
-      { who: 'siew', item: 'chair', mood: 2, unit: 'Blk 43 #03-11' },
-      { who: 'rosnah', item: 'radio', mood: 0, unit: 'Blk 43 #02-14' },
-      { who: 'pillai', item: 'jars', mood: 1, unit: 'Blk 43 #07-02' },
+      { who: 'siew', item: 'chair', mood: 2, unit: 'Blk 43 #08-21' },
+      { who: 'rosnah', item: 'radio', mood: 0, unit: 'Blk 43 #09-04' },
+      { who: 'pillai', item: 'jars', mood: 1, unit: 'Blk 43 #06-15' },
     ], rides: [{ after: 1, len: 900, short: true }, { after: 4, len: 2100 }], wallet: 80, target: 28 },
 ];
 export const stageDef = (n: number): StageDef => { const d = STAGE_DEFS[n - 1]; if (!d) throw new Error('no stage ' + n); return d; };
@@ -131,17 +132,29 @@ export interface Placed { uid: number; id: string; x: number; y: number; paid: n
 export interface Hand { id: string; x: number; paid: number }
 export type RideKind = 'bump' | 'kerb' | 'corner';
 export interface RideEv { kind: RideKind; at: number; dur: number; dir: -1 | 1; str: number }
-export interface Ride { n: number; len: number; t: number; evs: RideEv[]; lean: number; push: number; grace: number; rain: boolean; rainAt: number; wet: boolean; short: boolean }
+/** what Enzo did about one push, for the fall card: leaned against it (and when he last did), leaned with it */
+export interface LeanLog { against: boolean; lastAgainst: number; wrong: boolean }
+export interface Ride { n: number; len: number; t: number; evs: RideEv[]; lean: number; push: number; grace: number; rain: boolean; rainAt: number; wet: boolean; short: boolean; leans: LeanLog[] }   // leans[i]: what Enzo did about evs[i]
 export interface House { who: Who; item: string; mood: Mood; startMood: Mood; floor: number; frowns: number; offers: OfferKind[]; counter: number | null; unit: string }
 export type Phase = 'stack' | 'gate' | 'ready' | 'ride' | 'done';
-export type CardKind = 'intro' | 'slide' | 'gate' | 'ride' | 'result';
+export type CardKind = 'intro' | 'slide' | 'gate' | 'ride' | 'fall' | 'result';
 export interface Card { kind: CardKind; title: string; text: string }
-export type EvKind = 'drop' | 'slide' | 'break' | 'bought' | 'frown' | 'gateShut' | 'noThanks' | 'fall' | 'rain' | 'rideStart' | 'arrive' | 'result' | 'tooTall' | 'notTop' | 'broke' | 'move';
+export type EvKind = 'drop' | 'slide' | 'break' | 'bought' | 'frown' | 'gateShut' | 'noThanks' | 'fall' | 'rain' | 'rideStart' | 'arrive' | 'result' | 'tooTall' | 'notTop' | 'broke' | 'move' | 'overhang';
 export interface Ev { tick: number; kind: EvKind; text: string }
 export interface Lost { id: string; how: 'broke' | 'left' }
 export interface Sliding { p: Placed; dir: -1 | 1; t0: number; how: 'slide' | 'fall' | 'break'; back: boolean }
+/** one star rule on the result card: met or not, and in plain words why */
+export interface Goal { label: string; met: boolean; why: string }
+/** why an item fell off in the ride */
+export type FallWhy = 'notLeaning' | 'wrongWay' | 'letGo' | 'lopsided';
+export const FALL_WHY: Record<FallWhy, string> = {
+  notLeaning: "You weren't leaning",
+  wrongWay: 'Leaned the wrong way',
+  letGo: 'Let go too early',
+  lopsided: 'The pile was too lopsided even with the lean',
+};
 export interface Result {
-  stage: number; cleared: boolean; stars: number;
+  stage: number; cleared: boolean; stars: number; goals: Goal[];
   arrived: string[]; lost: Lost[]; slips: number;
   bought: number; sold: number; profit: number; target: number; reason: string;
 }
@@ -152,6 +165,8 @@ export interface Game {
   ride: Ride | null; rideIdx: number;
   lost: Lost[]; slips: number; placedCount: number;
   card: Card | null; cards: Card[]; log: Ev[]; sliding: Sliding | null; result: Result | null;
+  sale: number;              // ticks of the scrap-yard sale still to play before the result card shows
+  lastFall: { id: string; why: FallWhy; text: string } | null;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -168,6 +183,7 @@ export function newGame(stage: number, opts: { seed?: number; assist?: boolean }
     houses: [], hi: 0, wallet: d.wallet, spent: 0, boughtIds: [],
     ride: null, rideIdx: 0, lost: [], slips: 0, placedCount: 0,
     card: { kind: 'intro', title: `Stage ${stage}: ${d.title}`, text: d.intro + (d.forecast ? ' ' + d.forecast : '') }, cards: [], log: [], sliding: null, result: null,
+    sale: 0, lastFall: null,
   };
   // each neighbour's hidden lowest price: cheerful ones sometimes take a cheeky offer; Fair is always enough
   g.houses = d.houses.map((h) => {
@@ -227,16 +243,29 @@ export type Zone = 'green' | 'amber' | 'red';
 export const zoneOf = (g: Pick<Game, 'assist'>, v: number): Zone => Math.abs(v) >= redAt(g) ? 'red' : Math.abs(v) >= amberAt(g) ? 'amber' : 'green';
 /** the pile's own tilt, without the ride */
 export const baseTilt = (g: Game) => tiltOf(g.pile, !!g.ride?.wet).tilt;
+/** whether rain is still to come on this stage's rides (stage 4, before the shower) */
+const rainAhead = (g: Game) => !g.ride?.wet && stageDef(g.stage).rides.some((r) => r.rain);
+/** the tilt a standing pile is judged by: on a stage with rain still to come it is the worse of the pile now and the
+ *  pile with its paper soaked (the forecast), so a pile that stood without sliding still stands after the shower */
+export function standTilt(g: Game, pile: Placed[] = g.pile): number {
+  const dry = tiltOf(pile, !!g.ride?.wet).tilt;
+  if (!rainAhead(g)) return dry;
+  const wet = tiltOf(pile, true).tilt;
+  return Math.abs(wet) > Math.abs(dry) ? wet : dry;
+}
 /** the needle the player sees: the pile's tilt, plus a bump's push and Enzo's lean in the ride */
 export function needle(g: Game): number {
-  const b = baseTilt(g);
-  if (!g.ride || g.phase !== 'ride') return b;
-  return leanNeedle(b + g.ride.push, g.ride.lean, redAt(g));
+  if (!g.ride || g.phase !== 'ride') return standTilt(g);
+  return leanNeedle(baseTilt(g), g.ride.push, g.ride.lean, redAt(g));
 }
-/** a lean shifts the needle directly, but Enzo's own lean never carries it into the red by itself:
- *  leaning the "wrong" way on a lopsided pile stops just short of the red line */
-export function leanNeedle(raw: number, lean: number, red: number): number {
-  const v = raw + lean * LEAN;
+/** a lean shifts the needle directly. Leaning against a push soaks up all of it (at least LEAN on a quiet road), so
+ *  holding the lean the sign asks for keeps the needle where the pile alone would put it: a pile that stood still
+ *  without sliding rides through every push. Enzo's own lean never carries the needle into the red by itself either:
+ *  leaning the "wrong" way on a lopsided pile stops just short of the red line. */
+export function leanNeedle(base: number, push: number, lean: number, red: number): number {
+  const raw = base + push;
+  const against = lean !== 0 && push !== 0 && Math.sign(lean) !== Math.sign(push);
+  const v = raw + lean * (against ? Math.max(LEAN, Math.abs(push)) : LEAN);
   if (Math.abs(v) > Math.abs(raw) && Math.abs(v) >= red) return Math.sign(v) * Math.max(Math.abs(raw), red - 0.02);
   return v;
 }
@@ -244,7 +273,7 @@ export function leanNeedle(raw: number, lean: number, red: number): number {
 export function preview(g: Game): number | null {
   if (!g.hand) return null; const d = ITEMS[g.hand.id];
   const y = landY(g.pile, g.hand.x, d.w);
-  return tiltOf([...g.pile, { uid: -1, id: g.hand.id, x: g.hand.x, y, paid: 0 }], !!g.ride?.wet).tilt;
+  return standTilt(g, [...g.pile, { uid: -1, id: g.hand.id, x: g.hand.x, y, paid: 0 }]);
 }
 /** the top item: the highest one with nothing on it (ties: the one placed last) */
 export function topItem(pile: Placed[]): Placed | null {
@@ -259,7 +288,8 @@ export function topItem(pile: Placed[]): Placed | null {
 }
 
 // ------------------------------------------------------------------------------------------------- stacking
-function spawnX(g: Game, w: number) { return Math.floor(rnd(g) * (SLOTS - w + 1)); }
+/** a new item always starts centred over the cart (the dice still roll, so a seed's ride schedule stays the same) */
+function spawnX(g: Game, w: number) { rnd(g); return Math.floor((SLOTS - w) / 2); }
 function nextFromQueue(g: Game) {
   const id = g.queue.shift(); if (!id) { g.hand = null; return; }
   g.hand = { id, x: spawnX(g, ITEMS[id].w), paid: 0 };
@@ -288,7 +318,7 @@ export function drop(g: Game): DropOutcome {
   if (mustTop(d.id) && y < rows(g.pile)) { say(g, 'notTop', `The ${lc(d.name)} must go on the very top: move it over the highest part of the pile.`); return 'notTop'; }
   const p: Placed = { uid: ++g.uid, id: h.id, x: h.x, y, paid: h.paid };
   g.pile.push(p); g.hand = null;
-  const t = baseTilt(g);
+  const t = standTilt(g), soaked = zoneOf(g, baseTilt(g)) !== 'red';
   if (zoneOf(g, t) === 'red') {
     // the needle is in the red while standing still: the item just dropped (always the top) slides off at once
     g.pile.pop(); g.slips++;
@@ -297,20 +327,24 @@ export function drop(g: Game): DropOutcome {
       g.lost.push({ id: h.id, how: 'broke' });
       g.sliding = { p, dir, t0: g.tick, how: 'break', back: false };
       say(g, 'break', `The ${lc(d.name)} slid off and broke.`);
-      showCard(g, { kind: 'slide', title: `The ${lc(d.name)} broke!`, text: `The pile leaned too far ${side} (the needle hit the red), so it slid off the ${side} side. It was fragile, so it's gone. Drop heavy things near the middle.` });
+      showCard(g, { kind: 'slide', title: `The ${lc(d.name)} broke!`, text: `The pile leaned too far ${side} (the needle hit the red${soaked ? ' with the paper soaked by the forecast rain' : ''}), so it slid off the ${side} side. It was fragile, so it's gone. Drop heavy things near the middle.` });
       afterPlaced(g);
       return 'broke';
     }
     g.sliding = { p, dir, t0: g.tick, how: 'slide', back: true };
     const back = g.stage === 1 ? 'It goes back in the line on the void deck.' : 'Dora picks it up: try another spot.';
     say(g, 'slide', `The ${lc(d.name)} slid off the ${side} side.`);
-    showCard(g, { kind: 'slide', title: `The ${lc(d.name)} slid off`, text: `Dropped there, the pile leaned too far ${side} and the needle went into the red. ${back} Tip: put it on the other side of the middle.` });
+    showCard(g, { kind: 'slide', title: `The ${lc(d.name)} slid off`, text: soaked
+      ? `Dropped there, the pile would lean too far ${side} once the forecast rain soaks the paper (wet paper is 1 heavier), and the needle went into the red. ${back} Tip: keep paper near the middle.`
+      : `Dropped there, the pile leaned too far ${side} and the needle went into the red. ${back} Tip: put it on the other side of the middle.` });
     if (g.stage === 1) { g.queue.push(h.id); nextFromQueue(g); }
     else g.hand = { id: h.id, x: spawnX(g, d.w), paid: h.paid };
     return 'slid';
   }
   g.placedCount++;
   say(g, 'drop', `${d.name} on the cart.`);
+  const o = overhang(g.pile, p);
+  if (o) say(g, 'overhang', `Overhang: the ${lc(d.name)} hangs off on the ${o < 0 ? 'left' : 'right'}, so that side will push the pile.`);
   afterPlaced(g);
   return 'placed';
 }
@@ -417,17 +451,18 @@ export function telegraph(g: Game): { e: RideEv; inT: number; active: boolean; l
 }
 function startReady(g: Game, rd: RideDef) {
   const n = g.rideIdx;
-  g.ride = { n, len: rd.len, t: 0, evs: schedule(g, rd.len), lean: 0, push: 0, grace: 0, rain: !!rd.rain, rainAt: Math.floor(rd.len * 0.3), wet: false, short: !!rd.short };
+  const evs = schedule(g, rd.len);
+  g.ride = { n, len: rd.len, t: 0, evs, lean: 0, push: 0, grace: 0, rain: !!rd.rain, rainAt: Math.floor(rd.len * 0.3), wet: false, short: !!rd.short, leans: evs.map(() => ({ against: false, lastAgainst: -1, wrong: false })) };
   g.phase = 'ready'; g.hand = null;
   const first = stageDef(g.stage).rides.indexOf(rd) === 0 && g.stage === 3;
   showCard(g, {
     kind: 'ride', title: rd.short ? 'A short ride to Block 43' : 'Ride to the scrap yard',
-    text: (first ? 'New: the ride. ' : '') + 'A sign and an arrow above the pile warn of each bump, kerb and corner ' + (g.assist ? 'about 2½ seconds' : 'just under 2 seconds') + ' ahead. When it comes, hold ← or → (A or D) against the arrow to lean the other way. Let go and Enzo sits straight again.' + (rd.rain ? ' Rain is forecast: wet paper gets 1 heavier.' : ''),
+    text: (first ? 'New: the ride. ' : '') + 'A sign and an arrow above the pile warn of each bump, kerb and corner ' + (g.assist ? 'about 2½ seconds' : 'just under 2 seconds') + ' ahead. When the line says NOW (or a moment before), hold the key it names: ← or → (A or D), against the arrow. Keep holding until the push has passed, then let go and Enzo sits straight again.' + (rd.rain ? ' Rain is forecast: wet paper gets 1 heavier.' : ''),
   });
 }
 /** dismiss the card on top; a ride card starts the ride */
 export function dismiss(g: Game): boolean {
-  if (!g.card) return false;
+  if (!g.card || g.card.kind === 'result') return false;
   const k = g.card.kind; g.card = g.cards.shift() ?? null;
   if (k === 'ride' && g.phase === 'ready' && g.ride && !g.card) { g.phase = 'ride'; say(g, 'rideStart', 'Off to the ' + (g.ride.short ? 'next block.' : 'scrap yard.')); }
   return true;
@@ -436,25 +471,60 @@ export function dismiss(g: Game): boolean {
 export function step(g: Game, lean = 0): void {
   g.tick++;
   if (g.sliding && g.tick - g.sliding.t0 > SLIDE_TICKS) g.sliding = null;
+  if (g.result && g.sale > 0 && --g.sale === 0) showResultCard(g);
   const r = g.ride;
   if (!r || g.phase !== 'ride' || g.card) return;
   r.t++;
   r.lean = clamp(Math.round(lean), -1, 1);
   if (r.rain && !r.wet && r.t >= r.rainAt) { r.wet = true; say(g, 'rain', 'Rain! The paper soaks it up: newspapers, comics and cardboard are 1 heavier.'); }
   r.push = pushAt(g, r.t);
+  // what Enzo is doing about the push being warned of or happening now (for the fall card's reason)
+  const i = r.evs.findIndex((e) => r.t < e.at + e.dur && r.t >= e.at - warnTicks(g));
+  if (i >= 0 && r.lean) {
+    const L = r.leans[i];
+    if (r.lean === -r.evs[i].dir) { L.against = true; L.lastAgainst = r.t; }
+    else if (r.t >= r.evs[i].at) L.wrong = true;
+  }
   if (r.grace > 0) r.grace--;
   else if (g.pile.length && zoneOf(g, needle(g)) === 'red') fall(g, needle(g) < 0 ? -1 : 1);
-  if (r.t >= r.len) arrive(g);
+  if (r.t >= r.len && !g.card) arrive(g);
+}
+/** why the needle reached the red just now, in plain words */
+export function fallWhy(g: Game): FallWhy {
+  const r = g.ride!;
+  const i = r.evs.findIndex((e) => r.t >= e.at && r.t < e.at + e.dur);
+  if (i < 0) return 'lopsided';
+  const e = r.evs[i], L = r.leans[i];
+  if (r.lean === -e.dir) return 'lopsided';
+  if (r.lean === e.dir) return 'wrongWay';
+  if (L.against) return 'letGo';
+  return L.wrong ? 'wrongWay' : 'notLeaning';
 }
 function fall(g: Game, dir: -1 | 1) {
   const p = topItem(g.pile); if (!p) return;
-  const d = defOf(p);
+  const d = defOf(p), r = g.ride!;
+  const why = fallWhy(g), tg = r.evs.find((e) => r.t >= e.at && r.t < e.at + e.dur);
+  const push = tg ? `${KINDS[tg.kind].name.toLowerCase()} pushed ${tg.dir < 0 ? 'left' : 'right'}` : '';
+  const hold = tg ? (tg.dir < 0 ? '→' : '←') : '';
+  const overs = tiltOf(g.pile, r.wet).over.length;
   g.pile = g.pile.filter((q) => q !== p);
   const how = d.fragile ? 'broke' : 'left';
   g.lost.push({ id: p.id, how });
   g.sliding = { p, dir, t0: g.tick, how: d.fragile ? 'break' : 'fall', back: false };
-  g.ride!.grace = GRACE;
+  r.grace = GRACE;
   say(g, 'fall', d.fragile ? `Crash! The ${lc(d.name)} fell off and broke.` : `The ${lc(d.name)} fell off onto the road.`);
+  const detail =
+    why === 'notLeaning' ? `The ${push} and Enzo sat straight. Next time, when the line says NOW, hold ${hold} until the push has passed.`
+    : why === 'wrongWay' ? `The ${push}, and Enzo leaned the same way. Hold the key the line names (${hold}): it points against the arrow.`
+    : why === 'letGo' ? (tg && r.leans[r.evs.indexOf(tg)].lastAgainst >= tg.at
+      ? `Enzo leaned against the ${push.replace(/ pushed.*/, '')}, but let go while it was still pushing. Keep holding ${hold} until the line stops saying NOW.`
+      : `Enzo leaned against the ${push.replace(/ pushed.*/, '')} before it came, but let go before it pushed. Keep holding ${hold} from NOW until the push has passed.`)
+    : overs ? 'Overhanging items push it over: something hangs off one side with nothing under it. Keep each item over the ones below.'
+    : r.wet ? 'The rain made the paper heavier, and the pile leaned too far on its own. Keep paper near the middle.'
+    : 'The pile leaned too far on its own. Keep heavy things low and near the middle.';
+  const text = `${FALL_WHY[why]}. ${detail}${d.fragile ? ` It was fragile, so it broke.` : ' It was left on the road.'}`;
+  g.lastFall = { id: p.id, why, text };
+  showCard(g, { kind: 'fall', title: `The ${lc(d.name)} fell off`, text });
 }
 function arrive(g: Game) {
   const r = g.ride!; r.push = 0; r.lean = 0;
@@ -474,36 +544,61 @@ export function finish(g: Game, why: string) {
   if (d.n === 1) cleared = arrived.length === d.queue!.length && zoneOf(g, baseTilt(g)) !== 'red';
   else if (!d.rides.length) { cleared = nBought > 0; if (!cleared) reason = 'Nothing was bought. Offer Fair at the next gate: it is always accepted.'; }
   else { cleared = nBought > 0 && arrived.length >= Math.ceil(nBought / 2); if (!cleared) reason = nBought ? 'More than half the pile fell off on the way. Lean against each push, and keep heavy things low and in the middle.' : 'Nothing was bought, so there was nothing to sell.'; }
-  let stars = 0;
-  if (cleared) {
-    stars = 1;
-    if (d.n === 1 ? zoneOf(g, baseTilt(g)) === 'green' : profit >= d.target) stars++;
-    if (nLost === 0 && g.slips === 0) stars++;
-  }
+  // the three star rules, each lit or not with its reason
+  const green = zoneOf(g, baseTilt(g)) === 'green', clean = nLost === 0 && g.slips === 0;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const goals: Goal[] = d.n === 1 ? [
+    { label: 'All six on', met: cleared, why: cleared ? 'all six are on the cart' : `${arrived.length} of 6 on` },
+    { label: 'Needle green at the end', met: cleared && green, why: green ? 'the pile ended level' : 'the needle ended in the amber: put heavy things nearer the middle' },
+    { label: 'Nothing slid off', met: cleared && clean, why: clean ? 'every drop stayed on' : `${plural(g.slips, 'item')} slid off` },
+  ] : [
+    { label: 'Finished', met: cleared, why: cleared ? (d.rides.length ? `${arrived.length} of ${nBought} delivered` : 'the lorry bought the pile') : (nBought ? 'more than half the pile was lost' : 'nothing was bought') },
+    { label: `Profit target $${d.target}`, met: cleared && profit >= d.target, why: profit >= d.target ? `profit ${sgn(profit)}` : `profit ${sgn(profit)}, $${d.target - profit} short` },
+    { label: 'Nothing fell off', met: cleared && clean, why: clean ? 'the whole pile arrived' : [nLost ? `${plural(nLost, 'item')} fell off` : '', g.slips ? `${plural(g.slips, 'item')} slid off` : ''].filter(Boolean).join(', ') },
+  ];
+  const stars = goals.filter((x) => x.met).length;
   if (cleared && !reason) reason = d.n === 1 ? 'All six are on the cart.' : d.rides.length ? `${arrived.length} of ${nBought} delivered to the scrap yard.` : 'The uncle\'s lorry came and bought the pile where it stood.';
-  g.result = { stage: d.n, cleared, stars, arrived, lost: [...g.lost], slips: g.slips, bought, sold, profit, target: d.target, reason };
+  g.result = { stage: d.n, cleared, stars, goals, arrived, lost: [...g.lost], slips: g.slips, bought, sold, profit, target: d.target, reason };
   g.phase = 'done'; g.hand = null;
   if (g.ride) { g.ride.push = 0; g.ride.lean = 0; }
-  say(g, 'result', cleared ? `Stage ${d.n} cleared: ${'★'.repeat(stars)}` : `Stage ${d.n} not cleared.`);
-  showCard(g, { kind: 'result', title: cleared ? `Stage ${d.n} cleared!` : `Stage ${d.n}: try again`, text: reason });
+  say(g, 'result', cleared ? `Stage ${d.n} done: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : `Stage ${d.n} not cleared.`);
+  // the scrap-yard uncle buys the pile first (about 1.5 s), then the result card
+  g.sale = d.n === 1 ? 0 : SALE_TICKS;
+  if (!g.sale) showResultCard(g);
 }
+function showResultCard(g: Game) {
+  const r = g.result!; g.sale = 0;
+  showCard(g, { kind: 'result', title: r.cleared ? `Stage ${r.stage} done` : `Stage ${r.stage}: try again`, text: r.reason });
+}
+/** skip the rest of the scrap-yard sale (tests) */
+export function endSale(g: Game) { if (g.result && g.sale > 0) showResultCard(g); }
 
 // ------------------------------------------------------------------------------------------------- what the page shows
 /** the one-line goal, always on screen */
 export function goalLine(g: Game): string {
   const d = stageDef(g.stage);
-  if (g.result) return g.result.cleared ? `Stage ${d.n} cleared. Press Enter for the next stage, or R to play again.` : `Press R to try stage ${d.n} again.`;
+  if (g.result) {
+    if (g.sale > 0) return 'The scrap-yard uncle is buying the pile…';
+    const last = d.n >= STAGE_DEFS.length;
+    return g.result.cleared ? (last ? `Stage ${d.n} done. Press Enter to play it again, or L for the stages.` : `Stage ${d.n} done. Press Enter for the next stage, or R to play again.`) : `Press Enter or R to try stage ${d.n} again.`;
+  }
   if (d.n === 1) return `Stack all 6 on the cart — keep the needle out of the red (${g.placedCount}/6 on)`;
-  const money = `Wallet $${g.wallet} · profit target $${d.target}`;
-  if (g.phase === 'gate') { const h = house(g)!; return `${money} · ${cap(NEIGHBOURS[h.who].name)}: ${lc(ITEMS[h.item].name)}, asking $${ITEMS[h.item].ask}`; }
-  if (g.phase === 'stack') return `${money} · Drop the ${lc(ITEMS[g.hand!.id].name)} on the pile — keep the needle out of the red`;
+  const money = `Wallet $${g.wallet} · profit target $${d.target}, so far ${sgn(pileProfit(g))} (profit = yard pays − what you paid)`;
+  if (g.phase === 'stack') return `${money} · drop the ${lc(ITEMS[g.hand!.id].name)}`;
   if (g.phase === 'ready' || g.phase === 'ride') {
-    const r = g.ride!; const s = Math.max(0, Math.ceil((r.len - r.t) / TPS));
-    return `${r.short ? 'Ride to Block 43' : 'Ride to the scrap yard'}: ${s}s to go · lean against each push (hold ← or →) · ${g.pile.length} items on`;
+    const r = g.ride!; const s = Math.max(0, Math.ceil((r.len - r.t) / TPS)), n = g.pile.length;
+    return `${r.short ? 'Ride to Block 43' : 'Ride to the scrap yard'}: ${s}s to go · lean against each push (hold ← or →) · ${n} ${n === 1 ? 'item' : 'items'} on`;
   }
   return money;
 }
 export function stars(g: Game) { return g.result?.stars ?? 0; }
+/** money in a sentence: a loss reads −$3, not $-3 */
+export const sgn = (n: number) => (n < 0 ? `−$${-n}` : `$${n}`);
+/** the profit if the yard bought the pile as it stands now (and the item in Dora's hands): yard pays − what Dora paid */
+export function pileProfit(g: Game): number {
+  const ids = [...g.pile.map((p) => p.id), ...(g.hand && g.stage > 1 ? [g.hand.id] : [])];
+  return ids.reduce((s, id) => s + ITEMS[id].sell, 0) - g.spent;
+}
 
 // ------------------------------------------------------------------------------------------------- save
 export interface Save { v: number; stars: number[]; best: (number | null)[]; assist: boolean; sound: boolean }

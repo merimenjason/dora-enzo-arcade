@@ -5,7 +5,7 @@
 // through a haggle, the gate that just shut, dust, coins, items left lying on the road. Rules: lib/karung-guni-game.ts.
 import {
   ITEMS, NEIGHBOURS, SLOTS, SLIDE_TICKS, needle, tiltOf, landY, canDropAt, preview, telegraph, redAt, amberAt, zoneOf,
-  warnTicks, rows, type Game, type Placed, type Who, type Ev,
+  warnTicks, rows, overhang, type Game, type Placed, type Who, type Ev,
 } from './karung-guni-game';
 import { SIZES, ARC, CART } from './karung-guni-art';
 
@@ -157,6 +157,7 @@ export function drawScene(cv: HTMLCanvasElement, g: Game | null, menu: boolean, 
     drawPeople(c, art, g, fx, tick, dist, atYard);
     drawGates(c, art, g, fx, tick, dist);
     drawCart(c, art, g, fx, tick, dist);
+    if (r && riding && !atYard && g.phase === 'ride') drawSigns(c, art, g);
     // what fell off stays where it landed, in the near lane, and drops behind as the cart rides on
     for (const L of fx.left) { const x = L.wx - dist; if (x > -120 && x < W + 120 && !g.sliding) drawItem(c, art, L.id, x - ITEMS[L.id].w * SLOT_W / 2, FEET + 34, 1, L.broken); }
     drawPuffs(c, art, fx, tick, g);
@@ -222,11 +223,26 @@ function drawRoadThings(c: Ctx, art: Art | null, g: Game) {
     if (e.kind === 'bump') { if (!sprite(c, art, 'bump', x, FEET + 4, 22)) { c.fillStyle = '#e2b93b'; c.fillRect(x - 50, FEET - 14, 100, 16); } }
     else if (e.kind === 'kerb') { if (!sprite(c, art, 'kerb', x, FEET + 4, 30)) { c.fillStyle = '#cfcfcf'; c.fillRect(x - 50, FEET - 26, 100, 30); } }
     else { c.strokeStyle = 'rgba(255,250,235,.7)'; c.lineWidth = 5; c.setLineDash([22, 16]); c.beginPath(); c.moveTo(x - 120, FEET + 24); c.quadraticCurveTo(x, FEET + 24 - 26 * e.dir, x + 120, FEET + 24); c.stroke(); c.setLineDash([]); }
-    // the warning sign on the footpath, ahead of it, with the way it will push
-    const sx = x + 60, n = e.kind === 'bump' ? 'sign-bump' : e.kind === 'kerb' ? 'sign-kerb' : 'sign-corner';
-    if (!sprite(c, art, n, sx, ROAD_Y + 2, 110, { flip: e.kind === 'corner' && e.dir < 0 })) { c.fillStyle = '#ffcc2e'; c.fillRect(sx - 26, ROAD_Y - 110, 52, 52); }
-    label(c, e.dir < 0 ? '◀ pushes left' : 'pushes right ▶', sx, ROAD_Y + 14, 12, 'rgba(29,21,16,.9)', '#ffe08a');
   }
+}
+/** the warning sign for the push being warned of, in front of everything in the clear strip right of the cart: it
+ *  drifts in from the right edge as the warning starts, stands there readable until NOW, then rolls away behind */
+const SIGN_H = 104;
+function drawSigns(c: Ctx, art: Art | null, g: Game) {
+  const tg = telegraph(g), r = g.ride!; if (!tg) return;
+  const e = tg.e, warn = warnTicks(g), past = r.t - e.at;
+  const home = W - 40;
+  const sx = tg.active ? home - past * ROAD_SPEED * 2 : home + Math.max(0, tg.inT - (warn - 20)) * 5;
+  const alpha = tg.active ? clamp01(1 - past / 30) : 1;
+  if (alpha <= 0) return;
+  const n = e.kind === 'bump' ? 'sign-bump' : e.kind === 'kerb' ? 'sign-kerb' : 'sign-corner';
+  c.save(); c.globalAlpha = alpha;
+  c.shadowColor = 'rgba(10,6,2,.7)'; c.shadowBlur = 8;
+  const foot = FEET + 30;   // on the near verge, in front of the cart's front wheel
+  if (!sprite(c, art, n, sx, foot, SIGN_H, { flip: e.kind === 'corner' && e.dir < 0 })) { c.fillStyle = '#ffcc2e'; c.fillRect(sx - 26, foot - SIGN_H, 52, 52); }
+  c.shadowBlur = 0;
+  label(c, e.dir < 0 ? '◀ pushes left' : 'pushes right ▶', W - 8, foot - SIGN_H - 14, 15, 'rgba(29,21,16,.94)', '#ffe08a', 'right');
+  c.restore();
 }
 
 // ------------------------------------------------------------------------------------------------- people
@@ -307,6 +323,7 @@ function drawPeople(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number,
 }
 
 // ------------------------------------------------------------------------------------------------- the cart and the pile
+/** a sprite fitted inside a box (the gate): aspect kept, centred, standing on the box's bottom (x, y) */
 function drawItemBox(c: Ctx, art: Art | null, id: string, x: number, y: number, w: number, h: number, alpha = 1, broken = false) {
   const n = 'item-' + id + (broken && ready(art, 'item-' + id + '-broken') ? '-broken' : ''), sz = SIZES[n];
   const im = ready(art, n);
@@ -315,15 +332,55 @@ function drawItemBox(c: Ctx, art: Art | null, id: string, x: number, y: number, 
   else { c.fillStyle = ITEMS[id].color; c.fillRect(x + 1, y - h + 1, w - 2, h - 2); }
   c.restore();
 }
-/** an item in its slot footprint; (x, y) is the footprint's bottom left */
-function drawItem(c: Ctx, art: Art | null, id: string, x: number, y: number, alpha = 1, broken = false) {
-  const d = ITEMS[id]; drawItemBox(c, art, id, x + 1, y, d.w * SLOT_W - 2, d.h * ROW_H, alpha, broken);
+const RIM = [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]];
+const silhouettes = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+/** the sprite's shape in one flat colour (cached), for the pale outline round the pile */
+function silhouette(im: HTMLImageElement, color: string): HTMLCanvasElement {
+  let cv = silhouettes.get(im);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const x = cv.getContext('2d')!; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, cv.width, cv.height);
+    silhouettes.set(im, cv);
+  }
+  return cv;
 }
-function badge(c: Ctx, id: string, x: number, y: number) {
-  const d = ITEMS[id];
-  c.fillStyle = 'rgba(29,21,16,.88)'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
-  c.fillStyle = '#fff8ea'; c.font = '900 12px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(d.wt), x, y + 1);
-  if (d.fragile) { c.fillStyle = '#b3261e'; c.beginPath(); c.arc(x + 17, y, 9, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillText('!', x + 17, y + 1); }
+const PLANK = 6;          // the board every item sits on: it spans the item's whole footprint, so it rests visibly
+const STRETCH = 1.4;      // a sprite may be widened this much (or grow up to 30% taller) to fill its footprint
+/** an item filling its slot footprint; (x, y) is the footprint's bottom left. It sits on a board as wide as its
+ *  footprint, and the painting is widened (a little) to cover the board, so what it rests on is plain to see. */
+function drawItem(c: Ctx, art: Art | null, id: string, x: number, y: number, alpha = 1, broken = false, shade = false) {
+  const d = ITEMS[id], w = d.w * SLOT_W - 2, h = d.h * ROW_H, x0 = x + 1;
+  const n = 'item-' + id + (broken && ready(art, 'item-' + id + '-broken') ? '-broken' : ''), sz = SIZES[n], im = ready(art, n);
+  c.save(); c.globalAlpha = alpha;
+  if (shade) { c.shadowColor = 'rgba(16,10,4,.85)'; c.shadowBlur = 3; }
+  if (!broken) {
+    c.fillStyle = '#7a5130'; c.strokeStyle = '#2a1a10'; c.lineWidth = 2;
+    roundRect(c, x0, y - PLANK, w, PLANK, 2); c.fill(); c.stroke();
+  }
+  if (im && sz) {
+    const bw = w - 4, bh = h - PLANK + 1;
+    let sx = bw / sz[0], sy = bh / sz[1];
+    if (sx > sy * STRETCH) { sy = Math.min(sx / STRETCH, sy * 1.3); sx = Math.min(sx, sy * STRETCH); }
+    else if (sy > sx * STRETCH) { sx = Math.min(sy / STRETCH, sx * 1.3); sy = Math.min(sy, sx * STRETCH); }
+    const dw = sz[0] * sx, dh = sz[1] * sy, ix = x0 + (w - dw) / 2, iy = y - PLANK + 1 - dh;
+    if (shade) {
+      // a pale outline first, then a thin dark edge: the pile reads against the dark tree trunk and the bright sky alike
+      const rim = silhouette(im, '#fff4d6');
+      c.shadowBlur = 0;
+      for (const [ox, oy] of RIM) c.drawImage(rim, ix + ox, iy + oy, dw, dh);
+      c.shadowColor = 'rgba(16,10,4,.85)'; c.shadowBlur = 3;
+    }
+    c.drawImage(im, ix, iy, dw, dh);
+  } else { c.fillStyle = d.color; c.fillRect(x0 + 1, y - h + 1, w - 2, h - PLANK); }
+  c.restore();
+}
+/** the weight badge and the fragile mark, small, tucked on the item's top corners so they don't cover it */
+function badge(c: Ctx, id: string, x: number, y: number, w: number) {
+  const d = ITEMS[id], R = 7;
+  c.font = '900 10px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(29,21,16,.9)'; c.beginPath(); c.arc(x + 2, y, R, 0, 7); c.fill();
+  c.fillStyle = '#fff8ea'; c.fillText(String(d.wt), x + 2, y + 1);
+  if (d.fragile) { c.fillStyle = '#b3261e'; c.beginPath(); c.arc(x + w - 2, y, R, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillText('!', x + w - 2, y + 1); }
   c.textBaseline = 'alphabetic';
 }
 
@@ -368,8 +425,17 @@ function drawCart(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, d
   // the pile, tipped a little by the needle
   c.save(); c.translate(TRAY_CX, TRAY_Y + 2); c.rotate(Math.max(-1.5, Math.min(1.5, n)) * 0.07);
   const X = (s: number) => (s - SLOTS / 2) * SLOT_W, Y = (row: number) => -row * ROW_H;
-  for (const p of g.pile) drawItem(c, art, p.id, X(p.x), Y(p.y));
-  for (const p of g.pile) badge(c, p.id, X(p.x) + 11, Y(p.y + ITEMS[p.id].h) + 11);
+  for (const p of g.pile) drawItem(c, art, p.id, X(p.x), Y(p.y), 1, false, true);
+  for (const p of g.pile) {
+    // an overhang: the end with nothing under it gets a small explained warning at its foot
+    const o = overhang(g.pile, p), d = ITEMS[p.id];
+    if (o) {
+      const ex = o < 0 ? X(p.x) + 6 : X(p.x + d.w) - 6, ey = Y(p.y) + 9;
+      c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(ex, Y(p.y) - 1); c.lineTo(ex, ey + 6); c.stroke(); c.setLineDash([]);
+      warnTri(c, ex, ey + 12, 8);
+    }
+  }
+  for (const p of g.pile) badge(c, p.id, X(p.x) + 6, Y(p.y + ITEMS[p.id].h) + 6, ITEMS[p.id].w * SLOT_W - 12);
   const t = tiltOf(g.pile, !!g.ride?.wet);
   let topY = -rows(g.pile) * ROW_H;
   if (g.hand && g.phase === 'stack') {
@@ -380,7 +446,7 @@ function drawCart(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, d
     const hy = Math.max(ly + 1, rows(g.pile)) + 0.8 + Math.sin(tick * 0.12) * 0.06;
     const cx = X(g.hand.x) + d.w * SLOT_W / 2;
     c.strokeStyle = 'rgba(255,255,255,.85)'; c.setLineDash([4, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(cx, Y(hy)); c.lineTo(cx, Y(ly + d.h)); c.stroke(); c.setLineDash([]);
-    drawItem(c, art, g.hand.id, X(g.hand.x), Y(hy));
+    drawItem(c, art, g.hand.id, X(g.hand.x), Y(hy), 1, false, true);
     label(c, `${d.name} · wt ${d.wt}${d.fragile ? ' · fragile' : ''}`, cx, Y(hy + d.h) - 14, 13);
     topY = Math.min(topY, Y(hy + d.h) - 24);
   }
@@ -417,11 +483,11 @@ function drawArc(c: Ctx, art: Art | null, g: Game, n: number, red: number, over:
     const am = amberAt(g); seg(-span, -red, '#d63a2f'); seg(-red, -am, '#f0a020'); seg(-am, am, '#3fb35a'); seg(am, red, '#f0a020'); seg(red, span, '#d63a2f');
   }
   const tip = (a: number, rr: number) => [TRAY_CX + Math.sin(a) * rr, arcY - Math.cos(a) * rr];
-  // overhang warning ticks
+  // overhang warning ticks, each named: an item hangs off that side, so that side pushes the pile
   for (const o of new Set(over)) {
     const [px, py] = tip(ang(o * red * 0.75), ARC.ro * sc + 12);
-    c.fillStyle = '#ffef5a'; c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - 9); c.lineTo(px - 8, py + 6); c.lineTo(px + 8, py + 6); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#222'; c.font = '900 11px system-ui'; c.textAlign = 'center'; c.fillText('!', px, py + 4);
+    warnTri(c, px, py, 9);
+    label(c, o < 0 ? 'overhang ◀' : 'overhang ▶', px + o * 14, py - 20, 11, 'rgba(29,21,16,.92)', '#ffe08a', o < 0 ? 'right' : 'left');
   }
   // assist: a ghost needle for where the drop would leave the pile
   const pv = g.assist && g.phase === 'stack' && !g.card ? preview(g) : null;
@@ -446,6 +512,11 @@ function drawArc(c: Ctx, art: Art | null, g: Game, n: number, red: number, over:
     if (!tg.active) { const w = 120, f = tg.inT / warnTicks(g); c.fillStyle = 'rgba(20,24,30,.75)'; c.fillRect(TRAY_CX - w / 2, ay + 24, w, 6); c.fillStyle = '#ffd34d'; c.fillRect(TRAY_CX - w / 2, ay + 24, w * f, 6); }
   }
   if (riding && lean) label(c, lean < 0 ? '◀ leaning left' : 'leaning right ▶', TRAY_CX, arcY + 22, 13);
+}
+
+function warnTri(c: Ctx, px: number, py: number, s: number) {
+  c.fillStyle = '#ffef5a'; c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - s); c.lineTo(px - s, py + s * 0.7); c.lineTo(px + s, py + s * 0.7); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#222'; c.font = `900 ${Math.round(s * 1.2)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('!', px, py + s * 0.55);
 }
 
 // ------------------------------------------------------------------------------------------------- fx
