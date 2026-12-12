@@ -40,7 +40,7 @@ export const SPOTS: Record<string, { x: number; y: number; h: number; lag: numbe
   grandma: { x: 985, y: 308, h: 84, lag: .25 },
   rider: { x: 1140, y: 242, h: 110, lag: .08 },
 };
-/** at the stadium the packed stand is part of the painted court, and the neighbours have courtside seats: three
+/** at the stadium (and any `courtside` venue: the Bangkok arena) the packed stand is part of the painted court, and the neighbours have courtside seats: three
  *  by the left camera, three by the right, on the floor beside the far end, clear of the rivals' court */
 export const SPOTS_STADIUM: Record<string, { x: number; y: number; h: number; lag: number }> = {
   uncle: { x: 292, y: 398, h: 100, lag: .12 },
@@ -51,7 +51,7 @@ export const SPOTS_STADIUM: Record<string, { x: number; y: number; h: number; la
   cat: { x: 1244, y: 400, h: 42, lag: .55 },
 };
 function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
-  const c = g.crowd(), t = g.clock, st = g.G.venue === 'stadium', spots = st ? SPOTS_STADIUM : SPOTS;
+  const c = g.crowd(), t = g.clock, st = !!VENUES[g.G.venue].courtside, spots = st ? SPOTS_STADIUM : SPOTS;
   if (IMG.stand && !st) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
   CROWD.slice(0, c.n).forEach((k, i) => {
     const s = spots[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
@@ -149,6 +149,12 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
     floorRing(cx, n.x, n.z, n.pr); cx.fill();
     cx.restore();
   }
+  if (m.kuda) {
+    // the kuda: a gold ring round the serve ring. Thin and dim until a second Space would call it, then thick and bright
+    const k = m.kuda, p = proj(k.x, k.z);
+    cx.save(); cx.lineWidth = k.open ? 9 : 3; cx.strokeStyle = k.open ? `rgba(255,205,60,${.85 + .15 * Math.sin(clock * 24)})` : 'rgba(255,205,60,.35)';
+    floorRing(cx, k.x, k.z, k.r + (k.open ? 7 : 4) / p.ppm); cx.stroke(); cx.restore();
+  }
   if (m.threat) {
     const t = m.threat;
     quad(cx, t.x - .5, t.x + .5, .6, NZ - .1, 'rgba(255,40,40,.22)');
@@ -172,6 +178,11 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
 /** the block lane's net end drawn again over the players, see-through, so a body never hides the gold; SPACE shows on it
  *  while a block counts */
 function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
+  const k = g.marks().kuda;
+  if (k && k.open) {   // SPACE beside the gold kuda ring, toward the middle of the court
+    const q = proj(k.x + (k.x > 3.05 ? -1.25 : 1.25), k.z); cx.save(); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText('SPACE', q.x, q.y); cx.restore();
+  }
   const t = g.marks().threat; if (!t) return;
   const a = proj(t.x - .5, NZ - .1), b = proj(t.x + .5, NZ - .1), c = proj(t.x + .5, NZ - 1.3), d = proj(t.x - .5, NZ - 1.3);
   cx.save(); cx.lineWidth = 5; cx.strokeStyle = t.now ? 'rgba(255,215,80,.95)' : 'rgba(255,70,70,.8)'; cx.fillStyle = t.now ? 'rgba(255,215,80,.28)' : 'rgba(255,40,40,.1)';
@@ -214,7 +225,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
   const venue = g.G.venue, vim = IMG['venue-' + venue];
   if (vim) cx.drawImage(vim, 0, 0, 1536, 1024);
-  if (venue === 'voiddeck') drawWet(cx, view.t);
+  if (VENUES[venue].rain) drawWet(cx, view.t);
   drawCrowd(cx, g);
   drawProps(cx, g);
   if (live) drawMarks(cx, g);
@@ -230,7 +241,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   // the tag shows only while play is on (not behind a drill card); it appears on the player at once, then glides
   if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate); } else { MARKER.k = ''; TAG.k = ''; }
   if (live) drawFx(cx, g.fx);
-  if (venue === 'voiddeck') drawRain(cx, view.t);
+  if (VENUES[venue].rain) drawRain(cx, view.t);
   cx.restore();
 }
 /** the void deck court in the rain: a wet shine on the court (the painting keeps it dry, so the lines stay exact)

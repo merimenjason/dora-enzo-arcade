@@ -256,8 +256,10 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { existsSync } = await import('node:fs');
   const { POSES, EXTRA_POSES } = await import('../.checks/takraw-game.js');
-  const { CUP } = await import('../.checks/takraw-data.js');
-  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr), ...CUP.map((c) => c.spr)];
+  const { CUP, ASEAN } = await import('../.checks/takraw-data.js');
+  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr), ...CUP.map((c) => c.spr), ...ASEAN.map((c) => c.spr)];
+  ok(['tarsier', 'tiger', 'orangutan', 'siamese'].every((x) => sprs.includes(x)) && MATES.every((m) => (EXTRA_POSES[m.spr] || []).includes('kuda')), 'the invitational clubs are in the pose check, and every teammate has a kuda pose');
+  ok([...ASEAN.map((c) => c.capImg), '/takraw/venue-kuching.webp', '/takraw/venue-bangkok.webp', '/takraw/finale-asean.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the invitational captains, Kuching, Bangkok and the finale are painted');
   ok(['boar', 'colugo', 'heron', 'tukae'].every((x) => sprs.includes(x)), 'the cup clubs and Tukae are in the pose check');
   ok([...CUP.map((c) => c.capImg), '/takraw/mate-tukae.webp', '/takraw/venue-stadium.webp', '/takraw/finale-cup.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the cup captains, Tukae, the stadium and the cup finale are painted');
   const missing = sprs.flatMap((s) => [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${s}-${p}`)).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));
@@ -441,7 +443,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { CHALLENGES, ALL_CLUBS } = await import('../.checks/takraw-data.js');
   ok(ALL_CLUBS.every((c) => CHALLENGES[c.id] && CHALLENGES[c.id].txt && CHALLENGES[c.id].n > 0), 'every story week has a challenge');
-  const keys = new Set(['sets', 'margin', 'normal', 'high', 'quick', 'touches', 'perfect', 'digs', 'misses', 'kills', 'drops', 'aces', 'stuffs', 'gunting', 'longest']);
+  const keys = new Set(['sets', 'margin', 'normal', 'high', 'quick', 'touches', 'perfect', 'digs', 'misses', 'kills', 'drops', 'aces', 'stuffs', 'gunting', 'longest', 'kudas']);
   ok(Object.values(CHALLENGES).every((c) => keys.has(c.stat)), 'every challenge counts something the match records');
   const play = (g, club, win, f) => { g.startMatch(club, true); drain(g); if (f) f(g); for (let i = 0; i < 21; i++) g.point(win, win ? 'Soft drop' : 'x', { kind: win ? 'drop' : undefined }); run(g, 3); return drain(g).find((e) => e.type === 'result'); };
   const g = fresh(3); const coins0 = g.P.coins;
@@ -536,9 +538,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { VENUES, VENUE_OF, SEASON2, CHALLENGES } = await import('../.checks/takraw-data.js');
   const { ROOF } = await import('../.checks/takraw-game.js');
-  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall', 'stadium']); eq(VENUES.stadium.flight, 1); ok(!VENUES.stadium.lowRoof, 'the stadium plays like home'); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
-  const { CUP: cup } = await import('../.checks/takraw-data.js');
-  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id) || (cup.some((c) => c.id === id) && VENUE_OF[id] === 'stadium')), 'only season-two weeks go away, and the cup is at the stadium');
+  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall', 'stadium', 'kuching', 'bangkok']); eq(VENUES.stadium.flight, 1); ok(!VENUES.stadium.lowRoof, 'the stadium plays like home'); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
+  const { CUP: cup, ASEAN: asean } = await import('../.checks/takraw-data.js');
+  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id) || (cup.some((c) => c.id === id) && VENUE_OF[id] === 'stadium') || (asean.some((c) => c.id === id) && ['kuching', 'bangkok'].includes(VENUE_OF[id]))), 'only season-two weeks go away, the cup is at the stadium, and the invitational travels');
   ok(!VENUE_OF.hornbill2 && !VENUE_OF.gecko2 && !VENUE_OF.monitor2, 'not the Hornbills (steep serves, a high-set challenge), not the rematch, not the week the sunback comes in');
   ok(Object.entries(VENUE_OF).every(([id, v]) => !(VENUES[v].lowRoof && CHALLENGES[id].stat === 'high')), 'no low roof on a high-set challenge');
   const s2 = { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
@@ -688,6 +690,78 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
       for (let k = 0; k < 120 * 60 * 15 && !done; k++) { g.step(1 / 120); if (drain(g).some((e) => e.type === 'result')) done = true; }
       ok(done && g.G.won.us + g.G.won.them >= 2, `${look}: the cup match plays out in sets (${g.G.won.us}–${g.G.won.them})`);
     } }
+}
+/* season four: the ASEAN club invitational. Opens with the cup won; four weeks to 21, two of them away; the one new
+   thing is the kuda serve (Space again while the serve ring is gold), its coach's card and its own drill; more coins */
+{
+  const { ASEAN, CUP, SEASON2, STORY, CHALLENGES, VENUE_OF, VENUES, WIN_BONUS, CH_BONUS, seasonOf, ASEAN_INVITE, ASEAN_WEEKS, KUDA_CARD, KUDA_DRILL, ALL_CLUBS, HINT } = await import('../.checks/takraw-data.js');
+  const { KUDA } = await import('../.checks/takraw-game.js');
+  eq(ASEAN.map((c) => c.id), ['tarsier', 'tiger', 'orangutan', 'siamese'], 'four invitational weeks: Bohol, Kuala Lumpur, Kuching, Bangkok');
+  eq(ASEAN_WEEKS, ['Week 1', 'Week 2', 'Week 3', 'Final']);
+  eq(ALL_CLUBS.slice(-4).map((c) => c.id), ASEAN.map((c) => c.id), 'the invitational comes after the cup on the ladder');
+  ok(ASEAN.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
+  const known = new Set([...CLUBS, ...SEASON2, ...CUP].flatMap((c) => Object.keys(c.p)));
+  ok(ASEAN.every((c) => Object.keys(c.p).every((k) => known.has(k))), 'no new club rules: the kuda is the one new thing');
+  eq([VENUE_OF.tarsier, VENUE_OF.tiger, VENUE_OF.orangutan, VENUE_OF.siamese], [undefined, undefined, 'kuching', 'bangkok'], 'two weeks at home, then Kuching and Bangkok');
+  ok(VENUES.kuching.lowRoof && !VENUES.bangkok.lowRoof && VENUES.bangkok.courtside && VENUES.bangkok.flight === 1, 'Kuching has a low roof; Bangkok plays like home, with the neighbours courtside');
+  ok(CHALLENGES.orangutan.stat !== 'high', 'no high-set challenge under the low roof');
+  eq(ASEAN.map((c) => seasonOf(c.id)), [4, 4, 4, 4]); ok(WIN_BONUS[4] > WIN_BONUS[3] && CH_BONUS[4] > CH_BONUS[3], 'the invitational pays more than the cup');
+  eq([WIN_BONUS[4], CH_BONUS[4]], [60, 30]);
+  eq([CHALLENGES.tarsier.stat, CHALLENGES.tarsier.n], ['kudas', 5], 'week one: serve five kudas');
+  ok(ASEAN_INVITE.some(([w]) => w === 'tukae') && KUDA_CARD.every(([w]) => w === 'coach') && /gold/.test(KUDA_CARD[1][1]), 'the invitation, then the coach\'s card for the kuda');
+  ok(KUDA_DRILL.goal === 3 && /gold/.test(HINT.kuda) && /gold/.test(STORY.tarsier.intro.at(-1)[1]), 'the drill, the help bar and week one all say the same: Space again on the gold ring');
+  eq(KUDA, { win: .7, T: .74, peak: .7, odds: .85 });
+  const s4 = (more = {}) => ({ ...freshSave(), beaten: Object.fromEntries([...CLUBS, ...SEASON2, ...CUP].map((c) => [c.id, true])), mate: 'tupai', ...more });
+  // unlock: the cup final opens it, the weeks in order
+  { const g = fresh(4, { ...s4(), beaten: { ...s4().beaten, heron: false } }); ok(!g.aseanOpen() && !g.chapterOpen(ALL_CLUBS.indexOf(ASEAN[0])), 'closed until the cup final is won');
+    const h = fresh(4, s4()); ok(h.aseanOpen() && h.chapterOpen(ALL_CLUBS.indexOf(ASEAN[0])) && !h.chapterOpen(ALL_CLUBS.indexOf(ASEAN[1])), 'the cup won: week one opens, week two waits');
+    const k = fresh(4, s4({ beaten: { ...s4().beaten, tarsier: true, tiger: true } })); ok(k.chapterOpen(ALL_CLUBS.indexOf(ASEAN[2])) && !k.chapterOpen(ALL_CLUBS.indexOf(ASEAN[3])), 'one week opens the next'); }
+  // the save: older saves load without the new fields; the new fields load and reset
+  { const old = parseSave(JSON.stringify({ coins: 120, beaten: { heron: true, tarsier: true }, stars: { tarsier: true } }));
+    ok(old.beaten.tarsier && old.stars.tarsier && old.kuda === false && old.kudaDrill === false, 'an older save loads, the invitational progress kept, the kuda not yet served');
+    const nw = parseSave(JSON.stringify({ ...s4(), kuda: true, kudaDrill: true })); ok(nw.kuda && nw.kudaDrill, 'the kuda and its drill are saved');
+    eq(parseSave(JSON.stringify({ kuda: 'yes', kudaDrill: 1 })).kuda, false, 'a broken kuda field is ignored');
+    const g = fresh(4, nw); g.reset(); ok(!g.P.kuda && !g.P.kudaDrill, 'reset clears them'); }
+  // the kuda: toss, then Space while the ring is gold. Returns the game once the serve is away
+  const serve = (g, wait) => { ok(run(g, 6, () => g.snapshot().toss), 'our toss waits'); g.press(); ok(g.snapshot().need?.kind === 'serve', 'tossed');
+    if (wait != null) { run(g, wait); g.press(); } const n = { ...g.snapshot().need }; run(g, 1.2, () => g.snapshot().need?.kind !== 'serve'); return n; };
+  { const g = fresh(5, s4()); g.startMatch(ASEAN[0], true); ok(g.kudaOpen(), 'the kuda is open in an invitational match');
+    run(g, 6, () => g.snapshot().toss); g.press(); const m0 = g.marks().kuda; ok(m0 && !m0.open, 'the gold ring waits, dim, after the toss');
+    run(g, .35); ok(g.marks().kuda?.open, 'then opens 0.7 s before the kick'); g.press(); const n = g.snapshot().need; ok(n.kuda && !n.early && /^Kuda/.test(g.call), 'Space on the gold ring calls the kuda');
+    let pose = false; run(g, 1.2, () => (pose ||= g.viewNow().actors.some((a) => a.pose === 'kuda'), false));
+    ok(pose, 'the teammate kicks the kuda pose'); eq(g.G.st.kudas, 1, 'and it counts'); ok(g.P.kuda, 'the save remembers a kuda was served'); }
+  { const g = fresh(5, s4()); g.startMatch(ASEAN[0], true); const n = serve(g, .05); ok(n.early && !n.kuda, 'Space straight after the toss is too early'); ok(g.G.st.kudas === 0 && !g.P.kuda, 'a normal serve, no kuda');
+  }
+  { const g = fresh(5, s4()); g.startMatch(ASEAN[0], true); const n = serve(g, null); ok(!n.kuda && !n.early && g.G.st.kudas === 0, 'no second Space: a normal serve'); }
+  { const g = fresh(5, s4({ beaten: { ...s4().beaten, heron: false } })); g.startMatch(CUP[2], false); ok(!g.kudaOpen(), 'not before the cup is won'); const n = serve(g, .4); ok(!n.kuda && !n.early && !g.marks().kuda, 'Space after the toss does nothing then'); }
+  { const g = fresh(6, s4()); g.startMatch(ASEAN[0], true); run(g, 6, () => h0(g)); function h0(x) { return x.snapshot().need?.kind === 'serve' && x.snapshot().need.lob; }
+    const n = g.snapshot().need; ok(n?.lob, 'an idle server lobs'); run(g, .3); g.press(); ok(!g.snapshot().need?.kuda && !g.marks().kuda, 'and a lob cannot be a kuda'); }
+  // the ticker teaches it once, at our serve, until one is served
+  { const g = fresh(5, s4()); g.startMatch(ASEAN[1], true); ok(run(g, 6, () => /kuda/i.test(g.ticker?.text || '')), 'the ticker teaches the kuda');
+    const h = fresh(5, s4({ kuda: true })); h.startMatch(ASEAN[1], true); ok(!run(h, 6, () => /New: the kuda/.test(h.ticker?.text || '')), 'not once a kuda has been served'); }
+  // a kuda ace counts as an ace and a kuda ace, with its replay and the crowd on its feet
+  { const g = fresh(5, s4()); g.startMatch(ASEAN[0], true); g.point(true, 'Kuda ace!', { kind: 'kuda' }); eq([g.G.st.aces, g.G.st.kudaAces], [1, 1], 'a kuda ace is both'); }
+  // the week-one challenge: five kudas; the bonuses
+  { const g = fresh(5, s4()); const c0 = g.P.coins; g.startMatch(ASEAN[0], true); drain(g); g.G.st.kudas = 5; eq(g.challengeGot('kudas'), 5);
+    for (let i = 0; i < 21; i++) g.point(true, 'x'); run(g, 3); const r = drain(g).find((e) => e.type === 'result');
+    ok(r && r.won && r.challenge.done && r.challenge.first && r.challenge.bonus === 30 && g.P.stars.tarsier && g.P.beaten.tarsier, 'five kudas and a win: the star and 30 coins');
+    ok(g.P.coins - c0 >= 60 + 30, 'and the 60-coin week bonus'); ok(!g.G.bo3, 'invitational weeks are single games to 21'); }
+  // the kuda drill: on its own, after the seven; three kudas complete it; the seven drills and their coins untouched
+  { const g = fresh(9, s4()); eq(DRILLS.length, 7, 'still seven drills'); g.startDrills(DRILLS.length); g.drillsReady(DRILLS.length); g.drillStart(); eq(g.G.drill.id, 'kuda'); ok(g.kudaOpen(), 'the drill opens the kuda');
+    const c0 = g.P.coins; let n = 0;
+    for (let k = 0; k < 6 && g.G.drill.got < 3; k++) { ok(run(g, 6, () => g.snapshot().toss), 'the drill waits for the toss'); g.press(); run(g, .4); g.press(); run(g, 3, () => drain(g).some((e) => e.type === 'drillComplete') || g.snapshot().toss); n++; }
+    eq([g.G.drill.got, n], [3, 3], 'three kudas, three tries'); g.drillDone(DRILLS.length); const e = drain(g).find((x) => x.type === 'kudaDrillDone');
+    ok(e && e.first && g.P.kudaDrill && !g.P.drills && g.P.coins === c0, 'the kuda drill done: saved, no coins, the main drills untouched'); }
+  { const g = fresh(9); g.startDrills(DRILLS.length); g.drillsReady(DRILLS.length); g.drillStart(); ok(g.kudaOpen(), 'the drill teaches the kuda whatever the save');
+    run(g, 6, () => g.snapshot().toss); g.press(); g.press(); ok(/Too early for the kuda/.test(g.call), 'an early press says so: ' + g.call);
+    ok(run(g, 3, () => /^Too early: wait for the gold ring/.test(g.call)) && g.G.drill.got === 0, 'and fails the try, saying why'); }
+  // a bot plays each week: every new sprite shows every pose it has
+  { const { makeBot, PROF } = globalThis.__bot, seen = {};
+    const { POSES } = await import('../.checks/takraw-game.js');
+    for (const [i, c] of ASEAN.entries()) for (let j = 0; j < 3 && (j === 0 || POSES.some((p) => !seen[c.spr].has(p))); j++) { const t = fresh(40 + i + 10 * j, s4({ shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 })); t.beforeStep = makeBot(t, PROF.casual, rng(51 + i + 10 * j), 0, 1); t.startMatch(c, true);
+      for (let k = 0; k < 120 * 60 * 12 && t.G.run; k++) { t.step(1 / 120); drain(t); if (k % 6 === 0) for (const a of t.viewNow().actors) if (ASEAN.some((x) => x.spr === a.spr) || a.pose === 'kuda') (seen[a.spr] ||= new Set()).add(a.pose); } }
+    for (const c of ASEAN) eq(POSES.filter((p) => !seen[c.spr].has(p)), [], `the ${c.spr} shows every pose in a bot match`);
+    ok(seen.squirrel?.has('kuda'), 'the teammate kicks the kuda in a bot match'); }
 }
 /* the announcer's voice (12-12-2026): every CALL line has a recorded clip, and every clip listed is on disk */
 { const { VOICE } = await import('../.checks/takraw-data.js'); const { existsSync } = await import('node:fs');

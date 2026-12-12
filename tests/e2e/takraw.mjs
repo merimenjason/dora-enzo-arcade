@@ -673,7 +673,13 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
     await p.click('#rC'); while ((await tk(p)).overlay === 'talk') await p.click('#tN');
     ok((await tk(p)).overlay === 'cupFinale' && await p.locator('#cupH').isVisible(), 'winning the final plays the cup finale');
     await readable(p, 'cup finale'); await shot(p, 'cup-finale');
-    await p.click('#fB'); ok((await tk(p)).overlay === 'league', 'and back to the league, the game goes on');
+    // season four's invitation, then the coach's card for the kuda serve, then the league with season four open
+    await p.click('#fB'); ok((await tk(p)).overlay === 'talk' && /Bangkok/.test(await p.locator('.tk-line').textContent()), 'Continue: the invitation from Bangkok');
+    await readable(p, 'invitation'); await shot(p, 'asean-invite');
+    for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) await p.click('#tN');
+    ok((await tk(p)).overlay === 'kuda' && /gold/.test(await p.locator('#kudaHow').textContent()), 'then the coach\'s card for the kuda serve');
+    await readable(p, 'kuda card'); await shot(p, 'kuda-card');
+    await p.click('#kL'); ok((await tk(p)).overlay === 'league' && await p.locator('#s4h').isVisible(), 'and the league, season four open: the game goes on');
   } else ok(false, 'good bot lost the final, the cup finale untested');
   // Quick match: the stadium and the cup clubs, one game to 21
   await p.click('#bk'); await p.click('#mQuick');
@@ -682,6 +688,106 @@ const canvasPng = async (p, f) => { if (!SHOTS) return; const { writeFileSync } 
   const q = await until(p, (s) => s.run, 20000); ok(q && q.venue === 'stadium' && !q.bo3 && !(await p.locator('#bugSet').count()), 'a quick match at the stadium is one game to 21');
   ok(/Stadium friendly/.test(await p.locator('#bugTop').textContent()), 'and the scorebug calls it a friendly');
   await p.close();
+}
+/* 15. season four (12-12-2026): a save with the cup won. The league's invitational, the kuda drill played the way a
+   first-timer would (toss, then Space a moment after the gold ring shows), week one's story cards with the captain,
+   a kuda served in the match, the help line, Kuching and Bangkok in Quick match, and the final won to its finale */
+{
+  const s4 = { coins: 300, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'tupai', beaten: Object.fromEntries(['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron'].map((c) => [c, true])) };
+  const p = await page(s4, 1);
+  ok(/ASEAN invitational · Week 1/.test(await p.locator('main').innerText()), 'the menu points at the invitational, week 1');
+  await p.click('#mStory'); ok(await p.locator('#s4h').isVisible() && !(await p.locator('#s4lock').count()), 'the league opens on season four');
+  ok(await p.locator('[data-c="17"]').isEnabled() && !(await p.locator('[data-c="18"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  await readable(p, 'league, season four'); await shot(p, 'league-s4');
+  // the kuda drill, by hand: Space to toss, then Space again once the ring turns gold (plus a human's 0.12 s)
+  const KUDA = () => { let st = {}; window.__tkBot = () => { const s = window.__tk(); if (!s.run || s.overlay) return; const sp = () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); };
+    if (s.toss) { if (!st.t) st.t = s.clock + .5; if (s.clock >= st.t) { st = {}; sp(); } return; }
+    const n = s.need; if (n && n.kind === 'serve' && !n.kuda && !n.early && !n.lob && st.k !== n.Tc && s.clock >= n.kudaAt + .12) { st.k = n.Tc; sp(); } }; };
+  await p.click('#kD'); const di = await until(p, (s) => s.overlay === 'drill', 20000);
+  ok(di && /Kuda drill/.test(await p.locator('.tk-who').textContent()) && !(await p.locator('#dK').count()) && !(await p.locator('.tk-prog').count()), 'the kuda drill card: on its own, no Skip, no progress dots');
+  await readable(p, 'kuda drill card'); await shot(p, 'kuda-drill-card');
+  await p.click('#dM'); ok((await tk(p)).overlay === 'menu', 'Menu on the kuda drill card goes to the menu');
+  await p.click('#mStory'); await p.click('#kD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  ok(!!(await until(p, (s) => s.run && s.toss, 15000)), 'Start drill: Enzo waits to toss');
+  await p.keyboard.press('Escape'); ok(!!(await until(p, (s) => s.overlay === 'pause', 5000)) && /Leave training/.test(await p.locator('#pQ').innerText()), 'Esc pauses the kuda drill');
+  await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await saveOf(p)).kudaDrill, 'Leave training: back to the menu, the drill not done');
+  await p.click('#mStory'); await p.click('#kD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  await p.evaluate(KUDA); let ring = false;
+  for (let i = 0; i < 400 && (await tk(p)).overlay !== 'kudaDone'; i++) { const s = await tk(p); if (!ring && s.need?.kind === 'serve' && s.clock >= s.need.kudaAt) { ring = true; await canvasPng(p, 'kuda-ring'); } await p.waitForTimeout(100); }
+  ok((await tk(p)).overlay === 'kudaDone' && (await saveOf(p)).kudaDrill, 'three kuda serves complete the drill, and the save keeps it');
+  await p.evaluate(() => { window.__tkBot = null; }); await readable(p, 'kuda drill done'); await shot(p, 'kuda-done');
+  await p.click('#kR'); ok(!!(await until(p, (s) => s.overlay === 'drill', 20000)), 'Again: the kuda drill card once more');
+  await p.click('#dS'); await p.evaluate(KUDA);
+  ok(!!(await until(p, (s) => s.overlay === 'kudaDone', 90000)), 'and the drill plays again to the end');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#dL'); ok((await tk(p)).overlay === 'league' && /Done/.test(await p.locator('#kD').innerText()), 'back to the invitational, the drill marked done');
+  // week one: the story cards, the captain's portrait, the challenge
+  await p.click('[data-c="17"]'); ok((await tk(p)).overlay === 'talk' && /Bohol Tarsiers/.test(await p.locator('.tk-line').textContent()), 'week one opens on its story cards');
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Mamag/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await p.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && /cap-tarsier/.test(im.src))), 'Mamag speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's4-captain'); }
+    if (await p.locator('#chal').count()) ok(/Kuda serves/i.test(await p.locator('#chal').textContent()) && /30 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: kuda serves, 30 bonus coins');
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'home' && !m.bo3, 'week one is at home, one game to 21');
+  ok(await p.locator('#helpKuda').isVisible() && /gold ring/.test(await p.locator('#helpKuda').innerText()), 'the help line has the kuda');
+  await p.evaluate(BOT, casual); await p.evaluate(KUDA);
+  const k = await until(p, (s) => s.drawn.actors && Object.values(s.drawn.actors).some((a) => /-kuda$/.test(a || '')), 90000);
+  ok(!!k, 'a kuda is served in the match, the teammate drawn in the kuda pose'); if (k) { await shot(p, 's4-kuda-match'); await canvasPng(p, 's4-kuda-canvas'); }
+  await readable(p, 'week one match');
+  await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  // Quick match: Kuching (low roof) and Bangkok, against the invitational clubs
+  await p.click('#mQuick'); ok(await p.locator('#qv-kuching').isVisible() && await p.locator('#qv-bangkok').isVisible() && /ASEAN club/.test(await p.locator('[data-c="13"]').textContent()), 'Quick match offers Kuching, Bangkok and the invitational clubs');
+  await readable(p, 'quick with the invitational'); await shot(p, 'quick-s4');
+  for (const [v, c] of [['kuching', 12], ['bangkok', 13]]) {
+    await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
+    ok(q && q.venue === v && !q.bo3, `a quick match in ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
+  }
+  await p.click('#bk'); await p.close();
+  // the final, with weeks 1–3 won: Bangkok, then the finale
+  const f = await page({ ...s4, beaten: { ...s4.beaten, tarsier: true, tiger: true, orangutan: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="20"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (s) => s.run, 20000); ok(s0 && s0.venue === 'bangkok', 'the final is in Bangkok');
+  await f.evaluate(BOT, good); await f.evaluate(() => { const b = window.__tkBot; let st = {}; window.__tkBot = () => { b(); const s = window.__tk(); const n = s.need; if (s.run && !s.overlay && n && n.kind === 'serve' && !n.kuda && !n.early && !n.lob && st.k !== n.Tc && s.clock >= n.kudaAt + .12) { st.k = n.Tc; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); } }; });
+  const r = await until(f, (s) => s.overlay === 'result', 600000);
+  if (r) { await readable(f, 'invitational result'); await shot(f, 's4-result');
+    const sheet = await f.locator('#box').innerText(); ok(/Kuda serves/.test(sheet) && /\d+ \(\d+ aces?\)/.test(sheet), 'the stats sheet has the kuda serves row'); }
+  if (r && r.us > r.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'aseanFinale' && await f.locator('#aseanH').isVisible() && await f.locator('#aseanImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the invitational finale');
+    await readable(f, 'invitational finale'); await shot(f, 'asean-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+  } else ok(false, 'good bot lost the invitational final, the finale untested');
+  await f.close();
+  // the other three captains and the away intro cards, from a save one week short of each
+  for (const [c, n, who, venue] of [[18, ['tarsier'], 'Pak Belang', null], [19, ['tarsier', 'tiger'], 'Tuai', /Away · Kuching hall, low roof/], [20, ['tarsier', 'tiger', 'orangutan'], 'Wichien', /Nimibutr Stadium, Bangkok/]]) {
+    const q = await page({ ...s4, beaten: { ...s4.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 16}: its story cards`);
+    if (venue) ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the court: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await q.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480)), `${who} speaks with his portrait`);
+        await readable(q, `${who}'s card`); await shot(q, `s4-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 16} match`); await shot(q, `s4-match-${c}`);
+    await q.close();
+  }
+  // the kuda card's own button: win the cup final once more on a fresh copy, then Try the kuda drill from the card
+  const t = await page({ ...s4, beaten: { ...s4.beaten, heron: false } }, 8);
+  await t.click('#mStory'); await t.click('[data-c="16"]'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+  await until(t, (s) => s.run, 20000); await t.evaluate(BOT, good);
+  const rr = await until(t, (s) => s.overlay === 'result', 600000);
+  if (rr && rr.won.us > rr.won.them) {
+    await t.evaluate(() => { window.__tkBot = null; });
+    await t.click('#rC'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+    await t.click('#fB'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+    ok((await tk(t)).overlay === 'kuda', 'the kuda card again'); await t.click('#kT');
+    ok(!!(await until(t, (s) => s.overlay === 'drill', 20000)) && /Kuda drill/.test(await t.locator('.tk-who').textContent()), 'Try the kuda drill opens its card');
+    await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.toss && s.venue === 'home', 15000)), 'and the drill starts at home, not the stadium');
+  } else ok(false, 'good bot lost the cup final, the kuda card button untested');
+  await t.close();
 }
 /* 14. the side-grade shoes (11-12-2026): with a champion's save, buy Nanyang, Adidas and Vans, wear each and see
    Dora and Enzo in its look on court, swap back to Mizuno for free; every shop card shows its numbers, readably */

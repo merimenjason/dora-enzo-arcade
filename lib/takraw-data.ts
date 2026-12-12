@@ -36,8 +36,10 @@ export const HINT = {
   aim: 'hold ← or → as you press Space to spike',
   drop: 'hold ↓ as you press Space to spike',
   block: 'move Dora into the red lane, then press Space as the lane by the net turns gold',
+  /** the kuda serve (season four): a second Space after the toss, while the serve ring is gold */
+  kuda: 'after the toss, press Space again while the serve ring is gold',
 };
-export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -213,7 +215,7 @@ export const DRILLS: Drill[] = [
  {id:'block', title:'Drill 6 · Block', goal:2, txt:'An otter will spike down the red lane. Move Dora into the red lane, then press Space as the lane by the net turns gold: that is the kick.'},
  {id:'serve', title:'Drill 7 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Hold ← or → to aim at the glowing corner and press Space: Enzo tosses and Tupai serves by himself.'}];
 
-export const CALL: Record<CallKind, string[]> = {
+export const CALL: Record<Exclude<CallKind, 'kuda'>, string[]> = {
  kill:['Wah, kill shot!','Down the line, unstoppable!','Nobody move, nobody get hurt.','That one, cannot save one.'],
  gunting:['GUNTING! The scissor kick!','Gunting! Like the old days!','Scissor kick! The crowd is on its feet!'],
  sunback:['Sunback! Backwards over her head!','The horse kick! Nobody read that one.','Sunback! The whole crowd is standing!'],
@@ -238,6 +240,10 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  setQuick:['Quick set, here it comes!','Fast set, no time to block!'],
  spike:['Big hit coming!','Here comes the spike!','Watch the block, watch the block!'],
  long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'] };
+
+/** Uncle Lim's kuda lines (season four), waiting for their Puck clips (the TTS quota ran out on 12-12-2026): until
+ *  they are recorded and moved into CALL, a kuda ace gets the ace lines, which are voiced */
+export const CALL_KUDA = ['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'];
 
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
  *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows
@@ -267,15 +273,18 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
-export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null }
+/** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
+export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null; courtside?: boolean; rain?: boolean }
 export const VENUES: Record<VenueId, Venue> = {
   home: { id: 'home', name: 'Toa Payoh CC', short: 'Home', txt: 'Our own court under the pavilion roof.', flight: 1, lowRoof: false, img: null },
-  voiddeck: { id: 'voiddeck', name: 'the Blk 92 void deck', short: 'Void deck, in the rain', txt: 'Open air, and raining: the ball is heavy and drops faster, for both sides.', flight: .9, lowRoof: false, img: '/takraw/venue-voiddeck.webp' },
+  voiddeck: { id: 'voiddeck', name: 'the Blk 92 void deck', short: 'Void deck, in the rain', txt: 'Open air, and raining: the ball is heavy and drops faster, for both sides.', flight: .9, lowRoof: false, img: '/takraw/venue-voiddeck.webp', rain: true },
   hall: { id: 'hall', name: 'Bartley Secondary school hall', short: 'School hall, low roof', txt: 'A low roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-hall.webp' },
-  stadium: { id: 'stadium', name: 'the Singapore Indoor Stadium', short: 'Singapore Indoor Stadium', txt: 'The national cup, live on TV, in front of a packed stadium. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-stadium.webp' },
+  stadium: { id: 'stadium', name: 'the Singapore Indoor Stadium', short: 'Singapore Indoor Stadium', txt: 'The national cup, live on TV, in front of a packed stadium. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-stadium.webp', courtside: true },
+  kuching: { id: 'kuching', name: 'Kampung Siol Kandis hall, Kuching', short: 'Kuching hall, low roof', txt: 'A kampung hall in Kuching with a low wooden roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-kuching.webp' },
+  bangkok: { id: 'bangkok', name: 'Nimibutr Stadium, Bangkok', short: 'Nimibutr Stadium, Bangkok', txt: 'The invitational final, in a packed Bangkok arena. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-bangkok.webp', courtside: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -295,11 +304,11 @@ export const CUP: Club[] = [
   twist:'The patient hunters: they stand still, then strike. Two hitters, fakes, the fastest spikes in the cup, and long legs that dig almost anything.',
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
-/** which season a story club belongs to: the cup is three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+/** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
+export const seasonOf = (id: string) => (ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
-export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50 };
-export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25 };
+export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60 };
+export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30 };
 export const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
 for (const c of CUP) VENUE_OF[c.id] = 'stadium';
 
@@ -350,3 +359,72 @@ export const SET_CALL = {
   setPoint: ['Set point!', 'One more for the set!'],
   matchPoint: ['Match point!', 'One point from the next round!'],
 };
+
+/* ---------- season four: the ASEAN club invitational ---------- */
+/* Opens once the cup final (the Herons) is won. The Geckos kept their promise and brought the whole of Bangkok: four
+   clubs from four cities, every one an animal native to it. Toa Payoh hosts weeks 1 and 2, then travels to Kuching and
+   Bangkok. Games are to 21 again; the one new thing is the kuda serve (see `kuda` in the engine). The clubs only mix
+   tricks the league already taught. */
+export const ASEAN: Club[] = [
+ {id:'tarsier', name:'Bohol Tarsiers', short:'Tarsiers', spr:'tarsier', hm:1.05, col:'#2f5fd0', cap:'Mamag', capImg:'/takraw/cap-tarsier.jpg',
+  twist:'Huge eyes, tiny bodies: their short block never reaches a perfect spike, and they drop it short. Try the kuda serve.',
+  p:{dig:0.96, srv:.94, guess:.7, stuff:.85, shortBlock:true, err:.015, drop:.35, spikeT:0.4, aim:0.85, spd:4.6}},
+ {id:'tiger', name:'Kuala Lumpur Tigers', short:'Tigers', spr:'tiger', hm:1.5, col:'#e0a020', cap:'Pak Belang', capImg:'/takraw/cap-tiger.jpg',
+  twist:'The pounce: either tiger can spike, hard and fast. Stand in the red lane early and block.',
+  p:{dig:0.975, srv:.95, guess:.75, stuff:.9, err:.012, drop:.08, spikeT:0.37, aim:0.88, spd:4.6, twoHitters:true}},
+ {id:'orangutan', name:'Kuching Orangutans', short:'Orangutans', spr:'orangutan', hm:1.6, col:'#d8b020', cap:'Tuai', capImg:'/takraw/cap-orangutan.jpg',
+  twist:'Long arms: they reach every lane at the net and stuff almost anything, and dig what gets past. Quick sets beat the long arms; kuda serves beat the slow feet.',
+  p:{dig:0.997, srv:.975, guess:.95, stuff:.97, err:.005, drop:.12, spikeT:0.345, aim:0.92, spd:4.4}},
+ {id:'siamese', name:'Bangkok Siamese', short:'Siamese', spr:'siamese', hm:1.3, col:'#1d2d6b', cap:'Wichien', capImg:'/takraw/cap-siamese.jpg',
+  twist:'The home of takraw: two hitters, fakes, a lane that drifts and steep serves. Everything at once.',
+  p:{dig:0.997, srv:.98, guess:.92, stuff:.95, err:.004, drop:.08, spikeT:0.335, aim:0.95, spd:4.8, twoHitters:true, fake:.4, retarget:true, steep:true}}];
+ALL_CLUBS.push(...ASEAN);
+export const ASEAN_WEEKS = ['Week 1', 'Week 2', 'Week 3', 'Final'];
+VENUE_OF.orangutan = 'kuching'; VENUE_OF.siamese = 'bangkok';
+
+/* after the cup final is won the first time: the invitation */
+export const ASEAN_INVITE: Line[] = [
+  ['coach','Another letter. This one is from Bangkok. The Geckos kept their promise.'],
+  ['tukae','I told you, coach. They are bringing the whole of Bangkok. And Bohol, and Kuala Lumpur, and Kuching.'],
+  ['coach','The ASEAN club invitational. Four clubs, four cities. We host the first two weeks, then we travel.'],
+  ['duo','Kuching! Bangkok! Do the neighbours come too?'],
+  ['coach','The auntie already booked the bus. Lose a week and we play it again. Now, one new thing before we start.']];
+/* the coach's card for the kuda serve, played after the invitation; offers the kuda drill */
+export const KUDA_CARD: Line[] = [
+  ['coach','The kuda serve. Kuda means horse: the server kicks up and over like a horse, and the ball comes fast and flat.'],
+  ['coach','Press Space to toss as always. Then watch the serve ring: when it turns gold, press Space again. That is the kuda.'],
+  ['coach','Too early and it is a normal serve. Leave it and it is a normal serve too. No running, no aiming, just the timing. Try the kuda drill.']];
+export const KUDA_DRILL = {id:'kuda' as const, title:'Kuda drill · The horse-kick serve', goal:3, txt:`Serve three kuda serves. Press Space to toss, then, ${HINT.kuda.slice(15)}: the teammate at the back kicks it up and over, fast and flat.`};
+
+STORY.tarsier = {title:'The invitational · Week 1 · Big eyes', intro:[
+  ['coach','The ASEAN club invitational, at our own court. First, the Bohol Tarsiers from the Philippines.'],
+  ['cap','Mamag. We are small, but we see everything. Every twitch.'],
+  ['coach','Their block is short: a perfect spike always gets over it. And they drop it short, so keep the back awake.'],
+  ['coach','Tonight, try the kuda: Space to toss, then Space again when the serve ring turns gold.']],
+  win:[['cap','So fast, the kuda. Even our eyes could not follow it.'],['coach','One down. Next week, Kuala Lumpur. Tigers.']],
+  lose:[['coach','They saw it all coming. Toss, wait for the gold ring, Space again: the kuda is too fast to read. Again.']]};
+STORY.tiger = {title:'The invitational · Week 2 · The pounce', intro:[
+  ['cap','Pak Belang, from Kuala Lumpur. We do not tap the ball. We pounce on it.'],
+  ['tukae','Two hitters, like my old Geckos. Watch which tiger steps in, and stand in the red lane early.'],
+  ['coach','Block them and the spikes stop. Serve kuda and they never get to spike at all.']],
+  win:[['cap','Hah! A good hunt. See you in Kuching.'],['coach','Pack your bags. Next week we play away, in Kuching.']],
+  lose:[['coach','They pounced first. Move Dora into the red lane, then Space as it turns gold. Again.']]};
+STORY.orangutan = {title:'The invitational · Week 3 · Long arms, Kuching', intro:[
+  ['coach','Kuching, Sarawak. A kampung hall with a low wooden roof. You know what that means.'],
+  ['duo','No high sets!'],
+  ['cap','Tuai. Selamat datang. My arms reach every lane of the net. Take your time.'],
+  ['coach','The long arms read every spike and stuff it. Set quick: the blockers rarely get there. And their feet are slow, so serve kuda.']],
+  win:[['cap','Fast feet beat long arms. Go to Bangkok and win it, little ones.'],['coach','The final. Bangkok. The home of takraw.']],
+  lose:[['coach','The long arms got you. Set quick, and they cannot get up in time to block. Kuda serves where their feet cannot reach. Again.']]};
+STORY.siamese = {title:'The invitational · Final · The home of takraw', intro:[
+  ['coach','Nimibutr Stadium, Bangkok. They have played takraw here for hundreds of years.'],
+  ['cap','Wichien. The Geckos told us about you. Show us, Singapore.'],
+  ['tukae','Two hitters, fakes, a lane that drifts and steep serves. Everything you have beaten, all at once.'],
+  ['coach','And you have the kuda. Toss, gold ring, Space. Go and win it for Toa Payoh.']],
+  win:[['cap','Beautiful. You play like you were born here. Come back next year.'],['tukae','I promised them all of Bangkok. I did not promise them a win.'],['coach','ASEAN club champions. From one void deck in Toa Payoh. Remember tonight.']],
+  lose:[['coach','So close. Wait for the drifting lane to settle, then block. And keep serving kuda. Again.']]};
+
+CHALLENGES.tarsier = { txt: `Show them the horse: serve 5 kuda serves (${HINT.kuda}).`, stat: 'kudas', n: 5 };
+CHALLENGES.tiger = { txt: 'Stop the pounce: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
+CHALLENGES.orangutan = { txt: `Under the long arms: play 4 quick sets (${HINT.quick}).`, stat: 'quick', n: 4 };
+CHALLENGES.siamese = { txt: 'No doubt about it: win the final by 5 or more.', stat: 'margin', n: 5 };
