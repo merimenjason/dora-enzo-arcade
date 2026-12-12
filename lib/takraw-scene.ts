@@ -1,7 +1,7 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
 import { CROWD, CROWD_POSES, NZ, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
-import { PROPS, UPGRADES, VENUES, type VenueId } from './takraw-data';
+import { PROPS, STAND_CROWD, UPGRADES, VENUES, type VenueId } from './takraw-data';
 
 export const IMG: Record<string, HTMLImageElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
@@ -17,10 +17,12 @@ export function loadSet(sprs: string[], poses: string[]) {
 }
 
 /** the competition ball and the bench props, from the shop's own paintings */
-export function loadKit() { return Promise.all([loadImg('ballpro', '/takraw/ballpro.webp'), ...PROPS.map((k) => loadImg('prop-' + k, UPGRADES.find((u) => u.id === k)!.img))]); }
+export function loadKit() { return Promise.all([loadImg('ballpro', '/takraw/ballpro.webp'), ...[...PROPS, ...HOME_PROPS].map((k) => loadImg('prop-' + k, UPGRADES.find((u) => u.id === k)!.img))]); }
+/** the home court upgrades drawn on the court, from the shop's own paintings */
+const HOME_PROPS = ['leds', 'stall'] as const;
 /** what the last frame drew, for the browser tests: each actor's image key, the ball's, and the props */
-export const DRAWN: { actors: Record<string, string>; ball: string; props: string[]; at?: { x: number; y: number; r: number } } = { actors: {}, ball: '', props: [] };
-export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...CROWD.flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
+export const DRAWN: { actors: Record<string, string>; ball: string; props: string[]; crowd: string[]; at?: { x: number; y: number; r: number } } = { actors: {}, ball: '', props: [], crowd: [] };
+export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...[...CROWD, ...STAND_CROWD].flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
 /** an away court's painted surroundings: transparent over the court and the floor beside it, so the lines that
  *  `proj` was measured from are court.jpg's own pixels */
 export function loadVenue(v: VenueId) { const src = VENUES[v].img; return src ? loadImg('venue-' + v, src) : Promise.resolve(true); }
@@ -50,11 +52,21 @@ export const SPOTS_STADIUM: Record<string, { x: number; y: number; h: number; la
   rider: { x: 1170, y: 396, h: 102, lag: .08 },
   cat: { x: 1244, y: 400, h: 42, lag: .55 },
 };
+/** the bigger stand's neighbours, one a level, on the benches' free places; at home only, with the whole crowd in */
+export const SPOTS_HOME: Record<string, { x: number; y: number; h: number; lag: number }> = {
+  makcik: { x: 1050, y: 338, h: 84, lag: .1 },
+  ahgong: { x: 590, y: 242, h: 96, lag: .35 },
+  student: { x: 395, y: 312, h: 80, lag: .03 },
+};
 function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
-  const c = g.crowd(), t = g.clock, st = !!VENUES[g.G.venue].courtside, spots = st ? SPOTS_STADIUM : SPOTS;
+  const c = g.crowd(), t = g.clock, st = !!VENUES[g.G.venue].courtside, spots: Record<string, { x: number; y: number; h: number; lag: number }> = st ? SPOTS_STADIUM : { ...SPOTS, ...SPOTS_HOME };
   if (IMG.stand && !st) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
-  CROWD.slice(0, c.n).forEach((k, i) => {
+  const extra = g.G.venue === 'home' && c.n === CROWD.length ? STAND_CROWD.slice(0, g.P.stand) : [];
+  DRAWN.crowd = [];
+  // the extra neighbours sit behind the first six, so they are drawn first, from the top bench down
+  [...extra.map((k) => ({ k, i: CROWD.length + STAND_CROWD.indexOf(k) })).sort((a, b) => spots[a.k].y - spots[b.k].y), ...CROWD.slice(0, c.n).map((k, i) => ({ k, i }))].forEach(({ k, i }) => {
     const s = spots[k], base = IMG[`crowd-${k}-watch`]; if (!base) return;
+    DRAWN.crowd.push(k);
     const mood = c.mood !== 'watch' && c.since >= s.lag ? c.mood : 'watch', im = IMG[`crowd-${k}-${mood}`] || base;
     const f = s.h / base.height, w = im.width * f, h = im.height * f;
     // cheering and standing ones bounce, clapping ones bob in time; the cat only stretches
@@ -216,6 +228,34 @@ function drawProps(cx: CanvasRenderingContext2D, g: Takraw) {
     cx.drawImage(im, s.x - w / 2, s.y - s.h, w, s.h); DRAWN.props.push(k);
   }
 }
+/** the LED court lights (`leds`, at home only): each level swaps two of the pavilion's warm floodlights for cool LED
+ *  panels, from the middle out, each with a soft cool-white wash on the court; canvas pixels of the old lamps */
+export const LED_SPOTS = [[{ x: 544, y: 84 }, { x: 997, y: 84 }], [{ x: 237, y: 166 }, { x: 1300, y: 166 }], [{ x: 87, y: 116 }, { x: 1450, y: 116 }]];
+/** the kopi stall (`stall`, at home only): on the floor right of our half, by the near net post */
+export const STALL_SPOT = { x: 1450, y: 694, h: 140 };
+function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
+  if (g.G.venue !== 'home') return;
+  const L = IMG['prop-leds'], lv = Math.min(LED_SPOTS.length, g.P.leds || 0);
+  if (L && lv > 0) {
+    cx.save(); cx.globalCompositeOperation = 'screen';
+    const wash = cx.createLinearGradient(0, 80, 0, 1024); wash.addColorStop(0, `rgba(200,225,255,${.05 * lv})`); wash.addColorStop(1, 'rgba(200,225,255,0)');
+    cx.fillStyle = wash; cx.fillRect(0, 0, 1536, 1024); cx.restore();
+    for (const p of LED_SPOTS.slice(0, lv).flat()) {
+      const h = 44, w = L.width * h / L.height;
+      cx.save(); cx.globalCompositeOperation = 'screen';
+      const gr = cx.createRadialGradient(p.x, p.y + 10, 0, p.x, p.y + 10, 90); gr.addColorStop(0, 'rgba(225,240,255,.55)'); gr.addColorStop(1, 'rgba(225,240,255,0)');
+      cx.fillStyle = gr; cx.beginPath(); cx.arc(p.x, p.y + 10, 90, 0, 7); cx.fill(); cx.restore();
+      cx.drawImage(L, p.x - w / 2, p.y - h / 2, w, h);
+    }
+    DRAWN.props.push('leds');
+  }
+  const S = IMG['prop-stall'];
+  if (S && g.P.stall > 0) {
+    const s = STALL_SPOT, w = S.width * s.h / S.height;
+    cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(s.x, s.y, w * .5, s.h * .07, 0, 0, 7); cx.fill();
+    cx.drawImage(S, s.x - w / 2, s.y - s.h, w, s.h); DRAWN.props.push('stall');
+  }
+}
 /** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
 export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean) {
   cx.save();
@@ -228,6 +268,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (VENUES[venue].rain) drawWet(cx, view.t);
   drawCrowd(cx, g);
   drawProps(cx, g);
+  drawHome(cx, g);
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);
