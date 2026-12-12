@@ -693,6 +693,19 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 { const { VOICE } = await import('../.checks/takraw-data.js'); const { existsSync } = await import('node:fs');
   for (const t of [...Object.values(CALL).flat(), 'Game, set and match to Toa Payoh!']) ok(VOICE[t], `a clip for "${t}"`);
   for (const f of Object.values(VOICE)) ok(existsSync(new URL('../public' + f, import.meta.url)), `the clip ${f} is on disk`); }
+/* the announcer in the rally (12-12-2026): mid-rally lines, spoken only, spaced out, from no dice; every one has a clip */
+{ const { VOICE, RALLY_CALL } = await import('../.checks/takraw-data.js'); const { makeBot, PROF } = await import('./takraw-bot.mjs');
+  for (const t of Object.values(RALLY_CALL).flat()) ok(VOICE[t], `a clip for the rally line "${t}"`);
+  const play = (talk) => { const g = fresh(11); g.startMatch(CLUBS[1], false); g.beforeStep = makeBot(g, PROF.good, rng(3)); const lows = []; let t = 0, done = false;
+    for (let k = 0; k < 120 * 60 * 15 && !done; k++) { g.step(1 / 120); t += 1 / 120; for (const e of drain(g)) { if (e.type === 'result') done = true; if (talk && e.type === 'voice' && e.low) lows.push({ t, line: e.line }); } }
+    return { lows, us: g.G.us, them: g.G.them, log: g.G.log.join('|') }; };
+  const a = play(true), b = play(false), kinds = new Set(a.lows.map((x) => Object.keys(RALLY_CALL).find((k) => RALLY_CALL[k].includes(x.line))));
+  ok(a.lows.length >= 15 && kinds.size >= 5, `he talks through the rallies: ${a.lows.length} lines of ${kinds.size} kinds (${[...kinds].join(', ')})`);
+  ok(a.lows.every((x, i) => i === 0 || x.t - a.lows[i - 1].t >= 2 - 1e-9), 'never two rally lines within 2 s');
+  ok(a.lows[0]?.t < .1 && RALLY_CALL.open.includes(a.lows[0].line), 'he opens the match');
+  ok(a.us === b.us && a.them === b.them && a.log === b.log, 'and the talk takes no dice: the same seed plays the same match');
+  const d = fresh(11); d.startDrills(0); d.drillsReady(0); d.drillStart(); let dv = 0; for (let k = 0; k < 120 * 30; k++) { d.step(1 / 120); dv += drain(d).filter((e) => e.type === 'voice' && e.low).length; }
+  ok(dv === 0, 'no rally talk in training'); }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

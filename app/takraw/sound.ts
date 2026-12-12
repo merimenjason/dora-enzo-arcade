@@ -5,10 +5,20 @@ import type { Sfx } from '@/lib/takraw-game';
 export class TakrawSound {
   private AC: AudioContext | null = null;
   private seed = 99;
-  constructor(public on: () => boolean) {}
+  private held = false;
+  /** `voices`: the announcer's clips, loaded as soon as there is sound so a line in the middle of a rally is never late */
+  constructor(public on: () => boolean, private voices: string[] = []) {}
   private r() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   /** after a click: make or wake the audio context */
-  audioOn() { if (!this.on()) return; try { if (!this.AC) this.AC = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); if (this.AC.state === 'suspended') this.AC.resume().catch(() => {}); } catch { this.AC = null; } }
+  audioOn() {
+    if (!this.on() || this.held) return;
+    try {
+      if (!this.AC) { this.AC = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); for (const v of this.voices) this.load(v); }
+      if (this.AC.state !== 'running' && this.AC.state !== 'closed') this.AC.resume().catch(() => {});   // suspended, or interrupted by the browser while the tab was hidden
+    } catch { this.AC = null; }
+  }
+  /** the pause screen: everything stops where it is, the announcer mid-word, and carries on from there on Resume */
+  hold(on: boolean) { this.held = on; if (on) this.AC?.suspend().catch(() => {}); else this.audioOn(); }
   private tone(f: number, d: number, type: OscillatorType, v: number, slide = 0, delay = 0) {
     const AC = this.AC!, t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
@@ -42,17 +52,26 @@ export class TakrawSound {
   }
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private voiceSrc: AudioBufferSourceNode | null = null;
-  /** the announcer: a recorded clip, loaded once; a new line cuts off the one still playing */
-  say(src: string) {
-    if (!this.on() || !this.AC || this.AC.state !== 'running') return;
-    const AC = this.AC;
+  private load(src: string) {
+    const AC = this.AC!;
     let p = this.clips.get(src);
     if (!p) { p = fetch(src).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((b) => AC.decodeAudioData(b)).catch(() => null); this.clips.set(src, p); }
-    p.then((buf) => {
+    return p;
+  }
+  /** the announcer: a recorded clip, loaded once. A point's call cuts off the line still playing; a `low` line (mid-rally)
+   *  is dropped instead if he is still talking, or if its clip is not loaded yet, since by then the moment has passed */
+  say(src: string, low = false) {
+    if (!this.on() || !this.AC || this.AC.state !== 'running') return;
+    if (low && this.voiceSrc) return;
+    const AC = this.AC, t0 = AC.currentTime;
+    this.load(src).then((buf) => {
       if (!buf || this.AC !== AC || !this.on()) return;
+      if (low && (this.voiceSrc || AC.currentTime - t0 > .3)) return;
       try { this.voiceSrc?.stop(); } catch { /* already ended */ }
       const s = AC.createBufferSource(), g = AC.createGain();
-      s.buffer = buf; g.gain.value = .9; s.connect(g).connect(AC.destination); s.start(); this.voiceSrc = s;
+      s.buffer = buf; g.gain.value = .9; s.connect(g).connect(AC.destination);
+      s.onended = () => { if (this.voiceSrc === s) this.voiceSrc = null; };
+      s.start(); this.voiceSrc = s;
     });
   }
   dispose() { this.AC?.close().catch(() => {}); this.AC = null; }

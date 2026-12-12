@@ -69,7 +69,7 @@ export default function TakrawPage() {
     const evs = G.events.splice(0); let dirty = false;
     for (const e of evs) {
       if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
-      else if (e.type === 'voice') { const f = VOICE[e.line]; if (f) soundRef.current?.say(f); }
+      else if (e.type === 'voice') { const f = VOICE[e.line]; if (f) soundRef.current?.say(f, e.low); }
       else if (e.type === 'save') { save(); dirty = true; }
       else if (e.type === 'hud') dirty = true;
       else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(e.from, e.label); }
@@ -139,13 +139,14 @@ export default function TakrawPage() {
   const cupFinale = () => setOver({ k: 'cupFinale' });
   const togglePause = () => {
     const RG = ragaRef.current;
-    if (RG) { if (!RG.R.run || RG.R.over) return; if (RG.R.paused) { RG.setPaused(false); closeBox(); } else { RG.setPaused(true); setOver({ k: 'pause' }); } return; }
+    const hold = (on: boolean) => soundRef.current?.hold(on);
+    if (RG) { if (!RG.R.run || RG.R.over) return; if (RG.R.paused) { RG.setPaused(false); hold(false); closeBox(); } else { RG.setPaused(true); hold(true); setOver({ k: 'pause' }); } return; }
     const G = g();
-    if (G.G.paused || overRef.current?.k === 'pause') { G.setPaused(false); closeBox(); return; }   // Resume always gets out
+    if (G.G.paused || overRef.current?.k === 'pause') { G.setPaused(false); hold(false); closeBox(); return; }   // Resume always gets out
     if (!G.G.run || G.G.over) return;
-    G.setPaused(true); setOver({ k: 'pause' });
+    G.setPaused(true); hold(true); setOver({ k: 'pause' });
   };
-  const leave = () => { const daily = !ragaRef.current && !!g().G.daily; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); };
+  const leave = () => { soundRef.current?.hold(false); const daily = !ragaRef.current && !!g().G.daily; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); };
 
   /* ---------- the engine, the loop and the keys ---------- */
   useEffect(() => {
@@ -153,7 +154,7 @@ export default function TakrawPage() {
     gRef.current = G;
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
-    soundRef.current = new TakrawSound(() => G.P.sound);
+    soundRef.current = new TakrawSound(() => G.P.sound, [...new Set(Object.values(VOICE))]);
     window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice(), at: DRAWN.at ?? null, marker: { ...MARKER } }, count: countRef.current });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
@@ -198,6 +199,7 @@ export default function TakrawPage() {
       return false;
     };
     const down = (e: KeyboardEvent) => {
+      if (e.isTrusted) audioOn();   // any key wakes sound the browser put to sleep (not while paused)
       const RG = ragaRef.current;
       if (RG) {   // the raga circle: Esc pauses, the arrows run Dora and pick the pass
         if (countRef.current) { if (GAMEKEYS.includes(e.code)) e.preventDefault(); return; }   // the 3-2-1
@@ -395,7 +397,7 @@ export default function TakrawPage() {
         <header><h1>Takraw</h1><p>{ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? 'Sepak raga circle · Blk 92 void deck · keep the ball off the ground' : gs?.daily && gs.mode === 'match' || over?.k === 'daily' || over?.k === 'dailyDone' || (over?.k === 'loading' && over.daily) ? `Daily rally · the same match for everyone today · first to ${DAILY_TARGET}, win by two` : over?.k === 'league' && G?.cupOpen() ? `League weeks: first to 21, win by two · cup matches: best of three sets, each to ${BO3.to}` : (gs?.bo3 && gs.mode === 'match') || (over?.k === 'talk' && over.venue === 'stadium') ? `National inter-constituency cup · best of three sets, each to ${BO3.to}, win by two · the team that scores serves` : 'Toa Payoh CC night league · first to 21, win by two · the team that scores serves'}</p><a className="tk-home" href="/">‹ Arcade</a></header>
         <div className="tk-grid">
           <div>
-            <div className={`tk-stage${replay ? ' tk-rp' : ''}${tv ? ' tk-tv' : ''}${over && over.k !== 'pause' ? ' tk-boxed' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { if (replayRef.current) endReplay(); }}>
+            <div className={`tk-stage${replay ? ' tk-rp' : ''}${tv ? ' tk-tv' : ''}${over && over.k !== 'pause' ? ' tk-boxed' : ''}`} id="stage" ref={stageRef} tabIndex={0} onPointerDown={() => { audioOn(); if (replayRef.current) endReplay(); }}>
               <canvas id="cv" ref={cvRef} width={1536} height={1024} aria-label="The court from behind your baseline: your regu near, the rival club beyond the net" />
               <div className={`tk-bug${gs?.bo3 && gs.mode === 'match' ? ' tk-bo3' : ''}`} id="bug" hidden={!bug}>
                 <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `${gs.daily.paid ? 'Daily rally' : 'Daily practice'} · ${gs.daily.date.split('-').reverse().join('-')}` : gs.story ? (ssn > 1 ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, ssn > 1 ? 2 : 1).join(' · ') : gs.venue === 'stadium' ? 'Stadium friendly' : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : 'Toa Payoh CC · night league'}</div>

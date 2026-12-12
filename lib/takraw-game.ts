@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, HINT, LADDER, MATES, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
+import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave } from './takraw-daily.js';
 import { CH_BONUS, MATE_OPENS, SET_CALL, WIN_BONUS, seasonOf } from './takraw-data.js';
 
@@ -155,7 +155,7 @@ export interface View { actors: ActorView[]; ball: { x: number; z: number; h: nu
 export type Sfx = 'kick' | 'spike' | 'block' | 'bounce' | 'net' | 'whiff' | 'jump' | 'perfect' | 'cheer' | 'groan' | 'whistle' | 'coin';
 export type TkEvent =
   | { type: 'sfx'; n: Sfx; q?: number }
-  | { type: 'voice'; line: string }   // the announcer's line; the page plays its recorded clip if it has one
+  | { type: 'voice'; line: string; low?: boolean }   // the announcer's line; the page plays its recorded clip if it has one. `low`: a mid-rally line, skipped if he is still talking
   | { type: 'save' }
   | { type: 'hud' }
   | { type: 'replay'; from: number; label: string }
@@ -268,6 +268,15 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const after = (t: number, f: () => void) => timers.push({ t: clock + t, f });
   function fly(to: { x: number; z: number; h?: number }, T: number, peak: number, then?: () => void) { if (lowRoof()) peak = Math.min(peak, ROOF); B = { x0: ball.x, z0: ball.z, h0: ball.h, x1: to.x, z1: to.z, h1: to.h || 0, t0: clock, T: Math.max(.05, T), peak, then }; ballOn = true; }
   function say(t: string, d = 1.4) { call = t; callT = clock + d; }
+  /** the announcer while the ball is in play (matches only): a gap since he last spoke, and each kind's lines in turn, so
+   *  he never touches the game's dice */
+  let voiceAt = -1e9, serves = 0, longTold = false; const vIdx: Partial<Record<RallyKind, number>> = {};
+  function rv(k: RallyKind, gap = 3.5) {
+    if (G.mode !== 'match' || G.over || !G.run || clock - voiceAt < gap) return;
+    const a = RALLY_CALL[k], i = vIdx[k] ?? 0; vIdx[k] = i + 1; voiceAt = clock;
+    emit({ type: 'voice', line: a[i % a.length], low: true });
+  }
+  const longRally = () => { if (G.rally >= 6 && !longTold) { longTold = true; rv('long', 2.5); } };
   function tick(t: string, d = 3.2) { ticker = t ? { head: 'Uncle Lim, on the mic', text: t } : null; tickT = clock + d; }
   function puff(x: number, z: number, n = 6, col = 'rgba(230,220,200,') { for (let i = 0; i < n; i++) fx.push({ x: x + rr(-.25, .25), z: z + rr(-.15, .15), r: rr(.08, .16), vr: rr(.5, .9), life: .5, t: 0, col }); }
   function sparkle(x: number, z: number, h: number) { fx.push({ ring: true, x, z, h, t: 0, life: .35 }); }
@@ -353,6 +362,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode === 'match') {
       G.st.touches++; if (q === 2) G.st.perfect++; if (n.kind === 'dig') G.st.digs++;
       if (n.kind === 'dig' && !dig) dig = { t: clock, perfect: q === 2 };
+      if (n.kind === 'dig' && q === 2) rv('dig'); else longRally();
       if (touch === 0) chain = 0; if (q === 2 && chain === touch) chain++;
     }
     if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + .45 + P.ball * .12); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
@@ -401,7 +411,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const roofed = up && lowRoof() && G.mode === 'match';   // a low roof: ↑ is a normal set, and the call says why
     const sets = G.mode === 'match' || G.drill?.id === 'set';
     const sk: SetKind = sets ? (up && !roofed ? 'high' : dn ? 'quick' : 'normal') : 'normal', S = SETS[sk];
-    if (G.mode === 'match') { G.sets[sk]++; if (roofed) say('Low roof: no high sets', 1.2); else if (sk !== 'normal') say(sk === 'high' ? 'High set' : 'Quick set', .8); }
+    if (G.mode === 'match') { G.sets[sk]++; if (roofed) say('Low roof: no high sets', 1.2); else if (sk !== 'normal') { say(sk === 'high' ? 'High set' : 'Quick set', .8); rv(sk === 'high' ? 'setHigh' : 'setQuick', 2.5); } }
     if (G.mode === 'drill' && n.want) {
       if (sk !== n.want) return drillResult(false, (sk === 'normal' ? 'A normal set. ' : sk === 'high' ? 'That was a high set. ' : 'That was a quick set. ') + (n.want === 'high' ? 'Tap ↑ as the ball reaches Enzo.' : 'Tap ↓ as the ball reaches Enzo.'));
       say((sk === 'high' ? 'High set! ' : 'Quick set! ') + 'Now Dora: hold ↓ as you press Space', 1.6);
@@ -468,6 +478,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
         return;
       }
       act(best, bd > .8 ? 'dig' : touchPose(), .4, L.x < best.x ? -1 : 1); sfx('kick', 1); G.rally++;
+      if (kind === 'spike') rv('theyDig', 2); else longRally();
       if (bd > .8) puff(L.x, L.z, 4);
       theirRally(best, {});
     });
@@ -482,7 +493,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const setter = THEIRS.map((k) => A[k]).find((a) => a !== first && a !== hitter)!;
     setter.tx = clamp(setter.x, 1, 5); setter.tz = clamp(setter.z, 7.4, 10);
     fly({ x: setter.tx, z: setter.tz, h: .5 }, vt(.8), 2.2, () => {
-      act(setter, setPose(), .35); sfx('kick', 1); G.rally++;
+      act(setter, setPose(), .35); sfx('kick', 1); G.rally++; longRally();
       let lane: number;
       if (!plain && rnd() < p.aim) {
         lane = LANES.slice().sort((a, b) => cover(b) - cover(a))[0];
@@ -500,6 +511,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       // the first few lanes of a match, and every drill lane, say the whole rule before the gold, not after a miss
       const teach = G.mode === 'drill' || blockTold < 3; if (teach && !drop && !t.fake) blockTold++;
       say(drop ? 'Soft drop coming' : t.fake ? 'A fake! Wait for the lane to move' : teach ? 'Spike coming: into the red lane, Space on the gold' : 'Spike coming: block the red lane!', teach ? Tset : 1.1);
+      if (!teach && !drop && !t.fake) rv('spike');
       after(Tset - .3, () => { if (!t.done) jump(hitter, p.header ? 'head' : 'spike'); });
       trailKind = null;
       fly({ x: lane, z: 7.35, h: 1.7 }, Tset, 3, () => resolveSpike(t, o));
@@ -548,6 +560,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function serve() {
     if (!G.run || G.over || G.brk) return;   // no serve during the break between cup sets
     threat = null; need = null; touch = 0; G.rally = 0; G.mateNow = mateSel(); dig = null; chain = 0; hud();
+    longTold = false; if (serves++ % 4 === 1) { const us = G.serve === 'us'; after(1, () => rv(us ? 'serve' : 'serveThem', 2.6)); }   // now and then, once the point's call is done
     homeAll();
     for (const k in A) { const a = A[k]; if (Math.hypot(a.x - a.tx, a.z - a.tz) > 3) { a.x = a.tx; a.z = a.tz; } }
     trailKind = null;
@@ -616,7 +629,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     else if (G.lastRally >= 8) line = pick(CALL.rally);
     else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
     tick(line, setPt && G.setPtTold && line.length > 40 ? 6 : 3.2);
-    emit({ type: 'voice', line });
+    emit({ type: 'voice', line }); voiceAt = clock;
     hud();
     const rp = replayOf(us, o); if (rp) emit({ type: 'replay', ...rp });
     dig = null; chain = 0;
@@ -763,6 +776,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const dg = G.daily;
     if (dg) after(away ? 10.4 : 5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`Today's goal: ${dg.goal.txt}${dg.paid ? ` +${DAILY_GOAL} coins.` : ' (practice)'}`, 5); });
     G.run = true; G.paused = false; sfx('whistle');
+    voiceAt = -1e9; serves = 0; rv('open');
     after(.6, serve);
   }
   /** points over the whole match: every finished cup set plus the one being played */
