@@ -774,9 +774,9 @@ const RAGA_BOT = (plan) => {
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');
   // Quick match: Kuching (low roof) and Bangkok, against the invitational clubs
-  await p.click('#mQuick'); ok(await p.locator('#qv-kuching').isVisible() && await p.locator('#qv-bangkok').isVisible() && /ASEAN club/.test(await p.locator('[data-c="13"]').textContent()), 'Quick match offers Kuching, Bangkok and the invitational clubs');
+  await p.click('#mQuick'); ok(await p.locator('#qv-kuching').isVisible() && await p.locator('#qv-bangkok').isVisible() && /ASEAN club/.test(await p.locator('[data-c="10"]').textContent()) && !(await p.locator('[data-c="13"]').count()), 'Quick match offers Kuching, Bangkok and the invitational clubs, the later weeks once their story week opens');
   await readable(p, 'quick with the invitational'); await shot(p, 'quick-s4');
-  for (const [v, c] of [['kuching', 12], ['bangkok', 13]]) {
+  for (const [v, c] of [['kuching', 10], ['bangkok', 10]]) {
     await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
     ok(q && q.venue === v && !q.bo3, `a quick match in ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
@@ -884,9 +884,9 @@ const RAGA_BOT = (plan) => {
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');
   // Quick match: the four island courts, against the island clubs
-  await p.click('#mQuick'); ok((await Promise.all(['ubin', 'kusu', 'tekong', 'sentosa'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /island club/.test(await p.locator('[data-c="17"]').textContent()), 'Quick match offers the island courts and clubs');
+  await p.click('#mQuick'); ok((await Promise.all(['ubin', 'kusu', 'tekong', 'sentosa'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /island club/.test(await p.locator('[data-c="14"]').textContent()) && !(await p.locator('[data-c="17"]').count()), 'Quick match offers the island courts and clubs, the later weeks once their story week opens');
   await readable(p, 'quick with the islands'); await shot(p, 'quick-s5');
-  for (const [v, c] of [['ubin', 14], ['kusu', 15], ['tekong', 16], ['sentosa', 17]]) {
+  for (const [v, c] of [['ubin', 14], ['kusu', 14], ['tekong', 14], ['sentosa', 14]]) {
     await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
     ok(q && q.venue === v && !q.bo3, `a quick match on ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
@@ -1005,9 +1005,9 @@ const RAGA_BOT = (plan) => {
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');
   // Quick match: the two halls, against the World Cup sides
-  await p.click('#mQuick'); ok((await Promise.all(['tampines', 'ocbc'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /World Cup side/.test(await p.locator('[data-c="18"]').textContent()) && /World Cup side/.test(await p.locator('[data-c="21"]').textContent()), 'Quick match offers the two halls and the World Cup sides');
+  await p.click('#mQuick'); ok((await Promise.all(['tampines', 'ocbc'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /World Cup side/.test(await p.locator('[data-c="18"]').textContent()) && !(await p.locator('[data-c="21"]').count()), 'Quick match offers the two halls and the World Cup sides, the later weeks once their story week opens');
   await readable(p, 'quick with the World Cup'); await shot(p, 'quick-s6');
-  for (const [v, c] of [['tampines', 18], ['ocbc', 21]]) {
+  for (const [v, c] of [['tampines', 18], ['ocbc', 18]]) {
     await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
     ok(q && q.venue === v && !q.bo3, `a quick match at ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
@@ -1037,7 +1037,10 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'worldFinale' && await f.locator('#worldH').isVisible() && await f.locator('#worldImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the World Cup finale');
     await readable(f, 'World Cup finale'); await shot(f, 'world-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#fB'); let hn = false;
+    for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) { if (!hn && (await f.locator('.tk-who').textContent()).includes('Haneul')) { hn = true; ok(await f.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && /cap-waterdeer/.test(im.src))), 'Haneul asks to join, with his portrait'); await readable(f, 'the King\u2019s Cup invitation, Haneul'); await shot(f, 's7-invite-haneul'); } await f.click('#tN'); }
+    ok(hn && (await tk(f)).overlay === 'timeout' && await f.locator('#timeoutH').isVisible(), 'then the King\u2019s Cup invitation, with Haneul, and the coach\u2019s timeout card');
+    await f.click('#toL'); ok((await tk(f)).overlay === 'league' && await f.locator('#s7h').isVisible() && (await saveOf(f)).kingsTold, 'and on to the King\u2019s Cup league, the invitation remembered');
   } else ok(false, 'good bot lost the World Cup final, the finale untested');
   await f.close();
   // the other three captains and their intro cards, from a save one week short of each
@@ -1071,6 +1074,104 @@ const RAGA_BOT = (plan) => {
     await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.venue === 'home', 15000)), 'and the drill starts at home, not on Sentosa');
   } else ok(false, 'good bot lost the island final, the double-block card button untested');
   await t.close();
+}
+/* 18. season seven (13-12-2026): a save with the World Cup won before season seven existed. The King's Cup
+   invitation and the timeout card on the first league visit (once), week one's story cards with Henning, the timeout
+   called with T in the match and with the on-screen button in a quick match, the help line, the Chiang Mai arena and the
+   King's Cup sides in Quick match, Haneul picked and trained, the clipboard bought, the locks before the World Cup is
+   won, the other captains, and the final won in Chiang Mai to its finale */
+{
+  const S6 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese', 'junglefowl', 'hawksbill', 'leopardcat', 'peacock', 'tanuki', 'redpanda', 'waterdeer'];
+  const s7 = { coins: 600, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'tupai', sunback: true, kuda: true, kudaDrill: true, dive: true, diveDrill: true, dblock: true, dblockDrill: true, beaten: Object.fromEntries([...S6, 'sunbear'].map((c) => [c, true])) };
+  const DBL = () => { const b = window.__tkBot; let k = null; window.__tkBot = () => { b?.(); const s = window.__tk(); if (!s.run || s.overlay || s.replay) return; const t = s.threat;
+    if (t && !t.done && !t.jumped && !t.drop && t.dblOpen && k !== t.Ts && s.clock >= t.dblAt + .1) { k = t.Ts; for (const [ty, c] of [['keydown', 'ArrowUp'], ['keydown', 'Space'], ['keyup', 'Space'], ['keyup', 'ArrowUp']]) dispatchEvent(new KeyboardEvent(ty, { code: c })); } }; };
+  const loaded = (q, re) => q.locator('.tk-talk img').evaluate((im, src) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && new RegExp(src).test(im.src)), re);
+  const p = await page(s7, 1);
+  ok(/King’s Cup in Thailand · Week 1/.test(await p.locator('main').innerText()), 'the menu points at the King’s Cup, week 1');
+  ok(!/night league/i.test(await p.locator('header').innerText()), 'the header no longer says night league: ' + await p.locator('header').innerText());
+  // the first league visit: the invitation, then the timeout card; once only
+  await p.click('#mStory'); ok((await tk(p)).overlay === 'talk' && /royal seal/.test(await p.locator('.tk-line').innerText()), 'the first league visit opens on the King’s Cup invitation');
+  let hn = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!hn && (await p.locator('.tk-who').textContent()).includes('Haneul')) { hn = true; ok(await loaded(p, 'cap-waterdeer'), 'Haneul speaks with his portrait'); } await p.click('#tN'); }
+  ok(hn && (await tk(p)).overlay === 'timeout' && await p.locator('#timeoutH').isVisible() && /T/.test(await p.locator('#timeoutHow').innerText()), 'then the coach’s card for the timeout');
+  await readable(p, 'timeout card'); await shot(p, 'timeout-card');
+  await p.click('#toL'); ok((await tk(p)).overlay === 'league' && await p.locator('#s7h').isVisible() && !(await p.locator('#s7lock').count()), 'To the King’s Cup: the league opens on season seven');
+  ok(await p.locator('[data-c="29"]').isEnabled() && !(await p.locator('[data-c="30"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  ok((await saveOf(p)).kingsTold, 'the save remembers the invitation'); await readable(p, 'league, season seven'); await shot(p, 'league-s7');
+  await p.click('#bk'); await p.click('#mStory'); ok((await tk(p)).overlay === 'league', 'the next visit goes straight to the league');
+  await p.click('#tD'); ok((await tk(p)).overlay === 'timeout', 'the timeout card can be read again from the league'); await p.click('#toL');
+  // week one: the story cards, Henning's portrait, the challenge, the Bangkok hall
+  await p.click('[data-c="29"]'); ok((await tk(p)).overlay === 'talk' && /Bangkok/.test(await p.locator('#talkVenue').innerText()), 'week one opens on its story cards, in the Bangkok hall: ' + await p.locator('#talkVenue').innerText());
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Henning/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await loaded(p, 'cap-hedgehog'), 'Henning speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's7-captain'); }
+    if (await p.locator('#chal').count()) ok(/16 touches/.test(await p.locator('#chal').textContent()) && /45 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: a 16-touch rally, 45 bonus coins');
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'bangkok' && !m.bo3 && m.to?.open && !m.to.used, 'week one is in Bangkok, one game to 21, the timeout ready');
+  ok(/King’s Cup/.test(await p.locator('#bugVenue').innerText()) && /King’s Cup/.test(await p.locator('header').innerText()), 'the scorebug and header say King’s Cup');
+  ok(await p.locator('#helpTimeout').isVisible() && /T/.test(await p.locator('#helpTimeout').innerText()), 'the help line has the timeout');
+  ok(await p.locator('#toBtn').isEnabled() && /Timeout/.test(await p.locator('#toBtn').innerText()), 'the Timeout button sits under the score');
+  await p.evaluate(BOT, casual); await until(p, (s) => s.us + s.them >= 2, 60000);
+  await p.focus('#stage'); await p.keyboard.press('KeyT'); const t1 = await until(p, (s) => s.to.used, 3000);
+  ok(t1 && t1.to.left === 3, 'T calls the timeout: three rallies'); await p.waitForTimeout(150);
+  ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
+  ok(/Timeout/.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
+  await readable(p, 'timeout in a match'); await shot(p, 's7-timeout');
+  const t2 = await until(p, (s) => s.to.left === 0 || !s.run, 120000); ok(t2 && t2.to.used, 'it runs out after its rallies');
+  if (t2?.run) { await p.waitForTimeout(400); ok(/Timeout used/.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
+  await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  // Quick match: the Chiang Mai arena and the King's Cup sides; the button calls the timeout
+  await p.click('#mQuick'); ok(await p.locator('#qv-chiangmai').isVisible() && /King’s Cup side/.test(await p.locator('[data-c="22"]').textContent()) && !(await p.locator('[data-c="23"]').count()) && /World Cup side/.test(await p.locator('[data-c="21"]').textContent()), 'Quick match offers the Chiang Mai arena, the King’s Cup week open so far, and every World Cup side');
+  await readable(p, 'quick with the King’s Cup'); await shot(p, 'quick-s7');
+  await p.click('#qv-chiangmai'); await p.click('[data-c="22"]'); const q = await until(p, (s) => s.run, 20000);
+  ok(q && q.venue === 'chiangmai' && !q.bo3 && q.to?.open, 'a quick match in Chiang Mai, the timeout ready'); await p.waitForTimeout(1200); await readable(p, 'chiangmai court'); await shot(p, 'court-chiangmai'); await canvasPng(p, 'court-chiangmai-canvas');
+  await p.click('#toBtn'); const t3 = await until(p, (s) => s.to.used, 3000); ok(t3 && t3.to.left === 3, 'the on-screen button calls it too');
+  await p.keyboard.press('Space'); await p.waitForTimeout(300); ok((await tk(p)).overlay !== 'pause', 'the keys still play after the click');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ');
+  // the side panel: Haneul joins (pick and train him), the clipboard can be bought
+  await p.click('#tTeam'); ok(await p.locator('button[data-m="haneul"]').isEnabled(), 'Haneul is in the team list, open');
+  await p.click('button[data-m="haneul"]'); ok((await saveOf(p)).mate === 'haneul', 'and can be picked');
+  await p.click('button[data-t="haneul"]'); ok((await saveOf(p)).train?.haneul === 1, 'and trained, level 1'); await readable(p, 'team with Haneul'); await shot(p, 'team-haneul');
+  await p.click('#tKit'); const cb = p.locator('button[data-u="clipboard"]'); ok(await cb.isEnabled() && /clipboard/i.test(await cb.innerText()), 'the coach’s clipboard is on sale');
+  await cb.click(); ok((await saveOf(p)).clipboard === 1, 'and bought, level 1'); await readable(p, 'kit with clipboard'); await shot(p, 'kit-clipboard');
+  await p.close();
+  { const l = await page({ ...s7, beaten: { ...s7.beaten, sunbear: false } }, 1);
+    await l.click('#tTeam'); ok(await l.locator('#lock-haneul').isVisible() && /World Cup/i.test(await l.locator('#lock-haneul').innerText()), 'before the World Cup is won: Haneul locked, saying why');
+    await l.click('#tKit'); ok(!(await l.locator('button[data-u="clipboard"]').count()) && /World Cup/i.test(await l.locator('[data-u="clipboard"]').innerText()), 'and the clipboard locked, saying why');
+    await readable(l, 'kit, clipboard locked'); ok(!(await l.locator('#helpTimeout').count()), 'no timeout help line yet');
+    await l.click('#mStory'); ok(await l.locator('#s7lock').isVisible(), 'the World Cup league says when the King’s Cup opens');
+    await l.click('[data-c="25"]'); for (let i = 0; i < 10 && (await tk(l)).overlay === 'talk'; i++) await l.click('#tN');
+    const w = await until(l, (s) => s.run, 20000); ok(w && !w.to.open && !(await l.locator('#toBtn').count()), 'no timeout in a World Cup match'); await l.close(); }
+  // the final, with weeks 1–3 won: Chiang Mai, Haneul on court, then the finale
+  const f = await page({ ...s7, kingsTold: true, mate: 'haneul', beaten: { ...s7.beaten, hedgehog: true, snowleopard: true, persian: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="32"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (s) => s.run, 20000); ok(s0 && s0.venue === 'chiangmai', 'the final is in Chiang Mai');
+  await f.evaluate(BOT, good); await f.evaluate(DBL);
+  const hp = new Set(); const r = await (async () => { const t = Date.now(); for (;;) { const s = await tk(f); for (const a of Object.values(s.drawn?.actors || {})) if (/^haneul-/.test(a || '')) hp.add(a.split('-')[1]); if (s.overlay === 'result' || Date.now() - t > 600000) return s.overlay === 'result' ? s : null; await f.waitForTimeout(100); } })();
+  ok(hp.size >= 6, 'Haneul is drawn on court in his own poses: ' + [...hp].join(' '));
+  if (r) { await readable(f, 'King’s Cup result'); await shot(f, 's7-result'); }
+  if (r && r.us > r.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'kingsFinale' && await f.locator('#kingsH').isVisible() && await f.locator('#kingsImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the King’s Cup finale');
+    await readable(f, 'King’s Cup finale'); await shot(f, 'kings-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#bk'); ok(/King’s Cup champions/.test(await f.locator('#mStory').innerText()), 'the menu says King’s Cup champions');
+  } else ok(false, 'good bot lost the King’s Cup final, the finale untested');
+  await f.close();
+  // the other three captains and their intro cards, from a save one week short of each
+  for (const [c, n, who, venue, img] of [[30, ['hedgehog'], 'Tenzing', /Bangkok/, 'cap-snowleopard'], [31, ['hedgehog', 'snowleopard'], 'Dariush', /Bangkok/, 'cap-persian'], [32, ['hedgehog', 'snowleopard', 'persian'], 'Phlai Kham', /Chiang Mai/, 'cap-elephant']]) {
+    const q = await page({ ...s7, kingsTold: true, beaten: { ...s7.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 28}: its story cards`);
+    ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the hall: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await loaded(q, img), `${who} speaks with his portrait`); await readable(q, `${who}'s card`); await shot(q, `s7-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 28} match`); await shot(q, `s7-match-${c}`);
+    await q.close();
+  }
 }
 /* 14. the side-grade shoes (11-12-2026): with a champion's save, buy Nanyang, Adidas and Vans, wear each and see
    Dora and Enzo in its look on court, swap back to Mizuno for free; every shop card shows its numbers, readably */
