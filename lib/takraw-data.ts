@@ -226,6 +226,11 @@ export const CALL: Record<CallKind, string[]> = {
  deuce:['Twenty all. Must win by two!'],
  match:['Match point!'] };
 
+/** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
+ *  line, and `won-0.mp3` for the match win once it is recorded. A line with no clip just shows on the ticker. */
+export const VOICE: Record<string, string> = Object.fromEntries(
+  Object.entries(CALL).flatMap(([k, a]) => a.map((t, i) => [t, `/takraw/voice/${k}-${i}.mp3`])));
+
 /** the coach's challenge for each story week: optional, checked when you win the week, paying a bonus and a star the
  *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
 export interface Challenge { txt: string; stat: string; n: number }

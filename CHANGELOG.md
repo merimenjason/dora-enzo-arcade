@@ -11,6 +11,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Takraw**: the announcer now speaks. Each commentary call (kills, Gunting, sunbacks, aces, stuff blocks, soft drops, lost points, errors, rallies, deuce and match point) plays a recorded Singaporean commentator voice when Sound is on. The match-win call follows in a later update.
 - **Lost and Found, Changi** (`/lost-and-found`, game 134): a courtroom-argument game at the lost-property counter under the Jewel's rain vortex. Two travellers claim the same lost item; Enzo opens five of its seven pockets, Dora presses each statement and presents the item that proves a fib, and a mousedeer judge hands it back to its real owner. Five cases, from a flamingo whose snow globe shows a beach to a peacock on the Canopy Bridge, one new idea each. Any five pockets can win, a wrong present only costs a little patience and says why, and running out just restarts the hearing.
 - **Otter Defence**, game 135 (`/otter-defence`): a courtroom deduction game at dawn in the Botanic Gardens bandstand. Animals the news blamed (the otters, the macaques, a rooster, a wild boar and a crow) go on trial before Justice Kenyalang the hornbill; Enzo searches each scene for tracks, camera-trap photos, feathers and droppings, and Dora presses the witnesses and presents the evidence that proves them wrong. Five cases, each adding one new thing, a field guide that explains every clue, cheap mistakes, and a gold leaf for a case won without losing the judge's patience
 

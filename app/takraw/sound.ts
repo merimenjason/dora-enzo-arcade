@@ -40,5 +40,20 @@ export class TakrawSound {
       }
     } catch { /* audio is optional */ }
   }
+  private clips = new Map<string, Promise<AudioBuffer | null>>();
+  private voiceSrc: AudioBufferSourceNode | null = null;
+  /** the announcer: a recorded clip, loaded once; a new line cuts off the one still playing */
+  say(src: string) {
+    if (!this.on() || !this.AC || this.AC.state !== 'running') return;
+    const AC = this.AC;
+    let p = this.clips.get(src);
+    if (!p) { p = fetch(src).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((b) => AC.decodeAudioData(b)).catch(() => null); this.clips.set(src, p); }
+    p.then((buf) => {
+      if (!buf || this.AC !== AC || !this.on()) return;
+      try { this.voiceSrc?.stop(); } catch { /* already ended */ }
+      const s = AC.createBufferSource(), g = AC.createGain();
+      s.buffer = buf; g.gain.value = .9; s.connect(g).connect(AC.destination); s.start(); this.voiceSrc = s;
+    });
+  }
   dispose() { this.AC?.close().catch(() => {}); this.AC = null; }
 }

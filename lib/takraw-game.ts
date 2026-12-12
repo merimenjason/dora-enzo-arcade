@@ -155,6 +155,7 @@ export interface View { actors: ActorView[]; ball: { x: number; z: number; h: nu
 export type Sfx = 'kick' | 'spike' | 'block' | 'bounce' | 'net' | 'whiff' | 'jump' | 'perfect' | 'cheer' | 'groan' | 'whistle' | 'coin';
 export type TkEvent =
   | { type: 'sfx'; n: Sfx; q?: number }
+  | { type: 'voice'; line: string }   // the announcer's line; the page plays its recorded clip if it has one
   | { type: 'save' }
   | { type: 'hud' }
   | { type: 'replay'; from: number; label: string }
@@ -615,6 +616,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     else if (G.lastRally >= 8) line = pick(CALL.rally);
     else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
     tick(line, setPt && G.setPtTold && line.length > 40 ? 6 : 3.2);
+    emit({ type: 'voice', line });
     hud();
     const rp = replayOf(us, o); if (rp) emit({ type: 'replay', ...rp });
     dig = null; chain = 0;
