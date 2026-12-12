@@ -211,10 +211,10 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 - **The kit on court** (added 11-12-2026; visuals only, no numbers changed, so the bot logs are byte-identical). The shoes worn (`P.shoesOn`) dress Dora and Enzo in one of six looks (`look` on each of `SHOES`, `LOOKS` in `lib/takraw-data.ts`):
   - Bata: the **training kit**, the plain sprites (`dora-ready.webp`);
   - Asics: the **club kit**, Asics court shoes, black McDavid knee guards and ankle tape (`dora-club-*.webp`, `enzo-club-*.webp`);
-  - Mizuno: the **pro kit**, Mizuno court shoes, the knee guards and tape, Under Armour compression sleeves and a white headband (`dora-pro-*.webp`, `enzo-pro-*.webp`);
-  - Nanyang: the pro kit with black Nanyang canvas shoes on green soles and a green headband (`dora-nanyang-*`, `enzo-nanyang-*`);
+  - Mizuno: the **pro kit**, Mizuno court shoes, the knee guards and tape, and Under Armour compression sleeves (`dora-pro-*.webp`, `enzo-pro-*.webp`);
+  - Nanyang: the pro kit with black Nanyang canvas shoes on green soles (`dora-nanyang-*`, `enzo-nanyang-*`);
   - Adidas: the pro kit with red Adidas shoes and black compression sleeves with three white stripes (`dora-adidas-*`, `enzo-adidas-*`);
-  - Vans: the pro kit with black Vans Old Skools and a black-and-white checkerboard headband (`dora-vans-*`, `enzo-vans-*`).
+  - Vans: the pro kit with black Vans Old Skools (`dora-vans-*`, `enzo-vans-*`).
 
   The side pairs' looks are the pro kit with two things changed, the shoes and one touch that fits the brand, since a player wearing them has won the league; the knee guards, tape and the rest stay where they are. The shop paintings of the three new pairs are `shoe4.webp` to `shoe6.webp`.
 
