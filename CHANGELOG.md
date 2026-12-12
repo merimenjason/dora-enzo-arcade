@@ -8,9 +8,11 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Takraw**: once the cup is won, Toa Payoh CC can upgrade its home court, in a new group in the Kit tab. LED court lights make every perfect spot 4% bigger a level at home. A bigger stand brings a new neighbour a level (a makcik with her tingkat, an ah gong with his kopi, a schoolgirl with a flag), and at home makes the perfect spot 5% bigger a level after a lost point. A kopi stall by the court pays 5% more coins a level from every match. Each has three levels, and the lights, the stall and the new neighbours show on the home court.
 - **Takraw**: teammate training goes to level 5 once the cup is won (120 and 150 coins), each level strengthening the teammate's own perk again.
+- **Takraw**: season five, the island tour. Win the ASEAN invitational and Toa Payoh CC tours Singapore's outer islands by bumboat: the Pulau Ubin Junglefowl on a kampong court, the Kusu Island Hawksbill Turtles in a temple courtyard, the Pulau Tekong Leopard Cats in a low-roofed camp hall, and the Sentosa Peacocks in the final on the beach, each with a painted captain, its own twist, a coach's challenge and Uncle Lim's lines about the club and the court. One new move, the dive save: when their spike lands out of everyone's reach a dashed ring shows where, and Space as it lights up blue sends the nearest player diving for it to keep the point alive, taught by a coach's card and its own drill, with a dive for Dora, Enzo and every teammate, its own replay and calls. Wichien, the Siamese captain who said "come back next year", joins as a seventh teammate (his Thai eye makes their blockers read Dora's spikes less), and diving pads in the kit make the dive easier to time. 70 coins a win and a new ending.
 
 ### Fixed
 
+- **Takraw**: on a low-roofed court (the school hall, Kuching) the setter's prompt no longer offers a high set the roof won't allow; it asks for a quick set.
 - **Takraw**: Uncle Lim's lines no longer end in a burst of static. 62 of his clips, the point calls and the match win included, ended in a short hiss nearly as loud as his voice; it is cut off now.
 
 ## 12-12-2026

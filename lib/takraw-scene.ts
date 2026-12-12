@@ -167,6 +167,14 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
     cx.save(); cx.lineWidth = k.open ? 9 : 3; cx.strokeStyle = k.open ? `rgba(255,205,60,${.85 + .15 * Math.sin(clock * 24)})` : 'rgba(255,205,60,.35)';
     floorRing(cx, k.x, k.z, k.r + (k.open ? 7 : 4) / p.ppm); cx.stroke(); cx.restore();
   }
+  if (m.dive) {
+    // the dive save: a ring where their spike lands out of reach. Thin, dashed and white while it waits, so only the
+    // light is blue: thick, solid and pulsing while Space would dive; grey after an early press in the drill
+    const d = m.dive, p = proj(d.x, d.z);
+    cx.save(); cx.lineWidth = d.lit ? 10 : 4; if (!d.lit) cx.setLineDash([14, 12]);
+    cx.strokeStyle = d.early ? 'rgba(120,140,170,.35)' : d.lit ? `rgba(70,170,255,${.85 + .15 * Math.sin(clock * 24)})` : 'rgba(255,255,255,.6)';
+    floorRing(cx, d.x, d.z, d.r + (d.lit ? 9 : 5) / p.ppm); cx.stroke(); cx.restore();
+  }
   if (m.threat) {
     const t = m.threat;
     quad(cx, t.x - .5, t.x + .5, .6, NZ - .1, 'rgba(255,40,40,.22)');
@@ -194,6 +202,11 @@ function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
   if (k && k.open) {   // SPACE beside the gold kuda ring, toward the middle of the court
     const q = proj(k.x + (k.x > 3.05 ? -1.25 : 1.25), k.z); cx.save(); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText('SPACE', q.x, q.y); cx.restore();
+  }
+  const dv = g.marks().dive;
+  if (dv && dv.lit && !dv.early) {   // SPACE just beyond the lit blue dive ring: the diver runs from the side, so a name tag never covers it
+    const q = proj(dv.x, dv.z + dv.r + .75); cx.save(); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#0a1420'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#7cc8ff'; cx.fillText('SPACE', q.x, q.y); cx.restore();
   }
   const t = g.marks().threat; if (!t) return;
   const a = proj(t.x - .5, NZ - .1), b = proj(t.x + .5, NZ - .1), c = proj(t.x + .5, NZ - 1.3), d = proj(t.x - .5, NZ - 1.3);

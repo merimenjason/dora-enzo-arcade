@@ -15,15 +15,16 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
- *  its own heading in the shop */
-export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: 'cup'; group?: 'home' }
+ *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
+ *  with `note` on the locked card */
+export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: string; note?: string; group?: 'home' }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
-export type Who = 'coach' | 'cap' | 'duo' | 'tukae';
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -40,8 +41,10 @@ export const HINT = {
   block: 'move Dora into the red lane, then press Space as the lane by the net turns gold',
   /** the kuda serve (season four): a second Space after the toss, while the serve ring is gold */
   kuda: 'after the toss, press Space again while the serve ring is gold',
+  /** the dive save (season five): a rival spike out of everyone's reach shows a dashed ring; Space once it lights up blue */
+  dive: 'when their spike lands out of reach, press Space as the ring lights up blue',
 };
-export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -86,7 +89,9 @@ export const UPGRADES: Upgrade[] = [
  // the Toa Payoh CC home court upgrades, once the cup is won: each is x1 or +0 at level 0, so nothing changes until bought
  {id:'leds', n:'LED court lights', img:'/takraw/leds.webp', costs:[60,100,150], pro:0, opens:'cup', group:'home', txt:'Each level: at home, every perfect spot 4% bigger.'},
  {id:'stand', n:'A bigger stand', img:'/takraw/stand.webp', costs:[50,90,140], pro:0, opens:'cup', group:'home', txt:'Each level: one more neighbour in the stand, and at home, after a lost point, a perfect spot 5% bigger for the next rally.'},
- {id:'stall', n:'Kopi stall by the court', img:'/takraw/stall.webp', costs:[80,130,190], pro:0, opens:'cup', group:'home', txt:'Each level: 5% more coins from every match.'}];
+ {id:'stall', n:'Kopi stall by the court', img:'/takraw/stall.webp', costs:[80,130,190], pro:0, opens:'cup', group:'home', txt:'Each level: 5% more coins from every match.'},
+ // season five: the dive save's own kit, open once the invitational is won
+ {id:'pads', n:'Diving pads', img:'/takraw/pads.webp', costs:[60,100,150], pro:0, opens:'siamese', note:'Opens when you win the ASEAN invitational', txt:'Each level: the dive ring stays lit longer, so a dive save is easier to time.'}];
 /** teammate training: five levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
  *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`) */
 export const TRAIN_COSTS = [30, 60, 90, 120, 150];
@@ -237,10 +242,12 @@ export const CALL: Record<CallKind, string[]> = {
  rally:['What a rally!','Back and forth, back and forth!'],
  deuce:['Twenty all. Must win by two!'],
  match:['Match point!'],
- kuda:['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'] };
+ kuda:['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'],
+ /** a point we win in a rally kept alive by a dive save (season five) */
+ dive:['What a dive! And the point!', 'Full stretch, and Toa Payoh win it!', 'From the floor to the point! Unbelievable!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -250,7 +257,8 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  setHigh:['Up nice and high!','High ball, take your time!'],
  setQuick:['Quick set, here it comes!','Fast set, no time to block!'],
  spike:['Big hit coming!','Here comes the spike!','Watch the block, watch the block!'],
- long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'] };
+ long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'],
+ dive:['What a dive!','Full stretch! Still alive!','Off the floor! Keep it going!'] };
 
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
  *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows
@@ -280,7 +288,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 /** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
@@ -292,6 +300,11 @@ export const VENUES: Record<VenueId, Venue> = {
   stadium: { id: 'stadium', name: 'the Singapore Indoor Stadium', short: 'Singapore Indoor Stadium', txt: 'The national cup, live on TV, in front of a packed stadium. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-stadium.webp', courtside: true },
   kuching: { id: 'kuching', name: 'Kampung Siol Kandis hall, Kuching', short: 'Kuching hall, low roof', txt: 'A kampung hall in Kuching with a low wooden roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-kuching.webp' },
   bangkok: { id: 'bangkok', name: 'Nimibutr Stadium, Bangkok', short: 'Nimibutr Stadium, Bangkok', txt: 'The invitational final, in a packed Bangkok arena. The court plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-bangkok.webp', courtside: true },
+  // season five, the island tour
+  ubin: { id: 'ubin', name: 'the kampong court, Pulau Ubin', short: 'Kampong court, Pulau Ubin', txt: 'A village court under the coconut trees on Singapore\'s last kampong island. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-ubin.webp' },
+  kusu: { id: 'kusu', name: 'the temple courtyard, Kusu Island', short: 'Temple courtyard, Kusu', txt: 'A stone courtyard by the temple and the turtle pond. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-kusu.webp' },
+  tekong: { id: 'tekong', name: 'the camp sports hall, Pulau Tekong', short: 'Tekong hall, low roof', txt: 'An army camp hall with a low tin roof: no high sets, and their lobs and steep serves come in flatter.', flight: 1, lowRoof: true, img: '/takraw/venue-tekong.webp' },
+  sentosa: { id: 'sentosa', name: 'the beach court, Siloso Beach, Sentosa', short: 'Beach court, Sentosa', txt: 'The final, on a court laid on the sand at Siloso Beach, under the floodlights. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-sentosa.webp' },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -312,10 +325,10 @@ export const CUP: Club[] = [
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
 /** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+export const seasonOf = (id: string) => (ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
-export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60 };
-export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30 };
+export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70 };
+export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35 };
 export const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
 for (const c of CUP) VENUE_OF[c.id] = 'stadium';
 
@@ -435,3 +448,77 @@ CHALLENGES.tarsier = { txt: `Show them the horse: serve 5 kuda serves (${HINT.ku
 CHALLENGES.tiger = { txt: 'Stop the pounce: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
 CHALLENGES.orangutan = { txt: `Under the long arms: play 4 quick sets (${HINT.quick}).`, stat: 'quick', n: 4 };
 CHALLENGES.siamese = { txt: 'No doubt about it: win the final by 5 or more.', stat: 'margin', n: 5 };
+
+/* ---------- season five: the island tour ---------- */
+/* Opens once the invitational final (the Siamese) is won. A charity tour of Singapore's outer islands by bumboat: four
+   island clubs, every one an animal that really lives there. Games to 21; the one new thing is the dive save (see
+   `DIVE` in the engine). The clubs only mix tricks the league already taught. */
+export const ISLANDS: Club[] = [
+ {id:'junglefowl', name:'Pulau Ubin Junglefowl', short:'Junglefowl', spr:'junglefowl', hm:1.3, col:'#2e7d32', cap:'Jago', capImg:'/takraw/cap-junglefowl.jpg',
+  twist:'The early risers: either bird can spike, fast and into the gaps. When a spike lands out of reach, dive: Space as the ring lights up blue.',
+  p:{dig:0.98, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.35, aim:0.94, spd:4.6, twoHitters:true}},
+ {id:'hawksbill', name:'Kusu Island Hawksbill Turtles', short:'Turtles', spr:'hawksbill', hm:1.35, col:'#1f9e8f', cap:'Sisik', capImg:'/takraw/cap-hawksbill.jpg',
+  twist:'The shell: they read your spikes, dig almost anything and drop it short over your block. Perfect touches, the Gunting, and wait for their fakes.',
+  p:{dig:0.998, srv:.985, guess:.9, stuff:.96, err:.004, drop:.45, spikeT:0.33, aim:0.95, spd:4.4, fake:.35}},
+ {id:'leopardcat', name:'Pulau Tekong Leopard Cats', short:'Leopard Cats', spr:'leopardcat', hm:1.1, col:'#5d6b2f', cap:'Batu', capImg:'/takraw/cap-leopardcat.jpg',
+  twist:'Night hunters: fakes, a lane that drifts late and soft drops, in a camp hall with a low roof. Wait for the lane, then block.',
+  p:{dig:0.997, srv:.975, guess:.93, stuff:.96, err:.005, drop:.3, spikeT:0.33, aim:0.95, spd:5.0, fake:.45, retarget:true}},
+ {id:'peacock', name:'Sentosa Peacocks', short:'Peacocks', spr:'peacock', hm:1.5, col:'#1b5fae', cap:'Merak', capImg:'/takraw/cap-peacock.jpg',
+  twist:'The show-offs: two hitters, fakes, a lane that drifts late, steep serves and headers (spikes off the head, fast). Everything at once.',
+  p:{dig:0.998, srv:.99, guess:.98, stuff:.99, err:.003, drop:.25, spikeT:0.32, aim:0.98, spd:4.9, twoHitters:true, fake:.4, retarget:true, steep:true, header:true}}];
+ALL_CLUBS.push(...ISLANDS);
+export const ISLAND_WEEKS = ['Week 1', 'Week 2', 'Week 3', 'Final'];
+VENUE_OF.junglefowl = 'ubin'; VENUE_OF.hawksbill = 'kusu'; VENUE_OF.leopardcat = 'tekong'; VENUE_OF.peacock = 'sentosa';
+
+/** Wichien, the Siamese captain, joins Toa Payoh once the invitational is won: a seventh teammate */
+MATES.push({id:'wichien', name:'Wichien', kind:'Siamese cat, ex-Siamese captain', spr:'wichien', img:'/takraw/mate-wichien.webp', hm:1.3,
+  perk:'The Thai eye: he reads their blockers for Dora, so they read her spikes less.', train:'Each level: their blockers read Dora’s spikes less again.'});
+MATE_OPENS.wichien = { club: 'siamese', note: 'Joins Toa Payoh for the island tour: win the invitational final.' };
+
+/* after the invitational final is won the first time: the invitation to the island tour */
+export const ISLAND_INVITE: Line[] = [
+  ['coach','A letter from the Singapore Takraw Federation. ASEAN champions, they want us to tour the outer islands. For charity, island to island, by bumboat.'],
+  ['wichien','Coach. Wichien, from Bangkok. You told me to come back next year. I came back this week. Can I play for Toa Payoh?'],
+  ['tukae','Another captain who could not beat us. Welcome, Wichien. The bench has good kopi.'],
+  ['duo','Ubin, Kusu, Tekong and Sentosa! Do the neighbours come on the bumboat too?'],
+  ['coach','The auntie already packed the tiffin carriers. Island courts are rough, so the balls go wide. One new thing before we sail.']];
+/* the coach's card for the dive save, played after the invitation; offers the dive drill */
+export const DIVE_CARD: Line[] = [
+  ['coach','The dive save. Some spikes land where nobody can run to in time. On the islands they will aim there all night.'],
+  ['coach','When that happens, a dashed ring shows where it lands. When it lights up blue, press Space: the nearest player dives for it.'],
+  ['coach','A dive is not pretty. The ball comes up weak, to a teammate or over the net as a free ball. But the point goes on. Try the dive drill. Diving pads in the Kit tab keep the ring lit longer.']];
+export const DIVE_DRILL = {id:'dive' as const, title:'Dive drill · The dive save', goal:3, txt:'Every spike here lands where nobody can run to. Press Space as the ring lights up blue: the nearest player dives and keeps the ball alive. Too early and nobody dives. Save three.'};
+
+STORY.junglefowl = {title:'The island tour · Week 1 · The early risers, Pulau Ubin', intro:[
+  ['coach','Pulau Ubin. The last kampong. We play on the village court, under the coconut trees.'],
+  ['cap','Jago. Captain of the Junglefowl. We wake up before the sun, and we spike into the gaps.'],
+  ['wichien','They aim where nobody stands. When one lands out of everyone\'s reach, dive for it.'],
+  ['coach','When their spike lands out of reach, a dashed ring shows. Space when it lights up blue. Dive, and keep the point alive.']],
+  win:[['cap','Cock-a-doodle… ah, never mind. You saved too many.'],['coach','One island down. Next, Kusu, the turtle island.']],
+  lose:[['coach','Their spikes found the gaps. Get to the white rings, and when one lands out of reach, Space as it lights up blue. Again.']]};
+STORY.hawksbill = {title:'The island tour · Week 2 · The shell, Kusu Island', intro:[
+  ['coach','Kusu Island. We play in the temple courtyard, by the turtle pond. Be respectful.'],
+  ['cap','Sisik. My turtles are slow on land. But hit the ball at our shell, and it comes back.'],
+  ['tukae','They read your spikes and dig like the Pangolins, then drop it short over your block. Stay low for their drops, and wait out their fakes.'],
+  ['coach','A Gunting is too fast even for a shell. Perfect touches, then the Gunting.']],
+  win:[['cap','Slow and steady did not win the race tonight. Well played.'],['coach','Next, Pulau Tekong. The army island.']],
+  lose:[['coach','The shell dug everything we hit. Perfect touches fill the meter, and the Gunting goes through. Again.']]};
+STORY.leopardcat = {title:'The island tour · Week 3 · Night hunters, Pulau Tekong', intro:[
+  ['coach','Pulau Tekong. The camp lent us their sports hall. Low roof, so you know.'],
+  ['duo','No high sets!'],
+  ['cap','Batu. We hunt at night. You will not see us move until it is too late.'],
+  ['wichien','Fakes, a lane that drifts, soft drops. Watch the lane settle, then block. And keep diving.']],
+  win:[['cap','You waited for us. Nobody waits for us. Respect, recruits.'],['coach','The final. Sentosa, on the beach. The Peacocks.']],
+  lose:[['coach','The fakes got you. A “?” over the lane means wait for it to move, then block. Again.']]};
+STORY.peacock = {title:'The island tour · Final · The show-offs, Sentosa', intro:[
+  ['coach','Siloso Beach, Sentosa. The last island, a court on the sand, and the whole of Singapore watching from the boats.'],
+  ['cap','Merak. On Sentosa we walk where we like. Tonight we like to win.'],
+  ['tukae','Two hitters, fakes, steep serves and headers. They show off everything.'],
+  ['wichien','So show them everything back. Corners, the kuda, the sunback, and dive for the rest.']],
+  win:[['cap','…My tail feathers are drooping. Champions of the islands, Toa Payoh.'],['wichien','In Bangkok we say: the ball is round, the islands are many. Tonight they were all ours.'],['coach','Island champions. Every court from Ubin to Sentosa. The bumboat uncle wants a photo.']],
+  lose:[['coach','So close. Dive for the ones out of reach, and wait for their fakes to settle. Again.']]};
+
+CHALLENGES.junglefowl = { txt: `Keep it alive: make 3 dive saves (${HINT.dive}).`, stat: 'dives', n: 3 };
+CHALLENGES.hawksbill = { txt: 'Crack the shell: land 7 Gunting kicks.', stat: 'gunting', n: 7 };
+CHALLENGES.leopardcat = { txt: 'Catch the hunters: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
+CHALLENGES.peacock = { txt: 'Outshine them: win the final by 4 or more.', stat: 'margin', n: 4 };
