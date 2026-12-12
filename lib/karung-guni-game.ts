@@ -167,6 +167,7 @@ export interface Game {
   card: Card | null; cards: Card[]; log: Ev[]; sliding: Sliding | null; result: Result | null;
   sale: number;              // ticks of the scrap-yard sale still to play before the result card shows
   lastFall: { id: string; why: FallWhy; text: string } | null;
+  fallCard: Card | null;     // a fall's card, shown once the item has tumbled onto the road
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -183,13 +184,14 @@ export function newGame(stage: number, opts: { seed?: number; assist?: boolean }
     houses: [], hi: 0, wallet: d.wallet, spent: 0, boughtIds: [],
     ride: null, rideIdx: 0, lost: [], slips: 0, placedCount: 0,
     card: { kind: 'intro', title: `Stage ${stage}: ${d.title}`, text: d.intro + (d.forecast ? ' ' + d.forecast : '') }, cards: [], log: [], sliding: null, result: null,
-    sale: 0, lastFall: null,
+    sale: 0, lastFall: null, fallCard: null,
   };
-  // each neighbour's hidden lowest price: cheerful ones sometimes take a cheeky offer; Fair is always enough
+  // each neighbour's hidden lowest price. The face is a reliable tell: a cheerful face always takes a Cheeky offer,
+  // an okay or grumpy one never does, and Fair is always enough
   g.houses = d.houses.map((h) => {
-    const lo = h.mood === 2 ? 0.30 : h.mood === 1 ? 0.45 : 0.58, hi = h.mood === 2 ? 0.44 : h.mood === 1 ? 0.62 : 0.70;
-    const ask = ITEMS[h.item].ask;
-    const floor = Math.min(offerPrice(ask, 'fair'), Math.ceil(ask * (lo + rnd(g) * (hi - lo))));
+    const lo = h.mood === 2 ? 0.30 : h.mood === 1 ? 0.45 : 0.58, hi = h.mood === 2 ? 0.40 : h.mood === 1 ? 0.62 : 0.70;
+    const ask = ITEMS[h.item].ask, cap = h.mood === 2 ? offerPrice(ask, 'cheeky') : offerPrice(ask, 'fair');
+    const floor = Math.max(1, Math.min(cap, offerPrice(ask, 'fair'), Math.ceil(ask * (lo + rnd(g) * (hi - lo)))));
     return { who: h.who, item: h.item, mood: h.mood, startMood: h.mood, floor, frowns: 0, offers: [], counter: null, unit: h.unit };
   });
   if (g.phase === 'stack') nextFromQueue(g);
@@ -472,6 +474,7 @@ export function step(g: Game, lean = 0): void {
   g.tick++;
   if (g.sliding && g.tick - g.sliding.t0 > SLIDE_TICKS) g.sliding = null;
   if (g.result && g.sale > 0 && --g.sale === 0) showResultCard(g);
+  if (g.fallCard && !g.sliding) { showCard(g, g.fallCard); g.fallCard = null; }
   const r = g.ride;
   if (!r || g.phase !== 'ride' || g.card) return;
   r.t++;
@@ -487,7 +490,7 @@ export function step(g: Game, lean = 0): void {
   }
   if (r.grace > 0) r.grace--;
   else if (g.pile.length && zoneOf(g, needle(g)) === 'red') fall(g, needle(g) < 0 ? -1 : 1);
-  if (r.t >= r.len && !g.card) arrive(g);
+  if (r.t >= r.len && !g.card && !g.fallCard) arrive(g);
 }
 /** why the needle reached the red just now, in plain words */
 export function fallWhy(g: Game): FallWhy {
@@ -524,7 +527,8 @@ function fall(g: Game, dir: -1 | 1) {
     : 'The pile leaned too far on its own. Keep heavy things low and near the middle.';
   const text = `${FALL_WHY[why]}. ${detail}${d.fragile ? ` It was fragile, so it broke.` : ' It was left on the road.'}`;
   g.lastFall = { id: p.id, why, text };
-  showCard(g, { kind: 'fall', title: `The ${lc(d.name)} fell off`, text });
+  // the card waits until the item has tumbled off and landed on the road (the ride rolls on meanwhile, in the grace)
+  g.fallCard = { kind: 'fall', title: `The ${lc(d.name)} fell off`, text };
 }
 function arrive(g: Game) {
   const r = g.ride!; r.push = 0; r.lean = 0;
@@ -559,6 +563,7 @@ export function finish(g: Game, why: string) {
   const stars = goals.filter((x) => x.met).length;
   if (cleared && !reason) reason = d.n === 1 ? 'All six are on the cart.' : d.rides.length ? `${arrived.length} of ${nBought} delivered to the scrap yard.` : 'The uncle\'s lorry came and bought the pile where it stood.';
   g.result = { stage: d.n, cleared, stars, goals, arrived, lost: [...g.lost], slips: g.slips, bought, sold, profit, target: d.target, reason };
+  g.wallet += sold;   // the uncle pays into the wallet (the page counts it up as the coins fly in)
   g.phase = 'done'; g.hand = null;
   if (g.ride) { g.ride.push = 0; g.ride.lean = 0; }
   say(g, 'result', cleared ? `Stage ${d.n} done: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : `Stage ${d.n} not cleared.`);

@@ -4,7 +4,7 @@
 // loading. The scene keeps a little state of its own (SceneFx) for things the engine doesn't hold: Dora's poses
 // through a haggle, the gate that just shut, dust, coins, items left lying on the road. Rules: lib/karung-guni-game.ts.
 import {
-  ITEMS, NEIGHBOURS, SLOTS, SLIDE_TICKS, needle, tiltOf, landY, canDropAt, preview, telegraph, redAt, amberAt, zoneOf,
+  ITEMS, NEIGHBOURS, SLOTS, SLIDE_TICKS, SALE_TICKS, needle, tiltOf, landY, canDropAt, preview, telegraph, redAt, amberAt, zoneOf,
   warnTicks, rows, overhang, type Game, type Placed, type Who, type Ev,
 } from './karung-guni-game';
 import { SIZES, ARC, CART } from './karung-guni-art';
@@ -61,8 +61,10 @@ const gateOf = (g: Game, hi: number) => {
   return { x: GATE_X[1 + (hi % 4)], y: FLOOR_Y[floor % 2] };
 };
 // the cart: the painted frame scaled so its tray spans the five slots (plus the rim)
-const CS = (SLOTS * SLOT_W + 12) / (CART.trayR - CART.trayL);
-const FRAME_X = TRAY_X - 6 - CART.trayL * CS, FRAME_Y = TRAY_Y - CART.trayTop * CS;
+// the slots start right of the handlebar stem and bell (the painted tray runs on under them), so nothing on slot 1 overlaps them
+const TRAY_L = 455;
+const CS = (SLOTS * SLOT_W + 12) / (CART.trayR - TRAY_L);
+const FRAME_X = TRAY_X - 6 - TRAY_L * CS, FRAME_Y = TRAY_Y - CART.trayTop * CS;
 const at = (p: number[]) => [FRAME_X + p[0] * CS, FRAME_Y + p[1] * CS];
 const HUBS = CART.hubs.map(at);
 const SEAT = at(CART.seat), CRANK = at(CART.crank);
@@ -110,7 +112,7 @@ function follow(fx: SceneFx, g: Game) {
     else if (e.kind === 'fall') {
       fx.wobble = t;
       const p = g.sliding?.p;
-      if (p) fx.left.push({ id: p.id, broken: !!ITEMS[p.id].fragile, wx: fx.dist + TRAY_CX + (p.x + ITEMS[p.id].w / 2 - SLOTS / 2) * SLOT_W + (g.sliding!.dir) * 170 });
+      if (p) fx.left.push({ id: p.id, broken: !!ITEMS[p.id].fragile, wx: fx.dist + TRAY_CX + (p.x + ITEMS[p.id].w / 2 - SLOTS / 2) * SLOT_W + g.sliding!.dir * fallReach(p.x, ITEMS[p.id].w, g.sliding!.dir) });
     } else if (e.kind === 'result' && g.result) {
       fx.cheer = g.result.cleared; fx.resultAt = t;
       if (g.result.sold > 0) for (let i = 0; i < 8; i++) fx.coins.push({ x0: 470, y0: 640, x1: 60, y1: 74, t0: t + 10 + i * 4, dur: 40 });
@@ -134,13 +136,21 @@ export function drawScene(cv: HTMLCanvasElement, g: Game | null, menu: boolean, 
   // ── the backdrop
   if (atYard) drawImg(c, art, 'bg-yard', 0, 0, W, H, '#cfe6f2');
   else {
+    // Block 43 (stage 6's second block) is painted in its own colours: a cool green-blue instead of Block 41's pink
     drawImg(c, art, 'bg-block', -dist * FAR, 0, W, H, '#cfe6f2');
+    if (blk43(g)) {
+      // the block's floors only (not the sky or trees), redrawn in a cool green
+      c.save(); c.beginPath(); c.rect(-dist * FAR, 0, 805, 475); c.clip();
+      c.filter = 'hue-rotate(150deg) saturate(0.85) brightness(1.03)';
+      drawImg(c, art, 'bg-block', -dist * FAR, 0, W, H, '#cfe6f2');
+      c.restore();
+    }
     if (dist > 0) {
       // the estate strip carries on past the block painting's right edge; a far rain tree hides each join
       const edge = W - dist * FAR, tw = SIZES['bg-road'][0];
       if (edge < W) {
         c.save(); c.beginPath(); c.rect(Math.max(0, edge), 0, W, H); c.clip();
-        for (let x = edge; x < W; x += tw) drawImg(c, art, 'bg-road', x, 0, tw, H, '#cfe6f2');
+        for (let x = edge; x < W; x += tw) { drawImg(c, art, 'bg-road', x, 0, tw, H, '#cfe6f2'); shopSigns(c, x); }
         c.restore();
         for (let x = edge; x < W + 420; x += tw) sprite(c, art, 'tree1', x, ROAD_Y + 4, 640);
       }
@@ -153,23 +163,31 @@ export function drawScene(cv: HTMLCanvasElement, g: Game | null, menu: boolean, 
   drawBird(c, art, now);
   if (dist > 0 && g) drawFootpath(c, art, dist);
   if (g && r && riding && !atYard) drawRoadThings(c, art, g);
+  const rainU = g?.ride?.wet && g.phase === 'ride' ? clamp01((g.ride.t - g.ride.rainAt) / 45) : 0;
+  if (rainU > 0) {
+    c.fillStyle = `rgba(30,40,62,${0.5 * rainU})`; c.fillRect(0, 0, W, H);
+    // puddle sheen on the road
+    c.fillStyle = `rgba(190,215,255,${0.22 * rainU})`;
+    for (let i = 0; i < 14; i++) { const x = ((i * 233 - dist * 1.0) % (W + 200) + W + 200) % (W + 200) - 100; c.beginPath(); c.ellipse(x, ROAD_Y + 30 + (i % 3) * 22, 70 + (i % 4) * 18, 5, 0, 0, 7); c.fill(); }
+  }
   if (g) {
     drawPeople(c, art, g, fx, tick, dist, atYard);
     drawGates(c, art, g, fx, tick, dist);
     drawCart(c, art, g, fx, tick, dist);
     if (r && riding && !atYard && g.phase === 'ride') drawSigns(c, art, g);
     // what fell off stays where it landed, in the near lane, and drops behind as the cart rides on
-    for (const L of fx.left) { const x = L.wx - dist; if (x > -120 && x < W + 120 && !g.sliding) drawItem(c, art, L.id, x - ITEMS[L.id].w * SLOT_W / 2, FEET + 34, 1, L.broken); }
+    for (const L of fx.left) { const x = L.wx - dist; if (x > -120 && x < W + 120 && !g.sliding) drawItem(c, art, L.id, x - ITEMS[L.id].w * SLOT_W / 2, LAND_Y, 1, L.broken); }
     drawPuffs(c, art, fx, tick, g);
     drawCoins(c, art, fx, tick);
     drawWallet(c, art, g);
   }
-  if (g?.ride?.wet && g.phase === 'ride') {
-    // a grey shower over the sunny estate: a cool wash, then slanting streaks
-    const u = clamp01((g.ride.t - g.ride.rainAt) / 60);
-    c.fillStyle = `rgba(48,62,86,${0.34 * u})`; c.fillRect(0, 0, W, H);
-    c.strokeStyle = `rgba(225,235,255,${0.7 * u})`; c.lineWidth = 2;
-    for (let i = 0; i < 220; i++) { const x = ((i * 137 + g.tick * 7) % (W + 100)) - 50, y = ((i * 89 + g.tick * 19) % H); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 8, y + 26); c.stroke(); }
+  if (g && rainU > 0) {
+    // the shower: heavy slanting streaks in two layers over everything
+    c.strokeStyle = `rgba(215,228,255,${0.75 * rainU})`; c.lineWidth = 2.5;
+    for (let i = 0; i < 260; i++) { const x = ((i * 137 + g.tick * 9) % (W + 120)) - 60, y = ((i * 89 + g.tick * 24) % H); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 11, y + 34); c.stroke(); }
+    c.strokeStyle = `rgba(235,242,255,${0.45 * rainU})`; c.lineWidth = 1.5;
+    for (let i = 0; i < 200; i++) { const x = ((i * 211 + g.tick * 6) % (W + 120)) - 60, y = ((i * 53 + g.tick * 15) % H); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 6, y + 18); c.stroke(); }
+    if (g.ride!.t - g.ride!.rainAt < 150) label(c, 'Rain! Paper is 1 heavier now', TRAY_CX, 160, 16, 'rgba(29,95,184,.94)', '#fff');
   }
   if (menu || !g) { c.fillStyle = 'rgba(10,14,20,.35)'; c.fillRect(0, 0, W, H); }
 }
@@ -180,8 +198,16 @@ function drawImg(c: Ctx, art: Art | null, n: string, x: number, y: number, w: nu
   else { c.fillStyle = fallback; c.fillRect(x, y, w, h); }
 }
 
+const blk43 = (g: Game | null) => !!g && g.stage === 6 && (g.hi >= 2 || !!(g.ride && !g.ride.short));
+/** the shop's painted signboards on the estate strip, lettered */
+function shopSigns(c: Ctx, x: number) {
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#7a2e1c'; c.font = '900 18px Nunito, system-ui, sans-serif'; c.fillText('KOPI · TEH · ROTI', x + 460, 356);
+  c.fillStyle = '#2f4a6b'; c.font = '900 10px Nunito, system-ui, sans-serif'; c.fillText('MAMA', x + 673, 347); c.fillText('SHOP', x + 673, 364);
+  c.restore();
+}
 function drawPlaque(c: Ctx, g: Game | null, ox: number) {
-  const txt = g?.stage === 6 && (g.hi >= 2 || (g.ride && !g.ride.short)) ? 'BLK 43' : 'BLK 41';
+  const txt = blk43(g) ? 'BLK 43' : 'BLK 41';
   const x = 14 + ox, y = 128;
   if (x < -120) return;
   c.fillStyle = '#2f4a6b'; roundRect(c, x, y, 82, 30, 6); c.fill();
@@ -241,12 +267,12 @@ function drawSigns(c: Ctx, art: Art | null, g: Game) {
   const foot = FEET + 30;   // on the near verge, in front of the cart's front wheel
   if (!sprite(c, art, n, sx, foot, SIGN_H, { flip: e.kind === 'corner' && e.dir < 0 })) { c.fillStyle = '#ffcc2e'; c.fillRect(sx - 26, foot - SIGN_H, 52, 52); }
   c.shadowBlur = 0;
-  label(c, e.dir < 0 ? '◀ pushes left' : 'pushes right ▶', W - 8, foot - SIGN_H - 14, 15, 'rgba(29,21,16,.94)', '#ffe08a', 'right');
+  label(c, e.dir < 0 ? '◀ pushes left' : 'pushes right ▶', Math.min(W - 8, sx + 56), foot - SIGN_H - 26, 15, 'rgba(29,21,16,.94)', '#ffe08a', 'right');
   c.restore();
 }
 
 // ------------------------------------------------------------------------------------------------- people
-const NB_H = 104, DORA_H = 84, DORA_GROUND_H = 96;
+const NB_H = 104, DORA_H = 98, DORA_GROUND_H = 96, SINK = 18;   // SINK: the corridor floor is below the parapet's top
 function nbFace(who: Who, mood: number, shut = false) { return `nb-${who}-${shut ? 'shut' : mood >= 2 ? 'cheer' : mood === 1 ? 'neutral' : 'frown'}`; }
 
 /** the active gate (and a gate that has just shut) on the block: the doorway, the neighbour, the item, Dora */
@@ -272,7 +298,10 @@ function drawGates(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, 
     // the neighbour, holding the item out to Dora
     const face = s.kind === 'shut' ? nbFace(h.who, 0, true) : s.kind === 'bought' ? nbFace(h.who, 2) : s.kind === 'bye' ? nbFace(h.who, 1) : nbFace(h.who, h.mood);
     const nh = h.who === 'twins' ? NB_H * 0.8 : NB_H;
-    if (!sprite(c, art, face, cx + 6, y + 2, nh)) { c.fillStyle = '#8a6a4f'; c.beginPath(); c.arc(cx, y - 50, 26, 0, 7); c.fill(); }
+    c.save(); c.beginPath(); c.rect(0, 0, W, y + 1); c.clip();
+    const nbOk = sprite(c, art, face, cx + 6, y + SINK, nh + SINK * 0.6);
+    c.restore();
+    if (!nbOk) { c.fillStyle = '#8a6a4f'; c.beginPath(); c.arc(cx, y - 50, 26, 0, 7); c.fill(); }
     if (s.kind === 'gate' || s.kind === 'bye') {
       const it = ITEMS[h.item], bw = Math.min(64, it.w * 30), bh = it.h === 2 ? 46 : 26;
       drawItemBox(c, art, h.item, cx - 46 - bw / 2, y - nh * 0.46 + bh / 2, bw, bh);
@@ -290,7 +319,12 @@ function drawGates(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, 
       if (u < 1) { pose = Math.floor(tick / 8) % 2 ? 'dora-walk1' : 'dora-walk2'; px = dx - 150 * (1 - ease(u)); }
       else if (fx.frown && fx.frown.hi === s.hi && tick - fx.frown.t0 < 80) pose = 'dora-putout';
     }
-    if (px > -40) sprite(c, art, pose, px, y + 2, DORA_H, { flip });
+    if (px > -40) {
+      // in the corridor, behind the parapet: her feet are hidden by it, like the neighbour's
+      c.save(); c.beginPath(); c.rect(0, 0, W, y + 1); c.clip();
+      sprite(c, art, pose, px, y + SINK, DORA_H, { flip });
+      c.restore();
+    }
     // the neighbour's name over the doorway
     label(c, NEIGHBOURS[h.who].name.replace(/^the /, 'The '), cx - 30, y - GATE_H - 14, 13);
   }
@@ -304,6 +338,12 @@ function drawPeople(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number,
     const t = tick - fx.resultAt;
     sprite(c, art, t < 120 && res.sold > 0 ? 'buffalo-pay' : res.cleared ? 'buffalo-thumbs' : 'buffalo-inspect', 470, FEET + 4, 196);
   }
+  // stage 1: the items still waiting their turn, in a line on the void deck (a slid-off item joins the end)
+  if (g.stage === 1 && g.phase === 'stack' && g.queue.length) {
+    const n = g.queue.length;
+    label(c, `Waiting on the void deck: ${n}`, 90 + (n - 1) * 37, 618, 13);
+    g.queue.forEach((id, i) => drawItemBox(c, art, id, 60 + i * 74, 694, 64, 50));
+  }
   // Dora
   let pose = 'dora-stand', x = 560, flip = false, show = true;
   if (res) { pose = res.cleared ? 'dora-cheer' : 'dora-putout'; x = atYard || (g.stage > 1 && !g.ride) ? 330 : 560; }
@@ -316,6 +356,7 @@ function drawPeople(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number,
     else if (tick - fx.putout < 70) pose = 'dora-putout';
     else if (tick - fx.pleased < 40) pose = 'dora-pleased';
   }
+  if (show && x > -60 && (g.phase === 'ready' || g.phase === 'ride') && !res) label(c, 'See you at the yard!', x, FEET - DORA_GROUND_H - 22, 13);
   if (show && x > -60) {
     const hop = pose === 'dora-cheer' ? -Math.abs(Math.sin(tick * 0.12)) * 14 : 0;
     if (!sprite(c, art, pose, x, FEET + 2 + hop, DORA_GROUND_H, { flip })) { c.fillStyle = '#f4efe2'; c.beginPath(); c.arc(x, FEET - 50, 24, 0, 7); c.fill(); }
@@ -323,6 +364,12 @@ function drawPeople(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number,
 }
 
 // ------------------------------------------------------------------------------------------------- the cart and the pile
+/** where a falling item lands: on the road, above the key bar at the foot of the stage, and on screen */
+const LAND_Y = FEET - 16;
+function fallReach(x: number, w: number, dir: number) {
+  const cx = TRAY_CX + (x + w / 2 - SLOTS / 2) * SLOT_W;
+  return dir < 0 ? Math.min(300, cx - 80) : Math.max(60, Math.min(220, W - 60 - cx));
+}
 /** a sprite fitted inside a box (the gate): aspect kept, centred, standing on the box's bottom (x, y) */
 function drawItemBox(c: Ctx, art: Art | null, id: string, x: number, y: number, w: number, h: number, alpha = 1, broken = false) {
   const n = 'item-' + id + (broken && ready(art, 'item-' + id + '-broken') ? '-broken' : ''), sz = SIZES[n];
@@ -375,11 +422,15 @@ function drawItem(c: Ctx, art: Art | null, id: string, x: number, y: number, alp
   c.restore();
 }
 /** the weight badge and the fragile mark, small, tucked on the item's top corners so they don't cover it */
-function badge(c: Ctx, id: string, x: number, y: number, w: number) {
-  const d = ITEMS[id], R = 7;
+function badge(c: Ctx, id: string, x: number, y: number, w: number, g?: Game) {
+  const d = ITEMS[id], R = 7, wet = !!(g?.ride?.wet && d.paper);
   c.font = '900 10px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = 'rgba(29,21,16,.9)'; c.beginPath(); c.arc(x + 2, y, R, 0, 7); c.fill();
-  c.fillStyle = '#fff8ea'; c.fillText(String(d.wt), x + 2, y + 1);
+  c.fillStyle = wet ? '#1d5fb8' : 'rgba(29,21,16,.9)'; c.beginPath(); c.arc(x + 2, y, wet ? R + 2 : R, 0, 7); c.fill();
+  c.fillStyle = '#fff8ea'; c.fillText(String(d.wt + (wet ? 1 : 0)), x + 2, y + 1);
+  if (wet && g?.ride) {
+    const u = (g.ride.t - g.ride.rainAt) / 120;
+    if (u < 1) label(c, '+1 wet', x + 4, y - 12 - u * 26, 13, `rgba(29,95,184,${1 - u * 0.6})`, '#fff');
+  }
   if (d.fragile) { c.fillStyle = '#b3261e'; c.beginPath(); c.arc(x + w - 2, y, R, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillText('!', x + w - 2, y + 1); }
   c.textBaseline = 'alphabetic';
 }
@@ -435,7 +486,16 @@ function drawCart(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, d
       warnTri(c, ex, ey + 12, 8);
     }
   }
-  for (const p of g.pile) badge(c, p.id, X(p.x) + 6, Y(p.y + ITEMS[p.id].h) + 6, ITEMS[p.id].w * SLOT_W - 12);
+  for (const p of g.pile) badge(c, p.id, X(p.x) + 6, Y(p.y + ITEMS[p.id].h) + 6, ITEMS[p.id].w * SLOT_W - 12, g);
+  // the middle of the tray, while stacking: the needle measures the pile's weight against this line
+  if (g.phase === 'stack') {
+    const top = Math.min(-60, -rows(g.pile) * ROW_H - 10);
+    c.setLineDash([6, 6]);
+    c.strokeStyle = 'rgba(29,21,16,.7)'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 14); c.lineTo(0, top); c.stroke();
+    c.strokeStyle = '#fff8ea'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 14); c.lineTo(0, top); c.stroke();
+    c.setLineDash([]);
+    label(c, 'middle', 0, 38, 11, 'rgba(29,21,16,.85)', '#fff8ea');
+  }
   const t = tiltOf(g.pile, !!g.ride?.wet);
   let topY = -rows(g.pile) * ROW_H;
   if (g.hand && g.phase === 'stack') {
@@ -447,18 +507,23 @@ function drawCart(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, d
     const cx = X(g.hand.x) + d.w * SLOT_W / 2;
     c.strokeStyle = 'rgba(255,255,255,.85)'; c.setLineDash([4, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(cx, Y(hy)); c.lineTo(cx, Y(ly + d.h)); c.stroke(); c.setLineDash([]);
     drawItem(c, art, g.hand.id, X(g.hand.x), Y(hy), 1, false, true);
-    label(c, `${d.name} · wt ${d.wt}${d.fragile ? ' · fragile' : ''}`, cx, Y(hy + d.h) - 14, 13);
-    topY = Math.min(topY, Y(hy + d.h) - 24);
+    // its name beside it, on the side with more room, so it never runs into the arc above
+    const side = g.hand.x + d.w / 2 > SLOTS / 2 ? -1 : 1, ex = side < 0 ? X(g.hand.x) - 8 : X(g.hand.x + d.w) + 8;
+    label(c, `${d.name} · wt ${d.wt}${d.fragile ? ' · fragile' : ''}`, ex, Y(hy + d.h / 2), 13, undefined, undefined, side < 0 ? 'right' : 'left');
+    topY = Math.min(topY, Y(hy + d.h) - 8);
   }
   // a slide-off or a fall, tumbling away
   if (g.sliding) {
     const s = g.sliding, u = Math.min(1, (g.tick - s.t0) / SLIDE_TICKS), d = ITEMS[s.p.id];
     const ox = X(s.p.x) + d.w * SLOT_W / 2, oy = Y(s.p.y + d.h / 2);
-    c.save(); c.translate(ox + s.dir * u * 170, oy + u * u * (FEET - TRAY_Y + 30 + (s.back ? 0 : 34) - oy)); c.rotate(s.dir * u * 2.4);
-    const broken = s.how === 'break' && u > 0.6;
+    const D = fallReach(s.p.x, d.w, s.dir), drift = riding ? ROAD_SPEED * SLIDE_TICKS * u * u : 0;
+    const ey = LAND_Y - TRAY_Y - 2 - d.h * ROW_H / 2;
+    // a hop up and outward, a full turn over, then down on the road (where it then stays, rolling away behind)
+    c.save(); c.translate(ox + s.dir * D * u - drift, oy + (ey - oy) * u * u - 70 * u * (1 - u)); c.rotate(s.dir * u * Math.PI * 2);
+    const broken = s.how === 'break' && u > 0.8;
     drawItem(c, art, s.p.id, -d.w * SLOT_W / 2, d.h * ROW_H / 2, 1, broken);
     c.restore();
-    if (s.how === 'break' && u > 0.55) sprite(c, art, 'shards', ox + s.dir * u * 170 + s.dir * 30, FEET - TRAY_Y + 8 - u * 20, 34, { alpha: 1 - (u - 0.55) });
+    if (s.how === 'break' && u > 0.8) sprite(c, art, 'shards', ox + s.dir * D - drift + s.dir * 30, LAND_Y - TRAY_Y + 4, 34, { alpha: 1.6 - u });
   }
   c.restore();
   c.restore();
@@ -468,7 +533,9 @@ function drawCart(c: Ctx, art: Art | null, g: Game, fx: SceneFx, tick: number, d
 
 /** the painted tilt arc right above the pile: the needle is mapped onto the painted bands (green, amber, red) */
 function drawArc(c: Ctx, art: Art | null, g: Game, n: number, red: number, over: number[], topY: number, tick: number, riding: boolean, lean: number) {
-  const arcY = Math.max(190, TRAY_Y + topY - 26), R = 74, span = 1.4 * red;
+  // over the pile, or (when the pile is too tall for that) beside it, left of the cart, so it never covers an item or label
+  const want = TRAY_Y + topY - 26, beside = want < 228;
+  const AX = beside ? TRAY_X - 120 : TRAY_CX, arcY = beside ? Math.max(250, Math.min(330, TRAY_Y + topY + 120)) : want, R = 74, span = 1.4 * red;
   const sc = R / ARC.r;
   // engine fractions of the span: green to 0.5/1.4, amber to 1/1.4, red to the end; the painting's own band edges
   const ang = (v: number) => {
@@ -477,41 +544,41 @@ function drawArc(c: Ctx, art: Art | null, g: Game, n: number, red: number, over:
     return Math.sign(v) * deg * Math.PI / 180;
   };
   const im = ready(art, 'arc');
-  if (im) c.drawImage(im, TRAY_CX - ARC.cx * sc, arcY - ARC.cy * sc, SIZES.arc[0] * sc, SIZES.arc[1] * sc);
+  if (im) c.drawImage(im, AX - ARC.cx * sc, arcY - ARC.cy * sc, SIZES.arc[0] * sc, SIZES.arc[1] * sc);
   else {
-    c.lineWidth = 16; const seg = (a: number, b: number, col: string) => { c.strokeStyle = col; c.beginPath(); c.arc(TRAY_CX, arcY, R, -Math.PI / 2 + ang(a), -Math.PI / 2 + ang(b)); c.stroke(); };
+    c.lineWidth = 16; const seg = (a: number, b: number, col: string) => { c.strokeStyle = col; c.beginPath(); c.arc(AX, arcY, R, -Math.PI / 2 + ang(a), -Math.PI / 2 + ang(b)); c.stroke(); };
     const am = amberAt(g); seg(-span, -red, '#d63a2f'); seg(-red, -am, '#f0a020'); seg(-am, am, '#3fb35a'); seg(am, red, '#f0a020'); seg(red, span, '#d63a2f');
   }
-  const tip = (a: number, rr: number) => [TRAY_CX + Math.sin(a) * rr, arcY - Math.cos(a) * rr];
+  const tip = (a: number, rr: number) => [AX + Math.sin(a) * rr, arcY - Math.cos(a) * rr];
   // overhang warning ticks, each named: an item hangs off that side, so that side pushes the pile
   for (const o of new Set(over)) {
     const [px, py] = tip(ang(o * red * 0.75), ARC.ro * sc + 12);
     warnTri(c, px, py, 9);
-    label(c, o < 0 ? 'overhang ◀' : 'overhang ▶', px + o * 14, py - 20, 11, 'rgba(29,21,16,.92)', '#ffe08a', o < 0 ? 'right' : 'left');
+    label(c, o < 0 ? 'overhang ◀' : 'overhang ▶', px + o * 14, py + 2, 11, 'rgba(29,21,16,.92)', '#ffe08a', o < 0 ? 'right' : 'left');
   }
   // assist: a ghost needle for where the drop would leave the pile
   const pv = g.assist && g.phase === 'stack' && !g.card ? preview(g) : null;
-  if (pv != null) { const [px, py] = tip(ang(pv), R + 10); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3; c.setLineDash([6, 5]); c.beginPath(); c.moveTo(TRAY_CX, arcY); c.lineTo(px, py); c.stroke(); c.setLineDash([]); }
+  if (pv != null) { const [px, py] = tip(ang(pv), R + 10); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3; c.setLineDash([6, 5]); c.beginPath(); c.moveTo(AX, arcY); c.lineTo(px, py); c.stroke(); c.setLineDash([]); }
   // the needle
   const z = zoneOf(g, n), nim = ready(art, 'needle');
   if (nim) {
     const [nw, nh] = SIZES.needle, len = R + 12, s = len / (nh - nw / 2);
-    c.save(); c.translate(TRAY_CX, arcY); c.rotate(ang(n));
+    c.save(); c.translate(AX, arcY); c.rotate(ang(n));
     if (z === 'red') { c.shadowColor = '#ff2a1a'; c.shadowBlur = 10 + Math.sin(tick * 0.5) * 4; }
     c.drawImage(nim, -nw * s / 2, -nh * s + (nw / 2) * s, nw * s, nh * s); c.restore();
-  } else { const [px, py] = tip(ang(n), R + 10); c.strokeStyle = '#14181e'; c.lineWidth = 6; c.beginPath(); c.moveTo(TRAY_CX, arcY); c.lineTo(px, py); c.stroke(); }
+  } else { const [px, py] = tip(ang(n), R + 10); c.strokeStyle = '#14181e'; c.lineWidth = 6; c.beginPath(); c.moveTo(AX, arcY); c.lineTo(px, py); c.stroke(); }
   // the telegraph: an arrow above the arc pointing the way the push will go, one chevron per strength
   const tg = telegraph(g);
   if (tg) {
     const dir = tg.e.dir, ay = arcY - R - 52, flash = tg.active || (tg.inT < 40 && Math.floor(g.tick / 6) % 2 === 0);
     c.fillStyle = flash ? '#d63a2f' : '#f08a20'; c.strokeStyle = '#1b1f24'; c.lineWidth = 3;
     for (let i = 0; i < tg.level; i++) {
-      const x0 = TRAY_CX + dir * (10 + i * 30);
+      const x0 = AX + dir * (10 + i * 30);
       c.beginPath(); c.moveTo(x0, ay - 16); c.lineTo(x0 + dir * 24, ay); c.lineTo(x0, ay + 16); c.lineTo(x0 + dir * 10, ay); c.closePath(); c.fill(); c.stroke();
     }
-    if (!tg.active) { const w = 120, f = tg.inT / warnTicks(g); c.fillStyle = 'rgba(20,24,30,.75)'; c.fillRect(TRAY_CX - w / 2, ay + 24, w, 6); c.fillStyle = '#ffd34d'; c.fillRect(TRAY_CX - w / 2, ay + 24, w * f, 6); }
+    if (!tg.active) { const w = 120, f = tg.inT / warnTicks(g); c.fillStyle = 'rgba(20,24,30,.75)'; c.fillRect(AX - w / 2, ay + 24, w, 6); c.fillStyle = '#ffd34d'; c.fillRect(AX - w / 2, ay + 24, w * f, 6); }
   }
-  if (riding && lean) label(c, lean < 0 ? '◀ leaning left' : 'leaning right ▶', TRAY_CX, arcY + 22, 13);
+  if (riding && lean) label(c, lean < 0 ? '◀ leaning left' : 'leaning right ▶', AX, arcY + 22, 13);
 }
 
 function warnTri(c: Ctx, px: number, py: number, s: number) {
@@ -529,7 +596,7 @@ function drawPuffs(c: Ctx, art: Art | null, fx: SceneFx, tick: number, g: Game) 
   }
   if (g.sliding && g.tick - g.sliding.t0 === SLIDE_TICKS - 4) {
     const s = g.sliding, d = ITEMS[s.p.id];
-    fx.puffs.push({ x: TRAY_CX + (s.p.x + d.w / 2 - SLOTS / 2) * SLOT_W + s.dir * 170, y: FEET + 6, t0: tick, big: true, vx: g.phase === 'ride' ? -ROAD_SPEED : 0 });
+    fx.puffs.push({ x: TRAY_CX + (s.p.x + d.w / 2 - SLOTS / 2) * SLOT_W + s.dir * fallReach(s.p.x, d.w, s.dir) - (g.phase === 'ride' ? ROAD_SPEED * SLIDE_TICKS : 0), y: LAND_Y + 4, t0: tick, big: true, vx: g.phase === 'ride' ? -ROAD_SPEED : 0 });
   }
   fx.puffs = fx.puffs.filter((p) => tick - p.t0 < 40);
   for (const p of fx.puffs) {
@@ -552,7 +619,10 @@ function drawWallet(c: Ctx, art: Art | null, g: Game) {
   c.fillStyle = 'rgba(29,21,16,.9)'; roundRect(c, 8, 50, 132, 50, 12); c.fill();
   c.strokeStyle = '#ffd34d'; c.lineWidth = 2; roundRect(c, 8, 50, 132, 50, 12); c.stroke();
   if (!sprite(c, art, 'wallet', 40, 94, 38)) { c.fillStyle = '#8b5a2b'; c.fillRect(20, 60, 40, 30); }
-  c.fillStyle = '#fff8ea'; c.font = '900 24px Nunito, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('$' + g.wallet, 70, 84);
+  // during the scrap-yard sale the uncle's money counts up into the wallet as the coins fly in
+  const sold = g.result?.sold ?? 0, owed = g.result && g.sale > 0 ? Math.round(sold * Math.min(1, g.sale / (SALE_TICKS - 20))) : 0;
+  c.fillStyle = '#fff8ea'; c.font = '900 24px Nunito, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('$' + (g.wallet - owed), 70, 84);
+  if (g.result && sold > 0 && g.sale > 0) label(c, `+$${sold} from the uncle`, 74, 118, 13, 'rgba(29,21,16,.92)', '#9be27a');
 }
 
 export type { Placed };
