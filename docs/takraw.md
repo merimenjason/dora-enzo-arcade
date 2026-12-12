@@ -216,6 +216,56 @@ Eight seeds each; over 40 seeds the casual bot wins the final 25 times (the seas
 
 `npm test` runs `--quick --season5 --kit=mid` (each week winnable by the casual bot except the final, and the good bot winning) and `--quick --season5 --idle` (a player who presses nothing loses every week).
 
+## Season six: the World Cup at Kallang
+
+Added 13-12-2026. Win the island final (the Peacocks) and the federation calls (`WORLD_INVITE`): Singapore is hosting the ISTAF World Cup, and Toa Payoh CC plays for the host. Batu, the Pulau Tekong captain who knew the fakes, joins the team that week. The World Cup opens once the Peacocks are beaten (`worldOpen()`, `P.beaten.peacock`). The league screen then lists season six first, and the menu points at the next week.
+
+**Three group weeks and a final** (`WORLD` in `lib/takraw-data.ts`). Every rival is a national side, an animal of its country, with a painted captain, a twist and a coach's challenge. The clubs only mix tricks the league already taught; the one club number that is new, `power`, is how often their spikes come off a *single* block (see below). Every week is one game to 21 at home in Singapore, and a lost week is played again.
+
+| Week | Club | Captain | Court | How they play | Coach's challenge |
+|---|---|---|---|---|---|
+| Group 1 | **Tokyo Tanuki** (tanuki) | Daikichi | the sports hall, Our Tampines Hub | fakes, and soft drops tipped over the block | stuff 5 spikes with the double block |
+| Group 2 | **Imphal Red Pandas** (red panda) | Khamba | Our Tampines Hub | two hitters, fast spikes into the gaps | 6 aces |
+| Group 3 | **Seoul Water Deer** (water deer) | Haneul | Our Tampines Hub | read your spikes, dig almost anything, a lane that drifts late, some fakes | a rally of 16 touches |
+| Final | **Yangon Sun Bears** (sun bear) | Thura | OCBC Arena, Sports Hub, Kallang | everything at once: two hitters, fakes, a drifting lane, steep serves | stuff 5 spikes at the net |
+
+Both halls play like home. Each has its painted overlay (`venue-tampines.webp`, `venue-ocbc.webp`) and two lines of Uncle Lim's colour, and each club two lines of club talk, all recorded. The talk card and the scorebug say *World Cup* instead of *Away*.
+
+**The double block, the one new thing.** The world sides spike hard: against them a single block stuffs the ball only 15% of the time (`power: .15`, in place of the league's 50%), and otherwise the spike comes off the blocker's feet as if unblocked. **Hold ↑ as you press Space to block** and Dora and the teammate on court go up together, side by side at the net (the teammate snaps beside Dora). The red lane is drawn twice as wide, labelled *↑ + SPACE*:
+
+- **Reach**: the single block's reach again, plus at most 0.8 m more (`DBLOCK.wide`); Dora need not be exactly in the lane.
+- **Timing**: the wide lane turns gold later, 0.3 s before the spike (`DBLOCK.read`; the single block's lane is gold from 0.5 s). Pressed before the gold, their hitter sees the wall and tips it over the top: *Too early: they saw the wall and tipped it over*, and they score.
+- **A soft drop** (Uncle Lim calls *Soft drop coming: no double block*) always falls behind a double block and scores; a single block still plays it as before.
+- **In reach and on time**: the ball is stuffed straight back 50% of the time (`DBLOCK.stuff`), and each level of the grip gloves adds 8% (`DBLOCK.glove`, 74% at level 3). Otherwise it is *Touched it!* and comes back up on our side for a dig, so the rally goes on.
+- **Out of reach**: the spike lands, with nobody at the back.
+
+It has a `dblock` pose for every teammate, painted by Codex (the six earlier teammates and Tukae with the season's art, Wichien and Batu over their own ready and block poses), a *Double block* replay, Uncle Lim's three point calls (`CALL.dblock`) and three mid-rally lines (`RALLY_CALL.dblock`), each with its clip, and a row on the stats sheet. It is open in every match mode once the Peacocks are beaten. With ↑ not held, or before it opens, Space blocks exactly as before, so every earlier season plays byte for byte the same.
+
+It is introduced on its own: after the invitation, Cikgu Salleh's coach card explains it and offers **the double-block drill** (three double blocks, from the league screen or that card; it stands alone, after the dive drill, with no Skip, and a single block or going up before the gold does not count). In a match, the ticker explains it once at the first spike until the player has made a double block in a match (`dblock` in the save). The help bar shows *Hold ↑ as you press Space: the double block* only once it is open.
+
+**Batu joins** as the eighth teammate (`MATES`, `MATE_OPENS.batu`), painted from behind in the home kit with every pose, the kuda, the dive and the double block, and his own shop painting. His perk, *night eyes*: he sees their fakes coming, so a faked lane switches and a drifting lane drifts 0.1 s sooner (0.02 s more a training level, 0.2 s at level 5), giving Dora longer to get across. He speaks in the invitation and the World Cup weeks, with the Leopard Cats captain's portrait.
+
+**The grip gloves** (`gloves` in `UPGRADES`; 70/110/160 coins) open with the World Cup: each level stuffs 8% more double blocks. Before the island tour is won the shop shows them greyed, with *Opens when you win the island tour*.
+
+**Coins**: a season-six win pays 80 (`WIN_BONUS[6]`), a challenge 40 the first time (`CH_BONUS[6]`). The double-block drill pays nothing; Training stays seven drills.
+
+**Saves**: still `takraw-save-1`. Three optional fields: `dblock` (made one in a match) and `dblockDrill` (finished the drill) default to false, `gloves` to 0, so older saves load unchanged. Reset clears them. The new clubs join `ALL_CLUBS`, so their wins, stars and bests save like any week's.
+
+**Story**: each week has intro, win and lose lines, with Batu, Wichien and Tukae on the bench. The final win plays the season-six finale (`finale-kallang.jpg`: Dora, Enzo and the team lift the globe trophy under the OCBC Arena lights, with Tukae, and Cikgu Salleh shakes hands with the Sun Bears' captain).
+
+**Tuning** (`tests/takraw-bot.mjs --season6 --kit=mid`: the mid kit, a human's reaction delay, the kuda and the dive on, and the bot double blocking a human's 0–0.1 s after the gold, never on a called soft drop). Week by week the clubs get harder, and the final should take a casual player a few tries:
+
+| Week | Casual, double blocking | Casual, never double blocking | Casual, double blocking drops too | Good | Idle |
+|---|---|---|---|---|---|
+| Tanuki | 7/8, 20.3–11.3 | 5/8, 19.3–13.9 | 7/8, 21.1–16.5 | 8/8 | 0/8, at most 2 points |
+| Red Pandas | 8/8, 21.0–11.9 | 7/8, 20.9–16.6 | 6/8, 20.3–13.1 | 8/8 | 0/8 |
+| Water Deer | 8/8, 21.4–15.9 | 6/8, 18.9–16.1 | 6/8, 20.8–18.0 | 8/8 | 0/8 |
+| Sun Bears | 4/8, 18.5–16.8 | 6/8, 20.4–15.6 | 4/8, 16.9–18.1 | 8/8 | 0/8 |
+
+Eight seeds each. Over 40 seeds the casual bot wins the final 27 times double blocking and 30 never double blocking (the season-five final: 25), so in the final the double block is a wash for a casual player: it stuffs more (37 stuffs in 8 matches against 12) but each early or mistimed one is a point. The group weeks are where it pays most, and a player who double blocks the soft drops too gives about 28 points a week away. The Sun Bears were made harder after the first runs (fewer errors, more drops, faster spikes) when the casual bot won the final 32 times in 40. The challenges were set from the same runs: the casual bot meets each in about half its wins (the final's in 2 of 4).
+
+`npm test` runs `--quick --season6 --kit=mid` (each week winnable by the casual bot except the final, and the good bot winning) and `--quick --season6 --idle` (a player who presses nothing loses every week).
+
 ## The sunback
 
 Season two (once the Geckos are beaten, `sunOpen()`) gives Dora a second spike: the **sunback**, a backward horse-kick. Press `X` (or the pad's left face button, `padCodes` index 2) while Enzo's set is in the air; aiming works as for the spike. It has to be called at least 0.45 s before contact (`SPIKES.sunback.early`), so the player commits early; called later, it falls back to a normal spike with the call "Too late for the sunback: call it as Enzo sets". Only Dora has it. A full Sepak meter still makes it a Gunting.
@@ -276,7 +326,8 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Lulu: sets land on Dora's spot;
   - Ah Boon the capybara: wider block, but a slightly slower team;
   - Tukae, the old Geckos captain, once the cup opens: a bigger perfect spot for everyone in the rally after a lost point;
-  - Wichien, the old Siamese captain, once the island tour opens: their blockers read Dora's spikes less (see Season five).
+  - Wichien, the old Siamese captain, once the island tour opens: their blockers read Dora's spikes less (see Season five);
+  - Batu, the old Leopard Cats captain, once the World Cup opens: their fakes and drifting lanes move sooner (see Season six).
 
   A swap during a match waits for the next rally.
 - **Teammate training** opens with the end-game kit: five levels a teammate (30/60/90/120/150, `TRAIN_COSTS`), shown as a Train button under each teammate. Levels 1 to 3 open with the end-game kit; **levels 4 and 5** (added 13-12-2026) open once the cup is won (`TRAIN_CUP`, `aseanOpen()`), and until then the button says *trained to level 3 · levels 4 and 5 open when you win the cup*. They show red on the level bar, like the pro kit levels. Training only helps while that teammate is on court, and each level strengthens their own perk:
@@ -287,7 +338,7 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
   - Ah Boon: the block 0.08 m wider, and the team 3% less slow up to level 3 (0.99 of normal speed). Levels 4 and 5 only widen the block: one more step would make him speed the team up, and his trade is that he is big and calm;
   - Tukae: the calm spot 8% bigger again.
 
-  Everything end-game together costs 2,540 coins, the Adidas and Vans included, and training Tukae 180 more once the cup opens; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays. Once the cup is won, the home court (990 coins) and training levels 4 and 5 (270 a teammate, 1,620 for all six) add 2,610 more, a sink for season four and on (60 a win and 30 a challenge in season four). The island tour adds Wichien's training (450 coins, all five levels open by then) and the diving pads (60/100/150, 310 coins), with 70 a win and 35 a challenge in season five.
+  Everything end-game together costs 2,540 coins, the Adidas and Vans included, and training Tukae 180 more once the cup opens; season two pays 35 a win plus its challenges, so finishing it takes season two and some quick matches or replays. Once the cup is won, the home court (990 coins) and training levels 4 and 5 (270 a teammate, 1,620 for all six) add 2,610 more, a sink for season four and on (60 a win and 30 a challenge in season four). The island tour adds Wichien's training (450 coins, all five levels open by then) and the diving pads (60/100/150, 310 coins), with 70 a win and 35 a challenge in season five. The World Cup adds Batu's training (450 coins) and the grip gloves (70/110/160, 340 coins), with 80 a win and 40 a challenge in season six.
 - **The Toa Payoh CC home court** (added 13-12-2026), a group of its own at the end of the Kit tab, under the heading *Toa Payoh CC home court*. All three open once the cup is won (`opens: 'cup'` on `UPGRADES`, `P.beaten.heron`); before that they show greyed with *Opens when you win the cup*. Three levels each, and each is ×1 or +0 at level 0, so the bot logs of every season, quick matches, the daily and the raga are byte-identical without them:
   - **LED court lights** (60/100/150): at home (venue `home`) every perfect spot is 4% bigger a level, digs and serves included. Away courts are unchanged.
   - **A bigger stand** (50/90/140): one more neighbour in the stand a level (visual only), and at home, after a lost point, the perfect spot is 5% bigger a level for the next rally: the home crowd steadies the team. It is its own calm spot, so it works with any teammate, and with Tukae on court the two multiply.
@@ -313,11 +364,13 @@ Each challenge counts one thing the match records: a stats-sheet number (soft dr
 
 ## Poses
 
-Each of the 27 sprite sets (Dora, Enzo, seven teammates, seven league clubs, three cup clubs, four invitational clubs and four island clubs) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
+Each of the 32 sprite sets (Dora, Enzo, eight teammates, seven league clubs, three cup clubs, four invitational clubs, four island clubs and four World Cup sides) has 15 poses, listed in `POSES`: `ready`, a four-frame run (`run1` to `run4`, a frame every 0.3 m), `kick` (receive), `serve`, `set` (the second touch), `land` (0.16 s after any jump), `spike`, `block`, `dig`, `cheer`, `sad` and `head` (the header clubs use it for sets and steep serves). Dora also has `sunback`, for the backward horse-kick. Enzo also has `feed` (holding the ball) and `toss`, for the ball he tosses to our server (`EXTRA_POSES`); unlike every other pose of ours they are painted from the front, so he faces the server behind him, as a real feeder does. They were painted by Codex as strips with the ready pose first, which sets the scale (420 px tall) and is then dropped. `tests/takraw.mjs` checks every file exists and that a bot match shows every new pose on both sides.
 
 Every teammate also has `kuda` (season four), painted from behind with the kicking leg up over the head, scaled so its ready pose matches the plain sprite's height (Codex, 12-12-2026). The invitational clubs were painted the same way as the cup clubs: a lineup for identity, then four strips over the pose reference of a club with a similar build (Tarsiers over the Colugos, Tigers over the Wild Boars, Orangutans over the Macaques, Siamese over the Otters).
 
 Dora, Enzo, every kit look of theirs and every teammate also have `dive` (season five): a full-stretch dive to the right, low and nearly flat, the leading foot out for the ball (the engine mirrors it for a dive to the left). Each was painted over a reference of that sprite's own ready and dig poses, so the dive sits at the same scale, and cut with the ready pose matched to the plain sprite's height (13-12-2026). The island clubs were painted like the invitational clubs, each over the pose reference of a club with a similar build (Junglefowl over the Hornbills, Hawksbill Turtles over the Pangolins, Leopard Cats over the Siamese, Peacocks over the Herons), and Wichien over Tukae, from behind in the home kit. The Peacocks are a header club, so in a match they head every touch and never show `kick`, `set` or `spike`, though those frames are painted.
+
+Every teammate also has `dblock` (season six): jumping beside Dora at the net with both arms up, painted over that teammate's own ready and block poses and cut to the same scale. The World Cup sides were painted like the island clubs, and Batu from behind in the home kit over the Leopard Cats' poses, with the kuda, the dive and the double block (Codex, 13-12-2026).
 
 Dora's 17 poses and Enzo's 18 (with the dive) are painted again for each kit look, `club`, `pro`, `nanyang`, `adidas` and `vans` (175 frames, `<spr>-<look>-<pose>.webp`; Codex, 11-12-2026). The three side-grade looks were painted over reference strips of the **pro** look (not the plain poses), so the only changes are the shoes and the one touch, with the new shop painting beside it and, after the first strip, that look's run strip; their frames are cut and checked against the plain poses the same way. Codex ran out of quota partway, so four of the 30 strips (Dora's Nanyang kick, serve, set, land, spike, block, dig, cheer and sad, and Enzo's Vans kick, serve and set) were painted by Antigravity over the same references and prompt, on a flat magenta backdrop keyed out to alpha; they sit beside the Codex frames without standing out at court size. Each strip was painted over a reference strip laid out from the plain poses at their true relative size, with the shop paintings of the kit beside it and, after the first strip of a look, that look's run strip, so the kit is the same on every pose (Enzo's pro head, feed and toss strip was painted before the run strip and only had the shop paintings). A strip is cut with one scale factor, fitted so its frames are as tall as the plain poses, and every frame is checked against its plain pose: height within 6%, width within 12%, and the middle of the painted area within 6% of the width, since `drawActor` anchors a sprite at its bottom centre. So a look switches without popping, and the run cycle steps as the plain one does.
 

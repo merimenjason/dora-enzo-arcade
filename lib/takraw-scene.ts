@@ -176,9 +176,9 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
     floorRing(cx, d.x, d.z, d.r + (d.lit ? 9 : 5) / p.ppm); cx.stroke(); cx.restore();
   }
   if (m.threat) {
-    const t = m.threat;
-    quad(cx, t.x - .5, t.x + .5, .6, NZ - .1, 'rgba(255,40,40,.22)');
-    quad(cx, t.x - .5, t.x + .5, NZ - 1.3, NZ - .1, t.now ? 'rgba(255,215,80,.75)' : 'rgba(255,40,40,.5)');
+    const t = m.threat, w = t.wide ? 1 : .5;   // ↑ held for the double block: the lane twice as wide
+    quad(cx, t.x - w, t.x + w, .6, NZ - .1, 'rgba(255,40,40,.22)');
+    quad(cx, t.x - w, t.x + w, NZ - 1.3, NZ - .1, t.now ? 'rgba(255,215,80,.75)' : 'rgba(255,40,40,.5)');
     if (t.far) {   // Dora is out of the lane: an arrow on the floor from her feet toward it
       const a = proj(t.far.x, t.far.z), b = proj(t.far.x + Math.sign(t.x - t.far.x) * Math.min(1.1, Math.abs(t.x - t.far.x) - .3), t.far.z), d = Math.sign(b.x - a.x);
       cx.save(); cx.strokeStyle = 'rgba(255,90,90,.95)'; cx.fillStyle = 'rgba(255,90,90,.95)'; cx.lineWidth = 9; cx.lineCap = 'round';
@@ -209,13 +209,13 @@ function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
     cx.lineWidth = 6; cx.strokeStyle = '#0a1420'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#7cc8ff'; cx.fillText('SPACE', q.x, q.y); cx.restore();
   }
   const t = g.marks().threat; if (!t) return;
-  const a = proj(t.x - .5, NZ - .1), b = proj(t.x + .5, NZ - .1), c = proj(t.x + .5, NZ - 1.3), d = proj(t.x - .5, NZ - 1.3);
+  const w = t.wide ? 1 : .5, a = proj(t.x - w, NZ - .1), b = proj(t.x + w, NZ - .1), c = proj(t.x + w, NZ - 1.3), d = proj(t.x - w, NZ - 1.3);
   cx.save(); cx.lineWidth = 5; cx.strokeStyle = t.now ? 'rgba(255,215,80,.95)' : 'rgba(255,70,70,.8)'; cx.fillStyle = t.now ? 'rgba(255,215,80,.28)' : 'rgba(255,40,40,.1)';
   cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.lineTo(c.x, c.y); cx.lineTo(d.x, d.y); cx.closePath(); cx.fill(); cx.stroke();
   if (t.now) {
     // beside the lane, so it never sits on the blocker standing in it
-    const q = proj(t.x + (t.x > 3.6 ? -1.05 : 1.05), NZ - .5); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText('SPACE', q.x, q.y);
+    const q = proj(t.x + (t.x > 3.6 ? -1 : 1) * (w + .55), NZ - .5), word = t.wide ? '↑ + SPACE' : 'SPACE'; cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText(word, q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText(word, q.x, q.y);
   }
   cx.restore();
 }
