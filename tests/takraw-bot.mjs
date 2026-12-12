@@ -3,11 +3,14 @@
 // against fakes, random aim); touches play themselves, so the toss, the spike call and the block are its only presses. Run by `npm test` with --quick.
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
 //     [--kit mid|pro] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--shoes N] [--daily [--days N] [--from YYYY-MM-DD]]
-//     [--season3] [--mate tukae]
+//     [--season3] [--mate tukae] [--season4 [--kuda 0..1]]
 // --daily plays the daily rally instead: one game to 11 a day for N days from a fixed date (never today, so CI is
 // stable), each on the day's club, court and dice, and checks wins, minutes and coins a minute against the story.
 // --season3 plays the three cup rounds as the story plays them: best of three sets to 11, at the stadium, from a save
 // with both seasons won; the score printed is in sets, and each run reports the minutes and the coach's challenges met.
+// --season4 plays the four weeks of the ASEAN club invitational where the story plays them (games to 21), from a save
+// with the cup won. The bot serves the kuda on a share of its serves (--kuda, 1 by default): it presses Space a second
+// time 12 to 15 ticks (0.10–0.125 s) after the gold ring shows, plus its usual timing noise, so a press can come early.
 // --kit mid plays with the kit a player has by season two (Asics, level 2 of the first five upgrades); --venue picks the
 // court (`story` plays each week where the league plays it, the default with --season2); --sunback is the share of
 // spike calls the bot makes with X, early enough to count. --kit pro is the end-game kit a player has once the
@@ -15,10 +18,10 @@
 // SHOES[N] (owned for the match: a side-grade is added to `pairs`), so each pair can be set against Mizuno.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS as S1, CUP, LADDER, SEASON2, SHOES, VENUE_OF } from '../.checks/takraw-data.js';
+import { ASEAN, CLUBS as S1, CUP, LADDER, SEASON2, SHOES, VENUE_OF } from '../.checks/takraw-data.js';
 import { addDays, dailyOf, DAILY_GOALS } from '../.checks/takraw-daily.js';
 
-const season2 = process.argv.includes('--season2'), season3 = process.argv.includes('--season3'), CLUBS = season3 ? CUP : season2 ? SEASON2 : S1;
+const season2 = process.argv.includes('--season2'), season3 = process.argv.includes('--season3'), season4 = process.argv.includes('--season4'), CLUBS = season4 ? ASEAN : season3 ? CUP : season2 ? SEASON2 : S1;
 /** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
 export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 },
   pro: { shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3, balm: 1, milo: 1, band: 1 } };
@@ -28,7 +31,7 @@ export const wear = (i) => i == null || Number.isNaN(i) ? {} : i < LADDER ? { sh
 export const PROF = { casual: { react: .35, sd: .085, pos: .35, lateBlock: .6 }, good: { react: .22, sd: .045, pos: .2, lateBlock: .85 }, idle: null };
 
 /** the prototype's bot, called at the start of every sim step like window.__tkBot */
-export function makeBot(g, P, random, sun = 0) {
+export function makeBot(g, P, random, sun = 0, kuda = 0) {
   const st = { key: null, seen: 0, pressAt: null, held: {}, off: [0, 0], waitSwitch: false };
   const down = (c) => { if (!st.held[c]) { st.held[c] = 1; g.keyDown(c); } };
   const up = (c) => { if (st.held[c]) { st.held[c] = 0; g.keyUp(c); } };
@@ -43,6 +46,8 @@ export function makeBot(g, P, random, sun = 0) {
       st.key = key; st.seen = s.clock;
       // touches play themselves: Space is only the spike call (some time after reacting, while the set is up) and the block
       st.pressAt = T == null ? null : key === 'toss' ? s.clock + P.react + random() * .6 : key[0] === 't' ? T + gs() * P.sd : s.need.kind === 'spike' ? Math.min(T - (sun ? .5 : .12), s.clock + P.react + random() * .35) : null;
+      // the kuda: Space again 12–15 ticks after the gold ring shows, with timing noise (its own draws only when asked)
+      if (kuda && key && key[0] === 'n' && s.need.kind === 'serve' && s.kudaOpen && !s.need.lob && random() < kuda) st.pressAt = s.need.kudaAt + (12 + random() * 3) / 120 + gs() * P.sd;
       st.off = [gs() * P.pos, gs() * P.pos];
       if (s.threat && key && key[0] === 't' && s.threat.fake && !s.threat.switched && random() < P.lateBlock) st.waitSwitch = true; else st.waitSwitch = false;
     }
@@ -66,16 +71,17 @@ export function makeBot(g, P, random, sun = 0) {
 /** one quick match from a fresh save; returns the score and the point log */
 export function play(ci, profile = 'casual', seed = 1, o = {}) {
   const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...wear(o.shoes), ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
-    ...(season3 ? { beaten: Object.fromEntries([...S1, ...SEASON2].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}) };
+    ...(season3 ? { beaten: Object.fromEntries([...S1, ...SEASON2].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
+    ...(season4 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}) };
   const g = createTakraw({ seed, save }), P = PROF[profile];
-  if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0);
+  if (P) g.beforeStep = makeBot(g, P, rng(seed * 7919 + 17), o.sun || 0, season4 ? o.kuda ?? 1 : 0);
   const v = o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue;
-  if (o.daily) g.startMatch(o.daily.club, false, undefined, o.daily); else g.startMatch(CLUBS[ci], o.story ?? season3, v || 'home');
+  if (o.daily) g.startMatch(o.daily.club, false, undefined, o.daily); else g.startMatch(CLUBS[ci], o.story ?? (season3 || season4), v || 'home');
   let steps = 0, done = false, daily = null, ch = null;
   while (!done && steps < 120 * 60 * 60) { g.step(1 / 120); steps++; for (const e of g.events) if (e.type === 'result') { done = true; daily = e.daily || null; ch = e.challenge; } g.events.length = 0; }
   // a cup match is scored in sets (`setScores` holds each set); a quick, league or daily match in points
   if (g.G.bo3) return { us: g.G.won.us, them: g.G.won.them, setScores: g.G.scores, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, ch, coins: g.P.coins };
-  return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, daily, coins: g.P.coins };
+  return { us: g.G.us, them: g.G.them, log: g.G.log, st: g.G.st, sets: g.G.sets, minutes: steps / 120 / 60, done, daily, ch, coins: g.P.coins };
 }
 
 // `--kit mid` or `--kit=mid` (the CI sharder only splits flags written the second way)
@@ -112,15 +118,17 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
-  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 || season3 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai'), shoes: arg('--shoes', null) == null ? null : +arg('--shoes') };
+  const o = { kit: arg('--kit', 'none'), venue: arg('--venue', season2 || season3 || season4 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai'), shoes: arg('--shoes', null) == null ? null : +arg('--shoes'), kuda: +arg('--kuda', 1) };
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {
     const rows = []; for (let s = 1; s <= seeds; s++) rows.push(play(ci, profile, s, o));
     res[CLUBS[ci].id] = rows;
     const won = rows.filter((r) => r.us > r.them).length, mean = (k) => (rows.reduce((a, r) => a + r[k], 0) / rows.length).toFixed(1);
-    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''}${o.shoes != null ? ' ' + SHOES[o.shoes].n : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
+    console.log(`${CLUBS[ci].id.padEnd(10)} ${profile}${o.kit !== 'none' ? ' kit ' + o.kit : ''}${o.sun ? ' sunback ' + o.sun : ''}${season4 ? ' kuda ' + o.kuda : ''}${o.shoes != null ? ' ' + SHOES[o.shoes].n : ''} @${(o.venue === 'story' ? VENUE_OF[CLUBS[ci].id] : o.venue) || 'home'}: ${rows.map((r) => `${r.us}–${r.them}`).join('  ')}   won ${won}/${rows.length}, mean ${mean('us')}–${mean('them')}, ${mean('minutes')} min a match`);
     for (const r of rows) assert.ok(r.done, `${CLUBS[ci].id} seed match finished`);
+    if (season4) { const w = rows.filter((r) => r.us > r.them), chal = w.filter((r) => r.ch && r.ch.done).length, sum = (k) => rows.reduce((a, r) => a + r.st[k], 0);
+      console.log(`           kuda serves ${sum('kudas')} (${sum('kudaAces')} aces), all aces ${sum('aces')}; coach's challenge met in ${chal}/${w.length} wins`); }
     if (season3) { const w = rows.filter((r) => r.us > r.them), chal = w.filter((r) => r.ch && r.ch.done).length;
       console.log(`           sets ${rows.map((r) => r.setScores.map(([a, b]) => `${a}-${b}`).join(',')).join('  ')}\n           coach's challenge met in ${chal}/${w.length} wins`); }
   }
@@ -131,9 +139,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const won = rows.filter((r) => r.us > r.them).length / rows.length, [lo, hi] = { boar: [.6, 1], colugo: [.3, .8], heron: [.2, .65] }[id];
     assert.ok(won >= lo && won <= hi, `the cup's ${id} round for a casual player: ${won} not in ${lo}–${hi}`);
   }
+  // season four: the first week is won nearly always, each week a little harder, the final about as hard as the cup's
+  if (season4 && profile === 'casual' && !quick && o.kit === 'mid' && o.kuda === 1) for (const [id, rows] of Object.entries(res)) {
+    const won = rows.filter((r) => r.us > r.them).length / rows.length, [lo, hi] = { tarsier: [.8, 1], tiger: [.6, 1], orangutan: [.5, 1], siamese: [.2, .8] }[id];
+    assert.ok(won >= lo && won <= hi, `season four's ${id} week for a casual player: ${won} not in ${lo}–${hi}`);
+  }
+  if (season4 && profile === 'casual' && quick) for (const [id, rows] of Object.entries(res)) assert.ok(rows.some((r) => r.us > r.them) || id === 'siamese', `a casual player can win season four's ${id} week`);
+  if (season4 && profile === 'good') for (const [id, rows] of Object.entries(res)) assert.ok(rows.filter((r) => r.us > r.them).length / rows.length >= (quick ? .6 : .75), `a good player wins season four's ${id} week`);
   if (season3 && profile === 'good') for (const [id, rows] of Object.entries(res)) assert.ok(rows.filter((r) => r.us > r.them).length / rows.length >= (quick ? .6 : .75), `a good player wins the cup's ${id} round`);
   if (season3 && profile === 'casual' && quick) for (const [id, rows] of Object.entries(res)) assert.ok(rows.some((r) => r.us > r.them) || id === 'heron', `a casual player can win the cup's ${id} round`);
-  if (!season3 && profile === 'casual') for (const [id, rows] of Object.entries(res)) {
+  if (!season3 && !season4 && profile === 'casual') for (const [id, rows] of Object.entries(res)) {
     const won = rows.filter((r) => r.us > r.them).length / rows.length;
     // three quick seeds are too few for a win rate near a half (all three lost about one run in seven), so the quick
     // sweep also takes a close loss, within 6 points on average, and a clean sweep of close wins (they average 14 or
