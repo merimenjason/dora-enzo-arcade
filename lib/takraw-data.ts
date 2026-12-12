@@ -215,7 +215,7 @@ export const DRILLS: Drill[] = [
  {id:'block', title:'Drill 6 · Block', goal:2, txt:'An otter will spike down the red lane. Move Dora into the red lane, then press Space as the lane by the net turns gold: that is the kick.'},
  {id:'serve', title:'Drill 7 · Serve', goal:3, txt:'Now you are Tupai, the squirrel at the back. Hold ← or → to aim at the glowing corner and press Space: Enzo tosses and Tupai serves by himself.'}];
 
-export const CALL: Record<Exclude<CallKind, 'kuda'>, string[]> = {
+export const CALL: Record<CallKind, string[]> = {
  kill:['Wah, kill shot!','Down the line, unstoppable!','Nobody move, nobody get hurt.','That one, cannot save one.'],
  gunting:['GUNTING! The scissor kick!','Gunting! Like the old days!','Scissor kick! The crowd is on its feet!'],
  sunback:['Sunback! Backwards over her head!','The horse kick! Nobody read that one.','Sunback! The whole crowd is standing!'],
@@ -226,7 +226,8 @@ export const CALL: Record<Exclude<CallKind, 'kuda'>, string[]> = {
  err:['Into the net. Free point.','Long! Out over the baseline.'],
  rally:['What a rally!','Back and forth, back and forth!'],
  deuce:['Twenty all. Must win by two!'],
- match:['Match point!'] };
+ match:['Match point!'],
+ kuda:['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
 export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long';
@@ -240,10 +241,6 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  setQuick:['Quick set, here it comes!','Fast set, no time to block!'],
  spike:['Big hit coming!','Here comes the spike!','Watch the block, watch the block!'],
  long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'] };
-
-/** Uncle Lim's kuda lines (season four), waiting for their Puck clips (the TTS quota ran out on 12-12-2026): until
- *  they are recorded and moved into CALL, a kuda ace gets the ace lines, which are voiced */
-export const CALL_KUDA = ['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'];
 
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
  *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows

@@ -6,6 +6,7 @@
 import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, KUDA_DRILL, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave } from './takraw-daily.js';
 import { CH_BONUS, MATE_OPENS, SET_CALL, WIN_BONUS, seasonOf } from './takraw-data.js';
+import { BANTER, CLUB_TALK, COLOUR, MOMENTUM, STAT_TALK, scoreTalk, type MoKind, type Talk } from './takraw-talk.js';
 
 /* ---------- seeded randomness ---------- */
 export function rng(seed: number): () => number {
@@ -163,7 +164,7 @@ export interface View { actors: ActorView[]; ball: { x: number; z: number; h: nu
 export type Sfx = 'kick' | 'spike' | 'block' | 'bounce' | 'net' | 'whiff' | 'jump' | 'perfect' | 'cheer' | 'groan' | 'whistle' | 'coin';
 export type TkEvent =
   | { type: 'sfx'; n: Sfx; q?: number }
-  | { type: 'voice'; line: string; low?: boolean }   // the announcer's line; the page plays its recorded clip if it has one. `low`: a mid-rally line, skipped if he is still talking
+  | { type: 'voice'; line: string; low?: boolean; clips?: string[] }   // the announcer's line; the page plays its recorded clip if it has one (`clips`: these clips, back to back). `low`: skipped if he is still talking
   | { type: 'save' }
   | { type: 'hud' }
   | { type: 'replay'; from: number; label: string }
@@ -289,6 +290,54 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     emit({ type: 'voice', line: a[i % a.length], low: true });
   }
   const longRally = () => { if (G.rally >= 6 && !longTold) { longTold = true; rv('long', 2.5); } };
+  /* between the points: one line in the gap after each serve starts (see `between`). What happened at the point waits
+     in `pend` (a stat or the coach's challenge beats a run of points); otherwise a line set by the points played
+     (the club, the banter with Auntie Rosnah, the court), and otherwise the score. All counters, no dice. */
+  let later: Talk[] = [], pend: { t: Talk; pri: number } | null = null, runUs = 0, runThem = 0, deficit = 0, moTold = new Set<string>(), used = new Set<string>(), talkN = 0;
+  const moN: Partial<Record<MoKind, number>> = {};
+  const queue = (t: Talk | undefined, pri: number, key: string) => { if (!t || moTold.has(key)) return; moTold.add(key); if (!pend || pri >= pend.pri) pend = { t, pri }; };
+  /** a run of points can come again (each time the next line); a comeback, a six-point lead or deficit once a match */
+  const mo = (k: MoKind, again = false) => { const a = MOMENTUM[k], i = moN[k] ?? talkN; if (again) moTold.delete(k); if (!moTold.has(k)) moN[k] = i + 1; queue(a[i % a.length], 1, k); };
+  const clubTalk = () => CLUB_TALK[G.club.id.replace(/2$/, '')] || [];
+  /** the line at points played `tp` in this game or set, used once per match */
+  function scheduled(tp: number): Talk | null {
+    const take = (a: Talk[]) => { const t = a.find((x) => !used.has(x.line)); if (t) used.add(t.line); return t || null; };
+    const at: Record<number, () => Talk | null> = { 3: () => take(clubTalk()), 9: () => take(BANTER.slice(talkN % BANTER.length).concat(BANTER)),
+      14: () => take(COLOUR[G.venue] || []), 19: () => take(clubTalk()), 25: () => take(BANTER.slice((talkN + 3) % BANTER.length).concat(BANTER)),
+      31: () => take(COLOUR[G.venue] || []), 37: () => take(BANTER.slice((talkN + 5) % BANTER.length).concat(BANTER)) };
+    return at[tp]?.() ?? null;
+  }
+  function between() {
+    if (G.mode !== 'match' || G.over || !G.run || G.brk || clock - voiceAt < 2.2) return;
+    const server = G.serve === 'us' ? G.us : G.them, other = G.serve === 'us' ? G.them : G.us;
+    const sch = scheduled(G.us + G.them); if (sch) later.push(sch);   // a club, banter or colour line bumped by a stat or a run waits for the next serve
+    const t = pend?.t ?? later.shift() ?? scoreTalk(server, other); pend = null;
+    if (!t) return;
+    voiceAt = clock - 1.2; emit({ type: 'voice', line: t.line, low: true, clips: t.clips });   // short, so the rally's own calls (3.5 s apart) still get in; the page drops one if he is still talking
+  }
+  /** after a point: runs, comebacks, a big lead, a stat reaching a count, the coach's challenge almost done */
+  function noticePoint(us: boolean, before: Stats) {
+    const a = G.us, b = G.them, S = G.st;
+    if (us) { runUs++; runThem = 0; } else { runThem++; runUs = 0; }
+    if (runUs === 5) mo('run5', true); else if (runUs === 3) mo('run3', true);
+    if (runThem === 3) mo('them3', true);
+    if (b > a) deficit = Math.max(deficit, b - a);
+    if (us && a === b && deficit >= 4) mo('level');
+    if (us && a - b === 1 && deficit >= 4) mo('ahead');
+    if (a > b) deficit = 0;
+    if (us && a - b === 6) mo('pull');
+    if (!us && b - a === 6) mo('behind');
+    for (const [k, t] of Object.entries(STAT_TALK)) {
+      const [stat, n] = k.split('-'); if (stat === 'ch') continue;
+      const now = (S as unknown as Record<string, number>)[stat], was = (before as unknown as Record<string, number>)[stat];
+      if (now >= +n && was < +n) queue(t, 2, k);
+    }
+    const ch = G.story ? CHALLENGES[G.club.id] : G.daily ? G.daily.goal : null;
+    if (ch && !['margin', 'sets', 'longest'].includes(ch.stat)) {
+      const left = ch.n - challengeGot(ch.stat);
+      if (left === 1 || left === 2) queue(STAT_TALK[`ch-${left}`], 3, `ch-${left}`);
+    }
+  }
   function tick(t: string, d = 3.2) { ticker = t ? { head: 'Uncle Lim, on the mic', text: t } : null; tickT = clock + d; }
   function puff(x: number, z: number, n = 6, col = 'rgba(230,220,200,') { for (let i = 0; i < n; i++) fx.push({ x: x + rr(-.25, .25), z: z + rr(-.15, .15), r: rr(.08, .16), vr: rr(.5, .9), life: .5, t: 0, col }); }
   function sparkle(x: number, z: number, h: number) { fx.push({ ring: true, x, z, h, t: 0, life: .35 }); }
@@ -582,7 +631,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function serve() {
     if (!G.run || G.over || G.brk) return;   // no serve during the break between cup sets
     threat = null; need = null; touch = 0; G.rally = 0; G.mateNow = mateSel(); dig = null; chain = 0; hud();
-    longTold = false; if (serves++ % 4 === 1) { const us = G.serve === 'us'; after(1, () => rv(us ? 'serve' : 'serveThem', 2.6)); }   // now and then, once the point's call is done
+    longTold = false; serves++; after(.9, between);   // once the point's call is done
     homeAll();
     for (const k in A) { const a = A[k]; if (Math.hypot(a.x - a.tx, a.z - a.tz) > 3) { a.x = a.tx; a.z = a.tz; } }
     trailKind = null;
@@ -619,10 +668,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode !== 'match' || !G.run || G.over || G.brk) return;   // nothing scores in the break between cup sets
     need = null; threat = null; toss = null; ctrl = null;
     G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
-    const S = G.st; S.longest = Math.max(S.longest, G.lastRally);
+    const S = G.st, before = { ...S }; S.longest = Math.max(S.longest, G.lastRally);
     if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; else if (k === 'sunback') S.sunbacks++; else if (k === 'kuda') { S.aces++; S.kudaAces++; } }
     if (us) { G.us++; if (!G.daily || G.daily.paid) { P.coins += 2; G.earned += 2; } G.serve = 'us'; } else { G.them++; G.serve = 'them'; }
     G.lostLast = !us;
+    noticePoint(us, before);
     save();
     const ch = G.story ? CHALLENGES[G.club.id] : G.daily ? G.daily.goal : null;
     if (ch && !G.chTold && ch.stat !== 'margin' && ch.stat !== 'sets' && challengeGot(ch.stat) >= ch.n) { G.chTold = true; after(1.7, () => { if (G.run) tick(G.daily ? "Today's goal done!" : "Coach's challenge done! Now win the match to bank it.", 4); }); }
@@ -651,7 +701,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     else if (a === TO - 1 && b === TO - 1) line = pick(G.daily ? DAILY_DEUCE : CALL.deuce);
     else if (Math.max(a, b) >= TO - 1 && Math.abs(a - b) >= 1) line = pick(CALL.match);
     else if (G.lastRally >= 8) line = pick(CALL.rally);
-    else line = pick(CALL[(o.kind === 'kuda' ? 'ace' : o.kind) as Exclude<CallKind, 'kuda'>] || CALL[us ? 'kill' : 'lost']);   // the kuda's own lines wait for their clips (CALL_KUDA)
+    else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
     tick(line, setPt && G.setPtTold && line.length > 40 ? 6 : 3.2);
     emit({ type: 'voice', line }); voiceAt = clock;
     hud();
@@ -800,7 +850,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const dg = G.daily;
     if (dg) after(away ? 10.4 : 5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`Today's goal: ${dg.goal.txt}${dg.paid ? ` +${DAILY_GOAL} coins.` : ' (practice)'}`, 5); });
     G.run = true; G.paused = false; sfx('whistle');
-    voiceAt = -1e9; serves = 0; rv('open');
+    voiceAt = -1e9; serves = 0; pend = null; later = []; runUs = 0; runThem = 0; deficit = 0; moTold = new Set(); used = new Set(); talkN++; rv('open');
     after(.6, serve);
   }
   /** points over the whole match: every finished cup set plus the one being played */

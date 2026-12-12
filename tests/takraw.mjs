@@ -2,7 +2,7 @@
 // 25), the serve, coins and story progress, the save loader, the kit shop and the drills passing and failing.
 import assert from 'node:assert/strict';
 import { createTakraw, CROWD, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
-import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL } from '../.checks/takraw-data.js';
+import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL, VENUES } from '../.checks/takraw-data.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const run = (g, secs, f) => { for (let i = 0; i < secs * 120; i++) { g.step(1 / 120); if (f && f()) return true; } return false; };
 const drain = (g) => g.events.splice(0);
@@ -771,15 +771,38 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 { const { VOICE, RALLY_CALL } = await import('../.checks/takraw-data.js'); const { makeBot, PROF } = await import('./takraw-bot.mjs');
   for (const t of Object.values(RALLY_CALL).flat()) ok(VOICE[t], `a clip for the rally line "${t}"`);
   const play = (talk) => { const g = fresh(11); g.startMatch(CLUBS[1], false); g.beforeStep = makeBot(g, PROF.good, rng(3)); const lows = []; let t = 0, done = false;
-    for (let k = 0; k < 120 * 60 * 15 && !done; k++) { g.step(1 / 120); t += 1 / 120; for (const e of drain(g)) { if (e.type === 'result') done = true; if (talk && e.type === 'voice' && e.low) lows.push({ t, line: e.line }); } }
+    for (let k = 0; k < 120 * 60 * 15 && !done; k++) { g.step(1 / 120); t += 1 / 120; for (const e of drain(g)) { if (e.type === 'result') done = true; if (talk && e.type === 'voice' && e.low) lows.push({ t, line: e.line, clips: e.clips }); } }
     return { lows, us: g.G.us, them: g.G.them, log: g.G.log.join('|') }; };
-  const a = play(true), b = play(false), kinds = new Set(a.lows.map((x) => Object.keys(RALLY_CALL).find((k) => RALLY_CALL[k].includes(x.line))));
+  const a = play(true), b = play(false), kinds = new Set(a.lows.map((x) => Object.keys(RALLY_CALL).find((k) => RALLY_CALL[k].includes(x.line))).filter(Boolean));
   ok(a.lows.length >= 15 && kinds.size >= 5, `he talks through the rallies: ${a.lows.length} lines of ${kinds.size} kinds (${[...kinds].join(', ')})`);
   ok(a.lows.every((x, i) => i === 0 || x.t - a.lows[i - 1].t >= 2 - 1e-9), 'never two rally lines within 2 s');
   ok(a.lows[0]?.t < .1 && RALLY_CALL.open.includes(a.lows[0].line), 'he opens the match');
   ok(a.us === b.us && a.them === b.them && a.log === b.log, 'and the talk takes no dice: the same seed plays the same match');
   const d = fresh(11); d.startDrills(0); d.drillsReady(0); d.drillStart(); let dv = 0; for (let k = 0; k < 120 * 30; k++) { d.step(1 / 120); dv += drain(d).filter((e) => e.type === 'voice' && e.low).length; }
-  ok(dv === 0, 'no rally talk in training'); }
+  ok(dv === 0, 'no rally talk in training');
+  /* between the points (12-12-2026): the score, runs and comebacks, stats, the club, the court and Auntie Rosnah */
+  const { TALK_CLIPS, MOMENTUM, STAT_TALK, CLUB_TALK, COLOUR, BANTER, scoreTalk } = await import('../.checks/takraw-talk.js'); const { existsSync } = await import('node:fs');
+  for (const f of TALK_CLIPS) ok(existsSync(new URL('../public' + f, import.meta.url)), `the talk clip ${f} is on disk`);
+  for (const c of [...CLUBS, ...(await import('../.checks/takraw-data.js')).ALL_CLUBS]) ok(CLUB_TALK[c.id.replace(/2$/, '')]?.length === 2, `two lines about the ${c.name}`);
+  for (const v of Object.keys(VENUES)) ok(COLOUR[v]?.length === 2, `two lines of colour at ${v}`);
+  eq(scoreTalk(12, 9).clips.map((f) => f.split('/').at(-1)), ['n-a-12.mp3', 'n-b-9.mp3'], 'a score is two numbers, server first'); eq(scoreTalk(17, 17).line, 'seventeen all', 'a tie is one clip'); eq(scoreTalk(0, 0), null, 'nothing at love all');
+  ok(BANTER.every((t) => t.clips.length === 2 && /-lim\.mp3$/.test(t.clips[0]) && /-ros\.mp3$/.test(t.clips[1])), 'banter is Uncle Lim, then Auntie Rosnah');
+  const talk = a.lows.filter((x) => x.clips), score = talk.filter((x) => /^[a-z-]+(, [a-z-]+| all)$/.test(x.line));
+  ok(score.length >= 12, `he calls the score between points (${score.length} times)`);
+  const other = talk.filter((x) => !score.includes(x));
+  ok(other.some((x) => CLUB_TALK.otter.some((t) => t.line === x.line)) && other.some((x) => BANTER.some((t) => t.line === x.line)) && other.some((x) => COLOUR.home.some((t) => t.line === x.line)),
+    `and talks about the club, banters and adds colour: ${other.map((x) => x.line.slice(0, 24)).join(' | ')}`);
+  ok(new Set(other.map((x) => x.line)).size === other.length || other.every((x) => Object.values(MOMENTUM).flat().some((t) => t.line === x.line) || other.filter((y) => y.line === x.line).length === 1), 'a club, court or banter line at most once a match');
+  ok(talk.every((x, i) => !talk[i - 1] || x.t - talk[i - 1].t >= 2 - 1e-9), 'never two lines between points within 2 s');
+  /* a run and a stat, in a match the test scripts: five points in a row and a third block call their lines */
+  { const g = fresh(11); g.startMatch(CLUBS[1], false); const said = [];
+    const pt = (us, kind) => { g.point(us, 'test', { kind }); for (let k = 0; k < 120 * 3; k++) { g.step(1 / 120); for (const e of drain(g)) if (e.type === 'voice' && e.clips) said.push(e.line); } };
+    for (let i = 0; i < 3; i++) pt(true, 'stuff');
+    ok(said.includes(STAT_TALK['stuffs-3'].line), 'the third block is noticed, ahead of the run of three: ' + said.join(' | '));
+    pt(true, 'kill'); pt(true, 'kill'); ok(said.some((l) => MOMENTUM.run5.some((t) => t.line === l)), 'five in a row');
+    for (let i = 0; i < 9; i++) pt(false, 'lost'); ok(said.some((l) => MOMENTUM.them3.some((t) => t.line === l)), 'three in a row against us');
+    for (let i = 0; i < 4; i++) pt(true, 'kill'); ok(said.some((l) => MOMENTUM.level.some((t) => t.line === l)), 'level after four behind: ' + said.slice(-3).join(' | ')); }
+  }
 /* the crowd (12-12-2026): real CC0 recordings, every clip the sound player loads is on disk */
 { const { readFileSync, existsSync } = await import('node:fs'); const src = readFileSync(new URL('../app/takraw/sound.ts', import.meta.url), 'utf8');
   const names = [...src.matchAll(/'((?:cheer|groan)-\d|roar|murmur)'/g)].map((m) => m[1]);

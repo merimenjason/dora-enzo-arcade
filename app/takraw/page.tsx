@@ -8,6 +8,7 @@ import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON2, SHOES, ST
 import { ASEAN, ASEAN_INVITE, ASEAN_WEEKS, CH_BONUS, CUP, CUP_INVITE, HINT, KUDA_CARD, KUDA_DRILL, MATE_OPENS, ROUNDS, VOICE, WIN_BONUS, seasonOf } from '@/lib/takraw-data';
 import { BO3, GAMEKEYS, POSES, SAVE_KEY, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { DRAWN, IMG, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
+import { TALK_CLIPS } from '@/lib/takraw-talk';
 import { TakrawSound } from './sound';
 import { createRaga, type Raga, type RagaResult } from '@/lib/takraw-raga';
 import { loadRaga, renderRaga } from '@/lib/takraw-raga-scene';
@@ -71,7 +72,7 @@ export default function TakrawPage() {
     const evs = G.events.splice(0); let dirty = false;
     for (const e of evs) {
       if (e.type === 'sfx') soundRef.current?.play(e.n, e.q);
-      else if (e.type === 'voice') { const f = VOICE[e.line]; if (f) soundRef.current?.say(f, e.low); }
+      else if (e.type === 'voice') { const f = e.clips ?? (VOICE[e.line] ? [VOICE[e.line]] : []); if (f.length) soundRef.current?.say(f, e.low); }
       else if (e.type === 'save') { save(); dirty = true; }
       else if (e.type === 'hud') dirty = true;
       else if (e.type === 'replay') { if (G.P.replays && !still()) startReplay(e.from, e.label); }
@@ -160,7 +161,7 @@ export default function TakrawPage() {
     gRef.current = G;
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
-    soundRef.current = new TakrawSound(() => G.P.sound, [...new Set(Object.values(VOICE))]);
+    soundRef.current = new TakrawSound(() => G.P.sound, [...new Set([...Object.values(VOICE), ...TALK_CLIPS])]);
     window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice(), at: DRAWN.at ?? null, marker: { ...MARKER } }, count: countRef.current });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
