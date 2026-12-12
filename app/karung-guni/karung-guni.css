@@ -60,7 +60,17 @@
 .kg-root .kg-card p{color:var(--card-ink)}
 .kg-root .kg-card .kg-card-text{font-size:20px;margin-top:8px}
 .kg-root .kg-card .kg-card-keys{font-size:16px;margin-top:10px;color:#4a3828;font-weight:700}
-.kg-root .kg-card-slide,.kg-root .kg-card-gate{border-color:#c0392b}
+.kg-root .kg-card-slide,.kg-root .kg-card-gate,.kg-root .kg-card-fall{border-color:#c0392b}
+.kg-root .kg-legend,.kg-root .kg-goals{list-style:none;margin:12px auto 0;padding:0;text-align:left;display:inline-block;font-size:17px;color:var(--card-ink)}
+.kg-root .kg-legend li,.kg-root .kg-goals li{color:var(--card-ink);margin:3px 0}
+.kg-root .kg-legend b{display:inline-block;min-width:22px;text-align:center;font-weight:900}
+.kg-root .kg-legend .kg-leg-slot{background:#2a1d14;color:#fff8ea;border-radius:50%;width:22px;height:22px;line-height:22px;font-size:13px}
+.kg-root .kg-legend .kg-leg-box{color:#2a1d14}
+.kg-root .kg-legend .kg-leg-warn{color:#7a4e00}
+.kg-root .kg-goals li b{color:#8a5a00;font-size:20px;margin-right:4px}
+.kg-root .kg-goals .kg-goal-miss{color:#5a4434}
+.kg-root .kg-goals .kg-goal-miss b{color:#6b5a4a}
+.kg-root .kg-goals span{color:inherit;font-weight:700}
 .kg-root .kg-card .kg-stars{font-size:44px;color:#8a5a00;letter-spacing:6px;line-height:1.2;margin-top:6px}
 .kg-root .kg-sheet{margin:10px auto 0;border-collapse:collapse;font-size:18px;text-align:left}
 .kg-root .kg-sheet th{color:#5a2a10;padding:3px 14px 3px 0;vertical-align:top;font-weight:900}

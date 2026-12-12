@@ -7,6 +7,7 @@ import {
   ITEMS, STAGE_DEFS, SLOTS, MAX_ROWS, LEAN, GRACE, WARN, KINDS, newGame, stageDef, heightAt, landY, rows, overhang, tiltOf, redAt, amberAt, zoneOf,
   baseTilt, needle, leanNeedle, preview, topItem, setX, move, drop, offer, noThanks, house, dismiss, step, schedule, envelope, telegraph, pushScale,
   canDropAt, mustTop, offerPrice, goalLine, HF0, HF1, TILT_K, parseSave, freshSave, record, canAfford, SAVE_KEY,
+  SALE_TICKS, endSale, fallWhy, FALL_WHY, pileProfit,
 } from '../.checks/karung-guni-game.js';
 
 let n = 0;
@@ -17,7 +18,8 @@ const clear = (g) => { while (g.card && g.card.kind !== 'result') dismiss(g); };
 const put = (g, x) => { clear(g); setX(g, x); return drop(g); };
 /** leans against every push while it is on */
 const perfect = (g) => { const r = g.ride; for (const e of r.evs) if (r.t >= e.at && r.t < e.at + e.dur) return -e.dir; return 0; };
-const rideTo = (g, tick, lean = () => 0) => { while (g.phase === 'ride' && g.ride.t < tick) step(g, lean(g)); };
+/** ride on to a ride tick, leaning as told by lean(g); a fall card is read and closed like a player would */
+const rideTo = (g, tick, lean = () => 0) => { while (g.phase === 'ride' && g.ride.t < tick) { if (g.card) { dismiss(g); continue; } step(g, lean(g)); } };
 
 t('save key', () => assert.equal(SAVE_KEY, 'karung-guni-v1'));
 t('six stages, each adds one new thing', () => { assert.equal(STAGE_DEFS.length, 6); assert.equal(new Set(STAGE_DEFS.map((d) => d.newThing)).size, 6); });
@@ -182,7 +184,9 @@ t('a gate shut at the last gate is not lost under the result or the ride card', 
   const g = atGate(2); offer(g, 'fair'); put(g, 2); noThanks(g); noThanks(g);
   const h = house(g); h.floor = 99; offer(g, 'cheeky'); offer(g, 'cheeky');
   assert.equal(g.card.kind, 'gate'); assert.match(g.card.text, /Mr Pillai shut the gate/); assert.ok(g.result, 'the stage is over underneath');
-  dismiss(g); assert.equal(g.card.kind, 'result');
+  dismiss(g); assert.equal(g.card, null, 'the lorry uncle buys the pile first');
+  for (let i = 0; i < SALE_TICKS - 1; i++) step(g); assert.equal(g.card, null); assert.match(goalLine(g), /buying/);
+  step(g); assert.equal(g.card.kind, 'result', 'then the result card, about 1.5 s later'); assert.equal(dismiss(g), false, 'the result card stays');
   // stage 3: Mdm Rosnah (grumpy) is the last gate; her shut card comes first, then the ride card, then the ride
   const r = newGame(3, { seed: 4 }); let guard = 0;
   while (r.hi < 3 && guard++ < 30) { clear(r); if (r.phase === 'gate') offer(r, 'fair'); else if (r.phase === 'stack') { r.hand.x = 0; for (let x = 0; x <= SLOTS - ITEMS[r.hand.id].w; x++) { r.hand.x = x; if (Math.abs(preview(r)) < 0.4) break; } drop(r); } }
@@ -200,12 +204,21 @@ t('a fragile item that slides off at the last gate keeps its card before the rid
   assert.deepEqual(g.lost, [{ id: 'birdcage', how: 'broke' }]);
   dismiss(g); assert.equal(g.card.kind, 'ride');
 });
-t('names read right in the goal line and the cards', () => {
-  const g = atGate(2); noThanks(g); noThanks(g); noThanks(g);
-  assert.match(goalLine(g), /Mr Pillai: old TV, asking \$20/);
-  const r = newGame(3, { seed: 1 }); clear(r); assert.match(goalLine(r), /The Kopi Twins: newspapers, asking \$6/);
+t('names read right in the cards, and the goal line explains profit', () => {
+  const g = atGate(2); assert.match(goalLine(g), /profit target \$36, so far \$0 \(profit = yard pays − what you paid\)/);
+  offer(g, 'fair'); assert.equal(pileProfit(g), ITEMS.radio.sell - g.spent, 'profit counts the item in Dora\'s hands at the yard price');
+  assert.match(goalLine(g), /drop the radio$/);
+  const r = newGame(3, { seed: 1 }); clear(r);
   const f = offer(r, 'cheeky'); if (f.kind === 'frown') assert.match(f.line, /^The Kopi Twins frown:/);
+  assert.match(stageDef(2).intro, /profit = what the yard pays − what you paid/);
 });
+t('stage 6: Block 43 has its own neighbours and unit numbers', () => {
+  const hs = stageDef(6).houses, b41 = hs.filter((h) => h.unit.startsWith('Blk 41')), b43 = hs.filter((h) => h.unit.startsWith('Blk 43'));
+  for (const h of b43) assert.ok(!b41.some((o) => o.who === h.who), `${h.who} lives in one block`);
+  const units = new Set(STAGE_DEFS.filter((d) => d.n < 6).flatMap((d) => d.houses.map((h) => h.unit)));
+  for (const h of b43) assert.ok(![...units].includes(h.unit.replace('Blk 43 ', '')), `${h.unit} is not a Block 41 unit`);
+});
+t('stage 4 says "1 heavier" once', () => { const g = newGame(4); assert.equal(g.card.text.match(/1 heavier/g).length, 1); });
 t('No thanks moves on without buying, and an empty wallet refuses the offer', () => {
   const g = atGate(2); assert.ok(noThanks(g)); assert.equal(g.hi, 1); assert.equal(g.log.at(-1).kind, 'noThanks'); assert.equal(g.wallet, 50);
   g.wallet = 2; assert.equal(canAfford(g, 'full'), false); assert.equal(offer(g, 'full').kind, 'broke'); assert.equal(g.hi, 1);
@@ -269,7 +282,9 @@ t('holding a lean early on a green pile never tips it (pre-holding the telegraph
     assert.ok(Math.abs(baseTilt(g)) + LEAN < redAt(g), `assist ${assist}: green + full lean stays out of the red`);
   }
   // even on a lopsided pile, the lean alone stops short of the red line; the road's push still counts in full
-  assert.equal(leanNeedle(0.75, 1, 1), 0.98); assert.equal(leanNeedle(0.75, -1, 1), 0.75 - LEAN); assert.equal(leanNeedle(1.1, 1, 1), 1.1);
+  assert.equal(leanNeedle(0.75, 0, 1, 1), 0.98); assert.equal(leanNeedle(0.75, 0, -1, 1), 0.75 - LEAN); assert.equal(leanNeedle(0.6, 0.5, 1, 1), 1.1);
+  // leaning against a push soaks it all up, however hard it pushes
+  assert.ok(Math.abs(leanNeedle(0.6, 1.4, -1, 1) - 0.6) < 1e-9); assert.ok(Math.abs(leanNeedle(-0.3, -0.2, 1, 1) - (-0.5 + LEAN)) < 1e-9);
   const g = toRide(3, 4); g.pile = [P('jars', 4, 0)]; let worst = 0; for (let i = 0; i < 100; i++) { step(g, 1); worst = Math.max(worst, Math.abs(needle(g))); }
   assert.equal(g.lost.length, 0); assert.ok(worst < redAt(g));
 });
@@ -291,6 +306,7 @@ t('leaning against a push — even 15 ticks late — keeps everything on', () =>
     const lean = (gg) => { const r = gg.ride; for (const e of r.evs) if (r.t >= e.at + 15 && r.t < e.at + e.dur + 10) return -e.dir; return 0; };
     rideTo(g, g.ride.len + 1, lean);
     assert.equal(g.pile.length + g.lost.length, n0); assert.equal(g.lost.length, 0, `seed ${seed} assist ${assist}: nothing fell (base ${baseTilt(g).toFixed(2)})`);
+    endSale(g);
     assert.ok(g.result.cleared && g.result.stars >= 2, `seed ${seed}: ${JSON.stringify(g.result)}`);
   }
 });
@@ -335,6 +351,82 @@ t('the ride pauses under a card and never advances after the result', () => {
   rideTo(g, g.ride.len + 1); const tt = g.ride.t; step(g); assert.equal(g.ride.t, tt);
 });
 
+// ---------------------------------------------------------------- leaning as told is enough
+/** the told lean, held from 0.3 s (18 ticks) before each push (or from `early` ticks before) until it has passed */
+const told = (early = 18) => (g) => { const r = g.ride, t1 = r.t + 1; for (const e of r.evs) if (t1 >= e.at - early && t1 < e.at + e.dur) return -e.dir; return 0; };
+/** play a whole stage: buy at Fair, drop each item at a random spot the standing check accepts (the needle stays out
+ *  of the red), and ride holding the told lean from `early` ticks before each push until it has passed */
+const sloppy = (stage, seed, early = 18, assist = true) => {
+  const g = newGame(stage, { seed, assist }); let k = seed * 7 + stage, guard = 0, pushes = 0;
+  const roll = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
+  while (!g.result && guard++ < 20000) {
+    if (g.card) { if (g.card.kind === 'fall') break; dismiss(g); continue; }
+    if (g.phase === 'gate') { offer(g, 'fair'); continue; }
+    if (g.phase === 'stack') {
+      const w = ITEMS[g.hand.id].w, ok = [];
+      for (let x = 0; x <= SLOTS - w; x++) { if (!canDropAt(g, x)) continue; g.hand.x = x; if (zoneOf(g, preview(g)) !== 'red') ok.push(x); }
+      if (ok.length) g.hand.x = ok[Math.floor(roll() * ok.length)];
+      drop(g); continue;
+    }
+    if (g.ride.evs.some((e) => e.at === g.ride.t + 1)) pushes++;
+    step(g, told(early)(g));
+  }
+  return { g, pushes };
+};
+t('holding the lean the line asks for, from 0.3 s before NOW until the push passes, never drops anything (assist on, stages 3-6)', () => {
+  let rides = 0, pushes = 0;
+  for (let stage = 3; stage <= 6; stage++) for (let seed = 1; seed <= 120; seed++) for (const early of [18, 0]) {
+    const { g, pushes: p } = sloppy(stage, seed, early); pushes += p; rides++;
+    assert.equal(g.lastFall, null, `stage ${stage} seed ${seed} (held from ${early} ticks early): ${g.lastFall?.text}`);
+  }
+  assert.ok(rides === 960 && pushes > 5000, `${rides} rides, ${pushes} pushes`);
+});
+t('the tester\'s stage 5 pile (birdcage on top) rides a strong kerb with the lean held', () => {
+  const g = toRide(5, 1);
+  g.pile = [P('tv', 1, 0), P('jars', 3, 0), P('fan', 4, 0), P('birdcage', 1, 2)];
+  for (const dir of [-1, 1]) {
+    const e = g.ride.evs.find((x) => x.at > g.ride.t + 20); Object.assign(e, { kind: 'kerb', dur: KINDS.kerb.dur, dir, str: KINDS.kerb.hi });
+    rideTo(g, e.at + e.dur + 1, told());
+    assert.equal(g.lost.length, 0, `kerb pushing ${dir}: ${g.lastFall?.text}`);
+  }
+});
+t('a fall says why: not leaning, the wrong way, let go too early, or too lopsided even with the lean', () => {
+  const at = (why, lean) => {
+    const g = toRide(3, 4), e = g.ride.evs[0]; Object.assign(e, { kind: 'kerb', dur: KINDS.kerb.dur, str: 1.6 });
+    rideTo(g, e.at + e.dur, (gg) => lean(gg, e));
+    assert.equal(g.lost.length >= 1, true, why); assert.equal(g.lastFall.why, why); assert.equal(g.card?.kind ?? 'fall', 'fall');
+    assert.ok(g.lastFall.text.startsWith(FALL_WHY[why]), g.lastFall.text);
+    return g;
+  };
+  at('notLeaning', () => 0);
+  at('wrongWay', (gg, e) => (gg.ride.t >= e.at ? e.dir : 0));
+  at('letGo', (gg, e) => (gg.ride.t < e.at + 4 ? -e.dir : 0));
+  // too lopsided: a pile pushed into the red by an overhang (as after a fall takes away its counterweight) tips with the lean held
+  const g = toRide(3, 4); g.pile = [P('tv', 3, 0), P('cooker', 3, 2), P('sewing', 3, 3), P('radio', 4, 4)];
+  assert.equal(zoneOf(g, baseTilt(g)), 'red');
+  step(g, told()(g)); assert.equal(g.lastFall.why, 'lopsided');
+  assert.match(g.card.text, /^The pile was too lopsided even with the lean\. Overhanging items push it over/);
+  assert.equal(g.card.kind, 'fall'); assert.match(g.card.title, /fell off/);
+  const t0 = g.ride.t; step(g, 0); assert.equal(g.ride.t, t0, 'the ride waits while the card is up');
+});
+t('a drop that hangs off one side says so', () => {
+  const g = newGame(1, { seed: 3 }); clear(g); g.pile = [P('cooker', 2, 0)]; g.hand = { id: 'papers', x: 2, paid: 0 };
+  assert.equal(drop(g), 'placed'); assert.equal(g.log.at(-1).kind, 'overhang'); assert.match(g.log.at(-1).text, /right, so that side will push the pile/);
+});
+t('each new item starts centred over the cart', () => {
+  for (let seed = 1; seed <= 20; seed++) { const g = newGame(1, { seed }); assert.equal(g.hand.x, Math.floor((SLOTS - ITEMS[g.hand.id].w) / 2)); }
+  const g = atGate(3); offer(g, 'fair'); assert.equal(g.hand.x, Math.floor((SLOTS - ITEMS[g.hand.id].w) / 2));
+});
+t('the result card: "done" not "cleared", each star rule lit or not with its reason', () => {
+  const g = toRide(3, 1); g.ride.evs[0].str = 2.5; rideTo(g, g.ride.len + 1, (gg) => (gg.ride.t < gg.ride.evs[0].at + 60 ? 0 : told()(gg)));
+  assert.ok(g.result && g.sale > 0 && !g.card); endSale(g);
+  assert.match(g.card.title, /^Stage 3 done$/); assert.equal(g.result.goals.length, 3);
+  assert.deepEqual(g.result.goals.map((x) => x.met), [true, g.result.profit >= g.result.target, false]);
+  assert.equal(g.result.stars, g.result.goals.filter((x) => x.met).length); assert.match(g.result.goals[2].why, /1 item fell off/);
+  const last = toRide(6, 1); rideTo(last, last.ride.len + 1, told()); if (last.phase === 'gate') { toRideFrom(last); rideTo(last, last.ride.len + 1, told()); }
+  endSale(last); assert.ok(last.result.cleared); assert.match(goalLine(last), /Enter to play it again/); assert.doesNotMatch(goalLine(last), /next stage/);
+});
+
 // ---------------------------------------------------------------- determinism, goal line, save
 const script = (stage, seed) => {
   const g = newGame(stage, { seed }); let k = 0, guard = 0;
@@ -351,7 +443,8 @@ t('the same seed always replays the same game', () => {
   assert.notEqual(script(3, 77), script(3, 78));
 });
 t('there is always a one-line goal', () => {
-  for (const d of STAGE_DEFS) { const g = toRide(d.n, 1); assert.ok(goalLine(g).length > 10 && !goalLine(g).includes('\n')); }
+  for (const d of STAGE_DEFS) { const g = toRide(d.n, 1); assert.ok(goalLine(g).length > 10 && !goalLine(g).includes('\n')); assert.doesNotMatch(goalLine(g), /\b1 items\b/); }
+  const one = toRide(3, 1); one.pile = one.pile.slice(0, 1); assert.match(goalLine(one), /· 1 item on$/);
   const g = newGame(1, { seed: 1 }); assert.match(goalLine(g), /^Stack all 6 on the cart — keep the needle out of the red/);
 });
 t('the save: stars per stage, best profit, assist and sound; junk is ignored', () => {
