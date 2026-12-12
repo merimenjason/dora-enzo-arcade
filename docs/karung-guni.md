@@ -25,21 +25,21 @@ Placing: the current item hangs centred over the cart. Move it left or right (`�
 
 **Lean (the tilt).** The engine works out the pile's centre of mass from every item's weight and position. Tilt is how far that centre is from the middle of the tray, multiplied by a height factor (taller piles tip further). The tilt arc shows it as a needle: green, then amber, then red. If an item rests on nothing on one side (an overhang), its weight counts extra on that side: the arc shows a warning tick labelled "overhang ◀/▶", the unsupported corner of the item gets a small ⚠, and a note says "Overhang: the X hangs off on the left, so that side will push the pile" when it lands. The stage 1 intro card explains the slot numbers 1–5, the dashed landing box (red: it can't go there) and the ⚠ in one line each.
 
-If a drop leaves the needle in the red while the cart is standing still, the item just dropped slides off at once (it is shown sliding, and a card says why). Nothing else falls. In stage 1 it goes back in the line on the void deck. In stages 2 to 6 a normal item goes back into Dora's hands to try another spot, but a fragile one (glass jars, the birdcage) breaks and is lost. Every slide-off costs the third star.
+If a drop leaves the needle in the red while the cart is standing still, the item just dropped slides off at once (it is shown sliding, and a card says why). Nothing else falls. In stage 1 it goes back in the line on the void deck, where the waiting items stand in a row under a "Waiting on the void deck" label. In stages 2 to 6 a normal item goes back into Dora's hands to try another spot, but a fragile one (glass jars, the birdcage) breaks and is lost. Every slide-off costs the third star.
 
 ## Stage 1: stack it (one verb)
 
-The scrap-yard uncle's lorry is late. Six items are waiting on the void deck, one at a time, and the goal line reads "Stack all 6 on the cart — keep the needle out of the red". There is no money and no ride. The stage is cleared when all six are on and the needle is out of the red. An item that slides off goes back into the queue. Its stars differ from the other stages: one for all six on, one for the needle in the green at the end, one for nothing sliding off.
+The scrap-yard uncle's lorry is late. Six items are waiting on the void deck, one at a time, and the goal line reads "Stack all 6 on the cart — keep the needle out of the red". There is no money and no ride. The stage is cleared when all six are on and the needle is out of the red. An item that slides off goes back into the queue. A dashed line marks slot 3, the middle of the tray. The tray is five slots wide, so a 2-wide item can't be centred: it starts over slots 2–3 and leans half a slot left, which is correct physics, and the stage 1 intro card says so. Its stars differ from the other stages: one for all six on, one for the needle in the green at the end, one for nothing sliding off.
 
 ## Stage 2: haggle (adds Dora)
 
 Four households call down. For each one, Dora goes up to the gate and the neighbour holds out an item with an asking price. Dora makes an offer by choosing one of three buttons:
 
-- **Cheeky** (about 40% of the asking price),
-- **Fair** (about 70%),
+- **Cheeky** (40% of the asking price, rounded),
+- **Fair** (70%),
 - **Full price**.
 
-The gate panel shows what the scrap yard pays for the item. Profit is what the yard pays minus what Dora paid; the stage 2 intro, the gate panel and the goal line all say so. Each neighbour has a hidden lowest price and a mood. The lowest price is never above the Fair offer, so **Fair is always accepted**. It is drawn from a band set by the starting mood (cheerful 30–44% of the asking price, okay 45–62%, grumpy 58–70%), so only a cheerful neighbour can take a Cheeky offer, and only sometimes. The neighbour's face is the cue: an offer below their lowest price gets a frown and a counter-offer at the Fair price, and the mood drops one step. Two frowns and the gate shuts: no item, and a card says why ("Auntie Siew shut the gate: two cheeky offers in a row"). Dora can also say **No thanks** and leave. Each household's face shows its mood before the first offer (cheerful neighbours have a lower floor). The item bought is then stacked as in stage 1. Offers Dora can't afford are greyed out. The goal line shows the wallet and the profit target: Dora starts with $50 and the target is $36 profit. Keys: `1` Cheeky, `2` Fair, `3` Full price, `4` or `N` No thanks.
+The gate panel shows what the scrap yard pays for the item. Profit is what the yard pays minus what Dora paid; the stage 2 intro, the gate panel and the goal line all say so. Each neighbour has a hidden lowest price and a mood. The lowest price is never above the Fair offer, so **Fair is always accepted**. The face is a reliable tell: a cheerful neighbour's lowest price is never above the Cheeky offer, so a cheerful face **always** takes Cheeky, and an okay or grumpy neighbour's is always above it, so they never do (the floor is drawn from a band by mood: cheerful 30–40% of the asking price, capped at the Cheeky offer; okay 45–62%; grumpy 58–70%). The neighbour's face is the cue: an offer below their lowest price gets a frown and a counter-offer at the Fair price, and the mood drops one step. Two frowns and the gate shuts: no item, and a card says why ("Auntie Siew shut the gate: two cheeky offers in a row"). Dora can also say **No thanks** and leave. Each household's face shows its mood before the first offer (cheerful neighbours have a lower floor). The item bought is then stacked as in stage 1. Offers Dora can't afford are greyed out. The goal line shows the wallet and the profit target: Dora starts with $50 and the target is $36 profit. When the scrap-yard uncle pays, the sale goes into the wallet: the wallet counts up with a "+$N from the uncle" tag while the coins fly, and the result card has a Wallet row as well as Bought, Sold and Profit. Keys: `1` Cheeky, `2` Fair, `3` Full price, `4` or `N` No thanks.
 
 At the end of the stage the uncle's lorry comes and the pile is sold where it stands. The sale plays for 1.5 seconds (the goal line says "The scrap-yard uncle is buying the pile…"), then the result card shows bought, sold and profit. Pause can't be opened during the sale or over the result card.
 
@@ -57,7 +57,7 @@ Delivered items are sold at the scrap yard. The result card lists what arrived, 
 
 ## Later stages (one twist each)
 
-4. **Rain clouds.** A rain shower 30% of the way into the ride makes everything made of paper (newspapers, comics, cardboard) 1 heavier, so the pile shifts toward them. The forecast is shown on the intro card and at every gate before buying. While stacking, the needle, the ghost needle and the slide-off check judge the pile by the worse of how it leans now and how it will lean once the paper is soaked, so a pile that stood still also rides through the shower.
+4. **Rain clouds.** A rain shower 30% of the way into the ride makes everything made of paper (newspapers, comics, cardboard) 1 heavier, so the pile shifts toward them. The forecast is shown on the intro card and at every gate before buying. While stacking, the needle, the ghost needle and the slide-off check judge the pile by the worse of how it leans now and how it will lean once the paper is soaked, so a pile that stood still also rides through the shower. The shower darkens the sky, with heavy slanting rain and wet sheen on the road; the weight badges on paper items turn blue and show the wet weight, each with a "+1 wet" pop, under a "Rain! Paper is 1 heavier now" banner.
 5. **The birdcage.** A valuable but fragile birdcage that comes last and must ride on top: it can only be dropped over the highest point of the pile, and a drop anywhere lower is refused with a line saying so.
 6. **Two blocks.** Two buying stops with a short ride (15 seconds) between them, then the long ride (35 seconds) to the yard.
 
@@ -65,7 +65,7 @@ Each of stages 3 to 6 buys at the gates first, with its own wallet and profit ta
 
 Stars per stage: one star for each of three rules, and the result card lists all three, each lit (★) or unlit (☆) with its reason: finished (stage 1: all six on), the profit target (stage 1: the needle green at the end), and nothing sliding or falling off. The card is titled "Stage N done" when the stage clears and "Stage N: try again" when it doesn't. On stage 6 the goal line says Enter plays it again; there is no next stage.
 
-In stage 6 the Block 43 neighbours live at their own Block 43 units.
+In stage 6 the Block 43 neighbours live at their own Block 43 units, and Block 43 is painted green-blue where Block 41 is pink.
 
 The stage select opens all six stages from the start (`1`–`6` or a click), each showing its stars and best profit.
 

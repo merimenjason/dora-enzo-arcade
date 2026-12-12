@@ -7,7 +7,7 @@ import {
   ITEMS, STAGE_DEFS, SLOTS, MAX_ROWS, LEAN, GRACE, WARN, KINDS, newGame, stageDef, heightAt, landY, rows, overhang, tiltOf, redAt, amberAt, zoneOf,
   baseTilt, needle, leanNeedle, preview, topItem, setX, move, drop, offer, noThanks, house, dismiss, step, schedule, envelope, telegraph, pushScale,
   canDropAt, mustTop, offerPrice, goalLine, HF0, HF1, TILT_K, parseSave, freshSave, record, canAfford, SAVE_KEY,
-  SALE_TICKS, endSale, fallWhy, FALL_WHY, pileProfit,
+  SALE_TICKS, endSale, fallWhy, FALL_WHY, pileProfit, MOOD_NAME, SLIDE_TICKS,
 } from '../.checks/karung-guni-game.js';
 
 let n = 0;
@@ -151,6 +151,14 @@ t('cheerful faces have a lower floor than grumpy ones', () => {
   for (let seed = 1; seed <= 50; seed++) for (const h of newGame(2, { seed }).houses) { const f = h.floor / ITEMS[h.item].ask; if (h.mood === 2) { ch += f; nc++; } if (h.mood === 0) { gr += f; ng++; } }
   assert.ok(ch / nc < gr / ng - 0.15);
 });
+t('the face is a reliable tell: a cheerful face always takes Cheeky, an okay or grumpy one never does', () => {
+  let n = 0;
+  for (const d of STAGE_DEFS) for (let seed = 1; seed <= 60; seed++) {
+    const g = newGame(d.n, { seed });
+    for (const h of g.houses) { const ok = h.floor <= offerPrice(ITEMS[h.item].ask, 'cheeky'); assert.equal(ok, h.mood === 2, `stage ${d.n} seed ${seed} ${h.who} (${MOOD_NAME[h.mood]})`); n++; }
+  }
+  assert.ok(n > 1000);
+});
 t('an accepted offer pays from the wallet and hangs the item over the cart', () => {
   const g = atGate(2); const h = house(g); assert.equal(h.who, 'siew');
   const r = offer(g, 'fair'); assert.equal(r.kind, 'accept'); assert.equal(g.wallet, 50 - r.price); assert.equal(g.phase, 'stack'); assert.equal(g.hand.id, 'radio'); assert.equal(g.hand.paid, r.price);
@@ -227,7 +235,7 @@ t('stage 2 ends when the lorry comes: sold where it stands, with bought, sold an
   const g = atGate(2);
   for (let i = 0; i < 4; i++) { clear(g); offer(g, 'fair'); clear(g); const w = ITEMS[g.hand.id].w; let best = 0, bv = 9; for (let x = 0; x <= SLOTS - w; x++) { if (!canDropAt(g, x)) continue; g.hand.x = x; const v = Math.abs(preview(g)); if (v < bv) { bv = v; best = x; } } g.hand.x = best; assert.equal(drop(g), 'placed'); }
   const r = g.result; assert.ok(r.cleared); assert.equal(r.arrived.length, 4);
-  assert.equal(r.sold, r.arrived.reduce((s, id) => s + ITEMS[id].sell, 0)); assert.equal(r.profit, r.sold - r.bought); assert.equal(r.bought, 50 - g.wallet);
+  assert.equal(r.sold, r.arrived.reduce((s, id) => s + ITEMS[id].sell, 0)); assert.equal(r.profit, r.sold - r.bought); assert.equal(r.bought, 50 - (g.wallet - r.sold)); assert.equal(g.wallet, 50 + r.profit, 'the uncle pays the sale into the wallet');
   assert.ok(r.profit < r.target && r.profit > r.target - 6, `Fair everywhere comes just short: star 2 needs a cheeky win at a cheerful gate (${r.profit} vs ${r.target})`); assert.equal(r.stars, 2);
 });
 t('saying no thanks to everyone does not clear the haggle stage', () => {
@@ -405,6 +413,9 @@ t('a fall says why: not leaning, the wrong way, let go too early, or too lopside
   const g = toRide(3, 4); g.pile = [P('tv', 3, 0), P('cooker', 3, 2), P('sewing', 3, 3), P('radio', 4, 4)];
   assert.equal(zoneOf(g, baseTilt(g)), 'red');
   step(g, told()(g)); assert.equal(g.lastFall.why, 'lopsided');
+  assert.equal(g.card, null, 'the card waits while the item tumbles onto the road');
+  for (let i = 0; i <= SLIDE_TICKS + 1 && !g.card; i++) step(g, 0);
+  assert.ok(g.card && !g.sliding, 'the fall card shows once the item has landed');
   assert.match(g.card.text, /^The pile was too lopsided even with the lean\. Overhanging items push it over/);
   assert.equal(g.card.kind, 'fall'); assert.match(g.card.title, /fell off/);
   const t0 = g.ride.t; step(g, 0); assert.equal(g.ride.t, t0, 'the ride waits while the card is up');

@@ -278,7 +278,7 @@ export default function KarungGuniPage() {
                       ))}
                       <button type="button" className="kg-btn" onClick={blurAfter(() => act.noThanks())}>No thanks <kbd>4</kbd></button>
                     </div>
-                    <p className="kg-small-line">Wallet ${g.wallet}. Cheeky is about 40%, Fair about 70%. Fair is always accepted. Profit = what the yard pays − what you paid.</p>
+                    <p className="kg-small-line">Wallet ${g.wallet}. Cheeky offers 40% of the asking price, Fair 70%. A cheerful face always takes Cheeky; an okay or grumpy face never does. Fair is always accepted. Profit = what the yard pays − what you paid.</p>
                   </div>
                 );
               })()}
@@ -290,6 +290,7 @@ export default function KarungGuniPage() {
                     {g.card.kind === 'intro' && d.n === 1 && <ul className="kg-legend">
                       <li><b className="kg-leg-slot">1</b>–<b className="kg-leg-slot">5</b> on the cart: the five slots an item can go in.</li>
                       <li><b className="kg-leg-box">⬚</b> The dashed box: where the item will land (red: it can&apos;t go there).</li>
+                      <li><b className="kg-leg-slot">3</b> is the middle (the dashed line). A 2-wide item can&apos;t sit exactly on it: centred, it covers slots 2–3, so it leans half a slot left. Balance it with something on the right.</li>
                       <li><b className="kg-leg-warn">⚠</b> By the needle: an item hangs off that side with nothing under it, so that side pushes the pile over.</li>
                     </ul>}
                     {g.card.kind === 'intro' && <p className="kg-card-keys">{d.n === 1 ? 'Keys: ← → (or A D, or the mouse) move the item · Space, ↓ or a click drops it.' : d.n === 2 ? 'Keys: 1 Cheeky · 2 Fair · 3 Full price · 4 No thanks.' : 'Keys: hold ← → (or A D) to lean in the ride.'} P pauses, R restarts.</p>}
@@ -301,6 +302,7 @@ export default function KarungGuniPage() {
                         <tr><th>Bought</th><td>${res.bought}</td></tr>
                         <tr><th>Sold</th><td>${res.sold}</td></tr>
                         <tr><th>Profit</th><td><b>{money(res.profit)}</b> (target ${res.target})</td></tr>
+                        <tr><th>Wallet</th><td>${g.wallet} now (the uncle paid ${res.sold} into it)</td></tr>
                       </tbody></table>}
                       <ul className="kg-goals">{res.goals.map((x) => <li key={x.label} className={x.met ? 'kg-goal-met' : 'kg-goal-miss'}><b>{x.met ? '★' : '☆'}</b> {x.label}: <span>{x.why}</span></li>)}</ul>
                       <div className="kg-row">
