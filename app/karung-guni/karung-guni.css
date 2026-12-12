@@ -1,4 +1,4 @@
-/* Karung Guni (game 136), prototype. Everything is scoped under .kg-root. The stage is a fixed 1280×800 canvas scaled
+/* Karung Guni (game 136). Everything is scoped under .kg-root. The stage is a fixed 1280×800 canvas scaled
    to the window; the goal line, HUD, gate panel and cards are solid-backed DOM so their text stays readable over the
    scene (globals.css greys bare p tags, so every p here gets an explicit colour). Warm HDB pastels, rust, kopi brown. */
 .kg-root{color-scheme:dark;--ink:#fbf4e6;--soft:#e9dcc4;--rust:#a65d34;--kopi:#2a1d14;--card:#fff8ea;--card-ink:#2a1d14;--gold:#ffd34d;min-height:100vh;background:#1a1410;color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}

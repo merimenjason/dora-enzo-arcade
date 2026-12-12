@@ -422,7 +422,7 @@ function startReady(g: Game, rd: RideDef) {
   const first = stageDef(g.stage).rides.indexOf(rd) === 0 && g.stage === 3;
   showCard(g, {
     kind: 'ride', title: rd.short ? 'A short ride to Block 43' : 'Ride to the scrap yard',
-    text: (first ? 'New: the ride. ' : '') + 'A sign and an arrow above the pile warn of each bump, kerb and corner about 2 seconds ahead. When it comes, hold ← or → (A or D) against the arrow to lean the other way. Let go and Enzo sits straight again.' + (rd.rain ? ' Rain is forecast: wet paper gets 1 heavier.' : ''),
+    text: (first ? 'New: the ride. ' : '') + 'A sign and an arrow above the pile warn of each bump, kerb and corner ' + (g.assist ? 'about 2½ seconds' : 'just under 2 seconds') + ' ahead. When it comes, hold ← or → (A or D) against the arrow to lean the other way. Let go and Enzo sits straight again.' + (rd.rain ? ' Rain is forecast: wet paper gets 1 heavier.' : ''),
   });
 }
 /** dismiss the card on top; a ride card starts the ride */
