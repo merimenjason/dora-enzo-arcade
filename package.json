@@ -351,7 +351,10 @@
     "test:e2e:lost-and-found": "node tests/e2e/lost-and-found.mjs",
     "test:otter-defence": "tsc lib/otter-defence-game.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/otter-defence.mjs && node tests/otter-defence-bot.mjs",
     "bot:otter-defence": "tsc lib/otter-defence-game.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/otter-defence-bot.mjs",
-    "test:e2e:otter-defence": "node tests/e2e/otter-defence.mjs"
+    "test:e2e:otter-defence": "node tests/e2e/otter-defence.mjs",
+    "test:karung-guni": "tsc lib/karung-guni-game.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/karung-guni.mjs && node tests/karung-guni-bot.mjs",
+    "bot:karung-guni": "tsc lib/karung-guni-game.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/karung-guni-bot.mjs",
+    "test:e2e:karung-guni": "node tests/e2e/karung-guni.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

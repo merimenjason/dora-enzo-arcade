@@ -1,0 +1,79 @@
+/* Karung Guni (game 136), prototype. Everything is scoped under .kg-root. The stage is a fixed 1280×800 canvas scaled
+   to the window; the goal line, HUD, gate panel and cards are solid-backed DOM so their text stays readable over the
+   scene (globals.css greys bare p tags, so every p here gets an explicit colour). Warm HDB pastels, rust, kopi brown. */
+.kg-root{color-scheme:dark;--ink:#fbf4e6;--soft:#e9dcc4;--rust:#a65d34;--kopi:#2a1d14;--card:#fff8ea;--card-ink:#2a1d14;--gold:#ffd34d;min-height:100vh;background:#1a1410;color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.kg-root *{box-sizing:border-box}
+.kg-root p{font-size:inherit;line-height:inherit;color:var(--ink);margin:0}
+.kg-root h1,.kg-root h2{letter-spacing:normal;margin:0}
+.kg-root kbd{display:inline-block;font:800 .78em/1 Nunito,system-ui,sans-serif;padding:3px 6px;border-radius:4px;background:#2a1d14;color:#fff8ea;border:1px solid #8a6a4f;vertical-align:middle;margin:0 2px}
+.kg-root .kg-head{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;padding:10px max(2vw,12px) 6px;max-width:1400px;margin:0 auto}
+.kg-root .kg-head h1{font-size:30px;font-weight:900;color:var(--gold)}
+.kg-root .kg-tagline{color:var(--soft);font-weight:700}
+.kg-root .kg-back{color:var(--soft);text-decoration:none;font-weight:800}
+.kg-root .kg-back:hover{color:var(--gold)}
+.kg-root .kg-wrap{max-width:1400px;margin:0 auto;padding:0 max(2vw,12px);display:flex;justify-content:center}
+.kg-root .kg-frame{position:relative;overflow:hidden;border:3px solid var(--rust);border-radius:8px;background:#000;flex:none}
+.kg-root .kg-stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
+.kg-root .kg-canvas{position:absolute;inset:0;width:1280px;height:800px;display:block;cursor:pointer}
+
+/* the goal line, the warning line, the toast, the HUD */
+.kg-root .kg-goal{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;max-width:1240px;white-space:nowrap;background:#1d1510;color:#fff8ea;border:2px solid var(--gold);border-radius:10px;padding:5px 16px;font-weight:800;font-size:18px}
+.kg-root .kg-goal b{color:var(--gold);margin-right:6px}
+.kg-root .kg-warn{position:absolute;left:16px;top:110px;z-index:5;background:#3a2408;color:#fff3c4;border:2px solid #f08a20;border-radius:10px;padding:6px 14px;font-weight:900;font-size:19px}
+.kg-root .kg-warn-on{background:#5a0d08;color:#fff;border-color:#ff5a4a}
+.kg-root .kg-toast{position:absolute;left:50%;top:164px;transform:translateX(-50%);z-index:5;max-width:560px;background:#1d1510;color:#fff8ea;border:2px solid #8a6a4f;border-radius:10px;padding:6px 14px;font-weight:800;font-size:17px;text-align:center}
+.kg-root .kg-toast-fall{border-color:#ff5a4a;background:#4a1208;color:#fff}
+.kg-root .kg-hud{position:absolute;right:12px;top:58px;z-index:5;display:flex;gap:6px}
+.kg-root .kg-keys{position:absolute;right:12px;bottom:12px;z-index:5;background:#1d1510;color:#fff8ea;border:2px solid #8a6a4f;border-radius:10px;padding:5px 12px;font-weight:800;font-size:16px}
+
+/* buttons */
+.kg-root .kg-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:#3a2a1e;color:#fff8ea;border:3px solid #8a6a4f;border-radius:12px;padding:8px 16px;font:900 19px Nunito,system-ui,sans-serif;cursor:pointer;text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.kg-root .kg-btn:hover:not(:disabled){border-color:var(--gold);background:#4a3626}
+.kg-root .kg-btn:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+.kg-root .kg-btn:disabled{opacity:.5;cursor:default}
+.kg-root .kg-btn[aria-pressed=true]{border-color:var(--gold)}
+.kg-root .kg-small{padding:4px 10px;font-size:15px;border-width:2px;box-shadow:0 3px 0 rgba(0,0,0,.4)}
+.kg-root .kg-main{background:#c9862f;border-color:#f6d27c;color:#1c1206}
+.kg-root .kg-main:hover:not(:disabled){background:#dd9a3e;border-color:#fff0b8}
+.kg-root .kg-main kbd{background:#1c1206;color:#fff8ea}
+.kg-root .kg-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+
+/* the gate panel (haggling) */
+.kg-root .kg-gate{position:absolute;left:24px;bottom:24px;z-index:6;width:640px;background:var(--card);color:var(--card-ink);border:4px solid var(--rust);border-radius:14px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.kg-root .kg-gate p{color:var(--card-ink)}
+.kg-root .kg-gate-who{font-size:21px}
+.kg-root .kg-gate-who span{color:#5a4434;font-weight:700;font-size:16px}
+.kg-root .kg-gate-item{font-size:18px}
+.kg-root .kg-mood{font-weight:900;font-size:18px}
+.kg-root .kg-gate .kg-mood-2{color:#1d6b2c}
+.kg-root .kg-gate .kg-mood-1{color:#6b4a0c}
+.kg-root .kg-gate .kg-mood-0{color:#9b1c12}
+.kg-root .kg-gate .kg-say{background:#ffe3dc;color:#5a120a;border-radius:8px;padding:4px 10px;margin-top:4px;font-weight:800}
+.kg-root .kg-gate .kg-forecast{background:#dceaff;color:#123a6b;border-radius:8px;padding:4px 10px;margin-top:4px;font-weight:800}
+.kg-root .kg-offers{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+.kg-root .kg-gate .kg-small-line{font-size:15px;color:#4a3828}
+
+/* cards */
+.kg-root .kg-overlay{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:rgba(12,8,4,.55)}
+.kg-root .kg-card{width:720px;max-width:94%;background:var(--card);color:var(--card-ink);border:4px solid var(--rust);border-radius:16px;padding:20px 26px;box-shadow:0 12px 40px rgba(0,0,0,.6);text-align:center}
+.kg-root .kg-card h2{font-size:32px;font-weight:900;color:#5a2a10}
+.kg-root .kg-card p{color:var(--card-ink)}
+.kg-root .kg-card .kg-card-text{font-size:20px;margin-top:8px}
+.kg-root .kg-card .kg-card-keys{font-size:16px;margin-top:10px;color:#4a3828;font-weight:700}
+.kg-root .kg-card-slide,.kg-root .kg-card-gate{border-color:#c0392b}
+.kg-root .kg-card .kg-stars{font-size:44px;color:#8a5a00;letter-spacing:6px;line-height:1.2;margin-top:6px}
+.kg-root .kg-sheet{margin:10px auto 0;border-collapse:collapse;font-size:18px;text-align:left}
+.kg-root .kg-sheet th{color:#5a2a10;padding:3px 14px 3px 0;vertical-align:top;font-weight:900}
+.kg-root .kg-sheet td{color:var(--card-ink);padding:3px 0}
+.kg-root .kg-menu{width:860px}
+.kg-root .kg-stages{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.kg-root .kg-stagebtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff1d6;color:var(--card-ink);border:3px solid #c9a27a;border-radius:12px;padding:10px 12px;font:800 18px Nunito,system-ui,sans-serif;cursor:pointer;text-align:left}
+.kg-root .kg-stagebtn:hover{border-color:var(--rust);background:#ffe8bd}
+.kg-root .kg-stagebtn:focus-visible{outline:4px solid var(--rust);outline-offset:2px}
+.kg-root .kg-stagebtn b{color:#2a1d14}
+.kg-root .kg-stagebtn .kg-new{font-size:15px;color:#4a3828;font-weight:700}
+.kg-root .kg-stagebtn .kg-stagestars{font-size:16px;color:#7a4e00}
+
+.kg-root .kg-help{max-width:1100px;margin:14px auto 30px;padding:0 max(2vw,12px)}
+.kg-root .kg-help h2{font-size:22px;color:var(--gold);margin-bottom:6px}
+.kg-root .kg-help p{color:var(--soft);margin-bottom:8px}
