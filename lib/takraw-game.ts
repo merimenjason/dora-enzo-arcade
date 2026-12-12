@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DIVE_DRILL, DRILLS, KUDA_DRILL, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, TRAIN_CUP, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
+import { ALL_CLUBS, CALL, CHALLENGES, CLUBS, DBLOCK_DRILL, DIVE_DRILL, DRILLS, KUDA_DRILL, HINT, LADDER, MATES, RALLY_CALL, SHOES, STORY, TRAIN_COSTS, TRAIN_CUP, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave } from './takraw-daily.js';
 import { CH_BONUS, MATE_OPENS, SET_CALL, WIN_BONUS, seasonOf } from './takraw-data.js';
 import { BANTER, CLUB_TALK, COLOUR, MOMENTUM, STAT_TALK, scoreTalk, type MoKind, type Talk } from './takraw-talk.js';
@@ -17,7 +17,7 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 
 /* ---------- save (this browser only) ---------- */
 export const SAVE_KEY = 'takraw-save-1';
-export interface Save { sunback: boolean; kuda: boolean; kudaDrill: boolean; dive: boolean; diveDrill: boolean; coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; sleeves: number; drink: number; balm: number; milo: number; band: number; leds: number; stand: number; stall: number; pads: number; train: Record<string, number>; stars: Record<string, boolean>; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
+export interface Save { sunback: boolean; kuda: boolean; kudaDrill: boolean; dive: boolean; diveDrill: boolean; dblock: boolean; dblockDrill: boolean; coins: number; shoes: number; shoesOn: number; knees: number; tape: number; ball: number; sleeves: number; drink: number; balm: number; milo: number; band: number; leds: number; stand: number; stall: number; pads: number; gloves: number; train: Record<string, number>; stars: Record<string, boolean>; mate: string; beaten: Record<string, boolean>; drills: boolean; assist: boolean; sound: boolean; replays: boolean; bests: Record<string, Best> }
 /** a club's best match numbers: winning margin (negative for a loss), longest rally in touches, perfect touches */
 export interface Best { margin: number; rally: number; perfect: number }
 /** the sepak raga circle's bests (lib/takraw-raga.ts): absent until the first round, added without a key bump */
@@ -40,7 +40,7 @@ export function shoeStats(s: Shoe): [string, number, string | null, boolean][] {
 }
 /** whether the save owns the pair SHOES[i] */
 export const shoeOwned = (P: Save, i: number) => i < LADDER ? i <= P.shoes : !!SHOES[i] && !!P.pairs?.includes(SHOES[i].look);
-export const freshSave = (): Save => ({ sunback: false, kuda: false, kudaDrill: false, dive: false, diveDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, pads: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
+export const freshSave = (): Save => ({ sunback: false, kuda: false, kudaDrill: false, dive: false, diveDrill: false, dblock: false, dblockDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, pads: 0, gloves: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, assist: true, sound: true, replays: true, bests: {} });
 /** the prototype's loader: take each known key whose type matches, then clamp the numbers into range */
 export function parseSave(raw: string | null | undefined): Save {
   const P = freshSave() as unknown as Record<string, unknown>;
@@ -102,7 +102,9 @@ export const POSES = ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'serve', 
 export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss', 'dive'], dora: ['sunback', 'dive'],
   // the kuda serve (season four): every teammate kicks up and over, from behind; the dive save (season five): anyone
   // of ours may dive, so everyone has the pose
-  squirrel: ['kuda', 'dive'], glider: ['kuda', 'dive'], hamster: ['kuda', 'dive'], degu: ['kuda', 'dive'], capy: ['kuda', 'dive'], tukae: ['kuda', 'dive'], wichien: ['kuda', 'dive'] };
+  // of ours may dive, so everyone has the pose; the double block (season six): the teammate jumps beside Dora
+  squirrel: ['kuda', 'dive', 'dblock'], glider: ['kuda', 'dive', 'dblock'], hamster: ['kuda', 'dive', 'dblock'], degu: ['kuda', 'dive', 'dblock'], capy: ['kuda', 'dive', 'dblock'],
+  tukae: ['kuda', 'dive', 'dblock'], wichien: ['kuda', 'dive', 'dblock'], batu: ['kuda', 'dive', 'dblock'] };
 /** the kuda serve (season four): after the toss, Space again in the last `win` s before the teammate's kick. The
  *  serve is then always perfect, flies in `T` s (a perfect serve takes .85) with a flatter `peak`, and the rivals'
  *  odds of receiving it are multiplied by `odds`, on top of a perfect serve's. No dice */
@@ -115,6 +117,12 @@ export const KUDA = { win: .7, T: .74, peak: .7, odds: .85 };
  *  dig. In a match a press before the light is taken as a late block press and ignored; in the drill, which has no
  *  block, it is too early and the ball drops as before, and a press after the light is too late */
 export const DIVE = { pre: .14, pad: .05, post: .2, up: .55, react: .2 };
+/** the double block (season six): ↑ held as Space blocks. The teammate comes up from the back and jumps beside Dora, so
+ *  the block reaches `blockReach()` further again (twice as wide), but no more than `wide` m more. Its gold starts later,
+ *  `read` s before their spike: go up sooner and their hitter sees the wall and tips the ball over it, into the empty
+ *  back court, and a soft drop always falls behind it; both score for them. A double block that gets there stuffs the
+ *  ball `stuff` of the time (a single block: half), plus `glove` a level of grip gloves. Dice only on a double block */
+export const DBLOCK = { wide: .8, read: .3, stuff: .5, glove: .08 };
 /** every pose a sprite set has; a kit look (`dora-club`, `enzo-pro`) has the same ones as its plain set */
 export const posesOf = (spr: string) => [...POSES, ...(EXTRA_POSES[spr.split('-')[0]] || [])];
 /** the neighbours who come down to watch, in the order they first turn up. The void deck cat lives here, so it
@@ -166,7 +174,9 @@ export const SPIKES: Record<SpikeKind, { read: number; stuff: number; early: num
 };
 /** under a low roof every ball's peak is capped at this height (m) */
 export const ROOF = 2.2;
-export interface Threat { x: number; Ts: number; jumped: number; drop: boolean; fake: boolean; switched: boolean; done: boolean; hitter: Actor }
+export interface Threat { x: number; Ts: number; jumped: number; drop: boolean; fake: boolean; switched: boolean; done: boolean; hitter: Actor;
+  /** the double block: ↑ held as Space blocked (season six) */
+  dbl?: boolean }
 interface Flight { x0: number; z0: number; h0: number; x1: number; z1: number; h1: number; t0: number; T: number; peak: number; then?: () => void }
 export interface Fx { x: number; z: number; h?: number; r?: number; vr?: number; life: number; t: number; col?: string; ring?: boolean }
 export interface ActorView { k: string; spr: string; hm: number; x: number; z: number; h: number; pose: string; flip: number; sq: number; bob: number; me: boolean }
@@ -185,6 +195,7 @@ export type TkEvent =
   | { type: 'drillComplete'; i: number }
   | { type: 'kudaDrillDone'; first: boolean }
   | { type: 'diveDrillDone'; first: boolean }
+  | { type: 'dblockDrillDone'; first: boolean }
   | { type: 'drillIntro'; i: number }
   | { type: 'drillsDone'; first: boolean; skipped: boolean };
 /** this match's numbers for the stats screen; `longest` counts touches by both sides, blocks included */
@@ -195,8 +206,8 @@ export interface DailyResult { date: string; paid: boolean; won: boolean; us: nu
 /** the daily being played: the day's match, and whether this go pays (the day's first) */
 export type DailyMatch = Daily & { paid: boolean };
 export interface G { daily: DailyMatch | null }
-export interface Stats { touches: number; perfect: number; digs: number; misses: number; kills: number; drops: number; aces: number; stuffs: number; gunting: number; sunbacks: number; longest: number; kudas: number; kudaAces: number; dives: number }
-const freshStats = (): Stats => ({ touches: 0, perfect: 0, digs: 0, misses: 0, kills: 0, drops: 0, aces: 0, stuffs: 0, gunting: 0, sunbacks: 0, longest: 0, kudas: 0, kudaAces: 0, dives: 0 });
+export interface Stats { touches: number; perfect: number; digs: number; misses: number; kills: number; drops: number; aces: number; stuffs: number; gunting: number; sunbacks: number; longest: number; kudas: number; kudaAces: number; dives: number; dblocks: number }
+const freshStats = (): Stats => ({ touches: 0, perfect: 0, digs: 0, misses: 0, kills: 0, drops: 0, aces: 0, stuffs: 0, gunting: 0, sunbacks: 0, longest: 0, kudas: 0, kudaAces: 0, dives: 0, dblocks: 0 });
 export interface G { mode: 'menu' | 'match' | 'drill'; club: Club; story: boolean; us: number; them: number; serve: 'us' | 'them'; run: boolean; paused: boolean; over: boolean;
   meter: number; rally: number; log: string[]; lastRally: number; drill: { i: number; id: string; got: number; goal: number; target: number | null } | null; mateNow: Mate; earned: number; meterTold: boolean; chTold: boolean; setTold: boolean; skipped: boolean; st: Stats; sets: Record<SetKind, number>;
   venue: VenueId; spikes: Record<SpikeKind, number>; sunTold: boolean }
@@ -204,7 +215,7 @@ export interface G { mode: 'menu' | 'match' | 'drill'; club: Club; story: boolea
 /** the cup (season three): best of three sets. `bo3` is on for cup story matches only; `set` counts from 1, `won` the
  *  sets each side has, `scores` each finished set; `brk` is the short break between sets; `lostLast` whether the
  *  rivals scored the last point (Tukae's perk) */
-export interface G { kudaTold: boolean; diveTold: boolean }
+export interface G { kudaTold: boolean; diveTold: boolean; dblockTold: boolean }
 export interface G { bo3: boolean; set: number; won: { us: number; them: number }; scores: [number, number][]; brk: { n: number; us: boolean; a: number; b: number; next: 'us' | 'them' } | null; setPtTold: boolean; lostLast: boolean }
 /** a cup set: first to 11, win by two, and 13 wins it outright; two sets win the match. (Sets to 15 made a best of three about twice as long as a game to 21; to 11 it is about 1.2 times, see docs/takraw.md) */
 export const BO3 = { to: 11, cap: 13, need: 2, brk: 3.2 };
@@ -227,7 +238,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const mateSel = () => MATES.find((m) => m.id === P.mate) || MATES[0];
   const G: G = { mode: 'menu', club: CLUBS[1], story: false, us: 0, them: 0, serve: 'us', run: false, paused: false, over: false,
     meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: mateSel(), earned: 0, meterTold: false, chTold: false, setTold: false, skipped: false, st: freshStats(), sets: { normal: 0, high: 0, quick: 0 },
-    venue: 'home', spikes: { normal: 0, sunback: 0 }, sunTold: false, kudaTold: false, diveTold: false, daily: null,
+    venue: 'home', spikes: { normal: 0, sunback: 0 }, sunTold: false, kudaTold: false, diveTold: false, dblockTold: false, daily: null,
     bo3: false, set: 1, won: { us: 0, them: 0 }, scores: [], brk: null, setPtTold: false, lostLast: false };
   const shoe = () => SHOES[P.shoesOn];
   /* no timing: a ball that reaches a player standing in its ring is played. Within the perfect spot it is a perfect
@@ -256,6 +267,14 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const kudaOpen = () => G.mode === 'match' ? !!P.beaten.heron : G.mode === 'drill' && G.drill?.id === 'kuda';
   /** the dive save opens with season five (the invitational final won); its drill teaches it whatever the save */
   const diveOpen = () => G.mode === 'match' ? !!P.beaten.siamese : G.mode === 'drill' && G.drill?.id === 'dive';
+  /** the double block opens with season six (the island tour won); its drill teaches it whatever the save */
+  const dblockOpen = () => G.mode === 'match' ? !!P.beaten.peacock : G.mode === 'drill' && G.drill?.id === 'dblock';
+  /** ↑ (or W) held: Space on a red lane is then the double block */
+  const upHeld = () => !!(K.ArrowUp || K.KeyW);
+  /** the double block's reach: the single block's twice over, at most `DBLOCK.wide` m more */
+  const dblockReach = () => blockReach() + Math.min(blockReach(), DBLOCK.wide);
+  /** Batu's night eyes: their fakes and drifting lanes move this much sooner (0 with anyone else on court) */
+  const nightEyes = () => (G.mateNow.id === 'batu' ? .1 + tr('batu') * .02 : 0);
   /** when the dive ring lights, and until when: diving pads light it sooner */
   const diveFrom = (n: Need) => n.Tc - DIVE.pre - P.pads * DIVE.pad, diveTo = (n: Need) => n.Tc + DIVE.post;
   /** how well the blockers read a kind of spike: by its share of our spikes so far this match */
@@ -414,6 +433,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (threat && !threat.done && ctrl === 'dora' && A.dora.h === 0 && !threat.jumped) {
       threat.jumped = clock; jump(A.dora, 'block'); sfx('jump');
       A.dora.x = clamp(A.dora.x + clamp(threat.x - A.dora.x, -.25, .25), .2, CW - .2);   // a lunge toward the lane
+      if (dblockOpen() && upHeld()) dblockUp(threat);
       return;
     }
     // the dive save: Space while the ring is lit blue. In a match a press before that is a late block press, ignored;
@@ -430,6 +450,19 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     const n = need; if (!n || n.kind !== 'spike' || n.swung || clock < n.showAt) return;
     n.swung = true; n.aim = keysAim(); n.pressAt = clock; say(n.aim.az < 0 ? 'Soft drop!' : 'Spike!', .5);
+  }
+  /** the double block goes up: the teammate comes up from the back to Dora's side and jumps with her. The painted pose
+   *  leans to its right, so it stands on her left and leans in, or on her right, mirrored, when she is by the left line */
+  function dblockUp(t: Threat) {
+    t.dbl = true; const m = A.mate, left = A.dora.x > 1.3, x = clamp(A.dora.x + (left ? -.85 : .85), .25, CW - .25);
+    m.snap = { x, z: clamp(A.dora.z, 4.6, NZ - .3), until: t.Ts + .35, k: .3 };
+    act(m, 'dblock', Math.max(.4, t.Ts - clock + .35), left ? 1 : -1); m.flip = left ? 1 : -1;
+    after(.1, () => { if (!t.done || clock < t.Ts + .2) jump(m, 'dblock'); });
+    // say at once what went wrong: an early wall gets tipped over, and the double block is wide but not that wide
+    if (clock < t.Ts - DBLOCK.read) say('Too early! Wait for the gold: they will tip it over', 1.4);
+    else if (Math.abs(A.dora.x - t.x) >= dblockReach()) say('Too far from the red lane: it goes past', 1.4);
+    else { say('Double block!', .6); rv('dblock', 0); }
+    if (G.mode === 'match' && !P.dblock) { P.dblock = true; save(); }
   }
   /** X: Dora's sunback, called like the spike but early. Too late, or with Enzo under the set, it is a normal spike */
   function sunback() {
@@ -637,15 +670,17 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       const t: Threat = { x: lane, Ts: clock + Tset, jumped: 0, drop, fake: false, switched: false, done: false, hitter };
       if (!plain && p.fake && rnd() < p.fake) {
         t.fake = true;
-        after(Tset - .38, () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
+        after(Tset - .38 - nightEyes(), () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
       }
-      if (!plain && p.retarget && rnd() < .55) after(Tset - .55, () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
+      if (!plain && p.retarget && rnd() < .55) after(Tset - .55 - nightEyes(), () => { if (t.done) return; t.x = pick(LANES.filter((x) => x !== t.x)); t.switched = true; });
       threat = t; ctrl = 'dora'; need = null;
       hitter.tx = lane; hitter.tz = 7.35;
       // the first few lanes of a match, and every drill lane, say the whole rule before the gold, not after a miss
       const teach = G.mode === 'drill' || blockTold < 3; if (teach && !drop && !t.fake) blockTold++;
-      say(drop ? 'Soft drop coming' : t.fake ? 'A fake! Wait for the lane to move' : teach ? 'Spike coming: into the red lane, Space on the gold' : 'Spike coming: block the red lane!', teach ? Tset : 1.1);
+      say(drop ? (dblockOpen() ? 'Soft drop coming: no double block' : 'Soft drop coming') : t.fake ? 'A fake! Wait for the lane to move' : G.drill?.id === 'dblock' ? 'Hold ↑, and Space when the wide lane turns gold' : teach ? (dblockOpen() ? 'Spike coming: into the red lane, hold ↑ and Space on the gold' : 'Spike coming: into the red lane, Space on the gold') : dblockOpen() ? 'Spike coming: hold ↑, block the red lane!' : 'Spike coming: block the red lane!', teach ? Tset : 1.1);
       if (!teach && !drop && !t.fake) rv('spike');
+      // the double block, taught once in a match at the first lane it could take, until one has been made
+      if (G.mode === 'match' && dblockOpen() && !P.dblock && !G.dblockTold && !drop && !(ticker && clock < tickT && /^(Coach's challenge|Today's goal|New:)/.test(ticker.text))) { G.dblockTold = true; tick(`New: the double block. Hold ↑ as you press Space on the gold: Dora and ${G.mateNow.name} block together, twice as wide. Never against a soft drop.`, 6); }
       after(Tset - .3, () => { if (!t.done) jump(hitter, p.header ? 'head' : 'spike'); });
       trailKind = null;
       fly({ x: lane, z: 7.35, h: 1.7 }, Tset, 3, () => resolveSpike(t, o));
@@ -656,19 +691,21 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function resolveSpike(t: Threat, o: { plain?: boolean; slow?: boolean }) {
     const p = G.club.p, plain = !!o.plain;
     t.done = true; threat = null;
-    const blocked = !t.drop && t.jumped && t.jumped >= t.Ts - BLOCK_EARLY && t.jumped <= t.Ts + blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
+    if (t.dbl && resolveDouble(t)) return;
+    const blocked = !t.dbl && !t.drop && t.jumped && t.jumped >= t.Ts - BLOCK_EARLY && t.jumped <= t.Ts + blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
     sfx(t.drop ? 'kick' : 'spike', 1);
     if (blocked) {
       sfx('block'); shake = .3;
-      if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); return drillResult(true, 'Stuffed it!'); }
-      if (rnd() < .5) { fly({ x: clamp(t.x + rr(-.5, .5), .4, 5.7), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z, 8); point(true, 'Stuffed!', { kind: 'stuff', replay: true }); }); return; }
+      if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); return G.drill?.id === 'dblock' ? drillResult(false, 'A single block. Hold ↑ as you press Space: the double block.') : drillResult(true, 'Stuffed it!'); }
+      // a single block stuffs half; against the World Cup's power spikes (season six) much less: two blockers are wanted
+      if (rnd() < (G.club.p.power ?? .5)) { fly({ x: clamp(t.x + rr(-.5, .5), .4, 5.7), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z, 8); point(true, 'Stuffed!', { kind: 'stuff', replay: true }); }); return; }
       say('Touched it!', .9); touch = 0;
       incoming({ x: t.x + rr(-1, 1), z: rr(3.5, 5.2) }, .8, 1.6, 'dig');
       return;
     }
     if (G.mode === 'drill') {
       fly({ x: clamp(t.x + rr(-.5, .5), .5, CW - .5), z: rr(2, 4), h: 0 }, .55, .25, () => puff(ball.x, ball.z, 6));
-      const why = !t.jumped ? 'Press Space as the lane by the net turns gold.' : Math.abs(A.dora.x - t.x) >= blockReach() ? 'Get Dora into the red lane first.' : t.jumped < t.Ts - BLOCK_EARLY ? 'Jumped too early. Wait for the gold.' : 'Jumped too late.';
+      const why = !t.jumped ? (G.drill?.id === 'dblock' ? 'Hold ↑ and press Space as the wide lane turns gold.' : 'Press Space as the lane by the net turns gold.') : Math.abs(A.dora.x - t.x) >= blockReach() ? (G.drill?.id === 'dblock' ? 'Get Dora into the red lane first, then hold ↑ and press Space on the gold.' : 'Get Dora into the red lane first.') : t.jumped < t.Ts - BLOCK_EARLY ? 'Jumped too early. Wait for the gold.' : 'Jumped too late.';
       return drillResult(false, why);
     }
     if ((G.mode as string) !== 'drill' && !plain && rnd() < p.err) {
@@ -687,6 +724,31 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     incoming(L, T, t.drop ? 1.4 : .25, 'dig', null, { trail: t.drop ? null : 'spike' });
     if ((G.mode as string) === 'drill' && need) need.drillBlock = true;
     else if (need && diveOpen()) markDive(need);
+  }
+  /** a double block: a soft drop, or a wall that went up before its gold, is tipped over it into the empty back court;
+   *  a wall in reach stuffs it (grip gloves) or touches it back to us; a miss lets the spike through as before */
+  function resolveDouble(t: Threat) {
+    const early = t.jumped < t.Ts - DBLOCK.read, reach = Math.abs(A.dora.x - t.x) < dblockReach();
+    if (t.drop || early) {
+      sfx('kick', 1);
+      const why = t.drop ? 'Soft drop over the double block' : 'Too early: they saw the wall and tipped it over';
+      fly({ x: clamp(t.x + (A.dora.x > t.x ? -.6 : .6), .4, CW - .4), z: 3.3, h: 0 }, .95, 1.5, () => { puff(ball.x, ball.z, 4);
+        if (G.mode === 'drill') drillResult(false, 'Too early: wait until the wide lane turns gold, then press Space with ↑ held.'); else point(false, why); });
+      return true;
+    }
+    if (reach) {
+      sfx('spike', 1); sfx('block'); shake = .35;
+      if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); drillResult(true, 'Double block! A wall of two.'); return true; }
+      if (rnd() < DBLOCK.stuff + P.gloves * DBLOCK.glove) { fly({ x: clamp(t.x + rr(-.5, .5), .4, 5.7), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z, 8); point(true, 'Double block!', { kind: 'dblock', replay: true }); }); return true; }
+      say('Touched it!', .9); touch = 0;
+      incoming({ x: t.x + rr(-1, 1), z: rr(3.5, 5.2) }, .8, 1.6, 'dig');
+      return true;
+    }
+    if (G.mode === 'drill') {
+      sfx('spike', 1); fly({ x: clamp(t.x + rr(-.5, .5), .5, CW - .5), z: rr(2, 4), h: 0 }, .55, .25, () => puff(ball.x, ball.z, 6));
+      drillResult(false, 'Get Dora nearer the red lane first: the double block is wide, but not that wide.'); return true;
+    }
+    return false;   // through the wall: the spike lands as it would past a missed block, with the back court empty
   }
   function coverAt(x: number, z: number) { let m = 1e9; for (const k of OURS) { const a = A[k]; m = Math.min(m, Math.hypot(a.x - x, a.z - z)); } return m; }
 
@@ -733,7 +795,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     need = null; threat = null; toss = null; ctrl = null;
     G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
     const S = G.st, before = { ...S }; S.longest = Math.max(S.longest, G.lastRally);
-    if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; else if (k === 'sunback') S.sunbacks++; else if (k === 'kuda') { S.aces++; S.kudaAces++; } }
+    if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; else if (k === 'sunback') S.sunbacks++; else if (k === 'kuda') { S.aces++; S.kudaAces++; } else if (k === 'dblock') { S.stuffs++; S.dblocks++; } }
     if (us) { G.us++; if (!G.daily || G.daily.paid) { P.coins += 2; G.earned += 2; } G.serve = 'us'; } else { G.them++; G.serve = 'them'; }
     G.lostLast = !us;
     noticePoint(us, before);
@@ -764,6 +826,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     }
     else if (a === TO - 1 && b === TO - 1) line = pick(G.daily ? DAILY_DEUCE : CALL.deuce);
     else if (Math.max(a, b) >= TO - 1 && Math.abs(a - b) >= 1) line = pick(CALL.match);
+    else if (us && o.kind === 'dblock') line = pick(CALL.dblock);
     else if (us && dove) line = pick(CALL.dive);
     else if (G.lastRally >= 8) line = pick(CALL.rally);
     else line = pick(CALL[o.kind as CallKind] || CALL[us ? 'kill' : 'lost']);
@@ -795,12 +858,13 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
    *  their replay; any other rally of 8 touches or more is a long rally. */
   function replayOf(us: boolean, o: { kind?: CallKind; replay?: boolean }) {
     const last = clock - 110 / 60;
+    if (o.kind === 'dblock') return { from: last, label: 'Double block' };
     if (dove && clock - dove.t < 8) return { from: dove.t - .8, label: us ? 'Dive save, then the point' : 'Dive save' };
     if (dig && dig.perfect && clock - dig.t < 8) return { from: dig.t - .6, label: us && o.replay ? 'Great dig, then the point' : 'Great dig' };
     if (o.replay) {
       if (o.kind === 'gunting') return { from: last, label: 'Gunting' };
       if (us && o.kind === 'kill' && chain >= 3) return { from: last - .8, label: 'Perfect chain' };
-      return { from: last, label: ({ kill: 'Kill', ace: 'Ace', kuda: 'Kuda ace', stuff: 'Stuff block', sunback: 'Sunback' } as Record<string, string>)[o.kind || 'kill'] || 'Kill' };
+      return { from: last, label: ({ kill: 'Kill', ace: 'Ace', kuda: 'Kuda ace', stuff: 'Stuff block', sunback: 'Sunback', dblock: 'Double block' } as Record<string, string>)[o.kind || 'kill'] || 'Kill' };
     }
     if (G.lastRally >= 8) return { from: clock - 2.6, label: `Long rally · ${G.lastRally} touches` };
     return null;
@@ -902,7 +966,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       G.daily = { ...daily, paid }; club = daily.club; story = false; venue = daily.venue;
     } else G.daily = null;
     G.club = club; G.story = story; G.mode = 'match'; G.venue = venue && VENUES[venue] ? venue : story ? VENUE_OF[club.id] || 'home' : 'home';
-    G.spikes = { normal: 0, sunback: 0 }; G.sunTold = false; G.kudaTold = false; G.diveTold = false; clapAt = -1;
+    G.spikes = { normal: 0, sunback: 0 }; G.sunTold = false; G.kudaTold = false; G.diveTold = false; G.dblockTold = false; clapAt = -1;
     G.bo3 = story && seasonOf(club.id) === 3; G.set = 1; G.won = { us: 0, them: 0 }; G.scores = []; G.brk = null; G.setPtTold = false; G.lostLast = false;
     G.us = 0; G.them = 0; G.log = []; moodAt = -1e9; G.meterTold = false; G.chTold = false; G.setTold = false; blockTold = 0; G.sets = { normal: 0, high: 0, quick: 0 }; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
     timers = []; need = null; threat = null; ctrl = null; hist.length = 0; fx = [];
@@ -910,7 +974,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.meter = P.drink * .6;   // 100PLUS: a head start on the Sepak meter
     const ch = story ? CHALLENGES[club.id] : null;
     const V = VENUES[G.venue], away = G.venue !== 'home';
-    if (away) { tick(G.venue === 'stadium' ? `Live from ${V.name}: ${G.bo3 ? 'the national inter-constituency cup' : 'a friendly under the big lights'}. ${G.bo3 ? `Best of three sets, each first to ${BO3.to}.` : V.txt}` : `Away tonight, at ${V.name}. ${V.txt}`, 5); after(5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`${club.name} tonight. ${club.twist}`, 5); }); }
+    if (away) { tick(G.venue === 'stadium' ? `Live from ${V.name}: ${G.bo3 ? 'the national inter-constituency cup' : 'a friendly under the big lights'}. ${G.bo3 ? `Best of three sets, each first to ${BO3.to}.` : V.txt}` : G.venue === 'tampines' || G.venue === 'ocbc' ? `Tonight, at ${V.name}. ${V.txt}` : `Away tonight, at ${V.name}. ${V.txt}`, 5); after(5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`${club.name} tonight. ${club.twist}`, 5); }); }
     else tick(`${club.name} tonight. ${club.twist}`, 5);
     if (ch) after(away ? 10.4 : 5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`Coach's challenge: ${ch.txt}`, 5); });
     const dg = G.daily;
@@ -981,7 +1045,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function startDrills(i: number) { G.mode = 'drill'; G.over = false; G.paused = false; G.daily = null; G.story = false; G.club = CLUBS[1]; G.venue = 'home'; G.skipped = i > 0; }
   function drillsReady(i: number) { G.mateNow = mateSel(); makeActors(); G.meter = 0; drillIntro(i); }
   /** Training is DRILLS; index DRILLS.length is the kuda drill (season four), played on its own */
-  const drillAt = (i: number) => (i < DRILLS.length ? DRILLS[i] : i === DRILLS.length ? KUDA_DRILL : DIVE_DRILL);
+  const drillAt = (i: number) => (i < DRILLS.length ? DRILLS[i] : i === DRILLS.length ? KUDA_DRILL : i === DRILLS.length + 1 ? DIVE_DRILL : DBLOCK_DRILL);
   function drillIntro(i: number) {
     const d = drillAt(i);
     G.drill = { i, id: d.id, got: 0, goal: d.goal, target: null };
@@ -989,7 +1053,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     emit({ type: 'drillIntro', i });
   }
   /** who the player is in each drill, so the marker is on them from the first frame, before the first ball */
-  const DRILL_CTRL: Record<string, string> = { recv: 'enzo', move: 'enzo', set: 'enzo', spike: 'dora', aim: 'dora', block: 'dora', serve: 'mate', kuda: 'mate', dive: 'mate' };
+  const DRILL_CTRL: Record<string, string> = { recv: 'enzo', move: 'enzo', set: 'enzo', spike: 'dora', aim: 'dora', block: 'dora', serve: 'mate', kuda: 'mate', dive: 'mate', dblock: 'dora' };
   function drillStart() { G.run = true; G.paused = false; timers = []; need = null; threat = null; toss = null; makeActors(); ctrl = DRILL_CTRL[G.drill!.id]; call = ''; callT = 0; drillTick(); after(.5, drillNext); }
   function drillSkip(i: number) { G.skipped = true; drillDone(i); }
   function drillTick() { const d = G.drill!; ticker = { head: 'Training', text: `${drillAt(d.i).title} · ${d.got} of ${d.goal}` }; tickT = 0; }
@@ -1013,7 +1077,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       incoming({ x: A.enzo.x, z: A.enzo.z }, 1.5, 2.4, 'recv', 'enzo');
       need!.want = d.got === 0 ? 'high' : 'quick';
       say(need!.want === 'high' ? 'High set: tap ↑ as the ball reaches Enzo' : 'Quick set: tap ↓ as the ball reaches Enzo', 1.2);
-    } else if (d.id === 'block') {
+    } else if (d.id === 'block' || d.id === 'dblock') {
       ball.x = A.o3.x; ball.z = A.o3.z; ball.h = .5; ballOn = true; B = null;
       theirRally(A.o3, { plain: true, slow: true });
     } else if (d.id === 'dive') {
@@ -1043,7 +1107,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** after the page's 1.3 s pause: the next drill's intro, or the end of training */
   function drillDone(i: number) {
     G.run = false; timers = []; need = null; threat = null; call = ''; callT = 0; ticker = null; tickT = 0;
-    if (i > DRILLS.length) { const first = !P.diveDrill; P.diveDrill = true; save(); hud(); emit({ type: 'diveDrillDone', first }); return; }   // so does the dive drill
+    if (i === DRILLS.length + 2) { const first = !P.dblockDrill; P.dblockDrill = true; save(); hud(); emit({ type: 'dblockDrillDone', first }); return; }   // and the double-block drill
+    if (i === DRILLS.length + 1) { const first = !P.diveDrill; P.diveDrill = true; save(); hud(); emit({ type: 'diveDrillDone', first }); return; }   // so does the dive drill
     if (i >= DRILLS.length) { const first = !P.kudaDrill; P.kudaDrill = true; save(); hud(); emit({ type: 'kudaDrillDone', first }); return; }   // the kuda drill stands alone
     if (i + 1 < DRILLS.length) { drillIntro(i + 1); return; }
     const first = !P.drills && !G.skipped; if (!G.skipped) P.drills = true; if (first) { P.coins += 15; } save(); hud();
@@ -1080,6 +1145,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const aseanOpen = () => !!P.beaten.heron;
   /** season five, the island tour, opens once the invitational final is won, and Wichien joins with it */
   const islandsOpen = () => !!P.beaten.siamese;
+  /** season six, the World Cup at Kallang, opens once the island tour is won, and Batu joins with it */
+  const worldOpen = () => !!P.beaten.peacock;
   const mateOpen = (id: string) => !MATE_OPENS[id] || !!P.beaten[MATE_OPENS[id].club];
   function trainMate(id: string) {
     if (!MATES.some((m) => m.id === id) || !proOpen() || !mateOpen(id)) return false; const lv = P.train[id] || 0;
@@ -1087,7 +1154,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins -= TRAIN_COSTS[lv]; P.train[id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { Object.assign(P, { sunback: false, kuda: false, kudaDrill: false, dive: false, diveDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, pads: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; delete P.pairs; save(); hud(); }
+  function reset() { Object.assign(P, { sunback: false, kuda: false, kudaDrill: false, dive: false, diveDrill: false, dblock: false, dblockDrill: false, coins: 0, shoes: 0, shoesOn: 0, knees: 0, tape: 0, ball: 0, sleeves: 0, drink: 0, balm: 0, milo: 0, band: 0, leds: 0, stand: 0, stall: 0, pads: 0, gloves: 0, train: {}, stars: {}, mate: 'tupai', beaten: {}, drills: false, bests: {} }); delete P.raga; delete P.daily; delete P.pairs; save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (code === 'Space' && !repeat) press(); if (code === 'KeyX' && !repeat) sunback(); if (!K[code]) downAt[code] = clock; K[code] = true; }
@@ -1099,7 +1166,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     return { mode: G.mode, run: G.run, paused: G.paused, over: G.over, clock,
       us: G.us, them: G.them, log: G.log.slice(), meter: G.meter, club: G.club.id, ctrl,
       need: need && { x: need.x, z: need.z, Tc: need.Tc, kind: need.kind, swung: need.swung, showAt: need.showAt, sun: !!need.sun, who: need.who, want: need.want ?? null, kuda: !!need.kuda, early: !!need.early, lob: !!need.lob, kudaAt: need.Tc - KUDA.win, dive: !!need.dive, dove: !!need.dove, diveEarly: !!need.diveEarly, diveAt: need.dive ? diveFrom(need) : null, diveTo: need.dive ? diveTo(need) : null }, toss: !!toss, kudaOpen: kudaOpen(), diveOpen: diveOpen(),
-      threat: threat && { x: threat.x, Ts: threat.Ts, jumped: !!threat.jumped, fake: threat.fake, switched: threat.switched, done: threat.done },
+      threat: threat && { x: threat.x, Ts: threat.Ts, jumped: !!threat.jumped, fake: threat.fake, switched: threat.switched, done: threat.done, drop: threat.drop, dbl: !!threat.dbl, dblOpen: dblockOpen(), dblAt: threat.Ts - DBLOCK.read },
       me: ctrl && A[ctrl] ? { x: A[ctrl].x, z: A[ctrl].z, h: A[ctrl].h } : null,
       drill: G.drill && { id: G.drill.id, got: G.drill.got, goal: G.drill.goal, target: G.drill.target },
       venue: G.venue, spikes: { ...G.spikes }, sunOpen: sunOpen(), rally: G.rally, crowd: crowd(), dora: A.dora ? poseOf(A.dora) : null,
@@ -1125,8 +1192,11 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function marks() {
     return {
       need: need && G.run && !need.swung && clock >= need.showAt ? { x: need.x, z: need.z, r: reachOf(need.kind), tl: need.Tc - clock, inW: Math.hypot(A[need.who].x - need.x, A[need.who].z - need.z) <= perfR(need.kind), pr: perfR(need.kind) } : null,
-      threat: threat && G.run && !threat.done ? { x: threat.x, now: clock >= threat.Ts - BLOCK_EARLY && clock <= threat.Ts + blockWin(), ask: threat.fake && !threat.switched && clock > threat.Ts - .9,
-        far: A.dora && Math.abs(A.dora.x - threat.x) >= blockReach() && !threat.jumped ? { x: A.dora.x, z: A.dora.z } : null } : null,
+      /** the red lane: `now` while Space blocks (gold); `wide` while ↑ is held for the double block (or it is up), which
+       *  draws it twice as wide and turns it gold later, at `DBLOCK.read` s; `far` Dora's spot when she is out of reach */
+      threat: threat && G.run && !threat.done ? (() => { const t = threat!, wide = dblockOpen() && !t.drop && (!!t.dbl || ((upHeld() || G.drill?.id === 'dblock') && !t.jumped));
+        return { x: t.x, wide, now: clock >= t.Ts - (wide ? DBLOCK.read : BLOCK_EARLY) && clock <= t.Ts + blockWin(), ask: t.fake && !t.switched && clock > t.Ts - .9,
+          far: A.dora && Math.abs(A.dora.x - t.x) >= (wide ? dblockReach() : blockReach()) && !t.jumped ? { x: A.dora.x, z: A.dora.z } : null }; })() : null,
       /** the kuda's gold ring round the serve ring: `open` while a second Space would call it */
       kuda: need && G.run && need.kind === 'serve' && kudaOpen() && !need.lob && !need.kuda && !need.early ? { x: need.x, z: need.z, r: reachOf('serve'), open: need.Tc - clock <= KUDA.win } : null,
       /** the dive save's blue ring where their spike lands: `lit` while Space dives, `gone` once it is too late or early */
@@ -1140,12 +1210,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
     mateSel, kitSpr, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
-    press, sunback, sunOpen, kudaOpen, diveOpen, keyDown, keyUp, releaseKeys,
+    press, sunback, sunOpen, kudaOpen, diveOpen, dblockOpen, keyDown, keyUp, releaseKeys,
     toMenu, startMatch, setPaused, leave,
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
-    setMate, shoeClick, shoeState, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, aseanOpen, islandsOpen, mateOpen,
+    setMate, shoeClick, shoeState, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, aseanOpen, islandsOpen, worldOpen, mateOpen,
     /** what the kit and training add up to, for the tests */
-    perfR, reachOf, blockReach, servePerf, setErr, speedOf, learn,
+    perfR, reachOf, blockReach, dblockReach, nightEyes, servePerf, setErr, speedOf, learn,
     /** award a point directly: the rules tests use it to reach deuce and the cap without playing every rally */
     point,
     /* one ladder over both seasons: season two's first week opens once the Geckos are beaten */

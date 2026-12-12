@@ -915,7 +915,8 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'islandFinale' && await f.locator('#islandH').isVisible() && await f.locator('#islandImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the island finale');
     await readable(f, 'island finale'); await shot(f, 'island-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#fB'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'dblock', 'and on to the World Cup invitation and the double-block card');
   } else ok(false, 'good bot lost the island final, the finale untested');
   await f.close();
   // the other three captains and the island intro cards, from a save one week short of each
@@ -945,6 +946,130 @@ const RAGA_BOT = (plan) => {
     ok(!!(await until(t, (s) => s.overlay === 'drill', 20000)) && /Dive drill/.test(await t.locator('.tk-who').textContent()), 'Try the dive drill opens its card');
     await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.venue === 'home', 15000)), 'and the drill starts at home, not Bangkok');
   } else ok(false, 'good bot lost the invitational final, the dive card button untested');
+  await t.close();
+}
+/* 17. season six (13-12-2026): a save with the island tour won. The World Cup in the league, the double-block drill
+   played the way a first-timer would (↑ held and Space a moment after the wide lane turns gold), week one's story cards
+   with Daikichi, a double block in the match, the help line, the two halls in Quick match, Batu and the grip gloves in
+   the side panel, the final won at OCBC Arena to its finale, the other captains, and the double-block card's own Try
+   button */
+{
+  const S5 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese', 'junglefowl', 'hawksbill', 'leopardcat'];
+  const s6 = { coins: 400, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'tupai', sunback: true, kuda: true, kudaDrill: true, dive: true, diveDrill: true, beaten: Object.fromEntries([...S5, 'peacock'].map((c) => [c, true])) };
+  // a first-timer's double block: hold ↑ and press Space 0.1 s after the wide lane turns gold, never on a called soft drop
+  const DBL = () => { const b = window.__tkBot; let k = null; window.__tkBot = () => { b?.(); const s = window.__tk(); if (!s.run || s.overlay || s.replay) return; const t = s.threat;
+    if (t && !t.done && !t.jumped && !t.drop && t.dblOpen && k !== t.Ts && s.clock >= t.dblAt + .1) { k = t.Ts; for (const [ty, c] of [['keydown', 'ArrowUp'], ['keydown', 'Space'], ['keyup', 'Space'], ['keyup', 'ArrowUp']]) dispatchEvent(new KeyboardEvent(ty, { code: c })); } }; };
+  const p = await page(s6, 1);
+  ok(/World Cup at Kallang · Group week 1/.test(await p.locator('main').innerText()), 'the menu points at the World Cup, group week 1');
+  await p.click('#mStory'); ok(await p.locator('#s6h').isVisible() && !(await p.locator('#s6lock').count()), 'the league opens on season six');
+  ok(await p.locator('[data-c="25"]').isEnabled() && !(await p.locator('[data-c="26"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  await readable(p, 'league, season six'); await shot(p, 'league-s6');
+  // the double-block drill: its card, Menu, Esc and Leave, then played to the end, then Again
+  await p.click('#bD'); const di = await until(p, (s) => s.overlay === 'drill', 20000);
+  ok(di && /Double-block drill/.test(await p.locator('.tk-who').textContent()) && !(await p.locator('#dK').count()) && !(await p.locator('.tk-prog').count()), 'the double-block drill card: on its own, no Skip, no progress dots');
+  await readable(p, 'double-block drill card'); await shot(p, 'dblock-drill-card');
+  await p.click('#dM'); ok((await tk(p)).overlay === 'menu', 'Menu on the drill card goes to the menu');
+  await p.click('#mStory'); await p.click('#bD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  ok(!!(await until(p, (s) => s.run && s.threat, 15000)), 'Start drill: their spike, a red lane');
+  await p.keyboard.press('Escape'); ok(!!(await until(p, (s) => s.overlay === 'pause', 5000)) && /Leave training/.test(await p.locator('#pQ').innerText()), 'Esc pauses the drill');
+  await p.click('#pQ'); ok((await tk(p)).overlay === 'menu' && !(await saveOf(p)).dblockDrill, 'Leave training: back to the menu, the drill not done');
+  await p.click('#mStory'); await p.click('#bD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  await p.evaluate(BOT, casual); await p.evaluate(DBL); let wide = false, pose = false;
+  for (let i = 0; i < 600 && (await tk(p)).overlay !== 'dblockDone'; i++) { const s = await tk(p);
+    if (!wide && s.threat && s.clock >= s.threat.dblAt) { await p.keyboard.down('ArrowUp'); await p.waitForTimeout(60); await canvasPng(p, 'dblock-lane'); await p.keyboard.up('ArrowUp'); wide = true; }
+    if (!pose && Object.values(s.drawn.actors || {}).some((a) => /-dblock$/.test(a || ''))) { pose = true; await canvasPng(p, 'dblock-pose'); await zoom(p, 'dblock-pose-zoom'); }
+    await p.waitForTimeout(100); }
+  ok((await tk(p)).overlay === 'dblockDone' && (await saveOf(p)).dblockDrill, 'three double blocks complete the drill, and the save keeps it');
+  ok(pose, 'the teammate was drawn in the double-block pose');
+  await p.evaluate(() => { window.__tkBot = null; }); await readable(p, 'double-block drill done'); await shot(p, 'dblock-done');
+  await p.click('#bR'); ok(!!(await until(p, (s) => s.overlay === 'drill', 20000)), 'Again: the drill card once more');
+  await p.click('#dS'); await p.evaluate(BOT, casual); await p.evaluate(DBL);
+  ok(!!(await until(p, (s) => s.overlay === 'dblockDone', 120000)), 'and the drill plays again to the end');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#bDL'); ok((await tk(p)).overlay === 'league' && /Done/.test(await p.locator('#bD').innerText()), 'back to the World Cup, the drill marked done');
+  // week one: the story cards, Daikichi's portrait, the challenge, the hall at Tampines
+  await p.click('[data-c="25"]'); ok((await tk(p)).overlay === 'talk' && /Tampines/.test(await p.locator('#box').innerText()), 'week one opens on its story cards');
+  ok(/Tampines/.test(await p.locator('#talkVenue').innerText()), 'the intro card names the hall: ' + await p.locator('#talkVenue').innerText());
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Daikichi/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await p.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && /cap-tanuki/.test(im.src))), 'Daikichi speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's6-captain'); }
+    if (await p.locator('#chal').count()) ok(/double block/i.test(await p.locator('#chal').textContent()) && /40 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: double blocks, 40 bonus coins');
+    if ((await p.locator('.tk-who').textContent()).includes('Batu')) ok(await p.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && /cap-leopardcat/.test(im.src))), 'Batu speaks with his portrait');
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'tampines' && !m.bo3, 'week one is at Tampines, one game to 21');
+  ok(await p.locator('#helpDblock').isVisible() && /hold ↑/i.test(await p.locator('#helpDblock').innerText()), 'the help line has the double block');
+  await p.evaluate(BOT, casual); await p.evaluate(DBL);
+  const d = await until(p, (s) => s.drawn.actors && Object.values(s.drawn.actors).some((a) => /-dblock$/.test(a || '')), 120000);
+  ok(!!d, 'a double block in the match, the teammate drawn in its pose'); if (d) { await shot(p, 's6-dblock-match'); await canvasPng(p, 's6-dblock-canvas'); }
+  await readable(p, 'week one match');
+  await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  // Quick match: the two halls, against the World Cup sides
+  await p.click('#mQuick'); ok((await Promise.all(['tampines', 'ocbc'].map((v) => p.locator(`#qv-${v}`).isVisible()))).every(Boolean) && /World Cup side/.test(await p.locator('[data-c="18"]').textContent()) && /World Cup side/.test(await p.locator('[data-c="21"]').textContent()), 'Quick match offers the two halls and the World Cup sides');
+  await readable(p, 'quick with the World Cup'); await shot(p, 'quick-s6');
+  for (const [v, c] of [['tampines', 18], ['ocbc', 21]]) {
+    await p.click(`#qv-${v}`); await p.click(`[data-c="${c}"]`); const q = await until(p, (s) => s.run, 20000);
+    ok(q && q.venue === v && !q.bo3, `a quick match at ${v}`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); await p.click('#mQuick');
+  }
+  await p.click('#bk');
+  // the side panel: Batu joins (pick him), the grip gloves can be bought
+  await p.click('#tTeam'); ok(await p.locator('button[data-m="batu"]').isEnabled(), 'Batu is in the team list, open');
+  await p.click('button[data-m="batu"]'); ok((await saveOf(p)).mate === 'batu', 'and can be picked'); await readable(p, 'team with Batu'); await shot(p, 'team-batu');
+  await p.click('#tKit'); const gl = p.locator('button[data-u="gloves"]'); ok(await gl.isEnabled() && /Grip gloves/.test(await gl.innerText()), 'the grip gloves are on sale');
+  await gl.click(); ok((await saveOf(p)).gloves === 1, 'and bought, level 1'); await readable(p, 'kit with gloves'); await shot(p, 'kit-gloves');
+  await p.close();
+  { const q = await page({ ...s6, beaten: { ...s6.beaten, peacock: false } }, 1);
+    await q.click('#tTeam'); ok(await q.locator('#lock-batu').isVisible() && /island tour/i.test(await q.locator('#lock-batu').innerText()), 'before the island tour is won: Batu locked, saying why');
+    await q.click('#tKit'); ok(!(await q.locator('button[data-u="gloves"]').count()) && /island tour/i.test(await q.locator('[data-u="gloves"]').innerText()), 'and the gloves locked, saying why');
+    await readable(q, 'kit, gloves locked'); await shot(q, 'kit-gloves-locked');
+    ok(!(await q.locator('#helpDblock').count()), 'no double-block help line yet');
+    await q.click('#mStory'); ok(await q.locator('#s6lock').isVisible(), 'the island league says when the World Cup opens'); await q.close(); }
+  // the final, with weeks 1–3 won: OCBC Arena, then the finale
+  const f = await page({ ...s6, mate: 'batu', beaten: { ...s6.beaten, tanuki: true, redpanda: true, waterdeer: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="28"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (s) => s.run, 20000); ok(s0 && s0.venue === 'ocbc', 'the final is at OCBC Arena');
+  await f.evaluate(BOT, good); await f.evaluate(DBL);
+  const r = await until(f, (s) => s.overlay === 'result', 600000);
+  if (r) { await readable(f, 'World Cup result'); await shot(f, 's6-result');
+    const sheet = await f.locator('#box').innerText(); ok(/Double blocks/.test(sheet), 'the stats sheet has the double blocks row'); }
+  if (r && r.us > r.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'worldFinale' && await f.locator('#worldH').isVisible() && await f.locator('#worldImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the World Cup finale');
+    await readable(f, 'World Cup finale'); await shot(f, 'world-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+  } else ok(false, 'good bot lost the World Cup final, the finale untested');
+  await f.close();
+  // the other three captains and their intro cards, from a save one week short of each
+  for (const [c, n, who, venue] of [[26, ['tanuki'], 'Khamba', /Tampines/], [27, ['tanuki', 'redpanda'], 'Haneul', /Tampines/], [28, ['tanuki', 'redpanda', 'waterdeer'], 'Thura', /OCBC Arena/]]) {
+    const q = await page({ ...s6, beaten: { ...s6.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 24}: its story cards`);
+    ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the hall: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await q.locator('.tk-talk img').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480)), `${who} speaks with his portrait`);
+        await readable(q, `${who}'s card`); await shot(q, `s6-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 24} match`); await shot(q, `s6-match-${c}`);
+    await q.close();
+  }
+  // the double-block card's own button: win the island final on a fresh copy, then Try the drill from the card
+  const t = await page({ ...s6, beaten: { ...s6.beaten, peacock: false } }, 8);
+  await t.click('#mStory'); await t.click('[data-c="24"]'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+  await until(t, (s) => s.run, 20000); await t.evaluate(BOT, good);
+  const rr = await until(t, (s) => s.overlay === 'result', 600000);
+  if (rr && rr.us > rr.them) {
+    await t.evaluate(() => { window.__tkBot = null; });
+    await t.click('#rC'); for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) await t.click('#tN');
+    await t.click('#fB'); let batu = false;
+    for (let i = 0; i < 10 && (await tk(t)).overlay === 'talk'; i++) { if (!batu && (await t.locator('.tk-who').textContent()).includes('Batu')) { batu = true; await readable(t, 'the World Cup invitation, Batu'); await shot(t, 's6-invite-batu'); } await t.click('#tN'); }
+    ok(batu, 'the invitation has Batu');
+    ok((await tk(t)).overlay === 'dblock' && await t.locator('#dblockH').isVisible(), 'the double-block card'); await readable(t, 'double-block card'); await shot(t, 'dblock-card');
+    await t.click('#bT');
+    ok(!!(await until(t, (s) => s.overlay === 'drill', 20000)) && /Double-block drill/.test(await t.locator('.tk-who').textContent()), 'Try the double-block drill opens its card');
+    await t.click('#dS'); ok(!!(await until(t, (s) => s.run && s.venue === 'home', 15000)), 'and the drill starts at home, not on Sentosa');
+  } else ok(false, 'good bot lost the island final, the double-block card button untested');
   await t.close();
 }
 /* 14. the side-grade shoes (11-12-2026): with a champion's save, buy Nanyang, Adidas and Vans, wear each and see
