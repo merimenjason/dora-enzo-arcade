@@ -93,32 +93,48 @@ export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: 
   cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(p.x, p.y, Math.max(w * .3, hpx * .2), hpx * .07, 0, 0, 7); cx.fill();
   if (v.me) { cx.strokeStyle = '#e8394f'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .34, hpx * .11, 0, 0, 7); cx.stroke(); }
   const y = p.y - v.h * p.ppm * .45 - v.bob * 1.5;
+  BOX[v.k] = { x: p.x - w / 2, y: y - h, w, h };
   cx.save(); cx.translate(p.x, y); if (v.flip < 0) cx.scale(-1, 1);
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
 }
-/** the "YOU" tag sits under the controlled player's feet, never over their head, where the ball comes down. It glides
- *  to the next player in a quarter of a second when control passes, and stays (dimmed) on the last one while nobody is
- *  controlled, so it never blinks out between touches */
-const TAG = { k: '', x: 0, y: 0, t: -1 };
-export const MARKER = { k: '', x: 0, y: 0, w: 0, h: 0 };   // what the last frame drew, for the browser tests
-function drawMarker(cx: CanvasRenderingContext2D, view: View, mateName: string) {
+/** the "YOU" tag names the controlled player and their job (`YOU · Enzo · set`). It sits under their feet, never over
+ *  their head, where the ball comes down, and moves with the red ring at once when control passes, with a short pop, so
+ *  the name and the ring never disagree. If another of our players stands over that spot, it moves beside the feet
+ *  instead, pointing at them. Between touches it stays, dimmed, on the last player, so it never blinks out */
+const TAG = { k: '', t: -1, pop: -1 };
+const BOX: Record<string, { x: number; y: number; w: number; h: number }> = {};   // each actor's sprite, as last drawn
+export const MARKER = { k: '', x: 0, y: 0, w: 0, h: 0, hit: false, job: '' };   // what the last frame drew, for the browser tests
+const OUR = ['dora', 'enzo', 'mate'];
+function drawMarker(cx: CanvasRenderingContext2D, view: View, mateName: string, job: string) {
   const me = view.actors.find((a) => a.me), on = me || view.actors.find((a) => a.k === TAG.k);
   if (!on) { MARKER.k = ''; return; }
-  const p = proj(on.x, on.z), hpx = on.hm * p.ppm * .72, tx = p.x, ty = p.y + hpx * .11 + 8;
-  const dt = TAG.t < 0 ? 1 : Math.max(0, Math.min(1, view.t - TAG.t)); TAG.t = view.t;
-  if (TAG.k === '' || dt >= 1 || view.t < 0) { TAG.x = tx; TAG.y = ty; }
-  else { const f = 1 - Math.exp(-dt * 16); TAG.x += (tx - TAG.x) * f; TAG.y += (ty - TAG.y) * f; }
-  TAG.k = on.k;
-  const label = 'YOU · ' + (on.k === 'mate' ? mateName : on.k === 'dora' ? 'Dora' : on.k === 'enzo' ? 'Enzo' : on.k);
+  if (on.k !== TAG.k || view.t < TAG.t) TAG.pop = view.t;
+  TAG.k = on.k; TAG.t = view.t;
+  const p = proj(on.x, on.z), hpx = on.hm * p.ppm * .72, fx = p.x, fy = p.y + hpx * .11;
+  const label = 'YOU · ' + (on.k === 'mate' ? mateName : on.k === 'dora' ? 'Dora' : on.k === 'enzo' ? 'Enzo' : on.k) + (me && job ? ' · ' + job : '');
   cx.save(); cx.globalAlpha = me ? 1 : .55;
   cx.font = '800 28px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  const tw = cx.measureText(label).width + 22, th = 34, x = Math.max(tw / 2 + 4, Math.min(1532 - tw / 2, TAG.x)), y = Math.min(1024 - th - 2, TAG.y + 10);
+  const tw = cx.measureText(label).width + 22, th = 34;
+  const cl = (r: { x: number; y: number }) => ({ x: Math.max(4, Math.min(1532 - tw, r.x)), y: Math.max(4, Math.min(1024 - th - 2, r.y)) });
+  const hit = (r: { x: number; y: number }) => OUR.filter((k) => k !== on.k && BOX[k] && view.actors.some((a) => a.k === k)).reduce((s, k) => { const b = BOX[k];
+    return s + Math.max(0, Math.min(r.x + tw, b.x + b.w) - Math.max(r.x, b.x)) * Math.max(0, Math.min(r.y + th, b.y + b.h) - Math.max(r.y, b.y)); }, 0);
+  // under the feet first; then beside them, left or right, a little further out each try
+  const spots: { x: number; y: number; side: number }[] = [{ ...cl({ x: fx - tw / 2, y: fy + 18 }), side: 0 }];
+  for (const d of [0, 60, 120]) for (const side of [-1, 1]) spots.push({ ...cl({ x: side < 0 ? fx - hpx * .38 - 14 - tw - d : fx + hpx * .38 + 14 + d, y: fy - th / 2 }), side });
+  let best = spots[0], bh = hit(best);
+  for (const s of spots.slice(1)) { if (bh === 0) break; const h = hit(s); if (h < bh) { best = s; bh = h; } }
+  const k = Math.max(0, Math.min(1, (view.t - TAG.pop) / .3)), sc = 1 + .3 * (1 - k) * (1 - k);   // the pop when control passes
+  const cxm = best.x + tw / 2, cym = best.y + th / 2;
+  cx.translate(cxm, cym); cx.scale(sc, sc); cx.translate(-cxm, -cym);
   cx.fillStyle = '#b0263a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3;
-  cx.beginPath(); cx.moveTo(x - 9, y); cx.lineTo(x, y - 10); cx.lineTo(x + 9, y); cx.closePath(); cx.fill();   // points up at the feet
-  cx.beginPath(); cx.roundRect(x - tw / 2, y, tw, th, 7); cx.fill(); cx.stroke();
-  cx.fillStyle = '#fff'; cx.fillText(label, x, y + th / 2 + 1);
+  cx.beginPath();
+  if (best.side === 0) { const ax = Math.max(best.x + 12, Math.min(best.x + tw - 12, fx)); cx.moveTo(ax - 9, best.y); cx.lineTo(ax, best.y - 10); cx.lineTo(ax + 9, best.y); }   // points up at the feet
+  else { const ex = best.side < 0 ? best.x + tw : best.x, d = -best.side; cx.moveTo(ex, cym - 9); cx.lineTo(ex + d * 11, cym); cx.lineTo(ex, cym + 9); }   // points sideways at the feet
+  cx.closePath(); cx.fill();
+  cx.beginPath(); cx.roundRect(best.x, best.y, tw, th, 7); cx.fill(); cx.stroke();
+  cx.fillStyle = '#fff'; cx.fillText(label, cxm, cym + 1);
   cx.restore();
-  Object.assign(MARKER, { k: on.k, x: x - tw / 2, y: y - 10, w: tw, h: th + 10 });
+  Object.assign(MARKER, { k: on.k, x: best.x - (best.side < 0 ? 0 : best.side > 0 ? 11 : 0), y: best.y - (best.side === 0 ? 10 : 0), w: tw + (best.side ? 11 : 0), h: th + (best.side === 0 ? 10 : 0), hit: bh > 0, job: me ? job : '' });
 }
 /** a ring of radius r metres on the court floor, drawn in true perspective (so the drawn edge is the edge that counts) */
 function floorRing(cx: CanvasRenderingContext2D, x: number, z: number, r: number) {
@@ -292,8 +308,8 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate) }));
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
-  // the tag shows only while play is on (not behind a drill card); it appears on the player at once, then glides
-  if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate); } else { MARKER.k = ''; TAG.k = ''; }
+  // the tag shows only while play is on (not behind a drill card), on the controlled player at once
+  if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate, g.marks().job); } else { MARKER.k = ''; TAG.k = ''; }
   if (live) drawFx(cx, g.fx);
   if (VENUES[venue].rain) drawRain(cx, view.t);
   cx.restore();

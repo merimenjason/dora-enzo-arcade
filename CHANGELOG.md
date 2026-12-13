@@ -14,6 +14,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Fixed
 
+- **Takraw**: six things newcomers found confusing, in every season. The YOU tag now names your job as well as your player ("YOU · Enzo · dig"), moves with the red ring the moment control passes instead of sliding after it, and steps aside when a teammate stands over it; the help line explains that you play whoever the ball is coming to. The coach's challenge stops at its target (3/3 ✓, not 4/3 ✓). In Quick match the court you picked has a gold frame, fill and tick, and hovering a court only lightens its border. Wichien's Thai eye now shows on court: "Wichien read their block!" when it beats a blocker. Every teammate card says when to pick them and whether they are on court. And after a dive save Uncle Lim says "Full stretch! And the point!", not "Toa Payoh win it", which sounded like the match.
 - **Takraw**: the header and menu stop calling every match the night league once the night league is won.
 - **Takraw**: a World Cup win is now *Game, set and match to Singapore!*, since Toa Payoh plays for Singapore there.
 - **Takraw**: Quick match only offers a cup, invitational, island or World Cup club once you have reached its week in the story, instead of the whole season at once.

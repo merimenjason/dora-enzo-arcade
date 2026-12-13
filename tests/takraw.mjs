@@ -467,6 +467,10 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const m = fresh(3); m.startMatch(CLUBS[0], true); ok(run(m, 6, () => m.ticker && m.ticker.text.startsWith("Coach's challenge")), 'the ticker names the challenge');
   for (let i = 0; i < 3; i++) m.point(true, 'Soft drop', { kind: 'drop' }); ok(run(m, 2.5, () => /^Coach's challenge done!/.test(m.ticker?.text || '')), 'and cheers when it is done: ' + m.ticker?.text);
   ok(m.challengeGot('drops') === 3, 'the scorebug can count it');
+  { const { chShown } = await import('../.checks/takraw-data.js');
+    m.point(true, 'Soft drop', { kind: 'drop' }); eq(m.challengeGot('drops'), 4, 'the count goes on past the target');
+    eq(chShown('drops', m.challengeGot('drops'), 3), 3, 'but the scorebug shows 3/3 ✓, never 4/3 ✓'); eq(chShown('aces', 1, 8), 1, 'and counts up to it as before');
+    eq(chShown('margin', 9, 5), 9, 'the lead is shown as it is'); eq(chShown('margin', -2, 5), -2, 'even behind'); }
   // the win, star and coins are saved at the final point, before the replay and result
   const k = fresh(3); k.startMatch(CLUBS[0], true); drain(k); for (let i = 0; i < 21; i++) k.point(true, 'Soft drop', { kind: 'drop' });
   const ev = drain(k);
@@ -990,6 +994,15 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   { const g = fresh(1, s6({ mate: 'batu' })); g.startMatch(WORLD[0], true); eq(g.G.mateNow.id, 'batu'); ok(Math.abs(g.nightEyes() - .1) < 1e-9, 'a tenth of a second sooner');
     const h = fresh(1, s6({ mate: 'batu', train: { batu: 2 } })); h.startMatch(WORLD[0], true); ok(Math.abs(h.nightEyes() - .14) < 1e-9, 'and more with training');
     const k = fresh(1, s6()); k.startMatch(WORLD[0], true); eq(k.nightEyes(), 0, 'nobody else has them'); }
+  // Wichien's Thai eye says on court when it beats a blocker who would have read the spike; nobody else's does
+  { const { makeBot, PROF } = await import('./takraw-bot.mjs');
+    const match = (mate) => { const g = fresh(2, s6({ mate })); g.beforeStep = makeBot(g, PROF.casual, rng(11)); g.startMatch(CLUBS[2], false); let said = false, res = null;
+      for (let i = 0; i < 120 * 60 * 20 && !res; i++) { g.step(1 / 120); if (/read their block!$/.test(g.call)) said = true; for (const e of drain(g)) if (e.type === 'result') res = e; }
+      return { n: g.eyeReads, said, res }; };
+    const w = match('wichien'), t = match('tupai');
+    ok(w.res && w.n > 0 && w.said, `with Wichien on court the call says "Wichien read their block!" (${w.n} times)`); ok(t.res && t.n === 0 && !t.said, 'never with anyone else'); }
+  ok(MATES.every((m) => m.best && m.best.length > 10), 'every teammate card says when to pick them');
+  ok(CALL.dive.every((t) => /point/.test(t) && !/win it/.test(t)) && new Set(CALL.dive).size === CALL.dive.length, 'the dive calls are about the point, never "win it", which sounds like the match');
   // the week-one challenge and the bonuses
   { const g = fresh(5, s6()); const c0 = g.P.coins; g.startMatch(WORLD[0], true); drain(g); g.G.st.dblocks = 5; eq(g.challengeGot('dblocks'), 5);
     for (let i = 0; i < 21; i++) g.point(true, 'x'); run(g, 3); const r = drain(g).find((e) => e.type === 'result');

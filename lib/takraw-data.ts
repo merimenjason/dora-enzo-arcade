@@ -1,5 +1,6 @@
 // Takraw: everything that is content, not engine. Ported verbatim from the prototype's data.js.
-export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string }
+/** `best`: when to pick them, for the Teammate tab ("Pick when …") */
+export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string; best?: string }
 /** `look` is the kit Dora and Enzo wear on court with these shoes (their sprites `dora-<look>-<pose>`); '' is the
  *  training kit, the plain sprites. `kit` says what the look adds, under the shoes in the shop */
 export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number; look: Look; kit: string;
@@ -54,15 +55,15 @@ export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop'
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
-  perk:'Sharp server: perfect serves are much harder to return.', train:'Each level: perfect serves come more often and are harder still to return.'},
+  perk:'Sharp server: perfect serves are much harder to return.', train:'Each level: perfect serves come more often and are harder still to return.', best:'you want cheap points from your serve.'},
  {id:'kopi', name:'Kopi', kind:'Sugar glider', spr:'glider', img:'/takraw/mate-glider.webp', hm:1.15,
-  perk:'Glides along the net: Dora’s block reaches much wider.', train:'Each level: Dora’s block reaches wider again.'},
+  perk:'Glides along the net: Dora’s block reaches much wider.', train:'Each level: Dora’s block reaches wider again.', best:'their spikes get past Dora at the net.'},
  {id:'mochi', name:'Mochi', kind:'Syrian hamster', spr:'hamster', img:'/takraw/mate-hamster.webp', hm:1.0,
-  perk:'Low and quick: a bigger perfect spot for digging spikes.', train:'Each level: an even bigger perfect spot on digs.'},
+  perk:'Low and quick: a bigger perfect spot for digging spikes.', train:'Each level: an even bigger perfect spot on digs.', best:'their spikes keep landing on your side.'},
  {id:'lulu', name:'Lulu', kind:'Degu', spr:'degu', img:'/takraw/mate-degu.webp', hm:1.15,
-  perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.', train:'Each level: Enzo’s sets miss Dora’s spot even less.'},
+  perk:'Our chinchillas’ cousin: Enzo’s sets land right on Dora’s spot.', train:'Each level: Enzo’s sets miss Dora’s spot even less.', best:'Dora keeps missing the ring under the set.'},
  {id:'boon', name:'Ah Boon', kind:'Capybara', spr:'capy', img:'/takraw/mate-capy.webp', hm:1.5,
-  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and (to level 3) the team slows down less.'}];
+  perk:'Big and calm: Dora’s block reaches wider, but the team runs a little slower.', train:'Each level: a wider block, and (to level 3) the team slows down less.', best:'you block well but need a wider wall.'}];
 
 export const SHOES: Shoe[] = [
  {n:'Bata canvas shoes', cost:0, img:'/takraw/shoe1.webp', txt:'The school-shoe classic. Where everyone starts.', spd:0, jump:0, look:'', kit:'Training kit on court: the team jersey and socks.'},
@@ -254,7 +255,7 @@ export const CALL: Record<CallKind, string[]> = {
  match:['Match point!'],
  kuda:['Kuda serve! Too fast to see!', 'The kuda! Straight through them!', 'Kuda! They are still looking for it!'],
  /** a point we win in a rally kept alive by a dive save (season five) */
- dive:['What a dive! And the point!', 'Full stretch, and Toa Payoh win it!', 'From the floor to the point! Unbelievable!'],
+ dive:['What a dive! And the point!', 'Full stretch! And the point!', 'From the floor to the point! Unbelievable!'],
  /** a point we win by stuffing their spike with the double block (season six) */
  dblock:['Double block! A wall of two!', 'Two up, ball down! Double block!', 'Nothing gets past those two!'],
  /** the first point we win while our timeout lasts (season seven) */
@@ -288,6 +289,9 @@ export const VOICE: Record<string, string> = Object.fromEntries(
 /** the coach's challenge for each story week: optional, checked when you win the week, paying a bonus and a star the
  *  first time. `stat` is a match stat (as on the stats sheet), a set kind, or `margin` (our score minus theirs). */
 export interface Challenge { txt: string; stat: string; n: number }
+/** what the scorebug shows of a count once it passes the target: the target, so it reads 3/3 ✓, never 4/3 ✓. The lead
+ *  (`margin`) is shown as it is, since it can fall back */
+export const chShown = (stat: string, got: number, n: number) => (stat === 'margin' ? got : Math.min(Math.max(0, got), n));
 export const CHALLENGES: Record<string, Challenge> = {
   monitor: { txt: `Beat the wall with 3 soft drops: ${HINT.drop}.`, stat: 'drops', n: 3 },
   otter: { txt: 'Stuff 3 of their spikes at the net.', stat: 'stuffs', n: 3 },
@@ -357,7 +361,7 @@ for (const c of CUP) VENUE_OF[c.id] = 'stadium';
 
 /** the old Geckos captain joins Toa Payoh once the cup opens: a sixth teammate, seen from behind like the others */
 MATES.push({id:'tukae', name:'Tukae', kind:'Tokay gecko, ex-Geckos captain', spr:'tukae', img:'/takraw/mate-tukae.webp', hm:1.3,
-  perk:'The captain\u2019s calm: after the rivals score, a bigger perfect spot for everyone, all the next rally.', train:'Each level: a bigger spot still after a lost point.'});
+  perk:'The captain\u2019s calm: after the rivals score, a bigger perfect spot for everyone, all the next rally.', train:'Each level: a bigger spot still after a lost point.', best:'one lost point turns into three.'});
 /** teammates that open later, and what opens them (the save field `beaten` holds the club id) */
 export const MATE_OPENS: Record<string, { club: string; note: string }> = { tukae: { club: 'gecko2', note: 'Joins Toa Payoh for the national cup: win season two.' } };
 
@@ -495,7 +499,7 @@ VENUE_OF.junglefowl = 'ubin'; VENUE_OF.hawksbill = 'kusu'; VENUE_OF.leopardcat =
 
 /** Wichien, the Siamese captain, joins Toa Payoh once the invitational is won: a seventh teammate */
 MATES.push({id:'wichien', name:'Wichien', kind:'Siamese cat, ex-Siamese captain', spr:'wichien', img:'/takraw/mate-wichien.webp', hm:1.3,
-  perk:'The Thai eye: he reads their blockers for Dora, so they read her spikes less.', train:'Each level: their blockers read Dora’s spikes less again.'});
+  perk:'The Thai eye: he reads their blockers for Dora, so they read her spikes less.', train:'Each level: their blockers read Dora’s spikes less again.', best:'their blockers keep stuffing Dora’s spikes.'});
 MATE_OPENS.wichien = { club: 'siamese', note: 'Joins Toa Payoh for the island tour: win the invitational final.' };
 
 /* after the invitational final is won the first time: the invitation to the island tour */
@@ -570,7 +574,7 @@ VENUE_OF.tanuki = 'tampines'; VENUE_OF.redpanda = 'tampines'; VENUE_OF.waterdeer
 
 /** Batu, the Pulau Tekong captain, joins Toa Payoh once the island tour is won: an eighth teammate */
 MATES.push({id:'batu', name:'Batu', kind:'Leopard cat, ex-Leopard Cats captain', spr:'batu', img:'/takraw/mate-batu.webp', hm:1.3,
-  perk:'Night eyes: he sees their fakes coming, so a faked or drifting lane moves sooner and you have longer to get there.', train:'Each level: their fakes and drifting lanes give themselves away sooner again.'});
+  perk:'Night eyes: he sees their fakes coming, so a faked or drifting lane moves sooner and you have longer to get there.', train:'Each level: their fakes and drifting lanes give themselves away sooner again.', best:'a club fakes or drifts its spike lanes.'});
 MATE_OPENS.batu = { club: 'peacock', note: 'Joins Toa Payoh for the World Cup: win the island tour.' };
 
 /* after the island tour's final is won the first time: the invitation to the World Cup */
@@ -647,7 +651,7 @@ WIN_BONUS[7] = 90; CH_BONUS[7] = 45;
 
 /** Haneul, the Seoul captain, joins Toa Payoh once the World Cup is won: a ninth teammate */
 MATES.push({id:'haneul', name:'Haneul', kind:'Water deer, ex-Water Deer captain', spr:'haneul', img:'/takraw/mate-haneul.webp', hm:1.25,
-  perk:'Counts every step: the player you control runs faster, so more balls are reached in time.', train:'Each level: the player you control runs faster again.'});
+  perk:'Counts every step: the player you control runs faster, so more balls are reached in time.', train:'Each level: the player you control runs faster again.', best:'you keep arriving a step too late.'});
 MATE_OPENS.haneul = { club: 'sunbear', note: 'Joins Toa Payoh for the King’s Cup: win the World Cup.' };
 
 /* after the World Cup final is won the first time (or the first time the league opens on a save that had already won

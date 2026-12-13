@@ -106,6 +106,10 @@
 .tk-root .tk-card .tk-lv i.tk-f{background:var(--gold)}
 .tk-root .tk-card.tk-on .tk-lv i{background:rgba(0,0,0,.2)}.tk-root .tk-card.tk-on .tk-lv i.tk-f{background:#17150e}
 .tk-root .tk-card .tk-buy{display:block;font:600 14px 'Barlow Condensed',sans-serif;margin-top:3px}
+.tk-root .tk-card .tk-best{display:block;margin-top:3px;font:400 14px/1.3 Barlow,sans-serif}
+.tk-root .tk-card .tk-best b{font-weight:700;color:var(--gold)}
+.tk-root .tk-card .tk-pick{display:block;margin-top:4px;font:700 15px 'Barlow Condensed',sans-serif;color:var(--gold)}
+.tk-root .tk-card.tk-on .tk-best b,.tk-root .tk-card.tk-on .tk-pick{color:#17150e}
 .tk-root .tk-coins{font:800 20px 'Barlow Condensed',sans-serif;color:var(--gold);margin:0 0 10px}
 .tk-root .tk-set{display:grid;gap:8px}
 .tk-root .tk-set label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
@@ -153,7 +157,12 @@
 .tk-root .tk-vn{display:grid;gap:2px;text-align:left;padding:8px 12px}
 .tk-root .tk-vn strong{font:800 19px 'Barlow Condensed',sans-serif}
 .tk-root .tk-vn small{font:400 14px/1.3 Barlow,sans-serif;color:var(--soft)}
-.tk-root .tk-vn.tk-on{border-color:var(--gold);background:rgba(244,201,93,.14);color:var(--gold)}
+.tk-root .tk-vn{position:relative}
+/* the court picked looks picked, not hovered: a thick gold frame, a gold fill and a tick. Hover only lifts the border */
+.tk-root .tk-vn:hover:not(.tk-on){border-color:rgba(255,255,255,.45)}
+.tk-root .tk-vn.tk-on{border:3px solid var(--gold);padding:7px 34px 7px 11px;background:rgba(244,201,93,.24);color:var(--gold)}
+.tk-root .tk-vn.tk-on small{color:var(--ink)}
+.tk-root .tk-vn.tk-on::after{content:'\2713';position:absolute;top:6px;right:7px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#17150e;font:800 15px/1 Barlow,sans-serif}
 .tk-root .tk-venue{border-left-color:#7fb6e0}
 .tk-root .tk-venue strong{color:#a9d3f2;margin-right:4px}
 .tk-root .tk-bug .tk-vrow{background:#244f6b;color:#e6f2fa;font-weight:700;font-size:.68em;letter-spacing:1px;text-transform:uppercase;padding:1px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
