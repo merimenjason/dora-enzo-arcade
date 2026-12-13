@@ -16,7 +16,7 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus' | 'oakley';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
  *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
@@ -26,9 +26,12 @@ export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean;
   /** season six's power spikes: a single block stuffs them only this often (else half); a double block as usual */
-  power?: number }
+  power?: number;
+  /** season eight's greedy blockers: as soon as Dora (or Enzo) calls a spike, the blocker nearest the lane it is shaped
+   *  for jumps there early (see `FEINT` in the engine), and a spike into that lane is blocked unless the feint switches it */
+  commit?: boolean }
 export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
-export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul';
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul' | 'henning';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -51,8 +54,10 @@ export const HINT = {
   dblock: 'hold ↑ as you press Space on the gold lane, and your teammate jumps with Dora',
   /** the timeout (season seven): T or the on-screen button, once a match */
   timeout: 'press T or the Timeout button, once a match',
+  /** the feint (season eight): after Space calls the spike, ← or → while their blocker is in the air */
+  feint: 'call the spike with Space, and when a cyan arrow flashes over their blocker, tap the other arrow, the one it shows, to switch lanes',
 };
-export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout' | 'feint';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -103,6 +108,8 @@ export const UPGRADES: Upgrade[] = [
  // season six: the double block's own kit, open once the island tour is won
  {id:'gloves', n:'Grip gloves', img:'/takraw/gloves.webp', costs:[70,110,160], pro:0, opens:'peacock', note:'Opens when you win the island tour', txt:'Each level: a double block stuffs the ball straight back down more often.'},
  {id:'clipboard', n:'Coach\u2019s clipboard', img:'/takraw/clipboard.webp', costs:[90,140,200], pro:0, opens:'sunbear', note:'Opens when you win the World Cup', txt:'Each level: your timeout (T) lasts one more rally.'},
+ // season eight: the feint's own kit, open once the King's Cup is won
+ {id:'oakley', n:'Oakley sports glasses', img:'/takraw/oakley.webp', costs:[100,150,210], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', txt:'Each level: you see their blocker commit sooner, so the feint window opens earlier and lasts longer.'},
  // the match-day bag, once the King's Cup is won: none is another perfect spot, and each is x1 or +0 at level 0
  {id:'patches', n:'Salonpas patches', img:'/takraw/patches.webp', costs:[60,100,150], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'bag', txt:'Each level: a dive save pops up to a teammate more often, not over the net as a free ball.'},
  {id:'watch', n:'Polar heart-rate watch', img:'/takraw/watch.webp', costs:[70,120,180], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'bag', txt:'Each level: late in a game (from 16 points, or 6 in a game to 11), perfect touches fill the Sepak meter faster.'},
@@ -288,10 +295,12 @@ export const CALL: Record<CallKind, string[]> = {
  /** a point we win by stuffing their spike with the double block (season six) */
  dblock:['Double block! A wall of two!', 'Two up, ball down! Double block!', 'Nothing gets past those two!'],
  /** the first point we win while our timeout lasts (season seven) */
- timeout:['The timeout worked! Fresh plan, fresh point!', 'Whatever the coach said, it is working!'] };
+ timeout:['The timeout worked! Fresh plan, fresh point!', 'Whatever the coach said, it is working!'],
+ /** a point we win with the feint: their blocker went up in the other lane (season eight) */
+ feint:['Feint! The blocker is still up there, looking the wrong way!', 'Sold him the dummy! What a feint!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -304,9 +313,10 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  long:['This rally keeps going!','Nobody wants to drop this one!','Still alive, still alive!'],
  dive:['What a dive!','Full stretch! Still alive!','Off the floor! Keep it going!'],
  dblock:['Two up at the net!','Double block going up!','Wall of two!'],
- timeout:['Timeout, Singapore! The coach has his clipboard out.','Timeout called. Deep breath, new plan.'] };
+ timeout:['Timeout, Singapore! The coach has his clipboard out.','Timeout called. Deep breath, new plan.'],
+ feint:['Feint! The other way!','Oh, switched it in the air!'] };
 
-/** the match win when Toa Payoh play for Singapore (the World Cup and the King's Cup) */
+/** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';
 /** the announcer's recorded clips (Gemini TTS, the Puck voice), keyed by the exact line: `<kind>-<n>.mp3` for each CALL
  *  line, `r-<kind>-<n>.mp3` for each RALLY_CALL line, and `won-0.mp3` for the match win. A line with no clip just shows
@@ -339,7 +349,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 /** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
@@ -361,6 +371,10 @@ export const VENUES: Record<VenueId, Venue> = {
   ocbc: { id: 'ocbc', name: 'OCBC Arena, Singapore Sports Hub', short: 'OCBC Arena, Kallang', txt: 'The World Cup, twelve thousand seats under the TV lights. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-ocbc.webp', courtside: true },
   // season seven, the King's Cup: the weeks are in the Bangkok hall, the final in Chiang Mai, its stand in the painting
   chiangmai: { id: 'chiangmai', name: 'the 700th Anniversary Stadium, Chiang Mai', short: 'Chiang Mai arena', txt: 'The King’s Cup final, under a thousand paper lanterns. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-chiangmai.webp', courtside: true },
+  // season eight, the SEA Games: the group weeks in a Singapore Expo hall, the final on a court in the middle of the
+  // National Stadium's pitch, roof closed; both have courtside seats in the painting
+  expo: { id: 'expo', name: 'Hall 6, Singapore Expo', short: 'Singapore Expo', txt: 'The SEA Games group weeks, in a big hall at Singapore Expo. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-expo.webp', courtside: true },
+  national: { id: 'national', name: 'the National Stadium', short: 'National Stadium', txt: 'The SEA Games final, on a court in the middle of the pitch with the roof closed. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-national.webp', courtside: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -381,7 +395,7 @@ export const CUP: Club[] = [
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
 /** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+export const seasonOf = (id: string) => (SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
 export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70, 6: 80 };
 export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35, 6: 40 };
@@ -735,3 +749,81 @@ CHALLENGES.hedgehog = { txt: 'Outlast the notebook: play a rally of 16 touches.'
 CHALLENGES.snowleopard = { txt: 'Catch the hunters: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
 CHALLENGES.persian = { txt: 'Write your own poem: win with 30 perfect touches.', stat: 'perfect', n: 30 };
 CHALLENGES.elephant = { txt: 'Make them forget: win the final by 4 or more.', stat: 'margin', n: 4 };
+
+/* ---------- season eight: the SEA Games, Singapore ---------- */
+/* Opens once the King's Cup final (the Elephants) is won. Singapore hosts the SEA Games, and the club that won the
+   world plays for Singapore in the regu: three group weeks in a hall at Singapore Expo, then the final on a court laid
+   in the middle of the National Stadium, roof closed. Games to 21; the one new thing is the feint (see `FEINT` in the
+   engine). These clubs block early and greedily (`commit`), so the feint pays; otherwise they only mix tricks the
+   league already taught. */
+export const SEA: Club[] = [
+ {id:'saola', name:'Hanoi Saola', short:'Saola', spr:'saola', hm:1.35, col:'#e0457b', cap:'Minh', capImg:'/takraw/cap-saola.jpg',
+  twist:'Eager blockers: they jump at the lane Dora shapes for before she even kicks. Call the spike, and while their blocker is in the air, tap the other arrow: the feint.',
+  p:{dig:0.92, srv:.97, guess:.86, stuff:.5, err:.01, drop:.2, spikeT:0.33, aim:0.95, spd:4.8, fake:.25, power:.15, commit:true}},
+ {id:'komodo', name:'Jakarta Komodos', short:'Komodos', spr:'komodo', hm:1.45, col:'#9ccc3c', cap:'Bima', capImg:'/takraw/cap-komodo.jpg',
+  twist:'Slow and sure: steep serves, long arms that dig nearly anything, and blockers that go up early. Get under the serve, keep the rally going, and feint.',
+  p:{dig:0.94, srv:.98, guess:.88, stuff:.7, err:.006, drop:.15, spikeT:0.32, aim:0.96, spd:4.8, steep:true, fake:.3, power:.15, commit:true}},
+ {id:'douc', name:'Vientiane Douc Langurs', short:'Douc Langurs', spr:'douc', hm:1.3, col:'#c8323a', cap:'Khamla', capImg:'/takraw/cap-douc.jpg',
+  twist:'The tricksters: two hitters and fakes, and their lane drifts late. Wait for the lane before you block, and feint their early blockers.',
+  p:{dig:0.95, srv:.98, guess:.92, stuff:.8, err:.004, drop:.25, spikeT:0.3, aim:0.97, spd:4.9, twoHitters:true, fake:.35, retarget:true, power:.15, commit:true}},
+ {id:'gaur', name:'Kelantan Seladang', short:'Seladang', spr:'gaur', hm:1.7, col:'#aeb6bf', cap:'Awang', capImg:'/takraw/cap-gaur.jpg',
+  twist:'The heartland champions: two hitters, fakes, steep serves and power spikes, and blockers that go up early. Everything at once.',
+  p:{dig:0.999, srv:.995, guess:.98, stuff:.99, err:.001, drop:.3, spikeT:0.25, aim:0.99, spd:5.2, twoHitters:true, fake:.35, retarget:true, steep:true, power:.05, commit:true}}];
+ALL_CLUBS.push(...SEA);
+export const SEA_WEEKS = ['Group week 1', 'Group week 2', 'Group week 3', 'Final'];
+VENUE_OF.saola = 'expo'; VENUE_OF.komodo = 'expo'; VENUE_OF.douc = 'expo'; VENUE_OF.gaur = 'national';
+WIN_BONUS[8] = 100; CH_BONUS[8] = 50;
+
+/** Henning, the Bremen captain, joins Toa Payoh once the King's Cup is won: a tenth teammate */
+MATES.push({id:'henning', name:'Henning', kind:'Hedgehog, ex-Hedgehogs captain', spr:'henning', img:'/takraw/mate-henning.webp', hm:1.0,
+  perk:'The notebook: he has written down where every hitter likes to aim, so their spikes find the gaps in your court less often.', train:'Each level: their spikes find the gaps less often again.', best:'their spikes keep landing in the gaps between your players.'});
+MATE_OPENS.henning = { club: 'elephant', note: 'Joins Toa Payoh for the SEA Games: win the King’s Cup.' };
+
+/* after the King's Cup final is won the first time (or the first league visit on a save that had already won it):
+   the call-up to the SEA Games */
+export const SEA_INVITE: Line[] = [
+  ['coach','A letter from Sport Singapore. Singapore is hosting the SEA Games, and they want the King’s Cup champions to play the regu for Singapore.'],
+  ['henning','Coach. Henning, from Bremen. My notebook is full of your spikes, so I would like to be on your side of it now.'],
+  ['haneul','He counts almost as well as I do. Welcome, Henning.'],
+  ['duo','Hanoi, Jakarta, Vientiane, and the Kelantan Seladang! At home, in Singapore!'],
+  ['coach','The group weeks are at Singapore Expo, the final in the National Stadium. These teams block early and greedily. So we learn one new thing: the feint.']];
+/* the coach's card for the feint, played after the call-up; offers the feint drill */
+export const FEINT_CARD: Line[] = [
+  ['coach','The feint. These blockers are greedy: the moment you call the spike, their blocker jumps into the lane you are shaping for.'],
+  ['coach','So call the spike with Space as usual. When he jumps, a cyan band flashes over him with an arrow: tap the other arrow, the one it shows, a fresh tap, straight away. Dora switches the spike to the lane it points to, and he is still up there.'],
+  ['coach','You have about half a second. Too early and you are only aiming; too late and it is a normal spike, straight into his hands. A feint is a little softer than a real spike, so their diggers get more chances.']];
+export const FEINT_DRILL = {id:'feint' as const, title:'Feint drill · The feint', goal:3, txt:'Enzo sets, and you are Dora. Press Space to call the spike. Their blocker jumps into the lane you shaped for and a cyan arrow flashes over him: tap the other arrow, the one it shows, and Dora switches lanes. Too early you are only aiming; too late it is a normal spike. Feint three.'};
+
+STORY.saola = {title:'The SEA Games · Group week 1 · Eager, Hanoi', intro:[
+  ['coach','Singapore Expo, and the SEA Games. We play for Singapore now. First, Vietnam: the Hanoi Saola.'],
+  ['cap','Minh! Captain! We are so happy to be here, we will block every spike, every one, before you even kick it!'],
+  ['henning','I wrote it down: they jump early, every time. So we shape one lane and hit the other.'],
+  ['coach','Space to call the spike. When their blocker jumps, tap the other arrow. That is the feint.']],
+  win:[['cap','You hit the other way! Every time! How? Okay, okay, next time.'],['coach','One down. Next week, Indonesia: the Jakarta Komodos.']],
+  lose:[['coach','We spiked straight into the blocker. Call the spike, wait until he is in the air, then tap the other arrow. Again.']]};
+STORY.komodo = {title:'The SEA Games · Group week 2 · Slow and sure, Jakarta', intro:[
+  ['coach','Week two. The Komodos, from Jakarta. Big, slow, and very hard to beat.'],
+  ['cap','Bima. We are not in a hurry. The ball comes back to us. It always does.'],
+  ['wichien','Steep serves, like the Hornbills. Get under the ring the moment it shows.'],
+  ['coach','Their long arms dig nearly anything, so be patient. Keep the rally going, and feint when their blocker goes up.']],
+  win:[['cap','Hm. This time it did not come back. Well played, Singapore.'],['coach','Two from two. Laos next week, and they love a trick.']],
+  lose:[['coach','The steep serves rushed us and the rallies were short. Run to the ring early, and keep the ball alive. Again.']]};
+STORY.douc = {title:'The SEA Games · Group week 3 · The tricksters, Vientiane', intro:[
+  ['coach','The last group week. The Douc Langurs, from Vientiane. Win and we are in the final, at the National Stadium.'],
+  ['cap','Khamla! You like tricks? We have more tricks than you. But you have a new one, I hear. Show me.'],
+  ['batu','Two hitters and fakes, and their lane drifts late. A “?” over the lane means wait. Then block.'],
+  ['coach','Wall them with the double block: hold ↑ as you press Space, and your teammate jumps with Dora. Their blockers jump early too, so feint them.']],
+  win:[['cap','Ha! A trick for a trick, and yours was better. See you in the stands, Singapore!'],['coach','The final. The National Stadium. The Kelantan Seladang.']],
+  lose:[['coach','We jumped at their fakes. Wait for the lane to move, then double block, and feint when they block. Again.']]};
+STORY.gaur = {title:'The SEA Games · Final · The heartland, National Stadium', intro:[
+  ['coach','The National Stadium, roof closed, the whole of Singapore in the stands. The SEA Games final.'],
+  ['cap','Awang, of the Kelantan Seladang. In Kelantan every kampung plays takraw. We are glad to meet the best of Singapore in a final.'],
+  ['henning','Two hitters, fakes, steep serves, power spikes. And their blockers go up early, like all of them.'],
+  ['coach','Everything you have learnt. Wait for the lane, double block the big ones, and feint their greedy blockers.']],
+  win:[['cap','A good final. A very good final. The gold is yours, Singapore. Come to Kelantan one day, and we play again.'],['henning','I will write this one down twice.'],['coach','SEA Games champions. Gold, for Singapore, from one void deck in Toa Payoh.']],
+  lose:[['coach','So close. Feint their early blockers, double block their power spikes, and wait for the lane. Again.']]};
+
+CHALLENGES.saola = { txt: `Fool the eager blockers: play 4 feints (${HINT.feint}).`, stat: 'feints', n: 4 };
+CHALLENGES.komodo = { txt: 'Outlast the long arms: play a rally of 16 touches.', stat: 'longest', n: 16 };
+CHALLENGES.douc = { txt: 'A wall for the tricksters: stuff 3 spikes with the double block.', stat: 'dblocks', n: 3 };
+CHALLENGES.gaur = { txt: 'Win the gold in style: win the final by 3 or more.', stat: 'margin', n: 3 };

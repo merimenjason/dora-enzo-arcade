@@ -224,6 +224,18 @@ function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
     const q = proj(dv.x, dv.z + dv.r + .75); cx.save(); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.lineWidth = 6; cx.strokeStyle = '#0a1420'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#7cc8ff'; cx.fillText('SPACE', q.x, q.y); cx.restore();
   }
+  const f = g.marks().feint;
+  if (f) {   // the feint (season eight): their blocker's lane at their net, cyan; while the switch counts it pulses and the arrow for another lane shows beside it
+    const a = proj(f.x - .5, NZ + .1), b = proj(f.x + .5, NZ + .1), c = proj(f.x + .5, NZ + 1.3), d = proj(f.x - .5, NZ + 1.3), pulse = .2 * Math.sin(g.clock * 24);
+    cx.save(); cx.lineWidth = f.open ? 6 : 3; cx.strokeStyle = f.open ? `rgba(110,225,255,${.8 + pulse})` : 'rgba(110,225,255,.4)'; cx.fillStyle = f.open ? 'rgba(110,225,255,.22)' : 'rgba(110,225,255,.08)';
+    cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.lineTo(c.x, c.y); cx.lineTo(d.x, d.y); cx.closePath(); cx.fill(); cx.stroke();
+    if (f.open) {
+      const word = f.ax < 0 ? '→' : f.ax > 0 ? '←' : '← or →', q = proj(f.ax === 0 ? f.x : f.x - f.ax * 1.35, NZ + .7);
+      cx.font = '800 76px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.lineWidth = 10; cx.strokeStyle = '#06222c'; cx.strokeText(word, q.x, q.y - (f.ax === 0 ? 60 : 0)); cx.fillStyle = '#8fe6ff'; cx.fillText(word, q.x, q.y - (f.ax === 0 ? 60 : 0));
+    }
+    cx.restore();
+  }
   const t = g.marks().threat; if (!t) return;
   const w = t.wide ? 1 : .5, a = proj(t.x - w, NZ - .1), b = proj(t.x + w, NZ - .1), c = proj(t.x + w, NZ - 1.3), d = proj(t.x - w, NZ - 1.3);
   cx.save(); cx.lineWidth = 5; cx.strokeStyle = t.now ? 'rgba(255,215,80,.95)' : 'rgba(255,70,70,.8)'; cx.fillStyle = t.now ? 'rgba(255,215,80,.28)' : 'rgba(255,40,40,.1)';
