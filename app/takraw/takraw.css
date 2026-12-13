@@ -145,6 +145,10 @@
 .tk-root .tk-card .tk-look{display:flex;align-items:center;gap:6px;margin-top:4px;font:600 14px/1.2 Barlow,sans-serif}
 .tk-root .tk-card .tk-look img{width:34px;height:50px;flex:none;object-fit:contain}
 .tk-root .tk-card.tk-on .tk-lv i.tk-pro.tk-f{background:#7a1c10}
+/* the gold levels 6 and 7 (the King's Cup won): a bright metallic gold with a shine, apart from the plain gold fill */
+.tk-root .tk-card .tk-lv i.tk-top{box-shadow:inset 0 0 0 1px #ffe08a,0 0 4px rgba(255,214,102,.55)}
+.tk-root .tk-card .tk-lv i.tk-top.tk-f{background:linear-gradient(180deg,#fff6cf 0%,#ffd45c 45%,#c98a12 100%);box-shadow:0 0 6px rgba(255,214,102,.9)}
+.tk-root .tk-card.tk-on .tk-lv i.tk-top{box-shadow:inset 0 0 0 1px #6b4a00}.tk-root .tk-card.tk-on .tk-lv i.tk-top.tk-f{background:linear-gradient(180deg,#6b4a00,#3a2800);box-shadow:none}
 .tk-root .tk-locked{opacity:.55;border:1px dashed rgba(255,255,255,.3);border-radius:8px}
 .tk-root .tk-locked img{filter:grayscale(.8)}
 .tk-root .tk-mrow{display:flex;flex-direction:column;gap:4px}

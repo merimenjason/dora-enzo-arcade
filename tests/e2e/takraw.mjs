@@ -192,7 +192,8 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   for (const u of ['balm', 'milo', 'band']) { ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`); for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`); }
   let s = await saveOf(p);
   ok(['knees', 'tape', 'ball', 'sleeves', 'drink'].every((u) => s[u] === 5) && s.balm === 3 && s.milo === 3 && s.band === 3 && s.coins === 3000 - 860 - 560, 'pro levels and the new kit bought, coins ' + s.coins);
-  ok(await p.locator('[data-u="knees"]').isDisabled() && /Max level/.test(await p.locator('[data-u="knees"]').innerText()), 'level 5 is max');
+  ok(await p.locator('[data-u="knees"]').isDisabled() && /Gold levels 6 and 7 open when you win the King’s Cup/.test(await p.locator('[data-u="knees"]').innerText()), 'level 5 is the cap until the King’s Cup, with a note, disabled');
+  ok(await p.locator('[data-u="tape"]').isDisabled() && /Max level/.test(await p.locator('[data-u="tape"]').innerText()), 'the ankle tape stops at 5');
   await p.click('#tTeam'); await readable(p, 'training'); await shot(p, 'training');
   for (const m of ['tupai', 'kopi', 'mochi', 'lulu', 'boon']) for (let i = 0; i < 3; i++) await p.click(`[data-t="${m}"]`);
   s = await saveOf(p); ok(Object.values(s.train).every((v) => v === 3) && Object.keys(s.train).length === 5 && s.coins === 3000 - 860 - 560 - 900, 'every teammate trained to 3, coins ' + s.coins);
@@ -217,7 +218,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tTeam'); await readable(p, 'training to 5'); await shot(p, 'training-cup');
   for (const m of ['tupai', 'kopi', 'mochi', 'lulu', 'boon', 'tukae']) { ok(/level 4 · 120 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: Train level 4 offered`); await p.click(`[data-t="${m}"]`); ok(/level 5 · 150 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: then level 5`); await p.click(`[data-t="${m}"]`); }
   s = await saveOf(p); ok(Object.values(s.train).every((v) => v === 5) && Object.keys(s.train).length === 6 && s.coins === 5000 - 990 - 6 * 270, 'every teammate trained to 5, coins ' + s.coins);
-  ok(/fully trained/.test(await p.locator('[data-t="tukae"]').innerText()) && await p.locator('[data-t="tukae"]').isDisabled(), 'fully trained at 5, disabled');
+  ok(/trained to level 5 · gold levels 6 and 7 open when you win the King’s Cup/.test(await p.locator('[data-t="tukae"]').innerText()) && await p.locator('[data-t="tukae"]').isDisabled(), 'trained to 5, the gold levels wait for the King’s Cup, disabled');
   await readable(p, 'trained to 5');
   // on court at home: the LED lights, the kopi stall and the three new neighbours; a quick match won pays the stall
   await p.click('#tTeam'); await p.click('[data-m="tupai"]');
@@ -234,6 +235,54 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#rM'); await p.click('#mQuick'); await p.click('#qv-voiddeck'); await p.click('[data-c="0"]'); await until(p, (x) => x.run, 20000); await p.waitForTimeout(1500);
   d = (await tk(p)).drawn; ok(!d.props.includes('leds') && !d.props.includes('stall') && d.crowd.length === 6, 'away on the void deck: no lights, no stall, the usual six: ' + d.props.join() + ' / ' + d.crowd.join());
   await zoom(p, 'away-no-upgrades');
+  await p.close();
+}
+/* 3d. the King's Cup gear (13-12-2026): with the World Cup won the match-day bag and the clubhouse show locked; with the
+   King's Cup won every gold level, bag and clubhouse buy and Train 6 and 7 is clicked, Lulu's button says she is done,
+   the team bus is parked on the home court (not away), and a match away names the bus's coins on the result */
+{
+  const ALL = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese', 'junglefowl', 'hawksbill', 'leopardcat', 'peacock', 'tanuki', 'redpanda', 'waterdeer', 'sunbear', 'hedgehog', 'snowleopard', 'persian', 'elephant'];
+  const MATES9 = ['tupai', 'kopi', 'mochi', 'lulu', 'boon', 'tukae', 'wichien', 'batu', 'haneul'], GEAR = ['patches', 'watch', 'towel', 'gym', 'physio', 'bus'], GOLD = { knees: [140, 180], ball: [170, 220], sleeves: [150, 190], drink: [130, 170] };
+  const kit5 = { knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, balm: 3, milo: 3, band: 3 }, train5 = Object.fromEntries(MATES9.map((m) => [m, 5]));
+  { const l = await page({ coins: 9000, drills: true, replays: false, kingsTold: true, timeout: true, beaten: Object.fromEntries(ALL.slice(0, -4).map((c) => [c, true])), ...kit5, train: train5 }, 8);
+    await l.click('#tKit'); await l.locator('#bagHead').scrollIntoViewIfNeeded();
+    for (const u of GEAR) ok(/Opens when you win the King’s Cup/.test(await l.locator(`[data-u="${u}"]`).innerText()) && !(await l.locator(`button[data-u="${u}"]`).count()), `${u} shown locked before the King’s Cup`);
+    ok(/Match-day bag/.test(await l.locator('#bagHead').innerText()) && /Clubhouse/.test(await l.locator('#clubHead').innerText()), 'the bag and the clubhouse have their headings');
+    await readable(l, 'bag and clubhouse locked'); await shot(l, 'gear-locked');
+    await l.click('#tTeam'); ok(/gold levels 6 and 7 open when you win the King’s Cup/.test(await l.locator('[data-t="haneul"]').innerText()) && await l.locator('[data-t="haneul"]').isDisabled(), 'training waits at 5 too'); await l.close(); }
+  const p = await page({ coins: 20000, drills: true, replays: false, kingsTold: true, timeout: true, beaten: Object.fromEntries(ALL.map((c) => [c, true])), ...kit5, train: train5 }, 8);
+  await p.click('#tKit');
+  for (const [u, [c6, c7]] of Object.entries(GOLD)) { ok(new RegExp(`Gold level 6 · ${c6} coins`).test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: gold level 6 offered at ${c6}`);
+    ok(await p.locator(`[data-u="${u}"] .tk-lv i.tk-top`).count() === 2, `${u}: two gold pips on the level bar`);
+    await p.click(`[data-u="${u}"]`); ok(new RegExp(`Gold level 7 · ${c7} coins`).test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: then 7 at ${c7}`); await p.click(`[data-u="${u}"]`);
+    ok(await p.locator(`[data-u="${u}"]`).isDisabled() && /Max level/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: 7 is max`); }
+  await p.locator('[data-u="knees"]').scrollIntoViewIfNeeded(); await readable(p, 'gold levels'); await shot(p, 'gold-levels');
+  await p.locator('#bagHead').scrollIntoViewIfNeeded(); await readable(p, 'bag and clubhouse open'); await shot(p, 'gear-shop');
+  for (const u of GEAR) { ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`); for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`);
+    ok(await p.locator(`[data-u="${u}"]`).isDisabled() && /Max level/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: bought to 3, max`); }
+  let s = await saveOf(p);
+  const spentKit = 320 + 390 + 340 + 300 + 310 + 370 + 270 + 490 + 460 + 550;
+  ok(GEAR.every((u) => s[u] === 3) && Object.keys(GOLD).every((u) => s[u] === 7) && s.coins === 20000 - spentKit, 'the gold levels, the bag and the clubhouse bought, coins ' + s.coins);
+  await p.locator('#clubHead').scrollIntoViewIfNeeded(); await readable(p, 'clubhouse bought'); await shot(p, 'gear-bought');
+  await p.click('#tTeam');
+  ok(/fully trained at level 5: her sets already land almost exactly on Dora’s spot/.test(await p.locator('[data-t="lulu"]').innerText()) && await p.locator('[data-t="lulu"]').isDisabled(), 'Lulu’s button says plainly she is done at 5');
+  for (const m of MATES9.filter((x) => x !== 'lulu')) { ok(/level 6 · 180 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: Train level 6 offered`); await p.click(`[data-t="${m}"]`); ok(/level 7 · 210 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: then level 7`); await p.click(`[data-t="${m}"]`);
+    ok(/fully trained/.test(await p.locator(`[data-t="${m}"]`).innerText()) && await p.locator(`[data-t="${m}"]`).isDisabled(), `${m}: fully trained at 7`); }
+  s = await saveOf(p); ok(MATES9.every((m) => s.train[m] === (m === 'lulu' ? 5 : 7)) && s.coins === 20000 - spentKit - 8 * 390, 'every teammate trained to 7, Lulu at 5, coins ' + s.coins);
+  ok(await p.locator('[data-m="kopi"] .tk-lv i.tk-top.tk-f').count() === 2 && await p.locator('[data-m="lulu"] .tk-lv i').count() === 5, 'gold pips for 6 and 7; Lulu’s bar stops at 5');
+  await readable(p, 'trained to 7'); await shot(p, 'training-gold');
+  // the team bus on the home court, not away; a match away pays the bus
+  await p.click('[data-m="tupai"]');
+  await p.click('#mQuick'); await p.click('#qv-home'); await p.click('[data-c="0"]'); await until(p, (x) => x.run, 20000); await p.waitForTimeout(1500);
+  let d = (await tk(p)).drawn; ok(d.props.includes('bus'), 'the team bus is parked on the home court: ' + d.props.join());
+  await shot(p, 'home-bus'); await zoom(p, 'home-bus-whole'); await canvasPng(p, 'home-bus-canvas');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ');
+  await p.click('#mQuick'); await p.click('#qv-voiddeck'); await p.click('[data-c="0"]'); await until(p, (x) => x.run, 20000); await p.waitForTimeout(1500);
+  d = (await tk(p)).drawn; ok(!d.props.includes('bus'), 'no bus away: ' + d.props.join());
+  await p.evaluate(BOT, good);
+  const r = await until(p, (x) => x.overlay === 'result', 300000);
+  ok(!!r && r.us > r.them, `the good bot wins on the void deck ${r && r.us}-${r && r.them}`);
+  if (r) { const t = await p.locator('#rCoins').innerText(); ok(/from the team bus/.test(t), 'the result names the team bus: ' + t); await readable(p, 'result with the bus'); await shot(p, 'result-bus'); }
   await p.close();
 }
 /* 3. kit, teammates, settings */
@@ -1127,7 +1176,9 @@ const RAGA_BOT = (plan) => {
   ok(await p.locator('#helpTimeout').isVisible() && /T/.test(await p.locator('#helpTimeout').innerText()), 'the help line has the timeout');
   ok(await p.locator('#toBtn').isEnabled() && /Timeout/i.test(await p.locator('#toBtn').innerText()) && (await p.locator('#toBtn').boundingBox()).y > (await p.locator('#thName').boundingBox()).y, 'the Timeout button sits under the score');
   await p.evaluate(BOT, casual); await until(p, (s) => s.us + s.them >= 2, 60000);
-  await p.focus('#stage'); await p.keyboard.press('KeyT'); const t1 = await until(p, (s) => s.to.used, 3000);
+  // the page ignores T while a point's replay plays, so wait for live play first (and try again if a replay began in between)
+  await p.focus('#stage'); let t1 = null;
+  for (let i = 0; i < 6 && !t1; i++) { await until(p, (s) => !s.replay && s.run && !s.paused && s.overlay === '', 60000); await p.keyboard.press('KeyT'); t1 = await until(p, (s) => s.to.used, 1500); }
   ok(t1 && t1.to.left === 3, 'T calls the timeout: three rallies'); await p.waitForTimeout(150);
   ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/i.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
   ok(/Timeout/i.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
