@@ -7,8 +7,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON2, SHOES, STORY, TRAIN_COSTS, TRAIN_CUP, TRAIN_KINGS, trainMax, UPGRADES, VENUES, VENUE_OF, type Club, type Line, type VenueId } from '@/lib/takraw-data';
 import { ASEAN, ASEAN_INVITE, ASEAN_WEEKS, ASIA, ASIA_INVITE, ASIA_WEEKS, BENCH_CARD, CH_BONUS, CUP, CUP_INVITE, DBLOCK_CARD, DBLOCK_DRILL, DIVE_CARD, DIVE_DRILL, HINT, ISLANDS, ISLAND_INVITE, ISLAND_WEEKS, KINGS, KINGS_INVITE, KINGS_WEEKS, FEINT_CARD, FEINT_DRILL, KUDA_CARD, KUDA_DRILL, MATE_OPENS, ROUNDS, SEA, SEA_INVITE, SEA_WEEKS, TIMEOUT_CARD, VOICE, WIN_BONUS, WORLD, WORLD_INVITE, WORLD_WEEKS, seasonOf } from '@/lib/takraw-data';
 import { BO3, GAMEKEYS, POSES, SAVE_KEY, TIMEOUT, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
-import { DRAWN, IMG, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
-import { TALK_CLIPS } from '@/lib/takraw-talk';
+import { DRAWN, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
+import { CORE_TALK_CLIPS, matchTalkClips } from '@/lib/takraw-talk';
 import { TakrawSound } from './sound';
 import { createRaga, type Raga, type RagaResult } from '@/lib/takraw-raga';
 import { loadRaga, renderRaga } from '@/lib/takraw-raga-scene';
@@ -31,6 +31,8 @@ declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void; 
 /** the time for the daily rally: the test hook `window.__tkNow` can stand in for the clock */
 const nowMs = () => (typeof window !== 'undefined' && window.__tkNow ? window.__tkNow() : Date.now());
 
+/** arenas with TV broadcast presentation (broadcast scorebug, LIVE badge, replay wipe) */
+const TV_VENUES: VenueId[] = ['stadium', 'ocbc', 'national', 'igarena'];
 const QV: VenueId[] = ['home', 'voiddeck', 'hall'];
 /** the stadium joins Quick match once the cup opens */
 const QV3: VenueId[] = [...QV, 'stadium'];
@@ -54,7 +56,7 @@ export default function TakrawPage() {
   const [over, setOverS] = useState<Over | null>({ k: 'menu' }), overRef = useRef<Over | null>({ k: 'menu' });
   const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; i: number; spd: number } | null>(null), [rpLabel, setRpLabel] = useState('');
   const [bug, setBugS] = useState(false), [tab, setTab] = useState<Tab>('team'), [resetArm, setResetArm] = useState(false), tabRef = useRef<Tab>('team');
-  const [ready, setReady] = useState(false), [, bump] = useState(0), [qVenue, setQVenue] = useState<VenueId>('home');
+  const [ready, setReady] = useState(false), [, bump] = useState(0), [qVenue, setQVenue] = useState<VenueId>('home'), [qBo3, setQBo3] = useState(false), [qSeason, setQSeason] = useState(0), [hideMaxed, setHideMaxed] = useState(false);
   const redraw = () => bump((v) => v + 1);
   /** when the current screen appeared: a Space or Enter in its first moments is a mash from play, not a choice */
   const overAt = useRef(0);
@@ -131,13 +133,14 @@ export default function TakrawPage() {
   const talk = (lines: Line[], done: () => void, twist = '', chal = '', venue?: VenueId) => { const G = gRef.current; if (venue && G && !G.G.run) { G.G.venue = venue; loadVenue(venue); } setOver({ k: 'talk', lines, i: 0, twist, chal, venue, done }); };
   const chapter = (i: number) => { const c = ALL_CLUBS[i], ch = CHALLENGES[c.id]; g().G.club = c; if (seasonOf(c.id) === 9) setTab('team'); talk(STORY[c.id].intro, () => startMatch(c, true), c.twist, ch ? ch.txt + (g().P.stars[c.id] ? ' (done ★)' : ` Win it this way for ${CH_BONUS[seasonOf(c.id)]} bonus coins and a star.`) : '', VENUE_OF[c.id]); };
   const need4 = (c: Club) => { const b = g().benchMate(); return [c.spr, ...['dora', 'enzo', 'mate'].map((k) => (k === 'mate' ? g().mateSel().spr : g().kitSpr(k))), ...(b ? [b.spr] : [])]; };
-  const startMatch = async (club: Club, story: boolean, venue?: VenueId) => {
+  const startMatch = async (club: Club, story: boolean, venue?: VenueId, bo3?: boolean) => {
     audioOn();
     const G = g(); G.G.club = club; G.G.story = story; G.G.mode = 'match';
     const v = story ? VENUE_OF[club.id] || 'home' : venue || 'home';
+    soundRef.current?.preload(matchTalkClips(club.id, v));
     setOver({ k: 'loading', title: 'Loading…', text: v === 'home' ? 'Lacing up.' : v === 'stadium' ? `Lacing up. Tonight: the ${VENUES[v].short}, live on TV.` : v === 'tampines' || v === 'ocbc' || v === 'chiangmai' || v === 'expo' || v === 'national' || (story && seasonOf(club.id) >= 7) ? `Lacing up. Tonight: ${VENUES[v].short}.` : `Lacing up. Away tonight: ${VENUES[v].short}.` });
     await Promise.all([loadSet(need4(club), POSES), loadVenue(v)]);
-    G.startMatch(club, story, v); setBugS(true); closeBox(); flush();
+    G.startMatch(club, story, v, undefined, bo3); setBugS(true); closeBox(); flush();
   };
   const startDrills = async (i: number) => {
     const G = g(); G.startDrills(i);
@@ -149,6 +152,7 @@ export default function TakrawPage() {
   const startDaily = async () => {
     audioOn(); const G = g(), day = dailyOf(sgDate(nowMs()));
     G.G.club = day.club; G.G.mode = 'match';
+    soundRef.current?.preload(matchTalkClips(day.club.id, day.venue));
     setOver({ k: 'loading', daily: true, title: 'Loading…', text: `Daily rally: the ${day.club.short}${day.venue === 'home' ? '' : `, ${VENUES[day.venue].short.toLowerCase()}`}.` });
     await Promise.all([loadSet(need4(day.club), POSES), loadVenue(day.venue)]);
     G.startMatch(day.club, false, undefined, day); setBugS(true); closeBox(); flush();
@@ -192,7 +196,7 @@ export default function TakrawPage() {
     gRef.current = G;
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
-    soundRef.current = new TakrawSound(() => G.P.sound, [...new Set([...Object.values(VOICE), ...TALK_CLIPS])]);
+    soundRef.current = new TakrawSound(() => G.P.sound, [...new Set([...Object.values(VOICE), ...CORE_TALK_CLIPS])], () => G.P.voice);
     window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice(), crowd: DRAWN.crowd.slice(), at: DRAWN.at ?? null, marker: { ...MARKER } }, count: countRef.current });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
@@ -212,7 +216,7 @@ export default function TakrawPage() {
         G.advance(dt);
         render(cx, G, G.viewNow(), true, still());
       }
-      soundRef.current?.bed(!RG && G.G.run && G.G.mode === 'match' && !G.G.over);
+      soundRef.current?.bed(!RG && G.G.run && G.G.mode === 'match' && !G.G.over, !!VENUES[G.G.venue].rain);
       flush();
       const call = RG ? RG.call : G.call;
       if (call !== callTxt && callRef.current) { callTxt = call; callRef.current.textContent = callTxt; }
@@ -222,7 +226,13 @@ export default function TakrawPage() {
     };
     loadImg('court', '/takraw/court.jpg'); loadImg('ball', '/takraw/ball.webp'); loadCrowd(); loadKit();
     loadSet(['dora', 'enzo', G.kitSpr('dora'), G.kitSpr('enzo'), G.mateSel().spr, 'otter'], POSES);
-    const pre = setTimeout(() => { for (const src of ['/takraw/coach.jpg', '/takraw/duo.jpg', '/takraw/finale.jpg', '/takraw/finale-cup.jpg', '/takraw/finale-asean.jpg', '/takraw/finale-islands.jpg', '/takraw/finale-kallang.jpg', '/takraw/finale-kingscup.jpg', '/takraw/finale-national.jpg', '/takraw/finale-igarena.jpg', '/takraw/mate-bima.webp', ...CLUBS.map((c) => c.capImg), ...SEA.map((c) => c.capImg), ...ASIA.map((c) => c.capImg), ...CUP.map((c) => c.capImg), ...ASEAN.map((c) => c.capImg), ...ISLANDS.map((c) => c.capImg), ...WORLD.map((c) => c.capImg), ...KINGS.map((c) => c.capImg), ...SHOES.map((x) => x.img), ...UPGRADES.map((u) => u.img)]) new Image().src = src; }, 300);
+    // preload only assets relevant to the player's current progress instead of all 9 seasons upfront
+    const pre = setTimeout(() => {
+      const nextIdx = ALL_CLUBS.findIndex((c) => !G.P.beaten[c.id]);
+      const nearCaps = (nextIdx < 0 ? ASIA : ALL_CLUBS.slice(Math.max(0, nextIdx - 1), nextIdx + 5)).map((c) => c.capImg);
+      const srcs = new Set(['/takraw/coach.jpg', '/takraw/duo.jpg', ...nearCaps, ...SHOES.slice(0, G.proOpen() ? SHOES.length : LADDER + 1).map((x) => x.img), ...UPGRADES.filter((u) => !u.opens || (u.opens === 'cup' ? G.proOpen() : !!G.P.beaten[u.opens])).map((u) => u.img)]);
+      for (const src of srcs) new Image().src = src;
+    }, 300);
     raf = requestAnimationFrame(frame);
 
     /** on a screen (menu, card, result, pause): the arrows move the focus between its buttons and never scroll the page,
@@ -239,6 +249,11 @@ export default function TakrawPage() {
     };
     const down = (e: KeyboardEvent) => {
       if (e.isTrusted) audioOn();   // any key wakes sound the browser put to sleep (not while paused)
+      if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        const next = !G.P.sound; G.setSetting('sound', next);
+        if (next) audioOn(); else soundRef.current?.stopVoice();
+        flush(); return;
+      }
       const RG = ragaRef.current;
       if (RG) {   // the raga circle: Esc pauses, the arrows run Dora and pick the pass
         if (countRef.current) { if (GAMEKEYS.includes(e.code)) e.preventDefault(); return; }   // the 3-2-1
@@ -256,8 +271,7 @@ export default function TakrawPage() {
       if (e.code === 'Space' && !e.repeat) { if (replayRef.current) endReplay(); else G.press(); }
       if (e.code === 'KeyX' && !e.repeat && !replayRef.current) G.sunback();
       if (e.code === 'KeyT' && !e.repeat && !replayRef.current) G.timeout();
-      if (e.code === 'KeyS' && !e.repeat && !replayRef.current) G.subKey();   // the sub, between points only (S is also ↓)
-      if (e.code === 'PadSub' && !replayRef.current) G.sub();   // a shoulder button: the sub, any time
+      if ((e.code === 'KeyB' || e.code === 'PadSub') && !e.repeat && !replayRef.current) G.sub();   // B (Bench) or shoulder button: the sub, any time
       G.keyDown(e.code, true); flush();
     };
     const up = (e: KeyboardEvent) => { const RG = ragaRef.current; if (RG) { if (RG.R.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); RG.keyUp(e.code); return; } if (G.G.run && !overRef.current && GAMEKEYS.includes(e.code)) e.preventDefault(); G.keyUp(e.code); };
@@ -268,8 +282,8 @@ export default function TakrawPage() {
     const fake = (code: string) => ({ code, repeat: false, preventDefault() { /* nothing to prevent */ } }) as KeyboardEvent;
     const onScreen = (code: string) => {
       const box = boxRef.current; if (!box) return;
-      const bs = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]; if (!bs.length) return;
-      const at = bs.indexOf(document.activeElement as HTMLButtonElement);
+      const bs = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), summary')].filter((el) => el.offsetParent !== null); if (!bs.length) return;
+      const at = bs.indexOf(document.activeElement as HTMLElement);
       if (code === 'Space') { (at < 0 ? bs[0] : bs[at]).click(); return; }
       if (code === 'PadBack') { box.querySelector<HTMLButtonElement>('#bk, #tS, #rM')?.click(); return; }
       const step = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : code === 'ArrowDown' || code === 'ArrowRight' ? 1 : 0; if (!step) return;
@@ -315,26 +329,33 @@ export default function TakrawPage() {
 
   const side = () => {
     if (!G || !P) return null;
-    if (tab === 'team') { const open = G.proOpen(), bOpen = G.benchOpen(), bm = G.benchMate(), locked = G.benchLocked();
+    const mateShown = (id: string) => G.mateOpen(id) || id === 'tukae' || (id === 'wichien' && G.aseanOpen()) || (id === 'batu' && G.islandsOpen()) || (id === 'haneul' && G.worldOpen()) || (id === 'henning' && G.kingsOpen()) || (id === 'bima' && G.seaOpen());
+    const upgShown = (u: (typeof UPGRADES)[number]) => !u.opens || (u.opens === 'cup' ? G.proOpen() : u.opens === 'siamese' ? G.aseanOpen() : u.opens === 'peacock' ? G.islandsOpen() : u.opens === 'sunbear' ? G.worldOpen() : u.opens === 'elephant' ? G.kingsOpen() : u.opens === 'gaur' ? G.seaOpen() : !!P.beaten[u.opens]);
+    if (tab === 'team') { const open = G.proOpen(), bOpen = G.benchOpen(), bm = G.benchMate(), locked = G.benchLocked(), live = G.G.mode === 'match' && G.G.run && !G.G.over, curMate = live ? G.G.mateNow : G.mateSel(), curBench = bm?.id ?? '';
       return <div className="tk-list"><p className="tk-legend" id="mateHow">One teammate plays at the back with Dora and Enzo. Pick the one you want on court: only their perk works, and a swap mid-match waits for the next rally.</p>{!open && <p className="tk-lock" id="trLock">Win the night league to train your teammates.</p>}
-        {bOpen && <div className="tk-benchbox" id="benchNow"><p><b>On court</b> {G.mateSel().name}<span className="tk-bsep">·</span><b>Bench</b> {bm ? bm.name : 'nobody yet'}</p>
-          <small>{locked ? 'Mid-match: swap them with the sub, S between points or the Sub button, once a set. Picks open again after the match.' : bm ? 'Once a set in a match, S between points or the Sub button brings the bench teammate on from the next rally.' : 'Press Bench on a second teammate below. Once a set in a match, S or the Sub button brings them on.'}</small>
+        {bOpen && <div className="tk-benchbox" id="benchNow"><p><b>On court</b> {curMate.name}<span className="tk-bsep">·</span><b>Bench</b> {bm ? bm.name : 'nobody yet'}</p>
+          <small>{locked ? 'Mid-match: swap them with the sub, B or the Sub button, once a set. Picks open again after the match.' : bm ? 'Once a set in a match, B or the Sub button brings the bench teammate on from the next rally.' : 'Press Bench on a second teammate below. Once a set in a match, B or the Sub button brings them on.'}</small>
           {bm && !locked && <button type="button" id="benchClr" onClick={() => { G.setBench(''); flush(); refocus(); }}>Clear the bench</button>}</div>}
-        {MATES.map((m) => { const t = P.train[m.id] || 0, top = trainMax(m.id), max = t >= top, cost = max ? 0 : TRAIN_COSTS[t];
+        {MATES.filter((m) => mateShown(m.id)).map((m) => { const t = P.train[m.id] || 0, top = trainMax(m.id), max = t >= top, cost = max ? 0 : TRAIN_COSTS[t];
           if (!G.mateOpen(m.id)) return <div key={m.id} className="tk-mrow"><div className="tk-card tk-locked" data-m={m.id} id={`lock-${m.id}`}><img src={m.img} alt="" /><span><strong>{m.name} · {m.kind}</strong>{m.perk}{m.best && <span className="tk-best"><b>Pick when</b> {m.best}</span>}<span className="tk-buy">{MATE_OPENS[m.id].note}</span></span></div></div>;
-          return <div key={m.id} className="tk-mrow"><button type="button" className={`tk-card ${P.mate === m.id ? 'tk-on' : ''}`} data-m={m.id} disabled={locked} onClick={() => { G.setMate(m.id); flush(); loadSet([G.mateSel().spr], POSES); refocus(); }}><img src={m.img} alt="" /><span><strong>{m.name} · {m.kind}</strong>{m.perk}{m.best && <span className="tk-best"><b>Pick when</b> {m.best}</span>}<span className="tk-pick">{P.mate === m.id ? `\u2713 On court with Dora and Enzo` : bOpen && P.bench === m.id ? `On the bench · pick to put ${m.name} on court instead` : `Pick to put ${m.name} on court`}</span>{t > 0 && <span className="tk-lv">{TRAIN_COSTS.slice(0, top).map((_, j) => <i key={j} className={`${j < t ? 'tk-f' : ''}${j >= TRAIN_KINGS ? ' tk-top' : j >= TRAIN_CUP ? ' tk-pro' : ''}`} />)}</span>}</span></button>
-            {bOpen && P.mate !== m.id && <button type="button" className={`tk-train tk-bench${P.bench === m.id ? ' tk-on' : ''}`} data-b={m.id} disabled={locked || P.bench === m.id} onClick={() => { if (G.setBench(m.id)) loadSet([m.spr], POSES); flush(); refocus(); }}><strong>{P.bench === m.id ? `\u2713 ${m.name} on the bench` : `Bench ${m.name}`}</strong></button>}
+          return <div key={m.id} className="tk-mrow"><button type="button" className={`tk-card ${curMate.id === m.id ? 'tk-on' : ''}`} data-m={m.id} disabled={locked} onClick={() => { G.setMate(m.id); flush(); loadSet([G.mateSel().spr], POSES); refocus(); }}><img src={m.img} alt="" /><span><strong>{m.name} · {m.kind}</strong>{m.perk}{m.best && <span className="tk-best"><b>Pick when</b> {m.best}</span>}<span className="tk-pick">{curMate.id === m.id ? `\u2713 On court with Dora and Enzo` : bOpen && curBench === m.id ? `On the bench · pick to put ${m.name} on court instead` : `Pick to put ${m.name} on court`}</span>{t > 0 && <span className="tk-lv">{TRAIN_COSTS.slice(0, top).map((_, j) => <i key={j} className={`${j < t ? 'tk-f' : ''}${j >= TRAIN_KINGS ? ' tk-top' : j >= TRAIN_CUP ? ' tk-pro' : ''}`} />)}</span>}</span></button>
+            {bOpen && curMate.id !== m.id && <button type="button" className={`tk-train tk-bench${curBench === m.id ? ' tk-on' : ''}`} data-b={m.id} disabled={locked || curBench === m.id} onClick={() => { if (G.setBench(m.id)) loadSet([m.spr], POSES); flush(); refocus(); }}><strong>{curBench === m.id ? `\u2713 ${m.name} on the bench` : `Bench ${m.name}`}</strong></button>}
             {open && (() => { const cup = !max && t >= TRAIN_CUP && !G.aseanOpen(), kings = !max && t >= TRAIN_KINGS && !G.kingsWon(), shut = cup || kings;   // levels 4 and 5 wait for the cup, 6 and 7 for the King's Cup
               return <button type="button" className="tk-train" data-t={m.id} disabled={max || shut || P.coins < cost} onClick={() => { G.trainMate(m.id); flush(); refocus(); }}><strong>{max ? (top < TRAIN_COSTS.length ? `${m.name} fully trained at level ${top}: her sets already land almost exactly on Dora’s spot, so there is nothing more to train` : `${m.name} fully trained`) : cup ? `${m.name} trained to level ${t} · levels 4 and 5 open when you win the cup` : kings ? `${m.name} trained to level ${t} · gold levels 6 and 7 open when you win the King’s Cup` : `Train ${m.name} · level ${t + 1} · ${cost} coins`}</strong><small>{m.train}</small></button>; })()}</div>; })}</div>; }
-    if (tab === 'kit') return <div className="tk-list">
+    if (tab === 'kit') {
+      const shownUp = UPGRADES.filter(upgShown);
+      const maxedN = shownUp.filter((u) => P[u.id] >= u.costs.length).length;
+      const listUp = hideMaxed ? shownUp.filter((u) => P[u.id] < u.costs.length) : shownUp;
+      return <div className="tk-list">
+      {maxedN >= 3 && <label className="tk-filter"><input type="checkbox" id="hideMaxed" checked={hideMaxed} onChange={(e) => { setHideMaxed(e.target.checked); refocus(); }} /><span>Hide maxed upgrades ({maxedN})</span></label>}
       {SHOES.map((s, i) => { const own = shoeOwned(P, i), on = P.shoesOn === i, st = G.shoeState(i), buyable = st === 'buy';
         const stats = <span className="tk-stats">{shoeStats(s).map(([k, n, t, good]) => <span key={k} className="tk-stat"><b>{k}</b><span className="tk-val">{n >= 0 ? <span className="tk-pips">{[0, 1, 2, 3].map((j) => <i key={j} className={j < n ? 'tk-f' : ''} />)}</span> : null}{t && <em className={good ? 'tk-plus' : 'tk-minus'}>{t}</em>}</span></span>)}</span>;
         const body = (note: string) => <><img src={s.img} alt="" /><span><strong>{s.n}</strong>{s.txt}{stats}<span className="tk-look"><img src={`/takraw/dora${s.look ? '-' + s.look : ''}-ready.webp`} alt="" />{s.kit}</span><span className="tk-buy">{note}</span></span></>;
         if (st === 'locked') return <div key={s.n} className="tk-card tk-locked" data-s={i}>{body(s.side === 'pro' ? 'Opens when you win the night league' : `Opens once you own ${SHOES[LADDER - 1].n.split(' ')[0]}`)}</div>;
         const note = on ? 'Wearing' : own ? 'Owned · tap to wear' : buyable ? `Buy · ${s.cost} coins` : `Buy ${SHOES[i - 1].n.split(' ')[0]} first`;
         return <button key={s.n} type="button" className={`tk-card ${on ? 'tk-on' : ''}`} data-s={i} disabled={!own && (!buyable || P.coins < s.cost)} onClick={() => { G.shoeClick(i); flush(); loadSet([G.kitSpr('dora'), G.kitSpr('enzo')], POSES); refocus(); }}>{body(note)}</button>; })}
-      {UPGRADES.flatMap((u) => { const lv = P[u.id], open = G.proOpen(), max = lv >= u.costs.length, locked = !max && lv >= u.pro && !open, gold = !max && u.gold != null && lv >= u.gold && !G.kingsWon(), cost = max ? 0 : u.costs[lv];
-        const first = !!u.group && u === UPGRADES.find((x) => x.group === u.group);
+      {listUp.flatMap((u) => { const lv = P[u.id], open = G.proOpen(), max = lv >= u.costs.length, locked = !max && lv >= u.pro && !open, gold = !max && u.gold != null && lv >= u.gold && !G.kingsWon(), cost = max ? 0 : u.costs[lv];
+        const first = !!u.group && u === listUp.find((x) => x.group === u.group);
         const head = !first ? null : u.group === 'home' ? <p key="homeHead" className="tk-group" id="homeHead">Toa Payoh CC home court<small>Our own court: lights, a bigger stand and a kopi stall.</small></p>
           : u.group === 'bag' ? <p key="bagHead" className="tk-group" id="bagHead">Match-day bag<small>For the King’s Cup champions: patches, a heart-rate watch and the team towel.</small></p>
           : <p key="clubHead" className="tk-group" id="clubHead">Clubhouse<small>Toa Payoh CC’s own gym, a physio room and a team bus.</small></p>;
@@ -343,10 +364,11 @@ export default function TakrawPage() {
         if (shut) return [head, <div key={u.id} className="tk-card tk-locked" data-u={u.id}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-buy">{u.opens === 'cup' ? 'Opens when you win the cup' : 'Opens when you win the night league'}</span></span></div>];
         const note = max ? 'Max level' : locked ? 'Pro levels open when you win the night league' : gold ? 'Gold levels 6 and 7 open when you win the King’s Cup' : `${u.gold != null && lv >= u.gold ? 'Gold level' : lv >= u.pro && u.pro > 0 ? 'Pro level' : 'Level'} ${lv + 1} · ${cost} coins`;
         return [head, <button key={u.id} type="button" className="tk-card" data-u={u.id} disabled={max || locked || gold || P.coins < cost} onClick={() => { G.buyUpgrade(u.id); flush(); refocus(); }}><img src={u.img} alt="" /><span><strong>{u.n}</strong>{u.txt}<span className="tk-lv">{u.costs.map((_, j) => <i key={j} className={`${j < lv ? 'tk-f' : ''}${u.gold != null && j >= u.gold ? ' tk-top' : j >= u.pro && u.pro > 0 ? ' tk-pro' : ''}`} />)}</span><span className="tk-buy">{note}</span></span></button>]; })}
-    </div>;
+    </div>; }
     return <div className="tk-set">
       <label><input type="checkbox" id="sA" checked={P.assist} onChange={(e) => { G.setSetting('assist', e.target.checked); flush(); refocus(); }} /><span>Assist<small>A bigger perfect spot and a little more reach, and your player runs toward digs by themselves.</small></span></label>
-      <label><input type="checkbox" id="sS" checked={P.sound} onChange={(e) => { G.setSetting('sound', e.target.checked); flush(); if (e.target.checked) audioOn(); refocus(); }} /><span>Sound<small>Kicks, whistles and the crowd.</small></span></label>
+      <label><input type="checkbox" id="sS" checked={P.sound} onChange={(e) => { G.setSetting('sound', e.target.checked); flush(); if (e.target.checked) audioOn(); else soundRef.current?.stopVoice(); refocus(); }} /><span>Sound<small>Kicks, whistles and the crowd. Press M any time to mute.</small></span></label>
+      <label><input type="checkbox" id="sV" checked={P.voice} onChange={(e) => { G.setSetting('voice', e.target.checked); flush(); if (!e.target.checked) soundRef.current?.stopVoice(); refocus(); }} /><span>Announcer &amp; crowd<small>Uncle Lim, Auntie Rosnah and the stands. Kicks and whistles stay on with Sound.</small></span></label>
       <label><input type="checkbox" id="sR" checked={P.replays} onChange={(e) => { G.setSetting('replays', e.target.checked); flush(); refocus(); }} /><span>Replays<small>Slow-motion replay of kills, aces, blocks, great digs and long rallies. Space skips.</small></span></label>
       <button type="button" id="sX" onClick={() => { if (!resetArm) { armReset(); return; } setResetArm(false); G.reset(); flush(); if (!G.G.run) menu(); }}>{resetArm ? 'Tap again to erase progress, coins and kit' : 'Reset progress'}</button>
     </div>;
@@ -395,48 +417,52 @@ export default function TakrawPage() {
         const at8 = at7 + KINGS.length, s8 = <div className="tk-modes">{SEA.map((c, i) => week(c, at8 + i))}
               <button className="tk-mode" type="button" id="fC" onClick={() => setOver({ k: 'feint' })}><strong>The feint</strong><small>{P.feint ? `Played. Against early blockers: ${HINT.feint}.` : `New this season: ${HINT.feint}.`}</small><em>Read</em></button>
               <button className="tk-mode" type="button" id="fD" onClick={feintDrill}><strong>{FEINT_DRILL.title}</strong><small>{P.feintDrill ? 'Done. Feint three more any time.' : 'Three feints past a greedy blocker.'}</small><em>{P.feintDrill ? 'Redo' : 'Train'}</em></button></div>;
+        const fold = (title: string, clubs: Club[], body: ReactNode) => {
+          const won = clubs.filter((c) => P.beaten[c.id]).length, stars = clubs.filter((c) => P.stars[c.id]).length;
+          return <details key={title} className="tk-sfold"><summary><span>{title}</span><em>{won}/{clubs.length} won{stars ? ` · ${stars} ★` : ''}</em></summary>{body}</details>;
+        };
         /* season nine goes first once the SEA Games are won: the Asian Games in Japan, best of three sets, and the bench card (no drill: its first use is guided in a match) */
         if (G.asiaOpen()) { const at9 = at8 + SEA.length, bm = G.benchMate();
           return <><h2 id="s9h">Season nine · The Asian Games, Nagoya</h2><p>The Asian Games in Aichi and Nagoya, Japan, and Toa Payoh play for Singapore: Lahore, Colombo and Hangzhou in the Nagoya hall, then the final against the Nagoya Snow Monkeys at IG Arena. Every match is best of three sets, each to {BO3.to}, and each team changes its style between sets. Lose a week and you play it again. {WIN_BONUS[9]} coins a win.</p>
             <p className="tk-twist" id="s9Bench"><strong>Your bench</strong> {bm ? `${G.mateSel().name} on court, ${bm.name} on the bench. Change them in the Teammate tab.` : 'Nobody yet. Pick a bench teammate in the Teammate tab: each team’s card says which perk fits its second set.'}</p>
             <div className="tk-modes">{ASIA.map((c, i) => week(c, at9 + i))}
               <button className="tk-mode" type="button" id="sC" onClick={() => setOver({ k: 'bench' })}><strong>The bench</strong><small>{P.sub ? `Used. ${HINT.sub[0].toUpperCase()}${HINT.sub.slice(1)}.` : `New this season: ${HINT.sub}.`}</small><em>Read</em></button></div>
-            <h2>Season eight · The SEA Games, Singapore</h2>{s8}<h2>Season seven · The King&apos;s Cup, Thailand</h2>{s7}<h2>Season six · The World Cup at Kallang</h2>{s6}<h2>Season five · The island tour</h2>{s5}<h2>Season four · The ASEAN club invitational</h2>{s4}<h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season eight · The SEA Games, Singapore', SEA, s8)}{fold('Season seven · The King’s Cup, Thailand', KINGS, s7)}{fold('Season six · The World Cup at Kallang', WORLD, s6)}{fold('Season five · The island tour', ISLANDS, s5)}{fold('Season four · The ASEAN club invitational', ASEAN, s4)}{fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.seaOpen()) {
           return <><h2 id="s8h">Season eight · The SEA Games, Singapore</h2><p>Singapore hosts the SEA Games, and Toa Payoh play for Singapore: Hanoi, Jakarta and Vientiane in the Expo hall, then the final against the Kelantan Seladang in the National Stadium. First to 21, win by two. Lose a week and you play it again. {WIN_BONUS[8]} coins a win.</p>
             {s8}<p id="s9lock">Season nine, the Asian Games in Nagoya, opens once you win the SEA Games final.</p>
-            <h2>Season seven · The King&apos;s Cup, Thailand</h2>{s7}<h2>Season six · The World Cup at Kallang</h2>{s6}<h2>Season five · The island tour</h2>{s5}<h2>Season four · The ASEAN club invitational</h2>{s4}<h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season seven · The King’s Cup, Thailand', KINGS, s7)}{fold('Season six · The World Cup at Kallang', WORLD, s6)}{fold('Season five · The island tour', ISLANDS, s5)}{fold('Season four · The ASEAN club invitational', ASEAN, s4)}{fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.kingsOpen()) {
           return <><h2 id="s7h">Season seven · The King&apos;s Cup, Thailand</h2><p>The oldest world championship in takraw: Bremen, Kathmandu and Tehran in the Bangkok hall, then the final against the Chiang Mai Elephants under the lanterns. First to 21, win by two. Lose a week and you play it again. {WIN_BONUS[7]} coins a win.</p>
             {s7}<p id="s8lock">Season eight, the SEA Games in Singapore, opens once you win the King&apos;s Cup final.</p>
-            <h2>Season six · The World Cup at Kallang</h2>{s6}<h2>Season five · The island tour</h2>{s5}<h2>Season four · The ASEAN club invitational</h2>{s4}<h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season six · The World Cup at Kallang', WORLD, s6)}{fold('Season five · The island tour', ISLANDS, s5)}{fold('Season four · The ASEAN club invitational', ASEAN, s4)}{fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.worldOpen()) {
           return <><h2 id="s6h">Season six · The World Cup at Kallang</h2><p>Singapore hosts the World Cup: Japan, India, Korea and Myanmar. Three group weeks at Our Tampines Hub, then the final at OCBC Arena in the Sports Hub. First to 21, win by two. Lose a week and you play it again. {WIN_BONUS[6]} coins a win.</p>
             {s6}<p id="s7lock">Season seven, the King&apos;s Cup in Thailand, opens once you win the World Cup final.</p>
-            <h2>Season five · The island tour</h2>{s5}<h2>Season four · The ASEAN club invitational</h2>{s4}<h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season five · The island tour', ISLANDS, s5)}{fold('Season four · The ASEAN club invitational', ASEAN, s4)}{fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.islandsOpen()) {
           return <><h2 id="s5h">Season five · The island tour</h2><p>A charity tour of Singapore&apos;s outer islands, by bumboat: Pulau Ubin, Kusu Island, Pulau Tekong and the final on Sentosa. First to 21, win by two. Lose a week and you play it again. {WIN_BONUS[5]} coins a win.</p>
             {s5}<p id="s6lock">Season six, the World Cup at Kallang, opens once you win the island tour final.</p>
-            <h2>Season four · The ASEAN club invitational</h2>{s4}<h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season four · The ASEAN club invitational', ASEAN, s4)}{fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.aseanOpen()) {
           return <><h2 id="s4h">Season four · The ASEAN club invitational</h2><p>Four clubs from four cities. Weeks 1 and 2 at home, then Kuching and the final in Bangkok. First to 21, win by two. Lose a week and you play it again. {WIN_BONUS[4]} coins a win.</p>
             {s4}<p id="s5lock">Season five, the island tour, opens once you win the invitational final.</p>
-            <h2>Season three · The national cup</h2>{cup}<h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season three · The national cup', CUP, cup)}{fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         if (G.cupOpen()) {
           return <><h2 id="s3h">Season three · The national cup</h2><p>Toa Payoh CC at the Singapore Indoor Stadium, live on TV. Three knockout rounds, each best of three sets. Lose a round and you play it again. {WIN_BONUS[3]} coins a win.</p>
             {cup}<p id="s4lock">Season four, the ASEAN club invitational, opens once you win the cup final.</p>
-            <h2>Season two</h2>{two}<h2>Season one</h2>{one}
+            {fold('Season two', SEASON2, two)}{fold('Season one', CLUBS, one)}
             <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
         /* once it opens, season two goes first so a champion lands on the new weeks, not seven ticks */
         if (s2) return <><h2 id="s2h">Night league · Season two</h2><p>The same seven clubs, sharper, mixing the tricks you already know. 35 coins a win.</p>
           {two}<p id="s3lock">The national cup opens once you beat the Geckos again.</p>
-          <h2>Season one</h2>{one}
+          {fold('Season one', CLUBS, one)}
           <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>;
         return <><h2>Night league</h2><p>Seven clubs, one a week. Each plays a different way.{P.drills ? '' : ' New to it? Try Training from the menu first.'}</p>
           {one}<p id="s2lock">Season two opens once you beat the Geckos.</p>
@@ -444,10 +470,22 @@ export default function TakrawPage() {
       }
       /* a club from the cup on plays in Quick match once its story week is open; `data-c` stays its place in the full list */
       case 'quick': { const cup = G.cupOpen(), s4 = G.aseanOpen(), s5 = G.islandsOpen(), s6 = G.worldOpen(), s7 = G.kingsOpen(), s8 = G.seaOpen(), s9 = G.asiaOpen(), all = [...CLUBS, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD, ...KINGS, ...SEA, ...ASIA];
-        const qc = all.map((c, i) => ({ c, i })).filter(({ c }) => seasonOf(c.id) < 3 || G.chapterOpen(ALL_CLUBS.indexOf(c)));
-        return <><h2>Quick match</h2><p>First to 21, win by two. The team that scores serves. Pick a court, then a club.</p>
-        <div className="tk-venues" id="qVenue" role="radiogroup" aria-label="Court">{(s9 ? QV9 : s8 ? QV8 : s7 ? QV7 : s6 ? QV6 : s5 ? QV5 : s4 ? QV4 : cup ? QV3 : QV).map((v) => <button key={v} type="button" role="radio" aria-checked={qVenue === v} className={`tk-vn${qVenue === v ? ' tk-on' : ''}`} id={`qv-${v}`} onClick={() => setQVenue(v)}><strong>{v === 'home' ? 'Toa Payoh CC' : VENUES[v].short}</strong><small>{v === 'home' ? 'Home, under the pavilion roof.' : VENUES[v].txt}</small></button>)}</div>
-        <div className="tk-modes">{qc.map(({ c, i }) => <button key={c.id} className="tk-mode" type="button" data-c={i} data-first={i === 0 || undefined} onClick={() => startMatch(c, false, qVenue)}><strong>{c.name}{seasonOf(c.id) === 3 ? ' · cup club' : seasonOf(c.id) === 4 ? ' · ASEAN club' : seasonOf(c.id) === 5 ? ' · island club' : seasonOf(c.id) === 6 ? ' · World Cup side' : seasonOf(c.id) === 7 ? ' · King\u2019s Cup side' : seasonOf(c.id) === 8 ? ' · SEA Games side' : seasonOf(c.id) === 9 ? ' · Asian Games side' : ''}</strong><small>{c.quick ?? c.twist}</small><em>Play</em></button>)}</div>
+        const qcAll = all.map((c, i) => ({ c, i })).filter(({ c }) => seasonOf(c.id) < 3 || G.chapterOpen(ALL_CLUBS.indexOf(c)));
+        const seasonsOpen = [0, 1, ...(cup ? [3] : []), ...(s4 ? [4] : []), ...(s5 ? [5] : []), ...(s6 ? [6] : []), ...(s7 ? [7] : []), ...(s8 ? [8] : []), ...(s9 ? [9] : [])];
+        const fTag: Record<number, string> = { 0: 'All', 1: 'League', 3: 'Cup', 4: 'ASEAN', 5: 'Islands', 6: 'World', 7: 'King’s', 8: 'SEA', 9: 'Asian' };
+        const activeFilter = seasonsOpen.includes(qSeason) ? qSeason : 0;
+        const qc = activeFilter ? qcAll.filter(({ c }) => seasonOf(c.id) === activeFilter) : qcAll;
+        const vList = s9 ? QV9 : s8 ? QV8 : s7 ? QV7 : s6 ? QV6 : s5 ? QV5 : s4 ? QV4 : cup ? QV3 : QV;
+        const curV = vList.includes(qVenue) ? qVenue : 'home';
+        return <><h2>Quick match</h2><p>{qBo3 ? `Best of three sets, each to ${BO3.to}, win by two.` : 'First to 21, win by two.'} The team that scores serves. Pick a court, then a club.</p>
+        <div className="tk-qbar" id="qFmt" role="radiogroup" aria-label="Match format">
+          <button type="button" role="radio" aria-checked={!qBo3} className={`tk-pill${!qBo3 ? ' tk-on' : ''}`} id="qFmt21" onClick={() => setQBo3(false)}>First to 21</button>
+          <button type="button" role="radio" aria-checked={qBo3} className={`tk-pill${qBo3 ? ' tk-on' : ''}`} id="qBo3" onClick={() => setQBo3(true)}>Best of 3 sets (to {BO3.to})</button>
+        </div>
+        <div className={`tk-venues${vList.length > 6 ? ' tk-venues-dense' : ''}`} id="qVenue" role="radiogroup" aria-label="Court">{vList.map((v) => <button key={v} type="button" role="radio" aria-checked={curV === v} className={`tk-vn${curV === v ? ' tk-on' : ''}`} id={`qv-${v}`} onClick={() => setQVenue(v)}><strong>{v === 'home' ? 'Toa Payoh CC' : VENUES[v].short}</strong>{vList.length <= 6 && <small>{v === 'home' ? 'Home, under the pavilion roof.' : VENUES[v].txt}</small>}</button>)}</div>
+        {vList.length > 6 && <p className="tk-vdesc" id="qVenueDesc"><strong>{curV === 'home' ? 'Toa Payoh CC' : VENUES[curV].short}:</strong> {curV === 'home' ? 'Home, under the pavilion roof.' : VENUES[curV].txt}</p>}
+        {cup && <div className="tk-qbar" id="qFilter" role="tablist" aria-label="Filter clubs by season">{seasonsOpen.map((sn) => <button key={sn} type="button" role="tab" aria-selected={activeFilter === sn} className={`tk-pill${activeFilter === sn ? ' tk-on' : ''}`} onClick={() => setQSeason(sn)}>{fTag[sn]}</button>)}</div>}
+        <div className="tk-modes">{qc.map(({ c, i }, idx) => <button key={c.id} className="tk-mode" type="button" data-c={i} data-first={idx === 0 || undefined} onClick={() => startMatch(c, false, curV, qBo3)}><strong>{c.name}{seasonOf(c.id) === 3 ? ' · cup club' : seasonOf(c.id) === 4 ? ' · ASEAN club' : seasonOf(c.id) === 5 ? ' · island club' : seasonOf(c.id) === 6 ? ' · World Cup side' : seasonOf(c.id) === 7 ? ' · King\u2019s Cup side' : seasonOf(c.id) === 8 ? ' · SEA Games side' : seasonOf(c.id) === 9 ? ' · Asian Games side' : ''}</strong><small>{c.quick ?? c.twist}</small><em>Play</em></button>)}</div>
         <div className="tk-row"><button type="button" id="bk" onClick={menu}>Back</button></div></>; }
       case 'loading': return <><h2>{over.title}</h2>{over.text && <p>{over.text}</p>}</>;
       case 'talk': {
@@ -465,10 +503,10 @@ export default function TakrawPage() {
         const setLine = sets && <p className="tk-sets" id="rSets">{sets.map(([a, b], j) => <span key={j} className={a > b ? 'tk-sw-us' : ''}>Set {j + 1} · {a}–{b}</span>)}</p>;
         const ch = over.challenge;
         const chal = ch && <p className={`tk-twist tk-chal${ch.done ? ' tk-chal-ok' : ''}`} id="rChal"><strong>Coach&apos;s challenge</strong> {ch.txt} {ch.done ? (ch.first ? `Done! ★ +${ch.bonus} coins.` : 'Done again.') : !over.won ? `Win the ${sets ? 'round' : 'week'} first (${Math.min(ch.got, ch.n)} of ${ch.n} this time).` : `Not this time: ${Math.min(ch.got, ch.n)} of ${ch.n}. Replay the ${sets ? 'round' : 'week'} from the league to try again.`}</p>;
-        const body = <><h2>{title}</h2>{setLine}<StatSheet o={over} />{chal}<p id="rCoins">You earned {over.earned} coins{over.stall || over.bus ? `, ${[over.stall ? `${over.stall} of them from the kopi stall` : '', over.bus ? `${over.bus} from the team bus` : ''].filter(Boolean).join(' and ')}` : ''}. Spend them on kit in the side panel.</p></>;
+        const body = <><h2>{title}</h2>{setLine}<StatSheet o={over} P={P} />{chal}<p id="rCoins">You earned {over.earned} coins{over.stall || over.bus ? `, ${[over.stall ? `${over.stall} of them from the kopi stall` : '', over.bus ? `${over.bus} from the team bus` : ''].filter(Boolean).join(' and ')}` : ''}. Spend them on kit in the side panel.</p></>;
         if (over.story) return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rC" onClick={() => talk(STORY[c.id][over.won ? 'win' : 'lose'], () => !(over.won && over.firstWin) ? league() : c.id === 'gecko' ? finale() : c.id === 'heron' ? cupFinale() : c.id === 'siamese' ? aseanFinale() : c.id === 'peacock' ? islandFinale() : c.id === 'sunbear' ? worldFinale() : c.id === 'elephant' ? kingsFinale() : c.id === 'gaur' ? seaFinale() : c.id === 'snowmonkey' ? asiaFinale() : c.id === 'gecko2' ? talk(CUP_INVITE, league) : league())}>Continue</button>
           {!over.won && <button type="button" id="rR" onClick={() => startMatch(c, true)}>Try again</button>}</div></>;
-        return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rR" onClick={() => startMatch(c, false, G.G.venue)}>Rematch</button><button type="button" id="rM" onClick={menu}>Menu</button></div></>;
+        return <>{body}<div className="tk-row"><button className="tk-go" type="button" id="rR" onClick={() => startMatch(c, false, G.G.venue, G.G.bo3)}>Rematch</button><button type="button" id="rM" onClick={menu}>Menu</button></div></>;
       }
       case 'finale': return <><img className="tk-finale" src="/takraw/finale.jpg" alt="The Toa Payoh regu lifting the night league trophy" /><h2>Night league champions</h2><p>Toa Payoh CC, champions of the night league. Cikgu Salleh says next season starts in two weeks.</p>
         <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={league}>Back to the league</button></div></>;
@@ -489,7 +527,7 @@ export default function TakrawPage() {
       /* the coach's card for season nine's one new thing, after the call-up (or from the league): no drill, its first use is guided in a match */
       case 'bench': return <><h2 id="benchH">New: the bench</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{BENCH_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>
-        <p className="tk-twist" id="benchHow"><strong>How</strong> In the Teammate tab, press <b>Bench</b> on a second teammate. In a match, once a set, press <kbd>S</kbd> between points, or the <b>Sub</b> button under the score (a shoulder button, <kbd>LB</kbd> or <kbd>RB</kbd>, on a gamepad): they come on from the next rally. Bima has joined the team, and the ice box is in the Kit tab.</p>
+        <p className="tk-twist" id="benchHow"><strong>How</strong> In the Teammate tab, press <b>Bench</b> on a second teammate. In a match, once a set, press <kbd>B</kbd>, or the <b>Sub</b> button under the score (a shoulder button, <kbd>LB</kbd> or <kbd>RB</kbd>, on a gamepad): they come on from the next rally. Bima has joined the team, and the ice box is in the Kit tab.</p>
         <div className="tk-row"><button className="tk-go" type="button" id="sT" onClick={() => { setTab('team'); setTimeout(() => { const el = document.getElementById('benchNow'); if (!el) return; el.scrollIntoView({ block: 'nearest' }); el.classList.remove('tk-flash'); void el.offsetWidth; el.classList.add('tk-flash'); }, 50); }}>Show me the bench picker</button><button type="button" id="sL" onClick={league}>To the Asian Games</button></div></>;
       /* the coach's card for season eight's one new thing, after the call-up (or from the league), with its drill */
       case 'feint': return <><h2 id="feintH">New: the feint</h2>
@@ -526,7 +564,22 @@ export default function TakrawPage() {
         <div className="tk-row"><button className="tk-go" type="button" id="dL" onClick={league}>To the invitational</button><button type="button" id="kR" onClick={kudaDrill}>Again</button><button type="button" id="dM" onClick={menu}>Menu</button></div></>;
       case 'pause': { const RG = ragaRef.current, D = !RG && G.G.mode === 'match' ? G.G.daily : null;
         return <><h2>Paused</h2><p>{RG ? `Sepak raga circle · ${RG.R.score} points, ${RG.R.touches} touches` : G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${D ? 'Daily rally · ' : ''}${G.G.club.name} · ${G.G.bo3 ? `Set ${G.G.set} · sets ${G.G.won.us}–${G.G.won.them} · ` : ''}${G.G.us}–${G.G.them}`}</p>
+        {!RG && G.G.mode === 'match' && G.G.setStyle && <p className="tk-twist" id="pStyle"><strong>Set {G.G.set} style</strong> {G.G.setStyle}</p>}
         {D && <p className={`tk-twist tk-chal${D.paid ? '' : ' tk-chal-ok'}`} id="pDaily"><strong>{D.paid ? 'Today’s go' : 'Practice'}</strong> {D.paid ? 'Leaving now counts as a loss and ends your streak. Resume to play it out.' : 'Leaving costs nothing: today’s go is already played.'}</p>}
+        {!RG && <details className="tk-pctrl" id="pCtrl"><summary>Controls</summary><ul>
+          <li><kbd>← → ↑ ↓</kbd> / <kbd>WASD</kbd> run (stand in the white ring to play automatically; gold middle = perfect)</li>
+          <li><kbd>Space</kbd> toss serve · call spike · block · skip replay</li>
+          <li>Spike aim: hold <kbd>←</kbd> or <kbd>→</kbd> with <kbd>Space</kbd> for corners, <kbd>↓</kbd> for soft drop, <kbd>↑</kbd> deep</li>
+          <li>Set: tap <kbd>↑</kbd> for high set, <kbd>↓</kbd> for quick set as the ball reaches your setter</li>
+          {P.beaten.gecko && <li><kbd>X</kbd> Dora&apos;s sunback (call early as Enzo sets)</li>}
+          {P.beaten.heron && <li><kbd>Space</kbd> again on gold serve ring: kuda serve</li>}
+          {P.beaten.siamese && <li><kbd>Space</kbd> on lit blue ring: dive save</li>}
+          {P.beaten.peacock && <li><kbd>↑</kbd> + <kbd>Space</kbd> on gold lane: double block (never on soft drops)</li>}
+          {P.beaten.sunbear && <li><kbd>T</kbd> timeout (once a match)</li>}
+          {P.beaten.elephant && <li><kbd>←</kbd> / <kbd>→</kbd> fresh tap when cyan arrow flashes: feint</li>}
+          {P.beaten.gaur && <li><kbd>B</kbd> sub in bench teammate (once a set)</li>}
+          <li><kbd>M</kbd> mute sound · <kbd>Esc</kbd> / <kbd>P</kbd> pause</li>
+        </ul></details>}
         <div className="tk-row"><button className="tk-go" type="button" id="pR" onClick={togglePause}>Resume</button><button type="button" id="pQ" onClick={leave}>{RG ? 'Leave the circle' : D?.paid ? 'Leave (counts as a loss)' : `Leave ${G.G.mode === 'drill' ? 'training' : 'match'}`}</button></div></>; }
       case 'raga': return <RagaCard best={P.raga} mate={G.mateSel().name} onStart={startRaga} onBack={() => { focusRef.current = 'mRaga'; menu(); }} />;
       case 'ragaDone': return <RagaDone r={over.r} onAgain={startRaga} onMenu={menu} />;
@@ -545,9 +598,26 @@ export default function TakrawPage() {
   };
 
   const gs = G?.G, meterF = gs ? Math.floor(gs.meter + 1e-6) : 0;
-  /** the stadium is on TV: a broadcast scorebug, a LIVE bug and a wipe into replays */
-  const tv = !!gs && gs.mode === 'match' && gs.venue === 'stadium' && !ragaOn;
+  /** major televised arenas: broadcast scorebug, LIVE badge and replay wipe */
+  const tv = !!gs && gs.mode === 'match' && TV_VENUES.includes(gs.venue) && !ragaOn;
   const ssn = gs ? seasonOf(gs.club.id) : 1;
+  const isSG = !!gs && gs.story && ssn >= 6;
+  const usTeam = isSG ? 'Singapore' : 'Toa Payoh';
+  const canTrain = !!G && !!P && G.proOpen() && MATES.some((m) => {
+    if (!G.mateOpen(m.id)) return false;
+    const t = P.train[m.id] || 0;
+    if (t >= trainMax(m.id) || (t >= TRAIN_CUP && !G.aseanOpen()) || (t >= TRAIN_KINGS && !G.kingsWon())) return false;
+    return P.coins >= TRAIN_COSTS[t];
+  });
+  const canBuyKit = !!G && !!P && (
+    SHOES.some((s, i) => G.shoeState(i) === 'buy' && P.coins >= s.cost)
+    || UPGRADES.some((u) => {
+      const lv = P[u.id];
+      if (lv >= u.costs.length || (lv >= u.pro && !G.proOpen()) || (u.gold != null && lv >= u.gold && !G.kingsWon())) return false;
+      if (u.opens === 'cup' ? !G.aseanOpen() : !!u.opens && !P.beaten[u.opens]) return false;
+      return P.coins >= u.costs[lv];
+    })
+  );
   return (
     <main className="tk-root" data-ready={ready ? 'true' : 'false'}>
       <div className="tk-wrap">
@@ -560,27 +630,28 @@ export default function TakrawPage() {
                 <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `${gs.daily.paid ? 'Daily rally' : 'Daily practice'} · ${gs.daily.date.split('-').reverse().join('-')}` : gs.story ? (ssn > 1 ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, ssn > 1 ? 2 : 1).join(' · ') : gs.venue === 'stadium' ? 'Stadium friendly' : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : P?.beaten.gecko ? 'Toa Payoh CC' : 'Toa Payoh CC · night league'}</div>
                 {gs && gs.mode === 'match' && gs.venue !== 'home' && <div className="tk-vrow" id="bugVenue">{gs.venue === 'stadium' ? 'Live' : gs.venue === 'tampines' || gs.venue === 'ocbc' ? 'World Cup' : gs.story && ssn === 7 ? 'King\u2019s Cup' : gs.venue === 'expo' || gs.venue === 'national' ? 'SEA Games' : gs.venue === 'nagoya' || gs.venue === 'igarena' ? 'Asian Games' : 'Away'} · {gs.story && ssn === 7 && gs.venue === 'bangkok' ? 'Bangkok' : VENUES[gs.venue].short}</div>}
                 {gs?.bo3 && gs.mode === 'match' && <div className="tk-setrow" id="bugSet"><span>Set {gs.set} of 3 · to {BO3.to}</span><span className="tk-setcols"><i>Sets</i><i>Pts</i></span></div>}
-                <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">{gs?.bo3 && gs.mode === 'match' ? 'Toa Payoh' : `Dora · Enzo · ${gs?.mateNow.name ?? 'Tupai'}`}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} />{gs?.bo3 && gs.mode === 'match' && <i className="tk-setw" id="usSets" title="Sets won">{gs.won.us}</i>}<b id="usS">{gs?.us ?? 0}</b></div>
+                <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">{gs?.bo3 && gs.mode === 'match' ? usTeam : `Dora · Enzo · ${gs?.mateNow.name ?? 'Tupai'}`}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} />{gs?.bo3 && gs.mode === 'match' && <i className="tk-setw" id="usSets" title="Sets won">{gs.won.us}</i>}<b id="usS">{gs?.us ?? 0}</b></div>
                 <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs ? (gs.bo3 && gs.mode === 'match' || gs.club.name.length > 22 ? gs.club.short : gs.club.name) : 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} />{gs?.bo3 && gs.mode === 'match' && <i className="tk-setw" id="thSets" title="Sets won">{gs.won.them}</i>}<b id="thS">{gs?.them ?? 0}</b></div>
                 {gs?.daily && gs.mode === 'match' && (() => { const dg = gs.daily.goal, got = Math.max(0, G!.challengeGot(dg.stat)), ok = got >= dg.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugGoal" title={dg.txt}><span>Goal</span>{CH_LABEL[dg.stat] ?? dg.stat} {dg.stat === 'margin' ? `+${got}` : chShown(dg.stat, got, dg.n)}/{dg.stat === 'margin' ? `+${dg.n}` : dg.n}{ok ? ' ✓' : ''}</div>; })()}
                 {gs?.story && gs.mode === 'match' && CHALLENGES[gs.club.id] && (() => { const ch = CHALLENGES[gs.club.id], got = Math.max(0, G!.challengeGot(ch.stat)), ok = got >= ch.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugChal" title={ch.txt}><span>Coach</span>{CH_LABEL[ch.stat] ?? ch.stat} {ch.stat === 'sets' ? (gs.won.them ? 'gone' : `${gs.won.us}/2`) : ch.stat === 'margin' ? `+${got}` : chShown(ch.stat, got, ch.n)}{ch.stat === 'sets' ? '' : '/'}{ch.stat === 'sets' ? '' : ch.stat === 'margin' ? `+${ch.n}` : ch.n}{ok ? ' ✓' : ''}</div>; })()}
                 <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
                 {gs && gs.mode === 'match' && gs.run && G!.timeoutOpen() && <button type="button" className={`tk-to${gs.toLeft > 0 ? ' tk-to-on' : ''}`} id="toBtn" disabled={gs.toUsed || gs.over || !!gs.brk} onPointerDown={(e) => e.stopPropagation()} onClick={() => { G!.timeout(); flush(); stageRef.current?.focus(); }} title="Once a match: bigger perfect spots and their blockers start again">{gs.toLeft > 0 ? `Timeout · ${gs.toLeft} rall${gs.toLeft === 1 ? 'y' : 'ies'} left` : gs.toUsed ? 'Timeout used' : <>Timeout <kbd>T</kbd></>}</button>}
-                {gs && gs.mode === 'match' && gs.run && G!.benchOpen() && (() => { const bm = G!.benchMate(); return <button type="button" className={`tk-to tk-sub${gs.subNext ? ' tk-to-on' : ''}`} id="subBtn" disabled={!G!.subOpen() || gs.subNext || (gs.subUsed && !gs.brk)} onPointerDown={(e) => e.stopPropagation()} onClick={() => { G!.sub(); flush(); stageRef.current?.focus(); }} title="Once a set: your bench teammate comes on from the next rally">{!bm ? 'Sub · no bench picked' : gs.subNext ? `Sub · ${bm.name} on next rally` : gs.subUsed && !gs.brk ? (gs.bo3 ? 'Sub used this set' : 'Sub used') : <>Sub {bm.name} <kbd>S</kbd></>}</button>; })()}
+                {gs && gs.mode === 'match' && gs.run && G!.benchOpen() && (() => { const bm = G!.benchMate(); return <button type="button" className={`tk-to tk-sub${gs.subNext ? ' tk-to-on' : ''}`} id="subBtn" disabled={!G!.subOpen() || gs.subNext || (gs.subUsed && !gs.brk)} onPointerDown={(e) => e.stopPropagation()} onClick={() => { G!.sub(); flush(); stageRef.current?.focus(); }} title="Once a set: your bench teammate comes on from the next rally">{!bm ? 'Sub · no bench picked' : gs.subNext ? `Sub · ${bm.name} on next rally` : gs.subUsed && !gs.brk ? (gs.bo3 ? 'Sub used this set' : 'Sub used') : <>Sub {bm.name} <kbd>B</kbd></>}</button>; })()}
+                {gs && gs.mode === 'match' && gs.run && gs.iceLeft > 0 && <div className="tk-ice" id="iceBadge">Ice box · {gs.mateNow.name} +1 lv · {gs.iceLeft} left</div>}
               </div>
               {ragaOn && ragaRef.current && <RagaBug g={ragaRef.current} />}
               <div className="tk-heads"><div className="tk-call" id="call" ref={callRef} aria-live="polite" /><div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" /></div>
               {count > 0 && <div className="tk-count" id="ragaCount" role="status"><small>Get ready</small>{count}</div>}
               {tv && !replay && gs?.run && <div className="tk-live" id="live"><span className="tk-dot" />Live</div>}
               {tv && replay && <div className="tk-wipe" id="wipe" />}
-              {gs?.brk && gs.run && !replay && <div className="tk-setbrk" id="setBrk" role="status"><small>End of set {gs.brk.n}</small><strong>Set {gs.brk.n} to {gs.brk.us ? 'Toa Payoh' : `the ${gs.club.short}`}</strong><span className="tk-sb-score">{gs.brk.a}–{gs.brk.b}</span><small>Sets · Toa Payoh {gs.won.us} · {gs.club.short} {gs.won.them}</small><small>Set {gs.brk.n + 1}: {gs.brk.next === 'us' ? 'Toa Payoh serve' : `the ${gs.club.short} serve`} first</small></div>}
+              {gs?.brk && gs.run && !replay && <div className="tk-setbrk" id="setBrk" role="status"><small>End of set {gs.brk.n}</small><strong>Set {gs.brk.n} to {gs.brk.us ? usTeam : `the ${gs.club.short}`}</strong><span className="tk-sb-score">{gs.brk.a}–{gs.brk.b}</span><small>Sets · {usTeam} {gs.won.us} · {gs.club.short} {gs.won.them}</small><small>Set {gs.brk.n + 1}: {gs.brk.next === 'us' ? `${usTeam} serve` : `the ${gs.club.short} serve`} first</small>{gs.brk.nextStyle && <p className="tk-sb-style" id="setBrkStyle">{gs.brk.nextStyle}</p>}</div>}
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
               <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : over?.k === 'raga' ? ' tk-rcard' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
-            {ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? <RagaHelp /> : <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span id="helpYou">You play whoever the ball is coming to: the YOU tag names them and their job</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span>{P?.beaten.heron && <span id="helpKuda"><kbd>Space</kbd> again on the gold ring: the kuda serve</span>}{P?.beaten.siamese && <span id="helpDive"><kbd>Space</kbd> as the ring lights up blue: the dive save</span>}{P?.beaten.sunbear && <span id="helpTimeout"><kbd>T</kbd> or the Timeout button: once a match, bigger perfect spots and their blockers start again</span>}{P?.beaten.peacock && <span id="helpDblock">Block: hold <kbd>↑</kbd> as you press <kbd>Space</kbd> for the double block, never against a soft drop</span>}{P?.beaten.elephant && <span id="helpFeint">Feint: once their blocker jumps for your spike, tap the other arrow, the one the cyan band shows (<kbd>←</kbd> or <kbd>→</kbd>)</span>}{P?.beaten.gaur && <span id="helpSub"><kbd>S</kbd> between points or the Sub button: once a set, your bench teammate comes on from the next rally</span>}{P?.beaten.gecko && <span id="helpSun"><kbd>X</kbd> Dora&apos;s sunback: call it early, as Enzo sets</span>}<span id="helpAim">Spike: hold <kbd>←</kbd> or <kbd>→</kbd> as you press <kbd>Space</kbd> for a corner, <kbd>↓</kbd> for a soft drop</span><span id="helpSet">Setting: tap <kbd>↑</kbd> as the ball reaches your setter for a high set, <kbd>↓</kbd> for a quick set</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause{P?.beaten.gecko ? <>, <kbd>X</kbd> the sunback</> : null}{P?.beaten.sunbear ? <>, <kbd>Y</kbd> the timeout</> : null}{P?.beaten.gaur ? <>, <kbd>LB</kbd> or <kbd>RB</kbd> the sub</> : null}</span></div>}
+            {ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? <RagaHelp /> : <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span id="helpYou">You play whoever the ball is coming to: the YOU tag names them and their job</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span>{P?.beaten.heron && <span id="helpKuda"><kbd>Space</kbd> again on the gold ring: the kuda serve</span>}{P?.beaten.siamese && <span id="helpDive"><kbd>Space</kbd> as the ring lights up blue: the dive save</span>}{P?.beaten.sunbear && <span id="helpTimeout"><kbd>T</kbd> or the Timeout button: once a match, bigger perfect spots and their blockers start again</span>}{P?.beaten.peacock && <span id="helpDblock">Block: hold <kbd>↑</kbd> as you press <kbd>Space</kbd> for the double block, never against a soft drop</span>}{P?.beaten.elephant && <span id="helpFeint">Feint: once their blocker jumps for your spike, tap the other arrow, the one the cyan band shows (<kbd>←</kbd> or <kbd>→</kbd>)</span>}{P?.beaten.gaur && <span id="helpSub"><kbd>B</kbd> or the Sub button: once a set, your bench teammate comes on from the next rally</span>}{P?.beaten.gecko && <span id="helpSun"><kbd>X</kbd> Dora&apos;s sunback: call it early, as Enzo sets</span>}<span id="helpAim">Spike: hold <kbd>←</kbd> or <kbd>→</kbd> as you press <kbd>Space</kbd> for a corner, <kbd>↓</kbd> for a soft drop</span><span id="helpSet">Setting: tap <kbd>↑</kbd> as the ball reaches your setter for a high set, <kbd>↓</kbd> for a quick set</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause{P?.beaten.gecko ? <>, <kbd>X</kbd> the sunback</> : null}{P?.beaten.sunbear ? <>, <kbd>Y</kbd> the timeout</> : null}{P?.beaten.gaur ? <>, <kbd>LB</kbd> or <kbd>RB</kbd> the sub</> : null}</span></div>}
           </div>
           <aside className="tk-panel">
-            <div className="tk-tabs">{([['tTeam', 'team', 'Teammate'], ['tKit', 'kit', 'Kit'], ['tSet', 'set', 'Settings']] as const).map(([id, t, label]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}</button>)}</div>
+            <div className="tk-tabs">{([['tTeam', 'team', 'Teammate', canTrain], ['tKit', 'kit', 'Kit', canBuyKit], ['tSet', 'set', 'Settings', false]] as const).map(([id, t, label, dot]) => <button key={id} id={id} type="button" className={tab === t ? 'tk-on' : ''} onClick={() => setTab(t)}>{label}{dot && <span className="tk-dot-buy" title="Affordable upgrade available" aria-hidden="true" />}</button>)}</div>
             <p className="tk-coins" id="coins">{P ? P.coins + ' coins' : ''}</p>
             <div id="side">{side()}</div>
           </aside>
@@ -592,14 +663,18 @@ export default function TakrawPage() {
 }
 
 /** the result screen's numbers: this match on the left, the club's bests on the right */
-function StatSheet({ o }: { o: Extract<Over, { k: 'result' }> }) {
+function StatSheet({ o, P }: { o: Extract<Over, { k: 'result' }>; P: ReturnType<Takraw['snapshot']> extends unknown ? Takraw['P'] : never }) {
   const st = o.st, nb = (k: keyof Best) => o.newBest.includes(k) ? <em className="tk-nb">New best</em> : null;
   const acc = st.touches + st.misses ? Math.round(st.perfect / (st.touches + st.misses) * 100) : 0;
   const winners = st.kills + st.drops + st.aces + st.stuffs + st.gunting + (st.sunbacks || 0);   // kuda aces are in aces
   const rows: [string, string | number, ReactNode?][] = [
     ['Perfect touches', `${st.perfect} (${acc}%)`, nb('perfect')],
     ['Longest rally', `${st.longest} touches`, nb('rally')],
-    ['Kills', st.kills], ['Soft drops', st.drops], ['Aces', st.aces], ['Stuff blocks', st.stuffs], ['Gunting', st.gunting], ['Sunbacks', st.sunbacks || 0], ['Kuda serves', `${st.kudas || 0} (${st.kudaAces || 0} aces)`], ['Dive saves', st.dives || 0], ['Double blocks', st.dblocks || 0], ['Feints', st.feints || 0],
+    ['Kills', st.kills], ['Soft drops', st.drops], ['Aces', st.aces], ['Stuff blocks', st.stuffs], ['Gunting', st.gunting], ['Sunbacks', st.sunbacks || 0],
+    ...(P.beaten.heron || st.kudas ? [['Kuda serves', `${st.kudas || 0} (${st.kudaAces || 0} aces)`] as [string, string]] : []),
+    ...(P.beaten.siamese || st.dives ? [['Dive saves', st.dives || 0] as [string, number]] : []),
+    ...(P.beaten.peacock || st.dblocks ? [['Double blocks', st.dblocks || 0] as [string, number]] : []),
+    ...(P.beaten.elephant || st.feints ? [['Feints', st.feints || 0] as [string, number]] : []),
     ['Digs', st.digs], ['Missed kicks', st.misses],
   ];
   const m = o.best.margin;
@@ -610,5 +685,5 @@ function StatSheet({ o }: { o: Extract<Over, { k: 'result' }> }) {
       <dl><div><dt>Score</dt><dd>{m > 0 ? `Won by ${m}` : m === 0 ? 'Level' : `Lost by ${-m}`}</dd></div>
         <div><dt>Longest rally</dt><dd>{o.best.rally}</dd></div><div><dt>Perfect touches</dt><dd>{o.best.perfect}</dd></div></dl></div>
   </div>
-  <p className="tk-legend" id="rLegend"><b>Kills</b> spikes they could not return · <b>Soft drops</b> short spikes just over the net · <b>Stuff blocks</b> blocks straight back down · <b>Gunting</b> the scissor-kick spike a full Sepak meter gives · <b>Sunbacks</b> Dora&apos;s backward horse-kick spike · <b>Kuda serves</b> the horse-kick serve, Space again on the gold ring · <b>Dive saves</b> out-of-reach spikes kept alive, Space as the ring lights up blue · <b>Double blocks</b> stuff blocks made with two at the net, ↑ held as you press Space</p></>;
+  <p className="tk-legend" id="rLegend"><b>Kills</b> spikes they could not return · <b>Soft drops</b> short spikes just over the net · <b>Stuff blocks</b> blocks straight back down · <b>Gunting</b> the scissor-kick spike a full Sepak meter gives · <b>Sunbacks</b> Dora&apos;s backward horse-kick spike · <b>Kuda serves</b> the horse-kick serve, Space again on the gold ring · <b>Dive saves</b> out-of-reach spikes kept alive, Space as the ring lights up blue · <b>Double blocks</b> stuff blocks made with two at the net, ↑ held as you press Space · <b>Feints</b> spikes switched past an early blocker, tap the other arrow</p></>;
 }

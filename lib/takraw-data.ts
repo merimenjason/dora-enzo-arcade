@@ -61,8 +61,8 @@ export const HINT = {
   timeout: 'press T or the Timeout button, once a match',
   /** the feint (season eight): after Space calls the spike, ← or → while their blocker is in the air */
   feint: 'call the spike with Space, and when a cyan arrow flashes over their blocker, tap the other arrow, the one it shows, to switch lanes',
-  /** the sub (season nine): S between points, or the on-screen button any time, once a set; it takes effect from the next rally */
-  sub: 'press S between points, or the Sub button, once a set: your bench teammate comes on from the next rally',
+  /** the sub (season nine): B, a gamepad shoulder button, or the on-screen button any time, once a set; it takes effect from the next rally */
+  sub: 'press B, or the Sub button, once a set: your bench teammate comes on from the next rally',
 };
 export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub';
 
@@ -849,17 +849,17 @@ CHALLENGES.gaur = { txt: 'Win the gold in style: win the final by 3 or more.', s
    league already taught, and each answers to a teammate's "Pick when" line. */
 export const ASIA: Club[] = [
  {id:'markhor', name:'Lahore Markhor', short:'Markhor', spr:'markhor', hm:1.55, col:'#6b4226', cap:'Zaman', capImg:'/takraw/cap-markhor.jpg',
-  twist:'Two faces: in set one, fakes and a lane that drifts late; in set two they stop faking and read Dora’s spikes. Bench a teammate for set two and sub them in (S).',
+  twist:'Two faces: in set one, fakes and a lane that drifts late; in set two they stop faking and read Dora’s spikes. Bench a teammate for set two and sub them in (B).',
   quick:'Fakes, and a lane that drifts late.',
   p:{dig:0.94, srv:.97, guess:.85, stuff:.8, err:.007, drop:.2, spikeT:0.32, aim:0.95, spd:4.8, fake:.45, retarget:true, power:.15},
   sets:[{txt:'Set two: the Markhor stop faking and start reading Dora’s spikes.', p:{dig:0.94, srv:.97, guess:.99, stuff:.97, err:.007, drop:.2, spikeT:0.32, aim:0.95, spd:4.8, power:.15}}]},
  {id:'loris', name:'Colombo Slender Lorises', short:'Lorises', spr:'loris', hm:1.0, col:'#b39ae6', cap:'Nimal', capImg:'/takraw/cap-loris.jpg',
-  twist:'Big eyes: in set one, soft drops and spikes into the gaps between your players; in set two, either loris spikes, fast and away from Dora. Bench a teammate for set two and sub them in (S).',
+  twist:'Big eyes: in set one, soft drops and spikes into the gaps between your players; in set two, either loris spikes, fast and away from Dora. Bench a teammate for set two and sub them in (B).',
   quick:'Big eyes: soft drops, and spikes into the gaps between your players.',
   p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.006, drop:.45, spikeT:0.32, aim:0.995, spd:5.0, power:.15},
   sets:[{txt:'Set two: either loris spikes now, fast and into the lane away from Dora.', p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.006, drop:.1, spikeT:0.28, aim:0.99, spd:5.0, twoHitters:true, power:.15}}]},
  {id:'goldmonkey', name:'Hangzhou Golden Monkeys', short:'Golden Monkeys', spr:'goldmonkey', hm:1.3, col:'#18bfd6', cap:'Jin', capImg:'/takraw/cap-goldmonkey.jpg',
-  twist:'Acrobats: in set one they dig almost everything, so the rallies go long; in set two, the fastest spikes of the Games. Bench a teammate for set two and sub them in (S).',
+  twist:'Acrobats: in set one they dig almost everything, so the rallies go long; in set two, the fastest spikes of the Games. Bench a teammate for set two and sub them in (B).',
   quick:'Acrobats: they dig almost everything, so the rallies go long.',
   p:{dig:0.995, srv:.975, guess:.88, stuff:.85, err:.004, drop:.2, spikeT:0.34, aim:0.95, spd:5.3, power:.15},
   sets:[{txt:'Set two: the Golden Monkeys spike faster than anyone at the Games.', p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.005, drop:.15, spikeT:0.23, aim:0.97, spd:5.0, power:.15}}]},
@@ -897,16 +897,16 @@ export const ASIA_INVITE: Line[] = [
 /* the coach's card for the bench, played after the call-up; its first use is guided in the first match */
 export const BENCH_CARD: Line[] = [
   ['coach','The bench. In the Teammate tab, pick a second teammate for the bench, next to the one on court. Only the one on court uses their perk.'],
-  ['coach','Once a set, press S between points, or the Sub button under the score: your bench teammate comes on from the next rally, and the other one sits on the bench.'],
+  ['coach','Once a set, press B, or the Sub button under the score: your bench teammate comes on from the next rally, and the other one sits on the bench.'],
   ['coach','These teams change their style between sets. Read what set two brings, and sub in the teammate whose “Pick when” fits it. The ice box in the Kit tab keeps a fresh sub sharper for their first rallies.']];
 
 STORY.markhor = {title:'The Asian Games · Group week 1 · Two faces, Lahore', intro:[
   ['coach','Nagoya, Japan. The Asian Games. Every match is best of three sets, like the cup. First, Pakistan: the Lahore Markhor.'],
   ['cap','Zaman. In set one we fake. In set two we read you. We have two faces, Singapore, and both are proud.'],
   ['batu','Fakes and a drifting lane in set one. Put me on court: I see them coming.'],
-  ['wichien','In set two they read Dora’s spikes. Put me on the bench in the Teammate tab, and sub me in when set two starts: S, or the Sub button.']],
+  ['wichien','In set two they read Dora’s spikes. Put me on the bench in the Teammate tab, and sub me in when set two starts: B, or the Sub button.']],
   win:[['cap','Two faces, and you had an answer for both. Well played, Singapore.'],['coach','One down. Next week, Sri Lanka: the Colombo Slender Lorises.']],
-  lose:[['coach','Batu on court for their fakes, Wichien on the bench for their reading. Sub him in when set two starts: S, or the Sub button. Again.']]};
+  lose:[['coach','Batu on court for their fakes, Wichien on the bench for their reading. Sub him in when set two starts: B, or the Sub button. Again.']]};
 STORY.loris = {title:'The Asian Games · Group week 2 · Big eyes, Colombo', intro:[
   ['coach','Week two. The Slender Lorises, from Colombo. They look sleepy. They are not.'],
   ['cap','Nimal. Um. Hello. In set one we place the ball. In set two we hit it, quite fast. Sorry in advance.'],

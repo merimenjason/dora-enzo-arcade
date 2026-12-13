@@ -11,7 +11,7 @@ const HOR = 300, CAM = 6.6, F = 1107, CAMH = 2.02;
 export function rproj(x: number, z: number, h = 0) { const s = F / (z + CAM); return { x: 768 + x * s, y: HOR + (CAMH - h) * s, ppm: s }; }
 
 export function loadRaga(mateSpr: string) {
-  const ps: Promise<boolean>[] = [loadImg('voiddeck', '/takraw/raga-voiddeck.jpg'), loadImg('ball', '/takraw/ball.webp')];
+  const ps: Promise<boolean>[] = [loadImg('voiddeck', '/takraw/raga-voiddeck.jpg'), loadImg('ball', '/takraw/ball.webp'), loadImg('ballpro', '/takraw/ballpro.webp')];
   for (const [k, poses] of Object.entries(RAGA_ART)) for (const p of poses) ps.push(loadImg(`raga-${k}-${p}`, `/takraw/raga-${k}-${p}.webp`));
   for (const s of ['dora', 'enzo', mateSpr]) for (const p of ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'dig', 'sad', 'cheer']) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
   for (const k of WATCHERS) for (const p of CROWD_POSES) ps.push(loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`));
@@ -38,24 +38,26 @@ function drawActor(cx: CanvasRenderingContext2D, v: RagaActorView) {
   cx.save(); cx.translate(p.x, p.y - v.bob * 1.5); if (v.flip < 0) cx.scale(-1, 1);
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
 }
-function drawBall(cx: CanvasRenderingContext2D, b: { x: number; z: number; h: number; spin: number; on: boolean }) {
+function drawBall(cx: CanvasRenderingContext2D, b: { x: number; z: number; h: number; spin: number; on: boolean; pro?: boolean }) {
   if (!b.on) return;
   const g = rproj(b.x, b.z), r = .11 * g.ppm * 1.3;
   cx.fillStyle = 'rgba(40,20,10,.35)'; cx.beginPath(); cx.ellipse(g.x, g.y, r * .9, r * .3, 0, 0, 7); cx.fill();
   const p = rproj(b.x, b.z, b.h);
-  if (IMG.ball) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(IMG.ball, -r, -r, r * 2, r * 2); cx.restore(); }
+  const im = b.pro && IMG.ballpro ? IMG.ballpro : IMG.ball;
+  if (im) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(im, -r, -r, r * 2, r * 2); cx.restore(); }
   else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
 }
-/** an ellipse on the floor, `r` metres round (x, z) */
+/** a ring of radius r metres on the floor, drawn in true perspective (so the drawn edge is the edge that counts) */
 function floorRing(cx: CanvasRenderingContext2D, x: number, z: number, r: number) {
-  const c = rproj(x, z), n = rproj(x, z - r), f = rproj(x, z + r);
-  cx.beginPath(); cx.ellipse(c.x, (n.y + f.y) / 2, r * c.ppm, Math.abs(n.y - f.y) / 2, 0, 0, 7);
+  cx.beginPath();
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, q = rproj(x + Math.cos(a) * r, z + Math.sin(a) * r); if (i) cx.lineTo(q.x, q.y); else cx.moveTo(q.x, q.y); }
+  cx.closePath();
 }
 function drawMarks(cx: CanvasRenderingContext2D, g: Raga) {
   const m = g.marks(), t = g.clock;
   if (m.need) {
-    const n = m.need, pulse = n.tl > 0 && n.tl < .35 ? .15 * Math.sin(t * 30) : 0;
-    cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.9)'; floorRing(cx, n.x, n.z, n.r); cx.stroke();
+    const n = m.need, p = rproj(n.x, n.z), pulse = n.tl > 0 && n.tl < .35 ? .15 * Math.sin(t * 30) : 0;
+    cx.save(); cx.lineWidth = 5; cx.strokeStyle = 'rgba(255,255,255,.9)'; floorRing(cx, n.x, n.z, n.r - 2.5 / p.ppm); cx.stroke();
     cx.fillStyle = n.inW ? `rgba(244,201,93,${.82 + pulse})` : 'rgba(244,214,140,.5)'; floorRing(cx, n.x, n.z, n.pr); cx.fill();
     cx.restore();
   }

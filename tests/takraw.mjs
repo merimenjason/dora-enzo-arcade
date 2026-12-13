@@ -1304,8 +1304,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(/fakes|drift/.test(pickOf('batu')) && /stuff/.test(pickOf('wichien')) && /gaps/.test(pickOf('henning')) && /Dora at the net/.test(pickOf('kopi')) && /step too late/.test(pickOf('haneul')), 'the court and bench pairs answer to the teammates’ Pick when lines');
   for (const [c, a, b] of [['markhor', 'Batu', 'Wichien'], ['loris', 'Henning', 'Kopi'], ['goldmonkey', 'Bima', 'Haneul'], ['snowmonkey', 'Wichien', 'Batu']]) { const t = STORY[c].intro.map(([w, x]) => `${w}: ${x}`).join(' ').toLowerCase(); ok(t.includes(a.toLowerCase()) && t.includes(b.toLowerCase()) && /bench/.test(t), `the ${c} week names ${a} on court and ${b} on the bench`); }
   // the call-up, the card, the help line, Uncle Lim
-  ok(ASIA_INVITE.some(([w]) => w === 'bima') && BENCH_CARD.every(([w]) => w === 'coach') && BENCH_CARD.some(([, t]) => /Teammate tab/.test(t) && /bench/.test(t)) && BENCH_CARD.some(([, t]) => /S between points/.test(t) && /Sub button/.test(t)), 'the call-up brings Bima, then the coach’s card: the Teammate tab, then S or the Sub button');
-  ok(/S between points/.test(HINT.sub) && /Sub button/.test(HINT.sub) && /once a set/.test(HINT.sub) && /next rally/.test(HINT.sub), 'the help line: S between points or the Sub button, once a set, from the next rally');
+  ok(ASIA_INVITE.some(([w]) => w === 'bima') && BENCH_CARD.every(([w]) => w === 'coach') && BENCH_CARD.some(([, t]) => /Teammate tab/.test(t) && /bench/.test(t)) && BENCH_CARD.some(([, t]) => /press B/.test(t) && /Sub button/.test(t)), 'the call-up brings Bima, then the coach’s card: the Teammate tab, then B or the Sub button');
+  ok(/press B/.test(HINT.sub) && /Sub button/.test(HINT.sub) && /once a set/.test(HINT.sub) && /next rally/.test(HINT.sub), 'the help line: B or the Sub button, once a set, from the next rally');
   ok(CALL.sub.length === 2 && RALLY_CALL.sub.length === 2 && [...CALL.sub, ...RALLY_CALL.sub].every((t) => VOICE[t]), 'Uncle Lim has a clip for every sub call');
   ok(['dora', 'enzo'].every((x) => !EXTRA_POSES[x]?.includes('subin')) && MATES.every((m) => EXTRA_POSES[m.spr]?.includes('subin')), 'every teammate has the sub-in pose');
   ok(['kuda', 'dblock', 'feint', 'subin'].every((x) => EXTRA_POSES.bima.includes(x)), 'and Bima has every pose the others have');
@@ -1346,20 +1346,39 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   { const g = fresh(5, s9({ mate: 'batu', bench: 'wichien' })); ok(!g.sub(), 'no sub before a match'); g.startMatch(ASIA[0], true); drain(g);
     ok(g.subOpen() && g.sub() && g.G.subNext && g.G.mateNow.id === 'batu' && g.P.mate === 'batu', 'the sub is called, and waits for the next rally'); ok(!g.sub(), 'only once'); ok(/Wichien comes on for Batu/.test(g.ticker?.text || ''), 'the ticker says who comes on');
     g.point(true, 'x'); const said = []; ok(run(g, 4, () => { for (const e of drain(g)) if (e.type === 'voice') said.push(e.line); return g.G.mateNow.id === 'wichien'; }), 'from the next rally Wichien plays');
-    eq([g.P.mate, g.P.bench, g.P.sub, g.G.subNext, g.G.subUsed], ['wichien', 'batu', true, false, true], 'and Batu sits on the bench; the save remembers the first sub');
+    eq([g.G.mateNow.id, g.benchMate()?.id, g.P.mate, g.P.bench, g.P.sub, g.G.subNext, g.G.subUsed], ['wichien', 'batu', 'batu', 'wichien', true, false, true], 'Wichien is on court and Batu on the bench for this match, while the saved starting lineup stays intact');
     ok(said.some((l) => RALLY_CALL.sub.includes(l)), 'Uncle Lim calls the substitution'); ok(g.viewNow().actors.find((a) => a.k === 'mate')?.pose === 'subin', 'Wichien comes on in the sub-in pose');
-    ok(!g.sub() && !g.subKey(), 'no second sub in the set');
+    ok(!g.sub(), 'no second sub in the set');
     for (let i = 0; i < 10; i++) g.point(true, 'x'); run(g, 2.2); ok(g.G.brk && g.G.set === 1, 'set one won: the break');
-    ok(/Set two/.test(g.ticker?.text || ''), 'the break says what set two brings: ' + g.ticker?.text);
+    ok(/Set two/.test(g.ticker?.text || '') && /Set two/.test(g.G.brk.nextStyle || ''), 'the break and banner both say what set two brings: ' + g.ticker?.text);
     ok(g.sub() && g.G.subNext, 'in the break, the next set’s sub'); run(g, 5); ok(g.G.set === 2 && g.G.subUsed, 'which counts for set two');
+    ok(/Set two/.test(g.G.setStyle), 'active set style is kept on G.setStyle for the pause screen');
     eq(g.G.club.p, ASIA[0].sets[0].p, 'set two plays the set-two style'); ok(g.G.club.id === 'markhor' && g.G.club.name === ASIA[0].name, 'and it is still the Markhor');
-    ok(run(g, 4, () => g.G.mateNow.id === 'batu'), 'Batu back on from its first rally'); }
-  // S: only between points (S is also ↓); the shoulder button any time; with no bench, nothing
+    ok(run(g, 4, () => g.G.mateNow.id === 'batu'), 'Batu back on from its first rally');
+    // finishing a match in set two restores G.club to set one's style and keeps the saved starting lineup for retries
+    for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 3);
+    eq(g.G.club.p, ASIA[0].p, 'after a set-two finish, G.club is restored to the set-one style');
+    eq([g.P.mate, g.P.bench, g.G.mateNow.id, g.benchMate()?.id], ['batu', 'wichien', 'batu', 'wichien'], 'and the saved starting lineup is unchanged after the match');
+    g.startMatch(g.G.club, true); eq(g.G.club.p, ASIA[0].p, 'retrying from G.club starts set one with set-one stats');
+    // Season 9 set-won call uses Singapore; Quick match optional Bo3 toggle works
+    for (let i = 0; i < 11; i++) g.point(true, 'x'); ok(/^Set 1 to Singapore/.test(g.ticker?.text || ''), 'Season 9 set-won call says Singapore');
+    const qbo3 = fresh(5, s9()); qbo3.startMatch(CLUBS[0], false, 'home', undefined, true); ok(qbo3.G.bo3, 'Quick match can opt into best-of-three sets');
+    // voice setting defaults true, persists, and survives reset
+    const vs = parseSave(JSON.stringify({ voice: false })); ok(vs.voice === false, 'voice setting loads from save');
+    const vg = fresh(5, vs); vg.reset(); ok(vg.P.voice === false, 'reset preserves the voice preference'); }
+  // B and the shoulder button call the sub any time; S stays purely ↓ (never accidentally subs); with no bench, nothing
   { const g = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); g.beforeStep = makeBot(g, PROF.casual, rng(6), 0, 1, 1, 1, false, 1, .7); g.startMatch(ASIA[1], false);
     ok(run(g, 30, () => g.G.rally >= 2), 'a rally under way'); g.keyDown('KeyS'); g.keyUp('KeyS'); ok(!g.G.subNext, 'S mid-rally is only ↓');
-    g.keyDown('PadSub'); g.keyUp('PadSub'); ok(g.G.subNext, 'the shoulder button calls the sub mid-rally');
-    const h = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); h.startMatch(ASIA[1], false); h.keyDown('KeyS'); ok(h.G.subNext, 'S between points calls it');
-    const n = fresh(6, s9()); n.startMatch(ASIA[1], false); ok(!n.subOpen() && !n.sub() && (n.keyDown('KeyS'), !n.G.subNext), 'no bench, no sub'); }
+    g.keyDown('KeyB'); g.keyUp('KeyB'); ok(g.G.subNext, 'B calls the sub mid-rally');
+    const h = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); h.startMatch(ASIA[1], false); h.keyDown('KeyS'); h.keyUp('KeyS'); ok(!h.G.subNext, 'S between points never accidentally subs');
+    h.keyDown('KeyB'); h.keyUp('KeyB'); ok(h.G.subNext, 'B between points calls it');
+    const pad = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); pad.startMatch(ASIA[1], false); pad.keyDown('PadSub'); pad.keyUp('PadSub'); ok(pad.G.subNext, 'the shoulder button calls the sub');
+    const n = fresh(6, s9()); n.startMatch(ASIA[1], false); ok(!n.subOpen() && !n.sub() && (n.keyDown('KeyB'), !n.G.subNext), 'no bench, no sub'); }
+  // rival serves play the kick sfx
+  { const g = fresh(6, s9()); g.startMatch(CLUBS[1], false); g.point(false, 'x'); drain(g);
+    let kicked = false;
+    for (let k = 0; k < 120 * 4 && !kicked; k++) { g.step(1 / 120); if (drain(g).some((e) => e.type === 'sfx' && e.n === 'kick')) kicked = true; }
+    ok(kicked, 'a rival serve emits the kick sfx'); }
   // the guided first use: the first Asian Games match teaches the sub at the set-one break, and a match to 21 after 12 points
   { const g = fresh(7, s9({ mate: 'batu', bench: 'wichien' })); g.startMatch(ASIA[0], true); for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 2.2); ok(/New: the sub\. Wichien is on your bench/.test(g.ticker?.text || ''), 'the break teaches the sub: ' + g.ticker?.text);
     const n = fresh(7, s9()); n.startMatch(ASIA[0], true); for (let i = 0; i < 11; i++) n.point(true, 'x'); run(g, 2.2); run(n, 2.2); ok(/New: the bench\. Pick a second teammate/.test(n.ticker?.text || ''), 'with no bench, it says to pick one');
@@ -1410,8 +1429,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const d = fresh(11); d.startDrills(0); d.drillsReady(0); d.drillStart(); let dv = 0; for (let k = 0; k < 120 * 30; k++) { d.step(1 / 120); dv += drain(d).filter((e) => e.type === 'voice' && e.low).length; }
   ok(dv === 0, 'no rally talk in training');
   /* between the points (12-12-2026): the score, runs and comebacks, stats, the club, the court and Auntie Rosnah */
-  const { TALK_CLIPS, MOMENTUM, STAT_TALK, CLUB_TALK, COLOUR, BANTER, scoreTalk } = await import('../.checks/takraw-talk.js'); const { existsSync } = await import('node:fs');
+  const { TALK_CLIPS, CORE_TALK_CLIPS, matchTalkClips, MOMENTUM, STAT_TALK, CLUB_TALK, COLOUR, BANTER, scoreTalk } = await import('../.checks/takraw-talk.js'); const { existsSync } = await import('node:fs');
   for (const f of TALK_CLIPS) ok(existsSync(new URL('../public' + f, import.meta.url)), `the talk clip ${f} is on disk`);
+  ok(CORE_TALK_CLIPS.length < TALK_CLIPS.length && matchTalkClips('markhor', 'nagoya').length === 4, 'club & venue clips load per match instead of all upfront');
   for (const c of [...CLUBS, ...(await import('../.checks/takraw-data.js')).ALL_CLUBS]) ok(CLUB_TALK[c.id.replace(/2$/, '')]?.length === 2, `two lines about the ${c.name}`);
   for (const v of Object.keys(VENUES)) ok(COLOUR[v]?.length === 2, `two lines of colour at ${v}`);
   eq(scoreTalk(12, 9).clips.map((f) => f.split('/').at(-1)), ['n-a-12.mp3', 'n-b-9.mp3'], 'a score is two numbers, server first'); eq(scoreTalk(17, 17).line, 'seventeen all', 'a tie is one clip'); eq(scoreTalk(0, 0), null, 'nothing at love all');

@@ -120,4 +120,6 @@ eq([0, 1, 3, 4, 100, 400].map(coinsFor), [0, 0, 1, 1, 13, 28], 'coins for a scor
   const play = (seed) => { const g = fresh(seed); g.start(); const log = []; for (let i = 0; i < 6; i++) { if (!run(g, 5, () => g.snapshot().need)) break; const s = g.snapshot(); log.push(s.need.x.toFixed(4)); g.A.dora.x = s.need.x + .1; g.A.dora.z = s.need.z; run(g, 3, () => g.snapshot().pick); g.keyDown(i % 2 ? 'ArrowUp' : 'ArrowLeft'); run(g, 1, () => !g.snapshot().pick); g.keyUp('ArrowUp'); g.keyUp('ArrowLeft'); } return log.join() + '|' + g.R.score; };
   eq(play(11), play(11), 'a seed replays a round exactly'); ok(play(11) !== play(12), 'and another seed plays differently');
 }
+{ const proR = createRaga({ seed: 1, save: { ...freshSave(), ball: 1 } }); proR.start(); ok(proR.view().ball.pro === true, 'raga shows the competition ball when owned');
+  const plainR = createRaga({ seed: 1, save: freshSave() }); plainR.start(); ok(plainR.view().ball.pro === false, 'and the plain ball otherwise'); }
 console.log(`takraw raga rules: ${n} checks passed`);

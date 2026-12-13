@@ -215,7 +215,7 @@ export function createRaga(opts: { seed?: number; save: Save; random?: () => num
       return { k: m.k, spr: m.k === 'mate' ? mate().spr : m.k, front: m.front, x: a.x, z: a.z, h: 0, pose: poseOf(a), flip: a.flip,
         bob: a.moving ? 0 : Math.sin(clock * 4 + a.ph), me: m.k === 'dora' && R.run && !R.over, hm: m.k === 'mate' ? mate().hm : m.front ? 1.2 : 1.25 };
     });
-    return { actors, ball: { ...ball, on: ballOn }, t: clock };
+    return { actors, ball: { ...ball, on: ballOn, pro: P.ball >= 1 }, t: clock };
   }
   /** the ring under the incoming ball (white reach, gold middle while Dora stands in it), and the pass labels while she picks */
   function marks() {

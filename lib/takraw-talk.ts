@@ -38,8 +38,18 @@ export function scoreTalk(server: number, other: number): Talk | null {
   return { line: `${NUM[server]}, ${NUM[other]}`, clips: [V(`n-a-${server}`), V(`n-b-${other}`)] };
 }
 
-/** every clip a match can play from this file, for preloading and the tests */
-export const TALK_CLIPS: string[] = [...new Set([
-  ...Object.values(MOMENTUM).flat(), ...Object.values(STAT_TALK), ...Object.values(CLUB_TALK).flat(), ...Object.values(COLOUR).flat(), ...BANTER,
+/** clips shared by every match (momentum, stats, banter and score numbers); club & venue clips load per match */
+export const CORE_TALK_CLIPS: string[] = [...new Set([
+  ...Object.values(MOMENTUM).flat(), ...Object.values(STAT_TALK), ...BANTER,
 ].flatMap((t) => t.clips).concat(
   NUM.map((_, i) => V(`n-a-${i}`)), NUM.map((_, i) => V(`n-b-${i}`)), NUM.slice(1, 25).map((_, i) => V(`n-all-${i + 1}`))))];
+
+/** the club and court colour clips needed for one match, preloaded when the match starts */
+export const matchTalkClips = (clubId: string, venue: string): string[] => [
+  ...(CLUB_TALK[clubId.replace(/2$/, '')] ?? []), ...(COLOUR[venue] ?? []),
+].flatMap((t) => t.clips);
+
+/** every clip a match can play from this file, for preloading and the tests */
+export const TALK_CLIPS: string[] = [...new Set([
+  ...CORE_TALK_CLIPS, ...Object.values(CLUB_TALK).flat().flatMap((t) => t.clips), ...Object.values(COLOUR).flat().flatMap((t) => t.clips),
+])];

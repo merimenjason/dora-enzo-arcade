@@ -1469,15 +1469,17 @@ const RAGA_BOT = (plan) => {
   ok(await p.locator('#helpSub').isVisible() && /once a set/.test(await p.locator('#helpSub').innerText()), 'the help line has the sub');
   ok(await p.locator('#subBtn').isEnabled() && /Sub Wichien/i.test(await p.locator('#subBtn').innerText()), 'the Sub button under the score names Wichien'); await readable(p, 'match with the Sub button'); await shot(p, 's9-sub-button');
   await p.click('#tTeam'); ok(await p.locator('button[data-m="tupai"]').isDisabled() && await p.locator('button[data-b="kopi"]').isDisabled() && /Mid-match/.test(await p.locator('#benchNow').innerText()), 'mid-match the Teammate tab waits: the sub is the way');
-  // S between points (our serve waits for Space): the sub, from the next rally, in the sub-in pose
-  await p.locator('#stage').focus(); ok(!!(await until(p, (x) => x.run && !x.paused && x.rally === 0 && !x.need && !x.threat, 30000)), 'between points: no ball in play'); await p.keyboard.press('s');
-  let s = await tk(p); ok(s.sub.next && /on next rally/i.test(await p.locator('#subBtn').innerText()), 'S calls the sub: Wichien on next rally');
+  // B calls the sub, from the next rally, in the sub-in pose (S stays ↓ and never subs)
+  await p.locator('#stage').focus(); ok(!!(await until(p, (x) => x.run && !x.paused && x.rally === 0 && !x.need && !x.threat, 30000)), 'between points: no ball in play');
+  await p.keyboard.press('s'); ok(!(await tk(p)).sub.next, 'S between points does not accidentally sub');
+  await p.keyboard.press('b');
+  let s = await tk(p); ok(s.sub.next && /on next rally/i.test(await p.locator('#subBtn').innerText()), 'B calls the sub: Wichien on next rally');
   await p.evaluate(BOT, casual); let pose = false, tick = false;
   for (let i = 0; i < 600 && !pose; i++) { s = await tk(p); if (!tick && /Wichien on, Batu to the bench/.test(await p.locator('#tick').innerText().catch(() => ''))) tick = true;
     if (s.sub.mate === 'wichien' && (s.sub.pose === 'subin' || /^wichien-subin$/.test(s.drawn?.actors?.mate || ''))) { pose = true; await canvasPng(p, 's9-subin'); await zoom(p, 's9-subin-zoom'); }
     await p.waitForTimeout(40); }
   ok(pose, 'Wichien comes on in the sub-in pose'); ok(tick || /Wichien/.test(await p.locator('#tick').innerText().catch(() => '')), 'the ticker says who came on');
-  sv = await saveOf(p); ok(sv.mate === 'wichien' && sv.bench === 'batu' && sv.sub, 'the save: Wichien on court, Batu on the bench, a sub made');
+  s = await tk(p); sv = await saveOf(p); ok(s.sub.mate === 'wichien' && s.sub.bench === 'batu' && sv.mate === 'batu' && sv.bench === 'wichien' && sv.sub, 'mid-match: Wichien on court and Batu on the bench, while the saved starting lineup stays Batu/Wichien');
   ok(await p.locator('#subBtn').isDisabled() && /used this set/i.test(await p.locator('#subBtn').innerText()), 'the Sub button: used this set');
   // the set break: what set two brings, and the Sub button for set two
   const br = await until(p, (x) => !!x.brk || !x.run, 400000); ok(br && br.brk, 'set one ends: the break');
@@ -1510,7 +1512,7 @@ const RAGA_BOT = (plan) => {
   await f.evaluate(BOT, good); let subs = 0;
   const r = await (async () => { const t = Date.now(); for (;;) { const x = await tk(f); if (x.brk && x.sub.open && !x.sub.next && x.overlay === '') { await f.click('#subBtn'); subs++; } if (x.overlay === 'result' || Date.now() - t > 600000) return x.overlay === 'result' ? x : null; await f.waitForTimeout(150); } })();
   ok(subs >= 1, `the Sub button was pressed in ${subs} set break(s)`);
-  if (r) { await readable(f, 'Asian Games result'); await shot(f, 's9-result'); }
+  if (r) { ok(/Feints/.test(await f.locator('#rLegend').innerText()), 'the result legend explains Feints'); await readable(f, 'Asian Games result'); await shot(f, 's9-result'); }
   if (r && r.won.us > r.won.them) {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'asiaFinale' && await f.locator('#asiaH').isVisible() && await f.locator('#asiaImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the Asian Games finale');
