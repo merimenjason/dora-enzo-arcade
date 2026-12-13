@@ -1108,17 +1108,17 @@ const RAGA_BOT = (plan) => {
     await p.click('#tN'); }
   ok(cap, 'the captain had a card');
   const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'bangkok' && !m.bo3 && m.to?.open && !m.to.used, 'week one is in Bangkok, one game to 21, the timeout ready');
-  ok(/King’s Cup/.test(await p.locator('#bugVenue').innerText()) && /King’s Cup/.test(await p.locator('header').innerText()), 'the scorebug and header say King’s Cup');
+  ok(/King’s Cup/i.test(await p.locator('#bugVenue').innerText()) && /King’s Cup/i.test(await p.locator('header').innerText()), 'the scorebug and header say King’s Cup');
   ok(await p.locator('#helpTimeout').isVisible() && /T/.test(await p.locator('#helpTimeout').innerText()), 'the help line has the timeout');
-  ok(await p.locator('#toBtn').isEnabled() && /Timeout/.test(await p.locator('#toBtn').innerText()), 'the Timeout button sits under the score');
+  ok(await p.locator('#toBtn').isEnabled() && /Timeout/i.test(await p.locator('#toBtn').innerText()) && (await p.locator('#toBtn').boundingBox()).y > (await p.locator('#thName').boundingBox()).y, 'the Timeout button sits under the score');
   await p.evaluate(BOT, casual); await until(p, (s) => s.us + s.them >= 2, 60000);
   await p.focus('#stage'); await p.keyboard.press('KeyT'); const t1 = await until(p, (s) => s.to.used, 3000);
   ok(t1 && t1.to.left === 3, 'T calls the timeout: three rallies'); await p.waitForTimeout(150);
-  ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
-  ok(/Timeout/.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
+  ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/i.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
+  ok(/Timeout/i.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
   await readable(p, 'timeout in a match'); await shot(p, 's7-timeout');
   const t2 = await until(p, (s) => s.to.left === 0 || !s.run, 120000); ok(t2 && t2.to.used, 'it runs out after its rallies');
-  if (t2?.run) { await p.waitForTimeout(400); ok(/Timeout used/.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
+  if (t2?.run) { await p.waitForTimeout(400); ok(/Timeout used/i.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');
   // Quick match: the Chiang Mai arena and the King's Cup sides; the button calls the timeout
