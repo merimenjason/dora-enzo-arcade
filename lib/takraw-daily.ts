@@ -2,7 +2,7 @@
 // time (ms since the epoch) or an SG date string ('YYYY-MM-DD'), never reads the clock, so the tests can stand
 // anywhere in time. The engine (lib/takraw-game.ts) plays the match and books it with `recordDay`; the page
 // (app/takraw/daily.tsx) draws the card and the result.
-import { CLUBS, HINT, type Club, type VenueId } from './takraw-data.js';
+import { ALL_CLUBS, CLUBS, HINT, type Club, type VenueId } from './takraw-data.js';
 
 /** Singapore is UTC+8 all year, so the day rolls over at 16:00 UTC */
 export const SG_OFFSET = 8 * 3600e3;
@@ -11,6 +11,10 @@ const DAY = 864e5;
 export const DAILY_TARGET = 11, DAILY_CAP = 13;
 /** the paid go's bonuses, on top of the usual 2 coins a point: a win, a loss, the day's goal */
 export const DAILY_WIN = 8, DAILY_LOSS = 3, DAILY_GOAL = 5;
+/** Champions Daily (endgame, unlocked once the SEA Games are won): Seasons 3–9 clubs, arenas and pro goals */
+export const CHAMP_OPENS = 'gaur';
+export const CHAMP_WIN = 12, CHAMP_LOSS = 5, CHAMP_GOAL = 8;
+export type DailyTier = 'standard' | 'champions';
 /** Uncle Lim at 10 all */
 export const DAILY_DEUCE = ['Ten all. Must win by two!'];
 
@@ -51,7 +55,30 @@ export const DAILY_GOALS: DailyGoal[] = [
   { stat: 'quick', n: 3, txt: `Play 3 quick sets: ${HINT.quick}.`, short: '3 quick sets' },
   { stat: 'high', n: 3, txt: `Play 3 high sets: ${HINT.high}.`, short: '3 high sets' },
 ];
-export interface Daily { date: string; club: Club; venue: VenueId; goal: DailyGoal; seed: number }
+export interface Daily { date: string; club: Club; venue: VenueId; goal: DailyGoal; seed: number; tier?: DailyTier }
+
+/** frozen Champions Daily pools (Seasons 3–9 clubs, venues, and pro goals achievable against every club & roof) */
+export const CHAMP_CLUBS = [
+  'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese',
+  'junglefowl', 'hawksbill', 'leopardcat', 'peacock', 'tanuki', 'redpanda',
+  'waterdeer', 'sunbear', 'hedgehog', 'snowleopard', 'persian', 'elephant',
+  'saola', 'komodo', 'douc', 'gaur', 'markhor', 'loris', 'goldmonkey', 'snowmonkey',
+];
+export const CHAMP_VENUES: VenueId[] = [
+  'stadium', 'kuching', 'bangkok', 'ubin', 'kusu', 'tekong', 'sentosa',
+  'tampines', 'ocbc', 'chiangmai', 'expo', 'national', 'nagoya', 'igarena',
+];
+export const CHAMP_GOALS: DailyGoal[] = [
+  { stat: 'kudas', n: 3, txt: `Serve 3 kuda serves: ${HINT.kuda}.`, short: '3 kuda serves' },
+  { stat: 'dives', n: 2, txt: `Make 2 dive saves: ${HINT.dive}.`, short: '2 dive saves' },
+  { stat: 'dblocks', n: 2, txt: `Stuff 2 spikes with the double block: ${HINT.dblock}.`, short: '2 double blocks' },
+  { stat: 'stuffs', n: 2, txt: 'Stuff 2 of their spikes straight back down.', short: '2 stuff blocks' },
+  { stat: 'drops', n: 2, txt: `Play 2 soft drops: ${HINT.drop}.`, short: '2 soft drops' },
+  { stat: 'gunting', n: 1, txt: 'Land a Gunting: five perfect touches fill the Sepak meter, then spike.', short: 'a Gunting' },
+  { stat: 'longest', n: 16, txt: 'Play a rally of 16 touches (both sides count).', short: 'a 16-touch rally' },
+  { stat: 'perfect', n: 14, txt: 'Make 14 perfect touches: stand in the gold middle of the ring.', short: '14 perfect touches' },
+  { stat: 'margin', n: 5, txt: 'Win by 5 or more.', short: 'win by 5' },
+];
 
 /** FNV-1a then murmur3's finaliser: a well-mixed 32-bit hash of the date */
 export function hash32(s: string) {
@@ -85,6 +112,16 @@ export function dailyOf(date: string): Daily {
   const goal = venue === 'hall' && goals[gi].stat === 'high' ? goals[(gi + 1) % goals.length] : goals[gi];
   const seed = hash32('takraw-daily:' + date) || 1;
   return { date, club: CLUBS.find((c) => c.id === id)!, venue, goal, seed };
+}
+
+/** Champions Daily: fixed match for everyone from Seasons 3–9 clubs, venues and pro goals (standard daily untouched) */
+export function champDailyOf(date: string): Daily {
+  const k = dayNo(date);
+  const id = bag(CHAMP_CLUBS, `takraw-champ:clubs:${Math.floor(k / CHAMP_CLUBS.length)}`)[((k % CHAMP_CLUBS.length) + CHAMP_CLUBS.length) % CHAMP_CLUBS.length];
+  const venue = bag(CHAMP_VENUES, `takraw-champ:courts:${Math.floor(k / CHAMP_VENUES.length)}`)[((k % CHAMP_VENUES.length) + CHAMP_VENUES.length) % CHAMP_VENUES.length];
+  const goal = bag(CHAMP_GOALS, `takraw-champ:goals:${Math.floor(k / CHAMP_GOALS.length)}`)[((k % CHAMP_GOALS.length) + CHAMP_GOALS.length) % CHAMP_GOALS.length];
+  const seed = hash32('takraw-champ-daily:' + date) || 1;
+  return { date, club: ALL_CLUBS.find((c) => c.id === id)!, venue, goal, seed, tier: 'champions' };
 }
 
 /* ---------- the save: one result a day, the streak, the day's best ---------- */
@@ -150,5 +187,6 @@ export function week(d: DailySave | undefined, today: string): Cell[] {
 /** the line to share: "Takraw daily 11-12-2026 · Macaques · won 11–7 · goal ✓ · streak 4" */
 export function shareLine(day: Daily, res: DayRes, streak: number) {
   const sc = res.r === 'won' ? `won ${res.us}–${res.them}` : res.r === 'left' ? 'left early' : `lost ${res.us}–${res.them}`;
-  return `Takraw daily ${fmtDate(day.date)} · ${day.club.short} · ${sc} · goal ${res.goal ? '✓' : '✗'} · streak ${streak}`;
+  const prefix = day.tier === 'champions' ? 'Takraw champions daily' : 'Takraw daily';
+  return `${prefix} ${fmtDate(day.date)} · ${day.club.short} · ${sc} · goal ${res.goal ? '✓' : '✗'} · streak ${streak}`;
 }

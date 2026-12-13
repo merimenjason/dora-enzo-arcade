@@ -1457,6 +1457,11 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const names = [...src.matchAll(/'((?:cheer|groan)-\d|roar|murmur)'/g)].map((m) => m[1]);
   ok(names.length >= 7, `the sound player lists the crowd clips (${names.join(', ')})`);
   for (const n of names) ok(existsSync(new URL(`../public/takraw/crowd/${n}.mp3`, import.meta.url)), `the crowd clip ${n}.mp3 is on disk`); }
+/* SEASONS registry covers all 9 seasons and every club in ALL_CLUBS in order */
+{ const { ALL_CLUBS, SEASONS, SEASON_BY_N } = await import('../.checks/takraw-data.js');
+  eq(SEASONS.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7, 8, 9], 'SEASONS lists seasons 1 to 9');
+  eq(SEASONS.flatMap((s) => s.clubs.map((c) => c.id)), ALL_CLUBS.map((c) => c.id), 'SEASONS clubs match ALL_CLUBS in order');
+  ok(SEASONS.every((s) => SEASON_BY_N[s.n] === s && s.title && s.header && s.desc), 'every season entry has title, header and desc'); }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

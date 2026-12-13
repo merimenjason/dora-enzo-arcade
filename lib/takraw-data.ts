@@ -933,3 +933,52 @@ CHALLENGES.markhor = { txt: 'Two faces, two answers: win in straight sets, 2–0
 CHALLENGES.loris = { txt: 'Wake up the wall: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
 CHALLENGES.goldmonkey = { txt: 'Outlast the acrobats: play a rally of 18 touches.', stat: 'longest', n: 18 };
 CHALLENGES.snowmonkey = { txt: 'Gold in style: win the final by 6 or more points over the sets.', stat: 'margin', n: 6 };
+
+/** declarative season registry: keeps header, league, quick match and finale routing in one place */
+export interface SeasonDef {
+  n: number;
+  title: string;
+  foldTitle: string;
+  short: string;
+  menuName: string;
+  quickTag: string;
+  header: string;
+  desc: string;
+  lockNote?: string;
+  clubs: Club[];
+  weeks: string[];
+  venues: VenueId[];
+  unlockClub?: string;
+  bo3?: boolean;
+  sg?: boolean;
+}
+export const SEASONS: SeasonDef[] = [
+  { n: 1, title: 'Night league', foldTitle: 'Season one', short: 'League', menuName: 'Week', quickTag: '', header: 'Toa Payoh CC night league · first to 21, win by two · the team that scores serves', desc: 'Seven clubs, one a week. Each plays a different way.', lockNote: 'Season two opens once you beat the Geckos.', clubs: CLUBS, weeks: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7'], venues: ['home', 'voiddeck', 'hall'] },
+  { n: 2, title: 'Night league · Season two', foldTitle: 'Season two', short: 'Season 2', menuName: 'Season two', quickTag: '', header: 'Toa Payoh CC · first to 21, win by two · the team that scores serves', desc: 'The same seven clubs, sharper, mixing the tricks you already know. 35 coins a win.', lockNote: 'The national cup opens once you beat the Geckos again.', clubs: SEASON2, weeks: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7'], venues: [], unlockClub: 'gecko' },
+  { n: 3, title: 'Season three · The national cup', foldTitle: 'Season three · The national cup', short: 'Cup', menuName: 'The cup', quickTag: ' · cup club', header: 'National inter-constituency cup · best of three sets, each to 11, win by two · the team that scores serves', desc: 'Toa Payoh CC at the Singapore Indoor Stadium, live on TV. Three knockout rounds, each best of three sets. Lose a round and you play it again. 50 coins a win.', lockNote: 'Season four, the ASEAN club invitational, opens once you win the cup final.', clubs: CUP, weeks: ROUNDS, venues: ['stadium'], unlockClub: 'gecko2', bo3: true },
+  { n: 4, title: 'Season four · The ASEAN club invitational', foldTitle: 'Season four · The ASEAN club invitational', short: 'ASEAN', menuName: 'The ASEAN invitational', quickTag: ' · ASEAN club', header: 'ASEAN club invitational · first to 21, win by two · the team that scores serves', desc: 'Four clubs from four cities. Weeks 1 and 2 at home, then Kuching and the final in Bangkok. First to 21, win by two. Lose a week and you play it again. 60 coins a win.', lockNote: 'Season five, the island tour, opens once you win the invitational final.', clubs: ASEAN, weeks: ASEAN_WEEKS, venues: ['kuching', 'bangkok'], unlockClub: 'heron' },
+  { n: 5, title: 'Season five · The island tour', foldTitle: 'Season five · The island tour', short: 'Islands', menuName: 'The island tour', quickTag: ' · island club', header: 'The island tour · first to 21, win by two · the team that scores serves', desc: 'A charity tour of Singapore’s outer islands, by bumboat: Pulau Ubin, Kusu Island, Pulau Tekong and the final on Sentosa. First to 21, win by two. Lose a week and you play it again. 70 coins a win.', lockNote: 'Season six, the World Cup at Kallang, opens once you win the island tour final.', clubs: ISLANDS, weeks: ISLAND_WEEKS, venues: ['ubin', 'kusu', 'tekong', 'sentosa'], unlockClub: 'siamese' },
+  { n: 6, title: 'Season six · The World Cup at Kallang', foldTitle: 'Season six · The World Cup at Kallang', short: 'World', menuName: 'The World Cup at Kallang', quickTag: ' · World Cup side', header: 'The World Cup at Kallang · first to 21, win by two · the team that scores serves', desc: 'Singapore hosts the World Cup: Japan, India, Korea and Myanmar. Three group weeks at Our Tampines Hub, then the final at OCBC Arena in the Sports Hub. First to 21, win by two. Lose a week and you play it again. 80 coins a win.', lockNote: 'Season seven, the King’s Cup in Thailand, opens once you win the World Cup final.', clubs: WORLD, weeks: WORLD_WEEKS, venues: ['tampines', 'ocbc'], unlockClub: 'peacock', sg: true },
+  { n: 7, title: 'Season seven · The King’s Cup, Thailand', foldTitle: 'Season seven · The King’s Cup, Thailand', short: 'King’s', menuName: 'The King’s Cup in Thailand', quickTag: ' · King’s Cup side', header: 'The King’s Cup, Thailand · first to 21, win by two · the team that scores serves', desc: 'The oldest world championship in takraw: Bremen, Kathmandu and Tehran in the Bangkok hall, then the final against the Chiang Mai Elephants under the lanterns. First to 21, win by two. Lose a week and you play it again. 90 coins a win.', lockNote: 'Season eight, the SEA Games in Singapore, opens once you win the King’s Cup final.', clubs: KINGS, weeks: KINGS_WEEKS, venues: ['chiangmai'], unlockClub: 'sunbear', sg: true },
+  { n: 8, title: 'Season eight · The SEA Games, Singapore', foldTitle: 'Season eight · The SEA Games, Singapore', short: 'SEA', menuName: 'The SEA Games in Singapore', quickTag: ' · SEA Games side', header: 'The SEA Games, Singapore · first to 21, win by two · the team that scores serves', desc: 'Singapore hosts the SEA Games, and Toa Payoh play for Singapore: Hanoi, Jakarta and Vientiane in the Expo hall, then the final against the Kelantan Seladang in the National Stadium. First to 21, win by two. Lose a week and you play it again. 100 coins a win.', lockNote: 'Season nine, the Asian Games in Nagoya, opens once you win the SEA Games final.', clubs: SEA, weeks: SEA_WEEKS, venues: ['expo', 'national'], unlockClub: 'elephant', sg: true },
+  { n: 9, title: 'Season nine · The Asian Games, Nagoya', foldTitle: 'Season nine · The Asian Games, Nagoya', short: 'Asian', menuName: 'The Asian Games in Nagoya', quickTag: ' · Asian Games side', header: 'The Asian Games, Aichi–Nagoya · best of three sets, each to 11, win by two · the team that scores serves', desc: 'The Asian Games in Aichi and Nagoya, Japan, and Toa Payoh play for Singapore: Lahore, Colombo and Hangzhou in the Nagoya hall, then the final against the Nagoya Snow Monkeys at IG Arena. Every match is best of three sets, each to 11, and each team changes its style between sets. Lose a week and you play it again. 110 coins a win.', clubs: ASIA, weeks: ASIA_WEEKS, venues: ['nagoya', 'igarena'], unlockClub: 'gaur', bo3: true, sg: true },
+];
+export const SEASON_BY_N: Record<number, SeasonDef> = Object.fromEntries(SEASONS.map((s) => [s.n, s]));
+
+/** recurring dialogue speakers (non-rival captains); rivals fall back to the active club's captain */
+export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolean }> = {
+  coach: { pic: '/takraw/coach.jpg', name: 'Cikgu Salleh · coach' },
+  duo: { pic: '/takraw/duo.jpg', name: 'Dora and Enzo', wide: true },
+  tukae: { pic: '/takraw/cap-gecko.jpg', name: 'Tukae · Toa Payoh CC' },
+  wichien: { pic: '/takraw/cap-siamese.jpg', name: 'Wichien · Toa Payoh CC' },
+  batu: { pic: '/takraw/cap-leopardcat.jpg', name: 'Batu · Toa Payoh CC' },
+  haneul: { pic: '/takraw/cap-waterdeer.jpg', name: 'Haneul · Toa Payoh CC' },
+  henning: { pic: '/takraw/cap-hedgehog.jpg', name: 'Henning · Toa Payoh CC' },
+  bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
+};
+
+/** venue prefix tag shown on talk cards and the scorebug */
+export const VENUE_TAG: Partial<Record<VenueId, string>> = {
+  stadium: 'Live', tampines: 'World Cup', ocbc: 'World Cup', chiangmai: 'King’s Cup',
+  expo: 'SEA Games', national: 'SEA Games', nagoya: 'Asian Games', igarena: 'Asian Games',
+};

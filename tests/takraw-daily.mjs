@@ -176,4 +176,23 @@ const fin = (g) => { run(g, 3); return drain(g).find((e) => e.type === 'result')
   ok(DAILY_GOALS.every((x) => x.txt && x.short && x.n > 0), 'every goal has words');
 }
 
+/* Champions daily (endgame, Seasons 3–9): separate save & streak, deterministic, standard daily untouched */
+{
+  const { CHAMP_CLUBS, CHAMP_GOALS, CHAMP_GOAL, CHAMP_VENUES, CHAMP_WIN, champDailyOf } = await import('../.checks/takraw-daily.js');
+  const cd = champDailyOf('2026-12-14');
+  ok(cd.tier === 'champions' && CHAMP_CLUBS.includes(cd.club.id) && CHAMP_VENUES.includes(cd.venue) && CHAMP_GOALS.includes(cd.goal), 'Champions daily picks from Seasons 3–9 clubs, arenas and pro goals');
+  eq(cd, champDailyOf('2026-12-14'), 'same date gives the same Champions daily');
+  const P = freshSave(), g = createTakraw({ seed: 3, save: P });
+  g.startMatch(cd.club, false, undefined, cd);
+  for (let i = 0; i < 11; i++) g.point(true, 'x', { kind: 'gunting' });
+  const r = fin(g);
+  ok(r && r.won && r.daily?.tier === 'champions' && r.daily.bonus === CHAMP_WIN, 'Champions daily pays its win bonus');
+  ok(P.champDaily?.days['2026-12-14']?.r === 'won' && !P.daily, 'Champions daily books to P.champDaily without touching P.daily');
+  ok(shareLine(cd, P.champDaily.days['2026-12-14'], 1).startsWith('Takraw champions daily 14-12-2026'), 'Champions share line has its own prefix');
+  const reloaded = parseSave(JSON.stringify(P));
+  ok(reloaded.champDaily?.days['2026-12-14']?.r === 'won', 'P.champDaily survives save/reload');
+  const gr = createTakraw({ save: reloaded }); gr.reset(); ok(!('champDaily' in gr.P), 'Reset clears champDaily');
+  ok(CHAMP_GOAL > DAILY_GOAL && CHAMP_GOALS.every((x) => x.stat !== 'high' && x.stat !== 'feints'), 'Champions goals work on every club and roof');
+}
+
 console.log(`takraw daily: ${n} checks passed`);

@@ -247,9 +247,24 @@ function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
   }
   cx.restore();
 }
-function drawFx(cx: CanvasRenderingContext2D, fx: Fx[]) {
+function drawFx(cx: CanvasRenderingContext2D, fx: Fx[], still: boolean) {
   for (const f of fx) {
     const k = f.t / f.life;
+    if (f.burst) {
+      if (still) continue;
+      const p = proj(f.x, f.z, f.h), maxR = f.r || 110, r = 14 + k * maxR, a = Math.max(0, 1 - k);
+      cx.save();
+      cx.globalAlpha = a * .32;
+      const gr = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gr.addColorStop(0, f.col || '#ffd34d'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      cx.fillStyle = gr; cx.beginPath(); cx.arc(p.x, p.y, r, 0, 7); cx.fill();
+      cx.globalAlpha = a * .9; cx.strokeStyle = f.col || '#ffd34d'; cx.lineWidth = 6 * a + 1.5;
+      cx.beginPath(); cx.arc(p.x, p.y, r, 0, 7); cx.stroke();
+      cx.globalAlpha = a * .55; cx.lineWidth = 2.5;
+      cx.beginPath(); cx.arc(p.x, p.y, r * .62, 0, 7); cx.stroke();
+      cx.restore();
+      continue;
+    }
     if (f.ring) { const p = proj(f.x, f.z, f.h); cx.strokeStyle = `rgba(255,224,130,${1 - k})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(p.x, p.y, 10 + k * 60, 0, 7); cx.stroke(); continue; }
     const p = proj(f.x, f.z); const r = (f.r! + f.vr! * f.t) * p.ppm;
     cx.fillStyle = f.col! + (.35 * (1 - k)) + ')'; cx.beginPath(); cx.ellipse(p.x, p.y - r * .2, r, r * .4, 0, 0, 7); cx.fill();
@@ -338,7 +353,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
   // the tag shows only while play is on (not behind a drill card), on the controlled player at once
   if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate, g.marks().job); } else { MARKER.k = ''; TAG.k = ''; }
-  if (live) drawFx(cx, g.fx);
+  if (live) drawFx(cx, g.fx, still);
   if (VENUES[venue].rain) drawRain(cx, view.t);
   cx.restore();
 }
