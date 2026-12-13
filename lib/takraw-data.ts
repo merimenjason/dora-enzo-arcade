@@ -629,7 +629,7 @@ CHALLENGES.sunbear = { txt: 'Stop the durian: stuff 5 of their spikes at the net
    already taught. */
 export const KINGS: Club[] = [
  {id:'hedgehog', name:'Bremen Hedgehogs', short:'Hedgehogs', spr:'hedgehog', hm:1.0, col:'#2e9e48', cap:'Henning', capImg:'/takraw/cap-hedgehog.jpg',
-  twist:'The notebook: they write down every spike and read them better as the match goes on, and they dig almost anything. When their blockers start reading you, call your timeout (T).',
+  twist:'The notebook: they write down every spike and read them better as the match goes on, and they dig almost anything. When they start stuffing your spikes, call your timeout (T).',
   p:{dig:0.985, srv:.965, guess:.86, stuff:.92, err:.008, drop:.2, spikeT:0.35, aim:0.94, spd:4.5, power:.15}},
  {id:'snowleopard', name:'Kathmandu Snow Leopards', short:'Snow Leopards', spr:'snowleopard', hm:1.45, col:'#1f4fb8', cap:'Tenzing', capImg:'/takraw/cap-snowleopard.jpg',
   twist:'Patient hunters: either leopard can spike, and they fake until they are sure. Wait for the lane, then block.',
@@ -660,8 +660,8 @@ export const KINGS_INVITE: Line[] = [
   ['coach','Three weeks in the Bangkok hall, then the final in Chiang Mai. They will study how we play. So we learn one new thing: the timeout.']];
 /* the coach's card for the timeout, played after the invitation; its first use is guided in the first match */
 export const TIMEOUT_CARD: Line[] = [
-  ['coach','The timeout. Once a match you can stop play and call everyone over. Press T, or the Timeout button under the score.'],
-  ['coach','For the next three rallies the perfect spots are bigger, and their blockers forget what they have learnt about our spikes. They have to read us all over again.'],
+  ['coach','The timeout. Once a match you can call everyone over for a word, even mid-rally. Press T, or the Timeout button under the score.'],
+  ['coach','For the next three rallies (one more for each level of the coach’s clipboard) the perfect spots are bigger, and their blockers forget what they have learnt about our spikes. They have to read us all over again.'],
   ['coach','You get one, so keep it for when they start stuffing your spikes, or when a run of points goes against us. The coach’s clipboard in the Kit tab makes it last longer.']];
 /** what the coach says in the huddle, one line a timeout in turn (no dice) */
 export const TIMEOUT_TALK = [
@@ -672,8 +672,8 @@ export const TIMEOUT_TALK = [
 STORY.hedgehog = {title:'The King’s Cup · Week 1 · The notebook, Bremen', intro:[
   ['coach','Nimibutr Stadium again, but this time it is the King’s Cup. First, the Bremen Hedgehogs from Germany.'],
   ['cap','Henning. I write down every spike you play. By the second half, I know them all.'],
-  ['haneul','He counts like me. When his blockers start reading Dora, that is when we call the timeout.'],
-  ['coach','Press T, or the button under the score. For three rallies the rings are bigger and his notebook is no use. And they dig everything, so be patient: long rallies.']],
+  ['haneul','He counts like me. When his blockers start stuffing Dora’s spikes, that is when we call the timeout.'],
+  ['coach','Press T, or the button under the score. For a few rallies the perfect spots are bigger and his notebook is no use. And they dig everything, so be patient: long rallies.']],
   win:[['cap','Ja. I must buy a new notebook. Well played.'],['coach','One down. Next week, the Snow Leopards from Kathmandu.']],
   lose:[['coach','His blockers learnt us and we kept spiking the same. Call the timeout when they start stuffing you: T, or the button. Again.']]};
 STORY.snowleopard = {title:'The King’s Cup · Week 2 · Patient hunters, Kathmandu', intro:[
@@ -696,7 +696,7 @@ STORY.elephant = {title:'The King’s Cup · Final · The memory, Chiang Mai', i
   ['tukae','Two hitters, fakes, a drifting lane, steep serves. Everything at once.'],
   ['haneul','So we save the timeout for when he remembers us. Then he must start again.']],
   win:[['cap','I will remember tonight for a very long time. Champions of the King’s Cup.'],['haneul','I counted. Every step was worth it.'],['coach','King’s Cup champions. From one void deck in Toa Payoh. Somebody call the kopi stall uncle.']],
-  lose:[['coach','So close. Save the timeout for when they start reading us, mix up the corners, and wait for the lane. Again.']]};
+  lose:[['coach','So close. Save the timeout for when they start stuffing our spikes, mix up the corners, and wait for the lane. Again.']]};
 
 CHALLENGES.hedgehog = { txt: 'Outlast the notebook: play a rally of 16 touches.', stat: 'longest', n: 16 };
 CHALLENGES.snowleopard = { txt: 'Catch the hunters: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
