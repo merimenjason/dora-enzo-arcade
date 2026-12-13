@@ -4,7 +4,7 @@
 //   node tests/takraw-bot.mjs [--quick] [--season2] [--club 0,3] [--seeds N] [--profile casual|good|idle] [--idle]
 //     [--kit mid|pro] [--venue home|voiddeck|hall|story] [--sunback 0..1] [--shoes N] [--daily [--days N] [--from YYYY-MM-DD]]
 //     [--season3] [--mate tukae] [--season4 [--kuda 0..1]] [--season5 [--dive 0..1]] [--season6 [--dblock 0..1] [--dblock-drops]]
-//     [--season7 [--timeout 0|1] [--clipboard 0..3]] [--stall 0..3]
+//     [--season7 [--timeout 0|1] [--clipboard 0..3]] [--stall 0..3] [--bus 0..3]
 // --daily plays the daily rally instead: one game to 11 a day for N days from a fixed date (never today, so CI is
 // stable), each on the day's club, court and dice, and checks wins, minutes and coins a minute against the story.
 // --season3 plays the three cup rounds as the story plays them: best of three sets to 11, at the stadium, from a save
@@ -27,7 +27,9 @@
 // spike calls the bot makes with X, early enough to count. --kit pro is the end-game kit a player has once the
 // league is won (Mizuno, level 3 of the first five upgrades, Tiger Balm, MILO and the headband at 1). --shoes N wears
 // SHOES[N] (owned for the match: a side-grade is added to `pairs`), so each pair can be set against Mizuno. --stall N
-// owns the kopi stall at level N (5% more coins a level from every match), to check coins a minute with it.
+// owns the kopi stall at level N (5% more coins a level from every match), to check coins a minute with it; --bus N
+// owns the team bus (5% more a level from away matches). --kit max is everything at its top level once the King's Cup is
+// won (the gold levels, training 7 with Lulu at 5, the match-day bag and the clubhouse at 3), so finals stay matches.
 import assert from 'node:assert/strict';
 import { createTakraw, freshSave, rng } from '../.checks/takraw-game.js';
 import { ASEAN, CLUBS as S1, CUP, ISLANDS, KINGS, WORLD, LADDER, SEASON2, SHOES, VENUE_OF } from '../.checks/takraw-data.js';
@@ -36,7 +38,13 @@ import { addDays, dailyOf, DAILY_GOALS } from '../.checks/takraw-daily.js';
 const season2 = process.argv.includes('--season2'), season3 = process.argv.includes('--season3'), season4 = process.argv.includes('--season4'), season5 = process.argv.includes('--season5'), season6 = process.argv.includes('--season6'), season7 = process.argv.includes('--season7'), CLUBS = season7 ? KINGS : season6 ? WORLD : season5 ? ISLANDS : season4 ? ASEAN : season3 ? CUP : season2 ? SEASON2 : S1;
 /** the kit a player has by season two: Asics and level 2 of the first five upgrades, about 260 coins of the 500 or so season one pays */
 export const KITS = { none: {}, mid: { shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2 },
-  pro: { shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3, balm: 1, milo: 1, band: 1 } };
+  pro: { shoes: 2, shoesOn: 2, knees: 3, tape: 3, ball: 3, sleeves: 3, drink: 3, balm: 1, milo: 1, band: 1 },
+  /** everything at its top level before the King's Cup gear (levels 5 and 3, training 5, the home court and the season kit at 3) */
+  top5: { shoes: 2, shoesOn: 2, knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, balm: 3, milo: 3, band: 3, leds: 3, stand: 3, stall: 3, pads: 3, gloves: 3, clipboard: 3,
+    train: { tupai: 5, kopi: 5, mochi: 5, lulu: 5, boon: 5, tukae: 5, wichien: 5, batu: 5, haneul: 5 } },
+  /** everything at its top level once the King's Cup is won: the gold levels 6 and 7, training 7 (Lulu 5), the match-day bag and the clubhouse at 3 */
+  max: { shoes: 2, shoesOn: 2, knees: 7, tape: 5, ball: 7, sleeves: 7, drink: 7, balm: 3, milo: 3, band: 3, leds: 3, stand: 3, stall: 3, pads: 3, gloves: 3, clipboard: 3,
+    patches: 3, watch: 3, towel: 3, gym: 3, physio: 3, bus: 3, train: { tupai: 7, kopi: 7, mochi: 7, lulu: 5, boon: 7, tukae: 7, wichien: 7, batu: 7, haneul: 7 } } };
 /** the save fields that wear SHOES[i] (and own it) */
 export const wear = (i) => i == null || Number.isNaN(i) ? {} : i < LADDER ? { shoes: i, shoesOn: i } : { shoes: LADDER - 1, shoesOn: i, pairs: [SHOES[i].look] };
 
@@ -91,12 +99,13 @@ export function makeBot(g, P, random, sun = 0, kuda = 0, dive = 0, dblock = 0, d
 
 /** one quick match from a fresh save; returns the score and the point log */
 export function play(ci, profile = 'casual', seed = 1, o = {}) {
-  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...wear(o.shoes), ...(o.stall ? { stall: o.stall } : {}), ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
+  const save = { ...freshSave(), ...KITS[o.kit || 'none'], ...wear(o.shoes), ...(o.stall ? { stall: o.stall } : {}), ...(o.bus ? { bus: o.bus } : {}), ...(o.gear || {}), ...(season2 ? { beaten: Object.fromEntries(S1.map((c) => [c.id, true])) } : {}),
     ...(season3 ? { beaten: Object.fromEntries([...S1, ...SEASON2].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
     ...(season4 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
     ...(season5 || o.open5 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP, ...ASEAN].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
     ...(season6 || o.open6 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
     ...(season7 || o.open7 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
+    ...(o.open8 ? { beaten: Object.fromEntries([...S1, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD, ...KINGS].map((c) => [c.id, true])), mate: o.mate || 'tupai' } : {}),
     ...(o.clipboard ? { clipboard: o.clipboard } : {}),
     ...(o.gloves ? { gloves: o.gloves } : {}) };
   const g = createTakraw({ seed, save }), P = PROF[profile];
@@ -121,12 +130,12 @@ export function playDailies(from, days, profile = 'casual', o = {}) {
 }
 if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--daily')) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual');
-  const from = arg('--from', '2026-12-14'), days = +arg('--days', quick ? 14 : 56), kit = arg('--kit', 'none'), stall = +arg('--stall', 0);
-  const rows = playDailies(from, days, profile, { kit, stall });
+  const from = arg('--from', '2026-12-14'), days = +arg('--days', quick ? 14 : 56), kit = arg('--kit', 'none'), stall = +arg('--stall', 0), bus = +arg('--bus', 0);
+  const rows = playDailies(from, days, profile, { kit, stall, bus });
   for (const r of rows) assert.ok(r.done && Math.max(r.us, r.them) >= 11 && Math.max(r.us, r.them) <= 13, `${r.day.date} finished to 11 (${r.us}–${r.them})`);
   const won = rows.filter((r) => r.us > r.them), mean = (a, f) => a.reduce((s, r) => s + f(r), 0) / Math.max(1, a.length);
   const mins = mean(rows, (r) => r.minutes), coins = mean(rows, (r) => r.coins), goals = rows.filter((r) => r.daily.goal).length;
-  console.log(`daily ${profile}${kit !== 'none' ? ' kit ' + kit : ''}${stall ? ' kopi stall ' + stall : ''} ${from} +${days} days: won ${won.length}/${rows.length}, mean ${mean(rows, (r) => r.us).toFixed(1)}–${mean(rows, (r) => r.them).toFixed(1)}, ${mins.toFixed(2)} min a daily (play only), goal met ${goals}/${rows.length}, ${coins.toFixed(1)} coins a paid go, ${(coins / mins).toFixed(2)} coins a minute`);
+  console.log(`daily ${profile}${kit !== 'none' ? ' kit ' + kit : ''}${stall ? ' kopi stall ' + stall : ''}${bus ? ' team bus ' + bus : ''} ${from} +${days} days: won ${won.length}/${rows.length}, mean ${mean(rows, (r) => r.us).toFixed(1)}–${mean(rows, (r) => r.them).toFixed(1)}, ${mins.toFixed(2)} min a daily (play only), goal met ${goals}/${rows.length}, ${coins.toFixed(1)} coins a paid go, ${(coins / mins).toFixed(2)} coins a minute`);
   const by = {}; for (const r of rows) { const k = r.day.club.id; by[k] ??= [0, 0]; by[k][1]++; if (r.us > r.them) by[k][0]++; }
   console.log('  by club: ' + Object.entries(by).map(([k, [w, n]]) => `${k} ${w}/${n}`).join(', '));
   const bg = {}; for (const r of rows) { const k = r.day.goal.stat; bg[k] ??= [0, 0]; bg[k][1]++; if (r.daily.goal) bg[k][0]++; }
@@ -146,7 +155,7 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const quick = process.argv.includes('--quick'), profile = process.argv.includes('--idle') ? 'idle' : arg('--profile', 'casual'), seeds = +arg('--seeds', quick ? 3 : 8);
-  const o = { stall: +arg('--stall', 0), kit: arg('--kit', 'none'), dive: +arg('--dive', 1), dblock: +arg('--dblock', 1), drops: process.argv.includes('--dblock-drops'), gloves: +arg('--gloves', 0), timeout: +arg('--timeout', 1), clipboard: +arg('--clipboard', 0), venue: arg('--venue', season2 || season3 || season4 || season5 || season6 || season7 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai'), shoes: arg('--shoes', null) == null ? null : +arg('--shoes'), kuda: +arg('--kuda', 1) };
+  const o = { stall: +arg('--stall', 0), bus: +arg('--bus', 0), kit: arg('--kit', 'none'), dive: +arg('--dive', 1), dblock: +arg('--dblock', 1), drops: process.argv.includes('--dblock-drops'), gloves: +arg('--gloves', 0), timeout: +arg('--timeout', 1), clipboard: +arg('--clipboard', 0), venue: arg('--venue', season2 || season3 || season4 || season5 || season6 || season7 ? 'story' : 'home'), sun: +arg('--sunback', 0), mate: arg('--mate', 'tupai'), shoes: arg('--shoes', null) == null ? null : +arg('--shoes'), kuda: +arg('--kuda', 1) };
   const clubs = arg('--club', null)?.split(',').map(Number) ?? CLUBS.map((_, i) => i);
   const res = {};
   for (const ci of clubs) {

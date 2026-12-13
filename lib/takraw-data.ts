@@ -16,12 +16,13 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
  *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
- *  with `note` on the locked card */
-export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: string; note?: string; group?: 'home' }
+ *  with `note` on the locked card. Levels from `gold` on (the gold levels 6 and 7) open once the King's Cup is won (the
+ *  Elephants beaten). `group` 'bag' is the match-day bag and 'club' the clubhouse */
+export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: string; note?: string; group?: 'home' | 'bag' | 'club'; gold?: number }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean;
   /** season six's power spikes: a single block stuffs them only this often (else half); a double block as usual */
@@ -55,7 +56,7 @@ export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop'
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
-  perk:'Sharp server: perfect serves are much harder to return.', train:'Each level: perfect serves come more often and are harder still to return.', best:'you want cheap points from your serve.'},
+  perk:'Sharp server: perfect serves are much harder to return.', train:'Each level: perfect serves come more often and are harder still to return. Gold levels 6 and 7: harder to return only.', best:'you want cheap points from your serve.'},
  {id:'kopi', name:'Kopi', kind:'Sugar glider', spr:'glider', img:'/takraw/mate-glider.webp', hm:1.15,
   perk:'Glides along the net: Dora’s block reaches much wider.', train:'Each level: Dora’s block reaches wider again.', best:'their spikes get past Dora at the net.'},
  {id:'mochi', name:'Mochi', kind:'Syrian hamster', spr:'hamster', img:'/takraw/mate-hamster.webp', hm:1.0,
@@ -85,11 +86,11 @@ export const LOOKS: Look[] = ['club', 'pro', 'nanyang', 'adidas', 'vans'];
 export const PROPS: UpgradeId[] = ['drink', 'balm', 'milo'];
 
 export const UPGRADES: Upgrade[] = [
- {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100], pro:3, txt:'Each level: a bigger perfect spot and longer reach on digs.'},
+ {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100,140,180], pro:3, gold:5, txt:'Each level: a bigger perfect spot and longer reach on digs. Gold levels: longer reach only.'},
  {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45,60,90], pro:3, txt:'Each level: a bigger perfect spot on every kick.'},
- {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70,80,120], pro:3, txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
- {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60,70,110], pro:3, txt:'Each level: Dora\'s block reaches wider.'},
- {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95], pro:3, txt:'Each level: the Sepak meter starts every match a little fuller.'},
+ {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70,80,120,170,220], pro:3, gold:5, txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
+ {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60,70,110,150,190], pro:3, gold:5, txt:'Each level: Dora\'s block reaches wider.'},
+ {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95,130,170], pro:3, gold:5, txt:'Each level: the Sepak meter starts every match a little fuller.'},
  {id:'balm', n:'Tiger Balm Red', img:'/takraw/balm.webp', costs:[30,60,90], pro:0, txt:'Each level: while you are behind, a bigger perfect spot on every kick.'},
  {id:'milo', n:'MILO tin', img:'/takraw/milo.webp', costs:[40,70,100], pro:0, txt:'Each level: after a Gunting, the Sepak meter keeps more of its fill.'},
  {id:'band', n:'Nike headband', img:'/takraw/band.webp', costs:[30,55,85], pro:0, txt:'Each level: your serves come off perfect more often.'},
@@ -101,11 +102,39 @@ export const UPGRADES: Upgrade[] = [
  {id:'pads', n:'Diving pads', img:'/takraw/pads.webp', costs:[60,100,150], pro:0, opens:'siamese', note:'Opens when you win the ASEAN invitational', txt:'Each level: the dive ring stays lit longer, so a dive save is easier to time.'},
  // season six: the double block's own kit, open once the island tour is won
  {id:'gloves', n:'Grip gloves', img:'/takraw/gloves.webp', costs:[70,110,160], pro:0, opens:'peacock', note:'Opens when you win the island tour', txt:'Each level: a double block stuffs the ball straight back down more often.'},
- {id:'clipboard', n:'Coach\u2019s clipboard', img:'/takraw/clipboard.webp', costs:[90,140,200], pro:0, opens:'sunbear', note:'Opens when you win the World Cup', txt:'Each level: your timeout (T) lasts one more rally.'}];
-/** teammate training: five levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
- *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`) */
-export const TRAIN_COSTS = [30, 60, 90, 120, 150];
+ {id:'clipboard', n:'Coach\u2019s clipboard', img:'/takraw/clipboard.webp', costs:[90,140,200], pro:0, opens:'sunbear', note:'Opens when you win the World Cup', txt:'Each level: your timeout (T) lasts one more rally.'},
+ // the match-day bag, once the King's Cup is won: none is another perfect spot, and each is x1 or +0 at level 0
+ {id:'patches', n:'Salonpas patches', img:'/takraw/patches.webp', costs:[60,100,150], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'bag', txt:'Each level: a dive save pops up to a teammate more often, not over the net as a free ball.'},
+ {id:'watch', n:'Polar heart-rate watch', img:'/takraw/watch.webp', costs:[70,120,180], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'bag', txt:'Each level: late in a game (from 16 points, or 6 in a game to 11), perfect touches fill the Sepak meter faster.'},
+ {id:'towel', n:'Toa Payoh CC team towel', img:'/takraw/towel.webp', costs:[50,90,130], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'bag', txt:'Each level: dry feet, so a spike that is not perfect goes into the net less often.'},
+ // the clubhouse at Toa Payoh CC, once the King's Cup is won: the same rules
+ {id:'gym', n:'Gym', img:'/takraw/gym.webp', costs:[100,160,230], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: their blockers stuff Dora\u2019s spikes 8% less often.'},
+ {id:'physio', n:'Physio room', img:'/takraw/physio.webp', costs:[90,150,220], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: every touch but a dig reaches 0.05 m further.'},
+ {id:'bus', n:'Team bus', img:'/takraw/bus.webp', costs:[120,180,250], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: 5% more coins from every match away from home.'}];
+/** teammate training: seven levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
+ *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`), the gold levels 6 and 7 once
+ *  the King's Cup is won (`TRAIN_KINGS`). A teammate in `TRAIN_MAX` stops sooner */
+export const TRAIN_COSTS = [30, 60, 90, 120, 150, 180, 210];
 export const TRAIN_CUP = 3;
+export const TRAIN_KINGS = 5;
+/** Lulu stops at level 5: her set error is already 0.03 of normal there */
+export const TRAIN_MAX: Record<string, number> = { lulu: 5 };
+export const trainMax = (id: string) => TRAIN_MAX[id] ?? TRAIN_COSTS.length;
+/** the match-day bag and the clubhouse (13-12-2026): each level's step; every one is x1 or +0 at level 0 */
+export const GEAR = {
+  /** Salonpas: a dive save pops up to a teammate this much more often a level (DIVE.up is 0.55) */
+  patch: .1,
+  /** the Polar watch: perfect touches fill the meter this much more a level, late in a game (`late` points from the target) */
+  watch: .15, late: 5,
+  /** the towel: a non-perfect spike goes into the net this much less often a level (from 5%) */
+  towel: .015,
+  /** the gym: their blockers' stuff odds on our spikes fall this share a level */
+  gym: .08,
+  /** the physio room: reach on every touch but a dig, in metres a level */
+  physio: .05,
+  /** the team bus: this share of an away match's coins a level */
+  bus: .05,
+};
 /** the stand's extra neighbours, one a level, in the order they arrive; each has the five crowd poses */
 export const STAND_CROWD = ['makcik', 'ahgong', 'student'];
 

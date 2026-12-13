@@ -19,7 +19,7 @@ export function loadSet(sprs: string[], poses: string[]) {
 /** the competition ball and the bench props, from the shop's own paintings */
 export function loadKit() { return Promise.all([loadImg('ballpro', '/takraw/ballpro.webp'), ...[...PROPS, ...HOME_PROPS].map((k) => loadImg('prop-' + k, UPGRADES.find((u) => u.id === k)!.img))]); }
 /** the home court upgrades drawn on the court, from the shop's own paintings */
-const HOME_PROPS = ['leds', 'stall'] as const;
+const HOME_PROPS = ['leds', 'stall', 'bus'] as const;
 /** what the last frame drew, for the browser tests: each actor's image key, the ball's, and the props */
 export const DRAWN: { actors: Record<string, string>; ball: string; props: string[]; crowd: string[]; at?: { x: number; y: number; r: number } } = { actors: {}, ball: '', props: [], crowd: [] };
 export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...[...CROWD, ...STAND_CROWD].flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
@@ -262,6 +262,16 @@ function drawProps(cx: CanvasRenderingContext2D, g: Takraw) {
 export const LED_SPOTS = [[{ x: 544, y: 84 }, { x: 997, y: 84 }], [{ x: 237, y: 166 }, { x: 1300, y: 166 }], [{ x: 87, y: 116 }, { x: 1450, y: 116 }]];
 /** the kopi stall (`stall`, at home only): on the floor right of our half, by the near net post */
 export const STALL_SPOT = { x: 1450, y: 694, h: 140 };
+/** the team bus (`bus`, at home only, once owned): parked out by the void deck, seen between the two right-hand pillars
+ *  over the hedge. Drawn clipped to the gap (`clip`), so the pillars and the hedge stay in front, and dimmed for the night */
+export const BUS_SPOT = { x: 1384, y: 318, h: 74, clip: { x: 1377, y: 100, w: 105, h: 194 } };
+let busNight: HTMLCanvasElement | null = null;
+function nightBus(im: HTMLImageElement) {
+  if (busNight) return busNight;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); if (!x) return im;
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,24,52,.38)'; x.fillRect(0, 0, c.width, c.height);
+  return (busNight = c);
+}
 function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
   if (g.G.venue !== 'home') return;
   const L = IMG['prop-leds'], lv = Math.min(LED_SPOTS.length, g.P.leds || 0);
@@ -283,6 +293,12 @@ function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
     const s = STALL_SPOT, w = S.width * s.h / S.height;
     cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(s.x, s.y, w * .5, s.h * .07, 0, 0, 7); cx.fill();
     cx.drawImage(S, s.x - w / 2, s.y - s.h, w, s.h); DRAWN.props.push('stall');
+  }
+  const B = IMG['prop-bus'];
+  if (B && g.P.bus > 0) {
+    const s = BUS_SPOT, c = s.clip, w = B.width * s.h / B.height;
+    cx.save(); cx.beginPath(); cx.rect(c.x, c.y, c.w, c.h); cx.clip();
+    cx.drawImage(nightBus(B), s.x, s.y - s.h, w, s.h); cx.restore(); DRAWN.props.push('bus');
   }
 }
 /** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
