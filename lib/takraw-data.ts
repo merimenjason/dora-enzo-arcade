@@ -16,7 +16,7 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** the rivals' odds of digging our spikes, times this */
   kill?: number }
 export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus' | 'oakley';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus' | 'oakley' | 'icebox';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
  *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
@@ -30,8 +30,13 @@ export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: b
   /** season eight's greedy blockers: as soon as Dora (or Enzo) calls a spike, the blocker nearest the lane it is shaped
    *  for jumps there early (see `FEINT` in the engine), and a spike into that lane is blocked unless the feint switches it */
   commit?: boolean }
-export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay }
-export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul' | 'henning';
+/** season nine's clubs change their style between sets: `sets[0]` is how they play set two, `sets[1]` a third set (set
+ *  one is `p`; with no `sets[1]` a third set is played like set one), and `txt` is what the ticker says at the break */
+export interface ClubSet { p: ClubPlay; txt: string }
+export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay; sets?: ClubSet[];
+  /** a club with `sets` plays only its set-one style in a game to 21 (Quick match, the daily): this twist says just that */
+  quick?: string }
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul' | 'henning' | 'bima';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -56,8 +61,10 @@ export const HINT = {
   timeout: 'press T or the Timeout button, once a match',
   /** the feint (season eight): after Space calls the spike, ← or → while their blocker is in the air */
   feint: 'call the spike with Space, and when a cyan arrow flashes over their blocker, tap the other arrow, the one it shows, to switch lanes',
+  /** the sub (season nine): S between points, or the on-screen button any time, once a set; it takes effect from the next rally */
+  sub: 'press S between points, or the Sub button, once a set: your bench teammate comes on from the next rally',
 };
-export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout' | 'feint';
+export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub';
 
 export const MATES: Mate[] = [
  {id:'tupai', name:'Tupai', kind:'Plantain squirrel', spr:'squirrel', img:'/takraw/mate-squirrel.webp', hm:1.2,
@@ -297,10 +304,12 @@ export const CALL: Record<CallKind, string[]> = {
  /** the first point we win while our timeout lasts (season seven) */
  timeout:['The timeout worked! Fresh plan, fresh point!', 'Whatever the coach said, it is working!'],
  /** a point we win with the feint: their blocker went up in the other lane (season eight) */
- feint:['Feint! The blocker is still up there, looking the wrong way!', 'Sold him the dummy! What a feint!'] };
+ feint:['Feint! The blocker is still up there, looking the wrong way!', 'Sold him the dummy! What a feint!'],
+ /** a point we win in the first rally after a sub comes on from the bench (season nine) */
+ sub:['The substitute makes an impact straight away!', 'Fresh legs, first rally, first point!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -314,7 +323,8 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  dive:['What a dive!','Full stretch! Still alive!','Off the floor! Keep it going!'],
  dblock:['Two up at the net!','Double block going up!','Wall of two!'],
  timeout:['Timeout, Singapore! The coach has his clipboard out.','Timeout called. Deep breath, new plan.'],
- feint:['Feint! The other way!','Oh, switched it in the air!'] };
+ feint:['Feint! The other way!','Oh, switched it in the air!'],
+ sub:['Substitution for Singapore! Fresh legs coming on.','A change from the bench. The coach has a plan.'] };
 
 /** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';
@@ -349,7 +359,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national' | 'nagoya' | 'igarena';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 /** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
@@ -375,6 +385,9 @@ export const VENUES: Record<VenueId, Venue> = {
   // National Stadium's pitch, roof closed; both have courtside seats in the painting
   expo: { id: 'expo', name: 'Hall 6, Singapore Expo', short: 'Singapore Expo', txt: 'The SEA Games group weeks, in a big hall at Singapore Expo. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-expo.webp', courtside: true },
   national: { id: 'national', name: 'the National Stadium', short: 'National Stadium', txt: 'The SEA Games final, on a court in the middle of the pitch with the roof closed. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-national.webp', courtside: true },
+  // season nine, the Asian Games: the group weeks in a city sports hall in Nagoya, the final in IG Arena by Nagoya Castle
+  nagoya: { id: 'nagoya', name: 'a sports hall in Nagoya', short: 'Nagoya sports hall', txt: 'The Asian Games group weeks, in a city sports hall in Nagoya. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-nagoya.webp', courtside: true },
+  igarena: { id: 'igarena', name: 'IG Arena, Nagoya', short: 'IG Arena, Nagoya', txt: 'The Asian Games final, in Nagoya\u2019s new arena across the park from the castle. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-igarena.webp', courtside: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -395,7 +408,7 @@ export const CUP: Club[] = [
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
 /** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+export const seasonOf = (id: string) => (ASIA.some((c) => c.id === id) ? 9 : SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
 export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70, 6: 80 };
 export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35, 6: 40 };
@@ -827,3 +840,96 @@ CHALLENGES.saola = { txt: `Fool the eager blockers: play 4 feints (${HINT.feint}
 CHALLENGES.komodo = { txt: 'Outlast the long arms: play a rally of 16 touches.', stat: 'longest', n: 16 };
 CHALLENGES.douc = { txt: 'A wall for the tricksters: stuff 3 spikes with the double block.', stat: 'dblocks', n: 3 };
 CHALLENGES.gaur = { txt: 'Win the gold in style: win the final by 3 or more.', stat: 'margin', n: 3 };
+
+/* ---------- season nine: the Asian Games, Aichi–Nagoya ---------- */
+/* Opens once the SEA Games final (the Seladang) is won. The SEA Games champions play the regu for Singapore at the
+   Asian Games in Japan: three group weeks in a sports hall in Nagoya, then the final in IG Arena. Every match is best of
+   three sets to 11, as at the cup, and each club changes its style between sets (`sets`), so a different teammate's
+   perk pays in set two. The one new thing is the bench (see `sub` in the engine). Each style only mixes tricks the
+   league already taught, and each answers to a teammate's "Pick when" line. */
+export const ASIA: Club[] = [
+ {id:'markhor', name:'Lahore Markhor', short:'Markhor', spr:'markhor', hm:1.55, col:'#6b4226', cap:'Zaman', capImg:'/takraw/cap-markhor.jpg',
+  twist:'Two faces: in set one, fakes and a lane that drifts late; in set two they stop faking and read Dora’s spikes. Bench a teammate for set two and sub them in (S).',
+  quick:'Fakes, and a lane that drifts late.',
+  p:{dig:0.94, srv:.97, guess:.85, stuff:.8, err:.007, drop:.2, spikeT:0.32, aim:0.95, spd:4.8, fake:.45, retarget:true, power:.15},
+  sets:[{txt:'Set two: the Markhor stop faking and start reading Dora’s spikes.', p:{dig:0.94, srv:.97, guess:.99, stuff:.97, err:.007, drop:.2, spikeT:0.32, aim:0.95, spd:4.8, power:.15}}]},
+ {id:'loris', name:'Colombo Slender Lorises', short:'Lorises', spr:'loris', hm:1.0, col:'#b39ae6', cap:'Nimal', capImg:'/takraw/cap-loris.jpg',
+  twist:'Big eyes: in set one, soft drops and spikes into the gaps between your players; in set two, either loris spikes, fast and away from Dora. Bench a teammate for set two and sub them in (S).',
+  quick:'Big eyes: soft drops, and spikes into the gaps between your players.',
+  p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.006, drop:.45, spikeT:0.32, aim:0.995, spd:5.0, power:.15},
+  sets:[{txt:'Set two: either loris spikes now, fast and into the lane away from Dora.', p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.006, drop:.1, spikeT:0.28, aim:0.99, spd:5.0, twoHitters:true, power:.15}}]},
+ {id:'goldmonkey', name:'Hangzhou Golden Monkeys', short:'Golden Monkeys', spr:'goldmonkey', hm:1.3, col:'#18bfd6', cap:'Jin', capImg:'/takraw/cap-goldmonkey.jpg',
+  twist:'Acrobats: in set one they dig almost everything, so the rallies go long; in set two, the fastest spikes of the Games. Bench a teammate for set two and sub them in (S).',
+  quick:'Acrobats: they dig almost everything, so the rallies go long.',
+  p:{dig:0.995, srv:.975, guess:.88, stuff:.85, err:.004, drop:.2, spikeT:0.34, aim:0.95, spd:5.3, power:.15},
+  sets:[{txt:'Set two: the Golden Monkeys spike faster than anyone at the Games.', p:{dig:0.95, srv:.975, guess:.88, stuff:.85, err:.005, drop:.15, spikeT:0.23, aim:0.97, spd:5.0, power:.15}}]},
+ {id:'snowmonkey', name:'Nagoya Snow Monkeys', short:'Snow Monkeys', spr:'snowmonkey', hm:1.4, col:'#a8329a', cap:'Kenji', capImg:'/takraw/cap-snowmonkey.jpg',
+  twist:'The hot springs: in set one they read Dora’s spikes; in set two, two hitters, fakes and a lane that drifts late; in a third set, all of it at once.',
+  quick:'The hot springs: they read Dora’s spikes, and serve steep.',
+  p:{dig:0.995, srv:.99, guess:.995, stuff:.99, err:.001, drop:.2, spikeT:0.27, aim:0.98, spd:5.3, power:.05, steep:true},
+  sets:[{txt:'Set two: the Snow Monkeys stop reading and start faking, and their lane drifts late.', p:{dig:0.995, srv:.99, guess:.9, stuff:.9, err:.001, drop:.25, spikeT:0.26, aim:0.99, spd:5.3, twoHitters:true, fake:.5, retarget:true, power:.05, steep:true}},
+   {txt:'Set three: the Snow Monkeys read your spikes and fake theirs, all at once.', p:{dig:0.995, srv:.99, guess:.98, stuff:.97, err:.001, drop:.25, spikeT:0.26, aim:0.99, spd:5.3, twoHitters:true, fake:.45, retarget:true, power:.05, steep:true}}]}];
+ALL_CLUBS.push(...ASIA);
+export const ASIA_WEEKS = ['Group week 1', 'Group week 2', 'Group week 3', 'Final'];
+VENUE_OF.markhor = 'nagoya'; VENUE_OF.loris = 'nagoya'; VENUE_OF.goldmonkey = 'nagoya'; VENUE_OF.snowmonkey = 'igarena';
+WIN_BONUS[9] = 110; CH_BONUS[9] = 55;
+/** the ice box (season nine's kit): a teammate who has just come on from the bench plays their first `rallies` rallies a
+ *  level with their perk `step` training level stronger (+0 at level 0, and nothing without a sub) */
+UPGRADES.push({id:'icebox', n:'Ice box', img:'/takraw/icebox.webp', costs:[110,160,230], pro:0, opens:'gaur', note:'Opens when you win the SEA Games', txt:'Each level: a teammate who has just come on from the bench plays 3 more rallies with their perk one training level stronger.'});
+export const ICE = { rallies: 3, step: 1 };
+
+/** Bima, the Jakarta captain, joins Toa Payoh once the SEA Games are won: an eleventh teammate. His perk is the rally's
+ *  length: at the end of every rally of `long` touches or more, won or lost, the Sepak meter fills `fill` (of its 5),
+ *  `step` more a training level */
+MATES.push({id:'bima', name:'Bima', kind:'Komodo dragon, ex-Komodos captain', spr:'bima', img:'/takraw/mate-bima.webp', hm:1.45,
+  perk:'Slow and sure: after every long rally (8 touches or more), won or lost, the Sepak meter fills by a fifth.', train:'Each level: a long rally fills the Sepak meter a little more.', best:'the rallies run long and your Sepak meter is slow to fill.'});
+MATE_OPENS.bima = { club: 'gaur', note: 'Joins Toa Payoh for the Asian Games: win the SEA Games.' };
+export const BIMA = { long: 8, fill: 1, step: .1 };
+
+/* after the SEA Games final is won the first time (or the first league visit on a save that had already won it): the
+   call-up to the Asian Games */
+export const ASIA_INVITE: Line[] = [
+  ['coach','A letter from the Singapore National Olympic Council. The Asian Games, in Aichi and Nagoya, Japan. They want the SEA Games champions to play the regu for Singapore.'],
+  ['bima','Coach. Bima, from Jakarta. At the SEA Games you were never in a hurry either. Let me come to Japan with you.'],
+  ['henning','I timed his rallies at the SEA Games: the longest of anyone. Welcome, Bima.'],
+  ['duo','Lahore, Colombo, Hangzhou, and the Nagoya Snow Monkeys! In Japan!'],
+  ['coach','Every match is best of three sets, like the cup, and these teams change how they play between sets. So we learn one new thing: the bench.']];
+/* the coach's card for the bench, played after the call-up; its first use is guided in the first match */
+export const BENCH_CARD: Line[] = [
+  ['coach','The bench. In the Teammate tab, pick a second teammate for the bench, next to the one on court. Only the one on court uses their perk.'],
+  ['coach','Once a set, press S between points, or the Sub button under the score: your bench teammate comes on from the next rally, and the other one sits on the bench.'],
+  ['coach','These teams change their style between sets. Read what set two brings, and sub in the teammate whose “Pick when” fits it. The ice box in the Kit tab keeps a fresh sub sharper for their first rallies.']];
+
+STORY.markhor = {title:'The Asian Games · Group week 1 · Two faces, Lahore', intro:[
+  ['coach','Nagoya, Japan. The Asian Games. Every match is best of three sets, like the cup. First, Pakistan: the Lahore Markhor.'],
+  ['cap','Zaman. In set one we fake. In set two we read you. We have two faces, Singapore, and both are proud.'],
+  ['batu','Fakes and a drifting lane in set one. Put me on court: I see them coming.'],
+  ['wichien','In set two they read Dora’s spikes. Put me on the bench in the Teammate tab, and sub me in when set two starts: S, or the Sub button.']],
+  win:[['cap','Two faces, and you had an answer for both. Well played, Singapore.'],['coach','One down. Next week, Sri Lanka: the Colombo Slender Lorises.']],
+  lose:[['coach','Batu on court for their fakes, Wichien on the bench for their reading. Sub him in when set two starts: S, or the Sub button. Again.']]};
+STORY.loris = {title:'The Asian Games · Group week 2 · Big eyes, Colombo', intro:[
+  ['coach','Week two. The Slender Lorises, from Colombo. They look sleepy. They are not.'],
+  ['cap','Nimal. Um. Hello. In set one we place the ball. In set two we hit it, quite fast. Sorry in advance.'],
+  ['henning','In set one they aim at the gaps between us. My notebook knows where. Start with me.'],
+  ['coach','In set two either loris spikes, into the lane away from Dora. Kopi on the bench: he glides along the net, so her block reaches wider. Sub him in for set two.']],
+  win:[['cap','You were awake the whole time. Good game, Singapore.'],['coach','Two from two. China next week: the Golden Monkeys from Hangzhou.']],
+  lose:[['coach','Henning for the gaps in set one, then Kopi on for set two, when their spikes go wide of Dora. Again.']]};
+STORY.goldmonkey = {title:'The Asian Games · Group week 3 · The acrobats, Hangzhou', intro:[
+  ['coach','The last group week. The Golden Monkeys, from Hangzhou. Win and we play the final at IG Arena.'],
+  ['cap','Jin! Set one, we dig everything, everything! Set two, we spike so fast you will still be running!'],
+  ['bima','In set one the rallies go on and on. Slow and sure: every long rally fills our Sepak meter. Start with me.'],
+  ['haneul','In set two their spikes are the fastest here. I count the steps, so you get there in time. Bench me, and sub me in for set two.']],
+  win:[['cap','Wah, you kept up! I will cheer for you in the final, Singapore!'],['coach','The final. IG Arena. The Nagoya Snow Monkeys, at home.']],
+  lose:[['coach','Bima for the long rallies in set one, then Haneul on for the fast spikes in set two. Again.']]};
+STORY.snowmonkey = {title:'The Asian Games · Final · The hot springs, IG Arena', intro:[
+  ['coach','IG Arena, Nagoya. The Asian Games final, against the home side, and the whole of Japan watching.'],
+  ['cap','Kenji. We are calm, like the hot springs. In each set we play a different way. If there is a third, we play all of them.'],
+  ['wichien','Set one, they read Dora’s spikes. Set two, fakes and a drifting lane.'],
+  ['coach','So: Wichien on court, Batu on the bench for set two. A third set is both at once, so sub again if the one on the bench would help more.']],
+  win:[['cap','The water was warm tonight, but you were warmer. Gold for Singapore. Congratulations.'],['bima','Slow and sure. All the way to Japan.'],['coach','Asian Games champions. Gold, for Singapore, from one void deck in Toa Payoh.']],
+  lose:[['coach','So close. Wichien for their reading, Batu for their fakes, and sub when the set changes. Again.']]};
+
+CHALLENGES.markhor = { txt: 'Two faces, two answers: win in straight sets, 2–0.', stat: 'sets', n: 2 };
+CHALLENGES.loris = { txt: 'Wake up the wall: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
+CHALLENGES.goldmonkey = { txt: 'Outlast the acrobats: play a rally of 18 touches.', stat: 'longest', n: 18 };
+CHALLENGES.snowmonkey = { txt: 'Gold in style: win the final by 6 or more points over the sets.', stat: 'margin', n: 6 };
