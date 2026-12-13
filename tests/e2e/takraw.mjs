@@ -1221,8 +1221,11 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'kingsFinale' && await f.locator('#kingsH').isVisible() && await f.locator('#kingsImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the King’s Cup finale');
     await readable(f, 'King’s Cup finale'); await shot(f, 'kings-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
-    await f.click('#bk'); ok(/King’s Cup champions/.test(await f.locator('#mStory').innerText()), 'the menu says King’s Cup champions');
+    await f.click('#fB'); let hg = false;
+    for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) { if (!hg && (await f.locator('.tk-who').textContent()).includes('Henning')) { hg = true; ok(await loaded(f, 'cap-hedgehog'), 'Henning speaks with his portrait'); } await f.click('#tN'); }
+    ok(hg && (await tk(f)).overlay === 'feint' && await f.locator('#feintH').isVisible(), 'then the SEA Games call-up, with Henning, and the coach\u2019s feint card');
+    await f.click('#fL'); ok((await tk(f)).overlay === 'league' && await f.locator('#s8h').isVisible() && (await saveOf(f)).seaTold, 'and on to the SEA Games league, the call-up remembered');
+    await f.click('#bk'); ok(/SEA Games in Singapore · Group week 1/.test(await f.locator('#mStory').innerText()), 'the menu points at the SEA Games');
   } else ok(false, 'good bot lost the King’s Cup final, the finale untested');
   await f.close();
   // the other three captains and their intro cards, from a save one week short of each
@@ -1236,6 +1239,125 @@ const RAGA_BOT = (plan) => {
       await q.click('#tN'); }
     ok(seen, `${who} had a card`);
     const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 28} match`); await shot(q, `s7-match-${c}`);
+    await q.close();
+  }
+}
+/* 19. season eight (13-12-2026): a save with the King's Cup won before season eight existed. The SEA Games call-up
+   and the feint card on the first league visit (once), the feint drill played the way a first-timer would (Space, then
+   the other arrow once the blocker is seen in the air), week one's story cards with Minh, the feint in the match, the help
+   line, the Expo hall and the National Stadium with the SEA Games sides in Quick match, Henning picked and trained, the
+   Oakleys bought, the locks before the King's Cup is won, the other captains, and the final won in the National Stadium
+   to its finale */
+{
+  const S7 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese', 'junglefowl', 'hawksbill', 'leopardcat', 'peacock', 'tanuki', 'redpanda', 'waterdeer', 'sunbear', 'hedgehog', 'snowleopard', 'persian'];
+  const s8 = { coins: 700, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'tupai', sunback: true, kuda: true, kudaDrill: true, dive: true, diveDrill: true, dblock: true, dblockDrill: true, timeout: true, kingsTold: true, beaten: Object.fromEntries([...S7, 'elephant'].map((c) => [c, true])) };
+  const DBL = () => { const b = window.__tkBot; let k = null; window.__tkBot = () => { b?.(); const s = window.__tk(); if (!s.run || s.overlay || s.replay) return; const t = s.threat;
+    if (t && !t.done && !t.jumped && !t.drop && t.dblOpen && k !== t.Ts && s.clock >= t.dblAt + .1) { k = t.Ts; for (const [ty, c] of [['keydown', 'ArrowUp'], ['keydown', 'Space'], ['keyup', 'Space'], ['keyup', 'ArrowUp']]) dispatchEvent(new KeyboardEvent(ty, { code: c })); } }; };
+  // a first-timer's feint: once their blocker is seen in the air (0.3 s after he commits), a fresh tap of the arrow for
+  // another lane: a key let go first, so the tap is new even if the bot was holding it to run
+  const FEINT = (react = .3) => { const b = window.__tkBot; let k = null; window.__tkBot = () => { b?.(); const s = window.__tk(); if (!s.run || s.overlay || s.replay) return; const n = s.need;
+    if (n && n.kind === 'spike' && n.cmt && n.feint == null && s.feintOpen && k !== n.Tc && s.clock >= n.cmt.at + react) { k = n.Tc; const c = n.cmt.ax < 0 ? 'ArrowRight' : n.cmt.ax > 0 ? 'ArrowLeft' : (Math.random() < .5 ? 'ArrowLeft' : 'ArrowRight');
+      for (const [ty, x] of [['keyup', c], ['keydown', c], ['keyup', c]]) dispatchEvent(new KeyboardEvent(ty, { code: x })); } }; };
+  const loaded = (q, re) => q.locator('.tk-talk img').evaluate((im, src) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && new RegExp(src).test(im.src)), re);
+  const p = await page(s8, 1);
+  ok(/SEA Games in Singapore · Group week 1/.test(await p.locator('main').innerText()), 'the menu points at the SEA Games, group week 1');
+  // the first league visit: the call-up, then the feint card; once only
+  await p.click('#mStory'); ok((await tk(p)).overlay === 'talk' && /SEA Games/.test(await p.locator('.tk-line').innerText()), 'the first league visit opens on the SEA Games call-up');
+  let hg = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!hg && (await p.locator('.tk-who').textContent()).includes('Henning')) { hg = true; ok(await loaded(p, 'cap-hedgehog'), 'Henning speaks with his portrait'); await readable(p, 'call-up, Henning'); } await p.click('#tN'); }
+  ok(hg && (await tk(p)).overlay === 'feint' && await p.locator('#feintH').isVisible() && /other arrow/.test(await p.locator('#box').innerText()), 'then the coach’s card for the feint');
+  await readable(p, 'feint card'); await shot(p, 'feint-card');
+  await p.click('#fL'); ok((await tk(p)).overlay === 'league' && await p.locator('#s8h').isVisible() && !(await p.locator('#s8lock').count()), 'To the SEA Games: the league opens on season eight');
+  ok(await p.locator('[data-c="33"]').isEnabled() && !(await p.locator('[data-c="34"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  ok((await saveOf(p)).seaTold, 'the save remembers the call-up'); await readable(p, 'league, season eight'); await shot(p, 'league-s8');
+  await p.click('#bk'); await p.click('#mStory'); ok((await tk(p)).overlay === 'league', 'the next visit goes straight to the league');
+  await p.click('#fC'); ok((await tk(p)).overlay === 'feint', 'the feint card can be read again from the league'); await p.click('#fL');
+  // the feint drill: its card, Menu, then played to the end by a first-timer, then Again
+  await p.click('#fD'); const di = await until(p, (s) => s.overlay === 'drill', 20000);
+  ok(di && /Feint drill/.test(await p.locator('.tk-who').textContent()) && !(await p.locator('#dK').count()) && !(await p.locator('.tk-prog').count()), 'the feint drill card: on its own, no Skip, no progress dots');
+  await readable(p, 'feint drill card'); await shot(p, 'feint-drill-card');
+  await p.click('#dM'); ok((await tk(p)).overlay === 'menu', 'Menu on the drill card goes to the menu');
+  await p.click('#mStory'); await p.click('#fD'); await until(p, (s) => s.overlay === 'drill', 20000); await p.click('#dS');
+  await p.evaluate(BOT, casual); await p.evaluate(FEINT); let cue = false, pose = false;
+  for (let i = 0; i < 900 && (await tk(p)).overlay !== 'feintDone'; i++) { const s = await tk(p);
+    if (!cue && s.need?.cmt && s.need.feint == null) { cue = true; await canvasPng(p, 'feint-cue'); await zoom(p, 'feint-cue-zoom'); }
+    if (!pose && Object.values(s.drawn?.actors || {}).some((a) => /^dora.*-feint$/.test(a || ''))) { pose = true; await canvasPng(p, 'feint-pose'); await zoom(p, 'feint-pose-zoom'); }
+    await p.waitForTimeout(80); }
+  ok((await tk(p)).overlay === 'feintDone' && (await saveOf(p)).feintDrill, 'three feints complete the drill, and the save keeps it');
+  ok(cue, 'their blocker committed, and the cue was up'); ok(pose, 'Dora was drawn in the feint pose');
+  await p.evaluate(() => { window.__tkBot = null; }); await readable(p, 'feint drill done'); await shot(p, 'feint-done');
+  await p.click('#fR'); ok(!!(await until(p, (s) => s.overlay === 'drill', 20000)), 'Again: the drill card once more');
+  await p.click('#dS'); await p.evaluate(BOT, casual); await p.evaluate(FEINT);
+  ok(!!(await until(p, (s) => s.overlay === 'feintDone', 180000)), 'and the drill plays again to the end');
+  await p.evaluate(() => { window.__tkBot = null; });
+  await p.click('#fDL'); ok((await tk(p)).overlay === 'league' && /Done/.test(await p.locator('#fD').innerText()), 'back to the SEA Games, the drill marked done');
+  // week one: the story cards, Minh's portrait, the challenge, the Expo hall
+  await p.click('[data-c="33"]'); ok((await tk(p)).overlay === 'talk' && /Expo/.test(await p.locator('#talkVenue').innerText()), 'week one opens on its story cards, at Singapore Expo: ' + await p.locator('#talkVenue').innerText());
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Minh/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await loaded(p, 'cap-saola'), 'Minh speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's8-captain'); }
+    if (await p.locator('#chal').count()) ok(/4 feints/.test(await p.locator('#chal').textContent()) && /50 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: 4 feints, 50 bonus coins');
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'expo' && !m.bo3 && m.feintOpen && m.commitOpen, 'week one is at the Expo, one game to 21, their blockers commit and the feint is open');
+  ok(/SEA Games/i.test(await p.locator('#bugVenue').innerText()) && /SEA Games/.test(await p.locator('header').innerText()), 'the scorebug and header say SEA Games');
+  ok(await p.locator('#helpFeint').isVisible() && /other arrow/.test(await p.locator('#helpFeint').innerText()), 'the help line has the feint');
+  await p.evaluate(BOT, casual); await p.evaluate(FEINT); let taught = false, fe = false;
+  for (let i = 0; i < 1500 && (!taught || !fe); i++) { const s = await tk(p); if (!s.run && s.overlay) break;
+    if (!taught && /New: the feint/.test(await p.locator('#tick').innerText().catch(() => ''))) { taught = true; await readable(p, 'feint taught on the ticker'); await shot(p, 's8-feint-ticker'); }
+    if (!fe && s.need?.feint != null) { fe = true; await canvasPng(p, 's8-feint-match'); }
+    await p.waitForTimeout(100); }
+  ok(taught, 'the ticker teaches the feint the first time their blocker commits'); ok(fe && (await saveOf(p)).feint, 'a feint played in the match, and the save remembers');
+  await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
+  await p.click('#pQ');
+  // Quick match: the Expo hall, the National Stadium and the SEA Games sides
+  await p.click('#mQuick'); ok(await p.locator('#qv-expo').isVisible() && await p.locator('#qv-national').isVisible() && /SEA Games side/.test(await p.locator('[data-c="26"]').textContent()) && !(await p.locator('[data-c="27"]').count()) && /King’s Cup side/.test(await p.locator('[data-c="25"]').textContent()), 'Quick match offers the Expo hall, the National Stadium and the SEA Games week 1 side');
+  await readable(p, 'quick with the SEA Games'); await shot(p, 'quick-s8');
+  for (const v of ['expo', 'national']) {
+    await p.click(`#qv-${v}`); await p.click('[data-c="26"]'); const q = await until(p, (s) => s.run, 20000);
+    ok(q && q.venue === v && !q.bo3 && q.commitOpen, `a quick match at ${v}, the blockers committing`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ'); if (v === 'expo') await p.click('#mQuick'); }
+  // the side panel: Henning joins (pick and train him), the Oakleys can be bought
+  await p.click('#tTeam'); ok(await p.locator('button[data-m="henning"]').isEnabled(), 'Henning is in the team list, open');
+  await p.click('button[data-m="henning"]'); ok((await saveOf(p)).mate === 'henning', 'and can be picked');
+  await p.click('button[data-t="henning"]'); ok((await saveOf(p)).train?.henning === 1, 'and trained, level 1'); await readable(p, 'team with Henning'); await shot(p, 'team-henning');
+  ok(/gaps/.test(await p.locator('button[data-m="henning"]').innerText()), 'his card says what he does: ' + (await p.locator('button[data-m="henning"]').innerText()).slice(0, 160));
+  await p.click('#tKit'); const ok8 = p.locator('button[data-u="oakley"]'); ok(await ok8.isEnabled() && /Oakley/.test(await ok8.innerText()), 'the Oakleys are on sale');
+  await ok8.click(); ok((await saveOf(p)).oakley === 1, 'and bought, level 1'); await readable(p, 'kit with the Oakleys'); await shot(p, 'kit-oakley');
+  await p.close();
+  { const l = await page({ ...s8, beaten: { ...s8.beaten, elephant: false } }, 1);
+    await l.click('#tTeam'); ok(await l.locator('#lock-henning').isVisible() && /King’s Cup/i.test(await l.locator('#lock-henning').innerText()), 'before the King’s Cup is won: Henning locked, saying why');
+    await l.click('#tKit'); ok(!(await l.locator('button[data-u="oakley"]').count()) && /King’s Cup/i.test(await l.locator('[data-u="oakley"]').innerText()), 'and the Oakleys locked, saying why');
+    await readable(l, 'kit, Oakleys locked'); ok(!(await l.locator('#helpFeint').count()), 'no feint help line yet');
+    await l.click('#mStory'); ok(await l.locator('#s8lock').isVisible(), 'the King’s Cup league says when the SEA Games open');
+    await l.click('[data-c="32"]'); for (let i = 0; i < 10 && (await tk(l)).overlay === 'talk'; i++) await l.click('#tN');
+    const w = await until(l, (s) => s.run, 20000); ok(w && !w.feintOpen && !w.commitOpen, 'no feint and no early blockers in a King’s Cup match'); await l.close(); }
+  // the final, with weeks 1–3 won: the National Stadium, Henning on court, then the finale
+  const f = await page({ ...s8, seaTold: true, feint: true, mate: 'henning', beaten: { ...s8.beaten, saola: true, komodo: true, douc: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="36"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (s) => s.run, 20000); ok(s0 && s0.venue === 'national', 'the final is in the National Stadium');
+  await f.evaluate(BOT, good); await f.evaluate(DBL); await f.evaluate(FEINT, .2);
+  const hp = new Set(); const r = await (async () => { const t = Date.now(); for (;;) { const s = await tk(f); for (const a of Object.values(s.drawn?.actors || {})) if (/^henning-/.test(a || '')) hp.add(a.split('-')[1]); if (s.overlay === 'result' || Date.now() - t > 600000) return s.overlay === 'result' ? s : null; await f.waitForTimeout(150); } })();
+  ok(hp.size >= 6, 'Henning is drawn on court in his own poses: ' + [...hp].join(' '));
+  if (r) { await readable(f, 'SEA Games result'); await shot(f, 's8-result'); }
+  if (r && r.us > r.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'seaFinale' && await f.locator('#seaH').isVisible() && await f.locator('#seaImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the SEA Games finale');
+    await readable(f, 'SEA Games finale'); await shot(f, 'sea-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#bk'); ok(/SEA Games champions/.test(await f.locator('#mStory').innerText()), 'the menu says SEA Games champions');
+  } else ok(false, 'good bot lost the SEA Games final, the finale untested');
+  await f.close();
+  // the other three captains and their intro cards, from a save one week short of each
+  for (const [c, n, who, venue, img] of [[34, ['saola'], 'Bima', /Expo/, 'cap-komodo'], [35, ['saola', 'komodo'], 'Khamla', /Expo/, 'cap-douc'], [36, ['saola', 'komodo', 'douc'], 'Awang', /National Stadium/, 'cap-gaur']]) {
+    const q = await page({ ...s8, seaTold: true, beaten: { ...s8.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 32}: its story cards`);
+    ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the hall: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await loaded(q, img), `${who} speaks with his portrait`); await readable(q, `${who}'s card`); await shot(q, `s8-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const m = await until(q, (s) => s.run, 20000); await q.waitForTimeout(800); ok(!!m, 'and the match starts'); await readable(q, `week ${c - 32} match`); await shot(q, `s8-match-${c}`);
     await q.close();
   }
 }
