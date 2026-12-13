@@ -628,7 +628,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       blk.tx = guess ? clamp(L.x, .6, 5.5) : clamp(blk.x + rr(-1, 1), .6, 5.5);
       after(Math.max(0, tNet - .3), () => jump(blk, 'block'));
       if (p.shortBlock && q === 2) guess = false;
-      else if (!guess && r < thr) after(Math.max(0, tNet - .1), () => { eyeReads++; say(`${G.mateNow.name} read their block!`, 1.1); });
+      else if (!guess && r < thr) after(Math.max(0, tNet - .1), () => { eyeReads++; if (!(ticker && clock < tickT)) tick(`${G.mateNow.name} read their block! The blocker went the wrong way for Dora.`); });   // on the ticker, as the call is gone at the kill
       if (guess && rnd() < p.stuff * S.stuff * K.stuff * (q === 2 ? .65 : 1)) {
         fly({ x: L.x, z: NZ + .05, h: 1.5 }, tNet, .12, () => {
           sfx('block'); shake = .25; say('Blocked!', 1); G.rally++;
