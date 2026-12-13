@@ -1458,10 +1458,36 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(names.length >= 7, `the sound player lists the crowd clips (${names.join(', ')})`);
   for (const n of names) ok(existsSync(new URL(`../public/takraw/crowd/${n}.mp3`, import.meta.url)), `the crowd clip ${n}.mp3 is on disk`); }
 /* SEASONS registry covers all 9 seasons and every club in ALL_CLUBS in order */
-{ const { ALL_CLUBS, SEASONS, SEASON_BY_N } = await import('../.checks/takraw-data.js');
+{ const { ALL_CLUBS, SEASONS, SEASON_BY_N, WON_SG } = await import('../.checks/takraw-data.js');
   eq(SEASONS.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7, 8, 9], 'SEASONS lists seasons 1 to 9');
   eq(SEASONS.flatMap((s) => s.clubs.map((c) => c.id)), ALL_CLUBS.map((c) => c.id), 'SEASONS clubs match ALL_CLUBS in order');
-  ok(SEASONS.every((s) => SEASON_BY_N[s.n] === s && s.title && s.header && s.desc), 'every season entry has title, header and desc'); }
+  ok(SEASONS.every((s) => SEASON_BY_N[s.n] === s && s.title && s.header && s.desc), 'every season entry has title, header and desc');
+  /* team-name consistency: Seasons 6–9 story = Singapore (never Toa Payoh); Quick Match / Seasons 1–5 = Toa Payoh (never Singapore except "Singapore Expo") */
+  const runVoice = (clubId, story, venue, bo3) => {
+    const club = ALL_CLUBS.find((c) => c.id === clubId);
+    const g = fresh(29);
+    g.P.beaten.sunbear = true; g.P.beaten.gaur = true; g.P.beaten.peacock = true; g.P.beaten.elephant = true;
+    g.P.mate = 'tupai'; g.P.bench = 'kopi';
+    g.startMatch(club, story, venue, null, bo3);
+    const lines = [];
+    const collect = () => { for (const e of drain(g)) if (e.type === 'voice') lines.push(e.line); };
+    const step = (sec) => { for (let k = 0; k < Math.round(120 * sec); k++) { g.step(1 / 120); collect(); } };
+    step(2); g.timeout(); step(0.5); g.sub();
+    for (let i = 0; i < 6; i++) { g.point(true, 'test', { kind: 'kill' }); step(3.5); }
+    for (let i = 0; i < 4; i++) { g.point(false, 'test', { kind: 'lost' }); step(3.5); }
+    for (let i = 0; i < 25 && !g.G.over; i++) { g.point(true, 'test', { kind: 'kill' }); step(3.5); }
+    return lines;
+  };
+  const sgWorld = runVoice('sunbear', true, 'ocbc');
+  const sgAsia = runVoice('markhor', true, 'nagoya');
+  ok(sgWorld.includes(WON_SG) && sgAsia.includes(WON_SG), 'Seasons 6–9 story wins call Singapore');
+  ok(sgWorld.every((l) => !/\bToa Payoh\b/.test(l)), 'World Cup story match never says Toa Payoh: ' + sgWorld.filter((l) => /\bToa Payoh\b/.test(l)).join(' | '));
+  ok(sgAsia.every((l) => !/\bToa Payoh\b/.test(l)), 'Asian Games story match never says Toa Payoh: ' + sgAsia.filter((l) => /\bToa Payoh\b/.test(l)).join(' | '));
+  const qNat = runVoice('saola', false, 'national', true);
+  const qNag = runVoice('loris', false, 'nagoya', false);
+  ok(qNat.includes('Game, set and match to Toa Payoh!') && qNag.includes('Game, set and match to Toa Payoh!'), 'Quick Match wins always call Toa Payoh');
+  ok(qNat.every((l) => !/\bSingapore\b(?! Expo)/.test(l)), 'Quick Match at National Stadium never calls us Singapore: ' + qNat.filter((l) => /\bSingapore\b(?! Expo)/.test(l)).join(' | '));
+  ok(qNag.every((l) => !/\bSingapore\b(?! Expo)/.test(l)), 'Quick Match at Nagoya never calls us Singapore: ' + qNag.filter((l) => /\bSingapore\b(?! Expo)/.test(l)).join(' | ')); }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

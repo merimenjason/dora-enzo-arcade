@@ -382,12 +382,17 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const after = (t: number, f: () => void) => timers.push({ t: clock + t, f });
   function fly(to: { x: number; z: number; h?: number }, T: number, peak: number, then?: () => void) { if (lowRoof()) peak = Math.min(peak, ROOF); B = { x0: ball.x, z0: ball.z, h0: ball.h, x1: to.x, z1: to.z, h1: to.h || 0, t0: clock, T: Math.max(.05, T), peak, then }; ballOn = true; }
   function say(t: string, d = 1.4) { call = t; callT = clock + d; }
+  /** Seasons 6–9 story matches (World Cup, King's Cup, SEA Games, Asian Games): playing as Singapore; everything else: Toa Payoh */
+  const isSG = () => G.story && seasonOf(G.club.id) >= 6;
+  const lineFits = (s: string) => (isSG() ? !/\bToa Payoh\b/.test(s) : !/\bSingapore\b(?! Expo)/.test(s));
+  const talkFits = (t: Talk) => lineFits(t.line);
   /** the announcer while the ball is in play (matches only): a gap since he last spoke, and each kind's lines in turn, so
    *  he never touches the game's dice */
   let voiceAt = -1e9, serves = 0, longTold = false; const vIdx: Partial<Record<RallyKind, number>> = {};
   function rv(k: RallyKind, gap = 3.5) {
     if (G.mode !== 'match' || G.over || !G.run || clock - voiceAt < gap) return;
-    const a = RALLY_CALL[k], i = vIdx[k] ?? 0; vIdx[k] = i + 1; voiceAt = clock;
+    const a = RALLY_CALL[k].filter(lineFits); if (!a.length) return;
+    const i = vIdx[k] ?? 0; vIdx[k] = i + 1; voiceAt = clock;
     emit({ type: 'voice', line: a[i % a.length], low: true });
   }
   const longRally = () => { if (G.rally >= 6 && !longTold) { longTold = true; rv('long', 2.5); } };
@@ -398,14 +403,15 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const moN: Partial<Record<MoKind, number>> = {};
   const queue = (t: Talk | undefined, pri: number, key: string) => { if (!t || moTold.has(key)) return; moTold.add(key); if (!pend || pri >= pend.pri) pend = { t, pri }; };
   /** a run of points can come again (each time the next line); a comeback, a six-point lead or deficit once a match */
-  const mo = (k: MoKind, again = false) => { const a = MOMENTUM[k], i = moN[k] ?? talkN; if (again) moTold.delete(k); if (!moTold.has(k)) moN[k] = i + 1; queue(a[i % a.length], 1, k); };
-  const clubTalk = () => CLUB_TALK[G.club.id.replace(/2$/, '')] || [];
+  const mo = (k: MoKind, again = false) => { const a = MOMENTUM[k].filter(talkFits); if (!a.length) return; const i = moN[k] ?? talkN; if (again) moTold.delete(k); if (!moTold.has(k)) moN[k] = i + 1; queue(a[i % a.length], 1, k); };
+  const clubTalk = () => (CLUB_TALK[G.club.id.replace(/2$/, '')] || []).filter(talkFits);
   /** the line at points played `tp` in this game or set, used once per match */
   function scheduled(tp: number): Talk | null {
     const take = (a: Talk[]) => { const t = a.find((x) => !used.has(x.line)); if (t) used.add(t.line); return t || null; };
-    const at: Record<number, () => Talk | null> = { 3: () => take(clubTalk()), 9: () => take(BANTER.slice(talkN % BANTER.length).concat(BANTER)),
-      14: () => take(COLOUR[G.venue] || []), 19: () => take(clubTalk()), 25: () => take(BANTER.slice((talkN + 3) % BANTER.length).concat(BANTER)),
-      31: () => take(COLOUR[G.venue] || []), 37: () => take(BANTER.slice((talkN + 5) % BANTER.length).concat(BANTER)) };
+    const banter = BANTER.filter(talkFits), colour = (COLOUR[G.venue] || []).filter(talkFits);
+    const at: Record<number, () => Talk | null> = { 3: () => take(clubTalk()), 9: () => take(banter.slice(talkN % banter.length).concat(banter)),
+      14: () => take(colour), 19: () => take(clubTalk()), 25: () => take(banter.slice((talkN + 3) % banter.length).concat(banter)),
+      31: () => take(colour), 37: () => take(banter.slice((talkN + 5) % banter.length).concat(banter)) };
     return at[tp]?.() ?? null;
   }
   function between() {
@@ -926,8 +932,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     react(us, done ? 1e9 : setDone ? 3.2 : 1.8, setDone ? a > b : us && (o.kind === 'gunting' || o.kind === 'sunback' || o.kind === 'kuda'));   // after the last point they keep it up through the result screen; a set won brings them to their feet
     let line: string;
     const setPt = G.bo3 && !setDone && ((Math.max(a, b) >= BO3.to - 1 && a !== b) || (a === b && a === BO3.cap - 1));
-    if (done) line = (G.bo3 ? G.won.us > G.won.them : a > b) ? (G.story && seasonOf(G.club.id) >= 6 ? WON_SG : 'Game, set and match to Toa Payoh!') : `The ${G.club.short} take it.`;   // at the World Cup and the King's Cup they play for Singapore
-    else if (setDone) { const usNm = G.story && seasonOf(G.club.id) >= 6 ? 'Singapore' : 'Toa Payoh'; line = a > b ? `Set ${G.set} to ${usNm}, ${a}\u2013${b}!` : `Set ${G.set} to the ${G.club.short}, ${b}\u2013${a}.`; }
+    if (done) line = (G.bo3 ? G.won.us > G.won.them : a > b) ? (isSG() ? WON_SG : 'Game, set and match to Toa Payoh!') : `The ${G.club.short} take it.`;   // Seasons 6–9: playing for Singapore
+    else if (setDone) { const usNm = isSG() ? 'Singapore' : 'Toa Payoh'; line = a > b ? `Set ${G.set} to ${usNm}, ${a}\u2013${b}!` : `Set ${G.set} to the ${G.club.short}, ${b}\u2013${a}.`; }
     else if (G.bo3 && a === BO3.to - 1 && b === BO3.to - 1) line = pick(SET_CALL.deuce);
     else if (setPt) {   // match point if whoever can win this point already has a set
       const mp = (a >= b && G.won.us >= BO3.need - 1) || (b >= a && G.won.them >= BO3.need - 1);
@@ -967,7 +973,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const nextStyle = baseClub.sets ? (style ? style.txt : `Set ${G.set + 1}: the ${G.club.short} play the way they did in set one.`) : undefined;
     G.brk = { n: G.set, us: a > b, a, b, next, nextStyle }; need = null; threat = null; toss = null; ctrl = null; hud();
     // season nine: the club's style for the next set, said at once so a sub can be made in the break
-    const usNm = G.story && seasonOf(G.club.id) >= 6 ? 'Singapore' : 'Toa Payoh';
+    const usNm = isSG() ? 'Singapore' : 'Toa Payoh';
     if (nextStyle) {
       const teach = subTeach(); if (teach) G.subTold = true;
       tick(teach ? `${nextStyle} ${subTeachTxt()}` : subOpen() && !G.subNext ? `${nextStyle} ${benchMate()!.name} is on your bench: B or the Sub button brings them on.` : nextStyle, teach ? 9 : 7);
@@ -1188,7 +1194,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const first = !P.timeout; P.timeout = true; save();
     sfx('whistle'); say('Timeout!', 1.4);
     ticker = { head: 'Timeout · Cikgu Salleh', text: `${TIMEOUT_TALK[toN++ % TIMEOUT_TALK.length]} (${G.toLeft} rallies: bigger perfect spots, and their blockers start again.)${first ? ' The clipboard in the Kit tab makes it last longer.' : ''}` }; tickT = clock + 5;
-    const line = RALLY_CALL.timeout[talkN % RALLY_CALL.timeout.length]; emit({ type: 'voice', line }); voiceAt = clock;
+    const toLines = RALLY_CALL.timeout.filter(lineFits);
+    const line = toLines[talkN % toLines.length]; emit({ type: 'voice', line }); voiceAt = clock;
     hud(); return true;
   }
 
@@ -1223,7 +1230,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.iceLeft = P.icebox * ICE.rallies; G.iceMate = on.id;
     A.mate.x = HOME.mate[0] + 1.6; act(A.mate, 'subin', 1.1);
     ticker = { head: 'Sub · Cikgu Salleh', text: `${on.name} on, ${off.name} to the bench. ${on.perk}${G.iceLeft ? ` Ice box: a level sharper for ${G.iceLeft} rallies.` : ''}` }; tickT = clock + 5;
-    const line = RALLY_CALL.sub[subN++ % RALLY_CALL.sub.length]; emit({ type: 'voice', line }); voiceAt = clock;
+    const subLines = RALLY_CALL.sub.filter(lineFits);
+    const line = subLines[subN++ % subLines.length]; emit({ type: 'voice', line }); voiceAt = clock;
     hud();
   }
 

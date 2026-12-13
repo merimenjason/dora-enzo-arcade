@@ -660,7 +660,7 @@ STORY.redpanda = {title:'The World Cup · Group week 2 · Quiet and quick, Impha
   ['cap','Khamba. We bow to the net before we serve. After that, we are not so polite.'],
   ['wichien','Either panda can spike, and fast. You cannot guess which one, so make the wall wider.'],
   ['coach','A double block covers twice the net. Hold ↑ with Space, and wait for the gold. And serve sharp: an ace never reaches their quick feet.']],
-  win:[['cap','You blocked like a mountain. We bow to you too, Toa Payoh.'],['coach','Two from two. Korea next week, and they never waste a step.']],
+  win:[['cap','You blocked like a mountain. We bow to you too, Singapore.'],['coach','Two from two. Korea next week, and they never waste a step.']],
   lose:[['coach','Their spikes went past us. Get Dora near the lane, then go up with two. Again.']]};
 STORY.waterdeer = {title:'The World Cup · Group week 3 · Never a wasted step, Seoul', intro:[
   ['coach','The last group week. The Seoul Water Deer. Win and we are in the final.'],
