@@ -997,10 +997,10 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   // Wichien's Thai eye says on court when it beats a blocker who would have read the spike; nobody else's does
   { const { makeBot, PROF } = await import('./takraw-bot.mjs');
     const match = (mate) => { const g = fresh(2, s6({ mate })); g.beforeStep = makeBot(g, PROF.casual, rng(11)); g.startMatch(CLUBS[2], false); let said = false, res = null;
-      for (let i = 0; i < 120 * 60 * 20 && !res; i++) { g.step(1 / 120); if (/read their block!$/.test(g.call)) said = true; for (const e of drain(g)) if (e.type === 'result') res = e; }
+      for (let i = 0; i < 120 * 60 * 20 && !res; i++) { g.step(1 / 120); if (/read their block!/.test(g.ticker?.text || '')) said = true; for (const e of drain(g)) if (e.type === 'result') res = e; }
       return { n: g.eyeReads, said, res }; };
     const w = match('wichien'), t = match('tupai');
-    ok(w.res && w.n > 0 && w.said, `with Wichien on court the call says "Wichien read their block!" (${w.n} times)`); ok(t.res && t.n === 0 && !t.said, 'never with anyone else'); }
+    ok(w.res && w.n > 0 && w.said, `with Wichien on court Uncle Lim's ticker says "Wichien read their block!" (${w.n} times)`); ok(t.res && t.n === 0 && !t.said, 'never with anyone else'); }
   ok(MATES.every((m) => m.best && m.best.length > 10), 'every teammate card says when to pick them');
   ok(CALL.dive.every((t) => /point/.test(t) && !/win it/.test(t)) && new Set(CALL.dive).size === CALL.dive.length, 'the dive calls are about the point, never "win it", which sounds like the match');
   // the week-one challenge and the bonuses
