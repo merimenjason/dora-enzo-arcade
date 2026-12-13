@@ -255,6 +255,11 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tTeam'); ok(await p.locator('#trLock').isVisible() && !(await p.locator('[data-t]').count()), 'training locked, with a note'); await p.click('#tKit');
   await p.click('#tTeam');
   for (const m of ['kopi', 'mochi', 'lulu', 'boon', 'tupai']) { await p.click(`[data-m="${m}"]`); ok((await saveOf(p)).mate === m, 'teammate ' + m); }
+  // each card says what picking does and when to: the one on court says so, the rest how to put them there
+  ok(/One teammate plays at the back with Dora and Enzo/.test(await p.locator('#mateHow').innerText()), 'the team tab says one teammate plays, and only their perk works');
+  ok(/On court with Dora and Enzo/.test(await p.locator('[data-m="tupai"] .tk-pick').innerText()) && /Pick to put Kopi on court/.test(await p.locator('[data-m="kopi"] .tk-pick').innerText()), 'the picked card says it is on court, the others how to pick them');
+  ok(await p.locator('button[data-m] .tk-best').count() === await p.locator('button[data-m]').count() && /^Pick when /.test(await p.locator('[data-m="kopi"] .tk-best').innerText()), 'and every card says when to pick them');
+  await readable(p, 'team cards'); await shot(p, 'team-cards');
   await p.click('[data-m="boon"]');
   await p.click('#tSet');
   for (const [id, k] of [['#sA', 'assist'], ['#sS', 'sound'], ['#sR', 'replays']]) { await p.click(id); ok((await saveOf(p))[k] === false, k + ' off'); await p.click(id); ok((await saveOf(p))[k] === true, k + ' on'); }
@@ -274,14 +279,19 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tKit'); await p.keyboard.press('Space'); await p.waitForTimeout(100);
   ok((await tk(p)).run && (await tk(p)).overlay === '', 'Space after panel click stays in game');
   await p.evaluate(BOT, good);
-  let shotRp = false;
+  let shotRp = false; const jobs = new Set(), hits = [];
   const t0 = Date.now();
-  for (;;) { const s = await tk(p); if (s.replay && !shotRp) { shotRp = true; await shot(p, 'replay');
+  for (;;) { const s = await tk(p);
+    // the YOU tag: the controlled player's name and job, never on top of another of our players
+    if (s.run && !s.replay && !s.overlay && s.ctrl && s.drawn.marker.k === s.ctrl) { if (s.drawn.marker.job) jobs.add(s.drawn.marker.job); if (s.drawn.marker.hit) { hits.push(s.ctrl); if (hits.length === 1) await canvasPng(p, 'tag-hit'); } }
+    if (s.replay && !shotRp) { shotRp = true; await shot(p, 'replay');
       // the tag ignores the pointer, so elementFromPoint would skip it: let it take the pointer for the hit test
       const tag = await p.evaluate(() => { const r = document.querySelector('#replay'), b = r.getBoundingClientRect(); r.style.pointerEvents = 'auto'; const top = r.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); r.style.pointerEvents = ''; return { t: r.textContent, top }; });
       ok(tag.top && /^Replay · .+ · Space to skip$/.test(tag.t), 'the replay tag names the play and sits above the letterbox: ' + tag.t); }
     if (s.overlay === 'result' || Date.now() - t0 > 300000) break; await p.waitForTimeout(120); }
   const r = await tk(p); ok(r.us === 21 || r.us > r.them, `good bot wins quick match ${r.us}-${r.them}`);
+  ok(['serve', 'receive', 'set', 'spike', 'block', 'dig'].every((j) => jobs.has(j)), 'the YOU tag names the job: ' + [...jobs].join(', '));
+  ok(!hits.length, `the YOU tag never sits on another of our players (${hits.length} frames: ${[...new Set(hits)].join(', ')})`);
   ok(await p.evaluate(() => window.__replays) > 0, 'replays played: ' + await p.evaluate(() => window.__replays));
   await p.click('#rR'); await until(p, s => s.run, 15000); ok((await tk(p)).us === 0, 'Rematch restarts');
   await p.keyboard.press('Escape'); await p.click('#pQ');
@@ -372,6 +382,11 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#mQuick'); await readable(p, 'quick venues');
   ok(await p.locator('#qv-home').getAttribute('aria-checked') === 'true', 'Quick match starts at home');
   await p.click('#qv-voiddeck'); ok(await p.locator('#qv-voiddeck').getAttribute('aria-checked') === 'true', 'a court can be picked'); await shot(p, 'quick-venues');
+  { await p.hover('#qv-hall'); await p.waitForTimeout(100);
+    const look = (id) => p.locator(id).evaluate((e) => { const s = getComputedStyle(e), a = getComputedStyle(e, '::after'); return { bw: s.borderTopWidth, bc: s.borderTopColor, bg: s.backgroundColor, tick: a.content }; });
+    const on = await look('#qv-voiddeck'), hov = await look('#qv-hall');
+    ok(on.tick.includes('\u2713') && !/\u2713/.test(hov.tick) && on.bw === '3px' && hov.bw === '2px' && on.bg !== hov.bg && on.bc !== hov.bc, `the picked court has a tick, a thick gold frame and a fill; the hovered one only a lighter border (${JSON.stringify([on, hov])})`);
+    await shot(p, 'quick-venues-hover'); }
   await p.click('[data-c="1"]'); const s0 = await until(p, s => s.run, 20000);
   ok(s0 && s0.venue === 'voiddeck', 'the match is on the void deck');
   ok(/Away · Void deck/.test(await p.locator('#bugVenue').textContent()), 'the scorebug says away');
@@ -1000,7 +1015,7 @@ const RAGA_BOT = (plan) => {
   ok(await p.locator('#helpDblock').isVisible() && /hold ↑/i.test(await p.locator('#helpDblock').innerText()), 'the help line has the double block');
   await p.evaluate(BOT, casual); await p.evaluate(DBL);
   const d = await until(p, (s) => s.drawn.actors && Object.values(s.drawn.actors).some((a) => /-dblock$/.test(a || '')), 120000);
-  ok(!!d, 'a double block in the match, the teammate drawn in its pose'); if (d) { await shot(p, 's6-dblock-match'); await canvasPng(p, 's6-dblock-canvas'); }
+  ok(!!d, 'a double block in the match, the teammate drawn in its pose'); ok(d && !d.drawn.marker.hit, 'the YOU tag is not under the teammate beside Dora'); if (d) { await shot(p, 's6-dblock-match'); await canvasPng(p, 's6-dblock-canvas'); }
   await readable(p, 'week one match');
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');

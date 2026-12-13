@@ -622,10 +622,13 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       const S = SETS[o.set || 'normal'], sk = o.spike || 'normal', K = SPIKES[sk], read = K.read * learn(sk) * (G.toLeft > 0 ? TIMEOUT.read : 1);   // our timeout: they must read us afresh
       G.spikes[sk]++;   // the blockers learn from what they see
       const eye = G.mateNow.id === 'wichien' ? .8 - tr('wichien') * .04 : 1;   // Wichien reads their blockers for us
-      let guess = p.midWall ? (Math.abs(L.x - 3.05) < 1.1 ? rnd() < .85 * S.read * read * eye : rnd() < .12 * S.read * read * eye) : rnd() < p.guess * S.read * read * eye;
+      // one draw, as ever: Wichien has fooled the blocker when the draw beats his read but not theirs without him
+      const thr = (p.midWall ? (Math.abs(L.x - 3.05) < 1.1 ? .85 : .12) : p.guess) * S.read * read, r = rnd();
+      let guess = r < thr * eye;
       blk.tx = guess ? clamp(L.x, .6, 5.5) : clamp(blk.x + rr(-1, 1), .6, 5.5);
       after(Math.max(0, tNet - .3), () => jump(blk, 'block'));
       if (p.shortBlock && q === 2) guess = false;
+      else if (!guess && r < thr) after(Math.max(0, tNet - .1), () => { eyeReads++; say(`${G.mateNow.name} read their block!`, 1.1); });
       if (guess && rnd() < p.stuff * S.stuff * K.stuff * (q === 2 ? .65 : 1)) {
         fly({ x: L.x, z: NZ + .05, h: 1.5 }, tNet, .12, () => {
           sfx('block'); shake = .25; say('Blocked!', 1); G.rally++;
@@ -697,7 +700,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       fly({ x: lane, z: 7.35, h: 1.7 }, Tset, 3, () => resolveSpike(t, o));
     });
   }
-  let blockTold = 0;
+  let blockTold = 0, eyeReads = 0;   // eyeReads: spikes Wichien's read got past a blocker who would have read them (a test count)
   function cover(x: number) { let m = 1e9; for (const k of OURS) { const a = A[k]; m = Math.min(m, Math.hypot(a.x - x, a.z - 3)); } return m; }
   function resolveSpike(t: Threat, o: { plain?: boolean; slow?: boolean }) {
     const p = G.club.p, plain = !!o.plain;
@@ -1238,12 +1241,14 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       /** the dive save's blue ring where their spike lands: `lit` while Space dives, `gone` once it is too late or early */
       dive: need && G.run && need.dive && !need.dove ? { x: need.x, z: need.z, r: reachOf('dig'), lit: clock >= diveFrom(need) && clock <= diveTo(need) && !need.diveEarly, early: !!need.diveEarly } : null,
       aim: G.mode === 'drill' && G.drill && (G.drill.id === 'aim' || G.drill.id === 'serve') && G.drill.target != null && G.run ? G.drill.target : null,
+      /** the controlled player's job, for the YOU tag: what the ball coming to them asks for */
+      job: threat && !threat.done && ctrl === 'dora' ? 'block' : need && ctrl === need.who ? (need.kind === 'recv' ? (touch ? 'set' : 'receive') : need.kind) : '',
     };
   }
 
   return {
     G, P, A, ball, hist, events, POSES, challengeGot,
-    get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; },
+    get clock() { return clock; }, get call() { return call; }, get ticker() { return ticker; }, get shake() { return shake; }, get fx() { return fx; }, get ctrl() { return ctrl; }, get eyeReads() { return eyeReads; },
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
     mateSel, kitSpr, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
     press, sunback, timeout, sunOpen, kudaOpen, diveOpen, dblockOpen, timeoutOpen, keyDown, keyUp, releaseKeys,
