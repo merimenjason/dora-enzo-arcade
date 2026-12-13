@@ -155,6 +155,16 @@
 .tk-root .tk-train{text-align:left;padding:6px 10px;font:400 14px/1.3 Barlow,sans-serif}
 .tk-root .tk-train strong{display:block;font:700 16px 'Barlow Condensed',sans-serif}
 .tk-root .tk-train small{display:block;font-size:14px;opacity:.85}
+.tk-root .tk-benchbox{margin:0 0 12px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px;background:rgba(240,190,60,.1)}
+.tk-root .tk-benchbox p{margin:0;font:700 17px 'Barlow Condensed',sans-serif;color:var(--ink)!important}
+.tk-root .tk-benchbox b{color:var(--gold);margin-right:.3em}
+.tk-root .tk-benchbox .tk-bsep{margin:0 .5em;opacity:.6}
+.tk-root .tk-benchbox small{display:block;margin:2px 0 6px;font:500 14px/1.35 Barlow,sans-serif;color:var(--ink)}
+.tk-root .tk-benchbox button{padding:3px 10px;font:600 14px Barlow,sans-serif}
+.tk-root .tk-bench.tk-on:disabled{opacity:1;border-color:var(--gold);background:rgba(240,190,60,.14);color:var(--gold)}
+.tk-root .tk-bench.tk-on:disabled strong{color:var(--gold)}
+.tk-root .tk-benchbox.tk-flash{animation:tk-flash 1.2s ease-out 2}
+@keyframes tk-flash{0%{box-shadow:0 0 0 4px var(--gold);background:rgba(240,190,60,.35)}100%{box-shadow:0 0 0 0 transparent}}
 .tk-root .tk-lock{font:600 15px 'Barlow Condensed',sans-serif;color:var(--gold);margin:0 0 4px}
 /* away courts: the quick match court picker, the intro line and the scorebug row */
 .tk-root .tk-venues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}

@@ -1,18 +1,20 @@
 // Takraw rules: run by `npm test` against the compiled engine. Scoring (21, the scorer serves, win by two, capped at
 // 25), the serve, coins and story progress, the save loader, the kit shop and the drills passing and failing.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createTakraw, CROWD, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
 import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL, VENUES } from '../.checks/takraw-data.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const run = (g, secs, f) => { for (let i = 0; i < secs * 120; i++) { g.step(1 / 120); if (f && f()) return true; } return false; };
 const drain = (g) => g.events.splice(0);
 const fresh = (seed = 3, save = freshSave()) => { const g = createTakraw({ seed, save }); return g; };
+const existsSyncP = (f) => existsSync(new URL('../public' + f, import.meta.url));
 
 /* content */
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'set', 'block', 'serve'], 'seven drills, setting and the soft drop among them');
-eq(MATES.length, 10); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(MATES[6].id, 'wichien', 'the old Siamese captain the seventh'); eq(MATES[7].id, 'batu', 'the old Leopard Cats captain the eighth'); eq(MATES[8].id, 'haneul', 'the old Water Deer captain the ninth'); eq(MATES[9].id, 'henning', 'the old Hedgehogs captain the tenth'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
+eq(MATES.length, 11); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(MATES[6].id, 'wichien', 'the old Siamese captain the seventh'); eq(MATES[7].id, 'batu', 'the old Leopard Cats captain the eighth'); eq(MATES[8].id, 'haneul', 'the old Water Deer captain the ninth'); eq(MATES[9].id, 'henning', 'the old Hedgehogs captain the tenth'); eq(MATES[10].id, 'bima', 'the old Komodos captain the eleventh'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -496,7 +498,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 /* end-game kit: winning the night league opens pro levels 4 and 5, three new items and teammate training */
 {
   const { TRAIN_COSTS } = await import('../.checks/takraw-data.js');
-  eq(UPGRADES.map((u) => u.id), ['knees', 'tape', 'ball', 'sleeves', 'drink', 'balm', 'milo', 'band', 'leds', 'stand', 'stall', 'pads', 'gloves', 'clipboard', 'oakley', 'patches', 'watch', 'towel', 'gym', 'physio', 'bus']);
+  eq(UPGRADES.map((u) => u.id), ['knees', 'tape', 'ball', 'sleeves', 'drink', 'balm', 'milo', 'band', 'leds', 'stand', 'stall', 'pads', 'gloves', 'clipboard', 'oakley', 'patches', 'watch', 'towel', 'gym', 'physio', 'bus', 'icebox']);
   const kit = UPGRADES.filter((u) => !u.opens), home = UPGRADES.filter((u) => u.opens === 'cup');   // the home court waits for the cup; the diving pads (opens: 'siamese') for the island tour
   ok(UPGRADES.every((u) => u.costs.every((c, i) => i === 0 || c > u.costs[i - 1])), 'every level costs more than the last');
   const champs = { ...freshSave(), coins: 5000, beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
@@ -512,8 +514,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   eq(kit.map((u) => h.P[u.id]), kit.map((u) => u.gold ?? u.costs.length), 'every item to its top level, no further (the gold levels wait for the King\u2019s Cup)'); eq([h.P.pads, h.P.gloves, h.P.clipboard, h.P.oakley], [0, 0, 0, 0], 'not the diving pads, the gloves, the clipboard or the Oakleys yet');
   eq(home.map((u) => h.P[u.id]), home.map(() => 0), 'the home court upgrades wait for the cup');
   for (const m of MATES) for (let i = 0; i < 7; i++) h.trainMate(m.id);
-  const five = MATES.filter((m) => m.id !== 'tukae' && m.id !== 'wichien' && m.id !== 'batu' && m.id !== 'haneul' && m.id !== 'henning');   // Tukae joins with the cup, after season two; Wichien with the island tour
-  eq(five.map((m) => h.P.train[m.id]), five.map(() => 3), 'every teammate trained three times, no more before the cup'); ok(!h.P.train.tukae && !h.P.train.wichien && !h.P.train.batu && !h.P.train.haneul && !h.P.train.henning, 'not Tukae before the cup, nor Wichien before the islands, nor Batu before the World Cup, nor Haneul before the King\u2019s Cup');
+  const five = MATES.filter((m) => m.id !== 'tukae' && m.id !== 'wichien' && m.id !== 'batu' && m.id !== 'haneul' && m.id !== 'henning' && m.id !== 'bima');   // Tukae joins with the cup, after season two; Wichien with the island tour
+  eq(five.map((m) => h.P.train[m.id]), five.map(() => 3), 'every teammate trained three times, no more before the cup'); ok(!h.P.train.tukae && !h.P.train.wichien && !h.P.train.batu && !h.P.train.haneul && !h.P.train.henning && !h.P.train.bima, 'not Tukae before the cup, nor Wichien before the islands, nor Batu before the World Cup, nor Haneul before the King\u2019s Cup');
   const all = kit.reduce((a, u) => a + u.costs.slice(0, u.gold).reduce((x, y) => x + y, 0), 0) + five.length * TRAIN_COSTS.slice(0, 3).reduce((x, y) => x + y, 0);
   eq(5000 - h.P.coins, all, 'paid exactly the price list');
   ok(!fresh(1, { ...champs, coins: 20 }).buyUpgrade('milo'), 'no coins, no MILO');
@@ -563,7 +565,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(home.every((u) => !g.buyUpgrade(u.id)) && MATES.every((m) => !g.trainMate(m.id)) && g.P.coins === 9000, 'before the cup: no home court upgrades, no training past level 3');
   const h = fresh(1, { ...before, beaten: cupWon }); ok(h.aseanOpen());
   for (const u of home) for (let i = 0; i < 5; i++) h.buyUpgrade(u.id);
-  const cupMates = MATES.filter((m) => m.id !== 'wichien' && m.id !== 'batu' && m.id !== 'haneul' && m.id !== 'henning');   // and Batu with the World Cup   // Wichien joins with the island tour, after the invitational
+  const cupMates = MATES.filter((m) => m.id !== 'wichien' && m.id !== 'batu' && m.id !== 'haneul' && m.id !== 'henning' && m.id !== 'bima');   // and Batu with the World Cup   // Wichien joins with the island tour, after the invitational
   for (const m of MATES) for (let i = 0; i < 5; i++) h.trainMate(m.id);
   eq([h.P.leds, h.P.stand, h.P.stall], [3, 3, 3], 'three levels each, no further');
   eq(cupMates.map((m) => h.P.train[m.id]), cupMates.map(() => 5), 'every teammate trained to level 5, no further'); eq(h.P.train.wichien, 3, 'not Wichien before the islands'); eq(h.P.train.batu, 3, 'nor Batu before the World Cup'); eq(h.P.train.haneul, 3, 'nor Haneul before the King\u2019s Cup');
@@ -631,8 +633,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   for (const m of MATES) for (let i = 0; i < 9; i++) h.trainMate(m.id);
   eq(gold.map((u) => h.P[u.id]), gold.map(() => 7), 'the gold levels bought to 7, no further'); eq(h.P.tape, 5);
   eq([...bag, ...club].map((u) => h.P[u.id]), [...bag, ...club].map(() => 3), 'the bag and the clubhouse to 3, no further');
-  eq(MATES.map((m) => h.P.train[m.id]), MATES.map((m) => m.id === 'lulu' ? 5 : 7), 'every teammate trained to 7, Lulu stopping at 5');
-  const paid = gold.reduce((a, u) => a + u.costs[5] + u.costs[6], 0) + [...bag, ...club].reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + (MATES.length - 1) * (180 + 210) + [100, 150, 210].reduce((x, y) => x + y, 0);   // and the Oakleys (season eight), which the King's Cup opens too
+  eq(MATES.map((m) => h.P.train[m.id]), MATES.map((m) => m.id === 'lulu' || m.id === 'bima' ? 5 : 7), 'every teammate trained to 7, Lulu stopping at 5 (and Bima, who waits for the SEA Games)');
+  const paid = gold.reduce((a, u) => a + u.costs[5] + u.costs[6], 0) + [...bag, ...club].reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + (MATES.length - 2) * (180 + 210) + [100, 150, 210].reduce((x, y) => x + y, 0);   // and the Oakleys (season eight), which the King's Cup opens too
   eq(20000 - h.P.coins, paid, `paid exactly the price list (${paid})`); eq(h.P.oakley, 3, 'the Oakleys to 3, no further');
   // every new item is x1 or +0 at level 0: the helpers equal the old numbers
   const at = (save, venue = 'home', mate = 'tupai') => { const k = fresh(1, { ...freshSave(), ...save, mate }); k.startMatch(CLUBS[0], false, venue); return k; };
@@ -687,9 +689,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
 {
   const { VENUES, VENUE_OF, SEASON2, CHALLENGES } = await import('../.checks/takraw-data.js');
   const { ROOF } = await import('../.checks/takraw-game.js');
-  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall', 'stadium', 'kuching', 'bangkok', 'ubin', 'kusu', 'tekong', 'sentosa', 'tampines', 'ocbc', 'chiangmai', 'expo', 'national']); eq(VENUES.stadium.flight, 1); ok(!VENUES.stadium.lowRoof, 'the stadium plays like home'); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
-  const { CUP: cup, ASEAN: asean, ISLANDS: isl, WORLD: world, KINGS: kings, SEA: sea } = await import('../.checks/takraw-data.js');
-  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id) || (cup.some((c) => c.id === id) && VENUE_OF[id] === 'stadium') || (asean.some((c) => c.id === id) && ['kuching', 'bangkok'].includes(VENUE_OF[id])) || (isl.some((c) => c.id === id) && ['ubin', 'kusu', 'tekong', 'sentosa'].includes(VENUE_OF[id])) || (world.some((c) => c.id === id) && ['tampines', 'ocbc'].includes(VENUE_OF[id])) || (kings.some((c) => c.id === id) && ['bangkok', 'chiangmai'].includes(VENUE_OF[id])) || (sea.some((c) => c.id === id) && ['expo', 'national'].includes(VENUE_OF[id]))), 'only season-two weeks go away, the cup is at the stadium, and the invitational and the island tour travel');
+  eq(Object.keys(VENUES), ['home', 'voiddeck', 'hall', 'stadium', 'kuching', 'bangkok', 'ubin', 'kusu', 'tekong', 'sentosa', 'tampines', 'ocbc', 'chiangmai', 'expo', 'national', 'nagoya', 'igarena']); eq(VENUES.stadium.flight, 1); ok(!VENUES.stadium.lowRoof, 'the stadium plays like home'); eq(VENUES.home.flight, 1); ok(!VENUES.home.lowRoof && !VENUES.voiddeck.lowRoof && VENUES.hall.lowRoof, 'only the hall has a low roof');
+  const { CUP: cup, ASEAN: asean, ISLANDS: isl, WORLD: world, KINGS: kings, SEA: sea, ASIA: asia } = await import('../.checks/takraw-data.js');
+  ok(Object.keys(VENUE_OF).every((id) => SEASON2.some((c) => c.id === id) || (cup.some((c) => c.id === id) && VENUE_OF[id] === 'stadium') || (asean.some((c) => c.id === id) && ['kuching', 'bangkok'].includes(VENUE_OF[id])) || (isl.some((c) => c.id === id) && ['ubin', 'kusu', 'tekong', 'sentosa'].includes(VENUE_OF[id])) || (world.some((c) => c.id === id) && ['tampines', 'ocbc'].includes(VENUE_OF[id])) || (kings.some((c) => c.id === id) && ['bangkok', 'chiangmai'].includes(VENUE_OF[id])) || (sea.some((c) => c.id === id) && ['expo', 'national'].includes(VENUE_OF[id])) || (asia.some((c) => c.id === id) && ['nagoya', 'igarena'].includes(VENUE_OF[id]))), 'only season-two weeks go away, the cup is at the stadium, and the invitational and the island tour travel');
   ok(!VENUE_OF.hornbill2 && !VENUE_OF.gecko2 && !VENUE_OF.monitor2, 'not the Hornbills (steep serves, a high-set challenge), not the rematch, not the week the sunback comes in');
   ok(Object.entries(VENUE_OF).every(([id, v]) => !(VENUES[v].lowRoof && CHALLENGES[id].stat === 'high')), 'no low roof on a high-set challenge');
   const s2 = { ...freshSave(), beaten: Object.fromEntries(CLUBS.map((c) => [c.id, true])) };
@@ -847,7 +849,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { KUDA } = await import('../.checks/takraw-game.js');
   eq(ASEAN.map((c) => c.id), ['tarsier', 'tiger', 'orangutan', 'siamese'], 'four invitational weeks: Bohol, Kuala Lumpur, Kuching, Bangkok');
   eq(ASEAN_WEEKS, ['Week 1', 'Week 2', 'Week 3', 'Final']);
-  eq(ALL_CLUBS.slice(-20, -16).map((c) => c.id), ASEAN.map((c) => c.id), 'the invitational comes after the cup on the ladder');
+  eq(ALL_CLUBS.slice(-24, -20).map((c) => c.id), ASEAN.map((c) => c.id), 'the invitational comes after the cup on the ladder');
   ok(ASEAN.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
   const known = new Set([...CLUBS, ...SEASON2, ...CUP].flatMap((c) => Object.keys(c.p)));
   ok(ASEAN.every((c) => Object.keys(c.p).every((k) => known.has(k))), 'no new club rules: the kuda is the one new thing');
@@ -920,7 +922,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { DIVE } = await import('../.checks/takraw-game.js');
   eq(ISLANDS.map((c) => c.id), ['junglefowl', 'hawksbill', 'leopardcat', 'peacock'], 'four island weeks: Ubin, Kusu, Tekong, Sentosa');
   eq(ISLAND_WEEKS, ['Week 1', 'Week 2', 'Week 3', 'Final']);
-  eq(ALL_CLUBS.slice(-16, -12).map((c) => c.id), ISLANDS.map((c) => c.id), 'the island tour comes after the invitational on the ladder');
+  eq(ALL_CLUBS.slice(-20, -16).map((c) => c.id), ISLANDS.map((c) => c.id), 'the island tour comes after the invitational on the ladder');
   ok(ISLANDS.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
   const known = new Set([...CLUBS, ...SEASON2, ...CUP, ...ASEAN].flatMap((c) => Object.keys(c.p)));
   ok(ISLANDS.every((c) => Object.keys(c.p).every((k) => known.has(k))), 'no new club rules: the dive save is the one new thing');
@@ -1010,7 +1012,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { DBLOCK, BLOCK_EARLY } = await import('../.checks/takraw-game.js');
   eq(WORLD.map((c) => c.id), ['tanuki', 'redpanda', 'waterdeer', 'sunbear'], 'four World Cup weeks: Tokyo, Imphal, Seoul, Yangon');
   eq(WORLD_WEEKS, ['Group week 1', 'Group week 2', 'Group week 3', 'Final']);
-  eq(ALL_CLUBS.slice(-12, -8).map((c) => c.id), WORLD.map((c) => c.id), 'the World Cup comes after the island tour on the ladder');
+  eq(ALL_CLUBS.slice(-16, -12).map((c) => c.id), WORLD.map((c) => c.id), 'the World Cup comes after the island tour on the ladder');
   ok(WORLD.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
   const known = new Set([...CLUBS, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS].flatMap((c) => Object.keys(c.p)));
   eq([...new Set(WORLD.flatMap((c) => Object.keys(c.p)).filter((k) => !known.has(k)))], ['power'], 'no new club tricks; only the power spike, the reason for the double block');
@@ -1116,7 +1118,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { TIMEOUT } = await import('../.checks/takraw-game.js');
   eq(KINGS.map((c) => c.id), ['hedgehog', 'snowleopard', 'persian', 'elephant'], 'four King’s Cup weeks: Bremen, Kathmandu, Tehran, Chiang Mai');
   eq(KINGS_WEEKS, ['Week 1', 'Week 2', 'Week 3', 'Final']);
-  eq(ALL_CLUBS.slice(-8, -4).map((c) => c.id), KINGS.map((c) => c.id), 'the King’s Cup comes after the World Cup on the ladder');
+  eq(ALL_CLUBS.slice(-12, -8).map((c) => c.id), KINGS.map((c) => c.id), 'the King’s Cup comes after the World Cup on the ladder');
   ok(KINGS.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
   const known = new Set([...CLUBS, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD].flatMap((c) => Object.keys(c.p)));
   eq([...new Set(KINGS.flatMap((c) => Object.keys(c.p)).filter((k) => !known.has(k)))], [], 'no new club tricks: the timeout is the one new thing');
@@ -1195,7 +1197,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { FEINT, EXTRA_POSES } = await import('../.checks/takraw-game.js');
   eq(SEA.map((c) => c.id), ['saola', 'komodo', 'douc', 'gaur'], 'four SEA Games weeks: Hanoi, Jakarta, Vientiane, Kelantan');
   eq(SEA.map((c) => c.cap), ['Minh', 'Bima', 'Khamla', 'Awang']); eq(SEA_WEEKS, ['Group week 1', 'Group week 2', 'Group week 3', 'Final']);
-  eq(ALL_CLUBS.slice(-4).map((c) => c.id), SEA.map((c) => c.id), 'the SEA Games come after the King’s Cup on the ladder');
+  eq(ALL_CLUBS.slice(-8, -4).map((c) => c.id), SEA.map((c) => c.id), 'the SEA Games come after the King’s Cup on the ladder');
   ok(SEA.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
   const known = new Set([...CLUBS, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD, ...KINGS].flatMap((c) => Object.keys(c.p)));
   eq([...new Set(SEA.flatMap((c) => Object.keys(c.p)).filter((k) => !known.has(k)))], ['commit'], 'one new club trick, the early blockers the feint beats');
@@ -1276,6 +1278,119 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
     for (const c of SEA) eq(uses(c).filter((p) => !seen[c.spr].has(p)), [], `the ${c.spr} shows every pose it uses in a bot match`);
     ok(['kuda', 'dblock'].every((p) => seen.henning?.has(p)), 'Henning serves the kuda and double-blocks in bot matches: ' + [...(seen.henning || [])].join(' '));
     ok(Object.entries(seen).some(([k, v]) => /^(dora|enzo)/.test(k) && v.has('feint')), 'and Dora or Enzo shows the feint pose'); }
+}
+/* season nine: the Asian Games, Aichi–Nagoya. Opens with the SEA Games won; three group weeks in the Nagoya hall and the
+   final at IG Arena, each best of three sets to 11, and each club changes its style between sets (`sets`); the one new
+   thing is the bench (a second teammate, subbed in once a set from the next rally), taught by a coach's card and the
+   ticker; Bima joins; the ice box sharpens a fresh sub; more coins */
+{
+  const { ASIA, SEA, KINGS, WORLD, ISLANDS, ASEAN, CUP, SEASON2, STORY, CHALLENGES, VENUE_OF, VENUES, WIN_BONUS, CH_BONUS, seasonOf, ASIA_INVITE, ASIA_WEEKS, BENCH_CARD, BIMA, ICE, ALL_CLUBS, HINT, MATE_OPENS, UPGRADES, CALL, RALLY_CALL, VOICE, trainMax } = await import('../.checks/takraw-data.js');
+  const { EXTRA_POSES, BENCH_OPENS } = await import('../.checks/takraw-game.js');
+  const { makeBot, PROF } = globalThis.__bot;
+  eq(ASIA.map((c) => c.id), ['markhor', 'loris', 'goldmonkey', 'snowmonkey'], 'four Asian Games weeks: Lahore, Colombo, Hangzhou, Nagoya');
+  eq(ASIA.map((c) => c.cap), ['Zaman', 'Nimal', 'Jin', 'Kenji']); eq(ASIA_WEEKS, ['Group week 1', 'Group week 2', 'Group week 3', 'Final']);
+  eq(ALL_CLUBS.slice(-4).map((c) => c.id), ASIA.map((c) => c.id), 'the Asian Games come after the SEA Games on the ladder');
+  ok(ASIA.every((c) => STORY[c.id]?.intro.length && STORY[c.id].win.length && STORY[c.id].lose.length && CHALLENGES[c.id] && c.twist && c.cap && c.capImg), 'each week has its chapter, captain, twist and challenge');
+  ok(ASIA.every((c) => seasonOf(c.id) === 9 && WIN_BONUS[9] === 110 && CH_BONUS[9] === 55), 'season nine pays 110 a win and 55 a challenge');
+  eq(ASIA.map((c) => VENUE_OF[c.id]), ['nagoya', 'nagoya', 'nagoya', 'igarena'], 'three weeks in the Nagoya hall, the final at IG Arena');
+  ok(['nagoya', 'igarena'].every((v) => VENUES[v]?.short && VENUES[v].flight === 1), 'both courts play like home');
+  // the styles: every set's style only mixes tricks the league already taught, and each club changes between sets
+  const known = new Set([...CLUBS, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD, ...KINGS, ...SEA].flatMap((c) => Object.keys(c.p)));
+  eq([...new Set(ASIA.flatMap((c) => [c.p, ...c.sets.map((x) => x.p)].flatMap((p) => Object.keys(p))).filter((k) => !known.has(k)))], [], 'no new club tricks: only what the league taught');
+  ok(ASIA.every((c) => c.sets?.length && c.sets.every((x) => x.txt && JSON.stringify(x.p) !== JSON.stringify(c.p))), 'each club has a different style for set two, with a line that says so');
+  ok(ASIA.every((c) => /set two/i.test(c.twist)), 'each twist says what set two brings');
+  // the plan in the dialogue: each week tells the player whom to put on court and whom on the bench, and the "Pick when" lines agree
+  const pickOf = (id) => MATES.find((m) => m.id === id).best;
+  ok(/fakes|drift/.test(pickOf('batu')) && /stuff/.test(pickOf('wichien')) && /gaps/.test(pickOf('henning')) && /Dora at the net/.test(pickOf('kopi')) && /step too late/.test(pickOf('haneul')), 'the court and bench pairs answer to the teammates’ Pick when lines');
+  for (const [c, a, b] of [['markhor', 'Batu', 'Wichien'], ['loris', 'Henning', 'Kopi'], ['goldmonkey', 'Bima', 'Haneul'], ['snowmonkey', 'Wichien', 'Batu']]) { const t = STORY[c].intro.map(([w, x]) => `${w}: ${x}`).join(' ').toLowerCase(); ok(t.includes(a.toLowerCase()) && t.includes(b.toLowerCase()) && /bench/.test(t), `the ${c} week names ${a} on court and ${b} on the bench`); }
+  // the call-up, the card, the help line, Uncle Lim
+  ok(ASIA_INVITE.some(([w]) => w === 'bima') && BENCH_CARD.every(([w]) => w === 'coach') && BENCH_CARD.some(([, t]) => /Teammate tab/.test(t) && /bench/.test(t)) && BENCH_CARD.some(([, t]) => /S between points/.test(t) && /Sub button/.test(t)), 'the call-up brings Bima, then the coach’s card: the Teammate tab, then S or the Sub button');
+  ok(/S between points/.test(HINT.sub) && /Sub button/.test(HINT.sub) && /once a set/.test(HINT.sub) && /next rally/.test(HINT.sub), 'the help line: S between points or the Sub button, once a set, from the next rally');
+  ok(CALL.sub.length === 2 && RALLY_CALL.sub.length === 2 && [...CALL.sub, ...RALLY_CALL.sub].every((t) => VOICE[t]), 'Uncle Lim has a clip for every sub call');
+  ok(['dora', 'enzo'].every((x) => !EXTRA_POSES[x]?.includes('subin')) && MATES.every((m) => EXTRA_POSES[m.spr]?.includes('subin')), 'every teammate has the sub-in pose');
+  ok(['kuda', 'dblock', 'feint', 'subin'].every((x) => EXTRA_POSES.bima.includes(x)), 'and Bima has every pose the others have');
+  // Bima: a perk no one else has, trained to 7, with a Pick when line
+  { const bima = MATES.find((m) => m.id === 'bima'); ok(bima && bima.perk && bima.best && bima.train && /long rally/.test(bima.perk) && /Sepak meter/.test(bima.perk), 'Bima’s perk: a long rally fills the Sepak meter');
+    ok(MATES.filter((m) => m.id !== 'bima').every((m) => !/Sepak meter/.test(m.perk)) && UPGRADES.every((u) => !/long rall/.test(u.txt)), 'no other teammate or kit item fills the meter from long rallies');
+    eq(trainMax('bima'), 7, 'he trains to level 7'); eq(MATE_OPENS.bima.club, 'gaur', 'he joins with the SEA Games won'); eq(BENCH_OPENS, 'gaur', 'and so does the bench');
+    ok(existsSyncP(bima.img) && existsSyncP('/takraw/bima-subin.webp') && existsSyncP('/takraw/cap-komodo.jpg'), 'his card, his sub-in pose and his portrait are on disk'); }
+  const s9 = (more = {}) => ({ ...freshSave(), beaten: Object.fromEntries([...CLUBS, ...SEASON2, ...CUP, ...ASEAN, ...ISLANDS, ...WORLD, ...KINGS, ...SEA].map((c) => [c.id, true])), mate: 'tupai', sunback: true, kuda: true, dive: true, dblock: true, timeout: true, feint: true, ...more });
+  // unlock: the SEA Games final opens it; the weeks in order; Bima, the bench and the ice box with it
+  { const g = fresh(4, { ...s9(), beaten: { ...s9().beaten, gaur: false } }); ok(!g.asiaOpen() && !g.benchOpen() && !g.chapterOpen(ALL_CLUBS.indexOf(ASIA[0])) && !g.mateOpen('bima'), 'closed until the SEA Games final is won');
+    g.P.coins = 500; ok(!g.buyUpgrade('icebox') && g.P.icebox === 0 && g.P.coins === 500, 'the ice box cannot be bought yet'); ok(!g.setBench('wichien') && g.P.bench === '', 'nor a bench picked');
+    const h = fresh(4, s9()); ok(h.asiaOpen() && h.chapterOpen(ALL_CLUBS.indexOf(ASIA[0])) && !h.chapterOpen(ALL_CLUBS.indexOf(ASIA[1])) && h.mateOpen('bima'), 'the SEA Games won: week one opens, week two waits, Bima joins');
+    h.P.coins = 1000; h.buyUpgrade('icebox'); eq([h.P.icebox, h.P.coins], [1, 890], 'then the ice box costs 110'); for (let i = 0; i < 5; i++) h.buyUpgrade('icebox'); eq(h.P.icebox, 3, 'three levels, no further');
+    h.P.coins = 9000; for (let i = 0; i < 9; i++) h.trainMate('bima'); eq(h.P.train.bima, 7, 'Bima trains to 7');
+    h.startMatch(ASIA[0], true); ok(h.G.bo3 && h.G.club.p === ASIA[0].p, 'Asian Games weeks are best of three sets, in the set-one style');
+    const q = fresh(4, s9()); q.startMatch(ASIA[0], false); ok(!q.G.bo3, 'a quick match against them is one game to 21'); }
+  // the bench picker
+  { const g = fresh(4, s9({ mate: 'wichien' })); ok(!g.setBench('wichien') && g.P.bench === '', 'never the teammate on court');
+    ok(!g.setBench('nobody') && !fresh(4, { ...s9(), beaten: { ...s9().beaten, elephant: false, gaur: true } }).setBench('henning'), 'only a known teammate who has joined');
+    ok(g.setBench('batu') && g.P.bench === 'batu' && drain(g).some((e) => e.type === 'save'), 'Batu on the bench, saved');
+    g.setMate('batu'); eq([g.P.mate, g.P.bench], ['batu', 'wichien'], 'putting the bench teammate on court swaps the two');
+    g.startMatch(ASIA[0], true); ok(g.benchLocked() && (g.setMate('tupai'), g.P.mate === 'batu') && !g.setBench('kopi') && g.P.bench === 'wichien', 'mid-match the picks wait: the sub is the way to swap');
+    ok(g.setBench('') === false, 'nor cleared mid-match'); const k = fresh(4, s9({ mate: 'batu', bench: 'wichien' })); ok(k.setBench('') && k.P.bench === '', 'cleared between matches'); }
+  // the save
+  { const old = parseSave(JSON.stringify({ coins: 120, beaten: { gaur: true, markhor: true }, stars: { markhor: true } }));
+    ok(old.beaten.markhor && old.stars.markhor && old.bench === '' && old.sub === false && old.asiaTold === false && old.icebox === 0, 'an older save loads, the Asian Games progress kept, no bench, no ice box');
+    const nw = parseSave(JSON.stringify({ ...s9({ mate: 'batu' }), bench: 'wichien', sub: true, asiaTold: true, icebox: 2 })); ok(nw.bench === 'wichien' && nw.sub && nw.asiaTold && nw.icebox === 2, 'the bench, the first sub, the call-up shown and the ice box are saved');
+    const bad = parseSave(JSON.stringify({ ...s9({ mate: 'batu' }), bench: 'batu', sub: 'yes', asiaTold: 1, icebox: 9 })); ok(bad.bench === '' && bad.sub === false && bad.asiaTold === false && bad.icebox <= 3, 'broken fields are ignored or clamped, and the bench is never the one on court');
+    ok(parseSave(JSON.stringify({ ...s9(), bench: 'ghost' })).bench === '' && parseSave(JSON.stringify({ beaten: { elephant: true }, bench: 'henning' })).bench === '', 'nor a teammate who does not exist, nor a bench before the SEA Games');
+    const g = fresh(4, nw); g.reset(); ok(g.P.bench === '' && !g.P.sub && !g.P.asiaTold && g.P.icebox === 0, 'reset clears them');
+    const k = fresh(4, s9()); ok(!k.P.asiaTold); k.markAsia(); ok(k.P.asiaTold && drain(k).some((e) => e.type === 'save'), 'the call-up, once shown, is saved'); }
+  // a bench picked but never used plays exactly as no bench, with the ice box too: in a story week, a quick match and a SEA Games week
+  { const play = (save, club, story) => { const g = fresh(41, save); g.beforeStep = makeBot(g, PROF.casual, rng(41), 0, 1, 1, 1, false, 1, .7); g.startMatch(club, story);
+      for (let k = 0; k < 120 * 60 * 20 && g.G.run; k++) { g.step(1 / 120); drain(g); } return [g.G.us, g.G.them, g.G.scores.join('|'), g.G.log.join('|'), g.P.mate]; };
+    for (const [club, story] of [[ASIA[0], true], [ASIA[3], false], [SEA[3], true]]) eq(play(s9({ mate: 'wichien', bench: 'batu', icebox: 3 }), club, story), play(s9({ mate: 'wichien' }), club, story), `a bench never subbed changes nothing against the ${club.short}${story ? '' : ' (quick match)'}`); }
+  // the sub: once a set, from the next rally; the one who went off sits on the bench
+  { const g = fresh(5, s9({ mate: 'batu', bench: 'wichien' })); ok(!g.sub(), 'no sub before a match'); g.startMatch(ASIA[0], true); drain(g);
+    ok(g.subOpen() && g.sub() && g.G.subNext && g.G.mateNow.id === 'batu' && g.P.mate === 'batu', 'the sub is called, and waits for the next rally'); ok(!g.sub(), 'only once'); ok(/Wichien comes on for Batu/.test(g.ticker?.text || ''), 'the ticker says who comes on');
+    g.point(true, 'x'); const said = []; ok(run(g, 4, () => { for (const e of drain(g)) if (e.type === 'voice') said.push(e.line); return g.G.mateNow.id === 'wichien'; }), 'from the next rally Wichien plays');
+    eq([g.P.mate, g.P.bench, g.P.sub, g.G.subNext, g.G.subUsed], ['wichien', 'batu', true, false, true], 'and Batu sits on the bench; the save remembers the first sub');
+    ok(said.some((l) => RALLY_CALL.sub.includes(l)), 'Uncle Lim calls the substitution'); ok(g.viewNow().actors.find((a) => a.k === 'mate')?.pose === 'subin', 'Wichien comes on in the sub-in pose');
+    ok(!g.sub() && !g.subKey(), 'no second sub in the set');
+    for (let i = 0; i < 10; i++) g.point(true, 'x'); run(g, 2.2); ok(g.G.brk && g.G.set === 1, 'set one won: the break');
+    ok(/Set two/.test(g.ticker?.text || ''), 'the break says what set two brings: ' + g.ticker?.text);
+    ok(g.sub() && g.G.subNext, 'in the break, the next set’s sub'); run(g, 5); ok(g.G.set === 2 && g.G.subUsed, 'which counts for set two');
+    eq(g.G.club.p, ASIA[0].sets[0].p, 'set two plays the set-two style'); ok(g.G.club.id === 'markhor' && g.G.club.name === ASIA[0].name, 'and it is still the Markhor');
+    ok(run(g, 4, () => g.G.mateNow.id === 'batu'), 'Batu back on from its first rally'); }
+  // S: only between points (S is also ↓); the shoulder button any time; with no bench, nothing
+  { const g = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); g.beforeStep = makeBot(g, PROF.casual, rng(6), 0, 1, 1, 1, false, 1, .7); g.startMatch(ASIA[1], false);
+    ok(run(g, 30, () => g.G.rally >= 2), 'a rally under way'); g.keyDown('KeyS'); g.keyUp('KeyS'); ok(!g.G.subNext, 'S mid-rally is only ↓');
+    g.keyDown('PadSub'); g.keyUp('PadSub'); ok(g.G.subNext, 'the shoulder button calls the sub mid-rally');
+    const h = fresh(6, s9({ mate: 'batu', bench: 'wichien' })); h.startMatch(ASIA[1], false); h.keyDown('KeyS'); ok(h.G.subNext, 'S between points calls it');
+    const n = fresh(6, s9()); n.startMatch(ASIA[1], false); ok(!n.subOpen() && !n.sub() && (n.keyDown('KeyS'), !n.G.subNext), 'no bench, no sub'); }
+  // the guided first use: the first Asian Games match teaches the sub at the set-one break, and a match to 21 after 12 points
+  { const g = fresh(7, s9({ mate: 'batu', bench: 'wichien' })); g.startMatch(ASIA[0], true); for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 2.2); ok(/New: the sub\. Wichien is on your bench/.test(g.ticker?.text || ''), 'the break teaches the sub: ' + g.ticker?.text);
+    const n = fresh(7, s9()); n.startMatch(ASIA[0], true); for (let i = 0; i < 11; i++) n.point(true, 'x'); run(g, 2.2); run(n, 2.2); ok(/New: the bench\. Pick a second teammate/.test(n.ticker?.text || ''), 'with no bench, it says to pick one');
+    const q = fresh(7, s9({ mate: 'batu', bench: 'wichien' })); q.startMatch(SEA[0], false); let t = false; for (let i = 0; i < 12; i++) { q.point(i % 2 === 0, 'x'); } for (let k = 0; k < 120 * 6; k++) { q.step(1 / 120); if (/New: the sub/.test(q.ticker?.text || '')) t = true; } ok(t, 'a match to 21 teaches it after 12 points');
+    const d = fresh(7, s9({ mate: 'batu', bench: 'wichien', sub: true })); d.startMatch(ASIA[0], true); for (let i = 0; i < 11; i++) d.point(true, 'x'); run(d, 2.2); ok(!/New: the sub/.test(d.ticker?.text || ''), 'not once a sub has been made'); }
+  // the ice box: a fresh sub plays 3 rallies a level, a training level stronger; nothing at level 0
+  { const lv = (ice) => { const g = fresh(8, s9({ mate: 'tupai', bench: 'haneul', icebox: ice, train: { haneul: 2 } })); g.startMatch(ASIA[2], false); g.sub(); g.point(true, 'x'); run(g, 4, () => g.G.mateNow.id === 'haneul'); return g; };
+    const z = lv(0); ok(z.G.iceLeft === 0 && z.tr('haneul') === 2, 'no ice box: Haneul plays at his own level');
+    const two = lv(2); ok(two.G.iceLeft === 6 && two.tr('haneul') === 2 + ICE.step, 'level 2: six rallies a level up'); for (let i = 0; i < 5; i++) two.point(false, 'x'); ok(two.tr('haneul') === 3, 'still after five'); two.point(false, 'x'); ok(two.tr('haneul') === 2 && two.G.iceLeft === 0, 'and back to his own level after six');
+    ok(two.tr('tupai') === 0, 'the teammate on the bench plays no part');
+    const lu = fresh(8, s9({ mate: 'tupai', bench: 'lulu', icebox: 1, train: { lulu: 5 } })); lu.startMatch(ASIA[2], false); ok(lu.setErr() === 1, 'Lulu on the bench does nothing'); lu.sub(); lu.point(true, 'x'); run(lu, 4, () => lu.G.mateNow.id === 'lulu');
+    ok(lu.setErr() === 0, 'Lulu at 5 with the ice box: her sets never miss, and never below zero'); }
+  // Bima: after a long rally, won or lost, the meter fills by a fifth, a little more with training; anyone else, nothing
+  { const at = (mate, train = 0, n = 9) => { const g = fresh(9, s9({ mate, train: { bima: train } })); g.startMatch(ASIA[2], false); g.G.rally = n; g.point(false, 'x'); return g.G.meter; };
+    ok(at('bima') === BIMA.fill && at('bima', 0, BIMA.long) === BIMA.fill && at('bima', 0, BIMA.long - 1) === 0, 'a rally of 8 touches or more fills a fifth, 7 does not');
+    ok(Math.abs(at('bima', 7) - (BIMA.fill + 7 * BIMA.step)) < 1e-9, 'more at training 7'); ok(at('tupai') === 0 && at('wichien') === 0, 'nobody else fills it');
+    const won = fresh(9, s9({ mate: 'bima' })); won.startMatch(ASIA[2], false); won.G.rally = 12; won.point(true, 'x'); ok(won.G.meter === BIMA.fill, 'a long rally won counts too'); }
+  // the week-one challenge (straight sets) and the bonuses
+  { const g = fresh(5, s9()); const c0 = g.P.coins; g.startMatch(ASIA[0], true); drain(g);
+    for (let s = 0; s < 2; s++) { for (let i = 0; i < 11; i++) g.point(true, 'x'); run(g, 6); } const r = drain(g).find((e) => e.type === 'result');
+    ok(r && r.won && r.challenge.done && r.challenge.first && r.challenge.bonus === 55 && g.P.stars.markhor && g.P.beaten.markhor, 'straight sets: the star and 55 coins');
+    ok(g.P.coins - c0 >= 110 + 55, 'and the 110-coin week bonus'); ok(g.chapterOpen(ALL_CLUBS.indexOf(ASIA[1])), 'week two opens'); }
+  // a bot plays each week with its bench plan: every new sprite shows every pose it uses, and each sub comes on in the sub-in pose
+  { const { S9_PLAN } = globalThis.__bot, seen = {}; const { POSES } = await import('../.checks/takraw-game.js');
+    const uses = (c) => POSES.filter((p) => !(c.p.header && ['kick', 'set', 'spike'].includes(p)));
+    for (const [i, c] of ASIA.entries()) for (let j = 0; j < 3 && (j === 0 || uses(c).some((p) => !seen[c.spr].has(p))); j++) { const [m, b, ss] = S9_PLAN[c.id];
+      const t = fresh(90 + i + 10 * j, s9({ shoes: 1, shoesOn: 1, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: m, bench: b, icebox: 1 })); t.beforeStep = makeBot(t, PROF.casual, rng(91 + i + 10 * j), 0, 1, 1, 1, false, 1, .7, ss); t.startMatch(c, true);
+      for (let k = 0; k < 120 * 60 * 20 && t.G.run; k++) { t.step(1 / 120); drain(t); if (k % 6 === 0) for (const a of t.viewNow().actors) (seen[a.spr] ||= new Set()).add(a.pose); }
+      ok(t.P.sub, `the bot subs in the ${c.short} week`); }
+    for (const c of ASIA) eq(uses(c).filter((p) => !seen[c.spr].has(p)), [], `the ${c.spr} shows every pose it uses in a bot match`);
+    ok(['wichien', 'kopi', 'haneul', 'batu'].some((s) => seen[s]?.has('subin')), 'a sub comes on in the sub-in pose'); ok(seen.bima?.size >= 6, 'Bima plays: ' + [...(seen.bima || [])].join(' ')); }
 }
 /* the announcer's voice (12-12-2026): every CALL line has a recorded clip, and every clip listed is on disk */
 { const { VOICE } = await import('../.checks/takraw-data.js'); const { existsSync } = await import('node:fs');

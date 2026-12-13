@@ -1343,8 +1343,10 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'seaFinale' && await f.locator('#seaH').isVisible() && await f.locator('#seaImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the SEA Games finale');
     await readable(f, 'SEA Games finale'); await shot(f, 'sea-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
-    await f.click('#bk'); ok(/SEA Games champions/.test(await f.locator('#mStory').innerText()), 'the menu says SEA Games champions');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'talk' && /Asian Games/.test(await f.locator('.tk-line').innerText()), 'Continue: the call-up to the Asian Games (season nine)');
+    for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'bench', 'then the coach’s bench card'); await f.click('#sL'); ok((await tk(f)).overlay === 'league', 'and on to the league');
+    await f.click('#bk'); ok(/Asian Games/.test(await f.locator('#mStory').innerText()), 'the menu points at the Asian Games');
   } else ok(false, 'good bot lost the SEA Games final, the finale untested');
   await f.close();
   // the other three captains and their intro cards, from a save one week short of each
@@ -1417,6 +1419,119 @@ const RAGA_BOT = (plan) => {
   await p.reload(); await p.waitForSelector('main[data-ready="true"]'); await p.click('#tKit');
   s = await tk(p); ok(s.look === 'nanyang' && /Wearing/.test(await p.locator('[data-s="3"]').innerText()), 'a reload keeps the pair worn');
   await p.close();
+}
+/* 20. season nine (13-12-2026): a save with the SEA Games won before season nine existed. The Asian Games call-up and
+   the bench card on the first league visit (once), the bench picked in the Teammate tab (and swapped, and cleared), Bima
+   picked and trained, the ice box bought, week one's story cards with Zaman, the sub on S between points and on the Sub
+   button in the set break, the sub-in pose, the help line, the Nagoya hall and IG Arena in Quick match, the locks before
+   the SEA Games are won, the other captains, and the final won at IG Arena to its finale */
+{
+  const S8 = ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko', 'monitor2', 'otter2', 'macaque2', 'hornbill2', 'mousedeer2', 'pangolin2', 'gecko2', 'boar', 'colugo', 'heron', 'tarsier', 'tiger', 'orangutan', 'siamese', 'junglefowl', 'hawksbill', 'leopardcat', 'peacock', 'tanuki', 'redpanda', 'waterdeer', 'sunbear', 'hedgehog', 'snowleopard', 'persian', 'elephant', 'saola', 'komodo', 'douc'];
+  const s9 = { coins: 900, shoes: 2, shoesOn: 2, knees: 2, tape: 2, ball: 2, sleeves: 2, drink: 2, mate: 'batu', sunback: true, kuda: true, kudaDrill: true, dive: true, diveDrill: true, dblock: true, dblockDrill: true, timeout: true, kingsTold: true, feint: true, feintDrill: true, seaTold: true, beaten: Object.fromEntries([...S8, 'gaur'].map((c) => [c, true])) };
+  const loaded = (q, re) => q.locator('.tk-talk img').evaluate((im, src) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 480 && new RegExp(src).test(im.src)), re);
+  const quit = async (q) => { await q.keyboard.press('Escape'); await q.waitForTimeout(300); if ((await tk(q)).overlay !== 'pause') await q.keyboard.press('Escape'); await q.click('#pQ'); };
+  const p = await page(s9, 2);
+  ok(/Asian Games in Nagoya · Group week 1/.test(await p.locator('main').innerText()), 'the menu points at the Asian Games, group week 1');
+  // the first league visit: the call-up, then the bench card; once only
+  await p.click('#mStory'); ok((await tk(p)).overlay === 'talk' && /Asian Games/.test(await p.locator('.tk-line').innerText()), 'the first league visit opens on the Asian Games call-up');
+  let bg = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!bg && (await p.locator('.tk-who').textContent()).includes('Bima')) { bg = true; ok(await loaded(p, 'cap-komodo'), 'Bima speaks with his portrait'); await readable(p, 'call-up, Bima'); } await p.click('#tN'); }
+  ok(bg && (await tk(p)).overlay === 'bench' && await p.locator('#benchH').isVisible() && /Sub button/.test(await p.locator('#box').innerText()), 'then the coach’s card for the bench');
+  await readable(p, 'bench card'); await shot(p, 'bench-card');
+  await p.click('#sT'); ok(await p.locator('#benchNow').isVisible() && /nobody yet/.test(await p.locator('#benchNow').innerText()), 'Show me the bench picker: the bench box says nobody yet');
+  await p.click('#sL'); ok((await tk(p)).overlay === 'league' && await p.locator('#s9h').isVisible() && !(await p.locator('#s9lock').count()), 'To the Asian Games: the league opens on season nine');
+  ok(await p.locator('[data-c="37"]').isEnabled() && !(await p.locator('[data-c="38"]').isEnabled()), 'week 1 open, week 2 waits for it');
+  ok((await saveOf(p)).asiaTold, 'the save remembers the call-up'); ok(/Nobody yet/.test(await p.locator('#s9Bench').innerText()), 'the league says no bench yet'); await readable(p, 'league, season nine'); await shot(p, 'league-s9');
+  await p.click('#bk'); await p.click('#mStory'); ok((await tk(p)).overlay === 'league', 'the next visit goes straight to the league');
+  await p.click('#sC'); ok((await tk(p)).overlay === 'bench', 'the bench card can be read again from the league'); await p.click('#sL');
+  // the Teammate tab: the bench picked, swapped by picking the bench teammate, cleared, picked again; Bima picked and trained
+  await p.click('#tTeam'); ok(!(await p.locator('button[data-b="batu"]').count()), 'no Bench button for the teammate on court');
+  await p.click('button[data-b="wichien"]'); let sv = await saveOf(p); ok(sv.bench === 'wichien' && sv.mate === 'batu', 'Bench Wichien: saved');
+  ok(/On court Batu.*Bench Wichien/s.test(await p.locator('#benchNow').innerText()) && /on the bench/.test(await p.locator('button[data-b="wichien"]').innerText()), 'the bench box and his button say so'); await readable(p, 'bench picked'); await shot(p, 'bench-picked');
+  if (SHOTS) await p.locator('.tk-panel').screenshot({ path: `${SHOTS}/takraw-bench-panel.png` });
+  await p.click('button[data-m="wichien"]'); sv = await saveOf(p); ok(sv.mate === 'wichien' && sv.bench === 'batu', 'picking the bench teammate swaps the two');
+  await p.click('button[data-m="batu"]'); await p.click('#benchClr'); sv = await saveOf(p); ok(sv.mate === 'batu' && sv.bench === '', 'Clear the bench');
+  ok(await p.locator('button[data-m="bima"]').isEnabled() && /Pick when/.test(await p.locator('button[data-m="bima"]').innerText()) && /long rally/.test(await p.locator('button[data-m="bima"]').innerText()), 'Bima is in the team list, with his perk and Pick when line');
+  await p.click('button[data-m="bima"]'); ok((await saveOf(p)).mate === 'bima', 'Bima picked'); await p.click('button[data-t="bima"]'); ok((await saveOf(p)).train?.bima === 1, 'and trained, level 1'); await readable(p, 'team with Bima'); await shot(p, 'team-bima');
+  await p.click('button[data-m="batu"]'); await p.click('button[data-b="wichien"]'); sv = await saveOf(p); ok(sv.mate === 'batu' && sv.bench === 'wichien', 'Batu on court, Wichien on the bench again');
+  await p.click('#tKit'); const ice = p.locator('button[data-u="icebox"]'); ok(await ice.isEnabled() && /Ice box/.test(await ice.innerText()), 'the ice box is on sale');
+  await ice.click(); ok((await saveOf(p)).icebox === 1, 'and bought, level 1'); await ice.scrollIntoViewIfNeeded(); await readable(p, 'kit with the ice box'); await shot(p, 'kit-icebox');
+  // week one: the story cards, Zaman's portrait, the challenge, the Nagoya hall
+  await p.click('[data-c="37"]'); ok((await tk(p)).overlay === 'talk' && /Asian Games · /.test(await p.locator('#talkVenue').innerText()), 'week one opens on its story cards, in the Nagoya hall: ' + await p.locator('#talkVenue').innerText());
+  let cap = false;
+  for (let i = 0; i < 10 && (await tk(p)).overlay === 'talk'; i++) { if (!cap && /Zaman/.test(await p.locator('.tk-who').textContent())) { cap = true; ok(await loaded(p, 'cap-markhor'), 'Zaman speaks with his portrait'); await readable(p, 'week one, the captain'); await shot(p, 's9-captain'); }
+    if (await p.locator('#chal').count()) ok(/straight sets/.test(await p.locator('#chal').textContent()) && /55 bonus coins/.test(await p.locator('#chal').textContent()), 'the challenge: straight sets, 55 bonus coins');
+    if (await p.locator('#chal').count()) { ok(/Before you press Continue/.test(await p.locator('#benchTip').textContent()) && /on court Batu, on the bench Wichien/.test(await p.locator('#benchTip').textContent()) && await p.locator('#benchNow').isVisible(), 'the last card: set the bench before Continue, with the Teammate tab open'); await readable(p, 'week one, the bench tip'); await shot(p, 's9-benchtip'); }
+    await p.click('#tN'); }
+  ok(cap, 'the captain had a card');
+  const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'nagoya' && m.bo3 && m.sub.bench === 'wichien' && !m.sub.next, 'week one is in the Nagoya hall, best of three, Wichien on the bench');
+  ok(/Asian Games/i.test(await p.locator('#bugVenue').innerText()) && /Asian Games/.test(await p.locator('header').innerText()) && !/inter-constituency/.test(await p.locator('header').innerText()), 'the scorebug and header say Asian Games');
+  ok(await p.locator('#helpSub').isVisible() && /once a set/.test(await p.locator('#helpSub').innerText()), 'the help line has the sub');
+  ok(await p.locator('#subBtn').isEnabled() && /Sub Wichien/i.test(await p.locator('#subBtn').innerText()), 'the Sub button under the score names Wichien'); await readable(p, 'match with the Sub button'); await shot(p, 's9-sub-button');
+  await p.click('#tTeam'); ok(await p.locator('button[data-m="tupai"]').isDisabled() && await p.locator('button[data-b="kopi"]').isDisabled() && /Mid-match/.test(await p.locator('#benchNow').innerText()), 'mid-match the Teammate tab waits: the sub is the way');
+  // S between points (our serve waits for Space): the sub, from the next rally, in the sub-in pose
+  await p.locator('#stage').focus(); ok(!!(await until(p, (x) => x.run && !x.paused && x.rally === 0 && !x.need && !x.threat, 30000)), 'between points: no ball in play'); await p.keyboard.press('s');
+  let s = await tk(p); ok(s.sub.next && /on next rally/i.test(await p.locator('#subBtn').innerText()), 'S calls the sub: Wichien on next rally');
+  await p.evaluate(BOT, casual); let pose = false, tick = false;
+  for (let i = 0; i < 600 && !pose; i++) { s = await tk(p); if (!tick && /Wichien on, Batu to the bench/.test(await p.locator('#tick').innerText().catch(() => ''))) tick = true;
+    if (s.sub.mate === 'wichien' && (s.sub.pose === 'subin' || /^wichien-subin$/.test(s.drawn?.actors?.mate || ''))) { pose = true; await canvasPng(p, 's9-subin'); await zoom(p, 's9-subin-zoom'); }
+    await p.waitForTimeout(40); }
+  ok(pose, 'Wichien comes on in the sub-in pose'); ok(tick || /Wichien/.test(await p.locator('#tick').innerText().catch(() => '')), 'the ticker says who came on');
+  sv = await saveOf(p); ok(sv.mate === 'wichien' && sv.bench === 'batu' && sv.sub, 'the save: Wichien on court, Batu on the bench, a sub made');
+  ok(await p.locator('#subBtn').isDisabled() && /used this set/i.test(await p.locator('#subBtn').innerText()), 'the Sub button: used this set');
+  // the set break: what set two brings, and the Sub button for set two
+  const br = await until(p, (x) => !!x.brk || !x.run, 400000); ok(br && br.brk, 'set one ends: the break');
+  if (br?.brk) { ok(/Set two/.test(await p.locator('#tick').innerText()), 'the break says what set two brings: ' + (await p.locator('#tick').innerText()).replace(/\n/g, ' '));
+    await shot(p, 's9-break'); await readable(p, 'set break with the sub'); ok(await p.locator('#subBtn').isEnabled(), 'the Sub button is open in the break');
+    await p.click('#subBtn'); s = await tk(p); ok(s.sub.next && s.sub.used, 'the Sub button in the break: Batu for set two');
+    ok(!!(await until(p, (x) => x.set === 2 && x.sub.mate === 'batu', 30000)), 'set two starts with Batu on court'); }
+  await p.evaluate(() => { window.__tkBot = null; }); await quit(p);
+  // Quick match: the Nagoya hall, IG Arena and the Asian Games sides
+  await p.click('#mQuick'); ok(await p.locator('#qv-nagoya').isVisible() && await p.locator('#qv-igarena').isVisible() && /Asian Games side/.test(await p.locator('[data-c="30"]').textContent()) && !(await p.locator('[data-c="31"]').count()) && !/set two/.test(await p.locator('[data-c="30"]').textContent()), 'Quick match offers the Nagoya hall, IG Arena and the Asian Games week 1 side');
+  await readable(p, 'quick with the Asian Games'); await shot(p, 'quick-s9');
+  for (const v of ['nagoya', 'igarena']) {
+    await p.click(`#qv-${v}`); await p.click('[data-c="30"]'); const q = await until(p, (x) => x.run, 20000);
+    ok(q && q.venue === v && !q.bo3, `a quick match at ${v}, one game to 21`); await p.waitForTimeout(1200); await readable(p, `${v} court`); await shot(p, `court-${v}`); await canvasPng(p, `court-${v}-canvas`);
+    await quit(p); if (v === 'nagoya') await p.click('#mQuick'); }
+  await p.close();
+  // the locks before the SEA Games are won
+  { const l = await page({ ...s9, beaten: { ...s9.beaten, gaur: false } }, 1);
+    await l.click('#tTeam'); ok(await l.locator('#lock-bima').isVisible() && /SEA Games/i.test(await l.locator('#lock-bima').innerText()), 'before the SEA Games are won: Bima locked, saying why');
+    ok(!(await l.locator('#benchNow').count()) && !(await l.locator('[data-b]').count()), 'and no bench yet');
+    await l.click('#tKit'); ok(!(await l.locator('button[data-u="icebox"]').count()) && /SEA Games/i.test(await l.locator('[data-u="icebox"]').innerText()), 'the ice box locked, saying why');
+    await readable(l, 'kit, ice box locked'); ok(!(await l.locator('#helpSub').count()), 'no sub help line yet');
+    await l.click('#mStory'); ok(await l.locator('#s9lock').isVisible(), 'the SEA Games league says when the Asian Games open');
+    await l.click('[data-c="36"]'); for (let i = 0; i < 10 && (await tk(l)).overlay === 'talk'; i++) await l.click('#tN');
+    const w = await until(l, (x) => x.run, 20000); ok(w && !w.sub.open && !(await l.locator('#subBtn').count()), 'no Sub button in a SEA Games match'); await l.close(); }
+  // the final, with weeks 1–3 won and a strong kit (the good bot plays no feints or double blocks here): IG Arena, Wichien on court and Batu on the bench, the Sub button in each break, then the finale
+  const f = await page({ ...s9, asiaTold: true, sub: true, icebox: 3, knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, train: { wichien: 7, batu: 7 }, mate: 'wichien', bench: 'batu', beaten: { ...s9.beaten, markhor: true, loris: true, goldmonkey: true } }, 4);
+  await f.click('#mStory'); await f.click('[data-c="40"]'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+  const s0 = await until(f, (x) => x.run, 20000); ok(s0 && s0.venue === 'igarena' && s0.bo3, 'the final is at IG Arena, best of three');
+  await f.evaluate(BOT, good); let subs = 0;
+  const r = await (async () => { const t = Date.now(); for (;;) { const x = await tk(f); if (x.brk && x.sub.open && !x.sub.next && x.overlay === '') { await f.click('#subBtn'); subs++; } if (x.overlay === 'result' || Date.now() - t > 600000) return x.overlay === 'result' ? x : null; await f.waitForTimeout(150); } })();
+  ok(subs >= 1, `the Sub button was pressed in ${subs} set break(s)`);
+  if (r) { await readable(f, 'Asian Games result'); await shot(f, 's9-result'); }
+  if (r && r.won.us > r.won.them) {
+    await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
+    ok((await tk(f)).overlay === 'asiaFinale' && await f.locator('#asiaH').isVisible() && await f.locator('#asiaImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the Asian Games finale');
+    await readable(f, 'Asian Games finale'); await shot(f, 'asia-finale');
+    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#bk'); ok(/Asian Games champions/.test(await f.locator('#mStory').innerText()), 'the menu says Asian Games champions');
+  } else ok(false, 'good bot lost the Asian Games final, the finale untested');
+  await f.close();
+  // the other three captains and their intro cards, from a save one week short of each
+  for (const [c, n, who, venue, img] of [[38, ['markhor'], 'Nimal', /Nagoya/, 'cap-loris'], [39, ['markhor', 'loris'], 'Jin', /Nagoya/, 'cap-goldmonkey'], [40, ['markhor', 'loris', 'goldmonkey'], 'Kenji', /IG Arena/, 'cap-snowmonkey']]) {
+    const q = await page({ ...s9, asiaTold: true, bench: 'wichien', beaten: { ...s9.beaten, ...Object.fromEntries(n.map((x) => [x, true])) } }, 2);
+    await q.click('#mStory'); await q.click(`[data-c="${c}"]`); ok((await tk(q)).overlay === 'talk', `week ${c - 36}: its story cards`);
+    ok(venue.test(await q.locator('#talkVenue').innerText()), `the intro card names the hall: ${await q.locator('#talkVenue').innerText()}`);
+    let seen = false;
+    for (let i = 0; i < 10 && (await tk(q)).overlay === 'talk'; i++) { if (!seen && (await q.locator('.tk-who').textContent()).includes(who)) { seen = true;
+        ok(await loaded(q, img), `${who} speaks with his portrait`); await readable(q, `${who}'s card`); await shot(q, `s9-captain-${c}`); }
+      await q.click('#tN'); }
+    ok(seen, `${who} had a card`);
+    const mm = await until(q, (x) => x.run, 20000); await q.waitForTimeout(800); ok(!!mm, 'and the match starts'); await readable(q, `week ${c - 36} match`); await shot(q, `s9-match-${c}`);
+    await q.close();
+  }
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
