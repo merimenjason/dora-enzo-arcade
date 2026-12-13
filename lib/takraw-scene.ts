@@ -112,7 +112,7 @@ function drawMarker(cx: CanvasRenderingContext2D, view: View, mateName: string, 
   TAG.k = on.k; TAG.t = view.t;
   const p = proj(on.x, on.z), hpx = on.hm * p.ppm * .72, fx = p.x, fy = p.y + hpx * .11;
   const label = 'YOU · ' + (on.k === 'mate' ? mateName : on.k === 'dora' ? 'Dora' : on.k === 'enzo' ? 'Enzo' : on.k) + (me && job ? ' · ' + job : '');
-  cx.save(); cx.globalAlpha = me ? 1 : .55;
+  cx.save(); cx.globalAlpha = me ? 1 : .8;   // between touches: dimmed but still readable on the court
   cx.font = '800 28px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const tw = cx.measureText(label).width + 22, th = 34;
   const cl = (r: { x: number; y: number }) => ({ x: Math.max(4, Math.min(1532 - tw, r.x)), y: Math.max(4, Math.min(1024 - th - 2, r.y)) });
