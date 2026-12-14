@@ -127,7 +127,6 @@ export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>>
 export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
   // Season 10–12 teammates (all use back-view teammate bases so they face the net)
   kenji: { base: 'batu', filter: 'grayscale(0.55) brightness(1.18) contrast(1.08)' },
-  juma: { base: 'bima', filter: 'hue-rotate(-35deg) saturate(1.55) brightness(1.12)' },
   // Season 10 rivals (ISTAF World Tour)
   puma: { base: 'tiger' },
   rooster: { base: 'junglefowl' },
@@ -136,7 +135,6 @@ export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
   kangaroo: { base: 'waterdeer' },
   eagle: { base: 'heron' },
   panda: { base: 'sunbear' },
-  lion: { base: 'tiger' },
   // Season 12 rivals (World Legends Homecoming)
   dragon: { base: 'komodo' },
   garuda: { base: 'peacock' },
@@ -1093,7 +1091,7 @@ export const OLYMPIC: Club[] = [
   quick:'Bamboo wall: they dig almost everything and fake late.',
   p:{dig:0.992, srv:.985, guess:.92, stuff:.9, err:.003, drop:.25, spikeT:0.3, aim:0.975, spd:5.3, fake:.44, power:.15},
   sets:[{txt:'Set two: the Pandas unleash twin power hitters at the net.', p:{dig:0.985, srv:.985, guess:.93, stuff:.92, err:.003, drop:.18, spikeT:0.255, aim:0.985, spd:5.3, twoHitters:true, power:.45}}]},
- {id:'lion', name:'Nairobi Savanna Lions', short:'Lions', spr:'lion', hm:1.52, col:'#d49b1a', cap:'Juma', capImg:'/takraw/cap-tiger.jpg',
+ {id:'lion', name:'Nairobi Savanna Lions', short:'Lions', spr:'lion', hm:1.52, col:'#d49b1a', cap:'Juma', capImg:'/takraw/cap-lion.jpg',
   twist:'Olympic Final: set one pairs power spikes with fakes; set two switches to greedy blockers and drifting lanes; set three unleashes everything.',
   quick:'Savanna royalty: heavy power spikes and fearless fakes.',
   p:{dig:0.99, srv:.99, guess:.95, stuff:.95, err:.0015, drop:.2, spikeT:0.255, aim:0.988, spd:5.35, power:.45, fake:.46, twoHitters:true},
@@ -1287,7 +1285,7 @@ export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolea
   bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
   kenji: { pic: '/takraw/cap-snowmonkey.jpg', name: 'Kenji · Toa Payoh CC', filter: 'brightness(1.08) contrast(1.06)' },
   rafael: { pic: '/takraw/cap-macaw.jpg', name: 'Rafael · Toa Payoh CC' },
-  juma: { pic: '/takraw/cap-tiger.jpg', name: 'Juma · Toa Payoh CC' },
+  juma: { pic: '/takraw/cap-lion.jpg', name: 'Juma · Toa Payoh CC' },
 };
 
 /** venue prefix tag shown on talk cards and the scorebug */
