@@ -548,7 +548,7 @@ After the World Cup, press T during live play or use Timeout to pause and pick a
 
 From season two onward, three similar attacks in the last five can draw defenders sideways or forward. Middle walls stay tighter and two-hitter sides press farther forward. From season six, targeted spikes favour an exposed receiver after two missed first touches. A timeout clears the recent pattern. A new match clears the board.
 
-Replay cameras use the recorded court positions. Gunting clips and double blocks can switch to the opposite baseline. Reduced motion keeps the live camera steady and skips the impact pause and replays.
+Replay cameras use the recorded court positions. Every highlight follows the ball from the familiar baseline with the full-colour players. Reduced motion keeps the live camera steady and skips the impact pause and replays.
 
 ## Match stats
 

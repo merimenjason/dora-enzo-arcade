@@ -41,7 +41,7 @@ export default function TakrawPage() {
   const gRef = useRef<Takraw | null>(null), soundRef = useRef<TakrawSound | null>(null), cvRef = useRef<HTMLCanvasElement>(null), stageRef = useRef<HTMLDivElement>(null);
   const callRef = useRef<HTMLDivElement>(null), tickRef = useRef<HTMLDivElement>(null), boxRef = useRef<HTMLDivElement>(null);
   const [over, setOverS] = useState<Over | null>({ k: 'menu' }), overRef = useRef<Over | null>({ k: 'menu' });
-  const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; reverse: boolean; i: number; spd: number } | null>(null), [rpLabel, setRpLabel] = useState('');
+  const [replay, setReplayS] = useState(false), replayRef = useRef<{ frames: View[]; i: number; spd: number } | null>(null), [rpLabel, setRpLabel] = useState('');
   const [bug, setBugS] = useState(false), [tab, setTab] = useState<Tab>('team'), [resetArm, setResetArm] = useState(false), tabRef = useRef<Tab>('team');
   const [ready, setReady] = useState(false), [, bump] = useState(0), [qVenue, setQVenue] = useState<VenueId>('home'), [qBo3, setQBo3] = useState(false), [qSeason, setQSeason] = useState(0), [hideMaxed, setHideMaxed] = useState(false), [dailyTier, setDailyTier] = useState<DailyTier>('standard');
   const redraw = () => bump((v) => v + 1);
@@ -62,8 +62,13 @@ export default function TakrawPage() {
   const audioOn = () => soundRef.current?.audioOn();
   const endReplay = () => { replayRef.current = null; setReplayS(false); };
   /** from the play that earned it to the point, at most 5 s of game time; longer clips play a little faster so none runs past about 6 s */
-  const startReplay = (from: number, label: string) => { const frames = g().hist.filter((v) => v.t >= from).slice(0, 300); if (frames.length < 30) return; const reverse = frames.some(v => v.trail === 'fire') || label === 'Match point' || label === 'Double block';
-    replayRef.current = { frames, reverse, i: 0, spd: clamp(frames.length / 360, .35, .8) }; setRpLabel(reverse && !still() ? label + ' · Reverse angle · You in orange' : label); setReplayS(true); };
+  const startReplay = (from: number, label: string) => {
+    const frames = g().hist.filter(v => v.t >= from).slice(0, 300);
+    if (frames.length < 30) return;
+    replayRef.current = { frames, i: 0, spd: clamp(frames.length / 360, .35, .8) };
+    setRpLabel(label);
+    setReplayS(true);
+  };
   const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g().P)); } catch { /* ignore */ } };
 
@@ -199,7 +204,7 @@ export default function TakrawPage() {
     // the prototype started replays and showed results inside the step; draining here keeps that order for the bot hook
     G.beforeStep = () => { if (G.events.length) flush(); window.__tkBot?.(); };
     soundRef.current = new TakrawSound(() => G.P.sound, [...new Set([...Object.values(VOICE), ...CORE_TALK_CLIPS])], () => G.P.voice);
-    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', plan: G.report.plan, reverse: !!replayRef.current?.reverse, replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice(), crowd: DRAWN.crowd.slice(), at: DRAWN.at ?? null, marker: { ...MARKER } }, count: countRef.current });
+    window.__tk = () => ({ ...G.snapshot(), overlay: overRef.current?.k ?? '', plan: G.report.plan, replay: !!replayRef.current, raga: ragaRef.current?.snapshot() ?? null, drawn: { actors: { ...DRAWN.actors }, ball: DRAWN.ball, props: DRAWN.props.slice(), crowd: DRAWN.crowd.slice(), at: DRAWN.at ?? null, marker: { ...MARKER } }, count: countRef.current });
     const cx = cvRef.current!.getContext('2d')!;
     const SPEED = clamp(+(new URLSearchParams(location.search).get('speed') ?? '') || 1, .25, 8);
     let impactUntil = 0;
@@ -213,7 +218,7 @@ export default function TakrawPage() {
       else if (R) {
         R.i += dt * 60 * R.spd;
         const fI = Math.min(R.frames.length - 1, Math.floor(R.i));
-        render(cx, G, R.frames[fI], false, still(), R.reverse);
+        render(cx, G, R.frames[fI], false, still());
         if (R.i >= R.frames.length - 1) endReplay();
       } else {
         if (now >= impactUntil || still() || G.G.mode !== 'match') {
