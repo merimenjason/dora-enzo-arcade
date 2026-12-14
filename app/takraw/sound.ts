@@ -104,14 +104,24 @@ export class TakrawSound {
   private rainSrc: { s: AudioBufferSourceNode; g: GainNode } | null = null;
   private rainBuf: AudioBuffer | null = null;
   /** the murmur of the stands under a match (and soft rain on the void deck), looped and faded so it never clicks */
-  bed(on: boolean, rain = false) {
+  private tension = false;
+  bed(on: boolean, rain = false, matchPoint = false) {
     const AC = this.AC; if (!AC || AC.state !== 'running') return;   // paused or asleep: the loop freezes where it is
+    if (matchPoint !== this.tension) {
+      this.tension = matchPoint;
+      const gain = this.bedSrc?.g.gain;
+      gain?.cancelScheduledValues(AC.currentTime);
+      gain?.setTargetAtTime(matchPoint ? .13 : .55, AC.currentTime, .2);
+      if (matchPoint && this.on()) {
+        [110, 165, 220, 330].forEach((hz, i) => this.tone(hz, .42, 'sine', .12, 0, i * .23));
+      }
+    }
     const crowdOn = on && this.on() && this.voiceOn();
     if (crowdOn && !this.bedSrc) {
       const buf = this.ready.get(CROWD.murmur[0]);
       if (buf) {
         const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true;
-        g.gain.setValueAtTime(0, AC.currentTime); g.gain.linearRampToValueAtTime(.55, AC.currentTime + 1.5);
+        g.gain.setValueAtTime(0, AC.currentTime); g.gain.linearRampToValueAtTime(matchPoint ? .13 : .55, AC.currentTime + 1.5);
         s.connect(g).connect(AC.destination); s.start(0, this.r() * buf.duration); this.bedSrc = { s, g };
       }
     } else if (!crowdOn && this.bedSrc) {

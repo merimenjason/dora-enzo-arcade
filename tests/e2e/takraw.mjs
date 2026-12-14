@@ -1182,6 +1182,9 @@ const RAGA_BOT = (plan) => {
   ok(t1 && t1.to.left === 3, 'T calls the timeout: three rallies'); await p.waitForTimeout(150);
   ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/i.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
   ok(/Timeout/i.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
+  ok((await tk(p)).paused && await p.locator('[data-plan]').count() === 4, 'timeout freezes play for the tactics board');
+  await p.click('[data-plan="cover"]');
+  ok(!(await tk(p)).paused && /Defend deep/.test(await p.locator('#toBtn').innerText()), 'choosing a plan resumes play');
   await readable(p, 'timeout in a match'); await shot(p, 's7-timeout');
   const t2 = await until(p, (s) => s.to.left === 0 || !s.run, 120000); ok(t2 && t2.to.used, 'it runs out after its rallies');
   if (t2?.run) { await p.waitForTimeout(400); ok(/Timeout used/i.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
@@ -1193,6 +1196,7 @@ const RAGA_BOT = (plan) => {
   await p.click('#qv-chiangmai'); await p.click('[data-c="22"]'); const q = await until(p, (s) => s.run, 20000);
   ok(q && q.venue === 'chiangmai' && !q.bo3 && q.to?.open, 'a quick match in Chiang Mai, the timeout ready'); await p.waitForTimeout(1200); await readable(p, 'chiangmai court'); await shot(p, 'court-chiangmai'); await canvasPng(p, 'court-chiangmai-canvas');
   await p.click('#toBtn'); const t3 = await until(p, (s) => s.to.used, 3000); ok(t3 && t3.to.left === 3, 'the on-screen button calls it too');
+  await p.click('[data-plan="fast"]');
   await p.keyboard.press('Space'); await p.waitForTimeout(300); ok((await tk(p)).overlay !== 'pause', 'the keys still play after the click');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape'); await p.click('#pQ');
   // the side panel: Haneul joins (pick and train him), the clipboard can be bought

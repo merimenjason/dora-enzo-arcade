@@ -1,18 +1,44 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
-import { CROWD, CROWD_POSES, NZ, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
-import { PROPS, STAND_CROWD, UPGRADES, VENUES, type VenueId } from './takraw-data';
+import { CROWD, CROWD_POSES, NZ, CW, CL, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { PROPS, SPR_STYLE, STAND_CROWD, STYLED_LOOKS, UPGRADES, VENUES, type Look, type VenueId } from './takraw-data';
 
 export const IMG: Record<string, HTMLImageElement> = {};
+const TINT_CACHE: Record<string, HTMLCanvasElement> = {};
 const loading: Record<string, Promise<boolean>> = {};
 export function loadImg(key: string, src: string) {
   if (!loading[key]) loading[key] = new Promise((res) => { const im = new Image(); im.onload = () => { IMG[key] = im; res(true); }; im.onerror = () => res(false); im.src = src; });
   return loading[key];
 }
 const POSES_N = posesOf('').length;
+function fallbackSpr(s: string): { base: string; filter: string; accent?: string } | null {
+  if (SPR_STYLE[s]) return SPR_STYLE[s];
+  const [plain, look] = s.split('-') as [string, Look | undefined];
+  const sl = look ? STYLED_LOOKS[look] : undefined;
+  return sl ? { base: sl.base ? `${plain}-${sl.base}` : plain, filter: sl.filter, accent: sl.accent } : null;
+}
+function tinted(cacheKey: string, im: HTMLImageElement, filter: string): HTMLCanvasElement | HTMLImageElement {
+  if (TINT_CACHE[cacheKey]) return TINT_CACHE[cacheKey];
+  if (typeof document === 'undefined') return im;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d'); if (!x) return im;
+  x.filter = filter; x.drawImage(im, 0, 0);
+  return (TINT_CACHE[cacheKey] = c);
+}
 export function loadSet(sprs: string[], poses: string[]) {
   const ps: Promise<boolean>[] = [];
-  for (const s of sprs) for (const p of [...poses, ...posesOf(s).slice(POSES_N)]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  const expanded = new Set<string>();
+  for (const s of sprs) {
+    expanded.add(s);
+    const fb = fallbackSpr(s);
+    if (fb) { expanded.add(fb.base); expanded.add(fb.base.split('-')[0]); }
+  }
+  for (const s of expanded) {
+    // skip probing missing files for styled variants that don't ship painted webps yet, while still keeping plain/base fast
+    const fb = fallbackSpr(s);
+    if (fb) continue;
+    for (const p of [...poses, ...posesOf(s).slice(POSES_N)]) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  }
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
 }
 
@@ -25,7 +51,12 @@ export const DRAWN: { actors: Record<string, string>; ball: string; props: strin
 export function loadCrowd() { return Promise.all([loadImg('stand', '/takraw/bleachers.webp'), ...[...CROWD, ...STAND_CROWD].flatMap((k) => CROWD_POSES.map((p) => loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`)))]); }
 /** an away court's painted surroundings: transparent over the court and the floor beside it, so the lines that
  *  `proj` was measured from are court.jpg's own pixels */
-export function loadVenue(v: VenueId) { const src = VENUES[v].img; return src ? loadImg('venue-' + v, src) : Promise.resolve(true); }
+export function loadVenue(v: VenueId) {
+  const vn = VENUES[v], ps: Promise<boolean>[] = [];
+  if (vn.base) { const bsrc = VENUES[vn.base].img; if (bsrc) ps.push(loadImg('venue-' + vn.base, bsrc)); }
+  else if (vn.img) ps.push(loadImg('venue-' + v, vn.img));
+  return ps.length ? Promise.all(ps) : Promise.resolve(true);
+}
 
 /** the portable stand behind the far baseline (painted, 1100×220), between the pavilion's inner pillars. Its three
  *  benches' tops are at y 240, 286 and 334; the far baseline is at 393, and a rival at the back of the court stands
@@ -61,7 +92,7 @@ export const SPOTS_HOME: Record<string, { x: number; y: number; h: number; lag: 
 function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
   const c = g.crowd(), t = g.clock, st = !!VENUES[g.G.venue].courtside, spots: Record<string, { x: number; y: number; h: number; lag: number }> = st ? SPOTS_STADIUM : { ...SPOTS, ...SPOTS_HOME };
   if (IMG.stand && !st) cx.drawImage(IMG.stand, STAND.x, STAND.y, STAND.w, STAND.h);
-  const extra = g.G.venue === 'home' && c.n === CROWD.length ? STAND_CROWD.slice(0, g.P.stand) : [];
+  const extra = (g.G.venue === 'home' || g.G.venue === 'legends') && c.n === CROWD.length ? STAND_CROWD.slice(0, g.P.stand) : [];
   DRAWN.crowd = [];
   // the extra neighbours sit behind the first six, so they are drawn first, from the top bench down
   [...extra.map((k) => ({ k, i: CROWD.length + STAND_CROWD.indexOf(k) })).sort((a, b) => spots[a.k].y - spots[b.k].y), ...CROWD.slice(0, c.n).map((k, i) => ({ k, i }))].forEach(({ k, i }) => {
@@ -81,20 +112,65 @@ function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
 let jit = 7;
 const jr = (a: number, b: number) => { jit = (jit * 16807) % 2147483647; return a + (jit / 2147483647) * (b - a); };
 
-export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string) {
-  // a kit look (`dora-club`) is painted to its plain set's scale, so the plain ready pose sets the size for all of
-  // them; until the look has loaded, the plain pose stands in
-  const plain = v.spr.split('-')[0], base = IMG[plain + '-ready']; if (!base) return;
-  const key = IMG[v.spr + '-' + v.pose] ? v.spr + '-' + v.pose : IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready', im = IMG[key];
+// The roster is painted from one baseline. In the opposite view use the pose
+// outlines as a two-colour tactical replay, so nobody faces away from play.
+function silhouette(key: string, image: HTMLImageElement | HTMLCanvasElement, rival: boolean) {
+  const id = 'angle-' + (rival ? 'away-' : 'home-') + key;
+  if (TINT_CACHE[id]) return TINT_CACHE[id];
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  const ink = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  ink.addColorStop(0, rival ? '#72efff' : '#ffca80');
+  ink.addColorStop(.5, rival ? '#219bd0' : '#f35937');
+  ink.addColorStop(1, rival ? '#114183' : '#aa2035');
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return TINT_CACHE[id] = canvas;
+}
+
+export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string, rallyOn = false, tactical = false) {
+  // a kit look (`dora-club`) or styled variant (`macaw`, `dora-feiyue`) is painted to its plain set's scale
+  const fb = fallbackSpr(v.spr);
+  const plain = (fb ? fb.base : v.spr).split('-')[0], base = IMG[plain + '-ready']; if (!base) return;
+  const nativeKey = v.spr + '-' + v.pose;
+  let key: string;
+  let im: HTMLImageElement | HTMLCanvasElement;
+  if (IMG[nativeKey]) {
+    key = nativeKey; im = IMG[nativeKey];
+  } else if (fb) {
+    const rawKey = IMG[fb.base + '-' + v.pose] ? fb.base + '-' + v.pose : IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready';
+    key = nativeKey;
+    im = tinted(`${v.spr}::${rawKey}`, IMG[rawKey], fb.filter);
+  } else {
+    key = IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready';
+    im = IMG[key];
+  }
   DRAWN.actors[v.k] = key;
   const p = proj(v.x, v.z), hpx = v.hm * p.ppm * .72, f = hpx / base.height;
   let w = im.width * f, h = im.height * f;
   if (v.sq) { w *= 1.06; h *= .92; }
   cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(p.x, p.y, Math.max(w * .3, hpx * .2), hpx * .07, 0, 0, 7); cx.fill();
+  if (rallyOn && !v.k.startsWith('o')) {
+    cx.save(); cx.strokeStyle = 'rgba(255,212,72,.82)'; cx.lineWidth = 4;
+    cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .38, hpx * .12, 0, 0, 7); cx.stroke(); cx.restore();
+  } else if (fb?.accent && !v.k.startsWith('o')) {
+    cx.save(); cx.strokeStyle = fb.accent; cx.globalAlpha = .45; cx.lineWidth = 2.5;
+    cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .29, hpx * .09, 0, 0, 7); cx.stroke(); cx.restore();
+  }
   if (v.me) { cx.strokeStyle = '#e8394f'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .34, hpx * .11, 0, 0, 7); cx.stroke(); }
   const y = p.y - v.h * p.ppm * .45 - v.bob * 1.5;
   BOX[v.k] = { x: p.x - w / 2, y: y - h, w, h };
   cx.save(); cx.translate(p.x, y); if (v.flip < 0) cx.scale(-1, 1);
+  if (tactical) {
+    im = silhouette(key, im, v.k.startsWith('o'));
+    cx.shadowColor = '#041329';
+    cx.shadowBlur = 12;
+    cx.shadowOffsetY = 4;
+  }
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
 }
 /** the "YOU" tag names the controlled player and their job (`YOU · Enzo · set`). It sits under their feet, never over
@@ -148,7 +224,10 @@ function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: 
   cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.ellipse(g.x, g.y, r * .9, r * .35, 0, 0, 7); cx.fill();
   if (kind && trailPts.length) {
     trailPts.forEach((t, i) => { const q = proj(t.x, t.z, t.h), a = (i + 1) / (trailPts.length + 1);
-      cx.fillStyle = kind === 'fire' ? `rgba(255,${120 + i * 12},40,${a * .7})` : `rgba(255,240,190,${a * .45})`;
+      cx.fillStyle = kind === 'fire' ? `rgba(255,${120 + i * 12},40,${a * .7})`
+        : kind === 'curve' ? `rgba(179,136,255,${a * .68})`
+        : kind === 'counter' ? `rgba(94,242,165,${a * .68})`
+        : `rgba(255,240,190,${a * .45})`;
       cx.beginPath(); cx.arc(q.x, q.y - r, r * (.5 + a * .5), 0, 7); cx.fill(); });
   }
   const p = proj(b.x, b.z, b.h);
@@ -156,7 +235,28 @@ function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: 
   if (im) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(im, -r, -r, r * 2, r * 2); cx.restore(); }
   else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
 }
-function drawNet(cx: CanvasRenderingContext2D) {
+function drawNet(cx: CanvasRenderingContext2D, ripple?: View['ripple']) {
+  if (ripple) {
+    const hit = proj(ripple.x, NZ).x;
+    const wave = Math.sin(ripple.age * 32) * Math.exp(-ripple.age * 7) * 25;
+    const dip = (x: number) => wave * Math.exp(-(((x - hit) / 155) ** 2));
+    cx.save();
+    cx.strokeStyle = 'rgba(20,24,22,.55)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    for (let x = 243; x <= 1293; x += 13) {
+      cx.moveTo(x, 503 + dip(x)); cx.lineTo(x, 596);
+    }
+    cx.stroke();
+    for (let y = 501; y < 598; y += 13) {
+      cx.beginPath();
+      for (let x = 243; x <= 1293; x += 5) cx.lineTo(x, y + dip(x) * (600 - y) / 99);
+      if (y === 501) { cx.save(); cx.lineWidth = 9; cx.strokeStyle = '#fff'; cx.stroke(); cx.restore(); }
+      else cx.stroke();
+    }
+    cx.restore();
+    return;
+  }
   const yb = 600, yt = 497, x0 = 243, x1 = 1293;
   cx.save(); cx.strokeStyle = 'rgba(20,24,22,.55)'; cx.lineWidth = 2; cx.beginPath();
   for (let x = x0; x <= x1; x += 13) { cx.moveTo(x, yt + 6); cx.lineTo(x, yb - 4); }
@@ -215,9 +315,14 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
  *  while a block counts */
 function drawLaneTop(cx: CanvasRenderingContext2D, g: Takraw) {
   const k = g.marks().kuda;
-  if (k && k.open) {   // SPACE beside the gold kuda ring, toward the middle of the court
-    const q = proj(k.x + (k.x > 3.05 ? -1.25 : 1.25), k.z); cx.save(); cx.font = '800 40px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText('SPACE', q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText('SPACE', q.x, q.y); cx.restore();
+  if (k && k.open) {   // SPACE (or C for curve) beside the gold serve ring, toward the middle of the court
+    const q = proj(k.x + (k.x > 3.05 ? -1.25 : 1.25), k.z); cx.save(); cx.font = '800 38px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const word = k.curve ? 'SPACE / C' : 'SPACE';
+    cx.lineWidth = 6; cx.strokeStyle = '#1a0d0a'; cx.strokeText(word, q.x, q.y); cx.fillStyle = '#ffd34d'; cx.fillText(word, q.x, q.y); cx.restore();
+  }
+  if (g.marks().counter) {
+    const q = proj(3.05, NZ - .4); cx.save(); cx.font = '800 34px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#07241a'; cx.strokeText('QUICK COUNTER READY', q.x, q.y - 120); cx.fillStyle = '#5ef2a5'; cx.fillText('QUICK COUNTER READY', q.x, q.y - 120); cx.restore();
   }
   const dv = g.marks().dive;
   if (dv && dv.lit && !dv.early) {   // SPACE just beyond the lit blue dive ring: the diver runs from the side, so a name tag never covers it
@@ -300,7 +405,7 @@ function nightBus(im: HTMLImageElement) {
   return (busNight = c);
 }
 function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
-  if (g.G.venue !== 'home') return;
+  if (g.G.venue !== 'home' && g.G.venue !== 'legends') return;
   const L = IMG['prop-leds'], lv = Math.min(LED_SPOTS.length, g.P.leds || 0);
   if (L && lv > 0) {
     cx.save(); cx.globalCompositeOperation = 'screen';
@@ -329,32 +434,91 @@ function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
   }
 }
 /** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
-export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean) {
+export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean, reverse = false) {
+  // Rotate the play about centre court before projection. Depth sorting then puts the blockers in front.
+  if (reverse && !still) {
+    view = { ...view, actors: view.actors.map(a => ({ ...a, x: CW-a.x, z: CL-a.z, flip: -a.flip })),
+      ball: { ...view.ball, x: CW-view.ball.x, z: CL-view.ball.z },
+      ripple: view.ripple && { ...view.ripple, x: CW-view.ripple.x } };
+  }
   cx.save();
   const shake = g.shake;
   if (shake > 0 && live && !still) cx.translate(jr(-6, 6) * shake * 3, jr(-4, 4) * shake * 3);
   cx.clearRect(-20, -20, 1576, 1064);
+  if (!still && view.ball.on && g.G.mode === 'match') {
+    const b = proj(view.ball.x, view.ball.z, view.ball.h);
+    const lift = Math.max(0, Math.min(1, (view.ball.h - 1) / 2.5));
+    const zoom = live ? .035 * lift * lift : .18;
+    const x = Math.max(230, Math.min(1306, b.x));
+    const y = Math.max(210, Math.min(845, b.y));
+    cx.translate(-zoom*x, -zoom*y); cx.scale(1+zoom,1+zoom);
+  }
   if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
-  const venue = g.G.venue, vim = IMG['venue-' + venue];
+  const venue = g.G.venue, V = VENUES[venue], vim = IMG['venue-' + venue] || (V.base ? IMG['venue-' + V.base] : undefined);
   if (vim) cx.drawImage(vim, 0, 0, 1536, 1024);
-  if (VENUES[venue].rain) drawWet(cx, view.t);
+  if (V.grade) {
+    cx.save(); cx.globalCompositeOperation = 'screen';
+    const gr = cx.createLinearGradient(0, 0, 0, 620); gr.addColorStop(0, V.grade); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 1536, 620); cx.restore();
+  }
+  if (V.rings) drawOlympicRings(cx);
+  if (V.lanterns) drawLanterns(cx, view.t);
+  if (V.rain) drawWet(cx, view.t);
   drawCrowd(cx, g);
   drawProps(cx, g);
   drawHome(cx, g);
+  if (reverse && !still) {
+    cx.fillStyle = 'rgba(2, 16, 42, .64)';
+    cx.fillRect(0, 0, 1536, 1024);
+    cx.strokeStyle = '#a6e6eb88';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    for (const [x,z] of [[0,0],[CW,0],[CW,CL],[0,CL]]) {
+      const pt = proj(x,z);
+      cx.lineTo(pt.x, pt.y);
+    }
+    cx.closePath();
+    cx.stroke();
+  }
   if (live) drawMarks(cx, g);
-  const mate = g.G.mateNow.name;
+  const mate = g.G.mateNow.name, rallyOn = live && g.marks().capRally;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);
-  const trailPts = g.trailFrom(view.t);
-  far.forEach((a) => drawActor(cx, a, mate));
+  const trail = g.trailFrom(view.t);
+  const trailPts = reverse && !still ? trail.map(p => ({ ...p, x: CW-p.x, z: CL-p.z })) : trail;
+  far.forEach((a) => drawActor(cx, a, mate, rallyOn, reverse && !still));
   if (view.ball.z > NZ) drawBall(cx, view.ball, trailPts, view.trail);
-  drawNet(cx);
-  const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate) }));
+  drawNet(cx, still ? undefined : view.ripple);
+  const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate, rallyOn, reverse && !still) }));
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
   // the tag shows only while play is on (not behind a drill card), on the controlled player at once
   if (live && g.G.run) { drawLaneTop(cx, g); drawMarker(cx, view, mate, g.marks().job); } else { MARKER.k = ''; TAG.k = ''; }
   if (live) drawFx(cx, g.fx, still);
-  if (VENUES[venue].rain) drawRain(cx, view.t);
+  if (V.rain) drawRain(cx, view.t);
+  cx.restore();
+}
+function drawOlympicRings(cx: CanvasRenderingContext2D) {
+  const cols = ['#2d8cf0', '#f4c95d', '#f5f5f5', '#2ec46b', '#e63946'];
+  const pts: [number, number][] = [[698, 76], [733, 98], [768, 76], [803, 98], [838, 76]];
+  cx.save(); cx.globalAlpha = .72; cx.lineWidth = 6;
+  pts.forEach(([x, y], i) => { cx.strokeStyle = cols[i]; cx.beginPath(); cx.arc(x, y, 24, 0, Math.PI * 2); cx.stroke(); });
+  cx.restore();
+}
+function drawLanterns(cx: CanvasRenderingContext2D, t: number) {
+  cx.save();
+  cx.strokeStyle = 'rgba(255,212,120,.45)'; cx.lineWidth = 2.5;
+  cx.beginPath(); cx.moveTo(80, 46); cx.quadraticCurveTo(768, 128, 1456, 46); cx.stroke();
+  for (let i = 0; i < 11; i++) {
+    const u = (i + .5) / 11, x = 80 + (1456 - 80) * u;
+    const y = (1 - u) * (1 - u) * 46 + 2 * (1 - u) * u * 128 + u * u * 46 + Math.sin(t * 2 + i) * 2.5;
+    const gr = cx.createRadialGradient(x, y + 16, 2, x, y + 16, 46);
+    gr.addColorStop(0, i % 2 ? 'rgba(255,204,80,.42)' : 'rgba(255,95,70,.42)');
+    gr.addColorStop(1, 'rgba(255,140,40,0)');
+    cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y + 16, 46, 0, 7); cx.fill();
+    cx.fillStyle = i % 2 ? '#f4b942' : '#d63434';
+    cx.beginPath(); cx.ellipse(x, y + 15, 11, 15, 0, 0, 7); cx.fill();
+    cx.fillStyle = '#ffd97d'; cx.fillRect(x - 6, y, 12, 4); cx.fillRect(x - 5, y + 29, 10, 3);
+  }
   cx.restore();
 }
 /** the void deck court in the rain: a wet shine on the court (the painting keeps it dry, so the lines stay exact)

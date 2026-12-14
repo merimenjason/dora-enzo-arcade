@@ -2,6 +2,7 @@
 // the camera; Enzo and the teammate from behind on the near sides; Auntie, Uncle and the rider facing us across the
 // ring), the watchers, the landing ring, the pass labels and the ball, on the same 1536×1024 canvas as the match.
 import { IMG, loadImg } from './takraw-scene';
+import { SPR_STYLE } from './takraw-data';
 import { CROWD_POSES } from './takraw-game';
 import { RAGA_ART, WATCHERS, type Raga, type RagaActorView } from './takraw-raga';
 
@@ -13,7 +14,8 @@ export function rproj(x: number, z: number, h = 0) { const s = F / (z + CAM); re
 export function loadRaga(mateSpr: string) {
   const ps: Promise<boolean>[] = [loadImg('voiddeck', '/takraw/raga-voiddeck.jpg'), loadImg('ball', '/takraw/ball.webp'), loadImg('ballpro', '/takraw/ballpro.webp')];
   for (const [k, poses] of Object.entries(RAGA_ART)) for (const p of poses) ps.push(loadImg(`raga-${k}-${p}`, `/takraw/raga-${k}-${p}.webp`));
-  for (const s of ['dora', 'enzo', mateSpr]) for (const p of ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'dig', 'sad', 'cheer']) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
+  const realMate = SPR_STYLE[mateSpr]?.base ?? mateSpr;
+  for (const s of ['dora', 'enzo', realMate]) for (const p of ['ready', 'run1', 'run2', 'run3', 'run4', 'kick', 'dig', 'sad', 'cheer']) ps.push(loadImg(`${s}-${p}`, `/takraw/${s}-${p}.webp`));
   for (const k of WATCHERS) for (const p of CROWD_POSES) ps.push(loadImg(`crowd-${k}-${p}`, `/takraw/crowd-${k}-${p}.webp`));
   return Promise.race([Promise.all(ps), new Promise((r) => setTimeout(r, 10000))]);
 }
@@ -26,16 +28,17 @@ const SPOTS: Record<string, { x: number; y: number; h: number; lag: number }> = 
 };
 
 function imgOf(v: RagaActorView) {
-  if (v.front) return { im: IMG[`raga-${v.k}-${v.pose}`] || IMG[`raga-${v.k}-ready`], base: IMG[`raga-${v.k}-ready`] };
-  const own = v.k === 'dora' && (v.pose === 'juggle' || v.pose === 'pass') ? IMG[`raga-dora-${v.pose}`] : IMG[`${v.spr}-${v.pose}`];
-  return { im: own || IMG[`${v.spr}-ready`], base: IMG[`${v.spr}-ready`] };
+  if (v.front) return { im: IMG[`raga-${v.k}-${v.pose}`] || IMG[`raga-${v.k}-ready`], base: IMG[`raga-${v.k}-ready`], filter: '' };
+  const style = SPR_STYLE[v.spr], spr = style ? style.base : v.spr;
+  const own = v.k === 'dora' && (v.pose === 'juggle' || v.pose === 'pass') ? IMG[`raga-dora-${v.pose}`] : IMG[`${spr}-${v.pose}`];
+  return { im: own || IMG[`${spr}-ready`], base: IMG[`${spr}-ready`], filter: style?.filter || '' };
 }
 function drawActor(cx: CanvasRenderingContext2D, v: RagaActorView) {
-  const { im, base } = imgOf(v); if (!im || !base) return;
+  const { im, base, filter } = imgOf(v); if (!im || !base) return;
   const p = rproj(v.x, v.z), hpx = v.hm * p.ppm * .9, f = hpx / base.height, w = im.width * f, h = im.height * f;
   cx.fillStyle = 'rgba(40,20,10,.28)'; cx.beginPath(); cx.ellipse(p.x, p.y, Math.max(w * .3, hpx * .2), hpx * .06, 0, 0, 7); cx.fill();
   if (v.me) { cx.strokeStyle = '#e8394f'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(p.x, p.y, hpx * .3, hpx * .08, 0, 0, 7); cx.stroke(); }
-  cx.save(); cx.translate(p.x, p.y - v.bob * 1.5); if (v.flip < 0) cx.scale(-1, 1);
+  cx.save(); cx.translate(p.x, p.y - v.bob * 1.5); if (v.flip < 0) cx.scale(-1, 1); if (filter) cx.filter = filter;
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
 }
 function drawBall(cx: CanvasRenderingContext2D, b: { x: number; z: number; h: number; spin: number; on: boolean; pro?: boolean }) {
