@@ -407,7 +407,7 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national' | 'nagoya' | 'igarena' | 'rio' | 'paris' | 'la' | 'olympic' | 'voidfest' | 'legends';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national' | 'nagoya' | 'igarena' | 'rio' | 'paris' | 'la' | 'olympic' | 'voidfest' | 'legends' | 'harbour' | 'aurora';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
 /** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain;
@@ -446,6 +446,8 @@ export const VENUES: Record<VenueId, Venue> = {
   // season twelve, the World Legends Homecoming back at Block 92 & Toa Payoh CC
   voidfest: { id: 'voidfest', name: 'the Blk 92 festival deck', short: 'Blk 92 Festival Deck', txt: 'Dry skies and festival lanterns strung across Block 92, where it all began. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-voidfest.webp', base: 'voiddeck', grade: 'rgba(255,160,55,.15)', lanterns: true },
   legends: { id: 'legends', name: 'Toa Payoh CC · Legends Night', short: 'Toa Payoh CC · Legends', txt: 'Our own home court dressed in championship gold and lanterns. Home-court upgrades shine here too.', flight: 1, lowRoof: false, img: null, grade: 'rgba(255,206,82,.11)', lanterns: true },
+  harbour: { id: 'harbour', name: 'Sydney Harbour Pavilion', short: 'Sydney Harbour', txt: 'Sunset on the water as the Harbour Cup gets under way.', flight: 1, lowRoof: false, img: '/takraw/venue-harbour.webp', courtside: true },
+  aurora: { id: 'aurora', name: 'Tromsø Fjord Arena', short: 'Tromsø', txt: 'An indoor court overlooking the northern lights.', flight: 1, lowRoof: false, img: '/takraw/venue-aurora.webp', courtside: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -466,7 +468,7 @@ export const CUP: Club[] = [
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
 /** which season a story club belongs to */
-export const seasonOf = (id: string) => (LEGENDS.some((c) => c.id === id) ? 12 : OLYMPIC.some((c) => c.id === id) ? 11 : TOUR.some((c) => c.id === id) ? 10 : ASIA.some((c) => c.id === id) ? 9 : SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+export const seasonOf = (id: string) => (AURORA.some((c) => c.id === id) ? 14 : HARBOUR.some((c) => c.id === id) ? 13 : LEGENDS.some((c) => c.id === id) ? 12 : OLYMPIC.some((c) => c.id === id) ? 11 : TOUR.some((c) => c.id === id) ? 10 : ASIA.some((c) => c.id === id) ? 9 : SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
 export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70, 6: 80 };
 export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35, 6: 40 };
@@ -1256,6 +1258,88 @@ CHALLENGES.garuda = { txt: 'Clip the royal wings: land 4 double blocks.', stat: 
 CHALLENGES.phoenix = { txt: 'Light up Toa Payoh: land 3 Gunting kicks.', stat: 'gunting', n: 3 };
 CHALLENGES.worldxi = { txt: 'Homecoming legend: win the final by 6 or more across sets.', stat: 'margin', n: 6 };
 
+// Each set builds on the previous one, including the club’s signature play.
+function touringClub(id: string, name: string, short: string, cap: string, hm: number, col: string,
+  quick: string, style: Partial<ClubPlay>, second: string, change: Partial<ClubPlay>,
+  third: string, finish: Partial<ClubPlay>, challenge: Challenge, greeting: string, farewell: string, tip: string): Club {
+  const p = { dig: .986, srv: .982, guess: .91, stuff: .9, err: .006, drop: .16, spikeT: .29, aim: .97, spd: 5.15, ...style };
+  const next = { ...p, ...change };
+  CHALLENGES[id] = challenge;
+  STORY[id] = { title: name + ' · ' + cap, intro: [['cap', greeting], ['coach', quick]],
+    win: [['cap', farewell]], lose: [['coach', tip]] };
+  return { id, name, short, cap, hm, col, spr: id, capImg: '/takraw/cap-' + id + '.jpg', quick, twist: quick + ' ' + tip, p,
+    sets: [{ txt: 'Set two · ' + second, p: next }, { txt: 'Decider · ' + third, p: { ...next, ...finish } }] };
+}
+
+export const HARBOUR = [
+  touringClub('quokka', 'Rottnest Quokkas', 'Quokkas', 'Pip', 1.22, '#d44a32',
+    'Pip sells a big swing and taps it short.', { drop: .4, fake: .42, stuff: .8 },
+    'Both wings can finish.', { twoHitters: true }, 'Watch for a change of lane.', { retarget: true },
+    { stat: 'drops', n: 4, txt: 'Beat Pip at the net with four soft drops.' },
+    'I took two ferries and a plane to play you. Give me a game worth the trip!',
+    'Room for one more on the bus? I’m joining Toa Payoh. Pick Pip in Teammates and I’ll help fill your Sepak meter.',
+    'Wait for the ball to leave Pip’s foot before jumping.'),
+  touringClub('platypus', 'Hobart Platypuses', 'Platypuses', 'Reed', 1.29, '#008583',
+    'Reed serves steep and changes lanes late.', { steep: true, retarget: true, srvWeakPerfect: true },
+    'Look out for headers.', { header: true }, 'The deep shots come faster.', { spikeT: .25, drop: .08 },
+    { stat: 'curves', n: 4, txt: 'Bend four curve serves past the harbour lights.' },
+    'I learnt to read ripples on the Derwent. Your feet tell me just as much.',
+    'That last serve swerved like a boat rounding the headland.', 'Aim for gold on serve. Reed struggles with perfect deliveries.'),
+  touringClub('cassowary', 'Cairns Cassowaries', 'Cassowaries', 'Indigo', 1.53, '#ac2633',
+    'Two fast hitters attack from opposite wings.', { twoHitters: true, spikeT: .245, drop: .05, spd: 5.4 },
+    'Heavy spikes can split a single block.', { power: .59 }, 'Both wings start throwing fakes.', { fake: .35 },
+    { stat: 'counters', n: 4, txt: 'Turn four clean digs into quick counters.' },
+    'We race the afternoon rain back home. First one to the net gets the spike.',
+    'You got there first. The harbour final is yours to play.', 'Call a quick counter off a clean dig before the wings recover.'),
+  touringClub('wombat', 'Canberra Wombats', 'Wombats', 'Burrow', 1.32, '#227451',
+    'The Wombats commit early and stuff almost every shot they read.', { commit: true, guess: .98, stuff: .98, spd: 4.95 },
+    'The back line digs deeper.', { dig: .995 }, 'The wall hits back with power.', { power: .62, steep: true },
+    { stat: 'margin', n: 5, txt: 'Take the Harbour Cup by five total points or more.' },
+    'We’ve held this cup three summers running. You’ll have to find a gap.',
+    'Take the Harbour Cup. There’s a letter inside from the Arctic Circle league.', 'Feint to draw the wall, then switch lanes.'),
+];
+export const AURORA = [
+  touringClub('lynx', 'Oulu Lynx', 'Lynx', 'Aino', 1.44, '#484aa8',
+    'Aino hunts down loose balls but leaves space above the block.', { spd: 5.52, dig: .995, shortBlock: true },
+    'The Lynx start hunting in pairs.', { twoHitters: true }, 'The attack changes direction late.', { retarget: true, spikeT: .25 },
+    { stat: 'perfect', n: 28, txt: 'Find the gold centre for 28 perfect touches.' },
+    'Welcome to the midnight tournament. We’ve got until sunrise. That’s about six weeks.',
+    'Your first night up north and you’ve already outlasted us.', 'Hit high over the short blockers.'),
+  touringClub('puffin', 'Reykjavík Puffins', 'Puffins', 'Skipper', 1.25, '#bd302d',
+    'Skipper mixes headers with a steep serve.', { header: true, steep: true, drop: .28, aim: .99 },
+    'The Puffins start selling fakes.', { fake: .45 }, 'Watch both wings for a last-second drop.', { twoHitters: true, drop: .39 },
+    { stat: 'gunting', n: 3, txt: 'Take flight with three Gunting kicks.' },
+    'See that cliff behind the court? The whole colony’s come to watch.',
+    'Hear that racket? They’re cheering for you now.', 'Stay near the net until you see the drop.'),
+  touringClub('arcticfox', 'Tromsø Arctic Foxes', 'Foxes', 'Eira', 1.36, '#34748e',
+    'Eira hides a late lane switch behind a fake.', { fake: .5, retarget: true, guess: .95, spd: 5.32 },
+    'Either fox can take the spike.', { twoHitters: true }, 'Short drops give way to hard drives.', { drop: .06, power: .52, spikeT: .25 },
+    { stat: 'stuffs', n: 4, txt: 'Read the Foxes and stuff four spikes.' },
+    'Follow the ball. My tail points the wrong way on purpose.',
+    'You read me! I’m joining Toa Payoh. Pick Eira in Teammates for a faster finish to tight sets.',
+    'Hold your block until the real hitter steps in.'),
+  touringClub('muskox', 'Nuuk Musk Oxen', 'Musk Oxen', 'Tundra', 1.56, '#b47718',
+    'Tundra drives heavy spikes through single blocks.', { power: .68, drop: .07, stuff: .96, spikeT: .255, dig: .993 },
+    'The herd adds steep serves and a second hitter.', { steep: true, twoHitters: true }, 'Heavy swings disguise soft drops.', { fake: .43, drop: .26, retarget: true },
+    { stat: 'dblocks', n: 4, txt: 'Hold the line with four double blocks.' },
+    'The northern lights are out. Let’s give the crowd a reason to look down.',
+    'The Aurora Shield belongs in Toa Payoh. Tell your neighbours the whole north stayed up to see them win.',
+    'Bring a second blocker for the power shots. Watch for drops in the decider.'),
+];
+ALL_CLUBS.push(...HARBOUR, ...AURORA);
+for (const c of HARBOUR) VENUE_OF[c.id] = 'harbour';
+for (const c of AURORA) VENUE_OF[c.id] = 'aurora';
+WIN_BONUS[13] = 160; CH_BONUS[13] = 90;
+WIN_BONUS[14] = 170; CH_BONUS[14] = 95;
+MATES.push(
+  { id: 'pip', name: 'Pip', kind: 'Quokka, ex-Quokkas captain', spr: 'pip', img: '/takraw/mate-pip.webp', hm: 1.22,
+    perk: 'Fast start gives 30% more Sepak charge on perfect kicks in the first four touches of a rally.', train: 'Each level adds 5 percentage points.', best: 'you want more Gunting kicks in short rallies.' },
+  { id: 'eira', name: 'Eira', kind: 'Arctic fox, ex-Foxes captain', spr: 'eira', img: '/takraw/mate-eira.webp', hm: 1.36,
+    perk: 'Polar sprint makes everyone 12% faster late in a set.', train: 'Each level adds 2 percentage points.', best: 'you need help closing out sets.' },
+);
+MATE_OPENS.pip = { club: 'quokka', note: 'Beat the Rottnest Quokkas in the Harbour Cup.' };
+MATE_OPENS.eira = { club: 'arcticfox', note: 'Beat the Tromsø Arctic Foxes in the Aurora Shield.' };
+
 /** declarative season registry: keeps header, league, quick match and finale routing in one place */
 export interface SeasonDef {
   n: number;
@@ -1287,6 +1371,8 @@ export const SEASONS: SeasonDef[] = [
   { n: 10, title: 'Season ten · The ISTAF World Tour', foldTitle: 'Season ten · The ISTAF World Tour', short: 'Tour', menuName: 'The ISTAF World Tour', quickTag: ' · World Tour side', header: 'ISTAF World Tour · Rio & Paris · first to 21, win by two · the team that scores serves', desc: 'Singapore goes global on the ISTAF World Tour: Rio de Janeiro and Buenos Aires on Copacabana beach, then Lyon and the Chicago Lakefront Bison in Paris. First to 21, win by two. Lose a stop and you play it again. 120 coins a win.', lockNote: 'Season eleven, the Olympic Exhibition in Los Angeles, opens once you win the World Tour final.', clubs: TOUR, weeks: TOUR_WEEKS, venues: ['rio', 'paris'], unlockClub: 'snowmonkey', sg: true },
   { n: 11, title: 'Season eleven · The Olympic Exhibition', foldTitle: 'Season eleven · The Olympic Exhibition', short: 'Olympic', menuName: 'The Olympic Exhibition', quickTag: ' · Olympic side', header: 'Olympic Exhibition, Los Angeles · best of three sets, each to 11, win by two · the team that scores serves', desc: 'Sepak takraw shines on the Olympic stage in Los Angeles, and Toa Payoh play for Singapore: Sydney, Denver, Chengdu and the Nairobi Savanna Lions. Best of three sets, each to 11, with set style switches. Lose a match and you play it again. 135 coins a win.', lockNote: 'Season twelve, the World Legends Homecoming at Toa Payoh CC, opens once you win the Olympic final.', clubs: OLYMPIC, weeks: OLYMPIC_WEEKS, venues: ['la', 'olympic'], unlockClub: 'bison', bo3: true, sg: true },
   { n: 12, title: 'Season twelve · World Legends Homecoming', foldTitle: 'Season twelve · World Legends Homecoming', short: 'Legends', menuName: 'World Legends Homecoming', quickTag: ' · Legends side', header: 'World Legends Homecoming · Toa Payoh CC · best of three sets, each to 11, win by two · the team that scores serves', desc: 'Full circle: the world’s greatest legends come to Toa Payoh CC. Two lantern-lit nights at Block 92, then two golden nights on our own court against the Asia All-Stars and the World Legends Regu. Best of three sets, each to 11. 150 coins a win.', clubs: LEGENDS, weeks: LEGENDS_WEEKS, venues: ['voidfest', 'legends'], unlockClub: 'lion', bo3: true, sg: false },
+  { n: 13, title: 'Season thirteen · Harbour Cup', foldTitle: 'Season thirteen · Harbour Cup', short: 'Harbour', menuName: 'Harbour Cup', quickTag: ' · Harbour Cup', header: 'Harbour Cup · Sydney · best of three sets to 11, win by two', desc: 'Four Australian teams meet at sunset in Sydney. Beat the Quokkas to recruit Pip for the rest of the tour. Best of three sets to 11. 160 coins a win.', clubs: HARBOUR, weeks: ['Ferry crossing', 'River bend', 'Harbour semi-final', 'Harbour final'], venues: ['harbour'], unlockClub: 'worldxi', bo3: true, sg: false },
+  { n: 14, title: 'Season fourteen · Aurora Shield', foldTitle: 'Season fourteen · Aurora Shield', short: 'Aurora', menuName: 'Aurora Shield', quickTag: ' · Aurora Shield', header: 'Aurora Shield · Tromsø · best of three sets to 11, win by two', desc: 'Play through the polar night in Tromsø. Recruit Eira in the semi-final and take on the Musk Oxen for the Shield. Best of three sets to 11. 170 coins a win.', clubs: AURORA, weeks: ['First light', 'Cliffside clash', 'Aurora semi-final', 'Aurora final'], venues: ['aurora'], unlockClub: 'wombat', bo3: true, sg: false },
 ];
 export const SEASON_BY_N: Record<number, SeasonDef> = Object.fromEntries(SEASONS.map((s) => [s.n, s]));
 
@@ -1310,5 +1396,5 @@ export const VENUE_TAG: Partial<Record<VenueId, string>> = {
   stadium: 'Live', tampines: 'World Cup', ocbc: 'World Cup', chiangmai: 'King’s Cup',
   expo: 'SEA Games', national: 'SEA Games', nagoya: 'Asian Games', igarena: 'Asian Games',
   rio: 'World Tour', paris: 'World Tour', la: 'Olympic', olympic: 'Olympic',
-  voidfest: 'Homecoming', legends: 'Homecoming',
+  voidfest: 'Homecoming', legends: 'Homecoming', harbour: 'Harbour Cup', aurora: 'Aurora Shield',
 };

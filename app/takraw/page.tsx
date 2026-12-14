@@ -5,7 +5,7 @@
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON_BY_N, SEASONS, SHOES, STORY, STYLED_LOOKS, TRAIN_ASIA, TRAIN_COSTS, TRAIN_CUP, TRAIN_KINGS, trainMax, UPGRADES, VENUE_TAG, VENUES, VENUE_OF, WHO_INFO, type Club, type Line, type VenueId } from '@/lib/takraw-data';
-import { MARSEY_CATS, TRAINING, SKILL_DRILLS, ASEAN_INVITE, ASIA_INVITE, BENCH_CARD, CAP_RALLY, CH_BONUS, COUNTER_CARD, CUP_INVITE, CURVE_CARD, DBLOCK_CARD, DBLOCK_DRILL, DIVE_CARD, DIVE_DRILL, HINT, ISLAND_INVITE, KINGS_INVITE, LEGENDS, LEGENDS_INVITE, FEINT_CARD, FEINT_DRILL, KUDA_CARD, KUDA_DRILL, MATE_OPENS, OLYMPIC_INVITE, RALLY_CARD, SEA_INVITE, TIMEOUT_CARD, TOUR_INVITE, VOICE, WORLD_INVITE, seasonOf } from '@/lib/takraw-data';
+import { MARSEY_CATS, TRAINING, SKILL_DRILLS, ASEAN_INVITE, ASIA_INVITE, BENCH_CARD, CAP_RALLY, CH_BONUS, COUNTER_CARD, CUP_INVITE, CURVE_CARD, DBLOCK_CARD, DBLOCK_DRILL, DIVE_CARD, DIVE_DRILL, HINT, ISLAND_INVITE, KINGS_INVITE, AURORA, LEGENDS_INVITE, FEINT_CARD, FEINT_DRILL, KUDA_CARD, KUDA_DRILL, MATE_OPENS, OLYMPIC_INVITE, RALLY_CARD, SEA_INVITE, TIMEOUT_CARD, TOUR_INVITE, VOICE, WORLD_INVITE, seasonOf } from '@/lib/takraw-data';
 import { BO3, GAMEKEYS, POSES, SAVE_KEY, TIMEOUT, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type MatchPlan, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { DRAWN, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { CORE_TALK_CLIPS, matchTalkClips } from '@/lib/takraw-talk';
@@ -24,7 +24,7 @@ type Over =
   | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string; daily?: boolean }
   | { k: 'talk'; lines: Line[]; i: number; twist: string; chal?: string; venue?: VenueId; done: () => void }
   | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; sets: [number, number][] | null; earned: number; stall: number; bus: number; trophy: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[]; challenge: ChallengeResult | null }
-  | { k: 'finale' } | { k: 'cupFinale' } | { k: 'aseanFinale' } | { k: 'kuda' } | { k: 'kudaDone'; first: boolean } | { k: 'islandFinale' } | { k: 'dive' } | { k: 'diveDone'; first: boolean } | { k: 'worldFinale' } | { k: 'dblock' } | { k: 'dblockDone'; first: boolean } | { k: 'kingsFinale' } | { k: 'timeout' } | { k: 'seaFinale' } | { k: 'asiaFinale' } | { k: 'bench' } | { k: 'feint' } | { k: 'feintDone'; first: boolean } | { k: 'tourFinale' } | { k: 'curve' } | { k: 'olympicFinale' } | { k: 'counter' } | { k: 'legendsFinale' } | { k: 'rally' } | { k: 'tactics' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean }
+  | { k: 'finale' } | { k: 'cupFinale' } | { k: 'aseanFinale' } | { k: 'kuda' } | { k: 'kudaDone'; first: boolean } | { k: 'islandFinale' } | { k: 'dive' } | { k: 'diveDone'; first: boolean } | { k: 'worldFinale' } | { k: 'dblock' } | { k: 'dblockDone'; first: boolean } | { k: 'kingsFinale' } | { k: 'timeout' } | { k: 'seaFinale' } | { k: 'asiaFinale' } | { k: 'bench' } | { k: 'feint' } | { k: 'feintDone'; first: boolean } | { k: 'tourFinale' } | { k: 'curve' } | { k: 'olympicFinale' } | { k: 'counter' } | { k: 'legendsFinale' } | { k: 'tourCup'; season: 13 | 14 } | { k: 'rally' } | { k: 'tactics' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean }
   | { k: 'raga' } | { k: 'ragaDone'; r: RagaResult }
   | { k: 'daily' } | { k: 'dailyDone'; r: DailyResult; day: Daily };
 type Tab = 'team' | 'kit' | 'set';
@@ -243,7 +243,7 @@ export default function TakrawPage() {
     // preload only assets relevant to the player's current progress instead of all 9 seasons upfront
     const pre = setTimeout(() => {
       const nextIdx = ALL_CLUBS.findIndex((c) => !G.P.beaten[c.id]);
-      const nearCaps = (nextIdx < 0 ? LEGENDS : ALL_CLUBS.slice(Math.max(0, nextIdx - 1), nextIdx + 5)).map((c) => c.capImg);
+      const nearCaps = (nextIdx < 0 ? AURORA : ALL_CLUBS.slice(Math.max(0, nextIdx - 1), nextIdx + 5)).map((c) => c.capImg);
       const srcs = new Set(['/takraw/coach.jpg', '/takraw/duo.jpg', ...nearCaps, ...SHOES.slice(0, G.proOpen() ? SHOES.length : LADDER + 1).map((x) => x.img), ...UPGRADES.filter((u) => !u.opens || (u.opens === 'cup' ? G.proOpen() : !!G.P.beaten[u.opens])).map((u) => u.img)]);
       for (const src of srcs) new Image().src = src;
     }, 300);
@@ -345,7 +345,7 @@ export default function TakrawPage() {
 
   const side = () => {
     if (!G || !P) return null;
-    const mateShown = (id: string) => G.mateOpen(id) || id === 'marsey' || id === 'tukae' || (id === 'wichien' && G.aseanOpen()) || (id === 'batu' && G.islandsOpen()) || (id === 'haneul' && G.worldOpen()) || (id === 'henning' && G.kingsOpen()) || (id === 'bima' && G.seaOpen()) || (id === 'kenji' && G.asiaOpen()) || (id === 'rafael' && G.tourOpen()) || (id === 'juma' && G.olympicOpen());
+    const mateShown = (id: string) => G.mateOpen(id) || (id === 'pip' && P.beaten.worldxi) || (id === 'eira' && P.beaten.wombat) || id === 'marsey' || id === 'tukae' || (id === 'wichien' && G.aseanOpen()) || (id === 'batu' && G.islandsOpen()) || (id === 'haneul' && G.worldOpen()) || (id === 'henning' && G.kingsOpen()) || (id === 'bima' && G.seaOpen()) || (id === 'kenji' && G.asiaOpen()) || (id === 'rafael' && G.tourOpen()) || (id === 'juma' && G.olympicOpen());
     const upgShown = (u: (typeof UPGRADES)[number]) => !u.opens || (u.opens === 'cup' ? G.proOpen() : u.opens === 'siamese' ? G.aseanOpen() : u.opens === 'peacock' ? G.islandsOpen() : u.opens === 'sunbear' ? G.worldOpen() : u.opens === 'elephant' ? G.kingsOpen() : u.opens === 'gaur' ? G.seaOpen() : u.opens === 'snowmonkey' ? G.asiaOpen() : u.opens === 'bison' ? G.tourOpen() : u.opens === 'lion' ? G.olympicOpen() : !!P.beaten[u.opens]);
     const shoeShown = (s: (typeof SHOES)[number]) => !s.side || s.side === 'mizuno' || s.side === 'pro' || (s.side === 'asia' && G.asiaOpen()) || (s.side === 'tour' && G.tourOpen()) || (s.side === 'olympic' && G.olympicOpen());
     if (tab === 'team') { const open = G.proOpen(), bOpen = G.benchOpen(), bm = G.benchMate(), locked = G.benchLocked(), live = G.G.mode === 'match' && G.G.run && !G.G.over, curMate = live ? G.G.mateNow : G.mateSel(), curBench = bm?.id ?? '';
@@ -400,6 +400,7 @@ export default function TakrawPage() {
       gecko: finale, gecko2: () => talk(CUP_INVITE, league), heron: cupFinale, siamese: aseanFinale,
       peacock: islandFinale, sunbear: worldFinale, elephant: kingsFinale, gaur: seaFinale, snowmonkey: asiaFinale,
       bison: tourFinale, lion: olympicFinale, worldxi: legendsFinale,
+      wombat: () => setOver({ k: 'tourCup', season: 13 }), muskox: () => setOver({ k: 'tourCup', season: 14 }),
     };
     (map[id] ?? league)();
   };
@@ -523,7 +524,14 @@ export default function TakrawPage() {
         <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={olympicInvite}>Continue</button></div></>;
       case 'olympicFinale': return <><img className="tk-finale" id="olympicImg" src="/takraw/finale-national.jpg" style={{ filter: 'saturate(1.2) brightness(1.06)' }} alt="Singapore celebrating Olympic Exhibition gold under the Los Angeles arena lights" /><h2 id="olympicH">Olympic Exhibition champions</h2><p>Singapore, Olympic Exhibition champions! Gold under the five-ring lights in Los Angeles, with the whole world watching sepak takraw shine. Replay any match from the league, or play the Olympic sides in Quick match.</p>
         <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={legendsInvite}>Continue</button></div></>;
-      case 'legendsFinale': return <><img className="tk-finale" id="legendsImg" src="/takraw/finale.jpg" style={{ filter: 'sepia(0.18) saturate(1.35) brightness(1.06)' }} alt="Toa Payoh CC lifting the World Legends trophy under golden lanterns at their home court" /><h2 id="legendsH">World Legends champions</h2><p>Toa Payoh CC, World Legends champions! Twelve seasons—from one rainy HDB void deck to every championship on earth and back home under our own golden lanterns. Replay any season, chase every ★ star, or take on the daily rallies.</p>
+      case 'tourCup': {
+        const s = SEASON_BY_N[over.season], stars = s.clubs.filter(c => P.stars[c.id]).length;
+        return <><img className="tk-finale" src={VENUES[s.venues[0]].img!} alt={VENUES[s.venues[0]].name} />
+          <h2>{s.menuName} champions</h2><p>Toa Payoh CC · {stars} of {s.clubs.length} coach’s stars</p>
+          <p>{over.season === 13 ? 'Next stop, Tromsø. Beat the Arctic Foxes to recruit Eira before the Aurora Shield final.' : 'Fourteen seasons won. Take the Shield home to Block 92 and revisit any match for the stars you missed.'}</p>
+          <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={league}>{over.season === 13 ? 'Play the Aurora Shield' : 'Back to the league'}</button></div></>;
+      }
+      case 'legendsFinale': return <><img className="tk-finale" id="legendsImg" src="/takraw/finale.jpg" style={{ filter: 'sepia(0.18) saturate(1.35) brightness(1.06)' }} alt="Toa Payoh CC lifting the World Legends trophy under golden lanterns at their home court" /><h2 id="legendsH">World Legends champions</h2><p>Toa Payoh CC, World Legends champions! Twelve seasons—from one rainy HDB void deck to every championship on earth and back home under our own golden lanterns. The Harbour Cup awaits in Sydney. Beat the Quokkas to recruit Pip.</p>
         <div className="tk-row"><button className="tk-go" type="button" id="fB" onClick={league}>Back to the league</button></div></>;
       case 'curve': return <><h2 id="curveH">New: the curve serve</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{CURVE_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>

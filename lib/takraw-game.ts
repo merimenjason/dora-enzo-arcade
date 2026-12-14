@@ -126,6 +126,8 @@ export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss', 'd
   kenji: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   rafael: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   marsey: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
+  pip: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
+  eira: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   juma: ['kuda', 'dive', 'dblock', 'feint', 'subin'] };
 for (const k of ['squirrel', 'glider', 'hamster', 'degu', 'capy', 'tukae', 'wichien', 'batu', 'haneul', 'henning']) EXTRA_POSES[k].push('subin');
 /** the kuda serve (season four): after the toss, Space again in the last `win` s before the teammate's kick. The
@@ -330,7 +332,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** late in a game, for the Polar watch: either side within `GEAR.late` points of the target (16 of 21, 6 of 11) */
   const late = () => G.mode === 'match' && Math.max(G.us, G.them) >= (G.bo3 ? BO3.to : G.daily ? DAILY_TARGET : 21) - GEAR.late;
   /** what a perfect touch adds to the Sepak meter: the competition ball, Polar watch, Onitsuka shoes and Captain's Rally */
-  const meterGain = () => (.45 + P.ball * .12 + (late() ? P.watch * GEAR.watch : 0)) * (shoe().meter ?? 1) * (G.rallyLeft > 0 ? CAP_RALLY.meter : 1);
+  const meterGain = () => (.45 + P.ball * .12 + (late() ? P.watch * GEAR.watch : 0)) * (shoe().meter ?? 1) * (G.rallyLeft > 0 ? CAP_RALLY.meter : 1)
+    * (G.mateNow.id === 'pip' && G.rally <= 4 ? 1.3 + tr('pip') * .05 : 1);
   /** the chance a dive save pops up to a teammate (else a free ball over): Salonpas patches raise it */
   const diveUp = () => DIVE.up + P.patches * GEAR.patch;
   /** the chance a spike that is not perfect goes into the net: the team towel lowers it */
@@ -415,6 +418,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const sprOf = (a: Actor) => a.them ? G.club.spr : a.k === 'mate' ? G.mateNow.spr : kitSpr(a.k);
   const hmOf = (a: Actor) => a.them ? G.club.hm : a.k === 'mate' ? G.mateNow.hm : 1.25;
   const speedOf = (a: Actor) => a.them ? G.club.p.spd : (4.4 + shoe().spd)
+    * (G.mateNow.id === 'eira' && late() ? 1.12 + tr('eira') * .02 : 1)
     * (G.mateNow.id === 'boon' ? .9 + Math.min(3, tr('boon')) * .03 : 1)
     * (G.mateNow.id === 'haneul' ? 1.06 + tr('haneul') * .02 : 1)   // Haneul counts the steps
     * (G.rally >= TOUR_GEAR.socksAt && P.socks > 0 ? 1 + P.socks * TOUR_GEAR.socksSpd : 1)   // compression socks in long rallies

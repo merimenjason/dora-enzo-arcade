@@ -33,6 +33,14 @@ const CLUB_TEXT_ONLY: Record<string, string[]> = {
   dragon: ['Datuk Zain’s Kuala Lumpur Legends at Block 92! Pure takraw artistry.', 'Soft drops and steep serves from the KL Legends. Welcome back to the void deck, Toa Payoh!'],
   garuda: ['Somchai’s Bangkok Royal Garudas under the Block 92 lanterns!', 'What a sight—royal Bangkok footwork right here beneath the HDB block.'],
   phoenix: ['Master Ren’s Asia All-Stars at Toa Payoh CC! The whole neighbourhood is packed into the stands.', 'Every block, every dig—the All-Stars are testing everything Toa Payoh learnt!'],
+  quokka: ['Pip waves from the service circle. That smile has fooled a lot of blockers.', 'Watch the little tap after that huge wind-up.'],
+  platypus: ['Reed has the ball dipping like a stone.', 'The Hobart back line keeps us guessing right to the last step.'],
+  cassowary: ['Cairns have two wings racing for the same ball!', 'Indigo wants this over before the sun goes down.'],
+  wombat: ['Three summers and nobody has moved that wall.', 'Burrow jumps early. A feint could open up the whole court.'],
+  lynx: ['Aino covers the court in a handful of strides.', 'The Lynx can run all night. Make every touch count.'],
+  puffin: ['The cliff colony is in full voice!', 'Skipper takes to the air again. Watch the header.'],
+  arcticfox: ['Eira’s tail goes left. Where does the ball go?', 'Wait for the second movement against these Foxes.'],
+  muskox: ['Tundra has the whole herd behind that kick!', 'Two blockers together might just stop that swing.'],
   worldxi: ['Grandmaster Somsak and the World Legends Regu! Twelve seasons lead to this night.', 'Look at Toa Payoh CC under the golden lights. From one void deck to the greatest match on earth!'],
 };
 export const CLUB_TALK: Record<string, Talk[]> = {
@@ -49,6 +57,8 @@ const COLOUR_TEXT_ONLY: Record<string, string[]> = {
   la: ['Bright California sun at Venice Pavilion! Half the beach wandered in to watch takraw.', 'Palm trees outside, five-ring dreams inside. Los Angeles is buzzing!'],
   olympic: ['Olympic Arena, Los Angeles! Five rings above the net and the whole world tuned in.', 'Listen to that Olympic roar—every rally feels like history!'],
   voidfest: ['Red lanterns strung across Block 92, and not a drop of rain tonight!', 'The aunty on the fourth floor hung a Toa Payoh banner out her window!'],
+  harbour: ['Last ferry out of Circular Quay. Half its passengers are watching us!', 'The sun is dropping behind the bridge.'],
+  aurora: ['A ribbon of green over the fjord and a full house in Tromsø.', 'Midnight already and nobody is going home.'],
   legends: ['Toa Payoh CC dressed in championship gold! Even the kopi stall uncle closed early to watch.', 'Every neighbour from Lorong 1 to Lorong 8 is packed around our court tonight!'],
 };
 export const COLOUR: Record<string, Talk[]> = {
