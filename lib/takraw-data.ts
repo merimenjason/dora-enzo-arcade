@@ -864,6 +864,13 @@ export const FEINT_CARD: Line[] = [
   ['coach','So call the spike with Space as usual. When he jumps, a cyan band flashes over him with an arrow: tap the other arrow, the one it shows, a fresh tap, straight away. Dora switches the spike to the lane it points to, and he is still up there.'],
   ['coach','You have about half a second. Too early and you are only aiming; too late and it is a normal spike, straight into his hands. A feint is a little softer than a real spike, so their diggers get more chances.']];
 export const FEINT_DRILL = {id:'feint' as const, title:'Feint drill · The feint', goal:3, txt:'Enzo sets, and you are Dora. Press Space to call the spike. Their blocker jumps into the lane you shaped for and a cyan arrow flashes over him: tap the other arrow, the one it shows, and Dora switches lanes. Too early you are only aiming; too late it is a normal spike. Feint three.'};
+export const SKILL_DRILLS = [
+  { id: 'curve', unlock: 'snowmonkey', title: 'Curve Serve', goal: 3, txt: 'Press Space to toss. When the ring turns gold, press C to bend the ball. Land three curve serves.' },
+  { id: 'counter', unlock: 'bison', title: 'Quick Counter', goal: 2, txt: 'Run to the gold centre for a perfect dig. Let Enzo set, then press Space while the ball rises to Dora. Finish two counters without holding down.' },
+  { id: 'rally', unlock: 'lion', title: 'Captain’s Rally', goal: 3, txt: 'Press R or tap Rally to start the boost. Run into the gold centre for three perfect receives before it runs out. Each ball costs one rally. You can recharge here, but only call it once per match.' },
+] as const;
+export const TRAINING = [...DRILLS, KUDA_DRILL, DIVE_DRILL, DBLOCK_DRILL, FEINT_DRILL, ...SKILL_DRILLS];
+
 
 STORY.saola = {title:'The SEA Games · Group week 1 · Eager, Hanoi', intro:[
   ['coach','Singapore Expo, and the SEA Games. We play for Singapore now. First, Vietnam: the Hanoi Saola.'],

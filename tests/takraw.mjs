@@ -1579,6 +1579,42 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   g.G.us = 10; ok(!g.matchPoint());
   g.G.won.us = 1; ok(g.matchPoint());
 }
+// Standalone late-season practice uses real contacts without consuming match achievements.
+{
+  const { TRAINING, SKILL_DRILLS } = await import('../.checks/takraw-data.js');
+  for (const skill of SKILL_DRILLS) {
+    const i = TRAINING.indexOf(skill), g = fresh(41, { ...freshSave(), beaten: { snowmonkey: true, bison: true, lion: true } });
+    g.startDrills(i); g.drillsReady(i); g.drillStart();
+    const state = () => g.snapshot(), next = kind => ok(run(g, 5, () => state().need?.kind === kind), skill.id + ' reaches ' + kind);
+    const centre = () => { const a = state().need, p = g.A[a.who]; p.x = p.tx = a.x; p.z = p.tz = a.z; };
+    if (skill.id === 'curve') {
+      run(g, 2, () => state().toss); g.press(); g.curveServe(); run(g, 1.4); eq(g.G.drill.got, 0, 'an early curve misses');
+    } else if (skill.id === 'rally') {
+      run(g, 2); ok(!state().need && g.capRally() && !g.capRally(), 'wait for the call and reject a second call');
+      next('recv'); centre(); run(g, 2);
+      eq(g.G.drill.got, 1);
+      ok(run(g, 16, () => !g.G.rallyUsed), 'miss the remaining balls to exhaust the boost');
+      eq(g.G.drill.got, 0); eq(g.G.meter, 0);
+      run(g, 2); ok(!state().need && g.capRally(), 'a fresh call starts a fresh round');
+    } else {
+      next('dig'); centre(); next('recv'); centre(); next('spike'); centre(); run(g, 1.5);
+      eq(g.G.drill.got, 0, 'a safe return is not a counter');
+    }
+    for (let j = 1; j <= skill.goal; j++) {
+      if (skill.id === 'curve') {
+        ok(run(g, 4, () => state().toss)); g.press();
+        ok(run(g, 2, () => g.marks().kuda?.open)); g.curveServe();
+      } else if (skill.id === 'counter') {
+        next('dig'); centre(); next('recv'); ok(g.G.counterReady); centre(); next('spike'); centre(); g.press();
+      } else { next('recv'); centre(); }
+      ok(run(g, 3, () => g.G.drill.got === j), skill.id + ' earns rep ' + j);
+    }
+    ok(!g.G.run && drain(g).some(e => e.type === 'drillComplete'));
+    g.drillDone(i);
+    ok(parseSave(JSON.stringify(g.P))[skill.id + 'Drill'] && !g.P[skill.id], 'practice progress is separate from match achievements');
+    eq(g.P.coins, 0); eq(g.G.rallyLeft, 0);
+  }
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);
