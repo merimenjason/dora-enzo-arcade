@@ -411,7 +411,7 @@ export default function TakrawPage() {
         return <Tactics engine={G} pick={plan => { G.choosePlan(plan); togglePause(); }} />;
       case 'menu': {
         const nextClub = ALL_CLUBS.find((c) => !P.beaten[c.id]);
-        const prog = !nextClub ? 'World Legends champions! Replay any week or round' : (() => {
+        const prog = !nextClub ? 'Aurora Shield champions! Replay any week or round' : (() => {
           const s = SEASON_BY_N[seasonOf(nextClub.id)], idx = s.clubs.indexOf(nextClub);
           if (s.n === 1) return `Week ${idx + 1} of 7: ${nextClub.name}`;
           if (s.n === 2) return `Season two · Week ${idx + 1} of 7: ${nextClub.name}`;
@@ -656,9 +656,10 @@ export default function TakrawPage() {
     }
     const overSeason: Partial<Record<Over['k'], number>> = { legendsFinale: 12, rally: 12, olympicFinale: 11, counter: 11, tourFinale: 10, curve: 10, asiaFinale: 9, bench: 9, seaFinale: 8, feint: 8, feintDone: 8, kingsFinale: 7, timeout: 7, worldFinale: 6, dblock: 6, dblockDone: 6, islandFinale: 5, dive: 5, aseanFinale: 4, kuda: 4 };
     const drillSeason: Record<string, number> = { feint: 8, dblock: 6, dive: 5, kuda: 4 };
-    const os = over ? overSeason[over.k] : undefined;
+    const os = over?.k === 'tourCup' ? over.season : over ? overSeason[over.k] : undefined;
     if (os) return SEASON_BY_N[os].header;
     if (gs?.mode === 'drill' && gs.drill && drillSeason[gs.drill.id]) return SEASON_BY_N[drillSeason[gs.drill.id]].header;
+    if (over?.k === 'league' && P?.beaten.worldxi) return SEASON_BY_N[P.beaten.wombat ? 14 : 13].header;
     if (over?.k === 'league' && G?.cupOpen()) {
       if (!G.aseanOpen()) return `League weeks: first to 21, win by two · cup matches: best of three sets, each to ${BO3.to}`;
       const names = ['League', 'invitational', ...(G.islandsOpen() ? ['island'] : []), ...(G.worldOpen() ? ['World Cup'] : []), ...(G.kingsOpen() ? ['King’s Cup'] : []), ...(G.seaOpen() ? ['SEA Games'] : [])];
