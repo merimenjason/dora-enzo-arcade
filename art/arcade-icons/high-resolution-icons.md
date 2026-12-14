@@ -359,3 +359,9 @@ Source: [single-lost-and-found.png](single-lost-and-found.png). Output: [lost-an
 ```text
 Game: Lost and Found, Changi, a gentle courtroom-argument game at the airport lost-property counter. Prop: one small chunky battered blue hard-shell suitcase lying open between them, with a snow globe and a folded shirt peeking out. Dora holds up a little snow globe with a palm tree inside, smiling proudly; Enzo kneels beside the suitcase, pulling open a zip pocket and grinning. DORA is ivory-white with ruby eyes and wears only a small navy-blue blazer; ENZO is soft grey with black eyes and wears only a small orange hi-vis vest. Nothing else on either of them: no bandana, no scarf, no lanyard, nothing on their heads.
 ```
+
+### Shadow Parade
+
+Built-in imagegen with the shared house prompt, Pips, Market and the first theatre mockup.
+
+Shadow Parade is new, so image 3 is the game scene for theme only. Dora on left with a small red scarf and Enzo on right together holding ONE large simple coral-red koi fish shadow puppet on a short brown stick, the koi facing right across the bottom in front of their paws. Both round heads side by side touching. Heavy warm dark outlines as thick as Pips. No other objects.
