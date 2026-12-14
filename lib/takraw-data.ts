@@ -1,12 +1,12 @@
 // Takraw: everything that is content, not engine. Ported verbatim from the prototype's data.js.
-/** `best`: when to pick them, for the Teammate tab ("Pick when …") */
-export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string; best?: string }
+/** `best`: when to pick them, for the Teammate tab ("Pick when …"); `filter`: optional CSS filter for portrait tinting until custom art lands */
+export interface Mate { id: string; name: string; kind: string; spr: string; img: string; hm: number; perk: string; train: string; best?: string; filter?: string }
 /** `look` is the kit Dora and Enzo wear on court with these shoes (their sprites `dora-<look>-<pose>`); '' is the
  *  training kit, the plain sprites. `kit` says what the look adds, under the shoes in the shop */
 export interface Shoe { n: string; cost: number; img: string; txt: string; spd: number; jump: number; look: Look; kit: string;
   /** side-grades, bought apart from the Bata–Asics–Mizuno ladder: 'mizuno' opens once Mizuno is owned, 'pro' with the
-   *  end-game kit (the night league won). Each has one trait of its own on top of `spd` and `jump`: */
-  side?: 'mizuno' | 'pro';
+   *  end-game kit (the night league won), 'asia' after the Asian Games, 'tour' after the World Tour, 'olympic' after the Olympic Exhibition */
+  side?: 'mizuno' | 'pro' | 'asia' | 'tour' | 'olympic';
   /** the perfect spot on every kick, times this */
   perf?: number;
   /** extra reach on digs, in metres */
@@ -14,15 +14,22 @@ export interface Shoe { n: string; cost: number; img: string; txt: string; spd: 
   /** extra width for Dora's block, in metres */
   block?: number;
   /** the rivals' odds of digging our spikes, times this */
-  kill?: number }
-export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans';
-export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus' | 'oakley' | 'icebox';
+  kill?: number;
+  /** extra feint window lead, in seconds */
+  feint?: number;
+  /** multiplier on Sepak meter gain per perfect touch */
+  meter?: number;
+  /** optional CSS filter for shop icon / preview tinting until custom shoe art lands */
+  filter?: string }
+export type Look = '' | 'club' | 'pro' | 'nanyang' | 'adidas' | 'vans' | 'feiyue' | 'onitsuka' | 'lining' | 'nike';
+export type UpgradeId = 'knees' | 'tape' | 'ball' | 'sleeves' | 'drink' | 'balm' | 'milo' | 'band' | 'leds' | 'stand' | 'stall' | 'pads' | 'gloves' | 'clipboard' | 'patches' | 'watch' | 'towel' | 'gym' | 'physio' | 'bus' | 'oakley' | 'icebox' | 'chalk' | 'tablet' | 'socks' | 'icebath' | 'trophy';
 /** costs has one entry a level; levels from `pro` on open only once the night league is won (the Geckos beaten).
  *  `opens: 'cup'` keeps the whole item shut until the cup final is won (the Herons beaten), and `group` puts it under
  *  its own heading in the shop; any other `opens` is a club to beat first (the diving pads: the invitational final),
  *  with `note` on the locked card. Levels from `gold` on (the gold levels 6 and 7) open once the King's Cup is won (the
- *  Elephants beaten). `group` 'bag' is the match-day bag and 'club' the clubhouse */
-export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: string; note?: string; group?: 'home' | 'bag' | 'club'; gold?: number }
+ *  Elephants beaten); levels from `plat` on (platinum levels 8 and 9) open once the Asian Games are won (the Snow Monkeys
+ *  beaten). `group` 'bag' is the match-day bag and 'club' the clubhouse */
+export interface Upgrade { id: UpgradeId; n: string; img: string; costs: number[]; pro: number; txt: string; opens?: string; note?: string; group?: 'home' | 'bag' | 'club'; gold?: number; plat?: number; filter?: string }
 export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: boolean; stuff: number; err: number; drop: number; spikeT: number; aim: number; spd: number;
   twoHitters?: boolean; fake?: number; srvWeakPerfect?: boolean; header?: boolean; steep?: boolean; shortBlock?: boolean; retarget?: boolean;
   /** season six's power spikes: a single block stuffs them only this often (else half); a double block as usual */
@@ -33,10 +40,10 @@ export interface ClubPlay { dig: number; srv: number; guess: number; midWall?: b
 /** season nine's clubs change their style between sets: `sets[0]` is how they play set two, `sets[1]` a third set (set
  *  one is `p`; with no `sets[1]` a third set is played like set one), and `txt` is what the ticker says at the break */
 export interface ClubSet { p: ClubPlay; txt: string }
-export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; twist: string; p: ClubPlay; sets?: ClubSet[];
+export interface Club { id: string; name: string; short: string; spr: string; hm: number; col: string; cap: string; capImg: string; capFilter?: string; twist: string; p: ClubPlay; sets?: ClubSet[];
   /** a club with `sets` plays only its set-one style in a game to 21 (Quick match, the daily): this twist says just that */
   quick?: string }
-export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul' | 'henning' | 'bima';
+export type Who = 'coach' | 'cap' | 'duo' | 'tukae' | 'wichien' | 'batu' | 'haneul' | 'henning' | 'bima' | 'kenji' | 'rafael' | 'juma';
 export type Line = [Who, string];
 export interface Chapter { title: string; intro: Line[]; win: Line[]; lose: Line[] }
 export interface Drill { id: 'recv' | 'move' | 'spike' | 'aim' | 'set' | 'block' | 'serve'; title: string; goal: number; txt: string }
@@ -63,6 +70,12 @@ export const HINT = {
   feint: 'call the spike with Space, and when a cyan arrow flashes over their blocker, tap the other arrow, the one it shows, to switch lanes',
   /** the sub (season nine): B, a gamepad shoulder button, or the on-screen button any time, once a set; it takes effect from the next rally */
   sub: 'press B, or the Sub button, once a set: your bench teammate comes on from the next rally',
+  /** the curve serve (season ten): after the toss, press C while the serve ring is gold */
+  curve: 'after the toss, press C while the serve ring is gold for a bending curve serve',
+  /** the quick counter (season eleven): after a perfect dig or dive save, spike on that rally for an instant counter */
+  counter: 'after a perfect dig or dive save, spike on that rally for a fast quick counter',
+  /** captain's rally (season twelve): once a match, press R or the Rally button */
+  rally: 'press R or the Rally button, once a match, to fire up the whole squad',
 };
 export type CallKind = 'kill' | 'gunting' | 'sunback' | 'ace' | 'stuff' | 'drop' | 'lost' | 'err' | 'rally' | 'deuce' | 'match' | 'kuda' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub';
 
@@ -88,21 +101,59 @@ export const SHOES: Shoe[] = [
  {n:'Adidas court shoes', cost:110, img:'/takraw/shoe5.webp', txt:'Springy. Jump highest: Dora\'s block reaches wider. Run only 10% faster.', spd:.45, jump:1, look:'adidas', side:'pro', block:.3,
   kit:'Adidas kit on court: red Adidas and striped black sleeves.'},
  {n:'Vans Old Skool', cost:110, img:'/takraw/shoe6.webp', txt:'Flat and firm. Your spikes are harder to dig. Run only 10% faster.', spd:.45, jump:.5, look:'vans', side:'pro', kill:.7,
-  kit:'Vans kit on court: black-and-white Old Skools.'}];
+  kit:'Vans kit on court: black-and-white Old Skools.'},
+ // championship side-grades (seasons 10–12): open after the Asian Games, World Tour, and Olympic Exhibition
+ {n:'Feiyue Classic', cost:160, img:'/takraw/shoe4.webp', filter:'hue-rotate(-25deg) saturate(1.4) brightness(1.08)', txt:'Featherweight martial-arts canvas. Fast feet and a wider feint window against greedy blockers.', spd:1.15, jump:.55, look:'feiyue', side:'asia', feint:.14,
+  kit:'Feiyue kit on court: crisp white canvas with red trim.'},
+ {n:'Onitsuka Tiger Mexico 66', cost:190, img:'/takraw/shoe2.webp', filter:'hue-rotate(30deg) saturate(1.7) brightness(1.06)', txt:'Retro Japanese runner. Perfect touches charge the Sepak meter 22% faster.', spd:.95, jump:.75, look:'onitsuka', side:'asia', meter:1.22,
+  kit:'Onitsuka kit on court: gold-and-navy Tiger stripes.'},
+ {n:'Li-Ning Ranger Pro', cost:230, img:'/takraw/shoe5.webp', filter:'hue-rotate(-145deg) saturate(1.55) brightness(1.04)', txt:'World Tour court shoe. Longer dig reach and a wider block at the net.', spd:.9, jump:1, look:'lining', side:'tour', dig:.25, block:.2,
+  kit:'Li-Ning kit on court: crimson-and-gold Tour armour.'},
+ {n:'Nike Air Zoom Hyperace', cost:280, img:'/takraw/shoe3.webp', filter:'hue-rotate(175deg) saturate(1.7) brightness(1.08)', txt:'Olympic championship shoe. Explosive pace, sharper perfect spots, and spikes harder to dig.', spd:1.25, jump:1, look:'nike', side:'olympic', perf:1.08, kill:.78,
+  kit:'Hyperace kit on court: midnight-and-volt championship shoes.'}];
 /** the shoes bought in order (Bata, Asics, Mizuno); `shoes` in the save counts along these, and the side-grades after
  *  them are owned one by one (`pairs`) */
 export const LADDER = 3;
-/** the kit looks Dora and Enzo have besides the training kit; every pose of both is painted for each */
+/** the kit looks Dora and Enzo have custom painted sprite files for on disk */
 export const LOOKS: Look[] = ['club', 'pro', 'nanyang', 'adidas', 'vans'];
+/** styled tint looks (drop-in ready: if custom dora-<look>-<pose>.webp sprites are added later, the renderer loads them automatically) */
+export const STYLED_LOOKS: Partial<Record<Look, { base: Look; filter: string; accent: string }>> = {
+  feiyue: { base: 'nanyang', filter: 'hue-rotate(-25deg) saturate(1.3) brightness(1.08)', accent: '#ff5252' },
+  onitsuka: { base: 'pro', filter: 'hue-rotate(28deg) saturate(1.55) brightness(1.06)', accent: '#ffd34d' },
+  lining: { base: 'adidas', filter: 'hue-rotate(-145deg) saturate(1.5) brightness(1.04)', accent: '#ff3d5a' },
+  nike: { base: 'pro', filter: 'hue-rotate(175deg) saturate(1.65) brightness(1.08)', accent: '#7cf7ff' },
+};
+/** styled sprite variants for Season 10–12 clubs and teammates (auto-overridden if painted <spr>-<pose>.webp sprites exist on disk) */
+export const SPR_STYLE: Record<string, { base: string; filter: string }> = {
+  // Season 10–12 teammates (all use back-view teammate bases so they face the net)
+  kenji: { base: 'batu', filter: 'grayscale(0.55) brightness(1.18) contrast(1.08)' },
+  rafael: { base: 'tukae', filter: 'hue-rotate(150deg) saturate(1.75) brightness(1.06)' },
+  juma: { base: 'bima', filter: 'hue-rotate(-35deg) saturate(1.55) brightness(1.12)' },
+  // Season 10 rivals (ISTAF World Tour)
+  macaw: { base: 'hornbill', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
+  puma: { base: 'tiger', filter: 'hue-rotate(18deg) saturate(0.75) brightness(1.12)' },
+  rooster: { base: 'junglefowl', filter: 'hue-rotate(195deg) saturate(1.35) brightness(1.05)' },
+  bison: { base: 'gaur', filter: 'hue-rotate(-30deg) saturate(1.15) contrast(1.08)' },
+  // Season 11 rivals (Olympic Exhibition)
+  kangaroo: { base: 'waterdeer', filter: 'hue-rotate(-25deg) saturate(1.55) brightness(1.05)' },
+  eagle: { base: 'heron', filter: 'hue-rotate(-140deg) saturate(1.5) brightness(0.95)' },
+  panda: { base: 'sunbear', filter: 'saturate(0.18) brightness(1.18) contrast(1.25)' },
+  lion: { base: 'tiger', filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.08)' },
+  // Season 12 rivals (World Legends Homecoming)
+  dragon: { base: 'komodo', filter: 'hue-rotate(48deg) saturate(1.55) brightness(1.08)' },
+  garuda: { base: 'peacock', filter: 'hue-rotate(-140deg) saturate(1.65) brightness(1.06)' },
+  phoenix: { base: 'goldmonkey', filter: 'hue-rotate(-25deg) saturate(1.75) brightness(1.05)' },
+  worldxi: { base: 'elephant', filter: 'hue-rotate(25deg) saturate(1.35) brightness(1.14)' },
+};
 /** the owned items that sit by the bench on court, from the side panel's own paintings */
 export const PROPS: UpgradeId[] = ['drink', 'balm', 'milo'];
 
 export const UPGRADES: Upgrade[] = [
- {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100,140,180], pro:3, gold:5, txt:'Each level: a bigger perfect spot and longer reach on digs. Gold levels: longer reach only.'},
+ {id:'knees', n:'McDavid knee guards', img:'/takraw/knee.webp', costs:[15,30,50,70,100,140,180,240,310], pro:3, gold:5, plat:7, txt:'Each level: a bigger perfect spot and longer reach on digs. Gold & platinum levels: longer reach only.'},
  {id:'tape', n:'Mueller ankle tape', img:'/takraw/tape.webp', costs:[10,25,45,60,90], pro:3, txt:'Each level: a bigger perfect spot on every kick.'},
- {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70,80,120,170,220], pro:3, gold:5, txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
- {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60,70,110,150,190], pro:3, gold:5, txt:'Each level: Dora\'s block reaches wider.'},
- {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95,130,170], pro:3, gold:5, txt:'Each level: the Sepak meter starts every match a little fuller.'},
+ {id:'ball', n:'Marathon competition ball', img:'/takraw/ballpro.webp', costs:[20,40,70,80,120,170,220,290,370], pro:3, gold:5, plat:7, txt:'Each level: spikes fly faster and the Sepak meter fills sooner.'},
+ {id:'sleeves', n:'Under Armour compression sleeves', img:'/takraw/sleeves.webp', costs:[15,35,60,70,110,150,190,250,320], pro:3, gold:5, plat:7, txt:'Each level: Dora\'s block reaches wider.'},
+ {id:'drink', n:'100PLUS isotonic drink', img:'/takraw/drink.webp', costs:[12,30,55,65,95,130,170,230,300], pro:3, gold:5, plat:7, txt:'Each level: the Sepak meter starts every match a little fuller.'},
  {id:'balm', n:'Tiger Balm Red', img:'/takraw/balm.webp', costs:[30,60,90], pro:0, txt:'Each level: while you are behind, a bigger perfect spot on every kick.'},
  {id:'milo', n:'MILO tin', img:'/takraw/milo.webp', costs:[40,70,100], pro:0, txt:'Each level: after a Gunting, the Sepak meter keeps more of its fill.'},
  {id:'band', n:'Nike headband', img:'/takraw/band.webp', costs:[30,55,85], pro:0, txt:'Each level: your serves come off perfect more often.'},
@@ -125,12 +176,13 @@ export const UPGRADES: Upgrade[] = [
  {id:'gym', n:'Gym', img:'/takraw/gym.webp', costs:[100,160,230], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: their blockers stuff Dora\u2019s spikes 8% less often.'},
  {id:'physio', n:'Physio room', img:'/takraw/physio.webp', costs:[90,150,220], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: every touch but a dig reaches 0.05 m further.'},
  {id:'bus', n:'Team bus', img:'/takraw/bus.webp', costs:[120,180,250], pro:0, opens:'elephant', note:'Opens when you win the King\u2019s Cup', group:'club', txt:'Each level: 5% more coins from every match away from home.'}];
-/** teammate training: seven levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
+/** teammate training: nine levels a teammate, each making that teammate's own perk stronger. Levels 1 to 3 open with
  *  the pro kit (the night league won), levels 4 and 5 once the cup is won (`TRAIN_CUP`), the gold levels 6 and 7 once
- *  the King's Cup is won (`TRAIN_KINGS`). A teammate in `TRAIN_MAX` stops sooner */
-export const TRAIN_COSTS = [30, 60, 90, 120, 150, 180, 210];
+ *  the King's Cup is won (`TRAIN_KINGS`), and platinum levels 8 and 9 once the Asian Games are won (`TRAIN_ASIA`). A teammate in `TRAIN_MAX` stops sooner */
+export const TRAIN_COSTS = [30, 60, 90, 120, 150, 180, 210, 260, 320];
 export const TRAIN_CUP = 3;
 export const TRAIN_KINGS = 5;
+export const TRAIN_ASIA = 7;
 /** Lulu stops at level 5: her set error is already 0.03 of normal there */
 export const TRAIN_MAX: Record<string, number> = { lulu: 5 };
 export const trainMax = (id: string) => TRAIN_MAX[id] ?? TRAIN_COSTS.length;
@@ -359,11 +411,12 @@ export const CHALLENGES: Record<string, Challenge> = {
 };
 
 /* ---------- away courts ---------- */
-export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national' | 'nagoya' | 'igarena';
+export type VenueId = 'home' | 'voiddeck' | 'hall' | 'stadium' | 'kuching' | 'bangkok' | 'ubin' | 'kusu' | 'tekong' | 'sentosa' | 'tampines' | 'ocbc' | 'chiangmai' | 'expo' | 'national' | 'nagoya' | 'igarena' | 'rio' | 'paris' | 'la' | 'olympic' | 'voidfest' | 'legends';
 /** where a match is played. Each away court changes one thing: `flight` scales every flight time (a heavy wet ball
  *  drops sooner), `lowRoof` turns high sets into normal ones and flattens the rivals' lobs and steep serves. */
-/** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain */
-export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null; courtside?: boolean; rain?: boolean }
+/** `courtside`: the six neighbours sit on the floor beside the far end (the stand is part of the painting); `rain` draws the rain;
+ *  `base`/`grade`/`lanterns`/`rings`: atmospheric fallback styling until custom painted venue overlays are dropped in */
+export interface Venue { id: VenueId; name: string; short: string; txt: string; flight: number; lowRoof: boolean; img: string | null; courtside?: boolean; rain?: boolean; base?: VenueId; grade?: string; lanterns?: boolean; rings?: boolean }
 export const VENUES: Record<VenueId, Venue> = {
   home: { id: 'home', name: 'Toa Payoh CC', short: 'Home', txt: 'Our own court under the pavilion roof.', flight: 1, lowRoof: false, img: null },
   voiddeck: { id: 'voiddeck', name: 'the Blk 92 void deck', short: 'Void deck, in the rain', txt: 'Open air, and raining: the ball is heavy and drops faster, for both sides.', flight: .9, lowRoof: false, img: '/takraw/venue-voiddeck.webp', rain: true },
@@ -388,6 +441,15 @@ export const VENUES: Record<VenueId, Venue> = {
   // season nine, the Asian Games: the group weeks in a city sports hall in Nagoya, the final in IG Arena by Nagoya Castle
   nagoya: { id: 'nagoya', name: 'a sports hall in Nagoya', short: 'Nagoya sports hall', txt: 'The Asian Games group weeks, in a city sports hall in Nagoya. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-nagoya.webp', courtside: true },
   igarena: { id: 'igarena', name: 'IG Arena, Nagoya', short: 'IG Arena, Nagoya', txt: 'The Asian Games final, in Nagoya\u2019s new arena across the park from the castle. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-igarena.webp', courtside: true },
+  // season ten, the ISTAF World Tour: sunset beach court in Rio, grand indoor hall in Paris
+  rio: { id: 'rio', name: 'Copacabana Sand Arena, Rio', short: 'Copacabana, Rio', txt: 'The World Tour on Copacabana beach at sunset: a brisk sea breeze nudges every ball a little faster.', flight: .96, lowRoof: false, img: '/takraw/venue-rio.webp', base: 'sentosa', grade: 'rgba(255,148,54,.16)' },
+  paris: { id: 'paris', name: 'Palais des Sports, Paris', short: 'Palais des Sports, Paris', txt: 'The World Tour stops in Paris under electric blue-and-gold spotlights. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-paris.webp', base: 'igarena', grade: 'rgba(60,96,210,.16)', courtside: true },
+  // season eleven, the Olympic Exhibition in Los Angeles
+  la: { id: 'la', name: 'Venice Pavilion, Los Angeles', short: 'Venice Pavilion, LA', txt: 'The Olympic Exhibition group matches in bright California sunlight. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-la.webp', base: 'tampines', grade: 'rgba(255,204,88,.14)', courtside: true },
+  olympic: { id: 'olympic', name: 'Olympic Arena, Los Angeles', short: 'Olympic Arena, LA', txt: 'The Olympic Exhibition final under the five-ring lights, broadcast across the globe. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-olympic.webp', base: 'national', grade: 'rgba(54,120,235,.14)', courtside: true, rings: true },
+  // season twelve, the World Legends Homecoming back at Block 92 & Toa Payoh CC
+  voidfest: { id: 'voidfest', name: 'the Blk 92 festival deck', short: 'Blk 92 Festival Deck', txt: 'Dry skies and festival lanterns strung across Block 92, where it all began. It plays just like home.', flight: 1, lowRoof: false, img: '/takraw/venue-voidfest.webp', base: 'voiddeck', grade: 'rgba(255,160,55,.15)', lanterns: true },
+  legends: { id: 'legends', name: 'Toa Payoh CC · Legends Night', short: 'Toa Payoh CC · Legends', txt: 'Our own home court dressed in championship gold and lanterns. Home-court upgrades shine here too.', flight: 1, lowRoof: false, img: null, grade: 'rgba(255,206,82,.11)', lanterns: true },
 };
 /** the season-two weeks played away; every other week is at home */
 export const VENUE_OF: Record<string, VenueId> = { macaque2: 'voiddeck', mousedeer2: 'hall' };
@@ -407,8 +469,8 @@ export const CUP: Club[] = [
   twist:'The patient hunters: they stand still, then strike. Two hitters, fakes, the fastest spikes in the cup, and long legs that dig almost anything.',
   p:{dig:0.99, srv:.96, guess:.78, stuff:.9, err:.01, drop:.1, spikeT:0.372, aim:0.9, spd:4.4, twoHitters:true, fake:.38}}];
 ALL_CLUBS.push(...CUP);
-/** which season a story club belongs to: the ASEAN invitational is four, the cup three, an id ending in 2 is season two */
-export const seasonOf = (id: string) => (ASIA.some((c) => c.id === id) ? 9 : SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
+/** which season a story club belongs to */
+export const seasonOf = (id: string) => (LEGENDS.some((c) => c.id === id) ? 12 : OLYMPIC.some((c) => c.id === id) ? 11 : TOUR.some((c) => c.id === id) ? 10 : ASIA.some((c) => c.id === id) ? 9 : SEA.some((c) => c.id === id) ? 8 : KINGS.some((c) => c.id === id) ? 7 : WORLD.some((c) => c.id === id) ? 6 : ISLANDS.some((c) => c.id === id) ? 5 : ASEAN.some((c) => c.id === id) ? 4 : CUP.some((c) => c.id === id) ? 3 : id.endsWith('2') ? 2 : 1);
 /** coins for a story win, and for a coach's challenge done the first time, by season */
 export const WIN_BONUS: Record<number, number> = { 1: 25, 2: 35, 3: 50, 4: 60, 5: 70, 6: 80 };
 export const CH_BONUS: Record<number, number> = { 1: 15, 2: 20, 3: 25, 4: 30, 5: 35, 6: 40 };
@@ -934,6 +996,253 @@ CHALLENGES.loris = { txt: 'Wake up the wall: stuff 4 of their spikes at the net.
 CHALLENGES.goldmonkey = { txt: 'Outlast the acrobats: play a rally of 18 touches.', stat: 'longest', n: 18 };
 CHALLENGES.snowmonkey = { txt: 'Gold in style: win the final by 6 or more points over the sets.', stat: 'margin', n: 6 };
 
+/* ---------- season ten: the ISTAF World Tour ---------- */
+/* Opens once the Asian Games final (the Snow Monkeys) is won. Singapore goes global on the ISTAF World Tour:
+   two sunset stops on Copacabana beach in Rio, then two grand nights at Palais des Sports in Paris. First to 21,
+   win by two. The one new thing is the curve serve (C while the serve ring is gold). Platinum upgrade levels 8–9,
+   platinum training 8–9, and the Feiyue / Onitsuka Tiger shoes also open here. */
+export const TOUR: Club[] = [
+ {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-hornbill.jpg', capFilter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)',
+  twist:'Carnival spin: steep serves and sharp headers on Copacabana beach. Use the curve serve (C on the gold serve ring) to bend past their back court.',
+  p:{dig:0.96, srv:.975, guess:.86, stuff:.86, err:.005, drop:.2, spikeT:0.31, aim:0.96, spd:5.0, steep:true, header:true, power:.12}},
+ {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-tiger.jpg', capFilter:'hue-rotate(18deg) saturate(0.75) brightness(1.12)',
+  twist:'Two prowlers: either puma pounces with a heavy power spike. Use the double block (↑ + Space) and bend your curve serves wide.',
+  p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.29, aim:0.97, spd:5.1, twoHitters:true, power:.6}},
+ {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-junglefowl.jpg', capFilter:'hue-rotate(195deg) saturate(1.35) brightness(1.05)',
+  twist:'Paris flair: greedy blockers who jump early and trick lanes that fake late. Feint past their wall and keep your curve serves sharp.',
+  p:{dig:0.97, srv:.98, guess:.9, stuff:.9, err:.003, drop:.25, spikeT:0.29, aim:0.97, spd:5.2, fake:.42, commit:true, power:.15}},
+ {id:'bison', name:'Chicago Lakefront Bison', short:'Bison', spr:'bison', hm:1.58, col:'#8a5a2b', cap:'Darius', capImg:'/takraw/cap-gaur.jpg', capFilter:'hue-rotate(-30deg) saturate(1.15) contrast(1.08)',
+  twist:'The World Tour final: thunderous power spikes, a lane that drifts late, and an unyielding back court. Mix curve serves, feints and double blocks.',
+  p:{dig:0.988, srv:.988, guess:.93, stuff:.94, err:.002, drop:.2, spikeT:0.265, aim:0.985, spd:5.3, power:.52, retarget:true, twoHitters:true}}];
+ALL_CLUBS.push(...TOUR);
+export const TOUR_WEEKS = ['Stop 1 · Rio', 'Stop 2 · Rio', 'Stop 3 · Paris', 'World Tour Final'];
+VENUE_OF.macaw = 'rio'; VENUE_OF.puma = 'rio'; VENUE_OF.rooster = 'paris'; VENUE_OF.bison = 'paris';
+WIN_BONUS[10] = 120; CH_BONUS[10] = 65;
+
+/** curve serve (season ten): C on the gold serve ring bends the ball laterally in mid-air; chalk cuts rival receive odds further */
+export const CURVE = { T: .8, peak: 1.05, odds: .78, chalk: .04, bend: 1.15 };
+/** Kenji, the Nagoya Snow Monkeys captain, joins once the Asian Games are won: twelfth teammate */
+export const KENJI = { at: 6, perf: .18, step: .05 };
+MATES.push({id:'kenji', name:'Kenji', kind:'Japanese macaque, ex-Snow Monkeys captain', spr:'kenji', img:'/takraw/cap-snowmonkey.jpg', filter:'brightness(1.08) contrast(1.06)', hm:1.35,
+  perk:'Hot-spring calm: once a rally reaches 6 touches, every perfect spot grows 18% for the rest of the rally.', train:'Each level: even bigger perfect spots once a rally hits 6 touches.', best:'rallies stay long and you want automatic perfect touches late in the exchange.'});
+MATE_OPENS.kenji = { club: 'snowmonkey', note: 'Joins Toa Payoh for the World Tour: win the Asian Games.' };
+
+UPGRADES.push(
+  {id:'chalk', n:'Resin grip chalk', img:'/takraw/tape.webp', filter:'hue-rotate(210deg) saturate(1.7) brightness(1.05)', costs:[110,170,240], pro:0, opens:'snowmonkey', note:'Opens when you win the Asian Games', group:'bag', txt:'Each level: your curve serves (C) bend sharper and are harder for rivals to receive.'},
+  {id:'socks', n:'Compression socks', img:'/takraw/sleeves.webp', filter:'hue-rotate(120deg) saturate(1.5) brightness(1.06)', costs:[100,160,230], pro:0, opens:'snowmonkey', note:'Opens when you win the Asian Games', group:'bag', txt:'Each level: once a rally reaches 6 touches, your whole squad runs 4% faster.'},
+  {id:'icebath', n:'Recovery ice bath', img:'/takraw/icebox.webp', filter:'hue-rotate(15deg) saturate(1.6) brightness(1.1)', costs:[140,210,290], pro:0, opens:'snowmonkey', note:'Opens when you win the Asian Games', group:'club', txt:'Each level: start sets 2 and 3 with +0.5 extra Sepak meter already filled.'},
+);
+export const TOUR_GEAR = { socksAt: 6, socksSpd: .04, icebath: .5 };
+
+export const TOUR_INVITE: Line[] = [
+  ['coach','Fresh off the plane from Nagoya, and ISTAF is already calling. Singapore has been invited onto the World Tour: Rio de Janeiro and Paris.'],
+  ['kenji','Coach. Kenji, from Nagoya. The hot springs taught me to stay calm in long rallies. Let me travel with you on the World Tour.'],
+  ['bima','Long rallies, calm feet. You and I will get along, Kenji.'],
+  ['duo','Copacabana beach and Paris! And the shop unlocked Platinum kit levels and new shoes too!'],
+  ['coach','Global crowds, windy beaches and heavy servers. So we learn one new weapon: the curve serve.']];
+export const CURVE_CARD: Line[] = [
+  ['coach','The curve serve. After Enzo tosses your serve and the gold ring lights up, press C instead of Space.'],
+  ['coach','Hold ← or → to choose the corner. The ball bends sideways in mid-air and drops sharply, throwing their receivers off balance.'],
+  ['coach','Resin grip chalk in the Match-day bag makes the curve bite even harder, and Platinum levels 8–9 plus Feiyue and Onitsuka Tiger shoes are now open in the Kit tab.']];
+
+STORY.macaw = {title:'The World Tour · Stop 1 · Copacabana, Rio', intro:[
+  ['coach','Rio de Janeiro. Copacabana sand under sunset lights. A sea breeze speeds the ball up just a touch. First up: the Rio Scarlet Macaws.'],
+  ['cap','Bem-vindos, Singapore! Rafael here. On our beach, the ball dances in the wind. Show us your spin!'],
+  ['kenji','Stay calm when rallies stretch out. Put me on court if you want bigger perfect spots after six touches.']],
+  win:[['cap','Que curva! That bending serve had my feathers spinning. Good luck on the tour, Singapore!'],['coach','One down in Rio. Next up: the Buenos Aires Pumas.']],
+  lose:[['coach','Watch the sea breeze on Copacabana, and try pressing C on the gold serve ring to bend it past them. Again.']]};
+STORY.puma = {title:'The World Tour · Stop 2 · The Prowlers, Rio', intro:[
+  ['coach','Still on Copacabana, against the Buenos Aires Pumas. Either puma hits hard, and their spikes punch through a single block.'],
+  ['cap','Mateo. You beat the Macaws with style, Singapore. Now let us see if your wall holds against two hitters.'],
+  ['duo','Double block ready! Hold ↑ and Space on the gold lane!']],
+  win:[['cap','Fierce wall, Singapore. You earned your flight to Paris.'],['coach','Two from two in Rio. Pack your jackets: Palais des Sports, Paris is next.']],
+  lose:[['coach','Use the double block against their power spikes, and bend your curve serves into the corners. Again.']]};
+STORY.rooster = {title:'The World Tour · Stop 3 · Palais des Sports, Paris', intro:[
+  ['coach','Paris! Blue lights, roaring stands, and the Lyon Gallic Roosters. Their blockers jump early and their hitters love a fake.'],
+  ['cap','Bonsoir, Singapore! Luc, captain of Lyon. You think you know the feint? Show Paris!'],
+  ['henning','Greedy blockers and late fakes. Remember the cyan arrow when their blocker commits.']],
+  win:[['cap','Magnifique! You sold me the dummy twice! The final is yours to take, Singapore.'],['coach','One match from the World Tour trophy. Chicago’s Lakefront Bison wait in the final.']],
+  lose:[['coach','Wait out their fakes and feint around their early blockers. Again.']]};
+STORY.bison = {title:'The World Tour · Final · Palais des Sports, Paris', intro:[
+  ['coach','The World Tour Final in Paris. The Chicago Lakefront Bison: huge power, drifting lanes, and iron defense.'],
+  ['cap','Darius. From Lake Michigan to Paris, nobody has outlasted us yet. Give us everything you have, Singapore.'],
+  ['kenji','Steady breathing. Long rallies are ours. Let us bring the World Tour home.']],
+  win:[['cap','What a battle! That curve serve and that heart—world-class, Singapore. Respect.'],['kenji','From Nagoya to Rio to Paris. Worth every step.'],['coach','ISTAF World Tour champions! From a void deck in Toa Payoh to the whole planet.']],
+  lose:[['coach','Double block their power spikes, track the drifting lane, and keep bending those curve serves. Again.']]};
+
+CHALLENGES.macaw = { txt: 'Bend it like Rio: land 4 curve serves (C on the gold ring).', stat: 'curves', n: 4 };
+CHALLENGES.puma = { txt: 'Tame the prowlers: stuff 4 of their spikes at the net.', stat: 'stuffs', n: 4 };
+CHALLENGES.rooster = { txt: 'Fool Paris: score with 3 feints past their early blockers.', stat: 'feints', n: 3 };
+CHALLENGES.bison = { txt: 'World Tour class: win the final by 8 or more points.', stat: 'margin', n: 8 };
+
+/* ---------- season eleven: the Olympic Exhibition, Los Angeles ---------- */
+/* Opens once the World Tour final (the Bison) is won. Best of three sets, each to 11, with multi-set style switches.
+   The one new thing is the quick counter: a perfect dig or dive save charges a glowing counter rally, making Dora's
+   next spike faster and much harder to read. Rafael joins from Rio; Video analyst tablet & Li-Ning shoes open. */
+export const OLYMPIC: Club[] = [
+ {id:'kangaroo', name:'Sydney Red Kangaroos', short:'Kangaroos', spr:'kangaroo', hm:1.45, col:'#d4522a', cap:'Lachlan', capImg:'/takraw/cap-waterdeer.jpg', capFilter:'hue-rotate(-25deg) saturate(1.55) brightness(1.05)',
+  twist:'Outback bounce: set one brings twin hitters; set two switches to soft drops and late drifting lanes. Turn your digs into quick counters!',
+  quick:'Outback bounce: springy twin hitters with sharp placement.',
+  p:{dig:0.96, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.285, aim:0.97, spd:5.15, twoHitters:true, power:.18},
+  sets:[{txt:'Set two: the Kangaroos switch to soft drops and drifting lanes.', p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.42, spikeT:0.295, aim:0.985, spd:5.2, retarget:true, power:.15}}]},
+ {id:'eagle', name:'Denver Golden Eagles', short:'Eagles', spr:'eagle', hm:1.58, col:'#b8860b', cap:'Elena', capImg:'/takraw/cap-heron.jpg', capFilter:'hue-rotate(-140deg) saturate(1.5) brightness(0.95)',
+  twist:'High altitude: set one has steep serves and greedy blockers; set two unleashes relentless power spikes.',
+  quick:'High altitude: steep serves and greedy blockers.',
+  p:{dig:0.975, srv:.985, guess:.91, stuff:.91, err:.003, drop:.18, spikeT:0.28, aim:0.98, spd:5.2, steep:true, commit:true, power:.15},
+  sets:[{txt:'Set two: the Eagles stop committing early and unleash heavy power spikes.', p:{dig:0.975, srv:.985, guess:.92, stuff:.93, err:.003, drop:.15, spikeT:0.265, aim:0.98, spd:5.2, steep:true, power:.5, twoHitters:true}}]},
+ {id:'panda', name:'Chengdu Giant Pandas', short:'Pandas', spr:'panda', hm:1.48, col:'#2f8f5b', cap:'Mei', capImg:'/takraw/cap-sunbear.jpg', capFilter:'saturate(0.18) brightness(1.18) contrast(1.25)',
+  twist:'Bamboo wall: set one digs almost everything and fakes late; set two brings twin power hitters to break long rallies.',
+  quick:'Bamboo wall: they dig almost everything and fake late.',
+  p:{dig:0.992, srv:.985, guess:.92, stuff:.9, err:.003, drop:.25, spikeT:0.3, aim:0.975, spd:5.3, fake:.44, power:.15},
+  sets:[{txt:'Set two: the Pandas unleash twin power hitters at the net.', p:{dig:0.985, srv:.985, guess:.93, stuff:.92, err:.003, drop:.18, spikeT:0.255, aim:0.985, spd:5.3, twoHitters:true, power:.45}}]},
+ {id:'lion', name:'Nairobi Savanna Lions', short:'Lions', spr:'lion', hm:1.52, col:'#d49b1a', cap:'Juma', capImg:'/takraw/cap-tiger.jpg', capFilter:'hue-rotate(12deg) saturate(1.45) brightness(1.08)',
+  twist:'Olympic Final: set one pairs power spikes with fakes; set two switches to greedy blockers and drifting lanes; set three unleashes everything.',
+  quick:'Savanna royalty: heavy power spikes and fearless fakes.',
+  p:{dig:0.99, srv:.99, guess:.95, stuff:.95, err:.0015, drop:.2, spikeT:0.255, aim:0.988, spd:5.35, power:.45, fake:.46, twoHitters:true},
+  sets:[{txt:'Set two: the Lions lock down the net with greedy blockers and drifting lanes.', p:{dig:0.99, srv:.99, guess:.96, stuff:.95, err:.0015, drop:.24, spikeT:0.255, aim:0.99, spd:5.35, commit:true, retarget:true, steep:true}},
+   {txt:'Set three: the Lions roar with power, fakes and drifting lanes all at once.', p:{dig:0.992, srv:.99, guess:.97, stuff:.96, err:.001, drop:.22, spikeT:0.245, aim:0.99, spd:5.38, power:.48, fake:.46, retarget:true, twoHitters:true}}]}];
+ALL_CLUBS.push(...OLYMPIC);
+export const OLYMPIC_WEEKS = ['Group match 1', 'Group match 2', 'Semi-final', 'Olympic Final'];
+VENUE_OF.kangaroo = 'la'; VENUE_OF.eagle = 'la'; VENUE_OF.panda = 'olympic'; VENUE_OF.lion = 'olympic';
+WIN_BONUS[11] = 135; CH_BONUS[11] = 75;
+
+/** quick counter (season eleven): after a perfect dig or dive save, our spike on that rally flies faster and fools blockers */
+export const COUNTER = { T: .88, read: .65, tabletT: .03, tabletDig: .07 };
+/** Rafael, the Rio Scarlet Macaws captain, joins once the World Tour is won: thirteenth teammate */
+export const RAFAEL = { srv: .12, step: .03, curveT: .93 };
+MATES.push({id:'rafael', name:'Rafael', kind:'Scarlet macaw, ex-Macaws captain', spr:'rafael', img:'/takraw/cap-hornbill.jpg', filter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)', hm:1.3,
+  perk:'Copa spin: your serves and curve serves dip faster and are 12% harder for rivals to receive.', train:'Each level: serves dip even sharper and cut rival receive odds further.', best:'you love winning quick points from the baseline with kuda and curve serves.'});
+MATE_OPENS.rafael = { club: 'bison', note: 'Joins Toa Payoh for the Olympic Exhibition: win the World Tour.' };
+
+UPGRADES.push(
+  {id:'tablet', n:'Video analyst tablet', img:'/takraw/clipboard.webp', filter:'hue-rotate(175deg) saturate(1.7) brightness(1.08)', costs:[120,180,260], pro:0, opens:'bison', note:'Opens when you win the World Tour', group:'bag', txt:'Each level: quick counters fly faster and rivals dig 7% fewer of your counter spikes.'},
+);
+
+export const OLYMPIC_INVITE: Line[] = [
+  ['coach','The Olympic committee just announced a sepia-gold dream: sepak takraw as a showcase exhibition in Los Angeles. Singapore is in!'],
+  ['rafael','Olá, amigos! Rafael from Rio. If takraw is going to the Olympic stage, I want to serve curves beside Dora and Enzo!'],
+  ['duo','Los Angeles! Best-of-three sets under the five-ring lights!'],
+  ['coach','Every team here hits like lightning. So we sharpen one instinct: turn every perfect dig or dive straight into a Quick Counter!']];
+export const COUNTER_CARD: Line[] = [
+  ['coach','The quick counter. Whenever you make a perfect dig of their spike—or pop up a dive save—your rally glows emerald.'],
+  ['coach','Spike on that counter sequence and Dora launches an instant Quick Counter: faster over the net and much harder for their blockers to read.'],
+  ['coach','The Video analyst tablet in the Match-day bag makes counters even deadlier, and Li-Ning Ranger Pro shoes are now open in the Kit tab.']];
+
+STORY.kangaroo = {title:'Olympic Exhibition · Match 1 · Venice Pavilion, LA', intro:[
+  ['coach','Los Angeles, bright California sun, best of three sets. First up: the Sydney Red Kangaroos. Twin hitters in set one, soft drops and drifting lanes in set two.'],
+  ['cap','G’day, Singapore! Lachlan here. Let’s give LA a show they’ll never forget.'],
+  ['rafael','Start sharp, and when you dig their spikes cleanly, punish them straight back with a Quick Counter!']],
+  win:[['cap','Crikey, that counter came back faster than we hit it! Good on ya, Singapore.'],['coach','First Olympic win on the board. Denver’s Golden Eagles are next.']],
+  lose:[['coach','Sub your bench between sets when they switch styles, and punish every clean dig with a Quick Counter. Again.']]};
+STORY.eagle = {title:'Olympic Exhibition · Match 2 · High Altitude, LA', intro:[
+  ['coach','The Denver Golden Eagles. Steep serves and greedy blockers in set one; pure power spikes in set two.'],
+  ['cap','Elena, Denver. On home soil we own the air. Ready your feints, Singapore.'],
+  ['henning','Watch their early blockers in set one, then swap your bench for set two’s power spikes.']],
+  win:[['cap','Clean feints, lightning counters. You belong in the big arena, Singapore.'],['coach','Through to the Olympic Arena semi-final! Chengdu’s Giant Pandas await.']],
+  lose:[['coach','Feint past their set-one blockers, then double block their set-two power spikes. Again.']]};
+STORY.panda = {title:'Olympic Exhibition · Semi-final · Olympic Arena, LA', intro:[
+  ['coach','The Olympic Arena, five-ring lights overhead, half the world watching. Semi-final against the Chengdu Giant Pandas.'],
+  ['cap','Welcome to the big stage, Singapore. I am Mei. In set one we dig everything; in set two we strike like thunder.'],
+  ['bima','Long rallies in set one fill our meter fast—then sub in your blockers for set two.']],
+  win:[['cap','Even our deepest digs could not stop your counters. Go win the gold, Singapore!'],['coach','The Olympic Exhibition Final is next. Nairobi’s Savanna Lions stand across the net.']],
+  lose:[['coach','Be patient against their set-one wall, then answer their set-two twin hitters with blocks and counters. Again.']]};
+STORY.lion = {title:'Olympic Exhibition · Final · Olympic Arena, LA', intro:[
+  ['coach','The Olympic Exhibition Final in Los Angeles. The Nairobi Savanna Lions: power, fakes, greedy blockers and pride.'],
+  ['cap','Juma, of Nairobi. All of Africa and all of Asia are watching tonight. Let our regu play a final for the ages, Singapore!'],
+  ['duo','For Singapore, and for everyone back home at Block 92!']],
+  win:[['cap','Magnificent! You met every roar with a sharper strike. Olympic gold belongs to Singapore!'],['rafael','Gold under the LA lights! What a night!'],['coach','Olympic Exhibition champions! Wait until the kopi stall uncle hears about this one.']],
+  lose:[['coach','Read each set change from the ticker, use your bench and timeout wisely, and ride your Quick Counters. Again.']]};
+
+CHALLENGES.kangaroo = { txt: 'Defense into offense: land 4 quick counters off clean digs.', stat: 'counters', n: 4 };
+CHALLENGES.eagle = { txt: 'Command the air: win in straight sets, 2–0.', stat: 'sets', n: 2 };
+CHALLENGES.panda = { txt: 'Outlast the bamboo wall: play a rally of 22 touches.', stat: 'longest', n: 22 };
+CHALLENGES.lion = { txt: 'Olympic gold in style: win the final by 6 or more across sets.', stat: 'margin', n: 6 };
+
+/* ---------- season twelve: World Legends Homecoming (Toa Payoh CC) ---------- */
+/* Opens once the Olympic Exhibition final (the Lions) is won. Full circle: the world's greatest legends fly to
+   Singapore to play Toa Payoh CC on home soil—two festival nights at Block 92, then two golden nights under the
+   Toa Payoh CC floodlights. Best of three sets, multi-set styles, playing once again as Toa Payoh CC (`sg: false`).
+   The one new thing is Captain's Rally (R or button, once a match). Juma joins; Trophy cabinet & Nike Air Zoom Hyperace open. */
+export const LEGENDS: Club[] = [
+ {id:'dragon', name:'Kuala Lumpur Legends', short:'KL Legends', spr:'dragon', hm:1.48, col:'#1e8f68', cap:'Datuk Zain', capImg:'/takraw/cap-komodo.jpg', capFilter:'hue-rotate(48deg) saturate(1.55) brightness(1.08)',
+  twist:'Classic mastery: set one weaves steep serves and soft drops; set two unleashes twin hitters. Fire up Captain’s Rally (R) when the crowd roars!',
+  quick:'Classic mastery: steep serves, soft drops and surgical placement.',
+  p:{dig:0.98, srv:.985, guess:.92, stuff:.9, err:.0025, drop:.42, spikeT:0.275, aim:0.985, spd:5.2, steep:true, power:.18},
+  sets:[{txt:'Set two: the KL Legends unleash twin hitters down both sidelines.', p:{dig:0.98, srv:.985, guess:.93, stuff:.92, err:.0025, drop:.18, spikeT:0.255, aim:0.988, spd:5.25, twoHitters:true, steep:true, power:.35}}]},
+ {id:'garuda', name:'Bangkok Royal Garudas', short:'Garudas', spr:'garuda', hm:1.45, col:'#c92a42', cap:'Somchai', capImg:'/takraw/cap-peacock.jpg', capFilter:'hue-rotate(-140deg) saturate(1.65) brightness(1.06)',
+  twist:'Royal wings: set one pairs greedy blockers with fakes; set two unleashes pure power spikes.',
+  quick:'Royal wings: greedy blockers and razor-sharp fakes.',
+  p:{dig:0.985, srv:.99, guess:.94, stuff:.93, err:.002, drop:.22, spikeT:0.265, aim:0.985, spd:5.3, commit:true, fake:.48, power:.2},
+  sets:[{txt:'Set two: the Royal Garudas hammer heavy power spikes over the net.', p:{dig:0.985, srv:.99, guess:.94, stuff:.94, err:.002, drop:.16, spikeT:0.245, aim:0.99, spd:5.32, power:.55, twoHitters:true}}]},
+ {id:'phoenix', name:'Asia All-Stars', short:'All-Stars', spr:'phoenix', hm:1.38, col:'#e85d04', cap:'Master Ren', capImg:'/takraw/cap-goldmonkey.jpg', capFilter:'hue-rotate(-25deg) saturate(1.75) brightness(1.05)',
+  twist:'Back at Toa Payoh CC: set one digs everything; set two brings greedy blockers and drifting lanes; set three turns up the pace.',
+  quick:'All-Star brilliance: relentless defense and blazing tempo.',
+  p:{dig:0.994, srv:.99, guess:.95, stuff:.94, err:.0015, drop:.24, spikeT:0.265, aim:0.988, spd:5.35, power:.25, fake:.42},
+  sets:[{txt:'Set two: the Asia All-Stars switch to greedy blockers and drifting lanes.', p:{dig:0.99, srv:.99, guess:.96, stuff:.95, err:.0015, drop:.22, spikeT:0.25, aim:0.99, spd:5.35, commit:true, retarget:true, steep:true}},
+   {txt:'Set three: the Asia All-Stars play at full all-star tempo!', p:{dig:0.994, srv:.99, guess:.97, stuff:.96, err:.001, drop:.22, spikeT:0.24, aim:0.99, spd:5.4, power:.48, fake:.45, twoHitters:true}}]},
+ {id:'worldxi', name:'World Legends Regu', short:'World Legends', spr:'worldxi', hm:1.6, col:'#d4a017', cap:'Grandmaster Somsak', capImg:'/takraw/cap-elephant.jpg', capFilter:'hue-rotate(25deg) saturate(1.35) brightness(1.14)',
+  twist:'The Grand Homecoming Final under the Toa Payoh lights: every style in takraw across three sets. Save Captain’s Rally (R) for the crunch!',
+  quick:'The Grandmasters of world takraw: every skill at its peak.',
+  p:{dig:0.994, srv:.992, guess:.96, stuff:.95, err:.001, drop:.22, spikeT:0.25, aim:0.99, spd:5.38, power:.5, fake:.48, twoHitters:true},
+  sets:[{txt:'Set two: the World Legends lock down with greedy blockers, steep serves and drifting lanes.', p:{dig:0.994, srv:.992, guess:.97, stuff:.96, err:.001, drop:.26, spikeT:0.245, aim:0.992, spd:5.4, commit:true, retarget:true, steep:true}},
+   {txt:'Set three: the World Legends unleash every trick in sepak takraw!', p:{dig:0.995, srv:.992, guess:.98, stuff:.97, err:.001, drop:.24, spikeT:0.238, aim:0.992, spd:5.42, power:.55, fake:.5, retarget:true, twoHitters:true, steep:true}}]}];
+ALL_CLUBS.push(...LEGENDS);
+export const LEGENDS_WEEKS = ['Festival Night 1', 'Festival Night 2', 'Legends Semi-final', 'Homecoming Final'];
+VENUE_OF.dragon = 'voidfest'; VENUE_OF.garuda = 'voidfest'; VENUE_OF.phoenix = 'legends'; VENUE_OF.worldxi = 'legends';
+WIN_BONUS[12] = 150; CH_BONUS[12] = 85;
+
+/** captain's rally (season twelve): once a match, R or the Rally button surges speed & Sepak meter gain for `rallies` rallies (+1 per Trophy cabinet level) */
+export const CAP_RALLY = { rallies: 4, trophy: 1, spd: 1.15, meter: 1.4, coin: .05 };
+/** Juma, the Nairobi Savanna Lions captain, joins once the Olympic Exhibition is won: fourteenth teammate */
+export const JUMA = { kill: .14, step: .03, spikeT: .93 };
+MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/cap-tiger.jpg', filter:'hue-rotate(12deg) saturate(1.45) brightness(1.08)', hm:1.5,
+  perk:'Lionheart: in a deciding set or while trailing by 2+, your spikes fly faster and rivals dig 14% fewer of them.', train:'Each level: rivals dig even fewer of your clutch spikes.', best:'matches go down to the wire and you want unstoppable clutch spikes.'});
+MATE_OPENS.juma = { club: 'lion', note: 'Joins Toa Payoh for the World Legends Homecoming: win the Olympic Exhibition.' };
+
+UPGRADES.push(
+  {id:'trophy', n:'Trophy cabinet', img:'/takraw/stand.webp', filter:'hue-rotate(18deg) saturate(1.8) brightness(1.12)', costs:[160,240,340], pro:0, opens:'lion', note:'Opens when you win the Olympic Exhibition', group:'club', txt:'Each level: Captain’s Rally (R) lasts one more rally, and every match pays 5% more coins.'},
+);
+
+export const LEGENDS_INVITE: Line[] = [
+  ['coach','We have won the World Cup, the King’s Cup, the SEA Games, the Asian Games, the World Tour and Olympic gold. Now the legends of the world want to come to us.'],
+  ['juma','Coach. Juma, from Nairobi. You showed the world your void deck. Let me play beside you on Toa Payoh’s own court!'],
+  ['duo','Festival lanterns at Block 92, and the World Legends right here at Toa Payoh CC!'],
+  ['coach','Back in Toa Payoh colours, in front of every neighbour on the estate. Time for our final move: Captain’s Rally!']];
+export const RALLY_CARD: Line[] = [
+  ['coach','Captain’s Rally. Once a match, press R or the Rally button under the score (or LT/RT on a gamepad).'],
+  ['coach','For 4 rallies—plus one per level of the Trophy cabinet—the crowd rises, your whole squad runs 15% faster, and every perfect touch charges the Sepak meter 40% faster.'],
+  ['coach','Nike Air Zoom Hyperace shoes and the Trophy cabinet are now open in the Kit tab. Welcome home, Toa Payoh CC.']];
+
+STORY.dragon = {title:'World Legends · Night 1 · Block 92 Festival Deck', intro:[
+  ['coach','Dry skies, red lanterns strung across Block 92, and the whole estate leaning over the corridors. First up: Datuk Zain’s Kuala Lumpur Legends.'],
+  ['cap','So this is the famous void deck! What a court, Toa Payoh. Let us honour the game properly tonight.'],
+  ['juma','Whenever a set gets tight, press R for Captain’s Rally—and let my Lionheart spikes finish it.']],
+  win:[['cap','The spirit of this void deck is real. Well played, Toa Payoh!'],['coach','Night one at Block 92 is ours. Bangkok’s Royal Garudas are here for night two.']],
+  lose:[['coach','Watch their soft drops in set one and their twin hitters in set two, and fire up Captain’s Rally (R) when you need a surge. Again.']]};
+STORY.garuda = {title:'World Legends · Night 2 · Royal Wings, Block 92', intro:[
+  ['coach','Bangkok’s Royal Garudas under the Block 92 lanterns. Greedy blockers and fakes in set one, pure power in set two.'],
+  ['cap','Somchai, of Bangkok. We heard two chinchillas conquered the world from a Singapore HDB block. Show us!'],
+  ['wichien','I grew up watching Somchai’s kicks in Bangkok. Play fearless, Toa Payoh!']],
+  win:[['cap','Every story they told in Bangkok was true. See you under the Toa Payoh floodlights!'],['coach','Back to our own Toa Payoh CC court for the final two nights. Asia’s All-Stars are next.']],
+  lose:[['coach','Feint around their set-one blockers, then double block their set-two power spikes. Again.']]};
+STORY.phoenix = {title:'World Legends · Semi-final · Toa Payoh CC', intro:[
+  ['coach','Home under golden lanterns at Toa Payoh CC. Every neighbour, every kopi uncle, every rival friend in the stands. Semi-final: the Asia All-Stars.'],
+  ['cap','Master Ren. We brought the finest defenders and hitters across Asia to Toa Payoh tonight. Give the neighbourhood a classic!'],
+  ['duo','Home court, full stands—let’s hear Toa Payoh roar!']],
+  win:[['cap','Unbelievable heart! Even the All-Stars could not cool this court down. Good luck in the final, Toa Payoh!'],['coach','One last match. Grandmaster Somsak’s World Legends Regu under our own lights.']],
+  lose:[['coach','Swap your bench when their style shifts between sets, and use Captain’s Rally (R) to swing momentum. Again.']]};
+STORY.worldxi = {title:'World Legends · Homecoming Final · Toa Payoh CC', intro:[
+  ['coach','The Homecoming Final. Toa Payoh CC against the World Legends Regu. Twelve seasons, from one rainy void deck to this night.'],
+  ['cap','Grandmaster Somsak. I have played takraw for forty years on five continents, and never have I seen a court shine like Toa Payoh tonight. Play!'],
+  ['duo','For Cikgu Salleh, for every teammate on our bench, and for Toa Payoh CC—let’s play!']],
+  win:[['cap','Bowing to two chinchillas under the HDB lights… what a joy. The world belongs to Toa Payoh CC!'],['juma','From Nairobi to Block 92, I will remember this night forever.'],['coach','World Legends champions. Right here at home. Somebody pour the kopi—every cup tonight is on me.']],
+  lose:[['coach','Every move we learnt across twelve seasons—kuda, dive, double block, timeout, feint, bench, curve, counter and Captain’s Rally. One more time!']]};
+
+CHALLENGES.dragon = { txt: 'Touch of class at Block 92: score 4 soft drops.', stat: 'drops', n: 4 };
+CHALLENGES.garuda = { txt: 'Clip the royal wings: land 4 double blocks.', stat: 'dblocks', n: 4 };
+CHALLENGES.phoenix = { txt: 'Light up Toa Payoh: land 3 Gunting kicks.', stat: 'gunting', n: 3 };
+CHALLENGES.worldxi = { txt: 'Homecoming legend: win the final by 6 or more across sets.', stat: 'margin', n: 6 };
+
 /** declarative season registry: keeps header, league, quick match and finale routing in one place */
 export interface SeasonDef {
   n: number;
@@ -961,12 +1270,15 @@ export const SEASONS: SeasonDef[] = [
   { n: 6, title: 'Season six · The World Cup at Kallang', foldTitle: 'Season six · The World Cup at Kallang', short: 'World', menuName: 'The World Cup at Kallang', quickTag: ' · World Cup side', header: 'The World Cup at Kallang · first to 21, win by two · the team that scores serves', desc: 'Singapore hosts the World Cup: Japan, India, Korea and Myanmar. Three group weeks at Our Tampines Hub, then the final at OCBC Arena in the Sports Hub. First to 21, win by two. Lose a week and you play it again. 80 coins a win.', lockNote: 'Season seven, the King’s Cup in Thailand, opens once you win the World Cup final.', clubs: WORLD, weeks: WORLD_WEEKS, venues: ['tampines', 'ocbc'], unlockClub: 'peacock', sg: true },
   { n: 7, title: 'Season seven · The King’s Cup, Thailand', foldTitle: 'Season seven · The King’s Cup, Thailand', short: 'King’s', menuName: 'The King’s Cup in Thailand', quickTag: ' · King’s Cup side', header: 'The King’s Cup, Thailand · first to 21, win by two · the team that scores serves', desc: 'The oldest world championship in takraw: Bremen, Kathmandu and Tehran in the Bangkok hall, then the final against the Chiang Mai Elephants under the lanterns. First to 21, win by two. Lose a week and you play it again. 90 coins a win.', lockNote: 'Season eight, the SEA Games in Singapore, opens once you win the King’s Cup final.', clubs: KINGS, weeks: KINGS_WEEKS, venues: ['chiangmai'], unlockClub: 'sunbear', sg: true },
   { n: 8, title: 'Season eight · The SEA Games, Singapore', foldTitle: 'Season eight · The SEA Games, Singapore', short: 'SEA', menuName: 'The SEA Games in Singapore', quickTag: ' · SEA Games side', header: 'The SEA Games, Singapore · first to 21, win by two · the team that scores serves', desc: 'Singapore hosts the SEA Games, and Toa Payoh play for Singapore: Hanoi, Jakarta and Vientiane in the Expo hall, then the final against the Kelantan Seladang in the National Stadium. First to 21, win by two. Lose a week and you play it again. 100 coins a win.', lockNote: 'Season nine, the Asian Games in Nagoya, opens once you win the SEA Games final.', clubs: SEA, weeks: SEA_WEEKS, venues: ['expo', 'national'], unlockClub: 'elephant', sg: true },
-  { n: 9, title: 'Season nine · The Asian Games, Nagoya', foldTitle: 'Season nine · The Asian Games, Nagoya', short: 'Asian', menuName: 'The Asian Games in Nagoya', quickTag: ' · Asian Games side', header: 'The Asian Games, Aichi–Nagoya · best of three sets, each to 11, win by two · the team that scores serves', desc: 'The Asian Games in Aichi and Nagoya, Japan, and Toa Payoh play for Singapore: Lahore, Colombo and Hangzhou in the Nagoya hall, then the final against the Nagoya Snow Monkeys at IG Arena. Every match is best of three sets, each to 11, and each team changes its style between sets. Lose a week and you play it again. 110 coins a win.', clubs: ASIA, weeks: ASIA_WEEKS, venues: ['nagoya', 'igarena'], unlockClub: 'gaur', bo3: true, sg: true },
+  { n: 9, title: 'Season nine · The Asian Games, Nagoya', foldTitle: 'Season nine · The Asian Games, Nagoya', short: 'Asian', menuName: 'The Asian Games in Nagoya', quickTag: ' · Asian Games side', header: 'The Asian Games, Aichi–Nagoya · best of three sets, each to 11, win by two · the team that scores serves', desc: 'The Asian Games in Aichi and Nagoya, Japan, and Toa Payoh play for Singapore: Lahore, Colombo and Hangzhou in the Nagoya hall, then the final against the Nagoya Snow Monkeys at IG Arena. Every match is best of three sets, each to 11, and each team changes its style between sets. Lose a week and you play it again. 110 coins a win.', lockNote: 'Season ten, the ISTAF World Tour, opens once you win the Asian Games final.', clubs: ASIA, weeks: ASIA_WEEKS, venues: ['nagoya', 'igarena'], unlockClub: 'gaur', bo3: true, sg: true },
+  { n: 10, title: 'Season ten · The ISTAF World Tour', foldTitle: 'Season ten · The ISTAF World Tour', short: 'Tour', menuName: 'The ISTAF World Tour', quickTag: ' · World Tour side', header: 'ISTAF World Tour · Rio & Paris · first to 21, win by two · the team that scores serves', desc: 'Singapore goes global on the ISTAF World Tour: Rio de Janeiro and Buenos Aires on Copacabana beach, then Lyon and the Chicago Lakefront Bison in Paris. First to 21, win by two. Lose a stop and you play it again. 120 coins a win.', lockNote: 'Season eleven, the Olympic Exhibition in Los Angeles, opens once you win the World Tour final.', clubs: TOUR, weeks: TOUR_WEEKS, venues: ['rio', 'paris'], unlockClub: 'snowmonkey', sg: true },
+  { n: 11, title: 'Season eleven · The Olympic Exhibition', foldTitle: 'Season eleven · The Olympic Exhibition', short: 'Olympic', menuName: 'The Olympic Exhibition', quickTag: ' · Olympic side', header: 'Olympic Exhibition, Los Angeles · best of three sets, each to 11, win by two · the team that scores serves', desc: 'Sepak takraw shines on the Olympic stage in Los Angeles, and Toa Payoh play for Singapore: Sydney, Denver, Chengdu and the Nairobi Savanna Lions. Best of three sets, each to 11, with set style switches. Lose a match and you play it again. 135 coins a win.', lockNote: 'Season twelve, the World Legends Homecoming at Toa Payoh CC, opens once you win the Olympic final.', clubs: OLYMPIC, weeks: OLYMPIC_WEEKS, venues: ['la', 'olympic'], unlockClub: 'bison', bo3: true, sg: true },
+  { n: 12, title: 'Season twelve · World Legends Homecoming', foldTitle: 'Season twelve · World Legends Homecoming', short: 'Legends', menuName: 'World Legends Homecoming', quickTag: ' · Legends side', header: 'World Legends Homecoming · Toa Payoh CC · best of three sets, each to 11, win by two · the team that scores serves', desc: 'Full circle: the world’s greatest legends come to Toa Payoh CC. Two lantern-lit nights at Block 92, then two golden nights on our own court against the Asia All-Stars and the World Legends Regu. Best of three sets, each to 11. 150 coins a win.', clubs: LEGENDS, weeks: LEGENDS_WEEKS, venues: ['voidfest', 'legends'], unlockClub: 'lion', bo3: true, sg: false },
 ];
 export const SEASON_BY_N: Record<number, SeasonDef> = Object.fromEntries(SEASONS.map((s) => [s.n, s]));
 
 /** recurring dialogue speakers (non-rival captains); rivals fall back to the active club's captain */
-export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolean }> = {
+export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolean; filter?: string }> = {
   coach: { pic: '/takraw/coach.jpg', name: 'Cikgu Salleh · coach' },
   duo: { pic: '/takraw/duo.jpg', name: 'Dora and Enzo', wide: true },
   tukae: { pic: '/takraw/cap-gecko.jpg', name: 'Tukae · Toa Payoh CC' },
@@ -975,10 +1287,15 @@ export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolea
   haneul: { pic: '/takraw/cap-waterdeer.jpg', name: 'Haneul · Toa Payoh CC' },
   henning: { pic: '/takraw/cap-hedgehog.jpg', name: 'Henning · Toa Payoh CC' },
   bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
+  kenji: { pic: '/takraw/cap-snowmonkey.jpg', name: 'Kenji · Toa Payoh CC', filter: 'brightness(1.08) contrast(1.06)' },
+  rafael: { pic: '/takraw/cap-hornbill.jpg', name: 'Rafael · Toa Payoh CC', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
+  juma: { pic: '/takraw/cap-tiger.jpg', name: 'Juma · Toa Payoh CC', filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.08)' },
 };
 
 /** venue prefix tag shown on talk cards and the scorebug */
 export const VENUE_TAG: Partial<Record<VenueId, string>> = {
   stadium: 'Live', tampines: 'World Cup', ocbc: 'World Cup', chiangmai: 'King’s Cup',
   expo: 'SEA Games', national: 'SEA Games', nagoya: 'Asian Games', igarena: 'Asian Games',
+  rio: 'World Tour', paris: 'World Tour', la: 'Olympic', olympic: 'Olympic',
+  voidfest: 'Homecoming', legends: 'Homecoming',
 };
