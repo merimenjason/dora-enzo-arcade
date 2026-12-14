@@ -4,6 +4,11 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 14-12-2026
 
+### Added
+
+- **Shadow Parade** joins the arcade. Help Dora ride a koi, tip a heron’s wing and climb a serpent’s coils to rescue nine butterflies. Play with keys or touch.
+- **Takraw** adds seasons 10–12, championship shoes and platinum upgrades. Try curve serves, quick counters and Captain’s Rally.
+
 ### Changed
 
 - **Takraw** adds a tactical timeout with Cikgu Salleh, six court zones and four game plans. Rivals shift to cover repeated shots and experienced teams pick on missed receptions. A tracking camera, reverse replays, net movement and a match-point crowd hush bring the action closer.

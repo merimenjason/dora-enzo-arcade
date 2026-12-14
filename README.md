@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-six original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -146,6 +146,7 @@ Listed in arcade-menu order.
 | 134 | Lost and Found, Changi | `/lost-and-found` | Courtroom argument |
 | 135 | Otter Defence | `/otter-defence` | Courtroom deduction |
 | 136 | Karung Guni | `/karung-guni` | Stacking and haggling |
+| 137 | Shadow Parade | `/shadow-parade` | Puzzle platformer |
 
 ## Run
 
@@ -2071,6 +2072,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:karung-guni` runs the engine suite (stacking lands on the highest support, the tilt maths and overhangs, the slide-off when a drop leaves the needle in the red, haggle outcomes and the gate shutting, the ride's schedule, telegraph, direct lean and falls, every stage's flow to a result, stars, the save loader and determinism) and the bot. `npm run bot:karung-guni` plays every stage with assist on and off as a casual player with a 12 to 15 tick reaction delay and lean noise, and must clear stages 1 to 3 in at least 90% of runs with assist on. `npm run test:e2e:karung-guni` (dev server running, muted Chromium) drives every action with real keys and clicks, from the stage select through stacking, haggling and the ride, and checks the text on every card is readable.
 
 **Docs:** [`docs/karung-guni.md`](docs/karung-guni.md). Engine in [`lib/karung-guni-game.ts`](lib/karung-guni-game.ts), page in [`app/karung-guni/page.tsx`](app/karung-guni/page.tsx) with [`karung-guni.css`](app/karung-guni/karung-guni.css) and WebAudio sound in [`sound.ts`](app/karung-guni/sound.ts). Drawing in [`lib/karung-guni-scene.ts`](lib/karung-guni-scene.ts); painted art (Codex) in `public/karung-guni/`, cut out by [`scripts/karung-guni-art.py`](scripts/karung-guni-art.py).
+
+### 137 · Shadow Parade (`/shadow-parade`)
+
+**Play:** Walk on the golden edges of Enzo’s shadow puppets. Find two butterflies in each act to release a third. Rescue all nine across the theatre, rooftops and eclipse.
+
+**Controls:** Move Dora with ← → or A/D, move the puppet with ↑ ↓ or W/S and jump with Space. Touch players can hold two buttons together. P or Escape pauses, M toggles sound, R restarts the act and Enter advances after a win.
+
+**Tests:** `npm run test:shadow-parade` plays all three acts and checks falls and locks. With the dev server running, `npm run test:e2e:shadow-parade` checks navigation and play.
+
+**Docs:** [Stage guide](docs/shadow-parade.md), [engine](lib/shadow-parade-game.ts) and [page](app/shadow-parade/page.tsx).
 
 ## Validation
 
