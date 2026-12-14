@@ -1207,7 +1207,7 @@ export const MARSEY_CATS: Club = {
   twist:'Both front cats can spike. Watch the lane and stay ready for a soft drop.',
   p:{dig:.64, srv:.92, guess:.42, stuff:.63, err:.11, drop:.32, spikeT:.68, aim:.46, spd:4, twoHitters:true},
 };
-MATES.push({id:'marsey', name:'Marsey', kind:'Ginger tabby, ex-Cats captain', spr:'marsey', img:'/takraw/mate-marsey.webp', hm:1.26,
+MATES.push({id:'marsey', name:'Marsey', kind:'Orange and white cat, ex-Cats captain', spr:'marsey', img:'/takraw/mate-marsey.webp', hm:1.26,
   perk:'Cat reflexes give everyone 20 cm of extra reach on digs.', train:'Each level adds 3 cm of dig reach.', best:'you keep missing spikes by a whisker.'});
 MATE_OPENS.marsey = {club: MARSEY_CATS.id, note:'Beat the Marsey Cats in the bonus match on the main menu.'};
 
