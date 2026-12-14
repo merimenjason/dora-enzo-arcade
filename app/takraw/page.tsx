@@ -5,7 +5,7 @@
 // and ?speed=N runs the clock N times faster.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALL_CLUBS, CHALLENGES, CLUBS, DRILLS, LADDER, MATES, SEASON_BY_N, SEASONS, SHOES, STORY, STYLED_LOOKS, TRAIN_ASIA, TRAIN_COSTS, TRAIN_CUP, TRAIN_KINGS, trainMax, UPGRADES, VENUE_TAG, VENUES, VENUE_OF, WHO_INFO, type Club, type Line, type VenueId } from '@/lib/takraw-data';
-import { ASEAN_INVITE, ASIA_INVITE, BENCH_CARD, CAP_RALLY, CH_BONUS, COUNTER_CARD, CUP_INVITE, CURVE_CARD, DBLOCK_CARD, DBLOCK_DRILL, DIVE_CARD, DIVE_DRILL, HINT, ISLAND_INVITE, KINGS_INVITE, LEGENDS, LEGENDS_INVITE, FEINT_CARD, FEINT_DRILL, KUDA_CARD, KUDA_DRILL, MATE_OPENS, OLYMPIC_INVITE, RALLY_CARD, SEA_INVITE, TIMEOUT_CARD, TOUR_INVITE, VOICE, WORLD_INVITE, seasonOf } from '@/lib/takraw-data';
+import { TRAINING, SKILL_DRILLS, ASEAN_INVITE, ASIA_INVITE, BENCH_CARD, CAP_RALLY, CH_BONUS, COUNTER_CARD, CUP_INVITE, CURVE_CARD, DBLOCK_CARD, DBLOCK_DRILL, DIVE_CARD, DIVE_DRILL, HINT, ISLAND_INVITE, KINGS_INVITE, LEGENDS, LEGENDS_INVITE, FEINT_CARD, FEINT_DRILL, KUDA_CARD, KUDA_DRILL, MATE_OPENS, OLYMPIC_INVITE, RALLY_CARD, SEA_INVITE, TIMEOUT_CARD, TOUR_INVITE, VOICE, WORLD_INVITE, seasonOf } from '@/lib/takraw-data';
 import { BO3, GAMEKEYS, POSES, SAVE_KEY, TIMEOUT, clamp, createTakraw, padCodes, parseSave, shoeOwned, shoeStats, type Takraw, type MatchPlan, type Best, type ChallengeResult, type Stats, type View } from '@/lib/takraw-game';
 import { DRAWN, MARKER, loadCrowd, loadImg, loadKit, loadSet, loadVenue, render } from '@/lib/takraw-scene';
 import { CORE_TALK_CLIPS, matchTalkClips } from '@/lib/takraw-talk';
@@ -20,6 +20,7 @@ import { DailyCard, DailyDone, dailyMenuLine } from './daily';
 import './takraw.css';
 
 type Over =
+  | { k: 'skillDone'; i: number }
   | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string; daily?: boolean }
   | { k: 'talk'; lines: Line[]; i: number; twist: string; chal?: string; venue?: VenueId; done: () => void }
   | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; sets: [number, number][] | null; earned: number; stall: number; bus: number; trophy: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[]; challenge: ChallengeResult | null }
@@ -91,6 +92,7 @@ export default function TakrawPage() {
       else if (e.type === 'kudaDrillDone') setOver({ k: 'kudaDone', first: e.first });
       else if (e.type === 'diveDrillDone') setOver({ k: 'diveDone', first: e.first });
       else if (e.type === 'dblockDrillDone') setOver({ k: 'dblockDone', first: e.first });
+      else if (e.type === 'skillDone') setOver({ k: 'skillDone', i: e.i });
       else if (e.type === 'feintDrillDone') setOver({ k: 'feintDone', first: e.first });
     }
     if (dirty) redraw();
@@ -419,7 +421,7 @@ export default function TakrawPage() {
             <button className={`tk-mode${P.drills ? ' tk-go' : ''}`} id="mStory" type="button" onClick={() => { audioOn(); league(); }}><strong>{P.beaten.gecko ? 'Story' : 'Night league'}</strong><small>{prog}</small><em>Story</em></button>
             {(() => { const d = dailyMenuLine(P, now || nowMs()); return <button className="tk-mode" id="mDaily" type="button" onClick={() => { audioOn(); setOver({ k: 'daily' }); }}><strong>Daily rally</strong><small id="mDailyTxt">{d.txt}</small><em>{d.done ? 'Done ✓' : 'Play'}</em></button>; })()}
             <button className="tk-mode" id="mQuick" type="button" onClick={() => { audioOn(); quick(); }}><strong>Quick match</strong><small>One match, first to 21, against any club.</small><em>Play</em></button>
-            <button className={`tk-mode${P.drills ? '' : ' tk-go'}`} id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.drills ? 'Done. Run the drills again any time.' : 'Seven short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
+            <button className={`tk-mode${P.drills ? '' : ' tk-go'}`} id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.beaten.snowmonkey ? 'Choose a new skill or practise the basics.' : P.drills ? 'Done. Run the drills again any time.' : 'Seven short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
             <button className="tk-mode" id="mRaga" type="button" onClick={() => { audioOn(); setOver({ k: 'raga' }); }}><strong>Sepak raga circle</strong><small>{P.raga ? `Keep the ball up at the void deck. Best ${P.raga.score} points, ${P.raga.touches} touches.` : 'Between league nights: keep the ball up with the neighbours at the void deck. No net.'}</small><em>Play</em></button>
           </div></>;
       }
@@ -433,9 +435,9 @@ export default function TakrawPage() {
           : n === 7 ? <button className="tk-mode" type="button" id="tD" onClick={() => setOver({ k: 'timeout' })}><strong>The timeout</strong><small>{P.timeout ? `Called. Once a match: ${HINT.timeout}.` : `New this season: ${HINT.timeout}.`}</small><em>Read</em></button>
           : n === 8 ? <><button className="tk-mode" type="button" id="fC" onClick={() => setOver({ k: 'feint' })}><strong>The feint</strong><small>{P.feint ? `Played. Against early blockers: ${HINT.feint}.` : `New this season: ${HINT.feint}.`}</small><em>Read</em></button><button className="tk-mode" type="button" id="fD" onClick={feintDrill}><strong>{FEINT_DRILL.title}</strong><small>{P.feintDrill ? 'Done. Feint three more any time.' : 'Three feints past a greedy blocker.'}</small><em>{P.feintDrill ? 'Redo' : 'Train'}</em></button></>
           : n === 9 ? <button className="tk-mode" type="button" id="sC" onClick={() => setOver({ k: 'bench' })}><strong>The bench</strong><small>{P.sub ? `Used. ${HINT.sub[0].toUpperCase()}${HINT.sub.slice(1)}.` : `New this season: ${HINT.sub}.`}</small><em>Read</em></button>
-          : n === 10 ? <button className="tk-mode" type="button" id="cC" onClick={() => setOver({ k: 'curve' })}><strong>The curve serve</strong><small>{P.curve ? `Served. ${HINT.curve[0].toUpperCase()}${HINT.curve.slice(1)}.` : `New this season: ${HINT.curve}.`}</small><em>Read</em></button>
-          : n === 11 ? <button className="tk-mode" type="button" id="qC" onClick={() => setOver({ k: 'counter' })}><strong>The quick counter</strong><small>{P.counter ? `Played. ${HINT.counter[0].toUpperCase()}${HINT.counter.slice(1)}.` : `New this season: ${HINT.counter}.`}</small><em>Read</em></button>
-          : n === 12 ? <button className="tk-mode" type="button" id="rC2" onClick={() => setOver({ k: 'rally' })}><strong>Captain’s Rally</strong><small>{P.rally ? `Called. ${HINT.rally[0].toUpperCase()}${HINT.rally.slice(1)}.` : `New this season: ${HINT.rally}.`}</small><em>Read</em></button> : null;
+          : n === 10 ? <button className="tk-mode" type="button" id="cC" onClick={() => setOver({ k: 'curve' })}><strong>The curve serve</strong><small>{P.curve ? `Served. ${HINT.curve[0].toUpperCase()}${HINT.curve.slice(1)}.` : `New this season: ${HINT.curve}.`}</small><em>{P.curveDrill ? 'Practise again' : 'Learn & practise'}</em></button>
+          : n === 11 ? <button className="tk-mode" type="button" id="qC" onClick={() => setOver({ k: 'counter' })}><strong>The quick counter</strong><small>{P.counter ? `Played. ${HINT.counter[0].toUpperCase()}${HINT.counter.slice(1)}.` : `New this season: ${HINT.counter}.`}</small><em>{P.counterDrill ? 'Practise again' : 'Learn & practise'}</em></button>
+          : n === 12 ? <button className="tk-mode" type="button" id="rC2" onClick={() => setOver({ k: 'rally' })}><strong>Captain’s Rally</strong><small>{P.rally ? `Called. ${HINT.rally[0].toUpperCase()}${HINT.rally.slice(1)}.` : `New this season: ${HINT.rally}.`}</small><em>{P.rallyDrill ? 'Practise again' : 'Learn & practise'}</em></button> : null;
         const unlocked = SEASONS.filter((s) => !s.unlockClub || !!P.beaten[s.unlockClub]);
         const top = unlocked[unlocked.length - 1];
         const prev = unlocked.slice(0, -1).reverse();
@@ -522,15 +524,15 @@ export default function TakrawPage() {
       case 'curve': return <><h2 id="curveH">New: the curve serve</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{CURVE_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>
         <p className="tk-twist" id="curveHow"><strong>How</strong> Press <kbd>Space</kbd> to toss, then press <kbd>C</kbd> while the serve ring turns gold (<kbd>LT</kbd> on a gamepad). Hold <kbd>←</kbd> or <kbd>→</kbd> to bend it wide. Resin grip chalk in the Kit tab makes the curve sharper, Platinum levels 8–9 are now open, and Kenji has joined the team.</p>
-        <div className="tk-row"><button className="tk-go" type="button" id="cL" onClick={league}>To the World Tour</button></div></>;
+        <div className="tk-row"><button className="tk-go" type="button" id="cT" onClick={() => { audioOn(); startDrills(TRAINING.indexOf(SKILL_DRILLS[0])); }}>Try the drill</button><button type="button" id="cL" onClick={league}>To the World Tour</button></div></>;
       case 'counter': return <><h2 id="counterH">New: the quick counter</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{COUNTER_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>
         <p className="tk-twist" id="counterHow"><strong>How</strong> Make a perfect dig of their spike (or pop up a dive save) and the rally lights up emerald. Spike on that rally to unleash a Quick Counter—faster over the net and much harder to block. The Video analyst tablet, Li-Ning shoes and Rafael are now open.</p>
-        <div className="tk-row"><button className="tk-go" type="button" id="qL" onClick={league}>To the Olympic Exhibition</button></div></>;
+        <div className="tk-row"><button className="tk-go" type="button" id="qT" onClick={() => { audioOn(); startDrills(TRAINING.indexOf(SKILL_DRILLS[1])); }}>Try the drill</button><button type="button" id="qL" onClick={league}>To the Olympic Exhibition</button></div></>;
       case 'rally': return <><h2 id="rallyH">New: Captain’s Rally</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{RALLY_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>
         <p className="tk-twist" id="rallyHow"><strong>How</strong> Once a match, press <kbd>R</kbd> or the <b>Rally</b> button under the score (<kbd>RT</kbd> on a gamepad). For {CAP_RALLY.rallies} rallies (+1 per Trophy cabinet level), your whole squad runs 15% faster and every perfect touch charges the Sepak meter 40% faster. Juma and Nike Air Zoom Hyperace shoes are now open.</p>
-        <div className="tk-row"><button className="tk-go" type="button" id="rL" onClick={league}>To the Homecoming</button></div></>;
+        <div className="tk-row"><button className="tk-go" type="button" id="rT" onClick={() => { audioOn(); startDrills(TRAINING.indexOf(SKILL_DRILLS[2])); }}>Try the drill</button><button type="button" id="rL" onClick={league}>To the Homecoming</button></div></>;
       /* the coach's card for season nine's one new thing, after the call-up (or from the league): no drill, its first use is guided in a match */
       case 'bench': return <><h2 id="benchH">New: the bench</h2>
         <div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p>{BENCH_CARD.map(([, t], j) => <p key={j} className="tk-line">{t}</p>)}</div></div>
@@ -596,10 +598,16 @@ export default function TakrawPage() {
       case 'daily': return <DailyCard P={P} now={now || nowMs()} tier={dailyTier} onTier={setDailyTier} onPlay={startDaily} onBack={() => { focusRef.current = 'mDaily'; menu(); }} />;
       case 'dailyDone': return <DailyDone r={over.r} day={over.day} P={P} now={now || nowMs()} onAgain={startDaily} onMenu={menu} />;
       case 'drill': {
-        const solo = over.i >= DRILLS.length, d = !solo ? DRILLS[over.i] : over.i === DRILLS.length ? KUDA_DRILL : over.i === DRILLS.length + 1 ? DIVE_DRILL : over.i === DRILLS.length + 2 ? DBLOCK_DRILL : FEINT_DRILL;   // the kuda and dive drills: on their own, no skipping
+        const solo = over.i >= DRILLS.length, d = TRAINING[over.i];
         return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh · {d.title}</p><p className="tk-line">{d.txt}</p></div></div>
+          {over.i === 0 && P.beaten.snowmonkey && <div className="tk-row" aria-label="Advanced drills">{SKILL_DRILLS.map(skill => P.beaten[skill.unlock] && <button key={skill.id} type="button" data-practice={skill.id} onClick={() => startDrills(TRAINING.indexOf(skill))}>{skill.title}{P[`${skill.id}Drill` as const] ? ' ✓' : ''}</button>)}</div>}
           {!solo && <div className="tk-prog">{DRILLS.map((x, j) => <i key={x.id} className={j < over.i ? 'tk-f' : ''} />)}</div>}
           <div className="tk-row"><button className="tk-go" type="button" id="dS" onClick={() => { closeBox(); G.drillStart(); flush(); }}>Start drill</button>{!solo && <button type="button" id="dK" onClick={() => { G.drillSkip(over.i); flush(); }}>Skip drill</button>}<button type="button" id="dM" onClick={menu}>Menu</button></div></>;
+      }
+      case 'skillDone': {
+        const d = TRAINING[over.i];
+        return <><h2>{d.title} complete</h2><p>{d.id === 'counter' ? 'Two clean counters. In a match, a dive save that pops up to your team can start one too.' : d.id === 'rally' ? 'Three perfect touches under one boost. Save your call for a tight stretch in a match.' : 'Three curve serves. Aim down a sideline to pull the receiver wide.'}</p>
+          <div className="tk-row"><button className="tk-go" type="button" onClick={league}>Back to league</button><button type="button" id="skillAgain" onClick={() => startDrills(over.i)}>Again</button><button type="button" onClick={menu}>Menu</button></div></>;
       }
       case 'drilldone': return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p><p className="tk-line">{over.skipped ? 'You skipped some drills. Come back and finish them any time; the coins are waiting.' : 'Good. You can receive, spike, aim, set, soft-drop, block and serve. The rest you learn in matches.'}{over.first ? ' Here, 15 coins for new tape.' : ''}</p></div></div>
         <p className="tk-twist" id="dMeter"><strong>In a match: the Sepak meter</strong> Its five boxes sit top left, under the score. Every perfect touch (the gold middle of the ring) fills it; when it is full, Dora&apos;s next spike is the Gunting, a scissor kick that is far harder to return.</p>
@@ -673,6 +681,12 @@ export default function TakrawPage() {
                 {gs && gs.mode === 'match' && gs.run && gs.counterReady && <div className="tk-counter" id="counterBadge">Quick counter ready!</div>}
                 {gs && gs.mode === 'match' && gs.run && gs.iceLeft > 0 && <div className="tk-ice" id="iceBadge">Ice box · {gs.mateNow.name} +1 lv · {gs.iceLeft} left</div>}
               </div>
+              {gs?.mode === 'drill' && gs.run && gs.drill?.id === 'rally' && <div className="tk-bug">
+                <div className="tk-top">Captain’s Rally</div>
+                <div className="tk-meter"><span>Sepak</span>{[0,1,2,3,4].map(i => <i key={i} className={meterF > i ? 'tk-f' : ''} />)}</div>
+                <button className="tk-to tk-rally" id="rallyPractice" type="button" disabled={gs.rallyUsed} onPointerDown={e => e.stopPropagation()} onClick={() => { G!.capRally(); flush(); stageRef.current?.focus(); }}>{gs.rallyLeft ? `${gs.rallyLeft} left` : 'Call Rally · R'}</button>
+              </div>}
+              {gs?.mode === 'drill' && gs.run && gs.drill?.id === 'curve' && <div className="tk-bug"><button type="button" className="tk-to" id="curvePractice" onPointerDown={e => e.stopPropagation()} onClick={() => { G!.curveServe(); flush(); stageRef.current?.focus(); }}>Curve · C</button></div>}
               {ragaOn && ragaRef.current && <RagaBug g={ragaRef.current} />}
               <div className="tk-heads"><div className="tk-call" id="call" ref={callRef} aria-live="polite" /><div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" /></div>
               {count > 0 && <div className="tk-count" id="ragaCount" role="status"><small>Get ready</small>{count}</div>}
