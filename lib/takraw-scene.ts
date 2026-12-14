@@ -11,11 +11,11 @@ export function loadImg(key: string, src: string) {
   return loading[key];
 }
 const POSES_N = posesOf('').length;
-function fallbackSpr(s: string): { base: string; filter: string; accent?: string } | null {
+function fallbackSpr(s: string): { base: string; filter?: string; accent?: string } | null {
   if (SPR_STYLE[s]) return SPR_STYLE[s];
   const [plain, look] = s.split('-') as [string, Look | undefined];
   const sl = look ? STYLED_LOOKS[look] : undefined;
-  return sl ? { base: sl.base ? `${plain}-${sl.base}` : plain, filter: sl.filter, accent: sl.accent } : null;
+  return sl ? { base: sl.base ? `${plain}-${sl.base}` : plain, accent: sl.accent } : null;
 }
 function tinted(cacheKey: string, im: HTMLImageElement, filter: string): HTMLCanvasElement | HTMLImageElement {
   if (TINT_CACHE[cacheKey]) return TINT_CACHE[cacheKey];
@@ -113,7 +113,7 @@ let jit = 7;
 const jr = (a: number, b: number) => { jit = (jit * 16807) % 2147483647; return a + (jit / 2147483647) * (b - a); };
 
 export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string, rallyOn = false) {
-  // a kit look (`dora-club`) or styled variant (`macaw`, `dora-feiyue`) is painted to its plain set's scale
+  // a kit look (`dora-club`) or styled variant (`puma`, `dora-feiyue`) is painted to its plain set's scale
   const fb = fallbackSpr(v.spr);
   const plain = (fb ? fb.base : v.spr).split('-')[0], base = IMG[plain + '-ready']; if (!base) return;
   const nativeKey = v.spr + '-' + v.pose;
@@ -124,7 +124,7 @@ export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: 
   } else if (fb) {
     const rawKey = IMG[fb.base + '-' + v.pose] ? fb.base + '-' + v.pose : IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready';
     key = nativeKey;
-    im = tinted(`${v.spr}::${rawKey}`, IMG[rawKey], fb.filter);
+    im = fb.filter ? tinted(`${v.spr}::${rawKey}`, IMG[rawKey], fb.filter) : IMG[rawKey];
   } else {
     key = IMG[plain + '-' + v.pose] ? plain + '-' + v.pose : plain + '-ready';
     im = IMG[key];

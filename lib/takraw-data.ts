@@ -116,34 +116,30 @@ export const SHOES: Shoe[] = [
 export const LADDER = 3;
 /** the kit looks Dora and Enzo have custom painted sprite files for on disk */
 export const LOOKS: Look[] = ['club', 'pro', 'nanyang', 'adidas', 'vans'];
-/** styled tint looks (drop-in ready: if custom dora-<look>-<pose>.webp sprites are added later, the renderer loads them automatically) */
-export const STYLED_LOOKS: Partial<Record<Look, { base: Look; filter: string; accent: string }>> = {
-  feiyue: { base: 'nanyang', filter: 'hue-rotate(-25deg) saturate(1.3) brightness(1.08)', accent: '#ff5252' },
-  onitsuka: { base: 'pro', filter: 'hue-rotate(28deg) saturate(1.55) brightness(1.06)', accent: '#ffd34d' },
-  lining: { base: 'adidas', filter: 'hue-rotate(-145deg) saturate(1.5) brightness(1.04)', accent: '#ff3d5a' },
-  nike: { base: 'pro', filter: 'hue-rotate(175deg) saturate(1.65) brightness(1.08)', accent: '#7cf7ff' },
+/** Side-grade shoes use painted kits with a distinct court ring. */
+export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>> = {
+  feiyue: { base: 'nanyang', accent: '#ff5252' },
+  onitsuka: { base: 'pro', accent: '#ffd34d' },
+  lining: { base: 'adidas', accent: '#ff3d5a' },
+  nike: { base: 'pro', accent: '#7cf7ff' },
 };
-/** styled sprite variants for Season 10–12 clubs and teammates (auto-overridden if painted <spr>-<pose>.webp sprites exist on disk) */
-export const SPR_STYLE: Record<string, { base: string; filter: string }> = {
+/** styled sprite variants for Season 10–12 clubs and teammates */
+export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
   // Season 10–12 teammates (all use back-view teammate bases so they face the net)
   kenji: { base: 'batu', filter: 'grayscale(0.55) brightness(1.18) contrast(1.08)' },
-  rafael: { base: 'tukae', filter: 'hue-rotate(150deg) saturate(1.75) brightness(1.06)' },
-  juma: { base: 'bima', filter: 'hue-rotate(-35deg) saturate(1.55) brightness(1.12)' },
   // Season 10 rivals (ISTAF World Tour)
-  macaw: { base: 'hornbill', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
-  puma: { base: 'tiger', filter: 'hue-rotate(18deg) saturate(0.75) brightness(1.12)' },
-  rooster: { base: 'junglefowl', filter: 'hue-rotate(195deg) saturate(1.35) brightness(1.05)' },
-  bison: { base: 'gaur', filter: 'hue-rotate(-30deg) saturate(1.15) contrast(1.08)' },
+  puma: { base: 'tiger' },
+  rooster: { base: 'junglefowl' },
+  bison: { base: 'gaur' },
   // Season 11 rivals (Olympic Exhibition)
-  kangaroo: { base: 'waterdeer', filter: 'hue-rotate(-25deg) saturate(1.55) brightness(1.05)' },
-  eagle: { base: 'heron', filter: 'hue-rotate(-140deg) saturate(1.5) brightness(0.95)' },
-  panda: { base: 'sunbear', filter: 'saturate(0.18) brightness(1.18) contrast(1.25)' },
-  lion: { base: 'tiger', filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.08)' },
+  kangaroo: { base: 'waterdeer' },
+  eagle: { base: 'heron' },
+  panda: { base: 'sunbear' },
   // Season 12 rivals (World Legends Homecoming)
-  dragon: { base: 'komodo', filter: 'hue-rotate(48deg) saturate(1.55) brightness(1.08)' },
-  garuda: { base: 'peacock', filter: 'hue-rotate(-140deg) saturate(1.65) brightness(1.06)' },
-  phoenix: { base: 'goldmonkey', filter: 'hue-rotate(-25deg) saturate(1.75) brightness(1.05)' },
-  worldxi: { base: 'elephant', filter: 'hue-rotate(25deg) saturate(1.35) brightness(1.14)' },
+  dragon: { base: 'komodo' },
+  garuda: { base: 'peacock' },
+  phoenix: { base: 'goldmonkey' },
+  worldxi: { base: 'elephant' },
 };
 /** the owned items that sit by the bench on court, from the side panel's own paintings */
 export const PROPS: UpgradeId[] = ['drink', 'balm', 'milo'];
@@ -1002,16 +998,16 @@ CHALLENGES.snowmonkey = { txt: 'Gold in style: win the final by 6 or more points
    win by two. The one new thing is the curve serve (C while the serve ring is gold). Platinum upgrade levels 8–9,
    platinum training 8–9, and the Feiyue / Onitsuka Tiger shoes also open here. */
 export const TOUR: Club[] = [
- {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-hornbill.jpg', capFilter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)',
+ {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-macaw.jpg',
   twist:'Carnival spin: steep serves and sharp headers on Copacabana beach. Use the curve serve (C on the gold serve ring) to bend past their back court.',
   p:{dig:0.96, srv:.975, guess:.86, stuff:.86, err:.005, drop:.2, spikeT:0.31, aim:0.96, spd:5.0, steep:true, header:true, power:.12}},
- {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-tiger.jpg', capFilter:'hue-rotate(18deg) saturate(0.75) brightness(1.12)',
+ {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-tiger.jpg',
   twist:'Two prowlers: either puma pounces with a heavy power spike. Use the double block (↑ + Space) and bend your curve serves wide.',
   p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.29, aim:0.97, spd:5.1, twoHitters:true, power:.6}},
- {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-junglefowl.jpg', capFilter:'hue-rotate(195deg) saturate(1.35) brightness(1.05)',
+ {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-junglefowl.jpg',
   twist:'Paris flair: greedy blockers who jump early and trick lanes that fake late. Feint past their wall and keep your curve serves sharp.',
   p:{dig:0.97, srv:.98, guess:.9, stuff:.9, err:.003, drop:.25, spikeT:0.29, aim:0.97, spd:5.2, fake:.42, commit:true, power:.15}},
- {id:'bison', name:'Chicago Lakefront Bison', short:'Bison', spr:'bison', hm:1.58, col:'#8a5a2b', cap:'Darius', capImg:'/takraw/cap-gaur.jpg', capFilter:'hue-rotate(-30deg) saturate(1.15) contrast(1.08)',
+ {id:'bison', name:'Chicago Lakefront Bison', short:'Bison', spr:'bison', hm:1.58, col:'#8a5a2b', cap:'Darius', capImg:'/takraw/cap-gaur.jpg',
   twist:'The World Tour final: thunderous power spikes, a lane that drifts late, and an unyielding back court. Mix curve serves, feints and double blocks.',
   p:{dig:0.988, srv:.988, guess:.93, stuff:.94, err:.002, drop:.2, spikeT:0.265, aim:0.985, spd:5.3, power:.52, retarget:true, twoHitters:true}}];
 ALL_CLUBS.push(...TOUR);
@@ -1023,7 +1019,7 @@ WIN_BONUS[10] = 120; CH_BONUS[10] = 65;
 export const CURVE = { T: .8, peak: 1.05, odds: .78, chalk: .04, bend: 1.15 };
 /** Kenji, the Nagoya Snow Monkeys captain, joins once the Asian Games are won: twelfth teammate */
 export const KENJI = { at: 6, perf: .18, step: .05 };
-MATES.push({id:'kenji', name:'Kenji', kind:'Japanese macaque, ex-Snow Monkeys captain', spr:'kenji', img:'/takraw/cap-snowmonkey.jpg', filter:'brightness(1.08) contrast(1.06)', hm:1.35,
+MATES.push({id:'kenji', name:'Kenji', kind:'Japanese macaque, ex-Snow Monkeys captain', spr:'kenji', img:'/takraw/mate-kenji.webp', hm:1.35,
   perk:'Hot-spring calm: once a rally reaches 6 touches, every perfect spot grows 18% for the rest of the rally.', train:'Each level: even bigger perfect spots once a rally hits 6 touches.', best:'rallies stay long and you want automatic perfect touches late in the exchange.'});
 MATE_OPENS.kenji = { club: 'snowmonkey', note: 'Joins Toa Payoh for the World Tour: win the Asian Games.' };
 
@@ -1080,22 +1076,22 @@ CHALLENGES.bison = { txt: 'World Tour class: win the final by 8 or more points.'
    The one new thing is the quick counter: a perfect dig or dive save charges a glowing counter rally, making Dora's
    next spike faster and much harder to read. Rafael joins from Rio; Video analyst tablet & Li-Ning shoes open. */
 export const OLYMPIC: Club[] = [
- {id:'kangaroo', name:'Sydney Red Kangaroos', short:'Kangaroos', spr:'kangaroo', hm:1.45, col:'#d4522a', cap:'Lachlan', capImg:'/takraw/cap-waterdeer.jpg', capFilter:'hue-rotate(-25deg) saturate(1.55) brightness(1.05)',
+ {id:'kangaroo', name:'Sydney Red Kangaroos', short:'Kangaroos', spr:'kangaroo', hm:1.45, col:'#d4522a', cap:'Lachlan', capImg:'/takraw/cap-waterdeer.jpg',
   twist:'Outback bounce: set one brings twin hitters; set two switches to soft drops and late drifting lanes. Turn your digs into quick counters!',
   quick:'Outback bounce: springy twin hitters with sharp placement.',
   p:{dig:0.96, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.285, aim:0.97, spd:5.15, twoHitters:true, power:.18},
   sets:[{txt:'Set two: the Kangaroos switch to soft drops and drifting lanes.', p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.42, spikeT:0.295, aim:0.985, spd:5.2, retarget:true, power:.15}}]},
- {id:'eagle', name:'Denver Golden Eagles', short:'Eagles', spr:'eagle', hm:1.58, col:'#b8860b', cap:'Elena', capImg:'/takraw/cap-heron.jpg', capFilter:'hue-rotate(-140deg) saturate(1.5) brightness(0.95)',
+ {id:'eagle', name:'Denver Golden Eagles', short:'Eagles', spr:'eagle', hm:1.58, col:'#b8860b', cap:'Elena', capImg:'/takraw/cap-heron.jpg',
   twist:'High altitude: set one has steep serves and greedy blockers; set two unleashes relentless power spikes.',
   quick:'High altitude: steep serves and greedy blockers.',
   p:{dig:0.975, srv:.985, guess:.91, stuff:.91, err:.003, drop:.18, spikeT:0.28, aim:0.98, spd:5.2, steep:true, commit:true, power:.15},
   sets:[{txt:'Set two: the Eagles stop committing early and unleash heavy power spikes.', p:{dig:0.975, srv:.985, guess:.92, stuff:.93, err:.003, drop:.15, spikeT:0.265, aim:0.98, spd:5.2, steep:true, power:.5, twoHitters:true}}]},
- {id:'panda', name:'Chengdu Giant Pandas', short:'Pandas', spr:'panda', hm:1.48, col:'#2f8f5b', cap:'Mei', capImg:'/takraw/cap-sunbear.jpg', capFilter:'saturate(0.18) brightness(1.18) contrast(1.25)',
+ {id:'panda', name:'Chengdu Giant Pandas', short:'Pandas', spr:'panda', hm:1.48, col:'#2f8f5b', cap:'Mei', capImg:'/takraw/cap-sunbear.jpg',
   twist:'Bamboo wall: set one digs almost everything and fakes late; set two brings twin power hitters to break long rallies.',
   quick:'Bamboo wall: they dig almost everything and fake late.',
   p:{dig:0.992, srv:.985, guess:.92, stuff:.9, err:.003, drop:.25, spikeT:0.3, aim:0.975, spd:5.3, fake:.44, power:.15},
   sets:[{txt:'Set two: the Pandas unleash twin power hitters at the net.', p:{dig:0.985, srv:.985, guess:.93, stuff:.92, err:.003, drop:.18, spikeT:0.255, aim:0.985, spd:5.3, twoHitters:true, power:.45}}]},
- {id:'lion', name:'Nairobi Savanna Lions', short:'Lions', spr:'lion', hm:1.52, col:'#d49b1a', cap:'Juma', capImg:'/takraw/cap-tiger.jpg', capFilter:'hue-rotate(12deg) saturate(1.45) brightness(1.08)',
+ {id:'lion', name:'Nairobi Savanna Lions', short:'Lions', spr:'lion', hm:1.52, col:'#d49b1a', cap:'Juma', capImg:'/takraw/cap-lion.jpg',
   twist:'Olympic Final: set one pairs power spikes with fakes; set two switches to greedy blockers and drifting lanes; set three unleashes everything.',
   quick:'Savanna royalty: heavy power spikes and fearless fakes.',
   p:{dig:0.99, srv:.99, guess:.95, stuff:.95, err:.0015, drop:.2, spikeT:0.255, aim:0.988, spd:5.35, power:.45, fake:.46, twoHitters:true},
@@ -1110,7 +1106,7 @@ WIN_BONUS[11] = 135; CH_BONUS[11] = 75;
 export const COUNTER = { T: .88, read: .65, tabletT: .03, tabletDig: .07 };
 /** Rafael, the Rio Scarlet Macaws captain, joins once the World Tour is won: thirteenth teammate */
 export const RAFAEL = { srv: .12, step: .03, curveT: .93 };
-MATES.push({id:'rafael', name:'Rafael', kind:'Scarlet macaw, ex-Macaws captain', spr:'rafael', img:'/takraw/cap-hornbill.jpg', filter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)', hm:1.3,
+MATES.push({id:'rafael', name:'Rafael', kind:'Scarlet macaw, ex-Macaws captain', spr:'rafael', img:'/takraw/mate-rafael.webp', hm:1.3,
   perk:'Copa spin: your serves and curve serves dip faster and are 12% harder for rivals to receive.', train:'Each level: serves dip even sharper and cut rival receive odds further.', best:'you love winning quick points from the baseline with kuda and curve serves.'});
 MATE_OPENS.rafael = { club: 'bison', note: 'Joins Toa Payoh for the Olympic Exhibition: win the World Tour.' };
 
@@ -1164,23 +1160,23 @@ CHALLENGES.lion = { txt: 'Olympic gold in style: win the final by 6 or more acro
    Toa Payoh CC floodlights. Best of three sets, multi-set styles, playing once again as Toa Payoh CC (`sg: false`).
    The one new thing is Captain's Rally (R or button, once a match). Juma joins; Trophy cabinet & Nike Air Zoom Hyperace open. */
 export const LEGENDS: Club[] = [
- {id:'dragon', name:'Kuala Lumpur Legends', short:'KL Legends', spr:'dragon', hm:1.48, col:'#1e8f68', cap:'Datuk Zain', capImg:'/takraw/cap-komodo.jpg', capFilter:'hue-rotate(48deg) saturate(1.55) brightness(1.08)',
+ {id:'dragon', name:'Kuala Lumpur Legends', short:'KL Legends', spr:'dragon', hm:1.48, col:'#1e8f68', cap:'Datuk Zain', capImg:'/takraw/cap-komodo.jpg',
   twist:'Classic mastery: set one weaves steep serves and soft drops; set two unleashes twin hitters. Fire up Captain’s Rally (R) when the crowd roars!',
   quick:'Classic mastery: steep serves, soft drops and surgical placement.',
   p:{dig:0.98, srv:.985, guess:.92, stuff:.9, err:.0025, drop:.42, spikeT:0.275, aim:0.985, spd:5.2, steep:true, power:.18},
   sets:[{txt:'Set two: the KL Legends unleash twin hitters down both sidelines.', p:{dig:0.98, srv:.985, guess:.93, stuff:.92, err:.0025, drop:.18, spikeT:0.255, aim:0.988, spd:5.25, twoHitters:true, steep:true, power:.35}}]},
- {id:'garuda', name:'Bangkok Royal Garudas', short:'Garudas', spr:'garuda', hm:1.45, col:'#c92a42', cap:'Somchai', capImg:'/takraw/cap-peacock.jpg', capFilter:'hue-rotate(-140deg) saturate(1.65) brightness(1.06)',
+ {id:'garuda', name:'Bangkok Royal Garudas', short:'Garudas', spr:'garuda', hm:1.45, col:'#c92a42', cap:'Somchai', capImg:'/takraw/cap-peacock.jpg',
   twist:'Royal wings: set one pairs greedy blockers with fakes; set two unleashes pure power spikes.',
   quick:'Royal wings: greedy blockers and razor-sharp fakes.',
   p:{dig:0.985, srv:.99, guess:.94, stuff:.93, err:.002, drop:.22, spikeT:0.265, aim:0.985, spd:5.3, commit:true, fake:.48, power:.2},
   sets:[{txt:'Set two: the Royal Garudas hammer heavy power spikes over the net.', p:{dig:0.985, srv:.99, guess:.94, stuff:.94, err:.002, drop:.16, spikeT:0.245, aim:0.99, spd:5.32, power:.55, twoHitters:true}}]},
- {id:'phoenix', name:'Asia All-Stars', short:'All-Stars', spr:'phoenix', hm:1.38, col:'#e85d04', cap:'Master Ren', capImg:'/takraw/cap-goldmonkey.jpg', capFilter:'hue-rotate(-25deg) saturate(1.75) brightness(1.05)',
+ {id:'phoenix', name:'Asia All-Stars', short:'All-Stars', spr:'phoenix', hm:1.38, col:'#e85d04', cap:'Master Ren', capImg:'/takraw/cap-goldmonkey.jpg',
   twist:'Back at Toa Payoh CC: set one digs everything; set two brings greedy blockers and drifting lanes; set three turns up the pace.',
   quick:'All-Star brilliance: relentless defense and blazing tempo.',
   p:{dig:0.994, srv:.99, guess:.95, stuff:.94, err:.0015, drop:.24, spikeT:0.265, aim:0.988, spd:5.35, power:.25, fake:.42},
   sets:[{txt:'Set two: the Asia All-Stars switch to greedy blockers and drifting lanes.', p:{dig:0.99, srv:.99, guess:.96, stuff:.95, err:.0015, drop:.22, spikeT:0.25, aim:0.99, spd:5.35, commit:true, retarget:true, steep:true}},
    {txt:'Set three: the Asia All-Stars play at full all-star tempo!', p:{dig:0.994, srv:.99, guess:.97, stuff:.96, err:.001, drop:.22, spikeT:0.24, aim:0.99, spd:5.4, power:.48, fake:.45, twoHitters:true}}]},
- {id:'worldxi', name:'World Legends Regu', short:'World Legends', spr:'worldxi', hm:1.6, col:'#d4a017', cap:'Grandmaster Somsak', capImg:'/takraw/cap-elephant.jpg', capFilter:'hue-rotate(25deg) saturate(1.35) brightness(1.14)',
+ {id:'worldxi', name:'World Legends Regu', short:'World Legends', spr:'worldxi', hm:1.6, col:'#d4a017', cap:'Grandmaster Somsak', capImg:'/takraw/cap-elephant.jpg',
   twist:'The Grand Homecoming Final under the Toa Payoh lights: every style in takraw across three sets. Save Captain’s Rally (R) for the crunch!',
   quick:'The Grandmasters of world takraw: every skill at its peak.',
   p:{dig:0.994, srv:.992, guess:.96, stuff:.95, err:.001, drop:.22, spikeT:0.25, aim:0.99, spd:5.38, power:.5, fake:.48, twoHitters:true},
@@ -1195,7 +1191,7 @@ WIN_BONUS[12] = 150; CH_BONUS[12] = 85;
 export const CAP_RALLY = { rallies: 4, trophy: 1, spd: 1.15, meter: 1.4, coin: .05 };
 /** Juma, the Nairobi Savanna Lions captain, joins once the Olympic Exhibition is won: fourteenth teammate */
 export const JUMA = { kill: .14, step: .03, spikeT: .93 };
-MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/cap-tiger.jpg', filter:'hue-rotate(12deg) saturate(1.45) brightness(1.08)', hm:1.5,
+MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/mate-juma.webp', hm:1.5,
   perk:'Lionheart: in a deciding set or while trailing by 2+, your spikes fly faster and rivals dig 14% fewer of them.', train:'Each level: rivals dig even fewer of your clutch spikes.', best:'matches go down to the wire and you want unstoppable clutch spikes.'});
 MATE_OPENS.juma = { club: 'lion', note: 'Joins Toa Payoh for the World Legends Homecoming: win the Olympic Exhibition.' };
 
@@ -1288,8 +1284,8 @@ export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolea
   henning: { pic: '/takraw/cap-hedgehog.jpg', name: 'Henning · Toa Payoh CC' },
   bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
   kenji: { pic: '/takraw/cap-snowmonkey.jpg', name: 'Kenji · Toa Payoh CC', filter: 'brightness(1.08) contrast(1.06)' },
-  rafael: { pic: '/takraw/cap-hornbill.jpg', name: 'Rafael · Toa Payoh CC', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
-  juma: { pic: '/takraw/cap-tiger.jpg', name: 'Juma · Toa Payoh CC', filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.08)' },
+  rafael: { pic: '/takraw/cap-macaw.jpg', name: 'Rafael · Toa Payoh CC' },
+  juma: { pic: '/takraw/cap-lion.jpg', name: 'Juma · Toa Payoh CC' },
 };
 
 /** venue prefix tag shown on talk cards and the scorebug */
