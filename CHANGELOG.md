@@ -11,7 +11,11 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Takraw** adds a tactical timeout with Cikgu Salleh, six court zones and four game plans. Rivals shift to cover repeated shots and experienced teams pick on missed receptions. A tracking camera, reverse replays, net movement and a match-point crowd hush bring the action closer.
+- **Takraw** adds a tactical timeout with Cikgu Salleh, six court zones and four game plans. Rivals shift to cover repeated shots and experienced teams pick on missed receptions. A tracking camera, slow-motion replays, net movement and a match-point crowd hush bring the action closer.
+
+### Fixed
+
+- **Takraw** keeps the painted players and their kits visible through Gunting, double-block and match-point replays. The camera follows the ball from your side of the court.
 
 ## 13-12-2026
 
