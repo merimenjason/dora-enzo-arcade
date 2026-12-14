@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -147,6 +147,7 @@ Listed in arcade-menu order.
 | 135 | Otter Defence | `/otter-defence` | Courtroom deduction |
 | 136 | Karung Guni | `/karung-guni` | Stacking and haggling |
 | 137 | Shadow Parade | `/shadow-parade` | Puzzle platformer |
+| 138 | The Battle Chins | `/battle-chins` | Lane tower defence |
 
 ## Run
 
@@ -2082,6 +2083,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:shadow-parade` plays all three acts and checks falls and locks. With the dev server running, `npm run test:e2e:shadow-parade` checks navigation and play.
 
 **Docs:** [Stage guide](docs/shadow-parade.md), [engine](lib/shadow-parade-game.ts) and [page](app/shadow-parade/page.tsx).
+
+### 138 · The Battle Chins (`/battle-chins`)
+
+**Play:** A Battle Cats-style 2D lane tug-of-war across nine Singapore stages in three chapters (*Heartland Estates*, *Rainy Void Decks* and *Sentosa Legends*). Grow your cash rate with Worker Chin, send cheap meatshields (Puff Chin and Ah Boon) ahead of ranged and area buddies (Tupai, Kopi Glider, Enzo and Dora), blast waves back with the Dust Bath Cannon, collect chapter treasures, and spend Hay Pellets to level buddies up to Lv.10 Evolved forms.
+
+**Controls:** `1`–`6` deploy buddies, `W` upgrades Worker Chin’s wallet, `Space` fires the Dust Bath Cannon, `P` or `Escape` pauses, and `M` toggles sound. All buttons also work by click or touch.
+
+**Tests:** `npm run test:battle-chins` verifies determinism, combat, knockback thresholds, boss shockwaves, Worker Chin & Dust Bath Cannon, save validation, treasure bonuses, Lv.10 evolutions and clearing stages across all three chapters.
+
+**Docs:** [Game guide](docs/battle-chins.md), [data](lib/battle-chins-data.ts), [engine](lib/battle-chins-game.ts), [scene](lib/battle-chins-scene.ts) and [page](app/battle-chins/page.tsx).
 
 ## Validation
 

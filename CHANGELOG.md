@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 15-12-2026
+
+### Added
+
+- **The Battle Chins** joins the arcade as game 138: a Battle Cats-style 2D lane tower defence starring Dora, Enzo and their Toa Payoh buddies across nine Singapore stages, with Worker Chin wallet upgrades, Dust Bath Cannon blasts, boss shockwaves, chapter treasures and Lv.10 Evolved forms.
+
 ## 14-12-2026
 
 ### Added

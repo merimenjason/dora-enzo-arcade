@@ -365,3 +365,7 @@ Game: Lost and Found, Changi, a gentle courtroom-argument game at the airport lo
 Built-in imagegen with the shared house prompt, Pips, Market and the first theatre mockup.
 
 Shadow Parade is new, so image 3 is the game scene for theme only. Dora on left with a small red scarf and Enzo on right together holding ONE large simple coral-red koi fish shadow puppet on a short brown stick, the koi facing right across the bottom in front of their paws. Both round heads side by side touching. Heavy warm dark outlines as thick as Pips. No other objects.
+
+### The Battle Chins
+
+Source: [single-battle-chins.png](single-battle-chins.png). Output: [battle-chins.png](../../public/arcade/icons/battle-chins.png). Composed on 15-12-2026 in the house style using the painted Dora and Enzo sprites from `public/art/critter-cup/anim-dora.webp` and `anim-enzo.webp` beside a chunky terracotta Block 92 Pavilion Fort and brass Dust Bath Cannon with heavy dark-brown outlines and transparent padding.
