@@ -116,21 +116,19 @@ export const SHOES: Shoe[] = [
 export const LADDER = 3;
 /** the kit looks Dora and Enzo have custom painted sprite files for on disk */
 export const LOOKS: Look[] = ['club', 'pro', 'nanyang', 'adidas', 'vans'];
-/** styled tint looks (drop-in ready: if custom dora-<look>-<pose>.webp sprites are added later, the renderer loads them automatically) */
-export const STYLED_LOOKS: Partial<Record<Look, { base: Look; filter: string; accent: string }>> = {
-  feiyue: { base: 'nanyang', filter: 'hue-rotate(-25deg) saturate(1.3) brightness(1.08)', accent: '#ff5252' },
-  onitsuka: { base: 'pro', filter: 'hue-rotate(28deg) saturate(1.55) brightness(1.06)', accent: '#ffd34d' },
-  lining: { base: 'adidas', filter: 'hue-rotate(-145deg) saturate(1.5) brightness(1.04)', accent: '#ff3d5a' },
-  nike: { base: 'pro', filter: 'hue-rotate(175deg) saturate(1.65) brightness(1.08)', accent: '#7cf7ff' },
+/** Side-grade shoes use painted kits with a distinct court ring. */
+export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>> = {
+  feiyue: { base: 'nanyang', accent: '#ff5252' },
+  onitsuka: { base: 'pro', accent: '#ffd34d' },
+  lining: { base: 'adidas', accent: '#ff3d5a' },
+  nike: { base: 'pro', accent: '#7cf7ff' },
 };
-/** styled sprite variants for Season 10–12 clubs and teammates (auto-overridden if painted <spr>-<pose>.webp sprites exist on disk) */
+/** styled sprite variants for Season 10–12 clubs and teammates */
 export const SPR_STYLE: Record<string, { base: string; filter: string }> = {
   // Season 10–12 teammates (all use back-view teammate bases so they face the net)
   kenji: { base: 'batu', filter: 'grayscale(0.55) brightness(1.18) contrast(1.08)' },
-  rafael: { base: 'tukae', filter: 'hue-rotate(150deg) saturate(1.75) brightness(1.06)' },
   juma: { base: 'bima', filter: 'hue-rotate(-35deg) saturate(1.55) brightness(1.12)' },
   // Season 10 rivals (ISTAF World Tour)
-  macaw: { base: 'hornbill', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
   puma: { base: 'tiger', filter: 'hue-rotate(18deg) saturate(0.75) brightness(1.12)' },
   rooster: { base: 'junglefowl', filter: 'hue-rotate(195deg) saturate(1.35) brightness(1.05)' },
   bison: { base: 'gaur', filter: 'hue-rotate(-30deg) saturate(1.15) contrast(1.08)' },
@@ -1002,7 +1000,7 @@ CHALLENGES.snowmonkey = { txt: 'Gold in style: win the final by 6 or more points
    win by two. The one new thing is the curve serve (C while the serve ring is gold). Platinum upgrade levels 8–9,
    platinum training 8–9, and the Feiyue / Onitsuka Tiger shoes also open here. */
 export const TOUR: Club[] = [
- {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-hornbill.jpg', capFilter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)',
+ {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-macaw.jpg',
   twist:'Carnival spin: steep serves and sharp headers on Copacabana beach. Use the curve serve (C on the gold serve ring) to bend past their back court.',
   p:{dig:0.96, srv:.975, guess:.86, stuff:.86, err:.005, drop:.2, spikeT:0.31, aim:0.96, spd:5.0, steep:true, header:true, power:.12}},
  {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-tiger.jpg', capFilter:'hue-rotate(18deg) saturate(0.75) brightness(1.12)',
@@ -1023,7 +1021,7 @@ WIN_BONUS[10] = 120; CH_BONUS[10] = 65;
 export const CURVE = { T: .8, peak: 1.05, odds: .78, chalk: .04, bend: 1.15 };
 /** Kenji, the Nagoya Snow Monkeys captain, joins once the Asian Games are won: twelfth teammate */
 export const KENJI = { at: 6, perf: .18, step: .05 };
-MATES.push({id:'kenji', name:'Kenji', kind:'Japanese macaque, ex-Snow Monkeys captain', spr:'kenji', img:'/takraw/cap-snowmonkey.jpg', filter:'brightness(1.08) contrast(1.06)', hm:1.35,
+MATES.push({id:'kenji', name:'Kenji', kind:'Japanese macaque, ex-Snow Monkeys captain', spr:'kenji', img:'/takraw/mate-kenji.webp', hm:1.35,
   perk:'Hot-spring calm: once a rally reaches 6 touches, every perfect spot grows 18% for the rest of the rally.', train:'Each level: even bigger perfect spots once a rally hits 6 touches.', best:'rallies stay long and you want automatic perfect touches late in the exchange.'});
 MATE_OPENS.kenji = { club: 'snowmonkey', note: 'Joins Toa Payoh for the World Tour: win the Asian Games.' };
 
@@ -1110,7 +1108,7 @@ WIN_BONUS[11] = 135; CH_BONUS[11] = 75;
 export const COUNTER = { T: .88, read: .65, tabletT: .03, tabletDig: .07 };
 /** Rafael, the Rio Scarlet Macaws captain, joins once the World Tour is won: thirteenth teammate */
 export const RAFAEL = { srv: .12, step: .03, curveT: .93 };
-MATES.push({id:'rafael', name:'Rafael', kind:'Scarlet macaw, ex-Macaws captain', spr:'rafael', img:'/takraw/cap-hornbill.jpg', filter:'hue-rotate(-165deg) saturate(1.85) brightness(1.06)', hm:1.3,
+MATES.push({id:'rafael', name:'Rafael', kind:'Scarlet macaw, ex-Macaws captain', spr:'rafael', img:'/takraw/mate-rafael.webp', hm:1.3,
   perk:'Copa spin: your serves and curve serves dip faster and are 12% harder for rivals to receive.', train:'Each level: serves dip even sharper and cut rival receive odds further.', best:'you love winning quick points from the baseline with kuda and curve serves.'});
 MATE_OPENS.rafael = { club: 'bison', note: 'Joins Toa Payoh for the Olympic Exhibition: win the World Tour.' };
 
@@ -1195,7 +1193,7 @@ WIN_BONUS[12] = 150; CH_BONUS[12] = 85;
 export const CAP_RALLY = { rallies: 4, trophy: 1, spd: 1.15, meter: 1.4, coin: .05 };
 /** Juma, the Nairobi Savanna Lions captain, joins once the Olympic Exhibition is won: fourteenth teammate */
 export const JUMA = { kill: .14, step: .03, spikeT: .93 };
-MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/cap-tiger.jpg', filter:'hue-rotate(12deg) saturate(1.45) brightness(1.08)', hm:1.5,
+MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/mate-juma.webp', hm:1.5,
   perk:'Lionheart: in a deciding set or while trailing by 2+, your spikes fly faster and rivals dig 14% fewer of them.', train:'Each level: rivals dig even fewer of your clutch spikes.', best:'matches go down to the wire and you want unstoppable clutch spikes.'});
 MATE_OPENS.juma = { club: 'lion', note: 'Joins Toa Payoh for the World Legends Homecoming: win the Olympic Exhibition.' };
 
@@ -1288,7 +1286,7 @@ export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolea
   henning: { pic: '/takraw/cap-hedgehog.jpg', name: 'Henning · Toa Payoh CC' },
   bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
   kenji: { pic: '/takraw/cap-snowmonkey.jpg', name: 'Kenji · Toa Payoh CC', filter: 'brightness(1.08) contrast(1.06)' },
-  rafael: { pic: '/takraw/cap-hornbill.jpg', name: 'Rafael · Toa Payoh CC', filter: 'hue-rotate(-165deg) saturate(1.85) brightness(1.06)' },
+  rafael: { pic: '/takraw/cap-macaw.jpg', name: 'Rafael · Toa Payoh CC' },
   juma: { pic: '/takraw/cap-tiger.jpg', name: 'Juma · Toa Payoh CC', filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.08)' },
 };
 
