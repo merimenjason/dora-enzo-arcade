@@ -273,7 +273,8 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok([...ASEAN.map((c) => c.capImg), '/takraw/venue-kuching.webp', '/takraw/venue-bangkok.webp', '/takraw/finale-asean.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the invitational captains, Kuching, Bangkok and the finale are painted');
   ok(['boar', 'colugo', 'heron', 'tukae'].every((x) => sprs.includes(x)), 'the cup clubs and Tukae are in the pose check');
   ok([...CUP.map((c) => c.capImg), '/takraw/mate-tukae.webp', '/takraw/venue-stadium.webp', '/takraw/finale-cup.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the cup captains, Tukae, the stadium and the cup finale are painted');
-  const { LOOKS, PROPS, SPR_STYLE, STYLED_LOOKS } = await import('../.checks/takraw-data.js');
+  const { LOOKS, PROPS, SPR_STYLE, STYLED_LOOKS, ALL_CLUBS: opponents } = await import('../.checks/takraw-data.js');
+  ok(opponents.every(c => !SPR_STYLE[c.spr]?.filter && !c.capFilter), 'opponents and captains keep their painted colours');
   ok(!SPR_STYLE.rafael && !SPR_STYLE.macaw, 'Rafael and his rivals use painted macaw poses');
   ok(MATES.every(m => m.img.startsWith('/takraw/mate-') && existsSync(new URL('../public' + m.img, import.meta.url))), 'all teammates use their own roster cutouts');
   ok(Object.values(STYLED_LOOKS).every(s => !s.filter), 'shoe upgrades preserve natural player colours');
