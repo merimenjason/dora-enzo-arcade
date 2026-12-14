@@ -1201,6 +1201,16 @@ export const JUMA = { kill: .14, step: .03, spikeT: .93 };
 MATES.push({id:'juma', name:'Juma', kind:'Savanna lion, ex-Lions captain', spr:'juma', img:'/takraw/mate-juma.webp', hm:1.5,
   perk:'Lionheart: in a deciding set or while trailing by 2+, your spikes fly faster and rivals dig 14% fewer of them.', train:'Each level: rivals dig even fewer of your clutch spikes.', best:'matches go down to the wire and you want unstoppable clutch spikes.'});
 MATE_OPENS.juma = { club: 'lion', note: 'Joins Toa Payoh for the World Legends Homecoming: win the Olympic Exhibition.' };
+/** Standalone recruitment match. Keep season indices and daily draws unchanged. */
+export const MARSEY_CATS: Club = {
+  id:'marseycats', name:'Marsey Cats', short:'Marsey Cats', spr:'marseycats', hm:1.26, col:'#9754dc', cap:'Marsey', capImg:'/takraw/cap-marseycats.jpg',
+  twist:'Both front cats can spike. Watch the lane and stay ready for a soft drop.',
+  p:{dig:.64, srv:.92, guess:.42, stuff:.63, err:.11, drop:.32, spikeT:.68, aim:.46, spd:4, twoHitters:true},
+};
+MATES.push({id:'marsey', name:'Marsey', kind:'Orange and white cat, ex-Cats captain', spr:'marsey', img:'/takraw/mate-marsey.webp', hm:1.26,
+  perk:'Cat reflexes give everyone 20 cm of extra reach on digs.', train:'Each level adds 3 cm of dig reach.', best:'you keep missing spikes by a whisker.'});
+MATE_OPENS.marsey = {club: MARSEY_CATS.id, note:'Beat the Marsey Cats in the bonus match on the main menu.'};
+
 
 UPGRADES.push(
   {id:'trophy', n:'Trophy cabinet', img:'/takraw/stand.webp', filter:'hue-rotate(18deg) saturate(1.8) brightness(1.12)', costs:[160,240,340], pro:0, opens:'lion', note:'Opens when you win the Olympic Exhibition', group:'club', txt:'Each level: Captain’s Rally (R) lasts one more rally, and every match pays 5% more coins.'},

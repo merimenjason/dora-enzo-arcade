@@ -14,7 +14,7 @@ const existsSyncP = (f) => existsSync(new URL('../public' + f, import.meta.url))
 eq(CLUBS.map((c) => c.id), ['monitor', 'otter', 'macaque', 'hornbill', 'mousedeer', 'pangolin', 'gecko'], 'seven clubs in league order');
 ok(CLUBS.every((c) => STORY[c.id] && STORY[c.id].intro.length && STORY[c.id].win.length && STORY[c.id].lose.length), 'every club has a chapter');
 eq(DRILLS.map((d) => d.id), ['recv', 'move', 'spike', 'aim', 'set', 'block', 'serve'], 'seven drills, setting and the soft drop among them');
-eq(MATES.length, 14); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(MATES[6].id, 'wichien', 'the old Siamese captain the seventh'); eq(MATES[7].id, 'batu', 'the old Leopard Cats captain the eighth'); eq(MATES[8].id, 'haneul', 'the old Water Deer captain the ninth'); eq(MATES[9].id, 'henning', 'the old Hedgehogs captain the tenth'); eq(MATES[10].id, 'bima', 'the old Komodos captain the eleventh'); eq(MATES[11].id, 'kenji', 'the old Snow Monkeys captain the twelfth'); eq(MATES[12].id, 'rafael', 'the old Macaws captain the thirteenth'); eq(MATES[13].id, 'juma', 'the old Lions captain the fourteenth'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110, 160, 190, 230, 280]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
+eq(MATES.length, 15); eq(MATES[5].id, 'tukae', 'the old Geckos captain is the sixth teammate'); eq(MATES[6].id, 'wichien', 'the old Siamese captain the seventh'); eq(MATES[7].id, 'batu', 'the old Leopard Cats captain the eighth'); eq(MATES[8].id, 'haneul', 'the old Water Deer captain the ninth'); eq(MATES[9].id, 'henning', 'the old Hedgehogs captain the tenth'); eq(MATES[10].id, 'bima', 'the old Komodos captain the eleventh'); eq(MATES[11].id, 'kenji', 'the old Snow Monkeys captain the twelfth'); eq(MATES[12].id, 'rafael', 'the old Macaws captain the thirteenth'); eq(MATES[13].id, 'juma', 'the old Lions captain the fourteenth'); eq(SHOES.map((s) => s.cost), [0, 30, 70, 80, 110, 110, 160, 190, 230, 280]); eq(UPGRADES.map((u) => u.costs.slice(0, 3)).slice(0, 5), [[15, 30, 50], [10, 25, 45], [20, 40, 70], [15, 35, 60], [12, 30, 55]], 'the first three levels cost what they always did');
 ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everything');
 
 /* the serve: we serve first, Enzo tosses and the teammate at the back serves */
@@ -260,7 +260,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   const { existsSync } = await import('node:fs');
   const { POSES, EXTRA_POSES } = await import('../.checks/takraw-game.js');
   const { CUP, ASEAN, ISLANDS, WORLD, KINGS, SEA } = await import('../.checks/takraw-data.js');
-  const sprs = ['dora', 'enzo', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr), ...CUP.map((c) => c.spr), ...ASEAN.map((c) => c.spr), ...ISLANDS.map((c) => c.spr), ...WORLD.map((c) => c.spr), ...KINGS.map((c) => c.spr), ...SEA.map((c) => c.spr)];
+  const sprs = ['dora', 'enzo', 'marseycats', ...MATES.map((m) => m.spr), ...CLUBS.map((c) => c.spr), ...CUP.map((c) => c.spr), ...ASEAN.map((c) => c.spr), ...ISLANDS.map((c) => c.spr), ...WORLD.map((c) => c.spr), ...KINGS.map((c) => c.spr), ...SEA.map((c) => c.spr)];
   ok(['hedgehog', 'snowleopard', 'persian', 'elephant', 'haneul'].every((x) => sprs.includes(x)), 'the King\u2019s Cup sides and Haneul are in the pose check');
   ok([...KINGS.map((c) => c.capImg), '/takraw/venue-chiangmai.webp', '/takraw/finale-kingscup.jpg', '/takraw/mate-haneul.webp', '/takraw/clipboard.webp', '/takraw/cap-waterdeer.jpg'].every((f) => existsSync(new URL(`../public${f}`, import.meta.url))), 'the King\u2019s Cup captains, the Chiang Mai arena, the finale, Haneul and the clipboard are painted');
   ok(['saola', 'komodo', 'douc', 'gaur', 'henning'].every((x) => sprs.includes(x)), 'the SEA Games sides and Henning are in the pose check');
@@ -639,9 +639,9 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   for (const m of MATES) for (let i = 0; i < 9; i++) h.trainMate(m.id);
   eq(gold.map((u) => h.P[u.id]), gold.map(() => 7), 'the gold levels bought to 7, no further before Asian Games'); eq(h.P.tape, 5);
   eq([...bag, ...club].map((u) => h.P[u.id]), [...bag, ...club].map(() => 3), 'the bag and the clubhouse to 3, no further');
-  const lockedLate = new Set(['bima', 'kenji', 'rafael', 'juma']);
+  const lockedLate = new Set(['bima', 'kenji', 'rafael', 'juma', 'marsey']);
   eq(MATES.map((m) => h.P.train[m.id]), MATES.map((m) => m.id === 'lulu' || lockedLate.has(m.id) ? 5 : 7), 'every open teammate trained to 7, Lulu stopping at 5');
-  const paid = gold.reduce((a, u) => a + u.costs[5] + u.costs[6], 0) + [...bag, ...club].reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + (MATES.length - 5) * (180 + 210) + [100, 150, 210].reduce((x, y) => x + y, 0);   // and the Oakleys (season eight), which the King's Cup opens too
+  const paid = gold.reduce((a, u) => a + u.costs[5] + u.costs[6], 0) + [...bag, ...club].reduce((a, u) => a + u.costs.reduce((x, y) => x + y, 0), 0) + (MATES.length - lockedLate.size - 1) * (180 + 210) + [100, 150, 210].reduce((x, y) => x + y, 0);   // and the Oakleys (season eight), which the King's Cup opens too
   eq(20000 - h.P.coins, paid, `paid exactly the price list (${paid})`); eq(h.P.oakley, 3, 'the Oakleys to 3, no further');
   // every new item is x1 or +0 at level 0: the helpers equal the old numbers
   const at = (save, venue = 'home', mate = 'tupai') => { const k = fresh(1, { ...freshSave(), ...save, mate }); k.startMatch(CLUBS[0], false, venue); return k; };
@@ -1614,6 +1614,18 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
     ok(parseSave(JSON.stringify(g.P))[skill.id + 'Drill'] && !g.P[skill.id], 'practice progress is separate from match achievements');
     eq(g.P.coins, 0); eq(g.G.rallyLeft, 0);
   }
+}
+{
+  const { MARSEY_CATS, ALL_CLUBS } = await import('../.checks/takraw-data.js');
+  ok(!ALL_CLUBS.includes(MARSEY_CATS) && existsSyncP(MARSEY_CATS.capImg));
+  const g = fresh(); g.setMate('marsey'); ok(!g.mateOpen('marsey') && g.P.mate !== 'marsey');
+  g.startMatch(MARSEY_CATS, false); g.G.them = 20; g.point(false, 'ace'); ok(!g.mateOpen('marsey'));
+  g.startMatch(MARSEY_CATS, false); g.G.us = 20; g.point(true, 'ace'); ok(g.mateOpen('marsey'));
+  g.setMate('marsey');
+  const h = fresh(1, parseSave(JSON.stringify(g.P))); h.startMatch(CLUBS[0], false);
+  eq(h.G.mateNow.id, 'marsey'); eq(h.snapshot().sub.mate, 'marsey');
+  ok(Math.abs(h.reachOf('dig') - fresh().reachOf('dig') - .2) < .001);
+  h.reset(); ok(!h.mateOpen('marsey'));
 }
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }

@@ -3,7 +3,7 @@
 // sim maths, timings and AI numbers unchanged; every Math.random is the seeded `rnd` below, drawn in the same order.
 // The engine says things through `events` (sounds, replays, results, saves) and through `call` and `ticker`, which
 // the page shows over the court.
-import { TRAINING, ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, HINT, LADDER, MATES, RALLY_CALL, SEASON_BY_N, SHOES, STORY, TRAIN_ASIA, TRAIN_COSTS, TRAIN_CUP, TRAIN_KINGS, trainMax, GEAR, TOUR_GEAR, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
+import { MARSEY_CATS, TRAINING, ALL_CLUBS, CALL, CHALLENGES, CLUBS, DRILLS, HINT, LADDER, MATES, RALLY_CALL, SEASON_BY_N, SHOES, STORY, TRAIN_ASIA, TRAIN_COSTS, TRAIN_CUP, TRAIN_KINGS, trainMax, GEAR, TOUR_GEAR, UPGRADES, VENUES, VENUE_OF, type CallKind, type RallyKind, type Club, type Mate, type Shoe, type VenueId } from './takraw-data.js';
 import { CHAMP_GOAL, CHAMP_LOSS, CHAMP_WIN, DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, DAILY_LOSS, DAILY_TARGET, DAILY_WIN, freshDaily, isPaid, parseDaily, recordDay, recordTop, type Daily, type DailySave, type DailyTier } from './takraw-daily.js';
 import { BIMA, CAP_RALLY, CH_BONUS, COUNTER, CURVE, ICE, JUMA, KENJI, MATE_OPENS, RAFAEL, SET_CALL, TIMEOUT_TALK, WIN_BONUS, WON_SG, seasonOf } from './takraw-data.js';
 import { BANTER, CLUB_TALK, COLOUR, MOMENTUM, STAT_TALK, scoreTalk, type MoKind, type Talk } from './takraw-talk.js';
@@ -79,7 +79,7 @@ export function parseSave(raw: string | null | undefined): Save {
   const rb = Q.bests && typeof Q.bests === 'object' && !Array.isArray(Q.bests) ? Q.bests : {};
   const num = (v: unknown, lo: number, hi: number) => clamp(Math.floor(Number.isFinite(v) ? (v as number) : 0), lo, hi);
   Q.bests = {};
-  for (const c of ALL_CLUBS) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
+  for (const c of [...ALL_CLUBS, MARSEY_CATS]) { const b = (rb as Record<string, unknown>)[c.id]; if (b && typeof b === 'object') { const o = b as Record<string, unknown>; Q.bests[c.id] = { margin: num(o.margin, -25, 25), rally: num(o.rally, 0, 999), perfect: num(o.perfect, 0, 999) }; } }
   // the raga bests: kept field by field (numbers clamped), and left out when missing or not an object
   const rg = parsed?.raga;
   if (rg && typeof rg === 'object' && !Array.isArray(rg)) { const o = rg as Record<string, unknown>; Q.raga = { score: num(o.score, 0, 999999), touches: num(o.touches, 0, 99999), combo: num(o.combo, 0, 99999) }; }
@@ -125,6 +125,7 @@ export const EXTRA_POSES: Record<string, string[]> = { enzo: ['feed', 'toss', 'd
   bima: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   kenji: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   rafael: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
+  marsey: ['kuda', 'dive', 'dblock', 'feint', 'subin'],
   juma: ['kuda', 'dive', 'dblock', 'feint', 'subin'] };
 for (const k of ['squirrel', 'glider', 'hamster', 'degu', 'capy', 'tukae', 'wichien', 'batu', 'haneul', 'henning']) EXTRA_POSES[k].push('subin');
 /** the kuda serve (season four): after the toss, Space again in the last `win` s before the teammate's kick. The
@@ -319,7 +320,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     * (isHome() && G.lostLast && G.mode === 'match' ? 1 + P.stand * .05 : 1)   // the bigger stand: the home crowd steadies us after a lost point
     * (G.toLeft > 0 && G.mode === 'match' ? TIMEOUT.perf : 1)   // our timeout, while it lasts
     * (G.mateNow.id === 'kenji' && G.rally >= KENJI.at ? 1 + KENJI.perf + tr('kenji') * KENJI.step : 1);   // Kenji: hot-spring calm in long rallies
-  const reachOf = (kind: string) => .66 + (kind === 'dig' && playingPlan('cover') ? .18 : 0) + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 + (shoe().dig ?? 0) : P.physio * GEAR.physio);   // the physio room: every touch but a dig
+  const reachOf = (kind: string) => .66 + (kind === 'dig' && playingPlan('cover') ? .18 : 0) + (P.assist ? .06 : 0) + (kind === 'dig' ? .1 + P.knees * .15 + (shoe().dig ?? 0) + (G.mateNow.id === 'marsey' ? .2 + .03 * tr('marsey') : 0) : P.physio * GEAR.physio);   // the physio room: every touch but a dig
   /** chance a serve comes off perfect: Tupai (and his training) and the Nike headband */
   /** how far Enzo's sets to Dora's spike stray, times this: Lulu's perk, 0.07 less a training level to 3, then 0.03 (0.03 at 5) */
   const setErr = () => (G.mateNow.id === 'lulu' ? Math.max(0, .3 - Math.min(3, tr('lulu')) * .07 - Math.max(0, tr('lulu') - 3) * .03) : 1);   // 0 at level 6, which only the ice box reaches
@@ -1271,8 +1272,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const won = G.bo3 ? G.won.us > G.won.them : G.us > G.them, c = G.club;
     const bonus = won ? (G.story ? WIN_BONUS[seasonOf(c.id)] : 10) : 5;
     P.coins += bonus; G.earned += bonus;
-    const firstWin = won && G.story && !P.beaten[c.id];
-    if (won && G.story) P.beaten[c.id] = true;
+    const firstWin = won && (G.story || c.id === MARSEY_CATS.id) && !P.beaten[c.id];
+    if (firstWin) P.beaten[c.id] = true;
     let challenge: ChallengeResult | null = null;
     const ch = G.story ? CHALLENGES[c.id] : null;
     if (ch) {
@@ -1631,6 +1632,6 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     point,
     /* one ladder over both seasons: season two's first week opens once the Geckos are beaten */
     chapterOpen: (i: number) => i === 0 || !!P.beaten[ALL_CLUBS[i - 1].id],
-    storyTitle: () => STORY[G.club.id].title,
+    storyTitle: () => STORY[G.club.id]?.title ?? G.club.name,
   };
 }
