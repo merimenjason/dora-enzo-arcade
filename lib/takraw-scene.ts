@@ -1,6 +1,6 @@
 // Takraw: drawing only. The painted Toa Payoh court, the players, the ball and its trail, the net, the landing rings,
 // the red lane and the puffs, on a 1536×1024 canvas. Ported from the prototype's game.js drawing code unchanged.
-import { CROWD, CROWD_POSES, NZ, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
+import { CROWD, CROWD_POSES, NZ, CW, CL, posesOf, proj, type ActorView, type Fx, type Takraw, type View } from './takraw-game';
 import { PROPS, SPR_STYLE, STAND_CROWD, STYLED_LOOKS, UPGRADES, VENUES, type Look, type VenueId } from './takraw-data';
 
 export const IMG: Record<string, HTMLImageElement> = {};
@@ -112,7 +112,27 @@ function drawCrowd(cx: CanvasRenderingContext2D, g: Takraw) {
 let jit = 7;
 const jr = (a: number, b: number) => { jit = (jit * 16807) % 2147483647; return a + (jit / 2147483647) * (b - a); };
 
-export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string, rallyOn = false) {
+// The roster is painted from one baseline. In the opposite view use the pose
+// outlines as a two-colour tactical replay, so nobody faces away from play.
+function silhouette(key: string, image: HTMLImageElement | HTMLCanvasElement, rival: boolean) {
+  const id = 'angle-' + (rival ? 'away-' : 'home-') + key;
+  if (TINT_CACHE[id]) return TINT_CACHE[id];
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  const ink = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  ink.addColorStop(0, rival ? '#72efff' : '#ffca80');
+  ink.addColorStop(.5, rival ? '#219bd0' : '#f35937');
+  ink.addColorStop(1, rival ? '#114183' : '#aa2035');
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return TINT_CACHE[id] = canvas;
+}
+
+export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: string, rallyOn = false, tactical = false) {
   // a kit look (`dora-club`) or styled variant (`macaw`, `dora-feiyue`) is painted to its plain set's scale
   const fb = fallbackSpr(v.spr);
   const plain = (fb ? fb.base : v.spr).split('-')[0], base = IMG[plain + '-ready']; if (!base) return;
@@ -145,6 +165,12 @@ export function drawActor(cx: CanvasRenderingContext2D, v: ActorView, mateName: 
   const y = p.y - v.h * p.ppm * .45 - v.bob * 1.5;
   BOX[v.k] = { x: p.x - w / 2, y: y - h, w, h };
   cx.save(); cx.translate(p.x, y); if (v.flip < 0) cx.scale(-1, 1);
+  if (tactical) {
+    im = silhouette(key, im, v.k.startsWith('o'));
+    cx.shadowColor = '#041329';
+    cx.shadowBlur = 12;
+    cx.shadowOffsetY = 4;
+  }
   cx.drawImage(im, -w / 2, -h, w, h); cx.restore();
 }
 /** the "YOU" tag names the controlled player and their job (`YOU · Enzo · set`). It sits under their feet, never over
@@ -209,7 +235,28 @@ function drawBall(cx: CanvasRenderingContext2D, b: View['ball'], trailPts: { x: 
   if (im) { cx.save(); cx.translate(p.x, p.y - r); cx.rotate(b.spin); cx.drawImage(im, -r, -r, r * 2, r * 2); cx.restore(); }
   else { cx.fillStyle = '#f4c95d'; cx.beginPath(); cx.arc(p.x, p.y - r, r, 0, 7); cx.fill(); }
 }
-function drawNet(cx: CanvasRenderingContext2D) {
+function drawNet(cx: CanvasRenderingContext2D, ripple?: View['ripple']) {
+  if (ripple) {
+    const hit = proj(ripple.x, NZ).x;
+    const wave = Math.sin(ripple.age * 32) * Math.exp(-ripple.age * 7) * 25;
+    const dip = (x: number) => wave * Math.exp(-(((x - hit) / 155) ** 2));
+    cx.save();
+    cx.strokeStyle = 'rgba(20,24,22,.55)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    for (let x = 243; x <= 1293; x += 13) {
+      cx.moveTo(x, 503 + dip(x)); cx.lineTo(x, 596);
+    }
+    cx.stroke();
+    for (let y = 501; y < 598; y += 13) {
+      cx.beginPath();
+      for (let x = 243; x <= 1293; x += 5) cx.lineTo(x, y + dip(x) * (600 - y) / 99);
+      if (y === 501) { cx.save(); cx.lineWidth = 9; cx.strokeStyle = '#fff'; cx.stroke(); cx.restore(); }
+      else cx.stroke();
+    }
+    cx.restore();
+    return;
+  }
   const yb = 600, yt = 497, x0 = 243, x1 = 1293;
   cx.save(); cx.strokeStyle = 'rgba(20,24,22,.55)'; cx.lineWidth = 2; cx.beginPath();
   for (let x = x0; x <= x1; x += 13) { cx.moveTo(x, yt + 6); cx.lineTo(x, yb - 4); }
@@ -387,11 +434,25 @@ function drawHome(cx: CanvasRenderingContext2D, g: Takraw) {
   }
 }
 /** one frame: `live` adds the marks, the puffs and the shake; a replay frame draws without them */
-export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean) {
+export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live: boolean, still: boolean, reverse = false) {
+  // Rotate the play about centre court before projection. Depth sorting then puts the blockers in front.
+  if (reverse && !still) {
+    view = { ...view, actors: view.actors.map(a => ({ ...a, x: CW-a.x, z: CL-a.z, flip: -a.flip })),
+      ball: { ...view.ball, x: CW-view.ball.x, z: CL-view.ball.z },
+      ripple: view.ripple && { ...view.ripple, x: CW-view.ripple.x } };
+  }
   cx.save();
   const shake = g.shake;
   if (shake > 0 && live && !still) cx.translate(jr(-6, 6) * shake * 3, jr(-4, 4) * shake * 3);
   cx.clearRect(-20, -20, 1576, 1064);
+  if (!still && view.ball.on && g.G.mode === 'match') {
+    const b = proj(view.ball.x, view.ball.z, view.ball.h);
+    const lift = Math.max(0, Math.min(1, (view.ball.h - 1) / 2.5));
+    const zoom = live ? .035 * lift * lift : .18;
+    const x = Math.max(230, Math.min(1306, b.x));
+    const y = Math.max(210, Math.min(845, b.y));
+    cx.translate(-zoom*x, -zoom*y); cx.scale(1+zoom,1+zoom);
+  }
   if (IMG.court) cx.drawImage(IMG.court, 0, 0, 1536, 1024); else { cx.fillStyle = '#1d5a3a'; cx.fillRect(0, 0, 1536, 1024); }
   const venue = g.G.venue, V = VENUES[venue], vim = IMG['venue-' + venue] || (V.base ? IMG['venue-' + V.base] : undefined);
   if (vim) cx.drawImage(vim, 0, 0, 1536, 1024);
@@ -406,14 +467,28 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   drawCrowd(cx, g);
   drawProps(cx, g);
   drawHome(cx, g);
+  if (reverse && !still) {
+    cx.fillStyle = 'rgba(2, 16, 42, .64)';
+    cx.fillRect(0, 0, 1536, 1024);
+    cx.strokeStyle = '#a6e6eb88';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    for (const [x,z] of [[0,0],[CW,0],[CW,CL],[0,CL]]) {
+      const pt = proj(x,z);
+      cx.lineTo(pt.x, pt.y);
+    }
+    cx.closePath();
+    cx.stroke();
+  }
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name, rallyOn = live && g.marks().capRally;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);
-  const trailPts = g.trailFrom(view.t);
-  far.forEach((a) => drawActor(cx, a, mate, rallyOn));
+  const trail = g.trailFrom(view.t);
+  const trailPts = reverse && !still ? trail.map(p => ({ ...p, x: CW-p.x, z: CL-p.z })) : trail;
+  far.forEach((a) => drawActor(cx, a, mate, rallyOn, reverse && !still));
   if (view.ball.z > NZ) drawBall(cx, view.ball, trailPts, view.trail);
-  drawNet(cx);
-  const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate, rallyOn) }));
+  drawNet(cx, still ? undefined : view.ripple);
+  const items = near.map((a) => ({ z: a.z, f: () => drawActor(cx, a, mate, rallyOn, reverse && !still) }));
   if (view.ball.z <= NZ) items.push({ z: view.ball.z - .01, f: () => drawBall(cx, view.ball, trailPts, view.trail) });
   items.sort((a, b) => b.z - a.z).forEach((i) => i.f());
   // the tag shows only while play is on (not behind a drill card), on the controlled player at once

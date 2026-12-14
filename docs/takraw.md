@@ -542,6 +542,14 @@ Six neighbours (nine with the bigger stand) watch from a portable stand behind t
 
 The bigger stand (a home court upgrade) brings three more, one a level (`STAND_CROWD`, placed by `SPOTS_HOME` in the scene): a lop-eared rabbit makcik in a floral baju kurung and tudung with a tingkat (bottom bench, right, beside the cat), an old tortoise ah gong in a polo tee with kopi in a plastic bag (top bench), and a lamb schoolgirl in a primary school pinafore waving a Singapore flag (middle bench, left). They come only at home and only with the whole crowd in, and are drawn before the first six, so the old neighbours keep their places on top. Each has all five poses and the same lags and moods, painted by Codex as one five-pose strip each on 13-12-2026 against the uncle's strip and cut like the others. `crowd()` still counts the first six; the scene adds the extra ones, and records who it drew in `DRAWN.crowd` for the browser test.
 
+## Tactical timeouts and replays
+
+After the World Cup, press T during live play or use Timeout to pause and pick a plan. The board counts successful digs over attacks for three lanes at two depths. Dashes mark untested areas. The existing timeout bonus lasts three rallies plus the clipboard bonus. Attack wide reduces corner spike dig odds by 22%, Play short reduces drop dig odds by 30%, Fast sets defaults to quick sets and Defend deep adds 18 cm of dig reach. Escape resumes with Defend deep.
+
+From season two onward, three similar attacks in the last five can draw defenders sideways or forward. Middle walls stay tighter and two-hitter sides press farther forward. From season six, targeted spikes favour an exposed receiver after two missed first touches. A timeout clears the recent pattern. A new match clears the board.
+
+Replay cameras use the recorded court positions. Gunting clips and double blocks can switch to the opposite baseline. Reduced motion keeps the live camera steady and skips the impact pause and replays.
+
 ## Match stats
 
 `G.st` counts our touches, perfect touches, digs and missed kicks, our winning shots by kind (kills, sunbacks, soft drops, aces, stuff blocks, Gunting) and the longest rally, in touches by both sides, blocks included. The result screen shows them beside the club's bests from the save (`bests`, per club: winning margin, longest rally, perfect touches), and the `result` event names the bests a match improved. The first match against a club sets the bests without calling them new. `bests` was added to `takraw-save-1` without bumping the key: `parseSave` validates it field by field (unknown clubs dropped, numbers clamped), older saves load with no bests, and Reset clears them.

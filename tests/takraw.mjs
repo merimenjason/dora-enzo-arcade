@@ -2,7 +2,7 @@
 // 25), the serve, coins and story progress, the save loader, the kit shop and the drills passing and failing.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { createTakraw, CROWD, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
+import { createTakraw, readCourt, CROWD, freshSave, parseSave, rng } from '../.checks/takraw-game.js';
 import { CLUBS, DRILLS, SHOES, UPGRADES, STORY, MATES, CALL, VENUES } from '../.checks/takraw-data.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 const run = (g, secs, f) => { for (let i = 0; i < secs * 120; i++) { g.step(1 / 120); if (f && f()) return true; } return false; };
@@ -1547,6 +1547,33 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   g2.G.meter = 0;
   ok(run(g2, 7, () => g2.G.set === 2), 'advances to set 2');
   ok(Math.abs(g2.G.meter - 3 * TOUR_GEAR.icebath) < 1e-9, 'Recovery ice bath fills Sepak meter entering set 2'); }
+// Reads depend on the last five attacks. A new match clears the scouting board.
+{
+  eq(readCourt([0, 3, 0, 4, 5]), { lean: -1, forward: true });
+  eq(readCourt([0, 2, 2, 1, 5]), { lean: 1, forward: false });
+  eq(readCourt([0, 1, 2]), { lean: 0, forward: false });
+  const g = fresh();
+  g.P.beaten.sunbear = true;
+  g.startMatch(CLUBS[0], false);
+  const reach = g.reachOf('dig');
+  g.report.recent.push(0, 0, 0);
+  ok(g.timeout(), 'a tactical timeout opens');
+  eq(g.report.recent, []);
+  g.choosePlan('cover');
+  g.choosePlan('fast');
+  eq(g.report.plan, 'cover');
+  ok(Math.abs(g.reachOf('dig') - reach - .18) < 1e-9, 'Defend deep extends dig reach by 18 cm');
+  for (let i=0; i<3; i++) g.point(true, 'test');
+  eq(g.reachOf('dig'), reach);
+  g.startMatch(CLUBS[0], false);
+  eq(g.report.plan, null);
+  g.G.us = 20; ok(g.matchPoint());
+  g.G.them = 20; ok(!g.matchPoint());
+  g.G.them = g.G.us = 24; ok(g.matchPoint());
+  g.startMatch(CLUBS[0], false, 'home', undefined, true);
+  g.G.us = 10; ok(!g.matchPoint());
+  g.G.won.us = 1; ok(g.matchPoint());
+}
 /* the RNG is the house mulberry32 */
 { const r = rng(1), a = [r(), r(), r()]; ok(a.every((x) => x >= 0 && x < 1) && new Set(a).size === 3); }
 console.log(`takraw: ${n} checks passed`);

@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 14-12-2026
+
+### Changed
+
+- **Takraw** adds a tactical timeout with Cikgu Salleh, six court zones and four game plans. Rivals shift to cover repeated shots and experienced teams pick on missed receptions. A tracking camera, reverse replays, net movement and a match-point crowd hush bring the action closer.
+
 ## 13-12-2026
 
 ### Added
