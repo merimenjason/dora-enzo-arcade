@@ -251,6 +251,17 @@ function drawMarks(cx: CanvasRenderingContext2D, g: Takraw) {
     floorRing(cx, n.x, n.z, n.pr); cx.fill();
     cx.restore();
   }
+  if (m.cover) {
+    // doubles: the spot to run to once our ball is over. A dashed green ring with its word, solid and filled once you stand in it
+    const c = m.cover, q = proj(c.x, c.z + c.r + .42);
+    cx.save(); cx.lineWidth = 6; if (!c.in) cx.setLineDash([18, 12]); cx.strokeStyle = 'rgba(112,240,150,.95)'; cx.fillStyle = c.in ? 'rgba(112,240,150,.34)' : 'rgba(112,240,150,.14)';
+    floorRing(cx, c.x, c.z, c.r); cx.fill(); cx.stroke();
+    if (!c.in) {
+      cx.font = '800 36px "Barlow Condensed",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 6; cx.setLineDash([]);
+      cx.strokeStyle = '#06210f'; cx.strokeText('COVER', q.x, q.y); cx.fillStyle = '#b8ffce'; cx.fillText('COVER', q.x, q.y);
+    }
+    cx.restore();
+  }
   if (m.kuda) {
     // the kuda: a gold ring round the serve ring. Thin and dim until a second Space would call it, then thick and bright
     const k = m.kuda, p = proj(k.x, k.z);

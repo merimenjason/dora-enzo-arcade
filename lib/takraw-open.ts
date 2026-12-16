@@ -149,7 +149,8 @@ function parseHabits(v: unknown): Habits {
   if (Array.isArray(v.blocks)) h.blocks = [int(v.blocks[0], 0, 99), int(v.blocks[1], 0, 99)];
   return h;
 }
-const isScore = (a: number, b: number) => { const hi = Math.max(a, b), lo = Math.min(a, b); return (hi === OPEN_TARGET && lo <= OPEN_TARGET - 2) || (hi > OPEN_TARGET && hi < OPEN_CAP && hi - lo === 2) || (hi === OPEN_CAP && hi - lo >= 1 && hi - lo <= 2); };
+/** a finished game to 11: won by two, or at the cap */
+export const isScore = (a: number, b: number) => { const hi = Math.max(a, b), lo = Math.min(a, b); return (hi === OPEN_TARGET && lo <= OPEN_TARGET - 2) || (hi > OPEN_TARGET && hi < OPEN_CAP && hi - lo === 2) || (hi === OPEN_CAP && hi - lo >= 1 && hi - lo <= 2); };
 /** read field by field; a league that does not add up is dropped, and the division and trophies kept */
 export function parseOpen(v: unknown, beaten: Record<string, boolean>): OpenSave | undefined {
   if (!isObj(v)) return undefined;
@@ -187,8 +188,8 @@ export function pool(beaten: Record<string, boolean>): Club[] {
 }
 /** four rivals for league `n`: one from each quarter of the story so far, with four different styles and none from the
  *  league before where there is a choice. In story order, so the latest club is the last of each leg */
-export function draw(n: number, beaten: Record<string, boolean>, last: string[] = []): string[] {
-  const all = pool(beaten), r = dailyRng(hash32(`takraw-open:${n}`)), bands = [0, 1, 2, 3].map((i) => all.slice(Math.floor(i * all.length / 4), Math.floor((i + 1) * all.length / 4)));
+export function draw(n: number, beaten: Record<string, boolean>, last: string[] = [], salt = 'takraw-open'): string[] {
+  const all = pool(beaten), r = dailyRng(hash32(`${salt}:${n}`)), bands = [0, 1, 2, 3].map((i) => all.slice(Math.floor(i * all.length / 4), Math.floor((i + 1) * all.length / 4)));
   let best: Club[] = [], cost = Infinity;
   for (let k = 0; k < 80 && cost > 0; k++) {
     const four = bands.map((b) => b[Math.floor(r() * b.length)]);
