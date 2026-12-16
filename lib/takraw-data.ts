@@ -352,7 +352,7 @@ export const CALL: Record<CallKind, string[]> = {
  sub:['The substitute makes an impact straight away!', 'Fresh legs, first rally, first point!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall' | 'openLeague' | 'openReturn' | 'openKnown' | 'openTrophy';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall' | 'openLeague' | 'openReturn' | 'openKnown' | 'openTrophy' | 'duoOpen' | 'duoGap' | 'duoFinal' | 'duoTrophy';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -373,7 +373,11 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  openLeague:['The Toa Payoh Open is under way! Eight matches, one trophy!','New league, new faces! Who is taking the cup home?'],
  openReturn:['Return leg tonight! They have met before, and they remember.','Second meeting! They have done their homework on Toa Payoh.'],
  openKnown:['They remembered that one from the first match!','Same trick as last time! They were standing there waiting!'],
- openTrophy:['Champions of the Toa Payoh Open! Lift it up!','The trophy stays in Toa Payoh! What a league!'] };
+ openTrophy:['Champions of the Toa Payoh Open! Lift it up!','The trophy stays in Toa Payoh! What a league!'],
+ duoOpen:['Doubles tonight! Just Dora and Enzo, and the whole court to cover.','Two against two! Somebody has to do all the running.'],
+ duoGap:['Wide open! Nobody was standing there!','They found the empty half of the court!'],
+ duoFinal:['This is the Doubles Cup final! One more win and the trophy is theirs.'],
+ duoTrophy:['Champions of the Doubles Cup! What a pair!'] };
 
 /** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';

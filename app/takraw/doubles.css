@@ -1,0 +1,35 @@
+/* Takraw · doubles: the cup's rounds, the first card, the clubs and the trophy. Scoped to .tk-root like takraw.css. */
+.tk-root .tk-duo p{color:var(--ink);margin:0 0 10px;font-size:16px;line-height:1.4}
+.tk-root .tk-duo h3{margin:0 0 4px;font:800 19px/1.2 'Barlow Condensed',sans-serif;color:var(--gold)}
+.tk-root .tk-dintro{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:22px;align-items:center}
+.tk-root .tk-dintro img{width:100%;max-height:300px;object-fit:contain}
+.tk-root .tk-dintro ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;font-size:17px;line-height:1.4}
+.tk-root .tk-dintro b{color:var(--gold)}
+.tk-root .tk-dround{list-style:none;margin:8px 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tk-root .tk-dround li{display:grid;justify-items:center;align-content:start;gap:3px;padding:8px 4px;border-radius:8px;border:2px solid transparent;background:rgba(255,255,255,.05);text-align:center}
+.tk-root .tk-dround em{font:700 15px/1.15 'Barlow Condensed',sans-serif;font-style:normal;color:var(--soft)}
+.tk-root .tk-dround img{width:72px;height:72px;border-radius:50%;object-fit:cover}
+.tk-root .tk-dround span{font:800 18px/1.1 'Barlow Condensed',sans-serif}
+.tk-root .tk-dround b{font:700 15px/1.15 'Barlow Condensed',sans-serif;color:var(--soft)}
+.tk-root .tk-dround .tk-dw{background:#2f6b3f}.tk-root .tk-dround .tk-dw b,.tk-root .tk-dround .tk-dw em{color:#eaf7ec}
+.tk-root .tk-dround .tk-dl{background:#6b2a2f}.tk-root .tk-dround .tk-dl b,.tk-root .tk-dround .tk-dl em{color:#fbe9ea}
+.tk-root .tk-dround .tk-dnext{border-color:var(--gold)}.tk-root .tk-dround .tk-dnext b{color:var(--gold)}
+.tk-root .tk-dknow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:10px}
+.tk-root .tk-dknow img{width:84px;height:84px;border-radius:8px;object-fit:cover}
+.tk-root .tk-duo .tk-dknow p{margin:0}
+.tk-root .tk-duo p.tk-dhow{font-size:15px;color:var(--soft)}
+.tk-root .tk-duo p.tk-dwon{display:flex;align-items:center;gap:8px}
+.tk-root .tk-dwon img{height:34px}.tk-root .tk-dwon b{color:var(--gold)}
+.tk-root .tk-dclubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:7px;margin-bottom:8px}
+.tk-root .tk-dclubs button{display:flex;align-items:center;gap:9px;min-height:0;padding:5px 8px;text-align:left;font-size:17px;line-height:1.1}
+.tk-root .tk-dclubs img{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover}
+.tk-root .tk-dclubs.tk-dmany{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.tk-root .tk-dmany button{gap:5px;padding:3px 4px;font-size:14.5px}
+.tk-root .tk-dmany img{width:32px;height:32px}
+.tk-root .tk-dchamp{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:26px;align-items:center}
+.tk-root .tk-dtrophy{width:100%;max-height:480px;object-fit:contain}
+.tk-root .tk-dchamp .tk-dround img{width:54px;height:54px}
+.tk-root .tk-dchamp .tk-dround span{font-size:16px}
+@container (max-width:760px){.tk-root .tk-dchamp,.tk-root .tk-dintro{grid-template-columns:1fr}.tk-root .tk-dtrophy,.tk-root .tk-dintro img{max-height:200px}.tk-root .tk-dround{grid-template-columns:1fr 1fr}.tk-root .tk-dclubs.tk-dmany{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* eight modes on the main menu, two by two */
+@container (min-width:700px){.tk-root .tk-over.tk-title .tk-modes #mStory{grid-column:auto}}
