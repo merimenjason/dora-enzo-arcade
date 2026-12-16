@@ -255,7 +255,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   for (const [u, [c6, c7]] of Object.entries(GOLD)) { ok(new RegExp(`Gold level 6 · ${c6} coins`).test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: gold level 6 offered at ${c6}`);
     ok(await p.locator(`[data-u="${u}"] .tk-lv i.tk-top`).count() === 2, `${u}: two gold pips on the level bar`);
     await p.click(`[data-u="${u}"]`); ok(new RegExp(`Gold level 7 · ${c7} coins`).test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: then 7 at ${c7}`); await p.click(`[data-u="${u}"]`);
-    ok(await p.locator(`[data-u="${u}"]`).isDisabled() && /Max level/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: 7 is max`); }
+    ok(await p.locator(`[data-u="${u}"]`).isDisabled() && /Platinum levels 8 and 9 open when you win the Asian Games/.test(await p.locator(`[data-u="${u}"]`).innerText()), `${u}: 7 is the last before the Asian Games`); }
   await p.locator('[data-u="knees"]').scrollIntoViewIfNeeded(); await readable(p, 'gold levels'); await shot(p, 'gold-levels');
   await p.locator('#bagHead').scrollIntoViewIfNeeded(); await readable(p, 'bag and clubhouse open'); await shot(p, 'gear-shop');
   for (const u of GEAR) { ok(await p.locator(`[data-u="${u}"] img`).evaluate((i) => i.complete && i.naturalWidth > 100), `the ${u} picture loads`); for (let i = 0; i < 3; i++) await p.click(`[data-u="${u}"]`);
@@ -267,7 +267,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#tTeam');
   ok(/fully trained at level 5: her sets already land almost exactly on Dora’s spot/.test(await p.locator('[data-t="lulu"]').innerText()) && await p.locator('[data-t="lulu"]').isDisabled(), 'Lulu’s button says plainly she is done at 5');
   for (const m of MATES9.filter((x) => x !== 'lulu')) { ok(/level 6 · 180 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: Train level 6 offered`); await p.click(`[data-t="${m}"]`); ok(/level 7 · 210 coins/.test(await p.locator(`[data-t="${m}"]`).innerText()), `${m}: then level 7`); await p.click(`[data-t="${m}"]`);
-    ok(/fully trained/.test(await p.locator(`[data-t="${m}"]`).innerText()) && await p.locator(`[data-t="${m}"]`).isDisabled(), `${m}: fully trained at 7`); }
+    ok(/Asian Games/.test(await p.locator(`[data-t="${m}"]`).innerText()) && await p.locator(`[data-t="${m}"]`).isDisabled(), `${m}: 7 is the last before the Asian Games`); }
   s = await saveOf(p); ok(MATES9.every((m) => s.train[m] === (m === 'lulu' ? 5 : 7)) && s.coins === 20000 - spentKit - 8 * 390, 'every teammate trained to 7, Lulu at 5, coins ' + s.coins);
   ok(await p.locator('[data-m="kopi"] .tk-lv i.tk-top.tk-f').count() === 2 && await p.locator('[data-m="lulu"] .tk-lv i').count() === 5, 'gold pips for 6 and 7; Lulu’s bar stops at 5');
   await readable(p, 'trained to 7'); await shot(p, 'training-gold');
@@ -329,6 +329,8 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   ok((await tk(p)).run && (await tk(p)).overlay === '', 'Space after panel click stays in game');
   await p.evaluate(BOT, good);
   let shotRp = false; const jobs = new Set(), hits = [];
+  // read the tag's job every few frames in the page: a receive lasts a blink at this speed, shorter than the poll below
+  await p.evaluate(() => { window.__jobs = new Set(); setInterval(() => { const s = window.__tk(), m = s.drawn.marker; if (s.run && !s.replay && !s.overlay && s.ctrl && m.k === s.ctrl && m.job) window.__jobs.add(m.job); }, 15); });
   const t0 = Date.now();
   for (;;) { const s = await tk(p);
     // the YOU tag: the controlled player's name and job, never on top of another of our players
@@ -339,6 +341,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
       ok(tag.top && /^Replay · .+ · Space to skip$/.test(tag.t), 'the replay tag names the play and sits above the letterbox: ' + tag.t); }
     if (s.overlay === 'result' || Date.now() - t0 > 300000) break; await p.waitForTimeout(120); }
   const r = await tk(p); ok(r.us === 21 || r.us > r.them, `good bot wins quick match ${r.us}-${r.them}`);
+  for (const j of await p.evaluate(() => [...window.__jobs])) jobs.add(j);
   ok(['serve', 'receive', 'set', 'spike', 'block', 'dig'].every((j) => jobs.has(j)), 'the YOU tag names the job: ' + [...jobs].join(', '));
   ok(!hits.length, `the YOU tag never sits on another of our players (${hits.length} frames: ${[...new Set(hits)].join(', ')})`);
   ok(await p.evaluate(() => window.__replays) > 0, 'replays played: ' + await p.evaluate(() => window.__replays));
@@ -372,6 +375,7 @@ const casual = { react: .35, sd: .07, pos: .25 }, good = { react: .2, sd: .035, 
   await p.click('#mStory'); await readable(p, 'league-s2'); await shot(p, 'league-s2');
   ok(await p.locator('[data-c="7"]').isEnabled() && await p.locator('[data-c="8"]').isDisabled(), 'season two week 1 open, week 2 locked');
   ok(await p.locator('[data-c="7"]').evaluate((e) => e.classList.contains('tk-go')), 'and highlighted as next');
+  await p.locator('details:has([data-c="0"])').evaluateAll((d) => d.forEach((x) => { x.open = true; }));   // season one is folded away by now
   ok(await p.locator('[data-c="0"] .tk-star').isVisible() && !(await p.locator('[data-c="1"] .tk-star').count()), 'a done challenge shows a star in the league');
   await p.click('[data-c="7"]'); ok((await tk(p)).overlay === 'talk' && /Everyone watched the final/.test(await p.locator('.tk-line').innerText()), 'the season two chapter opens');
   await p.click('#tS'); await until(p, s => s.run, 15000);
@@ -542,7 +546,7 @@ const RAGA_BOT = (plan) => {
   const btn = async (i, on) => { await p.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; }, [i, on]); await p.waitForTimeout(120); };
   const tap = async (i) => { await btn(i, true); await btn(i, false); };
   const focused = () => p.evaluate(() => document.activeElement?.id || '');
-  for (let i = 0; i < 4; i++) await tap(13);
+  for (let i = 0; i < 8 && await focused() !== 'mRaga'; i++) await tap(13);
   ok(await focused() === 'mRaga', 'the D-pad reaches the circle on the menu');
   await tap(0); ok((await tk(p)).overlay === 'raga', 'A opens it');
   await tap(1); ok((await tk(p)).overlay === 'menu', 'B backs out');
@@ -1180,14 +1184,13 @@ const RAGA_BOT = (plan) => {
   await p.focus('#stage'); let t1 = null;
   for (let i = 0; i < 6 && !t1; i++) { await until(p, (s) => !s.replay && s.run && !s.paused && s.overlay === '', 60000); await p.keyboard.press('KeyT'); t1 = await until(p, (s) => s.to.used, 1500); }
   ok(t1 && t1.to.left === 3, 'T calls the timeout: three rallies'); await p.waitForTimeout(150);
-  ok(await p.locator('#toBtn').isDisabled() && /3 rallies left/i.test(await p.locator('#toBtn').innerText()), 'the button counts the rallies: ' + await p.locator('#toBtn').innerText());
-  ok(/Timeout/i.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
   ok((await tk(p)).paused && await p.locator('[data-plan]').count() === 4, 'timeout freezes play for the tactics board');
-  await p.click('[data-plan="cover"]');
-  ok(!(await tk(p)).paused && /Defend deep/.test(await p.locator('#toBtn').innerText()), 'choosing a plan resumes play');
+  await p.click('[data-plan="cover"]'); await until(p, (s) => !s.paused && !s.replay, 10000); await p.waitForTimeout(150);
+  ok(await p.locator('#toBtn').isDisabled() && /Defend deep · 3 rallies left/i.test(await p.locator('#toBtn').innerText()), 'choosing a plan resumes play, and the button names it and counts the rallies: ' + await p.locator('#toBtn').innerText());
+  ok(/Timeout/i.test(await p.locator('#tick').innerText()), 'the coach talks on the ticker: ' + await p.locator('#tick').innerText());
   await readable(p, 'timeout in a match'); await shot(p, 's7-timeout');
   const t2 = await until(p, (s) => s.to.left === 0 || !s.run, 120000); ok(t2 && t2.to.used, 'it runs out after its rallies');
-  if (t2?.run) { await p.waitForTimeout(400); ok(/Timeout used/i.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
+  if (t2?.run) { await until(p, (s) => !s.replay && s.overlay === '', 20000); await p.waitForTimeout(400); ok(/Timeout used/i.test(await p.locator('#toBtn').innerText()), 'and the button says it is used'); await p.keyboard.press('KeyT'); ok((await tk(p)).to.left === 0, 'T again does nothing'); }
   await p.evaluate(() => { window.__tkBot = null; }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); if ((await tk(p)).overlay !== 'pause') await p.keyboard.press('Escape');
   await p.click('#pQ');
   // Quick match: the Chiang Mai arena and the King's Cup sides; the button calls the timeout
@@ -1521,8 +1524,9 @@ const RAGA_BOT = (plan) => {
     await f.click('#rC'); for (let i = 0; i < 10 && (await tk(f)).overlay === 'talk'; i++) await f.click('#tN');
     ok((await tk(f)).overlay === 'asiaFinale' && await f.locator('#asiaH').isVisible() && await f.locator('#asiaImg').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })).then(() => im.naturalWidth >= 1152)), 'winning the final plays the Asian Games finale');
     await readable(f, 'Asian Games finale'); await shot(f, 'asia-finale');
-    await f.click('#fB'); ok((await tk(f)).overlay === 'league', 'and back to the league');
-    await f.click('#bk'); ok(/Asian Games champions/.test(await f.locator('#mStory').innerText()), 'the menu says Asian Games champions');
+    await f.click('#fB'); while ((await tk(f)).overlay === 'talk') await f.click('#tN');   // the World Tour's invitation
+    ok((await tk(f)).overlay === 'curve', 'then the World Tour invitation and the curve serve card'); await f.click('#cL'); ok((await tk(f)).overlay === 'league', 'and back to the league');
+    await f.click('#bk'); ok(/Asian Games champions|World Tour/.test(await f.locator('#mStory').innerText()), 'the menu says Asian Games champions');
   } else ok(false, 'good bot lost the Asian Games final, the finale untested');
   await f.close();
   // the other three captains and their intro cards, from a save one week short of each
