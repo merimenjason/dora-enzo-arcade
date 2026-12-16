@@ -601,7 +601,7 @@ With everything there is to buy, a good varied player still gives up 4.9 points 
 
 Nothing outside the Open changed: 331 story, quick, daily and raga runs replay event for event as before.
 
-The paintings the cards show are named in `OPEN_ART`.
+The paintings the cards show are named in `OPEN_ART`: `open-banner.webp` hangs over the league card, `open-trophy.webp` (the handles are the dragon playground’s heads) is the trophy.
 
 ## Tactical timeouts and replays
 

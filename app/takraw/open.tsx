@@ -33,7 +33,7 @@ function Nights({ L }: { L: League }) {
   return <ol className="tk-onights" id="oNights">{Array.from({ length: OPEN.matches }, (_, i) => { const r = L.res[i], c = rivalAt(L, i), won = r && r.us > r.them;
     return <li key={i} className={r ? (won ? 'tk-ow' : 'tk-ol') : i === L.res.length ? 'tk-onext' : ''}><img src={c.capImg} style={c.capFilter ? { filter: c.capFilter } : undefined} alt="" /><span>{c.short}</span><b>{r ? `${won ? 'Won' : 'Lost'} ${r.us}–${r.them}` : i === L.res.length ? 'Next' : i < 4 ? 'First leg' : 'Return'}</b></li>; })}</ol>;
 }
-const Banner = () => (OPEN_ART.banner ? <img className="tk-obanner" src={OPEN_ART.banner} alt="Toa Payoh Open" /> : null);
+const Banner = ({ small }: { small?: boolean }) => <img className={`tk-obanner${small ? ' tk-osmall' : ''}`} src={OPEN_ART.banner} alt="Toa Payoh Open" />;
 const Cups = ({ o }: { o: OpenSave }) => { const t = DIVISIONS.map((d, i) => [d.name, o.cups[i]] as const).filter(([, n]) => n); return t.length ? <p className="tk-ocups" id="oCups"><b>Trophies</b> {t.map(([n, k]) => `${n} ${k}`).join(' · ')}</p> : null; };
 
 /** the league: not entered yet, being played, or finished. `fresh`: just finished, so the trophy comes first */
@@ -46,7 +46,7 @@ export function OpenCard({ P, onStart, onNext, onAbandon, onBack }: { P: Save; o
     <div className="tk-row"><button className="tk-go" type="button" id="oStart" onClick={onStart}>{o?.n ? 'Make the next draw' : 'Enter the Open'}</button><button type="button" id="bk" onClick={onBack}>Back</button></div></div>;
   if (L.closed) return <OpenEnd o={o!} L={L} onStart={onStart} onBack={onBack} />;
   const i = L.res.length, c = rivalAt(L, i);
-  return <div className="tk-open"><Banner />
+  return <div className="tk-open"><Banner small />
     <h2 id="oTitle">{DIVISIONS[L.div].name} division · {i ? `match ${i + 1} of ${OPEN.matches}` : 'the draw'}</h2>
     <Nights L={L} />
     <Table L={L} />
@@ -58,7 +58,7 @@ export function OpenCard({ P, onStart, onNext, onAbandon, onBack }: { P: Save; o
 
 function OpenEnd({ o, L, onStart, onBack }: { o: OpenSave; L: League; onStart: () => void; onBack: () => void }) {
   const c = L.closed!, won = c.place === 1, d = DIVISIONS[L.div].name, next = DIVISIONS[o.div].name;
-  return <div className={`tk-open${won ? ' tk-ochamp' : ''}`}>{won ? <img className="tk-otrophy" id="oTrophy" src={OPEN_ART.trophy} alt="Dora and Enzo lifting the trophy on their home court" /> : <Banner />}
+  return <div className={`tk-open${won ? ' tk-ochamp' : ''}`}>{won ? <img className="tk-otrophy" id="oTrophy" src={OPEN_ART.trophy} alt="The Toa Payoh Open trophy: a silver cup with mosaic dragon playground handles and a rattan ball on the lid" /> : <Banner />}
     <div><h2 id="oTitle">{won ? `${d} division champions!` : `${nth(c.place)} in the ${d} division`}</h2>
       <p id="oMoved">{won ? `The trophy is yours, with ${c.cup} coins. ` : ''}{c.moved > 0 ? `You go up: the next league is in the ${next} division.` : c.moved < 0 ? `You drop to the ${next} division. Win it to come back up.` : won ? 'There is nowhere higher to go, so they are coming for it again.' : `You stay in the ${next} division.`}</p>
       <Table L={L} /><Cups o={o} />
