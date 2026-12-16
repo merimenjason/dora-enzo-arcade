@@ -4,6 +4,7 @@
 .tk-root .tk-open h2 small{display:block;margin-top:3px;font:600 17px/1.25 'Barlow Condensed',sans-serif;color:var(--soft)}
 .tk-root .tk-open p{color:var(--ink);margin:0 0 8px;font-size:15px;line-height:1.4}
 .tk-root .tk-obanner{display:block;width:min(430px,70%);height:auto;margin:-4px auto 8px}
+.tk-root .tk-obanner.tk-osmall{width:min(290px,60%);margin-bottom:4px}
 .tk-root .tk-orules{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px;font-size:16px;line-height:1.4}
 .tk-root .tk-orules b{color:var(--gold)}
 .tk-root .tk-otab{width:100%;border-collapse:collapse;margin:0 0 8px;font:600 16px/1.2 Barlow,sans-serif;font-variant-numeric:tabular-nums}

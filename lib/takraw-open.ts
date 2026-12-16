@@ -95,8 +95,8 @@ export function recall(h: Habits, canDouble = true): Known {
 }
 /** how to serve anywhere but there: no arrow is the middle */
 export const AIM_AWAY = ['Hold → as you press Space to toss, or no arrow for the middle.', 'Hold ← or → as you press Space to toss.', 'Hold ← as you press Space to toss, or no arrow for the middle.'];
-/** the paintings the cards show: the banner over the league (none until it is painted) and the trophy */
-export const OPEN_ART: { banner: string | null; trophy: string } = { banner: null, trophy: '/takraw/finale.jpg' };
+/** the paintings the cards show: the banner over the league and the trophy */
+export const OPEN_ART = { banner: '/takraw/open-banner.webp', trophy: '/takraw/open-trophy.webp' };
 export const LANE = ['to the left', 'down the middle', 'to the right'];
 const KIND: Record<string, string> = { kuda: 'served the kuda', curve: 'served the curve', plain: 'hit a plain serve' };
 const times = (n: number, of: number) => (n === of ? (n === 2 ? 'both times' : `all ${n} times`) : `${n} times out of ${of}`);

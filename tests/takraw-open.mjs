@@ -127,5 +127,5 @@ const end = (g, us = true, to = 11) => { let r = null; g.events.length = 0; for 
 { // nothing of it anywhere else
   const { g } = set(); g.startMatch(SEASONS[0].clubs[0], false, 'home'); ok(!g.G.open && g.G.mateNow.id === 'mochi' && g.snapshot().open === undefined, 'a quick match knows nothing of the Open'); for (let i = 0; i < 11; i++) g.point(true, 'x'); ok(!g.G.over, 'and still goes to 21'); g.leave(); }
 const lines = ['openLeague', 'openReturn', 'openKnown', 'openTrophy'].flatMap((k) => RALLY_CALL[k]); ok(lines.length >= 6 && lines.length <= 8 && lines.every((t) => VOICE[t] && existsSync('public' + VOICE[t])), 'every new line of Uncle Lim’s is recorded');
-ok([OPEN_ART.trophy, OPEN_ART.banner].every((f) => !f || existsSync('public' + f)), 'the paintings the cards show exist');
+ok([OPEN_ART.trophy, OPEN_ART.banner].every((f) => existsSync('public' + f)), 'the paintings the cards show exist');
 console.log(`takraw open: ${n} checks passed`);
