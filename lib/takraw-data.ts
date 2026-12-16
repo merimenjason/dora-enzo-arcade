@@ -357,7 +357,7 @@ export const CALL: Record<CallKind, string[]> = {
  sub:['The substitute makes an impact straight away!', 'Fresh legs, first rally, first point!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -372,7 +372,9 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  dblock:['Two up at the net!','Double block going up!','Wall of two!'],
  timeout:['Timeout, Singapore! The coach has his clipboard out.','Timeout called. Deep breath, new plan.'],
  feint:['Feint! The other way!','Oh, switched it in the air!'],
- sub:['Substitution for Singapore! Fresh legs coming on.','A change from the bench. The coach has a plan.'] };
+ sub:['Substitution for Singapore! Fresh legs coming on.','A change from the bench. The coach has a plan.'],
+ read:['They have seen that serve before!','Same serve again? They were waiting for it!'],
+ wall:['They were ready for the Gunting!','The Gunting comes back! They have done their homework.'] };
 
 /** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';
@@ -780,7 +782,7 @@ export const KINGS_INVITE: Line[] = [
   ['coach','Three weeks in the Bangkok hall, then the final in Chiang Mai. They will study how we play. So we learn one new thing: the timeout.']];
 /* the coach's card for the timeout, played after the invitation; its first use is guided in the first match */
 export const TIMEOUT_CARD: Line[] = [
-  ['coach','The timeout. Once a match you can call everyone over for a word, even mid-rally. Press T, or the Timeout button under the score.'],
+  ['coach','The timeout. Once a match you can call everyone over for a word, even mid-rally. Press T, or the Timeout button at the top right.'],
   ['coach','For the next three rallies (one more for each level of the coach’s clipboard) the perfect spots are bigger, and their blockers forget what they have learnt about our spikes. They have to read us all over again.'],
   ['coach','You get one, so keep it for when they start stuffing your spikes, or when a run of points goes against us. The coach’s clipboard in the Kit tab makes it last longer.']];
 /** what the coach says in the huddle, one line a timeout in turn (no dice) */
@@ -793,7 +795,7 @@ STORY.hedgehog = {title:'The King’s Cup · Week 1 · The notebook, Bremen', in
   ['coach','Nimibutr Stadium again, but this time it is the King’s Cup. First, the Bremen Hedgehogs from Germany.'],
   ['cap','Henning. I write down every spike you play. By the second half, I know them all.'],
   ['haneul','He counts like me. When his blockers start stuffing Dora’s spikes, that is when we call the timeout.'],
-  ['coach','Press T, or the button under the score. For a few rallies the perfect spots are bigger and his notebook is no use. And they dig everything, so be patient: long rallies.']],
+  ['coach','Press T, or the button at the top right. For a few rallies the perfect spots are bigger and his notebook is no use. And they dig everything, so be patient: long rallies.']],
   win:[['cap','Ja. I must buy a new notebook. Well played.'],['coach','One down. Next week, the Snow Leopards from Kathmandu.']],
   lose:[['coach','His blockers learnt us and we kept spiking the same. Call the timeout when they start stuffing you: T, or the button. Again.']]};
 STORY.snowleopard = {title:'The King’s Cup · Week 2 · Patient hunters, Kathmandu', intro:[
@@ -964,7 +966,7 @@ export const ASIA_INVITE: Line[] = [
 /* the coach's card for the bench, played after the call-up; its first use is guided in the first match */
 export const BENCH_CARD: Line[] = [
   ['coach','The bench. In the Teammate tab, pick a second teammate for the bench, next to the one on court. Only the one on court uses their perk.'],
-  ['coach','Once a set, press B, or the Sub button under the score: your bench teammate comes on from the next rally, and the other one sits on the bench.'],
+  ['coach','Once a set, press B, or the Sub button at the top right: your bench teammate comes on from the next rally, and the other one sits on the bench.'],
   ['coach','These teams change their style between sets. Read what set two brings, and sub in the teammate whose “Pick when” fits it. The ice box in the Kit tab keeps a fresh sub sharper for their first rallies.']];
 
 STORY.markhor = {title:'The Asian Games · Group week 1 · Two faces, Lahore', intro:[
@@ -1224,7 +1226,7 @@ export const LEGENDS_INVITE: Line[] = [
   ['duo','Festival lanterns at Block 92, and the World Legends right here at Toa Payoh CC!'],
   ['coach','Back in Toa Payoh colours, in front of every neighbour on the estate. Time for our final move: Captain’s Rally!']];
 export const RALLY_CARD: Line[] = [
-  ['coach','Captain’s Rally. Once a match, press R or the Rally button under the score (or LT/RT on a gamepad).'],
+  ['coach','Captain’s Rally. Once a match, press R or the Rally button at the top right (or LT/RT on a gamepad).'],
   ['coach','For 4 rallies—plus one per level of the Trophy cabinet—the crowd rises, your whole squad runs 15% faster, and every perfect touch charges the Sepak meter 40% faster.'],
   ['coach','Nike Air Zoom Hyperace shoes and the Trophy cabinet are now open in the Kit tab. Welcome home, Toa Payoh CC.']];
 

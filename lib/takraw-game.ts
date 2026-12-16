@@ -160,6 +160,21 @@ export const TIMEOUT = { rallies: 3, clip: 1, perf: 1.3, read: .6 };
  *  times as long, and their diggers' odds close `dig` of the gap to 1. Too late, it is a normal spike into the lane he
  *  blocks. With no feint pressed nothing changes, and against any other club the blockers never commit */
 export const FEINT = { lead: .5, glass: .08, close: .04, slow: 1.15, dig: .25 };
+/** scouting (season ten on, story and quick matches; never the dailies). World-class rivals read what you repeat, and
+ *  everything you own still counts. `by` is how hard a season scouts (0 to 1), from `floor` of that
+ *  for a team with a light kit up to all of it at level 5 in the first five upgrades:
+ *  a star team gets studied harder. It scales all of these:
+ *  - serves: a serve's bonuses (perfect, kuda, curve, Tupai, Rafael, chalk) close `serve` of the gap back to a plain one,
+ *    and `serveRep` more for each of our last `last` serves of the same kind into the same lane
+ *  - the Gunting: too fast to run to, but a digger is waiting in its lane `gun` more often for each of the last
+ *    `last` this set, and `gunLane` more when it goes to the lane the last one did, up to `gunMax` of the time
+ *  - blocks: `blkBase` of the time, and `blk` more for each of our last `last` blocks of the same kind (single or double),
+ *    up to `blkMax`, the hitter plays off our hands; `wipe` of those go out for their point, the rest come back to us
+ *  - their spikes look `wide` m further across and `deep` m nearer both lines for the gap
+ *  - a spike dug more than `edge` m from the ring's middle, which takes reach from gear, comes up wild: the next ball
+ *    strays `shank` m, so somebody has to run for it, and `hot` of them are too hot to hold */
+export const SCOUT = { by: { 10: .6, 11: .7, 12: .8, 13: .9, 14: .95 } as Record<number, number>, last: 4, floor: .2, serve: .35, serveRep: .2, gunBase: .25, gun: .14, gunMax: .85, gunLane: .3,
+  blkBase: .2, blk: .15, blkMax: .7, wipe: .5, wide: 1.6, deep: 1, edge: .7, shank: 2.2, hot: .35 };
 /** the bench (season nine) opens once this club is beaten: the SEA Games final */
 export const BENCH_OPENS = 'gaur';
 /** every pose a sprite set has; a kit look (`dora-club`, `enzo-pro`) has the same ones as its plain set */
@@ -201,7 +216,9 @@ export interface Need { x: number; z: number; Tc: number; kind: string; swung: b
   dive?: boolean; dove?: boolean; diveEarly?: boolean; t0?: number;
   /** the feint: their blocker committed (`cmt`: who, the lane's x, our shaped lane's arrow, when he jumped); `feint` the
    *  arrow of the lane it switched to; `feintEarly`/`feintLate` an arrow pressed before he jumped (aim) or after the window */
-  cmt?: { k: string; x: number; ax: number; at: number }; feint?: number; feintEarly?: boolean; feintLate?: boolean }
+  cmt?: { k: string; x: number; ax: number; at: number }; feint?: number; feintEarly?: boolean; feintLate?: boolean;
+  /** a spike dug at full stretch against a world-class side (`SCOUT.edge`): it comes up wild */
+  wild?: boolean }
 /** the set into Dora's spike: hold ↑ as you set for a high one, ↓ for a quick one */
 export type SetKind = 'normal' | 'high' | 'quick';
 /** time to the spike, the ball's peak, and how it changes the blockers' read, their stuff and their dig odds (1 = as before) */
@@ -354,6 +371,10 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** the timeout opens with season seven (the World Cup won); it has no drill: its first use is taught in a match */
   let report = courtReport();
   let adaptation = 0;
+  /** how hard these rivals scout us (`SCOUT`), and what they have seen: our last serves (kind and lane), this set's Guntings */
+  let scoutTold = 0;   // the ticker explains each thing they read (serve 1, Gunting 2, block 4) once a match
+  let scout = 0, seenServes: string[] = [], seenGuns: number[] = [], seenBlocks: boolean[] = [];
+  const laneOf = (x: number) => (x < 2 ? 0 : x > 4.1 ? 2 : 1);
   let netAt = -1, netX = 3.05;
   const playingPlan = (plan: MatchPlan) => G.mode === 'match' && G.toLeft > 0 && report.plan === plan;
   function shiftDefence() {
@@ -660,6 +681,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (G.mode === 'match') G.st.misses++; say(n.dive && G.mode === 'match' ? 'Out of reach: dive with Space on the blue ring' : n.miss, 1.1); sfx('whiff');
       return fall(n);
     }
+    n.wild = scout > 0 && n.kind === 'dig' && d > SCOUT.edge && d > perfR('dig');
+    if (n.wild && rnd() < SCOUT.hot * scout) { act(p, 'dig', .5, n.x < p.x ? -1 : 1); n.miss = 'Too hot to hold at full stretch'; if (G.mode === 'match') G.st.misses++; say('Too hot to hold!', 1.1); sfx('kick', 0); return fall(n); }
     touchBall(n, d <= perfR(n.kind) ? 2 : 1);
   }
   /** a dive save: the diver lands at the ring and the ball comes up weak, to a teammate or over as a free ball the
@@ -761,7 +784,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (touch >= 3) return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1);
     const nxt = touch === 1 ? (p.k === 'enzo' ? 'dora' : 'enzo') : (p.k === 'dora' ? 'enzo' : 'dora');
     const spikeNext = touch === 2, tgt = A[nxt];
-    const err = (q === 2 ? .15 : .55) * (spikeNext ? setErr() : 1);
+    const err = n.wild ? SCOUT.shank * scout : (q === 2 ? .15 : .55) * (spikeNext ? setErr() : 1);
+    if (n.wild) say('Full stretch! Chase it!', .9);
     const L = { x: clamp(tgt.x, .6, CW - .6) + rr(-err, err), z: (spikeNext ? 5.7 : clamp(tgt.z, 1, 6)) + rr(-err, err) };
     if (!spikeNext) {
       incoming(L, .95, 2.4, 'recv', nxt);
@@ -842,20 +866,36 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     let best = A.o3, bd = 1e9;
     for (const k of THEIRS) { const a = A[k]; if (a.h > 0) continue; const d = Math.hypot(a.x - L.x, a.z - L.z); if (d < bd) { bd = d; best = a; } }
     const can = bd / p.spd < T + .12;
+    let servedBefore = false;   // the same serve to the same lane, three times in five
+    let waiting = false;   // a Gunting they read (`SCOUT`): a digger is already standing in its lane
     let odds = ({ serve: p.srv, spike: p.dig, drop: p.dig * .9, free: .97 } as Record<string, number>)[kind];
     if (kind === 'serve' && q === 2) odds *= (G.mateNow.id === 'tupai' ? .8 - tr('tupai') * .04 : .9) * (p.srvWeakPerfect ? .7 : 1);
     if (kind === 'serve' && o.kuda) odds *= KUDA.odds;
     if (kind === 'serve' && o.curve) odds *= Math.max(.45, CURVE.odds - P.chalk * CURVE.chalk);
     if (kind === 'serve' && G.mateNow.id === 'rafael') odds *= Math.max(.55, 1 - RAFAEL.srv - tr('rafael') * RAFAEL.step);
+    if (kind === 'serve' && scout) {
+      const id = `${o.kuda ? 'kuda' : o.curve ? 'curve' : 'plain'}${laneOf(L.x)}`, rep = seenServes.filter((v) => v === id).length;
+      odds += (p.srv - odds) * Math.min(.95, (SCOUT.serve + rep * SCOUT.serveRep) * scout);
+      servedBefore = rep >= 2;
+      seenServes.push(id); if (seenServes.length > SCOUT.last) seenServes.shift();
+    }
     if (kind === 'spike' && q === 2) odds *= .8;
     if (kind === 'spike') odds *= SETS[o.set || 'normal'].dig * (shoe().kill ?? 1);
     if (kind === 'spike' && o.counter && P.tablet > 0) odds *= 1 - P.tablet * COUNTER.tabletDig;
     if (kind === 'spike' && jumaClutch()) odds *= Math.max(.5, 1 - JUMA.kill - tr('juma') * JUMA.step);
-    if (o.gunting) odds *= .45;
+    if (o.gunting) {
+      odds *= .45;
+      if (scout) {
+        const ln = laneOf(L.x);
+        waiting = rnd() < Math.min(SCOUT.gunMax, scout * (SCOUT.gunBase + seenGuns.length * SCOUT.gun + (seenGuns.at(-1) === ln ? SCOUT.gunLane : 0)));
+        seenGuns.push(ln); if (seenGuns.length > SCOUT.last) seenGuns.shift();
+        if (waiting) odds = p.dig;
+      }
+    }
     if (o.feint) odds += (1 - odds) * FEINT.dig;   // softer: their diggers get more chances
     if (kind === 'drop' && playingPlan('short')) odds *= .70;
     if (kind === 'spike' && zone !== 1 && playingPlan('wide')) odds *= .78;
-    const saved = o.safe || (can && rnd() < odds);   // `safe`: a dive save's free ball, never a winner
+    const saved = o.safe || ((can || waiting) && rnd() < odds);   // `safe`: a dive save's free ball, never a winner
     if (attack && saved) report.saves[zone]++;
     best.tx = saved ? L.x : best.x + (L.x - best.x) * .7; best.tz = saved ? L.z : best.z + (L.z - best.z) * .7;
     if (!saved && can) after(Math.max(0, T - .25), () => act(best, 'dig', .7, L.x < best.x ? -1 : 1));
@@ -868,7 +908,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
         return;
       }
       act(best, bd > .8 ? 'dig' : touchPose(), .4, L.x < best.x ? -1 : 1); sfx('kick', 1); G.rally++;
-      if (kind === 'spike') rv('theyDig', 2); else longRally();
+      if (waiting) { say('They were waiting for the Gunting!', 1.1); rv('wall', 0); readTip(2, 'They read the Gunting. Send the next one down a different lane, or finish with a counter or a soft drop.'); }
+      else if (servedBefore) { rv('read', 1); readTip(1, 'They have read that serve. Change the lane, or switch between the kuda, the curve and a plain serve.'); }
+      else if (kind === 'spike') rv('theyDig', 2); else longRally();
       if (bd > .8) puff(L.x, L.z, 4);
       theirRally(best, {});
     }, o.bend);
@@ -925,9 +967,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function resolveSpike(t: Threat, o: { plain?: boolean; slow?: boolean }) {
     const p = G.club.p, plain = !!o.plain;
     t.done = true; threat = null;
-    if (t.dbl && resolveDouble(t)) return;
+    const same = seenBlocks.filter((v) => v === !!t.dbl).length, blkRead = Math.min(SCOUT.blkMax, SCOUT.blkBase + same * SCOUT.blk) * scout;
+    if (t.dbl && resolveDouble(t, blkRead)) { if (scout && !t.drop) { seenBlocks.push(true); if (seenBlocks.length > SCOUT.last) seenBlocks.shift(); } return; }
     const blocked = !t.dbl && !t.drop && t.jumped && t.jumped >= t.Ts - BLOCK_EARLY && t.jumped <= t.Ts + blockWin() && Math.abs(A.dora.x - t.x) < blockReach();
+    if (scout && t.jumped && !t.drop) { seenBlocks.push(!!t.dbl); if (seenBlocks.length > SCOUT.last) seenBlocks.shift(); }
     sfx(t.drop ? 'kick' : 'spike', 1);
+    if (blocked && blkRead && rnd() < blkRead) { sfx('block'); return offBlock(t); }
     if (blocked) {
       sfx('block'); shake = .3; burst(t.x, NZ, 1.5, '#ff9f43', 95);
       if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); return G.drill?.id === 'dblock' ? drillResult(false, 'A single block. Hold ↑ as you press Space: the double block.') : drillResult(true, 'Stuffed it!'); }
@@ -950,7 +995,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     let L: { x: number; z: number };
     if (t.drop) L = { x: t.x + rr(-.6, .6), z: rr(4.6, 5.8) };
     else {
-      const cs: { x: number; z: number }[] = []; for (let i = 0; i < 6; i++) cs.push({ x: clamp(t.x + rr(-1.6, 1.6), .5, CW - .5), z: rr(1.2, 4.9) });
+      const cs: { x: number; z: number }[] = []; for (let i = 0; i < 6; i++) cs.push({ x: clamp(t.x + rr(-1.6 - SCOUT.wide * scout, 1.6 + SCOUT.wide * scout), .5 - .2 * scout, CW - .5 + .2 * scout), z: rr(1.2 - SCOUT.deep * scout, 4.9 + SCOUT.deep * scout) });
       // Aiming teams exploit receivers who have missed twice. The same six candidates
       // and random draw are used, so a change in positioning can foil the read.
       const opportunity = (spot: { x: number; z: number }) => {
@@ -967,9 +1012,18 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if ((G.mode as string) === 'drill' && need) need.drillBlock = true;
     else if (need && diveOpen()) markDive(need);
   }
+  /** world-class rivals read what we repeat: say what they read, and the way out, once each a match */
+  function readTip(bit: number, t: string) { if (G.mode !== 'match' || scoutTold & bit) return; scoutTold |= bit; tick(t, 6); }
+  /** a block they have read (`SCOUT`): hit off our hands and out, or it comes back to us off them */
+  function offBlock(t: Threat) {
+    if (seenBlocks.length >= 3 && seenBlocks.slice(-3).every((v) => v === !!t.dbl)) readTip(4, t.dbl ? 'They are hitting off the double block. Try a single block (Space without ↑) to keep them guessing.' : 'They are hitting off your block. Mix in the double block (↑ with Space).');
+    if (rnd() < SCOUT.wipe) { fly({ x: t.x < 3.05 ? -1 : CW + 1, z: rr(4.5, 6), h: 0 }, .6, 1.2, () => { puff(ball.x, ball.z, 4); point(false, 'Off our block and out'); }); return; }
+    say('Touched it!', .9); touch = 0;
+    incoming({ x: t.x + rr(-1.4, 1.4), z: rr(2.5, 5) }, .8, 1.6, 'dig');
+  }
   /** a double block: a soft drop, or a wall that went up before its gold, is tipped over it into the empty back court;
    *  a wall in reach stuffs it (grip gloves) or touches it back to us; a miss lets the spike through as before */
-  function resolveDouble(t: Threat) {
+  function resolveDouble(t: Threat, read = 0) {
     const early = t.jumped < t.Ts - DBLOCK.read, reach = Math.abs(A.dora.x - t.x) < dblockReach();
     if (t.drop || early) {
       sfx('kick', 1);
@@ -981,6 +1035,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (reach) {
       sfx('spike', 1); sfx('block'); shake = .35; burst(t.x, NZ, 1.6, '#ffd34d', 130);
       if (G.mode === 'drill') { fly({ x: clamp(t.x + rr(-.4, .4), .5, 5.6), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z); }); drillResult(true, 'Double block! A wall of two.'); return true; }
+      if (read && rnd() < read) { offBlock(t); return true; }
       if (rnd() < DBLOCK.stuff + P.gloves * DBLOCK.glove) { fly({ x: clamp(t.x + rr(-.5, .5), .4, 5.7), z: rr(7.6, 8.6), h: 0 }, .4, .3, () => { puff(ball.x, ball.z, 8); point(true, 'Double block!', { kind: 'dblock', replay: true }); }); return true; }
       say('Touched it!', .9); touch = 0;
       incoming({ x: t.x + rr(-1, 1), z: rr(3.5, 5.2) }, .8, 1.6, 'dig');
@@ -1116,7 +1171,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     } else tick(`Set ${G.set + 1} next. ${next === 'us' ? `${usNm} serve` : `The ${G.club.short} serve`} first. Sets: ${usNm} ${G.won.us}, ${G.club.short} ${G.won.them}.`, BO3.brk + 2);
     after(BO3.brk, () => {
       if (!G.run || G.over) return;
-      G.brk = null; G.set++; G.us = 0; G.them = 0; G.serve = next; G.lostLast = false;
+      G.brk = null; G.set++; seenGuns = []; G.us = 0; G.them = 0; G.serve = next; G.lostLast = false;
       if (P.icebath > 0) G.meter = Math.min(5, G.meter + P.icebath * TOUR_GEAR.icebath);
       if (baseClub.sets) { G.club = { ...baseClub, p: style ? style.p : baseClub.p }; G.setStyle = nextStyle || ''; }
       G.subUsed = G.subNext;   // once a set: a sub called in the break is this set's
@@ -1243,6 +1298,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.club = club; G.story = story; G.mode = 'match'; G.venue = venue && VENUES[venue] ? venue : story ? VENUE_OF[club.id] || 'home' : 'home';
     report = courtReport();
     adaptation = clamp((seasonOf(club.id) - 1) / 8, 0, 1);
+    scout = daily ? 0 : (SCOUT.by[seasonOf(club.id)] ?? 0) * (SCOUT.floor + (1 - SCOUT.floor) * clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 10) / 15, 0, 1)); seenServes = []; seenGuns = []; seenBlocks = []; scoutTold = 0;
     G.spikes = { normal: 0, sunback: 0 }; G.sunTold = false; G.kudaTold = false; G.diveTold = false; G.dblockTold = false; G.feintTold = false; G.toLeft = 0; G.toUsed = false; G.toTold = false; G.toWon = false; clapAt = -1;
     G.subUsed = false; G.subNext = false; G.benchNow = P.bench && P.bench !== P.mate ? P.bench : ''; G.iceLeft = 0; G.iceMate = ''; G.subOn = false; G.subTold = false; G.counterReady = false; G.rallyLeft = 0; G.rallyUsed = false; baseClub = club;
     G.bo3 = daily ? false : bo3 ?? (story && !!SEASON_BY_N[seasonOf(club.id)]?.bo3); G.set = 1; G.won = { us: 0, them: 0 }; G.scores = []; G.brk = null; G.setStyle = ''; G.setPtTold = false; G.lostLast = false;
@@ -1333,7 +1389,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   let toN = 0;
   function timeout() {
     if (!timeoutOpen() || !G.run || G.over || G.paused || G.brk || G.toUsed) return false;
-    report.recent = [];
+    report.recent = []; seenGuns = []; seenBlocks = [];
     G.toUsed = true; G.toLeft = TIMEOUT.rallies + P.clipboard * TIMEOUT.clip; G.spikes = { normal: 0, sunback: 0 };
     const first = !P.timeout; P.timeout = true; save();
     sfx('whistle'); say('Timeout!', 1.4);
