@@ -1174,7 +1174,7 @@ const RAGA_BOT = (plan) => {
   const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'bangkok' && !m.bo3 && m.to?.open && !m.to.used, 'week one is in Bangkok, one game to 21, the timeout ready');
   ok(/King’s Cup/i.test(await p.locator('#bugVenue').innerText()) && /King’s Cup/i.test(await p.locator('header').innerText()), 'the scorebug and header say King’s Cup');
   ok(await p.locator('#helpTimeout').isVisible() && /T/.test(await p.locator('#helpTimeout').innerText()), 'the help line has the timeout');
-  ok(await p.locator('#toBtn').isEnabled() && /Timeout/i.test(await p.locator('#toBtn').innerText()) && (await p.locator('#toBtn').boundingBox()).y > (await p.locator('#thName').boundingBox()).y, 'the Timeout button sits under the score');
+  ok(await p.locator('#toBtn').isEnabled() && /Timeout/i.test(await p.locator('#toBtn').innerText()) && (await p.locator('#toBtn').boundingBox()).x > (await p.locator('#tick').locator('..').boundingBox()).x, 'the Timeout button sits at the top right');
   await p.evaluate(BOT, casual); await until(p, (s) => s.us + s.them >= 2, 60000);
   // the page ignores T while a point's replay plays, so wait for live play first (and try again if a replay began in between)
   await p.focus('#stage'); let t1 = null;
@@ -1471,7 +1471,7 @@ const RAGA_BOT = (plan) => {
   const m = await until(p, (s) => s.run, 20000); ok(m && m.venue === 'nagoya' && m.bo3 && m.sub.bench === 'wichien' && !m.sub.next, 'week one is in the Nagoya hall, best of three, Wichien on the bench');
   ok(/Asian Games/i.test(await p.locator('#bugVenue').innerText()) && /Asian Games/.test(await p.locator('header').innerText()) && !/inter-constituency/.test(await p.locator('header').innerText()), 'the scorebug and header say Asian Games');
   ok(await p.locator('#helpSub').isVisible() && /once a set/.test(await p.locator('#helpSub').innerText()), 'the help line has the sub');
-  ok(await p.locator('#subBtn').isEnabled() && /Sub Wichien/i.test(await p.locator('#subBtn').innerText()), 'the Sub button under the score names Wichien'); await readable(p, 'match with the Sub button'); await shot(p, 's9-sub-button');
+  ok(await p.locator('#subBtn').isEnabled() && /Sub Wichien/i.test(await p.locator('#subBtn').innerText()), 'the Sub button names Wichien'); await readable(p, 'match with the Sub button'); await shot(p, 's9-sub-button');
   await p.click('#tTeam'); ok(await p.locator('button[data-m="tupai"]').isDisabled() && await p.locator('button[data-b="kopi"]').isDisabled() && /Mid-match/.test(await p.locator('#benchNow').innerText()), 'mid-match the Teammate tab waits: the sub is the way');
   // B calls the sub, from the next rally, in the sub-in pose (S stays ↓ and never subs)
   await p.locator('#stage').focus(); ok(!!(await until(p, (x) => x.run && !x.paused && x.rally === 0 && !x.need && !x.threat, 30000)), 'between points: no ball in play');
@@ -1538,6 +1538,28 @@ const RAGA_BOT = (plan) => {
     const mm = await until(q, (x) => x.run, 20000); await q.waitForTimeout(800); ok(!!mm, 'and the match starts'); await readable(q, `week ${c - 36} match`); await shot(q, `s9-match-${c}`);
     await q.close();
   }
+}
+/* seasons ten on (17-12-2026): with every button open the scoreboard and the buttons stay clear of the net, the controls
+   fit on a laptop screen, and the last season's club plays with its own talk clips */
+{
+  const { SEASONS } = await import('../../.checks/takraw-data.js'), { freshSave } = await import('../../.checks/takraw-game.js');
+  const all = SEASONS.flatMap((s) => s.clubs), at = all.findIndex((c) => c.id === 'cassowary'), told = Object.fromEntries(Object.entries(freshSave()).map(([k, v]) => [k, v === false ? true : v]));
+  const p = await page({ ...told, sound: true, voice: true, replays: false, coins: 500, shoes: 2, shoesOn: 2, knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, mate: 'tupai', bench: 'kopi', beaten: Object.fromEntries(all.slice(0, at).map((c) => [c.id, true])) }, 1);
+  const clips = []; p.on('request', (r) => /\/voice\/(c-cassowary|v-harbour)/.test(r.url()) && clips.push(r.url().split('/').at(-1)));
+  await p.click('#mStory'); await p.click('#box button.tk-go'); for (let i = 0; i < 8 && (await tk(p)).overlay === 'talk'; i++) await p.click('#tN');
+  ok(await until(p, (s) => s.run, 20000), 'the Cassowaries week starts');
+  const box = async (q) => p.locator(q).boundingBox(), st = await box('#stage'), net = st.y + st.height * .47;
+  for (const q of ['#toBtn', '#subBtn', '#rallyBtn']) ok(await p.locator(q).isVisible() && await p.locator(q).isEnabled(), `${q} is ready`);
+  const bug = await box('#bug'), acts = await box('#acts');
+  ok(bug.y + bug.height < st.y + st.height * .36 && acts.y + acts.height < st.y + st.height * .36 && net > bug.y + bug.height, 'the scoreboard and the buttons end above the far court');
+  const heads = await box('.tk-heads'); ok(acts.x >= heads.x + heads.width - 1, 'the buttons do not cover the calls');
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(200);
+  const help = await box('#help'); ok(help.y + help.height <= 900, `every control fits on a 1440×900 screen (ends at ${Math.round(help.y + help.height)})`);
+  await readable(p, 'season thirteen match'); await shot(p, 's13-match');
+  ok(['c-cassowary-0.mp3', 'c-cassowary-1.mp3', 'v-harbour-0.mp3', 'v-harbour-1.mp3'].every((f) => clips.includes(f)), 'Uncle Lim’s lines for the club and court load: ' + clips.join(', '));
+  await p.click('#rallyBtn'); ok((await tk(p)).capRally.left > 0 && /left/i.test(await p.locator('#rallyBtn').innerText()), 'the Rally button works from its new place');
+  await p.click('#subBtn'); ok((await tk(p)).sub.next, 'so does the Sub button');
+  await p.click('#toBtn'); ok(await p.locator('#box').isVisible(), 'and Timeout opens the plan board'); await p.close();
 }
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');

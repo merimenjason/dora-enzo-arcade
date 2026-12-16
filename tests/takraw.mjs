@@ -1438,6 +1438,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   /* between the points (12-12-2026): the score, runs and comebacks, stats, the club, the court and Auntie Rosnah */
   const { TALK_CLIPS, CORE_TALK_CLIPS, matchTalkClips, MOMENTUM, STAT_TALK, CLUB_TALK, COLOUR, BANTER, scoreTalk } = await import('../.checks/takraw-talk.js'); const { existsSync } = await import('node:fs');
   for (const f of TALK_CLIPS) ok(existsSync(new URL('../public' + f, import.meta.url)), `the talk clip ${f} is on disk`);
+  for (const [k, l] of [...Object.entries(CLUB_TALK), ...Object.entries(COLOUR)]) ok(l.every((t) => t.clips.length), `every line about ${k} is recorded`);
   ok(CORE_TALK_CLIPS.length < TALK_CLIPS.length && matchTalkClips('markhor', 'nagoya').length === 4, 'club & venue clips load per match instead of all upfront');
   for (const c of [...CLUBS, ...(await import('../.checks/takraw-data.js')).ALL_CLUBS]) ok(CLUB_TALK[c.id.replace(/2$/, '')]?.length === 2, `two lines about the ${c.name}`);
   for (const v of Object.keys(VENUES)) ok(COLOUR[v]?.length === 2, `two lines of colour at ${v}`);

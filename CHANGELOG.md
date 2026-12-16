@@ -2,6 +2,17 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 17-12-2026
+
+### Changed
+
+- **Takraw** rivals from season ten on now read what you repeat. Serve the same way twice, send every Gunting down one lane or always double-block, and they will be waiting; mix it up and the points come back. They also hit wider, so full-stretch digs have to be chased. Your kit still helps, and Uncle Lim tells you what they have read and how to answer it. Seasons one to nine and the daily matches play as before.
+- **Takraw**: the Timeout, Sub and Captain's Rally buttons move to the top right, so the scoreboard no longer covers the net or a rival, and the controls under the court are shorter and fit on a laptop screen.
+
+### Fixed
+
+- **Takraw**: Uncle Lim now speaks his lines about every club and court in seasons ten to fourteen. They used to show only as text.
+
 ## 15-12-2026
 
 ### Added
