@@ -277,6 +277,7 @@ ok(Object.values(CALL).every((a) => a.length), 'Uncle Lim has a line for everyth
   ok(opponents.every(c => !SPR_STYLE[c.spr]?.filter && !c.capFilter), 'opponents and captains keep their painted colours');
   ok(!SPR_STYLE.rafael && !SPR_STYLE.macaw, 'Rafael and his rivals use painted macaw poses');
   ok(!SPR_STYLE.juma && !SPR_STYLE.lion && opponents.find(c => c.id === 'lion').capImg === '/takraw/cap-lion.jpg', 'Nairobi and Juma use dedicated lion artwork');
+  ok(['kenji', 'puma', 'kangaroo', 'panda'].every((s) => !SPR_STYLE[s]) && ['puma', 'kangaroo', 'panda'].every((s) => opponents.find((c) => c.id === s).capImg === `/takraw/cap-${s}.jpg`) && existsSync(new URL('../public/takraw/cap-kenji.jpg', import.meta.url)), 'Kenji, the Pumas, the Kangaroos and the Pandas have their own paintings');
   ok(MATES.every(m => m.img.startsWith('/takraw/mate-') && existsSync(new URL('../public' + m.img, import.meta.url))), 'all teammates use their own roster cutouts');
   ok(Object.values(STYLED_LOOKS).every(s => !s.filter), 'shoe upgrades preserve natural player colours');
   const missing = sprs.flatMap((s) => { const real = SPR_STYLE[s]?.base ?? s; return [...POSES, ...(EXTRA_POSES[s] || [])].map((p) => `${real}-${p}`); }).filter((f) => !existsSync(new URL(`../public/takraw/${f}.webp`, import.meta.url)));

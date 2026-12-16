@@ -123,18 +123,13 @@ export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>>
   lining: { base: 'adidas', accent: '#ff3d5a' },
   nike: { base: 'pro', accent: '#7cf7ff' },
 };
-/** styled sprite variants for Season 10–12 clubs and teammates */
+/** season 10–12 clubs still drawn with another club's paintings, until their own are finished */
 export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
-  // Season 10–12 teammates (all use back-view teammate bases so they face the net)
-  kenji: { base: 'batu', filter: 'grayscale(0.55) brightness(1.18) contrast(1.08)' },
   // Season 10 rivals (ISTAF World Tour)
-  puma: { base: 'tiger' },
   rooster: { base: 'junglefowl' },
   bison: { base: 'gaur' },
   // Season 11 rivals (Olympic Exhibition)
-  kangaroo: { base: 'waterdeer' },
   eagle: { base: 'heron' },
-  panda: { base: 'sunbear' },
   // Season 12 rivals (World Legends Homecoming)
   dragon: { base: 'komodo' },
   garuda: { base: 'peacock' },
@@ -1016,7 +1011,7 @@ export const TOUR: Club[] = [
  {id:'macaw', name:'Rio Scarlet Macaws', short:'Macaws', spr:'macaw', hm:1.35, col:'#e63946', cap:'Rafael', capImg:'/takraw/cap-macaw.jpg',
   twist:'Carnival spin: steep serves and sharp headers on Copacabana beach. Use the curve serve (C on the gold serve ring) to bend past their back court.',
   p:{dig:0.96, srv:.975, guess:.86, stuff:.86, err:.005, drop:.2, spikeT:0.31, aim:0.96, spd:5.0, steep:true, header:true, power:.12}},
- {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-tiger.jpg',
+ {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-puma.jpg',
   twist:'Two prowlers: either puma pounces with a heavy power spike. Use the double block (↑ + Space) and bend your curve serves wide.',
   p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.29, aim:0.97, spd:5.1, twoHitters:true, power:.6}},
  {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-junglefowl.jpg',
@@ -1091,7 +1086,7 @@ CHALLENGES.bison = { txt: 'World Tour class: win the final by 8 or more points.'
    The one new thing is the quick counter: a perfect dig or dive save charges a glowing counter rally, making Dora's
    next spike faster and much harder to read. Rafael joins from Rio; Video analyst tablet & Li-Ning shoes open. */
 export const OLYMPIC: Club[] = [
- {id:'kangaroo', name:'Sydney Red Kangaroos', short:'Kangaroos', spr:'kangaroo', hm:1.45, col:'#d4522a', cap:'Lachlan', capImg:'/takraw/cap-waterdeer.jpg',
+ {id:'kangaroo', name:'Sydney Red Kangaroos', short:'Kangaroos', spr:'kangaroo', hm:1.6, col:'#d4522a', cap:'Lachlan', capImg:'/takraw/cap-kangaroo.jpg',
   twist:'Outback bounce: set one brings twin hitters; set two switches to soft drops and late drifting lanes. Turn your digs into quick counters!',
   quick:'Outback bounce: springy twin hitters with sharp placement.',
   p:{dig:0.96, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.285, aim:0.97, spd:5.15, twoHitters:true, power:.18},
@@ -1101,7 +1096,7 @@ export const OLYMPIC: Club[] = [
   quick:'High altitude: steep serves and greedy blockers.',
   p:{dig:0.975, srv:.985, guess:.91, stuff:.91, err:.003, drop:.18, spikeT:0.28, aim:0.98, spd:5.2, steep:true, commit:true, power:.15},
   sets:[{txt:'Set two: the Eagles stop committing early and unleash heavy power spikes.', p:{dig:0.975, srv:.985, guess:.92, stuff:.93, err:.003, drop:.15, spikeT:0.265, aim:0.98, spd:5.2, steep:true, power:.5, twoHitters:true}}]},
- {id:'panda', name:'Chengdu Giant Pandas', short:'Pandas', spr:'panda', hm:1.48, col:'#2f8f5b', cap:'Mei', capImg:'/takraw/cap-sunbear.jpg',
+ {id:'panda', name:'Chengdu Giant Pandas', short:'Pandas', spr:'panda', hm:1.48, col:'#2f8f5b', cap:'Mei', capImg:'/takraw/cap-panda.jpg',
   twist:'Bamboo wall: set one digs almost everything and fakes late; set two brings twin power hitters to break long rallies.',
   quick:'Bamboo wall: they dig almost everything and fake late.',
   p:{dig:0.992, srv:.985, guess:.92, stuff:.9, err:.003, drop:.25, spikeT:0.3, aim:0.975, spd:5.3, fake:.44, power:.15},
@@ -1392,7 +1387,7 @@ export const WHO_INFO: Record<string, { pic: string; name: string; wide?: boolea
   haneul: { pic: '/takraw/cap-waterdeer.jpg', name: 'Haneul · Toa Payoh CC' },
   henning: { pic: '/takraw/cap-hedgehog.jpg', name: 'Henning · Toa Payoh CC' },
   bima: { pic: '/takraw/cap-komodo.jpg', name: 'Bima · Toa Payoh CC' },
-  kenji: { pic: '/takraw/cap-snowmonkey.jpg', name: 'Kenji · Toa Payoh CC', filter: 'brightness(1.08) contrast(1.06)' },
+  kenji: { pic: '/takraw/cap-kenji.jpg', name: 'Kenji · Toa Payoh CC' },
   rafael: { pic: '/takraw/cap-macaw.jpg', name: 'Rafael · Toa Payoh CC' },
   juma: { pic: '/takraw/cap-lion.jpg', name: 'Juma · Toa Payoh CC' },
 };
