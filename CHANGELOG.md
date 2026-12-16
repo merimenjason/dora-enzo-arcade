@@ -10,6 +10,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Takraw**: the Pumas, the Kangaroos, the Pandas and your teammate Kenji now have their own paintings, with every pose and a captain portrait each. They used to borrow another team's.
+
 - **Takraw**: the main menu shows every mode at once, two by two, instead of scrolling.
 
 - **Takraw** rivals from season ten on now read what you repeat. Serve the same way twice, send every Gunting down one lane or always double-block, and they will be waiting; mix it up and the points come back. They also hit wider, so full-stretch digs have to be chased. Your kit still helps, and Uncle Lim tells you what they have read and how to answer it. Seasons one to nine and the daily matches play as before.
