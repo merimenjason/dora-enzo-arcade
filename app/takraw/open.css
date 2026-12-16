@@ -1,0 +1,70 @@
+/* Takraw · the Toa Payoh Open: the league table, the squad, the scouting card and the trophy. Scoped to .tk-root like takraw.css. */
+.tk-root .tk-over.tk-wide .tk-box{width:min(900px,100%);padding:clamp(12px,1.9cqw,20px) clamp(14px,2.2cqw,24px)}
+.tk-root .tk-open h3{margin:0 0 4px;font:800 17px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.4px;color:var(--gold)}
+.tk-root .tk-open h2 small{display:block;margin-top:3px;font:600 17px/1.25 'Barlow Condensed',sans-serif;color:var(--soft)}
+.tk-root .tk-open p{color:var(--ink);margin:0 0 8px;font-size:15px;line-height:1.4}
+.tk-root .tk-obanner{display:block;width:min(430px,70%);height:auto;margin:-4px auto 8px}
+.tk-root .tk-orules{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px;font-size:16px;line-height:1.4}
+.tk-root .tk-orules b{color:var(--gold)}
+.tk-root .tk-otab{width:100%;border-collapse:collapse;margin:0 0 8px;font:600 16px/1.2 Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.tk-root .tk-otab thead th{padding:2px 8px 4px;font:700 14px 'Barlow Condensed',sans-serif;color:var(--soft);text-align:right}
+.tk-root .tk-otab thead th:first-child{text-align:left}
+.tk-root .tk-otab td{padding:5px 8px;text-align:right;border-top:1px solid rgba(255,255,255,.1)}
+.tk-root .tk-otab tbody td:first-child{width:28px;color:var(--soft);text-align:left}
+.tk-root .tk-otab tbody th{padding:5px 8px;text-align:left;font-weight:600;border-top:1px solid rgba(255,255,255,.1)}
+.tk-root .tk-otab tbody th i{display:inline-block;width:11px;height:11px;margin-right:9px;border-radius:3px}
+.tk-root .tk-otab .tk-ous{background:rgba(244,201,93,.16)}
+.tk-root .tk-otab .tk-ous th{font-weight:800;color:var(--gold)}
+.tk-root .tk-onights{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.tk-root .tk-onights li{display:grid;justify-items:center;gap:1px;padding:5px 2px;border-radius:7px;border:2px solid transparent;background:rgba(255,255,255,.05);text-align:center}
+.tk-root .tk-onights img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.tk-root .tk-onights span{max-width:100%;font:600 14px/1.15 'Barlow Condensed',sans-serif}
+.tk-root .tk-onights b{font:700 14px/1.15 'Barlow Condensed',sans-serif;color:var(--soft)}
+.tk-root .tk-onights .tk-ow{background:#2f6b3f}.tk-root .tk-onights .tk-ow b{color:#eaf7ec}
+.tk-root .tk-onights .tk-ol{background:#6b2a2f}.tk-root .tk-onights .tk-ol b{color:#fbe9ea}
+.tk-root .tk-onights .tk-onext{border-color:var(--gold)}.tk-root .tk-onights .tk-onext b{color:var(--gold)}
+.tk-root .tk-open p.tk-ohow{font-size:14px;color:var(--soft)}
+.tk-root .tk-open .tk-ocups b,.tk-root .tk-open .tk-ores b,.tk-root .tk-open .tk-opairs b{color:var(--gold);margin-right:4px}
+.tk-root .tk-open .tk-opairs span{color:var(--soft)}
+.tk-root .tk-oquit{margin-left:auto;border-color:transparent;color:var(--soft);font-size:16px}
+.tk-root .tk-osquad{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:7px;margin:0 0 10px}
+.tk-root .tk-omate{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;min-height:62px;padding:5px 8px;text-align:left;font:400 14px/1.25 Barlow,sans-serif}
+.tk-root .tk-omate img{width:44px;height:48px;object-fit:contain}
+.tk-root .tk-omate strong{display:block;font:800 18px/1.1 'Barlow Condensed',sans-serif}
+.tk-root .tk-omate small{display:block;font-size:14px}
+.tk-root .tk-omate em{display:block;font:600 14px 'Barlow Condensed',sans-serif;color:var(--soft)}
+.tk-root .tk-omate.tk-osel{border-color:var(--gold);background:rgba(244,201,93,.2)}
+.tk-root .tk-omate.tk-osel strong{color:var(--gold)}
+.tk-root .tk-omate.tk-osel em{color:var(--ink)}
+.tk-root .tk-ocols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:20px}
+.tk-root .tk-oscout{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;margin-bottom:8px}
+.tk-root .tk-oscout img{width:92px;height:92px;border-radius:8px;object-fit:cover}
+.tk-root .tk-oscout p b{display:block}
+.tk-root .tk-omem{margin:0 0 8px;padding:8px 12px 2px;border-radius:8px;background:#5a2630}
+.tk-root .tk-omem h3{color:#ffd9a0}
+.tk-root .tk-omem p b{color:#ffe7bd}
+.tk-root .tk-open p.tk-ofirst{padding:7px 10px;border-radius:6px;background:rgba(244,201,93,.16)}
+.tk-root .tk-oline{display:grid;gap:5px;margin:0 0 8px}
+.tk-root .tk-oline>div{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;border:2px solid var(--line)}
+.tk-root .tk-oline>div>img{width:36px;height:40px;flex:none;object-fit:contain}
+.tk-root .tk-oline>div>span:first-of-type{flex:1 1 auto}
+.tk-root .tk-oline strong{display:block;font:800 18px/1.1 'Barlow Condensed',sans-serif}
+.tk-root .tk-oline small{display:block;font:400 14px/1.2 Barlow,sans-serif;color:var(--soft)}
+.tk-root .tk-oline button{flex:none;min-height:36px;padding:3px 9px;font-size:16px}
+.tk-root .tk-oline button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#17150e}
+.tk-root .tk-oline .tk-ostart{border-color:var(--gold);background:rgba(244,201,93,.14)}
+.tk-root .tk-oline .tk-obench{border-color:rgba(244,201,93,.55)}
+.tk-root .tk-opair{margin-left:7px;padding:0 7px;border-radius:999px;background:#f08a7a;color:#2a0f0b;font:700 14px/1.35 'Barlow Condensed',sans-serif;font-style:normal}
+.tk-root .tk-oenb{flex:none;display:grid;justify-items:center;gap:2px}
+.tk-root .tk-oen{display:flex;gap:3px}
+.tk-root .tk-oen i{width:13px;height:13px;border-radius:3px;background:rgba(255,255,255,.16)}
+.tk-root .tk-oen i.tk-f{background:#7bd88f}
+.tk-root .tk-oline small.tk-otired{color:#ffb3a6;font-weight:700}
+.tk-root .tk-ochamp{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:center}
+.tk-root .tk-otrophy{width:100%;border-radius:8px;max-height:480px;object-fit:contain}
+.tk-root .tk-over.tk-wide .tk-box .tk-dbtns{bottom:calc(-1*clamp(12px,1.9cqw,20px));margin-bottom:calc(-1*clamp(12px,1.9cqw,20px));padding:8px 0 clamp(12px,1.9cqw,20px)}
+.tk-root .tk-acts #pairBadge{font-size:12px}
+@container (max-width:760px){.tk-root .tk-ocols{grid-template-columns:1fr}.tk-root .tk-onights{grid-template-columns:repeat(4,minmax(0,1fr))}.tk-root .tk-ochamp{grid-template-columns:1fr}.tk-root .tk-otrophy{max-height:220px}}
+/* the main menu: the story across the top, the other modes two by two under it, so all of them show without scrolling */
+.tk-root .tk-over.tk-title .tk-box{width:min(760px,100%)}
+@container (min-width:700px){.tk-root .tk-over.tk-title .tk-modes{grid-template-columns:1fr 1fr}.tk-root .tk-over.tk-title #mStory{grid-column:1/-1}}

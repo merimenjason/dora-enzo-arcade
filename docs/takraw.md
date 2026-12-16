@@ -62,6 +62,7 @@ Ported from a plain-HTML prototype (one `game.js`, `data.js`, `style.css` and `i
   - Esc pauses a drill (it used to do nothing after a match had ended, because the match's end flag was left set). The end-of-training card explains the Sepak meter.
 - **Quick match**: any club, at any time. Once the cup opens it also lists the three cup clubs and the stadium court. A quick match is always one game to 21, at the stadium too.
 - **Daily rally**: one fixed match a day, the same for everyone, first to 11; one paid go and a streak. See **Daily rally** below.
+- **Toa Payoh Open**: an endless league against clubs already beaten, once the national cup is won. See **The Toa Payoh Open** below.
 
 ## Daily rally
 
@@ -555,6 +556,53 @@ By season thirteen a level 5 kit won every match 11–0 or 11–1 (17-12-2026): 
 
 Measured at season thirteen with a level 5 kit (`tests/takraw-late-bot.mjs`): a good player who mixes moves wins sets about 11–5, one who repeats them about 11–7, and a casual one who mixes about 11–7, with longest rallies near 25 touches. **A new season must be added to `SCOUT.by`**; the test fails if it is not.
 
+## The Toa Payoh Open
+
+Added 17-12-2026. A league for after the story, with no new clubs, moves or gear: the new thing is that rivals remember you. The button is on the main menu, locked until the national cup is won (`P.beaten.heron`). The rules are pure and live in `lib/takraw-open.ts`; the engine plays a match with `startOpen(starter, bench)`; the cards are in `app/takraw/open.tsx`.
+
+**The league.** Eight matches: four rivals, each met twice in the same order, one game to 11 (win by two, cap 13), always at home.
+
+- **The draw** comes from the league's number. It takes one club from each quarter of the clubs beaten so far, with four different animals and four different styles (`traits`), and avoids the last league's rivals when it can. The four ids are saved, so beating more clubs mid-league changes nothing. Two clubs drawn with the same sprites count as one animal; so does a season-two club, which is drawn as it last played.
+- **The table** has five rows. The rivals' own matches are worked out from the league's number, so they never change on a reload. A win is 3 points; ties go to points difference, then points scored. The round we sit out is booked with the second match of each leg, so the last night settles everything. Six wins take the trophy about 84% of the time, five about 38%.
+- **Divisions** are Community, National and World. First goes up, fourth and fifth go down, and World repeats for ever. Each has a `floor` under every number a rival plays with, so an early-season club is no walkover; its own tricks stay. `scout` is the same in-match scouting as season ten on, so it also grows with your kit.
+
+**The memory.** In the first leg the engine counts serves by kind and lane, Guntings by lane, and single and double blocks (`Habits`). `recall` keeps at most the two strongest that were really habits: a serve made 3 times or more and at least 40% of the time, a Gunting lane 2 times and 60%, a kind of block 3 times and 75%. The scouting card, the ticker and the engine all read that same result, so the card is always true. In the return leg (`MEM`):
+
+- the remembered serve is nearly always received, and their back player visibly stands in that lane; a serve into another lane finds them leaning the wrong way;
+- a digger waits for the remembered Gunting 85% of the time, and half as often as usual for any other;
+- they play the ball off a remembered kind of block at least 70% of the time, and half as often off the other kind.
+
+This read lasts all match. A timeout clears only what they learnt that night. Before the double block opens, single blocks are not held against you, in the memory or during the match, since there is no other way to block. The tips name only moves that are open.
+
+**The squad.** Five teammates are picked for the whole league. Energy is 3: starting costs 2, coming on as a sub costs 1, not playing gives 1 back. At 0 a teammate is tired: they can still play, but their training counts as level 0 (`tr()`). The card suggests the freshest. The lineup is the Open's own and never touches the side panel's picks. The bench appears only once season nine has taught it (the SEA Games won); until then the card asks only who starts.
+
+**Pairs.** Ten pairs (`PAIRS`), friends or old rivals by their stories. With one starting and the other on the bench, the sub's perk is a step stronger for 3 rallies, on top of the ice box.
+
+**Coins** are booked in one go when the match ends: 2 a point, plus a win, a loss and the trophy by division (Community 12/4/40, National 20/6/90, World 28/8/180). The kopi stall and the trophy cabinet add their share of the match, not of the trophy. Leaving a match records nothing and costs nothing. Abandoning a league needs a second press and keeps the division.
+
+**The save** is an optional `open` field: leagues started, the division, trophies, which cards have been explained, and the league being played. A league that does not add up is dropped, keeping the division and trophies. Reset clears it.
+
+**Balance**, 40 leagues each, casual bot, level 5 kit, varied play (`node tests/takraw-open-bot.mjs`; the point averages include every match):
+
+| Division | Title | Matches won | Average score | 11–0 or 11–1 |
+|---|---|---|---|---|
+| Community | 93% | 86% | 10.8–6.8 | 3% |
+| National | 80% | 82% | 10.8–7.3 | 3% |
+| World | 50% | 68% | 10.3–8.3 | 3% |
+
+What the memory is worth, for the same bot serving the kuda left, sending every Gunting left and always double-blocking (return legs won):
+
+| Division | Repeats again | Repeats, rivals with no memory | Switches |
+|---|---|---|---|
+| Community | 37% | 62% | 91% |
+| World | 13% | 24% | 74% |
+
+With everything there is to buy, a good varied player still gives up 4.9 points a match in Community. Fresh from the cup with a level 2 kit, the casual bot wins Community 65% of the time. World is clearly harder than season thirteen: the same player wins 68% of matches there (10.3–8.3) against 92% (11.0–7.0). Coins a minute with the good bot, trophy included: 17 to 19, against 23 to 36 in the story at the same stages, its one-time challenge bonuses left out.
+
+Nothing outside the Open changed: 331 story, quick, daily and raga runs replay event for event as before.
+
+The paintings the cards show are named in `OPEN_ART`.
+
 ## Tactical timeouts and replays
 
 After the World Cup, press T during live play or use Timeout to pause and pick a plan. The board counts successful digs over attacks for three lanes at two depths. Dashes mark untested areas. The existing timeout bonus lasts three rallies plus the clipboard bonus. Attack wide reduces corner spike dig odds by 22%, Play short reduces drop dig odds by 30%, Fast sets defaults to quick sets and Defend deep adds 18 cm of dig reach. Escape resumes with Defend deep.
@@ -586,6 +634,7 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 
   The pause screen suspends the audio context (`hold`), Resume wakes it, and any trusted key or tap calls `audioOn` so a context the browser suspended or interrupted comes back. The crowd is recorded too: `public/takraw/crowd/` holds three cheers, a roar (`sfx('cheer', 2)`: a Gunting, sunback or kuda point of ours and the match result), two groans and `murmur.mp3`, a 40 s loop of a big indoor crowd whose end is crossfaded into its start. The page calls `bed()` every frame, so the murmur fades in while a match runs and out in menus, replays and the raga circle; while the context is suspended (pause) it is left alone, so it freezes and carries on. Until a clip has loaded, the old synth cheer and groan stand in. The clips are cut, layered (two or three takes offset by 90 to 380 ms, so a few voices sound like a hall) and loudness-levelled from Freesound recordings released under **CC0 1.0** (public domain, no attribution required; credited here anyway): 221567 and 221568 (AlaskaRobotics, indoor cheering), 397434 (FoolBoyMedia, cheer and applause), 324892 (indoor cheering, the roar), 324897, 124996 (phmiller42) and 547589 (WhisperPotato) for the groans, and 360703 (eguobyte, large indoor crowd) for the murmur. `tests/takraw.mjs` checks every crowd clip the sound player lists is on disk. `app/takraw/takraw.css` is scoped under `.tk-root`, so the arcade's global `p` and `button` styles don't reach in.
 - Painted art (Codex) is in `public/takraw/`.
+- `lib/takraw-open.ts`: the Toa Payoh Open: the draw, the schedule and table, divisions, energy, pairs, the memory and the save. `app/takraw/open.tsx` and `open.css` draw its cards; `window.__tk().open` is the match being played.
 - `lib/takraw-daily.ts`: the daily rally: dates in Singapore time, the day's club, court, goal and seed, the streak, the 7-day row and the share line. `app/takraw/daily.tsx` and `daily.css` draw its card and result.
 - Test hooks:
   - `window.__tk()` reads the game (its `daily` field is the daily being played: date, paid, club, court, goal and progress);
@@ -605,6 +654,7 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
   The thresholds are enforced. With `--season2` it plays season two instead, with the same thresholds: the Geckos rematch must stay close. Season two plays each week at its story court (`--venue story`, the default there); `--venue home|voiddeck|hall` forces one. `--kit mid` gives the bot a mid-season kit (Asics, level 2 of each upgrade); the thresholds are only meant for the default fresh save. `--sunback 0..1` has the bot call that share of Dora's spikes as sunbacks. `--kit pro` is the end-game kit (Mizuno, level 3 of the first five upgrades, Tiger Balm, MILO and the headband at 1); `--shoes N` wears `SHOES[N]` on top of any kit, so each pair can be set against Mizuno. `tests/takraw-raga-bot.mjs --kit --shoes N` does the same in the circle.
 - `tests/takraw-daily.mjs` (in `npm run test:takraw` and `npm test`) checks the daily: SG dates at 23:59:59 and 00:00:00 +08 and a UTC time either side, day arithmetic over months, years and a leap day, the same match for the same date and four pinned days, a year of days (every club 51 to 53 days, every court a third, every goal 25 or more, the Geckos exactly on Sundays, no high-set goal in the hall), a game to 11 with deuce and the cap at 13 (a quick match still to 21), the paid go's coins, practice paying nothing, the goal ticker, leaving and closing the page booking a loss, the streak (wins, a loss, a missed day, two plays a day, month and year rollover, pruning), a match across midnight booked on its first day, the same dice after other matches on the engine, and old saves loading with no daily field. `node tests/takraw-bot.mjs --daily` plays a daily a day from a fixed date (never today, so CI is stable; `--days`, `--from`): the casual bot must win at least 75% in 1.5 to 3.5 minutes of play and earn less a minute than in the league; idle must lose every one. `--quick` (14 days) runs in `npm test`.
 - `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load. With a season-two save it picks the void deck in Quick match, calls sunbacks with `X` and waits for the crowd to clap and stand, then plays the hall. With a champion save it wears each pair of shoes in turn and checks that the shop shows each look, that Dora and Enzo are drawn in the look's sprites, that the competition ball and the owned 100PLUS, Tiger Balm and MILO appear, and that a replay keeps the look. With a champion's save that owns Mizuno it buys the Nanyang, Adidas and Vans, plays a rally in each and checks Dora and Enzo are drawn in its look, checks that every shoe card shows its speed and jump pips and trait with text that contrasts with the card, swaps back to Mizuno and Nanyang for free, and reloads with the pair still worn. On a fresh save it checks the side pairs are shown locked and that Mizuno opens the Nanyang.
+- The Toa Payoh Open (17-12-2026): `tests/takraw-open.mjs` checks the draw over 120 leagues at six stages of the story, the schedule, the table, promotion, energy, pairs, the memory, broken saves, and the engine's lineup, booking, leaving and standing read. `tests/takraw-open-bot.mjs` plays whole leagues with chosen habits. A level 5 kit must win Community usually and World sometimes (20 to 60% of leagues), repeating must lose more return legs than with the memory off, switching must win clearly more, everything there is to buy must not make Community a walkover, and each division must pay less a minute than the story at the same stage. `--kit`, `--profile`, `--div`, `--stage`, `--modes` and `--o` try other settings without the gates.
 - Seasons ten to fourteen (17-12-2026): `tests/takraw-late-bot.mjs` (in `npm run test:takraw`) holds each one to the same gates with kits a player can own: a light kit wins at least 40%, good varied play wins 85% but gives up at least a fifth of the points (15% in season ten), repeating gives up more than mixing, gold is not worse than level 5, and standing still loses.
 - The home court and training levels 4 and 5 (13-12-2026): `tests/takraw.mjs` checks the prices, that nothing of it opens before the Herons are beaten, buying every level and no further, each effect (the lights 4% a level on every kind of spot at home and none on any away court, the stand only after a lost point and only at home, stacking with Tukae, the stall's 5% a level on a bot match, a quick match and the daily's paid go with the same point log, each training perk at levels 4 and 5, Lulu's error staying above 0 and Ah Boon's team staying slower), saves, clamping and Reset. Section 3c of the e2e opens a cup-won save, clicks every home court buy and Train 4 and 5 for all six teammates, checks every shop and team state readable, finds the lights, the stall and nine neighbours drawn on the home court and none of them on the void deck, and wins a quick match whose result names the stall's coins. `--stall N` on `tests/takraw-bot.mjs` plays with the stall owned and prints coins a minute a club. Determinism: the point logs, stats and coins of seasons 1 to 4 (fresh, mid and pro kits, the void deck, the hall, the sunback, five teammates), 21 dailies with two kits and 48 raga rounds were dumped before and after the change and are byte-identical.
 - Season eight (13-12-2026): `tests/takraw.mjs` checks the SEA Games content (clubs, captains, venues, story, challenges, the call-up, the feint card and drill, Henning and the Oakleys), the unlock and the save fields and that Reset clears them, `markSea`, the feint drill passing (three feints) and failing (too early, too late, ↓ held), that no older club ever commits, a bot match that feints with its call, ticker and log, Henning's notebook, the challenge bonus and every new pose in a bot match. `node tests/e2e/takraw.mjs` section 19 plays the call-up and the feint card, the feint drill (by a first-timer bot tapping the arrow 0.3 s after the blocker commits), week one with the feint in a match and its ticker, the Expo hall and the National Stadium in Quick match, Henning picked and trained, the Oakleys bought, the locks before the King's Cup, the other captains and the final won to its finale.

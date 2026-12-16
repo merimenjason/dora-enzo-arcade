@@ -357,7 +357,7 @@ export const CALL: Record<CallKind, string[]> = {
  sub:['The substitute makes an impact straight away!', 'Fresh legs, first rally, first point!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall' | 'openLeague' | 'openReturn' | 'openKnown' | 'openTrophy';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -374,7 +374,11 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  feint:['Feint! The other way!','Oh, switched it in the air!'],
  sub:['Substitution for Singapore! Fresh legs coming on.','A change from the bench. The coach has a plan.'],
  read:['They have seen that serve before!','Same serve again? They were waiting for it!'],
- wall:['They were ready for the Gunting!','The Gunting comes back! They have done their homework.'] };
+ wall:['They were ready for the Gunting!','The Gunting comes back! They have done their homework.'],
+ openLeague:['The Toa Payoh Open is under way! Eight matches, one trophy!','New league, new faces! Who is taking the cup home?'],
+ openReturn:['Return leg tonight! They have met before, and they remember.','Second meeting! They have done their homework on Toa Payoh.'],
+ openKnown:['They remembered that one from the first match!','Same trick as last time! They were standing there waiting!'],
+ openTrophy:['Champions of the Toa Payoh Open! Lift it up!','The trophy stays in Toa Payoh! What a league!'] };
 
 /** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';

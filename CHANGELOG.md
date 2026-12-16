@@ -4,7 +4,13 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 17-12-2026
 
+### Added
+
+- **Takraw** gets a league for after the story: the **Toa Payoh Open**, on the main menu once the national cup is won. Four clubs you have already beaten are drawn, you meet each one twice, and the top of the table lifts the trophy. There are three divisions to climb, and World never ends. Your rivals remember you: whatever you repeated in the first meeting, they are waiting for in the second, and the scouting card tells you what it was. Pick a squad of five, rest the tired ones, and bench the right friend for a sharper sub. Uncle Lim has new lines for it all.
+
 ### Changed
+
+- **Takraw**: the main menu shows every mode at once, two by two, instead of scrolling.
 
 - **Takraw** rivals from season ten on now read what you repeat. Serve the same way twice, send every Gunting down one lane or always double-block, and they will be waiting; mix it up and the points come back. They also hit wider, so full-stretch digs have to be chased. Your kit still helps, and Uncle Lim tells you what they have read and how to answer it. Seasons one to nine and the daily matches play as before.
 - **Takraw**: the Timeout, Sub and Captain's Rally buttons move to the top right, so the scoreboard no longer covers the net or a rival, and the controls under the court are shorter and fit on a laptop screen.

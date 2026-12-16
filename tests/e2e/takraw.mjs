@@ -1565,6 +1565,56 @@ const RAGA_BOT = (plan) => {
   await p.click('#subBtn'); ok((await tk(p)).sub.next, 'so does the Sub button');
   await p.click('#toBtn'); ok(await p.locator('#box').isVisible(), 'and Timeout opens the plan board'); await p.close();
 }
+/* the Toa Payoh Open (17-12-2026): locked before the cup; the draw, the squad, the scouting card and the lineup; leaving
+   costs nothing; a match booked and kept over a reload; a return leg that remembers; the trophy; every button */
+{
+  const { SEASONS } = await import('../../.checks/takraw-data.js'), { freshSave } = await import('../../.checks/takraw-game.js'), O = await import('../../.checks/takraw-open.js');
+  const all = SEASONS.flatMap((s) => s.clubs), told = Object.fromEntries(Object.entries(freshSave()).map(([k, v]) => [k, v === false ? true : v])), upto = (id) => Object.fromEntries(all.slice(0, all.findIndex((c) => c.id === id) + 1).map((c) => [c.id, true]));
+  const kit = { coins: 300, replays: false, shoes: 2, shoesOn: 2, knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, train: { tupai: 5, kopi: 5, mochi: 5 }, mate: 'tupai', bench: 'kopi' };
+  const focus = (p) => p.evaluate(() => document.activeElement?.id);
+  // every card fits its box, so nothing hides under the fold at 1440 by 900
+  const fits = async (p, w) => { const [a, b] = await p.evaluate(() => { const x = document.querySelector('#box'); return [x.scrollHeight, x.clientHeight]; }); ok(a <= b + 1, `${w} fits without scrolling (${a} in ${b})`); };
+  const look = async (p, w, f) => { await p.waitForTimeout(200); await readable(p, w); await fits(p, w); await shot(p, 'open-' + f); };
+  const wide = async (sv, speed = 8) => { const p = await page(sv, speed); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(200); return p; };
+
+  const l = await wide({ ...told, ...kit, train: {}, bench: '', beaten: upto('colugo') }); ok(await l.locator('#mOpen').isDisabled() && /national cup/.test(await l.locator('#mOpenTxt').innerText()), 'locked until the national cup is won, and it says so'); await look(l, 'the menu, the Open locked', 'locked'); await l.close();
+
+  // fresh from the cup: six teammates to pick from, and no bench yet
+  const c = await wide({ ...told, ...kit, train: {}, bench: '', beaten: upto('heron') }); await c.click('#mOpen'); await look(c, 'the Open explained', 'intro'); await c.click('#bk'); ok((await tk(c)).overlay === 'menu' && await focus(c) === 'mOpen', 'Back lands on its menu entry');
+  await c.click('#mOpen'); await c.click('#oStart'); await c.click('#oNext'); ok(await c.locator('.tk-omate').count() === 6 && !(await c.locator('#oPairs').count()), 'six to pick from, and no word of pairs before the bench opens'); await c.click('#oSquadGo');
+  ok(await c.locator('[data-start]').count() === 5 && !(await c.locator('[data-bench]').count()), 'the card asks only who starts'); await look(c, 'the match card without a bench', 'nobench'); await c.close();
+
+  const p = await wide({ ...told, ...kit, beaten: upto('muskox') });
+  await look(p, 'the menu with the Open', 'menu'); await p.click('#mOpen'); ok(/Enter the Open/.test(await p.locator('#oStart').innerText()), 'a first visit explains the league');
+  await p.click('#oStart'); ok(await p.locator('#oTable tbody tr').count() === 5 && await p.locator('#oNights li').count() === 8, 'the draw: a table of five and eight matches'); await look(p, 'the draw', 'draw');
+  const drawn = (await saveOf(p)).open.cur.rivals.join();
+  await p.click('#oQuit'); ok(/again/.test(await p.locator('#oQuit').innerText()) && (await saveOf(p)).open.cur, 'Abandon asks first'); await p.click('#oQuit'); ok(!(await saveOf(p)).open.cur && await p.locator('#oStart').isVisible(), 'then gives the league up'); await p.click('#oStart'); ok((await saveOf(p)).open.cur.rivals.join() !== drawn, 'and the next draw is a fresh one');
+  await p.click('#oNext'); await look(p, 'the squad', 'squad'); await p.click('#bk'); await p.click('#oNext');
+  ok(await p.locator('.tk-omate[aria-pressed=true]').count() === 5 && await p.locator('.tk-omate[data-m=eira]').isDisabled(), 'five are suggested, and the squad is full');
+  for (const id of await p.locator('.tk-omate[aria-pressed=true]').evaluateAll((a) => a.map((x) => x.dataset.m))) if (!['tupai', 'kopi', 'mochi'].includes(id)) await p.click(`.tk-omate[data-m=${id}]`);
+  ok(await p.locator('#oSquadGo').isDisabled() && /two more/.test(await p.locator('#oSquadGo').innerText()), 'it counts what is missing'); await p.click('.tk-omate[data-m=tukae]'); await p.click('.tk-omate[data-m=wichien]'); ok(/Tukae and Wichien/.test(await p.locator('#oPairs').innerText()), 'and names the pairs'); await p.click('#oSquadGo');
+  const at = await tk(p); ok(at.overlay === 'openMatch' && await p.locator('#oKnow p').count() >= 1 && await p.locator('#oFirst').isVisible() && !(await p.locator('#oMem').count()), 'the first scouting card: what we know, and a word of warning'); await look(p, 'the first match card', 'match1');
+  await p.click('[data-start=tukae]'); await p.click('[data-bench=wichien]'); ok(await p.locator('.tk-opair').count() === 2 && /Old Bangkok/.test(await p.locator('#oEnergy').innerText()), 'a pair is marked');
+  await p.click('[data-start=wichien]'); ok(await p.locator('.tk-oline [data-m=tukae] [data-bench]').getAttribute('aria-pressed') === 'true', 'starting the one on the bench swaps the two'); await p.click('#bk'); ok((await tk(p)).overlay === 'open', 'back to the table'); await p.click('#oNext'); await p.click('[data-start=tukae]'); await p.click('[data-bench=wichien]');
+  await p.click('#oPlay'); const m = await until(p, (s) => s.run, 30000); ok(m && m.open?.i === 0 && m.sub.mate === 'tukae' && m.sub.bench === 'wichien' && !m.bo3, 'the match starts with that lineup'); ok(/Toa Payoh Open · 1 of 8/i.test(await p.locator('#bugTop').innerText()), 'the scoreboard names it');
+  await p.keyboard.press('KeyB'); ok((await tk(p)).sub.next, 'B calls the sub'); ok(!!(await until(p, (s) => s.open?.pairLeft > 0, 60000)) && await p.locator('#pairBadge').isVisible(), 'and the pair badge counts its rallies'); await readable(p, 'the Open on court'); await shot(p, 'open-court');
+  await p.keyboard.press('Escape'); ok(/costs nothing/.test(await p.locator('#pOpen').innerText()), 'the pause card says leaving costs nothing'); await shot(p, 'open-pause'); await p.click('#pQ');
+  { const s = await saveOf(p); ok((await tk(p)).overlay === 'open' && s.open.cur.res.length === 0 && s.coins === 300 && s.open.cur.energy.tukae === 3, 'left: no result, no coins, no energy spent'); }
+  await p.evaluate(BOT, good); await p.click('#oNext'); await p.waitForTimeout(700); await p.click('#oPlay'); ok(!!(await until(p, (s) => s.overlay === 'openDone', 300000)), 'the first match is played out'); await p.waitForTimeout(700);
+  ok(await p.locator('#oNoted').isVisible() && await p.locator('#oOthers').isVisible() && /coins/.test(await p.locator('#oCoins').innerText()), 'the result: the coins, what they noted, the other match'); await look(p, 'the first result', 'done'); await p.click('#oCont');
+  { const s = await saveOf(p); ok(s.open.cur.res.length === 1 && s.coins > 300 && s.mate === 'tupai', 'the match is booked, and the panel’s teammate is untouched'); }
+  await p.reload(); await p.waitForSelector('main[data-ready="true"]'); await p.waitForTimeout(400); ok(/match 2 of 8/.test(await p.locator('#mOpenTxt').innerText()), 'the league is still there after a reload'); await p.close();
+
+  // a return leg against a club that has something to remember, then the last match of a league already as good as won
+  const lg = (n, h) => { const beaten = upto('muskox'), o = { ...O.freshOpen(), n: 4, told: { card: true, squad: true, scout: true, memory: false } }, L = O.startLeague(o, beaten); O.setSquad(L, ['tupai', 'kopi', 'mochi', 'tukae', 'wichien']); for (let i = 0; i < n; i++) O.book(o, { us: 11, them: 2, start: L.squad[i % 5], sub: L.squad[(i + 1) % 5], h }); return { ...told, ...kit, beaten, open: o }; };
+  const r = await wide(lg(4, { serves: { kuda0: 6, plain1: 3 }, guns: [0, 0, 2], blocks: [2, 2] }), 2); await r.click('#mOpen'); await look(r, 'the table half way', 'half'); await r.click('#oNext');
+  ok(await r.locator('#oMemHow').isVisible() && /kuda to the left 6 times out of 9/.test(await r.locator('#oMem').innerText()) && /Gunting to the right both times/.test(await r.locator('#oMem').innerText()), 'the return leg says what they remember, as recorded'); await look(r, 'the return leg card', 'return');
+  await r.click('#oPlay'); const k = await until(r, (s) => s.run && s.clock > 1.6, 30000); ok(k?.open.known.serve.lane === 0 && k.open.known.gun.lane === 2, 'and the engine knows the same'); await r.waitForTimeout(700); await shot(r, 'open-return-court'); ok(!!(await r.waitForFunction(() => /remember the first leg/.test(document.querySelector('#tick')?.textContent || ''), null, { timeout: 30000 }).catch(() => null)), 'Uncle Lim reminds us');
+  await r.keyboard.press('Escape'); await r.click('#pQ'); await r.click('#oNext'); ok(!(await r.locator('#oMemHow').count()) && await r.locator('#oMem').isVisible(), 'the memory is explained once'); await r.close();
+  const t = await wide(lg(7, O.freshHabits())); await t.evaluate(BOT, good); await t.click('#mOpen'); await t.click('#oNext'); await t.waitForTimeout(700); await t.click('#oPlay'); ok(!!(await until(t, (s) => s.overlay === 'openDone', 300000)), 'the last match'); await t.waitForTimeout(700); await look(t, 'the last result', 'last'); ok(/trophy/i.test(await t.locator('#oCont').innerText()), 'it leads to the trophy'); await t.click('#oCont');
+  ok(/Community division champions/.test(await t.locator('#oTitle').innerText()) && await t.locator('#oTrophy').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((f) => { im.onload = f; im.onerror = f; })).then(() => im.naturalWidth > 300)), 'champions, with the painted trophy'); await look(t, 'the trophy', 'trophy');
+  ok(/National/.test(await t.locator('#oMoved').innerText()) && (await saveOf(t)).open.cups[0] === 1, 'up to National'); await t.click('#bk'); ok(/finished 1st/.test(await t.locator('#mOpenTxt').innerText()), 'the menu remembers it'); await t.click('#mOpen'); await t.click('#oStart'); ok(/National division/.test(await t.locator('#oTitle').innerText()) && /Community 1/.test(await t.locator('#oCups').innerText()), 'the next league is in National, and the trophy is counted'); await look(t, 'the National draw', 'national'); await t.close();
+}
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
 await b.close();
