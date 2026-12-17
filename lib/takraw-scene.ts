@@ -446,6 +446,7 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   drawCrowd(cx, g);
   drawProps(cx, g);
   drawHome(cx, g);
+  if (g.G.night) drawNightGrade(cx);
   if (live) drawMarks(cx, g);
   const mate = g.G.mateNow.name, rallyOn = live && g.marks().capRally;
   const far = view.actors.filter((a) => a.z > NZ).sort((a, b) => b.z - a.z), near = view.actors.filter((a) => a.z <= NZ).sort((a, b) => b.z - a.z);
@@ -461,6 +462,13 @@ export function render(cx: CanvasRenderingContext2D, g: Takraw, view: View, live
   if (live) drawFx(cx, g.fx, still);
   if (V.rain) drawRain(cx, view.t);
   cx.restore();
+}
+/** a Captain's night: the painted void deck under a darker blue grade, deepest over the blocks and the sky and lifting
+ *  toward the court, so the lines, the ball and the players stay clear. Colour only, over the painting */
+function drawNightGrade(cx: CanvasRenderingContext2D) {
+  cx.save(); cx.globalCompositeOperation = 'multiply';
+  const gr = cx.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, 'rgb(70,84,140)'); gr.addColorStop(.42, 'rgb(128,140,190)'); gr.addColorStop(1, 'rgb(196,204,232)');
+  cx.fillStyle = gr; cx.fillRect(0, 0, 1536, 1024); cx.restore();
 }
 function drawOlympicRings(cx: CanvasRenderingContext2D) {
   const cols = ['#2d8cf0', '#f4c95d', '#f5f5f5', '#2ec46b', '#e63946'];

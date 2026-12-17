@@ -8,6 +8,7 @@ import { CHAMP_GOAL, CHAMP_LOSS, CHAMP_WIN, DAILY_CAP, DAILY_DEUCE, DAILY_GOAL, 
 import { BIMA, CAP_RALLY, CH_BONUS, COUNTER, CURVE, ICE, JUMA, KENJI, MATE_OPENS, RAFAEL, SET_CALL, TIMEOUT_TALK, WIN_BONUS, WON_SG, seasonOf } from './takraw-data.js';
 import { AIM_AWAY, DIVISIONS, MEM, OPEN, OPEN_CAP, OPEN_TARGET, book, freshHabits, freshOpen, knownFor, knownShort, legOf, pairOf, parseOpen, raise, recall, rivalAt, tired, type Habits, type Known, type League, type OpenSave, type Pair } from './takraw-open.js';
 import { DUO_HOME, DUO_OPENS, DUO_RECEIVE, NOBODY, QUICK_PAY, QUICK_ROUND, ROUNDS, bookCup, cupRival, cupState, duoClub, duoFits, freshDuo, lossesOf, parseDuo, roundOf, type Cup, type DuoSave } from './takraw-doubles.js';
+import { LANE_NAME, NIGHT, NIGHT_SERVE, bookNight, freshNights, nightClub, nightClubOf, nightOf, nightOpen, nightsOpen, parseNights, type NightBook, type NightRule, type NightsSave } from './takraw-nights.js';
 import { BANTER, CLUB_TALK, COLOUR, MOMENTUM, STAT_TALK, scoreTalk, type MoKind, type Talk } from './takraw-talk.js';
 
 /* ---------- seeded randomness ---------- */
@@ -33,6 +34,7 @@ export interface Save {
   pairs?: string[];
   open?: OpenSave;
   doubles?: DuoSave;
+  nights?: NightsSave;
 }
 /** a club's best match numbers: winning margin (negative for a loss), longest rally in touches, perfect touches */
 export interface Best { margin: number; rally: number; perfect: number }
@@ -94,6 +96,7 @@ export function parseSave(raw: string | null | undefined): Save {
   if (cdl && typeof cdl === 'object' && !Array.isArray(cdl)) Q.champDaily = parseDaily(cdl);
   const op = parseOpen(parsed?.open, Q.beaten); if (op) Q.open = op;   // the Toa Payoh Open: field by field, left out when missing
   const du = parseDuo(parsed?.doubles); if (du) Q.doubles = du;   // doubles: the same
+  const ni = parseNights(parsed?.nights); if (ni) Q.nights = ni;   // Captain's nights: the same
   return Q;
 }
 
@@ -271,7 +274,7 @@ export type TkEvent =
   | { type: 'hud' }
   | { type: 'replay'; from: number; label: string }
   | { type: 'endReplay' }
-  | { type: 'result'; won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number; bus: number; trophy?: number; open?: OpenResult; duo?: DuoResult }
+  | { type: 'result'; won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number; bus: number; trophy?: number; open?: OpenResult; duo?: DuoResult; night?: NightResult }
   | { type: 'drillComplete'; i: number }
   | { type: 'kudaDrillDone'; first: boolean }
   | { type: 'diveDrillDone'; first: boolean }
@@ -296,6 +299,12 @@ export interface OpenResult { i: number; us: number; them: number; club: string;
 export interface DuoMatch { cup: boolean; round: number; again: boolean }
 /** a booked doubles match; `state` is the cup's after it ('on' to go on), and null for a quick one */
 export interface DuoResult { cup: Cup | null; state: 'on' | 'won' | 'lost' | null; round: number; us: number; them: number; club: string; bonus: number; trophy: number; coins: number }
+/** a Captain's night being played (`lib/takraw-nights.ts`): the night's club and rule, the referee's call when it is
+ *  broken, the breaks so far, and the last lane spiked (0–2), serve served ('plain', 'kuda', 'curve') or set played
+ *  ('normal', 'high', 'quick') for the nights that forbid the same one twice. No Sepak meter at night, so no Gunting */
+export interface NightMatch { id: string; rule: NightRule; txt: string; foul: string; fouls: number; last: number | string | null }
+/** a booked night: won is its star; `first` the first star (with its coins), `all` the twelfth */
+export interface NightResult extends NightBook { id: string; us: number; them: number; fouls: number; stars: number }
 export interface Stats { touches: number; perfect: number; digs: number; misses: number; kills: number; drops: number; aces: number; stuffs: number; gunting: number; sunbacks: number; longest: number; kudas: number; kudaAces: number; dives: number; dblocks: number; feints: number; curves: number; counters: number }
 const freshStats = (): Stats => ({ touches: 0, perfect: 0, digs: 0, misses: 0, kills: 0, drops: 0, aces: 0, stuffs: 0, gunting: 0, sunbacks: 0, longest: 0, kudas: 0, kudaAces: 0, dives: 0, dblocks: 0, feints: 0, curves: 0, counters: 0 });
 export interface G {
@@ -306,7 +315,7 @@ export interface G {
   toLeft: number; toUsed: boolean; toTold: boolean; toWon: boolean;
   subUsed: boolean; subNext: boolean; benchNow: string; iceLeft: number; iceMate: string; subOn: boolean; subTold: boolean;
   counterReady: boolean; rallyLeft: number; rallyUsed: boolean;
-  daily: DailyMatch | null; open: OpenMatch | null; dbl: DuoMatch | null;
+  daily: DailyMatch | null; open: OpenMatch | null; dbl: DuoMatch | null; night: NightMatch | null;
   bo3: boolean; set: number; won: { us: number; them: number }; scores: [number, number][]; brk: { n: number; us: boolean; a: number; b: number; next: 'us' | 'them'; nextStyle?: string } | null; setStyle: string; setPtTold: boolean; lostLast: boolean;
 }
 /** a cup set: first to 11, win by two, and 13 wins it outright; two sets win the match. (Sets to 15 made a best of three about twice as long as a game to 21; to 11 it is about 1.2 times, see docs/takraw.md) */
@@ -349,7 +358,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const mateSel = (): Mate => (G.dbl ? NOBODY : G.open && MATES.find((m) => m.id === G.open!.mate)) || myMate();
   const G: G = { mode: 'menu', club: CLUBS[1], story: false, us: 0, them: 0, serve: 'us', run: false, paused: false, over: false,
     meter: 0, rally: 0, log: [], lastRally: 0, drill: null, mateNow: myMate(), earned: 0, meterTold: false, chTold: false, setTold: false, skipped: false, st: freshStats(), sets: { normal: 0, high: 0, quick: 0 },
-    venue: 'home', spikes: { normal: 0, sunback: 0 }, sunTold: false, kudaTold: false, diveTold: false, dblockTold: false, feintTold: false, toLeft: 0, toUsed: false, toTold: false, toWon: false, subUsed: false, subNext: false, benchNow: '', iceLeft: 0, iceMate: '', subOn: false, subTold: false, counterReady: false, rallyLeft: 0, rallyUsed: false, daily: null, open: null, dbl: null,
+    venue: 'home', spikes: { normal: 0, sunback: 0 }, sunTold: false, kudaTold: false, diveTold: false, dblockTold: false, feintTold: false, toLeft: 0, toUsed: false, toTold: false, toWon: false, subUsed: false, subNext: false, benchNow: '', iceLeft: 0, iceMate: '', subOn: false, subTold: false, counterReady: false, rallyLeft: 0, rallyUsed: false, daily: null, open: null, dbl: null, night: null,
     bo3: false, set: 1, won: { us: 0, them: 0 }, scores: [], brk: null, setStyle: '', setPtTold: false, lostLast: false };
   /** the club as the league has it: season nine's change `G.club` to their next set's style between sets */
   let baseClub: Club = G.club;
@@ -381,7 +390,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   const blockReach = () => .4 + P.sleeves * .12 + (G.mateNow.id === 'kopi' ? .6 + tr('kopi') * .1 : G.mateNow.id === 'boon' ? .35 + tr('boon') * .08 : 0) + (shoe().block ?? 0);
   const blockWin = () => .15 + P.tape * .02 + (P.assist ? .04 : 0);
   /** late in a game, for the Polar watch: either side within `GEAR.late` points of the target (16 of 21, 6 of 11) */
-  const late = () => G.mode === 'match' && Math.max(G.us, G.them) >= (G.bo3 ? BO3.to : short() ? DAILY_TARGET : 21) - GEAR.late;
+  const late = () => G.mode === 'match' && Math.max(G.us, G.them) >= (G.bo3 ? BO3.to : G.night ? NIGHT.to : short() ? DAILY_TARGET : 21) - GEAR.late;
   /** what a perfect touch adds to the Sepak meter: the competition ball, Polar watch, Onitsuka shoes and Captain's Rally */
   const meterGain = () => (.45 + P.ball * .12 + (late() ? P.watch * GEAR.watch : 0)) * (shoe().meter ?? 1) * (G.rallyLeft > 0 ? CAP_RALLY.meter : 1)
     * (G.mateNow.id === 'pip' && G.rally <= 4 ? 1.3 + tr('pip') * .05 : 1);
@@ -429,8 +438,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
   function matchPoint() {
     if (G.mode !== 'match' || !G.run || G.over || G.brk) return false;
-    const target = G.bo3 ? BO3.to : short() ? OPEN_TARGET : 21;
-    const cap = G.bo3 ? BO3.cap : short() ? OPEN_CAP : 25;
+    const target = G.bo3 ? BO3.to : G.night ? NIGHT.to : short() ? OPEN_TARGET : 21;
+    const cap = G.bo3 ? BO3.cap : G.night ? NIGHT.to : short() ? OPEN_CAP : 25;
     return (['us', 'them'] as const).some(side => {
       const other = side === 'us' ? 'them' : 'us';
       return (!G.bo3 || G.won[side] === BO3.need - 1) &&
@@ -451,7 +460,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** their blockers commit early to the lane our spike is shaped for: the SEA Games sides, and the feint drill */
   const commitOpen = () => G.mode === 'match' ? !!G.club.p.commit : G.mode === 'drill' && G.drill?.id === 'feint';
   /** the feint window's start, before contact: Oakley glasses and Feiyue shoes open it sooner (+0 at level 0) */
-  const feintLead = () => FEINT.lead + P.oakley * FEINT.glass + (shoe().feint ?? 0);
+  const feintLead = () => FEINT.lead + P.oakley * FEINT.glass + (shoe().feint ?? 0) + (G.night?.rule === 'cmtLane' ? NIGHT.feintLead : 0);   // the jumping-blocker night: his jump comes a beat sooner
   /** Henning's notebook: their spikes aim at our gaps this much as often (1 with anyone else on court) */
   const notebook = () => (G.mateNow.id === 'henning' ? .75 - tr('henning') * .03 : 1);
   /** ↑ (or W) held: Space on a red lane is then the double block */
@@ -638,6 +647,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       threat.jumped = clock; jump(A.dora, 'block'); sfx('jump');
       A.dora.x = clamp(A.dora.x + clamp(threat.x - A.dora.x, -.25, .25), .2, CW - .2);   // a lunge toward the lane
       if (dblockOpen() && upHeld()) dblockUp(threat);
+      if (G.night && (G.night.rule === 'noBlock' || (G.night.rule === 'single' && !threat.dbl))) foul();
       return;
     }
     // the dive save: Space while the ring is lit blue. In a match a press before that is a late block press, ignored;
@@ -786,7 +796,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (n.kind === 'dig' && q === 2) rv('dig'); else longRally();
       if (touch === 0) chain = 0; if (q === 2 && chain === touch) chain++;
     }
-    if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + meterGain()); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
+    if (q === 2) { const was = G.meter; G.meter = Math.min(5, G.meter + (G.night ? 0 : meterGain())); meterUI(); if (G.mode === 'match' && !G.meterTold) { G.meterTold = true; tick('Perfect kicks fill your Sepak meter, top left. When it is full, your next spike is the Gunting.', 5); } if (was < 5 && G.meter >= 5 && G.mode === 'match') tick('Sepak meter full! Your next spike is the Gunting scissor kick.', 4); sparkle(n.x, n.z, ball.h); say('Perfect!', .6); sfx('perfect'); }
     p.snap = { x: n.x, z: n.z, until: clock + .09 };
     const now = keysAim(), kind = n.kind, lat = n.pressAt != null && n.aim ? aimAt(n.pressAt, n.aim) : { ax: 0, az: 0 };
     // the arrow that went with Space wins over one held to run; once their blocker has committed, the lane is the one he
@@ -796,6 +806,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       q = rnd() < servePerf() ? 2 : 1;   // a serve plays itself: Tupai's are more often perfect
       const kuda = !!n.kuda && !n.lob, curve = !!n.curve && !n.lob && !kuda; if (kuda || curve) q = 2;   // kuda/curve are always perfect (the dice above are still drawn)
       if (duo() && (kuda || curve)) jump(p, 'spike', 3.6); else act(p, kuda || curve ? 'kuda' : 'serve', .45); sfx(kuda || curve ? 'spike' : 'kick', q);
+      if (G.night && G.mode === 'match') { const N = G.night, sv = kuda ? 'kuda' : curve ? 'curve' : 'plain', last = N.last; if (N.rule === 'sameServe') N.last = sv; if (N.rule === 'kuda' ? !kuda : N.rule === 'deepServe' ? az <= 0 : N.rule === 'sameServe' && last === sv) return foul(); }
       if (n.lob) { say('Too slow: a soft lob. Press Space sooner next serve', 2); return sendOver({ x: rr(1, 5), z: rr(9, 11) }, 1.2, 1.8, 'free', 1); }
       if (kuda) { say('Kuda serve!', .8); shake = .15; burst(n.x, n.z, ball.h, '#ffd34d', 105); if (G.mode === 'match') { G.st.kudas++; if (!P.kuda) { P.kuda = true; save(); } } }
       if (curve) { say('Curve serve!', .85); shake = .15; burst(n.x, n.z, ball.h, '#b388ff', 110); if (G.mode === 'match') { G.st.curves++; if (!P.curve) { P.curve = true; save(); } } }
@@ -810,6 +821,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       if (feint) { p.air = 'feint'; p.flip = n.feint! < 0 ? -1 : 1; burst(n.x, n.z, ball.h, '#7fe3ff', 90); if (G.mode === 'match') G.st.feints++; }   // a feint played, scored or not
       if (gunting) { G.meter = P.milo * .8; meterUI(); say('GUNTING!', 1); shake = .3; burst(n.x, n.z, ball.h, '#ff7a3c', 135); }
       const drop = az < 0 && !gunting && !sun;   // the sunback has no soft drop
+      if (G.night && spikeFoul(n, ax, sun, feint, drop)) return foul();
       const counter = G.counterReady && !gunting && !drop && counterOpen();
       G.counterReady = false;
       if (counter) { if (G.mode === 'match') { G.st.counters++; if (!P.counter) { P.counter = true; save(); } } say('Quick counter!', .9); burst(n.x, n.z, ball.h, '#5ef2a5', 115); }
@@ -859,6 +871,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const sets = G.mode === 'match' || G.drill?.id === 'set';
     shiftDefence();
     const sk: SetKind = sets ? (up && !roofed ? 'high' : dn || playingPlan('fast') ? 'quick' : 'normal') : 'normal', S = SETS[sk];
+    if (G.night && G.mode === 'match') { const N = G.night, last = N.last; if (N.rule === 'sameSet') N.last = sk; if (N.rule === 'quick' ? sk !== 'quick' : N.rule === 'high' ? sk !== 'high' : N.rule === 'sameSet' && last === sk) { G.sets[sk]++; return foul(); } }
     if (G.mode === 'match') { G.sets[sk]++; if (roofed) say('Low roof: no high sets', 1.2); else if (sk !== 'normal') { say(sk === 'high' ? 'High set' : 'Quick set', .8); rv(sk === 'high' ? 'setHigh' : 'setQuick', 2.5); } }
     if (G.mode === 'drill' && n.want) {
       if (sk !== n.want) return drillResult(false, (sk === 'normal' ? 'A normal set. ' : sk === 'high' ? 'That was a high set. ' : 'That was a quick set. ') + (n.want === 'high' ? 'Tap ↑ as the ball reaches Enzo.' : 'Tap ↓ as the ball reaches Enzo.'));
@@ -869,6 +882,21 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.mode === 'match' && sunOpen() && !P.sunback && !G.sunTold && !(ticker && clock < tickT && /^(Coach's challenge|Today's goal|Setting next)/.test(ticker.text))) {
       G.sunTold = true; tick('New for Dora: the sunback. Press X early, as soon as Enzo sets, for a backward horse-kick the blockers find hard to read. Space is still the normal spike: mix the two.', 7);
     }
+  }
+
+  /** a Captain's night: whether our spike breaks the night's rule (`sameLane` also notes the lane) */
+  function spikeFoul(n: Need, ax: number, sun: boolean, feint: boolean, drop: boolean) {
+    const N = G.night!, lane = ax + 1, last = N.last;
+    if (N.rule === 'sameLane') N.last = lane;
+    return N.rule === 'drops' ? !drop : N.rule === 'sameLane' ? last === lane : N.rule === 'cmtLane' ? !!n.cmt && !feint && !drop
+      : N.rule === 'sunback' ? n.who === 'dora' && !sun : false;
+  }
+  /** the night's rule broken: the referee stops play there and then, says why, and the point is theirs */
+  function foul() {
+    const N = G.night!; N.fouls++;
+    if (threat) threat.done = true; need = null; threat = null; toss = null; ctrl = null; trailKind = null;
+    sfx('whistle'); say(N.foul, 2.2); hud();   // the page flashes the rule strip now, not at the point
+    fly({ x: ball.x, z: ball.z, h: 0 }, .5, .25, () => { puff(ball.x, ball.z); point(false, N.foul, { kind: 'lost', foul: true }); });
   }
 
   /* our ball crossing to them */
@@ -1028,7 +1056,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       hitter.tx = lane; hitter.tz = 7.35;
       // the first few lanes of a match, and every drill lane, say the whole rule before the gold, not after a miss
       const teach = G.mode === 'drill' || blockTold < 3; if (teach && !drop && !t.fake) blockTold++;
-      say(drop ? (dblockOpen() ? 'Soft drop coming: no double block' : 'Soft drop coming') : t.fake ? 'A fake! Wait for the lane to move' : G.drill?.id === 'dblock' ? 'Hold ↑, and Space when the wide lane turns gold' : teach ? (dblockOpen() ? 'Spike coming: into the red lane, hold ↑ and Space on the gold' : 'Spike coming: into the red lane, Space on the gold') : dblockOpen() ? 'Spike coming: hold ↑, block the red lane!' : 'Spike coming: block the red lane!', teach ? Tset : 1.1);
+      say(drop ? (dblockOpen() ? 'Soft drop coming: no double block' : 'Soft drop coming') : G.night?.rule === 'noBlock' ? (t.fake ? 'A fake! Stay down and dig it' : 'Spike coming: stay down, then dig it') : t.fake ? 'A fake! Wait for the lane to move' : G.drill?.id === 'dblock' ? 'Hold ↑, and Space when the wide lane turns gold' : teach ? (dblockOpen() ? 'Spike coming: into the red lane, hold ↑ and Space on the gold' : 'Spike coming: into the red lane, Space on the gold') : dblockOpen() ? 'Spike coming: hold ↑, block the red lane!' : 'Spike coming: block the red lane!', teach ? Tset : 1.1);
       if (!teach && !drop && !t.fake) rv('spike');
       // the double block, taught once in a match at the first lane it could take, until one has been made
       if (G.mode === 'match' && dblockOpen() && !P.dblock && !G.dblockTold && !drop && !(ticker && clock < tickT && /^(Coach's challenge|Today's goal|New:)/.test(ticker.text))) { G.dblockTold = true; tick(`New: the double block. Hold ↑ as you press Space on the gold: Dora and ${G.mateNow.name} block together, twice as wide. Never against a soft drop.`, 6); }
@@ -1176,7 +1204,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
 
   /* points */
-  function point(us: boolean, why: string, o: { kind?: CallKind; replay?: boolean } = {}) {
+  function point(us: boolean, why: string, o: { kind?: CallKind; replay?: boolean; foul?: boolean } = {}) {
     if (G.mode !== 'match' || !G.run || G.over || G.brk) return;   // nothing scores in the break between cup sets
     need = null; threat = null; toss = null; ctrl = null;
     G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
@@ -1187,10 +1215,10 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     if (G.open && G.open.pairLeft > 0) G.open.pairLeft--;   // and a paired sub's
     const subOn = G.subOn; G.subOn = false;
     // Bima: a long rally, won or lost, fills the Sepak meter
-    if (G.mateNow.id === 'bima' && G.lastRally >= BIMA.long && G.meter < 5) { G.meter = Math.min(5, G.meter + BIMA.fill + tr('bima') * BIMA.step); meterUI(); }
+    if (G.mateNow.id === 'bima' && G.lastRally >= BIMA.long && G.meter < 5 && !G.night) { G.meter = Math.min(5, G.meter + BIMA.fill + tr('bima') * BIMA.step); meterUI(); }
     const S = G.st, before = { ...S }; S.longest = Math.max(S.longest, G.lastRally);
     if (us) { const k = o.kind; if (k === 'kill') S.kills++; else if (k === 'drop') S.drops++; else if (k === 'ace') S.aces++; else if (k === 'stuff') S.stuffs++; else if (k === 'gunting') S.gunting++; else if (k === 'sunback') S.sunbacks++; else if (k === 'kuda') { S.aces++; S.kudaAces++; } else if (k === 'dblock') { S.stuffs++; S.dblocks++; } else if (k === 'feint') { S.kills++; } }
-    if (us) { G.us++; if (G.open || G.dbl) G.earned += 2; else if (!G.daily || G.daily.paid) { P.coins += 2; G.earned += 2; } G.serve = 'us'; } else { G.them++; G.serve = 'them'; }
+    if (us) { G.us++; if (G.open || G.dbl) G.earned += 2; else if (!G.night && (!G.daily || G.daily.paid)) { P.coins += 2; G.earned += 2; } G.serve = 'us'; } else { G.them++; G.serve = G.night && NIGHT_SERVE.includes(G.night.rule) ? 'us' : 'them'; }   // the serving nights: we serve every point
     G.lostLast = !us;
     noticePoint(us, before);
     save();
@@ -1203,7 +1231,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     const a = G.us, b = G.them;
     // a cup set ends at 11 (win by two, 13 caps it); the match when a side has two sets. The daily is a game to 11
     // (cap 13); everything else to 21 (cap 25)
-    const TO = short() ? DAILY_TARGET : 21, CAP = short() ? DAILY_CAP : 25;
+    const TO = G.night ? NIGHT.to : short() ? DAILY_TARGET : 21, CAP = G.night ? NIGHT.to : short() ? DAILY_CAP : 25;   // a Captain's night: first to 7
     const setDone = G.bo3 && ((Math.max(a, b) >= BO3.to && Math.abs(a - b) >= 2) || Math.max(a, b) >= BO3.cap);
     if (setDone) { G.won[a > b ? 'us' : 'them']++; G.scores.push([a, b]); }
     const done = G.bo3 ? setDone && Math.max(G.won.us, G.won.them) >= BO3.need : (Math.max(a, b) >= TO && Math.abs(a - b) >= 2) || Math.max(a, b) >= CAP;
@@ -1218,7 +1246,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       line = pick(mp ? SET_CALL.matchPoint : SET_CALL.setPoint);
       if (!G.setPtTold) { G.setPtTold = true; line = `${mp ? 'Match' : 'Set'} point! A reminder: cup sets are first to ${BO3.to}, win by two, and ${BO3.cap} takes it. Win two sets to win the match.`; }
     }
-    else if (a === TO - 1 && b === TO - 1) line = pick(short() ? DAILY_DEUCE : CALL.deuce);
+    else if (o.foul) line = RALLY_CALL.nightRule[(G.night!.fouls - 1) % RALLY_CALL.nightRule.length];   // a night's rule broken: no dice
+    else if (!G.night && a === TO - 1 && b === TO - 1) line = pick(short() ? DAILY_DEUCE : CALL.deuce);
     else if (Math.max(a, b) >= TO - 1 && Math.abs(a - b) >= 1) line = pick(CALL.match);
     else if (us && toOn && !G.toWon) { G.toWon = true; line = CALL.timeout[talkN % CALL.timeout.length]; }   // the first point our timeout wins (no dice)
     else if (us && subOn) line = CALL.sub[(talkN + G.set) % CALL.sub.length];   // won in a sub's first rally (no dice)
@@ -1371,10 +1400,10 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
 
   /* ---------- flow (the page draws the overlays) ---------- */
-  function toMenu() { G.mode = 'menu'; G.venue = 'home'; G.daily = null; G.open = null; if (G.dbl) { G.dbl = null; makeActors(); } G.run = false; G.paused = false; G.benchNow = ''; G.setStyle = ''; G.mateNow = mateSel(); tick(''); call = ''; callT = 0; emit({ type: 'endReplay' }); }
+  function toMenu() { G.mode = 'menu'; G.venue = 'home'; G.daily = null; G.open = null; G.night = null; if (G.dbl) { G.dbl = null; makeActors(); } G.run = false; G.paused = false; G.benchNow = ''; G.setStyle = ''; G.mateNow = mateSel(); tick(''); call = ''; callT = 0; emit({ type: 'endReplay' }); }
   /** a story week is played where the league says (`VENUE_OF`); a quick match where the player picked, else at home */
-  function startMatch(club: Club, story: boolean, venue?: VenueId, daily?: Daily, bo3?: boolean, open?: OpenMatch, dbl?: DuoMatch) {
-    netAt = -1; G.open = open ?? null; G.dbl = dbl ?? null; const D = dbl ? ROUNDS[dbl.round] : open ? DIVISIONS[open.div] : null; covering = false; coverTold = false;
+  function startMatch(club: Club, story: boolean, venue?: VenueId, daily?: Daily, bo3?: boolean, open?: OpenMatch, dbl?: DuoMatch, night?: NightMatch) {
+    netAt = -1; G.open = open ?? null; G.dbl = dbl ?? null; G.night = night ?? null; const D = dbl ? ROUNDS[dbl.round] : open ? DIVISIONS[open.div] : null; covering = false; coverTold = false;
     if (daily) {   /* the daily rally: the day's dice from a clean clock, so the match opens the same for everyone */
       src = rng(daily.seed); clock = 0; B = null; lastB = null; toss = null; call = ''; callT = 0; tickT = 0; shake = 0; acc = 0; recAcc = 0;
       for (const k in downAt) delete downAt[k]; for (const k in K) K[k] = false;
@@ -1386,23 +1415,26 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.club = club; G.story = story; G.mode = 'match'; G.venue = venue && VENUES[venue] ? venue : story ? VENUE_OF[club.id] || 'home' : 'home';
     report = courtReport();
     adaptation = D ? D.adapt : clamp((seasonOf(club.id) - 1) / 8, 0, 1);
-    scout = daily ? 0 : (D ? D.scout : SCOUT.by[seasonOf(club.id)] ?? 0) * (SCOUT.floor + (1 - SCOUT.floor) * clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 10) / 15, 0, 1)); goldShare = dbl ? clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 25) / 16, 0, 1) : 0; seenServes = []; seenGuns = []; seenBlocks = []; scoutTold = 0;
+    scout = daily || night ? 0 : (D ? D.scout : SCOUT.by[seasonOf(club.id)] ?? 0) * (SCOUT.floor + (1 - SCOUT.floor) * clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 10) / 15, 0, 1)); goldShare = dbl ? clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 25) / 16, 0, 1) : 0; seenServes = []; seenGuns = []; seenBlocks = []; scoutTold = 0;
     G.spikes = { normal: 0, sunback: 0 }; G.sunTold = false; G.kudaTold = false; G.diveTold = false; G.dblockTold = false; G.feintTold = false; G.toLeft = 0; G.toUsed = false; G.toTold = false; G.toWon = false; clapAt = -1;
-    G.subUsed = false; G.subNext = false; G.benchNow = dbl ? '' : open ? open.bench : P.bench && P.bench !== P.mate ? P.bench : ''; G.iceLeft = 0; G.iceMate = ''; G.subOn = false; G.subTold = false; G.counterReady = false; G.rallyLeft = 0; G.rallyUsed = false; baseClub = club;
+    G.subUsed = false; G.subNext = false; G.benchNow = dbl || night ? '' : open ? open.bench : P.bench && P.bench !== P.mate ? P.bench : ''; G.iceLeft = 0; G.iceMate = ''; G.subOn = false; G.subTold = false; G.counterReady = false; G.rallyLeft = 0; G.rallyUsed = false; baseClub = club;
     G.bo3 = daily ? false : bo3 ?? (story && !!SEASON_BY_N[seasonOf(club.id)]?.bo3); G.set = 1; G.won = { us: 0, them: 0 }; G.scores = []; G.brk = null; G.setStyle = ''; G.setPtTold = false; G.lostLast = false;
     G.us = 0; G.them = 0; G.log = []; moodAt = -1e9; G.meterTold = false; G.chTold = false; G.setTold = false; blockTold = 0; G.sets = { normal: 0, high: 0, quick: 0 }; G.serve = 'us'; G.over = false; G.meter = 0; G.earned = 0; G.rally = 0; G.st = freshStats();
     timers = []; need = null; threat = null; ctrl = null; hist.length = 0; fx = [];
     G.mateNow = mateSel(); makeActors(); hud();
     G.meter = Math.min(4.5, P.drink * .6);   // 100PLUS: a head start on the Sepak meter (caps safely under 5 at platinum levels)
+    // a night's ticker is its rule: no tips for other moves, and no Sepak meter (so no Gunting)
+    if (night) { G.sunTold = G.kudaTold = G.diveTold = G.dblockTold = G.feintTold = G.toTold = G.subTold = G.meterTold = G.setTold = true; G.meter = 0; }
     const ch = story ? CHALLENGES[club.id] : null;
     const V = VENUES[G.venue], away = G.venue !== 'home';
-    if (away) { tick(G.venue === 'stadium' ? `Live from ${V.name}: ${G.bo3 ? 'the national inter-constituency cup' : 'a friendly under the big lights'}. ${G.bo3 ? `Best of three sets, each first to ${BO3.to}.` : V.txt}` : G.venue === 'tampines' || G.venue === 'ocbc' || G.venue === 'chiangmai' || (story && seasonOf(club.id) >= 7) ? `Tonight, at ${V.name}. ${V.txt}${G.bo3 ? ` Best of three sets, each first to ${BO3.to}.` : ''}` : `Away tonight, at ${V.name}. ${V.txt}`, 5); after(5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`${club.name} tonight. ${G.bo3 || !club.quick ? club.twist : club.quick}`, 5); }); }
+    if (night) tick(`Captain's night with ${club.cap}. ${night.txt}`, 7);
+    else if (away) { tick(G.venue === 'stadium' ? `Live from ${V.name}: ${G.bo3 ? 'the national inter-constituency cup' : 'a friendly under the big lights'}. ${G.bo3 ? `Best of three sets, each first to ${BO3.to}.` : V.txt}` : G.venue === 'tampines' || G.venue === 'ocbc' || G.venue === 'chiangmai' || (story && seasonOf(club.id) >= 7) ? `Tonight, at ${V.name}. ${V.txt}${G.bo3 ? ` Best of three sets, each first to ${BO3.to}.` : ''}` : `Away tonight, at ${V.name}. ${V.txt}`, 5); after(5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`${club.name} tonight. ${G.bo3 || !club.quick ? club.twist : club.quick}`, 5); }); }
     else tick(`${club.name} tonight. ${G.bo3 || !club.quick ? club.twist : club.quick}`, 5);
     if (ch) after(away ? 10.4 : 5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`Coach's challenge: ${ch.txt}`, 5); });
     const dg = G.daily;
     if (dg) after(away ? 10.4 : 5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`Today's goal: ${dg.goal.txt}${dg.paid ? ` +${dg.tier === 'champions' ? CHAMP_GOAL : DAILY_GOAL} coins.` : ' (practice)'}`, 5); });
     G.run = true; G.paused = false; sfx('whistle');
-    voiceAt = -1e9; serves = 0; pend = null; later = []; runUs = 0; runThem = 0; deficit = 0; moTold = new Set(); used = new Set(); talkN++; rv(dbl ? (dbl.cup && dbl.round === 3 ? 'duoFinal' : 'duoOpen') : open?.i === 0 ? 'openLeague' : open && legOf(open.i) ? 'openReturn' : 'open');
+    voiceAt = -1e9; serves = 0; pend = null; later = []; runUs = 0; runThem = 0; deficit = 0; moTold = new Set(); used = new Set(); talkN++; rv(night ? 'nightOpen' : dbl ? (dbl.cup && dbl.round === 3 ? 'duoFinal' : 'duoOpen') : open?.i === 0 ? 'openLeague' : open && legOf(open.i) ? 'openReturn' : 'open');
     const told = open?.known ? knownShort(open.known) : ''; if (told) after(5.2, () => { if (G.run && G.mode === 'match' && !G.over) tick(`They remember the first leg: ${told}. Do something else.`, 6); });
     after(.6, serve);
   }
@@ -1426,6 +1458,15 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     startMatch(duoClub(quick ?? cupRival(c!), round), false, 'home', undefined, false, undefined, { cup: !id, round, again: !id && lossesOf(c!) > 0 });
     return true;
   }
+  /** a Captain's night (`lib/takraw-nights.ts`): the captain's club at night strength, at the Block 92 void deck, first
+   *  to 7, with the night's one rule. Nothing is booked until it ends, so leaving costs nothing. False while it is locked */
+  function startNight(id: string) {
+    const n = nightOf(id); if (!n || !nightOpen(P.beaten, id) || G.run) return false;
+    startMatch(nightClub(nightClubOf(n), n), false, 'voiddeck', undefined, false, undefined, undefined, { id, rule: n.rule, txt: n.txt, foul: n.foul, fouls: 0, last: null });
+    return true;
+  }
+  /** the first night's screen has been explained */
+  const markNights = () => { (P.nights ??= freshNights()).told = true; save(); };
   /** points over the whole match: every finished cup set plus the one being played */
   const pts = () => { const fin = G.over || !!G.brk; let us = fin ? 0 : G.us, them = fin ? 0 : G.them; for (const [a, b] of G.scores) { us += a; them += b; } return { us, them }; };
   /** how far this match is toward a challenge stat */
@@ -1436,8 +1477,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     return G.st[stat as keyof Stats] ?? 0;
   }
   /** books the match the moment the last point lands, so closing the page during the replay keeps it */
-  function settle(): { won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number; bus: number; trophy?: number; open?: OpenResult; duo?: DuoResult } {
+  function settle(): { won: boolean; firstWin: boolean; newBest: (keyof Best)[]; challenge: ChallengeResult | null; daily?: DailyResult; stall: number; bus: number; trophy?: number; open?: OpenResult; duo?: DuoResult; night?: NightResult } {
     if (G.daily) return settleDaily(G.daily);
+    if (G.night) return settleNight(G.night);
     if (G.dbl) return settleDuo(G.dbl);
     if (G.open) return settleOpen(G.open);
     const won = G.bo3 ? G.won.us > G.won.them : G.us > G.them, c = G.club;
@@ -1485,6 +1527,14 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     save(); hud();
     return { won, firstWin: false, newBest: [], challenge: null, stall, bus: 0, ...(cabinet ? { trophy: cabinet } : {}), duo: { cup: b?.cup ?? null, state: b ? cupState(b.cup) : null, round: D.round, us: G.us, them: G.them, club: G.club.id, bonus, trophy, coins: G.earned } };
   }
+  /** a night's booking: its star for a win, and the star's coins the first time only. Points pay nothing, and nothing else
+   *  is booked: not the club's bests, the stall or the cabinet */
+  function settleNight(N: NightMatch) {
+    const won = G.us > G.them, d = (P.nights ??= freshNights()), b = bookNight(d, N.id, won);
+    P.coins += b.coins; G.earned += b.coins;
+    save(); hud();
+    return { won, firstWin: false, newBest: [], challenge: null, stall: 0, bus: 0, night: { ...b, id: N.id, us: G.us, them: G.them, fouls: N.fouls, stars: d.stars.length } };
+  }
   /** the daily's booking: the paid go pays its bonuses and goes in the streak; practice pays nothing. Neither touches the club's bests (a game to 11 is not a match to 21). */
   function settleDaily(D: DailyMatch) {
     const won = G.us > G.them, got = challengeGot(D.goal.stat), goal = got >= D.goal.n && (D.goal.stat !== 'margin' || won);
@@ -1507,6 +1557,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.run = false; emit({ type: 'endReplay' }); sfx(res.won ? 'cheer' : 'groan', 2);
     if (res.open?.cup) { const a = RALLY_CALL.openTrophy; emit({ type: 'voice', line: a[talkN % a.length] }); }
     if (res.duo?.trophy) emit({ type: 'voice', line: RALLY_CALL.duoTrophy[0] });
+    if (res.night?.first) emit({ type: 'voice', line: res.night.all ? RALLY_CALL.nightAll[0] : RALLY_CALL.nightStar[(res.night.stars - 1) % RALLY_CALL.nightStar.length] });
     emit({ type: 'result', ...res });
   }
   function setPaused(on: boolean) { if (on && (!G.run || G.over)) return; G.paused = on; if (on) for (const k in K) K[k] = false; }
@@ -1551,7 +1602,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** a sub can be called: a match on, with a teammate on the bench */
   const subOpen = () => G.mode === 'match' && G.run && !G.over && benchOpen() && !!benchMate();
   /** with a bench teammate picked, the Teammate tab's picks wait until the match is over: the sub is the way to swap */
-  const benchLocked = () => (!!G.benchNow || !!G.open || !!G.dbl) && G.mode === 'match' && G.run && !G.over;
+  const benchLocked = () => (!!G.benchNow || !!G.open || !!G.dbl || !!G.night) && G.mode === 'match' && G.run && !G.over;
   /** the sub's first use is taught once a match (at a set break, or after 12 points), until one has been made */
   const subTeach = () => G.mode === 'match' && !duo() && benchOpen() && !P.sub && !G.subTold && !G.subUsed;
   const subTeachTxt = () => { const b = benchMate(); return b ? `New: the sub. ${b.name} is on your bench: ${HINT.sub}.` : `New: the bench. Pick a second teammate for the bench in the Teammate tab, then ${HINT.sub}.`; };
@@ -1581,7 +1632,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   }
 
   /* ---------- training drills ---------- */
-  function startDrills(i: number) { G.mode = 'drill'; G.counterReady = false; G.rallyUsed = false; G.rallyLeft = 0; G.brk = null; G.over = false; G.paused = false; G.daily = null; G.open = null; G.dbl = null; G.story = false; G.club = CLUBS[1]; G.venue = 'home'; G.skipped = i > 0; }
+  function startDrills(i: number) { G.mode = 'drill'; G.counterReady = false; G.rallyUsed = false; G.rallyLeft = 0; G.brk = null; G.over = false; G.paused = false; G.daily = null; G.open = null; G.dbl = null; G.night = null; G.story = false; G.club = CLUBS[1]; G.venue = 'home'; G.skipped = i > 0; }
   function drillsReady(i: number) { G.mateNow = mateSel(); makeActors(); G.meter = 0; drillIntro(i); }
   /** Training is DRILLS; index DRILLS.length is the kuda drill (season four), played on its own */
   const drillAt = (i: number) => TRAINING[i];
@@ -1743,8 +1794,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     P.coins -= TRAIN_COSTS[lv]; P.train[id] = lv + 1; sfx('coin'); save(); return true;
   }
   function setSetting(k: 'assist' | 'sound' | 'voice' | 'replays', v: boolean) { P[k] = v; save(); }
-  function reset() { if (G.open || G.dbl) leave();   // an Open match has no league to go back to
-    Object.assign(P, freshSave(), { assist: P.assist, sound: P.sound, voice: P.voice, replays: P.replays }); delete P.raga; delete P.daily; delete P.champDaily; delete P.pairs; delete P.open; delete P.doubles; save(); hud(); }
+  function reset() { if (G.open || G.dbl || G.night) leave();   // an Open match has no league to go back to
+    Object.assign(P, freshSave(), { assist: P.assist, sound: P.sound, voice: P.voice, replays: P.replays }); delete P.raga; delete P.daily; delete P.champDaily; delete P.pairs; delete P.open; delete P.doubles; delete P.nights; save(); hud(); }
 
   /* ---------- input ---------- */
   function keyDown(code: string, repeat = false) { if (!K[code] && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) feintKey(code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); if (code === 'Space' && !repeat) press(); if (code === 'KeyX' && !repeat) sunback(); if (code === 'KeyT' && !repeat) timeout(); if (code === 'KeyC' && !repeat) curveServe(); if (code === 'KeyR' && !repeat) capRally();
@@ -1769,7 +1820,8 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       to: { open: timeoutOpen(), used: G.toUsed, left: G.toLeft }, feintOpen: feintOpen(), commitOpen: commitOpen(),
       curveOpen: curveOpen(), counterOpen: counterOpen(), counterReady: G.counterReady, capRally: { open: rallyOpen(), used: G.rallyUsed, left: G.rallyLeft },
       sub: { open: subOpen(), used: G.subUsed, next: G.subNext, ice: G.iceLeft, bench: inBenchMatch() ? G.benchNow : P.bench, mate: G.mateNow.id, pose: A.mate ? poseOf(A.mate) : null, guess: G.club.p.guess },
-      ...(G.dbl ? { dbl: { ...G.dbl, cover: covering && ctrl ? { ...coverSpot(ctrl), k: ctrl } : null, up: theirUp().k, enzo: { x: A.enzo.x, z: A.enzo.z, pose: poseOf(A.enzo) } } } : {}) };
+      ...(G.dbl ? { dbl: { ...G.dbl, cover: covering && ctrl ? { ...coverSpot(ctrl), k: ctrl } : null, up: theirUp().k, enzo: { x: A.enzo.x, z: A.enzo.z, pose: poseOf(A.enzo) } } } : {}),
+      ...(G.night ? { night: { ...G.night, touch, lastName: typeof G.night.last === 'number' ? LANE_NAME[G.night.last] : G.night.last } } : {}) };
   }
   /* ---------- the crowd ---------- */
   let moodAt = -1e9, moodUs = true, moodFor = 0, moodStand = false, clapAt = -1;
@@ -1821,7 +1873,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     set beforeStep(f: (() => void) | null) { beforeStep = f; },
     mateSel, kitSpr, step, advance, viewNow, trailFrom, marks, crowd, snapshot,
     press, sunback, timeout, curveServe, capRally, sub, subOpen, benchOpen, benchMate, benchLocked, setBench, sunOpen, kudaOpen, diveOpen, dblockOpen, timeoutOpen, feintOpen, commitOpen, curveOpen, counterOpen, rallyOpen, keyDown, keyUp, releaseKeys,
-    toMenu, startMatch, startOpen, startDoubles, duoOpen, setPaused, leave,
+    toMenu, startMatch, startOpen, startDoubles, duoOpen, startNight, markNights, nightsOpen: () => nightsOpen(P.beaten), setPaused, leave,
     startDrills, drillsReady, drillStart, drillSkip, drillDone,
     setMate, shoeClick, shoeState, buyUpgrade, trainMate, proOpen, setSetting, reset, cupOpen, aseanOpen, islandsOpen, worldOpen, kingsOpen, markKings, kingsWon, mateOpen, seaOpen: kingsWon, markSea, asiaOpen: benchOpen, markAsia, asiaWon, tourOpen: asiaWon, markTour, tourWon, olympicOpen: tourWon, markOlympic, olympicWon, legendsOpen: olympicWon, markLegends,
     /** what the kit and training add up to, for the tests */
