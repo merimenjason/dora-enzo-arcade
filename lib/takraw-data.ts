@@ -123,16 +123,8 @@ export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>>
   lining: { base: 'adidas', accent: '#ff3d5a' },
   nike: { base: 'pro', accent: '#7cf7ff' },
 };
-/** season 10–12 clubs still drawn with another club's paintings, until their own are finished */
-export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
-  // Season 10 rivals (ISTAF World Tour)
-  // Season 11 rivals (Olympic Exhibition)
-  eagle: { base: 'heron' },
-  // Season 12 rivals (World Legends Homecoming)
-  dragon: { base: 'komodo' },
-  garuda: { base: 'peacock' },
-  worldxi: { base: 'elephant' },
-};
+/** clubs drawn with another club's paintings (none now: every season 10–12 club has its own) */
+export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {};
 /** the owned items that sit by the bench on court, from the side panel's own paintings */
 export const PROPS: UpgradeId[] = ['drink', 'balm', 'milo'];
 
@@ -1096,7 +1088,7 @@ export const OLYMPIC: Club[] = [
   quick:'Outback bounce: springy twin hitters with sharp placement.',
   p:{dig:0.96, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.285, aim:0.97, spd:5.15, twoHitters:true, power:.18},
   sets:[{txt:'Set two: the Kangaroos switch to soft drops and drifting lanes.', p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.42, spikeT:0.295, aim:0.985, spd:5.2, retarget:true, power:.15}}]},
- {id:'eagle', name:'Denver Golden Eagles', short:'Eagles', spr:'eagle', hm:1.58, col:'#b8860b', cap:'Elena', capImg:'/takraw/cap-heron.jpg',
+ {id:'eagle', name:'Denver Golden Eagles', short:'Eagles', spr:'eagle', hm:1.58, col:'#b8860b', cap:'Elena', capImg:'/takraw/cap-eagle.jpg',
   twist:'High altitude: set one has steep serves and greedy blockers; set two unleashes relentless power spikes.',
   quick:'High altitude: steep serves and greedy blockers.',
   p:{dig:0.975, srv:.985, guess:.91, stuff:.91, err:.003, drop:.18, spikeT:0.28, aim:0.98, spd:5.2, steep:true, commit:true, power:.15},
@@ -1175,12 +1167,12 @@ CHALLENGES.lion = { txt: 'Olympic gold in style: win the final by 6 or more acro
    Toa Payoh CC floodlights. Best of three sets, multi-set styles, playing once again as Toa Payoh CC (`sg: false`).
    The one new thing is Captain's Rally (R or button, once a match). Juma joins; Trophy cabinet & Nike Air Zoom Hyperace open. */
 export const LEGENDS: Club[] = [
- {id:'dragon', name:'Kuala Lumpur Legends', short:'KL Legends', spr:'dragon', hm:1.48, col:'#1e8f68', cap:'Datuk Zain', capImg:'/takraw/cap-komodo.jpg',
+ {id:'dragon', name:'Kuala Lumpur Legends', short:'KL Legends', spr:'dragon', hm:1.48, col:'#1e8f68', cap:'Datuk Zain', capImg:'/takraw/cap-dragon.jpg',
   twist:'Classic mastery: set one weaves steep serves and soft drops; set two unleashes twin hitters. Fire up Captain’s Rally (R) when the crowd roars!',
   quick:'Classic mastery: steep serves, soft drops and surgical placement.',
   p:{dig:0.98, srv:.985, guess:.92, stuff:.9, err:.0025, drop:.42, spikeT:0.275, aim:0.985, spd:5.2, steep:true, power:.18},
   sets:[{txt:'Set two: the KL Legends unleash twin hitters down both sidelines.', p:{dig:0.98, srv:.985, guess:.93, stuff:.92, err:.0025, drop:.18, spikeT:0.255, aim:0.988, spd:5.25, twoHitters:true, steep:true, power:.35}}]},
- {id:'garuda', name:'Bangkok Royal Garudas', short:'Garudas', spr:'garuda', hm:1.45, col:'#c92a42', cap:'Somchai', capImg:'/takraw/cap-peacock.jpg',
+ {id:'garuda', name:'Bangkok Royal Garudas', short:'Garudas', spr:'garuda', hm:1.45, col:'#c92a42', cap:'Somchai', capImg:'/takraw/cap-garuda.jpg',
   twist:'Royal wings: set one pairs greedy blockers with fakes; set two unleashes pure power spikes.',
   quick:'Royal wings: greedy blockers and razor-sharp fakes.',
   p:{dig:0.985, srv:.99, guess:.94, stuff:.93, err:.002, drop:.22, spikeT:0.265, aim:0.985, spd:5.3, commit:true, fake:.48, power:.2},
@@ -1191,7 +1183,7 @@ export const LEGENDS: Club[] = [
   p:{dig:0.994, srv:.99, guess:.95, stuff:.94, err:.0015, drop:.24, spikeT:0.265, aim:0.988, spd:5.35, power:.25, fake:.42},
   sets:[{txt:'Set two: the Asia All-Stars switch to greedy blockers and drifting lanes.', p:{dig:0.99, srv:.99, guess:.96, stuff:.95, err:.0015, drop:.22, spikeT:0.25, aim:0.99, spd:5.35, commit:true, retarget:true, steep:true}},
    {txt:'Set three: the Asia All-Stars play at full all-star tempo!', p:{dig:0.994, srv:.99, guess:.97, stuff:.96, err:.001, drop:.22, spikeT:0.24, aim:0.99, spd:5.4, power:.48, fake:.45, twoHitters:true}}]},
- {id:'worldxi', name:'World Legends Regu', short:'World Legends', spr:'worldxi', hm:1.6, col:'#d4a017', cap:'Grandmaster Somsak', capImg:'/takraw/cap-elephant.jpg',
+ {id:'worldxi', name:'World Legends Regu', short:'World Legends', spr:'worldxi', hm:1.6, col:'#d4a017', cap:'Grandmaster Somsak', capImg:'/takraw/cap-worldxi.jpg',
   twist:'The Grand Homecoming Final under the Toa Payoh lights: every style in takraw across three sets. Save Captain’s Rally (R) for the crunch!',
   quick:'The Grandmasters of world takraw: every skill at its peak.',
   p:{dig:0.994, srv:.992, guess:.96, stuff:.95, err:.001, drop:.22, spikeT:0.25, aim:0.99, spd:5.38, power:.5, fake:.48, twoHitters:true},
