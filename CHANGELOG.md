@@ -12,6 +12,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Takraw**: late-season rivals and Open rivals forget what you did a few points ago. A serve, Gunting or block they saw more than 6 points back no longer counts (8 in the Open's National division, 10 in World), and a serve they have never seen is read a little less.
+
 - **Takraw**: the Denver Golden Eagles, the KL Legends (dragon), the Royal Garudas and the World Legends Regu now have their own paintings, with every pose and a captain portrait each, so every club in seasons 10–12 is painted. They used to borrow another team's.
 
 - **Takraw**: the Bison, the Gallic Roosters and the Asia All-Stars (phoenix) now have their own paintings, with every pose and a captain portrait each. They used to borrow another team's.
