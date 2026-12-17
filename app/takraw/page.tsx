@@ -23,18 +23,22 @@ import { OpenCard, OpenDone, OpenMatchCard, OpenSquad, openMenuLine } from './op
 import { ROUNDS, cupRival, freshDuo, roundOf, startCup } from '@/lib/takraw-doubles';
 import type { DuoResult } from '@/lib/takraw-game';
 import { DuoCard, DuoDone, DuoHow, DuoQuick, duoMenuLine } from './doubles';
+import { LANE_NAME, NIGHTS, nightClubOf, nightOf, nightOpen } from '@/lib/takraw-nights';
+import type { NightResult } from '@/lib/takraw-game';
+import { NightCard, NightDone, NightHow, NightStrip, NightsList, nightsMenuLine } from './nights';
 import './takraw.css';
 
 type Over =
   | { k: 'skillDone'; i: number }
-  | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string; daily?: boolean; open?: boolean; duo?: boolean }
+  | { k: 'menu' } | { k: 'league' } | { k: 'quick' } | { k: 'loading'; title: string; text: string; daily?: boolean; open?: boolean; duo?: boolean; night?: boolean }
   | { k: 'talk'; lines: Line[]; i: number; twist: string; chal?: string; venue?: VenueId; done: () => void }
   | { k: 'result'; won: boolean; story: boolean; club: Club; us: number; them: number; sets: [number, number][] | null; earned: number; stall: number; bus: number; trophy: number; firstWin: boolean; st: Stats; best: Best; newBest: (keyof Best)[]; challenge: ChallengeResult | null }
   | { k: 'finale' } | { k: 'cupFinale' } | { k: 'aseanFinale' } | { k: 'kuda' } | { k: 'kudaDone'; first: boolean } | { k: 'islandFinale' } | { k: 'dive' } | { k: 'diveDone'; first: boolean } | { k: 'worldFinale' } | { k: 'dblock' } | { k: 'dblockDone'; first: boolean } | { k: 'kingsFinale' } | { k: 'timeout' } | { k: 'seaFinale' } | { k: 'asiaFinale' } | { k: 'bench' } | { k: 'feint' } | { k: 'feintDone'; first: boolean } | { k: 'tourFinale' } | { k: 'curve' } | { k: 'olympicFinale' } | { k: 'counter' } | { k: 'legendsFinale' } | { k: 'tourCup'; season: 13 | 14 } | { k: 'rally' } | { k: 'tactics' } | { k: 'pause' } | { k: 'drill'; i: number } | { k: 'drilldone'; first: boolean; skipped: boolean }
   | { k: 'raga' } | { k: 'ragaDone'; r: RagaResult }
   | { k: 'daily' } | { k: 'dailyDone'; r: DailyResult; day: Daily }
   | { k: 'open' } | { k: 'openSquad' } | { k: 'openMatch' } | { k: 'openDone'; r: OpenResult; st: Stats }
-  | { k: 'duo' } | { k: 'duoHow'; club?: string } | { k: 'duoQuick' } | { k: 'duoDone'; r: DuoResult; st: Stats };
+  | { k: 'duo' } | { k: 'duoHow'; club?: string } | { k: 'duoQuick' } | { k: 'duoDone'; r: DuoResult; st: Stats }
+  | { k: 'nights' } | { k: 'night'; id: string } | { k: 'nightHow'; id: string } | { k: 'nightDone'; r: NightResult };
 type Tab = 'team' | 'kit' | 'set';
 declare global { interface Window { __tk?: () => unknown; __tkBot?: () => void; __tkNow?: () => number } }
 /** the time for the daily rally: the test hook `window.__tkNow` can stand in for the clock */
@@ -95,6 +99,7 @@ export default function TakrawPage() {
       else if (e.type === 'result' && e.daily && G.G.daily) setOver({ k: 'dailyDone', r: e.daily, day: G.G.daily });
       else if (e.type === 'result' && e.open) setOver({ k: 'openDone', r: e.open, st: { ...G.G.st } });
       else if (e.type === 'result' && e.duo) setOver({ k: 'duoDone', r: e.duo, st: { ...G.G.st } });
+      else if (e.type === 'result' && e.night) setOver({ k: 'nightDone', r: e.night });
       else if (e.type === 'result') setOver({ k: 'result', won: e.won, story: G.G.story, club: G.G.club, us: G.G.bo3 ? G.G.won.us : G.G.us, them: G.G.bo3 ? G.G.won.them : G.G.them, sets: G.G.bo3 ? G.G.scores.map((x) => [x[0], x[1]] as [number, number]) : null, earned: G.G.earned, stall: e.stall, bus: e.bus, trophy: e.trophy ?? 0, firstWin: e.firstWin, st: { ...G.G.st }, best: { ...G.P.bests[G.G.club.id] }, newBest: e.newBest, challenge: e.challenge });
       else if (e.type === 'drillComplete') { const d = G.G.drill; setTimeout(() => { if (G.G.mode === 'drill' && G.G.drill === d) { G.drillDone(e.i); flush(); } }, 1300); }
       else if (e.type === 'drillIntro') setOver({ k: 'drill', i: e.i });
@@ -189,6 +194,20 @@ export default function TakrawPage() {
     if (!G.startDoubles(club)) { duoCard(); return; }
     setBugS(true); closeBox(); flush();
   };
+  /* Captain's nights: the list of twelve, the night's card, the one short card before the first night, the match, the result */
+  const nightsCard = () => { if (g().G.mode !== 'menu') { g().toMenu(); setBugS(false); } flush(); setOver({ k: 'nights' }); };
+  const nightPlay = async (id: string, told = false) => {
+    audioOn(); const G = g(), n = nightOf(id); if (!n || !nightOpen(G.P.beaten, id)) { nightsCard(); return; }
+    if (G.G.mode !== 'menu') { G.toMenu(); setBugS(false); }
+    if (!G.P.nights?.told && !told) { setOver({ k: 'nightHow', id }); return; }
+    G.markNights();
+    const c = nightClubOf(n);
+    soundRef.current?.preload(matchTalkClips(c.id, 'voiddeck'));
+    setOver({ k: 'loading', night: true, title: 'Loading…', text: `Captain’s night: ${c.cap} and the ${c.short}, under the Block 92 lights.` });
+    await Promise.all([loadSet(need4(c), POSES), loadVenue('voiddeck')]);
+    if (!G.startNight(id)) { nightsCard(); return; }
+    setBugS(true); closeBox(); flush();
+  };
   const finale = () => setOver({ k: 'finale' });
   const cupFinale = () => setOver({ k: 'cupFinale' });
   const aseanFinale = () => setOver({ k: 'aseanFinale' });
@@ -234,7 +253,7 @@ export default function TakrawPage() {
     if (!G.G.run || G.G.over) return;
     G.setPaused(true); hold(true); setOver({ k: 'pause' });
   };
-  const leave = () => { soundRef.current?.hold(false); const daily = !ragaRef.current && !!g().G.daily, open = !ragaRef.current && !!g().G.open, duo = !ragaRef.current && !!g().G.dbl; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); if (open) setOver({ k: 'open' }); if (duo) setOver({ k: 'duo' }); };
+  const leave = () => { soundRef.current?.hold(false); const daily = !ragaRef.current && !!g().G.daily, open = !ragaRef.current && !!g().G.open, duo = !ragaRef.current && !!g().G.dbl, night = !ragaRef.current && !!g().G.night; if (!ragaRef.current) g().leave(); menu(); if (daily) setOver({ k: 'daily' }); if (open) setOver({ k: 'open' }); if (duo) setOver({ k: 'duo' }); if (night) setOver({ k: 'nights' }); };
 
   /* ---------- the engine, the loop and the keys ---------- */
   useEffect(() => {
@@ -377,6 +396,9 @@ export default function TakrawPage() {
 
   /* ---------- side panel ---------- */
   useEffect(() => { tabRef.current = tabSel; }, [tabSel]);
+  /** a Captain's night: the rule strip flashes red for a moment each time the rule bites */
+  const nightFouls = gRef.current?.G.night?.fouls ?? 0, foulsRef = useRef(0), [nightBit, setNightBit] = useState(false);
+  useEffect(() => { const was = foulsRef.current; foulsRef.current = nightFouls; if (nightFouls <= was) return; setNightBit(true); const t = setTimeout(() => setNightBit(false), 1800); return () => clearTimeout(t); }, [nightFouls]);
   const G = gRef.current, P = G?.P;
   const armReset = () => { setResetArm(true); setTimeout(() => setResetArm(false), 4000); };
 
@@ -461,6 +483,7 @@ export default function TakrawPage() {
             <button className={`tk-mode${P.drills ? ' tk-go' : ''}`} id="mStory" type="button" onClick={() => { audioOn(); league(); }}><strong>{P.beaten.gecko ? 'Story' : 'Night league'}</strong><small>{prog}</small><em>Story</em></button>
             {(() => { const m = openMenuLine(P); return <button className="tk-mode" id="mOpen" type="button" disabled={!m.open} onClick={() => { audioOn(); openCard(); }}><strong>Toa Payoh Open</strong><small id="mOpenTxt">{m.txt}</small><em>{m.go}</em></button>; })()}
             {(() => { const m = duoMenuLine(P); return <button className="tk-mode" id="mDoubles" type="button" disabled={!m.open} onClick={() => { audioOn(); duoCard(); }}><strong>Doubles</strong><small id="mDoublesTxt">{m.txt}</small><em>{m.go}</em></button>; })()}
+            {(() => { const m = nightsMenuLine(P); return <button className="tk-mode" id="mNights" type="button" disabled={!m.open} onClick={() => { audioOn(); nightsCard(); }}><strong>Captain’s nights</strong><small id="mNightsTxt">{m.txt}</small><em>{m.go}</em></button>; })()}
             {(() => { const d = dailyMenuLine(P, now || nowMs()); return <button className="tk-mode" id="mDaily" type="button" onClick={() => { audioOn(); setOver({ k: 'daily' }); }}><strong>Daily rally</strong><small id="mDailyTxt">{d.txt}</small><em>{d.done ? 'Done ✓' : 'Play'}</em></button>; })()}
             <button className="tk-mode" id="mQuick" type="button" onClick={() => { audioOn(); quick(); }}><strong>Quick match</strong><small>One match, first to 21, against any club.</small><em>Play</em></button>
             <button className={`tk-mode${P.drills ? '' : ' tk-go'}`} id="mDrill" type="button" onClick={() => { audioOn(); startDrills(0); }}><strong>Training with Cikgu Salleh</strong><small>{P.beaten.snowmonkey ? 'Choose a new skill or practise the basics.' : P.drills ? 'Done. Run the drills again any time.' : 'Seven short drills, one move each. Start here.'}</small><em>{P.drills ? 'Redo' : 'Start'}</em></button>
@@ -624,12 +647,13 @@ export default function TakrawPage() {
         <div className="tk-row"><button className="tk-go" type="button" id="kT" onClick={kudaDrill}>Try the kuda drill</button><button type="button" id="kL" onClick={league}>To the league</button></div></>;
       case 'kudaDone': return <><div className="tk-talk"><img src="/takraw/coach.jpg" alt="" /><div><p className="tk-who">Cikgu Salleh</p><p className="tk-line">Three kuda serves. Fast and flat, just like the Thais. Now use it against the Tarsiers.</p></div></div>
         <div className="tk-row"><button className="tk-go" type="button" id="dL" onClick={league}>To the invitational</button><button type="button" id="kR" onClick={kudaDrill}>Again</button><button type="button" id="dM" onClick={menu}>Menu</button></div></>;
-      case 'pause': { const RG = ragaRef.current, D = !RG && G.G.mode === 'match' ? G.G.daily : null, O = !RG && G.G.mode === 'match' ? G.G.open : null, W = !RG && G.G.mode === 'match' ? G.G.dbl : null;
-        return <><h2>Paused</h2><p>{RG ? `Sepak raga circle · ${RG.R.score} points, ${RG.R.touches} touches` : G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${D ? 'Daily rally · ' : O ? `Toa Payoh Open, match ${O.i + 1} of ${OPEN.matches} · ` : W ? `${W.cup ? `Doubles Cup, ${ROUNDS[W.round].name.toLowerCase()}` : 'Quick doubles'} · ` : ''}${G.G.club.name} · ${G.G.bo3 ? `Set ${G.G.set} · sets ${G.G.won.us}–${G.G.won.them} · ` : ''}${G.G.us}–${G.G.them}`}</p>
+      case 'pause': { const RG = ragaRef.current, D = !RG && G.G.mode === 'match' ? G.G.daily : null, O = !RG && G.G.mode === 'match' ? G.G.open : null, W = !RG && G.G.mode === 'match' ? G.G.dbl : null, NN = !RG && G.G.mode === 'match' ? G.G.night : null;
+        return <><h2>Paused</h2><p>{RG ? `Sepak raga circle · ${RG.R.score} points, ${RG.R.touches} touches` : G.G.mode === 'drill' ? 'Training with Cikgu Salleh.' : `${D ? 'Daily rally · ' : O ? `Toa Payoh Open, match ${O.i + 1} of ${OPEN.matches} · ` : W ? `${W.cup ? `Doubles Cup, ${ROUNDS[W.round].name.toLowerCase()}` : 'Quick doubles'} · ` : NN ? 'Captain’s night · ' : ''}${G.G.club.name} · ${G.G.bo3 ? `Set ${G.G.set} · sets ${G.G.won.us}–${G.G.won.them} · ` : ''}${G.G.us}–${G.G.them}`}</p>
         {!RG && G.G.mode === 'match' && G.G.setStyle && <p className="tk-twist" id="pStyle"><strong>Set {G.G.set} style</strong> {G.G.setStyle}</p>}
         {D && <p className={`tk-twist tk-chal${D.paid ? '' : ' tk-chal-ok'}`} id="pDaily"><strong>{D.paid ? 'Today’s go' : 'Practice'}</strong> {D.paid ? 'Leaving now counts as a loss and ends your streak. Resume to play it out.' : 'Leaving costs nothing: today’s go is already played.'}</p>}
         {O && <p className="tk-twist tk-chal tk-chal-ok" id="pOpen"><strong>The Open</strong> Leaving costs nothing: this match has not counted, and you can play it again from the table.</p>}
         {W && <p className="tk-twist tk-chal tk-chal-ok" id="pDuo"><strong>{W.cup ? 'The Doubles Cup' : 'Doubles'}</strong> Leaving costs nothing: this match has not counted{W.cup ? ', and you can play it again' : ''}.</p>}
+        {NN && <p className="tk-twist tk-chal tk-chal-ok" id="pNight"><strong>Tonight’s rule</strong> {NN.txt} Leaving costs nothing: the night has not counted.</p>}
         {!RG && <details className="tk-pctrl" id="pCtrl"><summary>Controls</summary><ul>
           <li><kbd>← → ↑ ↓</kbd> / <kbd>WASD</kbd> run (stand in the white ring to play automatically; gold middle = perfect)</li>
           <li><kbd>Space</kbd> toss serve · call spike · block · skip replay</li>
@@ -660,6 +684,11 @@ export default function TakrawPage() {
       case 'duo': return <DuoCard key={`${P.doubles?.cur?.n ?? 0}-${P.doubles?.cur?.res.length ?? 0}`} P={P} onDraw={duoDraw} onPlay={() => duoPlay()} onQuick={() => setOver({ k: 'duoQuick' })} onAbandon={() => { delete P.doubles!.cur; save(); redraw(); }} onBack={() => { focusRef.current = 'mDoubles'; menu(); }} />;
       case 'duoHow': return <DuoHow onPlay={() => duoPlay(over.club, true)} onBack={() => setOver({ k: over.club ? 'duoQuick' : 'duo' })} />;
       case 'duoQuick': return <DuoQuick P={P} onPick={(id) => duoPlay(id)} onBack={() => setOver({ k: 'duo' })} />;
+      case 'nights': return <NightsList P={P} onPick={(id) => setOver({ k: 'night', id })} onBack={menu} />;
+      case 'night': return <NightCard P={P} id={over.id} onPlay={() => nightPlay(over.id)} onBack={() => setOver({ k: 'nights' })} />;
+      case 'nightHow': return <NightHow onPlay={() => nightPlay(over.id, true)} onBack={() => setOver({ k: 'night', id: over.id })} />;
+      case 'nightDone': { const i = NIGHTS.findIndex((n) => n.id === over.r.id), nx = NIGHTS.slice(i + 1).find((n) => nightOpen(P.beaten, n.id) && !P.nights?.stars.includes(n.id)) ?? null;
+        return <NightDone r={over.r} onAgain={() => nightPlay(over.r.id)} next={nx?.id ?? null} onNext={() => nx && setOver({ k: 'night', id: nx.id })} onList={nightsCard} />; }
       case 'duoDone': return <DuoDone r={over.r} st={over.st} onNext={duoCard} onAgain={() => duoPlay(over.r.club)} onBack={duoCard} />;
       case 'drill': {
         const solo = over.i >= DRILLS.length, d = TRAINING[over.i];
@@ -708,6 +737,7 @@ export default function TakrawPage() {
     }
     if ((gs?.open && gs.mode === 'match') || over?.k === 'open' || over?.k === 'openSquad' || over?.k === 'openMatch' || over?.k === 'openDone' || (over?.k === 'loading' && over.open)) return `Toa Payoh Open · ${DIVISIONS[over?.k === 'open' && P?.open?.cur?.closed ? P.open.cur.div : P?.open?.cur?.div ?? P?.open?.div ?? 0].name} division · one game to 11, win by two`;
     if (duoOn) return 'Doubles · two against two, the full court · one game to 11, win by two';
+    if ((gs?.night && gs.mode === 'match') || over?.k === 'nights' || over?.k === 'night' || over?.k === 'nightHow' || over?.k === 'nightDone' || (over?.k === 'loading' && over.night)) return 'Captain’s nights · the Blk 92 void deck · one rule a night · first to 7';
     const overSeason: Partial<Record<Over['k'], number>> = { legendsFinale: 12, rally: 12, olympicFinale: 11, counter: 11, tourFinale: 10, curve: 10, asiaFinale: 9, bench: 9, seaFinale: 8, feint: 8, feintDone: 8, kingsFinale: 7, timeout: 7, worldFinale: 6, dblock: 6, dblockDone: 6, islandFinale: 5, dive: 5, aseanFinale: 4, kuda: 4 };
     const drillSeason: Record<string, number> = { feint: 8, dblock: 6, dive: 5, kuda: 4 };
     const os = over?.k === 'tourCup' ? over.season : over ? overSeason[over.k] : undefined;
@@ -734,14 +764,14 @@ export default function TakrawPage() {
               <canvas id="cv" ref={cvRef} width={1536} height={1024} aria-label="The court from behind your baseline: your regu near, the rival club beyond the net" />
               <div className={`tk-bug${gs?.bo3 && gs.mode === 'match' ? ' tk-bo3' : ''}`} id="bug" hidden={!bug}>
                 {G?.matchPoint() && !replay && !over && !ragaOn && <strong className="tk-pressure">Match point</strong>}
-                <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `${gs.daily.tier === 'champions' ? (gs.daily.paid ? 'Champions daily' : 'Champions practice') : (gs.daily.paid ? 'Daily rally' : 'Daily practice')} · ${gs.daily.date.split('-').reverse().join('-')}` : gs.open ? `Toa Payoh Open · ${gs.open.i + 1} of ${OPEN.matches}` : gs.dbl ? (gs.dbl.cup ? `Doubles Cup · ${ROUNDS[gs.dbl.round].name}` : 'Quick doubles') : gs.story ? (ssn > 1 ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, ssn > 1 ? 2 : 1).join(' · ') : gs.venue === 'stadium' ? 'Stadium friendly' : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : P?.beaten.gecko ? 'Toa Payoh CC' : 'Toa Payoh CC · night league'}</div>
+                <div className="tk-top" id="bugTop">{gs ? (gs.daily && gs.mode === 'match' ? `${gs.daily.tier === 'champions' ? (gs.daily.paid ? 'Champions daily' : 'Champions practice') : (gs.daily.paid ? 'Daily rally' : 'Daily practice')} · ${gs.daily.date.split('-').reverse().join('-')}` : gs.open ? `Toa Payoh Open · ${gs.open.i + 1} of ${OPEN.matches}` : gs.dbl ? (gs.dbl.cup ? `Doubles Cup · ${ROUNDS[gs.dbl.round].name}` : 'Quick doubles') : gs.night && gs.mode === 'match' ? `Captain’s night ${NIGHTS.findIndex((n) => n.id === gs.night!.id) + 1} · first to 7` : gs.story ? (ssn > 1 ? '' : 'Night league · ') + STORY[gs.club.id].title.split(' · ').slice(0, ssn > 1 ? 2 : 1).join(' · ') : gs.venue === 'stadium' ? 'Stadium friendly' : gs.venue !== 'home' ? 'Away friendly' : 'Toa Payoh CC · friendly') : P?.beaten.gecko ? 'Toa Payoh CC' : 'Toa Payoh CC · night league'}</div>
                 {gs && gs.mode === 'match' && gs.venue !== 'home' && <div className="tk-vrow" id="bugVenue">{VENUE_TAG[gs.venue] ?? (gs.story && ssn === 7 ? 'King’s Cup' : 'Away')} · {gs.story && ssn === 7 && gs.venue === 'bangkok' ? 'Bangkok' : VENUES[gs.venue].short}</div>}
                 {gs?.bo3 && gs.mode === 'match' && <div className="tk-setrow" id="bugSet"><span>Set {gs.set} of 3 · to {BO3.to}</span><span className="tk-setcols"><i>Sets</i><i>Pts</i></span></div>}
                 <div className="tk-row"><span className="tk-sw" style={{ background: 'var(--us)' }} /><span id="usName">{gs?.bo3 && gs.mode === 'match' ? usTeam : gs?.dbl ? 'Dora · Enzo' : `Dora · Enzo · ${gs?.mateNow.name ?? 'Tupai'}`}</span><span className="tk-srv" id="usSrv" style={{ visibility: gs?.serve === 'us' ? 'visible' : 'hidden' }} />{gs?.bo3 && gs.mode === 'match' && <i className="tk-setw" id="usSets" title="Sets won">{gs.won.us}</i>}<b id="usS">{gs?.us ?? 0}</b></div>
                 <div className="tk-row"><span className="tk-sw" id="thSw" style={{ background: gs?.club.col }} /><span id="thName">{gs ? (gs.bo3 && gs.mode === 'match' || gs.club.name.length > 22 ? gs.club.short : gs.club.name) : 'Rivals'}</span><span className="tk-srv" id="thSrv" style={{ visibility: gs?.serve === 'them' ? 'visible' : 'hidden' }} />{gs?.bo3 && gs.mode === 'match' && <i className="tk-setw" id="thSets" title="Sets won">{gs.won.them}</i>}<b id="thS">{gs?.them ?? 0}</b></div>
                 {gs?.daily && gs.mode === 'match' && (() => { const dg = gs.daily.goal, got = Math.max(0, G!.challengeGot(dg.stat)), ok = got >= dg.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugGoal" title={dg.txt}><span>Goal</span>{CH_LABEL[dg.stat] ?? dg.stat} {dg.stat === 'margin' ? `+${got}` : chShown(dg.stat, got, dg.n)}/{dg.stat === 'margin' ? `+${dg.n}` : dg.n}{ok ? ' ✓' : ''}</div>; })()}
                 {gs?.story && gs.mode === 'match' && CHALLENGES[gs.club.id] && (() => { const ch = CHALLENGES[gs.club.id], got = Math.max(0, G!.challengeGot(ch.stat)), ok = got >= ch.n; return <div className={`tk-chrow${ok ? ' tk-chok' : ''}`} id="bugChal" title={ch.txt}><span>Coach</span>{CH_LABEL[ch.stat] ?? ch.stat} {ch.stat === 'sets' ? (gs.won.them ? 'gone' : `${gs.won.us}/2`) : ch.stat === 'margin' ? `+${got}` : chShown(ch.stat, got, ch.n)}{ch.stat === 'sets' ? '' : '/'}{ch.stat === 'sets' ? '' : ch.stat === 'margin' ? `+${ch.n}` : ch.n}{ok ? ' ✓' : ''}</div>; })()}
-                <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>
+                {!gs?.night && <div className={`tk-meter${meterF >= 5 ? ' tk-full' : ''}`} title="Sepak meter: perfect kicks fill it; spike when full for the Gunting"><span>Sepak</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < meterF ? 'tk-f' : ''} />)}</div>}
               </div>
               {/* the once-a-match buttons sit in the far corner over the crowd, so the scoreboard never covers the net or a player */}
               <div className="tk-acts" id="acts" hidden={!bug}>
@@ -759,13 +789,13 @@ export default function TakrawPage() {
               </div>}
               {gs?.mode === 'drill' && gs.run && gs.drill?.id === 'curve' && <div className="tk-bug"><button type="button" className="tk-to" id="curvePractice" onPointerDown={e => e.stopPropagation()} onClick={() => { G!.curveServe(); flush(); stageRef.current?.focus(); }}>Curve · C</button></div>}
               {ragaOn && ragaRef.current && <RagaBug g={ragaRef.current} />}
-              <div className="tk-heads"><div className="tk-call" id="call" ref={callRef} aria-live="polite" /><div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" /></div>
+              <div className="tk-heads">{gs?.night && gs.mode === 'match' && !replay && (!over || over.k === 'pause') && <NightStrip night={{ ...gs.night, lastName: typeof gs.night.last === 'number' ? LANE_NAME[gs.night.last] : gs.night.last }} bit={nightBit} />}<div className="tk-call" id="call" ref={callRef} aria-live="polite" /><div className="tk-tick" id="tick" ref={tickRef} aria-live="polite" /></div>
               {count > 0 && <div className="tk-count" id="ragaCount" role="status"><small>Get ready</small>{count}</div>}
               {tv && !replay && gs?.run && <div className="tk-live" id="live"><span className="tk-dot" />Live</div>}
               {tv && replay && <div className="tk-wipe" id="wipe" />}
               {gs?.brk && gs.run && !replay && <div className="tk-setbrk" id="setBrk" role="status"><small>End of set {gs.brk.n}</small><strong>Set {gs.brk.n} to {gs.brk.us ? usTeam : `the ${gs.club.short}`}</strong><span className="tk-sb-score">{gs.brk.a}–{gs.brk.b}</span><small>Sets · {usTeam} {gs.won.us} · {gs.club.short} {gs.won.them}</small><small>Set {gs.brk.n + 1}: {gs.brk.next === 'us' ? `${usTeam} serve` : `the ${gs.club.short} serve`} first</small>{gs.brk.nextStyle && <p className="tk-sb-style" id="setBrkStyle">{gs.brk.nextStyle}</p>}</div>}
               <div className="tk-replay" id="replay" hidden={!replay}><span className="tk-dot" />Replay{rpLabel && ` · ${rpLabel}`} · Space to skip</div>
-              <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : over?.k === 'raga' ? ' tk-rcard' : over?.k.startsWith('open') || (over?.k.startsWith('duo') && over.k !== 'duoHow') ? ' tk-wide' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
+              <div className={`tk-over${over?.k === 'menu' ? ' tk-title' : over?.k === 'raga' ? ' tk-rcard' : over?.k.startsWith('open') || (over?.k.startsWith('duo') && over.k !== 'duoHow') || over?.k === 'nights' ? ' tk-wide' : ''}`} id="over" hidden={!over}><div className="tk-box" id="box" ref={boxRef}>{box()}</div></div>
             </div>
             {ragaOn || over?.k === 'raga' || over?.k === 'ragaDone' ? <RagaHelp /> : <div className="tk-help" id="help"><span><kbd>← → ↑ ↓</kbd> or <kbd>WASD</kbd> run</span><span id="helpYou">{duoOn ? 'You play whoever the ball is coming to, and after a kick over, run that player to the green COVER ring' : 'You play whoever the ball is coming to'}</span><span>Stand in the ring: the kick is automatic</span><span><kbd>Space</kbd> call the spike · block · serve</span>{P?.beaten.heron && <span id="helpKuda"><kbd>Space</kbd> on the gold ring: kuda serve</span>}{P?.beaten.snowmonkey && <span id="helpCurve"><kbd>C</kbd> on the gold ring: curve serve</span>}{P?.beaten.siamese && <span id="helpDive"><kbd>Space</kbd> as the ring lights up blue: dive</span>}{P?.beaten.sunbear && <span id="helpTimeout"><kbd>T</kbd> timeout, once a match</span>}{!duoOn && P?.beaten.peacock && <span id="helpDblock">Hold <kbd>↑</kbd> with <kbd>Space</kbd>: double block, never on a soft drop</span>}{P?.beaten.elephant && <span id="helpFeint">Their blocker jumps: tap the other arrow to feint</span>}{!duoOn && P?.beaten.gaur && <span id="helpSub"><kbd>B</kbd> sub, once a set</span>}{P?.beaten.bison && <span id="helpCounter">Spike after a perfect dig or dive: quick counter</span>}{P?.beaten.lion && <span id="helpRally"><kbd>R</kbd> Captain’s Rally, once a match</span>}{P?.beaten.gecko && <span id="helpSun"><kbd>X</kbd> early, as Enzo sets: sunback</span>}<span id="helpAim">Spike: hold <kbd>←</kbd> or <kbd>→</kbd> as you press <kbd>Space</kbd> for a corner, <kbd>↓</kbd> for a soft drop</span><span id="helpSet">Setting: tap <kbd>↑</kbd> as the ball reaches your setter for a high set, <kbd>↓</kbd> for a quick set</span><span><kbd>Esc</kbd> pause</span><span>Gamepad: stick or D-pad, <kbd>A</kbd> for Space, <kbd>Start</kbd> pause{P?.beaten.gecko ? <>, <kbd>X</kbd> the sunback</> : null}{P?.beaten.sunbear ? <>, <kbd>Y</kbd> the timeout</> : null}{!duoOn && P?.beaten.gaur ? <>, <kbd>LB</kbd> or <kbd>RB</kbd> the sub</> : null}{P?.beaten.snowmonkey ? <>, <kbd>LT</kbd> curve serve</> : null}{P?.beaten.lion ? <>, <kbd>RT</kbd> rally</> : null}</span></div>}
           </div>

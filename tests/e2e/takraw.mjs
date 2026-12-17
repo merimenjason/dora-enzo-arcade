@@ -1686,6 +1686,47 @@ const RAGA_BOT = (plan) => {
   for (let i = 0, champ = false; i < 5 && !champ; i++) { const t = await wide(cup([win, win, win], 1)); await t.evaluate(BOT, { react: .12, sd: .02, pos: .05 }); await t.evaluate(COVERBOT, { react: .1 }); await t.click('#mDoubles'); if (!i) await look(t, 'before the final', 'final'); await t.waitForTimeout(700); await t.click('#dPlay'); await until(t, (s) => s.overlay === 'duoDone', 300000); await t.waitForTimeout(700); champ = (await saveOf(t)).doubles.won === 2;
     if (champ) { await look(t, 'the final won', 'lastdone'); await t.click('#dCont'); ok(/Doubles Cup champions/.test(await t.locator('#dTitle').innerText()) && await t.locator('#dTrophy').evaluate((im) => (im.complete ? Promise.resolve() : new Promise((f) => { im.onload = f; im.onerror = f; })).then(() => im.naturalWidth > 300)), 'champions, with the painted trophy'); ok(/\b2\b/.test(await t.locator('#dWon').innerText()), 'the cups won are counted'); await look(t, 'the Doubles Cup trophy', 'trophy'); await t.click('#dDraw'); ok(await t.locator('#dPlay').isVisible(), 'and the next cup is drawn'); } else if (i === 4) ok(false, 'a strong bot wins a final in five tries'); await t.close(); }
 }
+/* Captain's nights (17-12-2026): locked until the first captain is beaten, the list of twelve with its locked cards, a
+   night's card, the one card before the first night, the rule strip all match and its red flash when the rule bites,
+   the pause card, a night won for its star and coins, a replay that pays nothing, and back to the list and the menu */
+{
+  const { SEASONS } = await import('../../.checks/takraw-data.js'), { freshSave } = await import('../../.checks/takraw-game.js'), N = await import('../../.checks/takraw-nights.js');
+  const all = SEASONS.flatMap((s) => s.clubs), told = Object.fromEntries(Object.entries(freshSave()).map(([k, v]) => [k, v === false ? true : v])), upto = (id) => Object.fromEntries(all.slice(0, all.findIndex((c) => c.id === id) + 1).map((c) => [c.id, true]));
+  const kit = { coins: 300, replays: false, shoes: 2, shoesOn: 2, knees: 5, tape: 5, ball: 5, sleeves: 5, drink: 5, train: { tupai: 5 }, mate: 'tupai' };
+  const fits = async (p, w) => { const [a, b] = await p.evaluate(() => { const x = document.querySelector('#box'); return [x.scrollHeight, x.clientHeight]; }); ok(a <= b + 1, `${w} fits without scrolling (${a} in ${b})`); };
+  const look = async (p, w, f) => { await p.waitForTimeout(200); await readable(p, w); await fits(p, w); await shot(p, 'night-' + f); };
+  const wide = async (sv, speed = 8) => { const p = await page(sv, speed); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(200); return p; };
+  const hop = (p, code) => p.keyboard.press(code);
+  // the no-blocking night kept: once window.__stayDown is set the bot no longer sees their spike coming, so it stays down and digs
+  const STAYDOWN = () => { const real = window.__tk; window.__tk = () => { const s = real(); return window.__stayDown && s.threat ? { ...s, threat: null } : s; }; };
+
+  const l = await wide({ ...told, ...kit, beaten: {} }); ok(await l.locator('#mNights').isDisabled() && /Beat Pak Biawak/.test(await l.locator('#mNightsTxt').innerText()), 'the nights are locked until the first captain is beaten, and the menu says whom to beat'); await look(l, 'the menu, nights locked', 'locked'); await l.close();
+
+  const p = await wide({ ...told, ...kit, beaten: upto('monitor'), nights: undefined }, 4); await p.evaluate(STAYDOWN);
+  ok(await p.locator('#mNights').isEnabled() && /0 of 12 stars/.test(await p.locator('#mNightsTxt').innerText()), 'open after the Monitors, with no stars yet'); await look(p, 'the menu with the nights', 'menu');
+  await p.click('#mNights'); ok(await p.locator('#nList button').count() === 12, 'the list of twelve'); ok(await p.locator('[data-night=monitor]').isEnabled() && await p.locator('[data-night=pangolin2]').isDisabled() && /Beat Tenggiling/.test(await p.locator('[data-night=pangolin2]').innerText()), 'the first is open; a locked card says which captain opens it'); await look(p, 'the list of nights', 'list');
+  await p.click('#bk'); ok((await tk(p)).overlay === 'menu', 'Menu goes back'); await p.click('#mNights');
+  await p.click('[data-night=monitor]'); ok(/No blocking/.test(await p.locator('#nTitle').innerText()) && (await p.locator('#nRule').innerText()).includes(N.NIGHTS[0].txt) && /25 coins/.test(await p.locator('#nWin').innerText()), 'the night’s card: the rule, the captain and the star'); await look(p, 'the night’s card', 'card');
+  await p.click('#bk'); ok((await tk(p)).overlay === 'nights', 'Back goes to the list'); await p.click('[data-night=monitor]');
+  await p.click('#nPlay'); ok((await tk(p)).overlay === 'nightHow', 'the first night is explained once'); await look(p, 'how a night works', 'how'); await p.click('#bk'); ok((await tk(p)).overlay === 'night', 'Back from it'); await p.click('#nPlay'); await p.click('#nGo');
+  const m = await until(p, (s) => s.run && !s.overlay, 30000); ok(m?.night?.id === 'monitor' && m.venue === 'voiddeck', 'the night starts at the void deck'); ok((await saveOf(p)).nights?.told === true, 'and its card is not shown again');
+  { const [rule, meters, top] = [await p.locator('#nightRule').innerText(), await p.locator('#bug .tk-meter').count(), await p.locator('#bugTop').innerText()]; ok(rule === N.NIGHTS[0].txt && !meters && /Captain’s night 1/i.test(top), `the rule on court, no Sepak meter, the night on the scoreboard (${rule} · ${meters} · ${top})`); } await p.waitForTimeout(600); await readable(p, 'a night on court'); await shot(p, 'night-court'); await zoom(p, 'night-court-canvas');
+  await hop(p, 'Escape'); ok((await p.locator('#pNight').innerText()).includes(N.NIGHTS[0].txt) && /costs nothing/.test(await p.locator('#pNight').innerText()), 'the pause card shows the rule'); await readable(p, 'the pause card at night'); await p.click('#pR');
+  // a block breaks the rule: the whistle, the call and the strip in red
+  await p.evaluate(BOT, good); const f = await until(p, (s) => s.night?.fouls > 0, 120000); ok(!!f, 'a block at the no-blocking night is called');
+  ok(!!(await p.waitForSelector('#nightStrip.tk-nbit', { timeout: 1500 }).catch(() => null)) && /Broken 1×/.test(await p.locator('#nightLast').innerText()), 'the strip flashes red and counts it'); await shot(p, 'night-foul');
+  // then keep the rule to the end
+  await p.evaluate(() => { window.__stayDown = true; }); const coins0 = (await saveOf(p)).coins;
+  let won = false; for (let i = 0; i < 8 && !won; i++) { const r = await until(p, (s) => s.overlay === 'nightDone', 300000); ok(!!r, 'the night is played to a result'); await p.waitForTimeout(500); won = /Star won/.test(await p.locator('#nTitle').innerText()); if (!won) { await look(p, 'a night lost', 'lost'); await p.click('#nAgain'); } }
+  ok(won && (await saveOf(p)).nights.stars.includes('monitor') && (await saveOf(p)).coins === coins0 + 25 && /\+25 coins/.test(await p.locator('#nCoins').innerText()), 'won: the star, and 25 coins once'); await look(p, 'a night won', 'won');
+  await p.click('#nAgain'); const r2 = await until(p, (s) => s.overlay === 'nightDone', 300000); await p.waitForTimeout(500); ok(!!r2 && (await saveOf(p)).coins === coins0 + 25 && /replay pays no coins|No star this time/.test(await p.locator('#nCoins').innerText()), 'a replay pays nothing'); await look(p, 'a replay', 'replay');
+  await p.click('#nBack'); ok((await tk(p)).overlay === 'nights' && /★/.test(await p.locator('[data-night=monitor]').innerText()) && /1 of 12/.test(await p.locator('#nStars').innerText()), 'All nights: the star is on the card'); await look(p, 'the list with a star', 'list-star');
+  await p.click('[data-night=monitor]'); ok(/Play again/.test(await p.locator('#nPlay').innerText()) && /no coins/.test(await p.locator('#nWin').innerText()), 'a starred night says a replay pays no coins'); await p.click('#nPlay'); ok(!!(await until(p, (s) => s.run && !s.overlay, 30000)), 'and plays again with no card first'); await hop(p, 'Escape'); await p.click('#pQ'); ok((await tk(p)).overlay === 'nights', 'leaving a night goes back to the list'); await p.click('#bk'); ok((await tk(p)).overlay === 'menu' && /1 of 12 stars/.test(await p.locator('#mNightsTxt').innerText()), 'and the menu counts the star'); await p.close();
+
+  // the whole list open, half starred
+  const a = await wide({ ...told, ...kit, beaten: upto('lynx'), nights: { stars: N.NIGHTS.slice(0, 6).map((x) => x.id), told: true } }); await a.click('#mNights'); ok(await a.locator('#nList button:enabled').count() === 12 && await a.locator('.tk-ngot').count() === 6, 'every night open, six starred'); await look(a, 'all twelve open', 'all');
+  await a.click('[data-night=lynx]'); await look(a, 'the last night’s card', 'card-lynx'); await a.click('#nPlay'); ok(!!(await until(a, (s) => s.run && !s.overlay, 30000)), 'the twelfth night starts'); await a.waitForTimeout(400); await readable(a, 'the last night on court'); await shot(a, 'night-court-lynx'); await a.close();
+}
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(fails ? `takraw e2e: ${fails} FAILED` : 'takraw e2e: ALL PASSED');
 await b.close();

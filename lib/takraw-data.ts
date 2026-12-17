@@ -352,7 +352,7 @@ export const CALL: Record<CallKind, string[]> = {
  sub:['The substitute makes an impact straight away!', 'Fresh legs, first rally, first point!'] };
 
 /** the announcer while the ball is in play: spoken only, never on the ticker, and dropped when he is still talking */
-export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall' | 'openLeague' | 'openReturn' | 'openKnown' | 'openTrophy' | 'duoOpen' | 'duoGap' | 'duoFinal' | 'duoTrophy';
+export type RallyKind = 'open' | 'serve' | 'serveThem' | 'dig' | 'theyDig' | 'setHigh' | 'setQuick' | 'spike' | 'long' | 'dive' | 'dblock' | 'timeout' | 'feint' | 'sub' | 'read' | 'wall' | 'openLeague' | 'openReturn' | 'openKnown' | 'openTrophy' | 'duoOpen' | 'duoGap' | 'duoFinal' | 'duoTrophy' | 'nightOpen' | 'nightRule' | 'nightStar' | 'nightAll';
 export const RALLY_CALL: Record<RallyKind, string[]> = {
  open:['Good evening, takraw fans! Here we go!',"Players ready, ball up. Let's play!"],
  serve:['Toa Payoh to serve.','Serving now, here it comes!'],
@@ -377,7 +377,11 @@ export const RALLY_CALL: Record<RallyKind, string[]> = {
  duoOpen:['Doubles tonight! Just Dora and Enzo, and the whole court to cover.','Two against two! Somebody has to do all the running.'],
  duoGap:['Wide open! Nobody was standing there!','They found the empty half of the court!'],
  duoFinal:['This is the Doubles Cup final! One more win and the trophy is theirs.'],
- duoTrophy:['Champions of the Doubles Cup! What a pair!'] };
+ duoTrophy:['Champions of the Doubles Cup! What a pair!'],
+ nightOpen:["Captain's night at the void deck! One rule tonight, and first to seven.",'Lights on at Block 92! The captain sets the rule tonight.'],
+ nightRule:['Ooh, that breaks the rule! Point to them.',"Not allowed tonight! The captain's rule bites."],
+ nightStar:['A star for Toa Payoh! Rule kept, and the night won!','Another star under the void deck lights!'],
+ nightAll:["Twelve stars! Every captain's night at Block 92 is won!"] };
 
 /** the match win when Toa Payoh play for Singapore (the World Cup, the King's Cup and the SEA Games) */
 export const WON_SG = 'Game, set and match to Singapore!';

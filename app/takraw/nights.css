@@ -1,0 +1,37 @@
+/* Takraw · Captain's nights: the list of twelve, the night's card, the rule strip on court and the result. Scoped to .tk-root like takraw.css. */
+.tk-root .tk-nights p{color:var(--ink);margin:0 0 10px;font-size:16px;line-height:1.4}
+.tk-root .tk-nights h2{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.tk-root .tk-nights .tk-nsub{font-size:15px}
+.tk-root .tk-nstars{font:700 20px 'Barlow Condensed',sans-serif;color:var(--gold)}
+.tk-root .tk-nlist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}
+.tk-root .tk-ncard{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:8px;align-items:center;min-height:0;padding:6px 8px;text-align:left;line-height:1.15;border:2px solid transparent}
+.tk-root .tk-ncard img{grid-row:1/span 3;width:44px;height:44px;border-radius:50%;object-fit:cover}
+.tk-root .tk-ncard .tk-nnum{font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--soft)}
+.tk-root .tk-ncard strong{font:800 17px/1.1 'Barlow Condensed',sans-serif}
+.tk-root .tk-ncard .tk-nwho{font:500 13.5px/1.2 Barlow,sans-serif;color:var(--soft)}
+.tk-root .tk-ncard.tk-ngot{border-color:var(--gold)}
+.tk-root .tk-ncard.tk-ngot .tk-nnum{color:var(--gold)}
+.tk-root .tk-ncard.tk-nlock{opacity:1;background:rgba(255,255,255,.04);color:#d6e2da}
+.tk-root .tk-ncard.tk-nlock img{filter:grayscale(1) brightness(.6)}
+.tk-root .tk-ncard.tk-nlock .tk-nwho{color:#d6e2da}
+.tk-root .tk-nights .tk-talk img{max-width:150px}
+.tk-root .tk-nights p.tk-nrule{font-size:18px}
+.tk-root .tk-nights p.tk-nwin{color:var(--ink)}
+.tk-root .tk-nights p.tk-nbig{font-size:64px;line-height:1;color:var(--gold);margin:0 0 6px}
+.tk-root .tk-nhow{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:10px;font-size:17px;line-height:1.4}
+.tk-root .tk-nhow b{color:var(--gold)}
+/* on court: the rule, under the scoreline's row of calls, all match */
+.tk-root .tk-nstrip{background:rgba(26,24,10,.9);border:2px solid var(--gold);border-radius:6px;padding:.2em .8em;font:600 clamp(13px,1.6cqw,17px)/1.3 Barlow,sans-serif;color:#fff3cf;text-align:center;max-width:100%}
+.tk-root .tk-nstrip strong{display:block;font:800 .8em 'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold)}
+.tk-root .tk-nstrip em{display:block;font-style:normal;font-size:.85em;color:#f3e7c4}
+.tk-root .tk-nstrip.tk-nbit{border-color:#ff6b6b;background:rgba(110,20,24,.94);animation:tk-nbit .4s ease-in-out 3}
+.tk-root .tk-nstrip.tk-nbit strong{color:#ffd0d0}
+@keyframes tk-nbit{50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.tk-root .tk-nstrip.tk-nbit{animation:none}}
+@container (max-width:760px){.tk-root .tk-nlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* nine modes on the main menu: the story across the top, then two by two */
+@container (min-width:700px){.tk-root .tk-over.tk-title .tk-modes #mStory{grid-column:1/-1}}
+.tk-root .tk-over.tk-title .tk-modes{gap:5px}
+.tk-root .tk-over.tk-title .tk-mode{padding:5px 14px}
+.tk-root .tk-nstrip{text-wrap:balance}
+.tk-root .tk-ncard.tk-nlock:hover{border-color:var(--line)}

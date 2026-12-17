@@ -645,6 +645,52 @@ The good bot's blowouts are nearly all in round one, where 40% of its matches en
 
 Every story, quick, daily, raga and Open match replays as before: a hash of each snapshot, view, mark and event over 287 runs is the same as the base commit's.
 
+## Captain's nights
+
+Added 17-12-2026. Twelve short challenges at Block 92's void deck, after dark: a captain you have already beaten comes back for one game to 7 (no deuce), and each night bends one rule. The rule is one plain sentence on a strip above the court for the whole match and on the pause card. The engine enforces it: breaking it blows the whistle, Uncle Lim makes the call, the point goes to them, and the strip flashes red and counts it. A night is open once its captain is beaten in the story, and a locked card names who opens it. Winning a night gives its star; the first star pays 25 coins once, and replays pay nothing. The rules, unlocks and save are pure and live in `lib/takraw-nights.ts`; the engine plays one with `startNight(id)`, and the cards are in `app/takraw/nights.tsx`. Everything in the engine sits behind `G.night`.
+
+| # | Captain's club | The rule |
+|---|---|---|
+| 1 | Monitors | No blocking: stay down when they spike, and dig it instead. |
+| 2 | Pangolins (season two) | Only soft drops score: hold ↓ as you press Space on every spike. |
+| 3 | Herons | High sets only: tap ↑ as the ball reaches your setter, every time. |
+| 4 | Siamese | You serve every point, and every one is a kuda: press Space again on the gold ring. |
+| 5 | Turtles | Quick sets only: tap ↓ as the ball reaches your setter, every time. |
+| 6 | Sun Bears | No single blocks: hold ↑ as you press Space to block with two, or stay down. |
+| 7 | Hedgehogs | Never the same lane twice running: each spike goes somewhere new. |
+| 8 | Saola | Never into their jumping blocker: feint to the other lane while he is in the air. |
+| 9 | Golden Monkeys | Dora spikes only with the sunback: press X as soon as the set goes up. |
+| 10 | Macaws | You serve every point, never the same serve twice running: mix the kuda, the curve and a plain serve. |
+| 11 | Kangaroos | You serve every point, and every serve goes deep: hold ↑ as you press Space to serve. |
+| 12 | Lynx | Never the same set twice running: switch between high (↑), quick (↓) and normal. |
+
+**One new thing a night.** Nothing else changes: no Sepak meter, no scouting, no coins a point, and the first night has one card explaining the strip. On the three serving nights you serve every point (`NIGHT_SERVE`), so the rule comes up every rally. On the Saola's night the blocker commits a little earlier (`NIGHT.feintLead`, 0.2 s), so there is time to read him.
+
+**Strength.** Each night's club plays at its own numbers raised to a floor (`NIGHT.floor`), with a per-night override (`p`) so the rule matters: the no-blocking night spikes slower and wider, the single-block night spikes high and slow so a double block is there to be had.
+
+**The save** is an optional `nights` field: the stars and whether the first card was shown, parsed defensively (unknown ids and duplicates are dropped). Old saves load unchanged; Reset clears it. The key stays `takraw-save-1`.
+
+**Balance**, 40 tries a night, casual bot with the level-5 kit (`node tests/takraw-nights-bot.mjs`). *Play* keeps the rule; *ignore* plays as usual and breaks it.
+
+| # | Night | Play wins | Score | Fouls | Minutes | Ignore wins | Ignore score | Ignore fouls |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Monitors, no blocking | 93% | 6.9–3.3 | 0.0 | 2.11 | 13% | 4.4–6.8 | 4.8 |
+| 2 | Pangolins, soft drops | 80% | 6.4–3.8 | 0.0 | 2.21 | 0% | 1.2–7.0 | 6.1 |
+| 3 | Herons, high sets | 78% | 6.4–4.2 | 0.1 | 1.48 | 5% | 1.4–6.8 | 6.1 |
+| 4 | Siamese, kuda serves | 85% | 6.7–3.7 | 1.1 | 1.49 | 3% | 3.0–6.9 | 5.3 |
+| 5 | Turtles, quick sets | 85% | 6.8–3.7 | 0.1 | 1.72 | 0% | 1.2–7.0 | 6.4 |
+| 6 | Sun Bears, no single blocks | 98% | 6.9–3.5 | 0.0 | 1.82 | 20% | 4.8–6.3 | 3.7 |
+| 7 | Hedgehogs, a new lane | 85% | 6.7–4.0 | 0.0 | 1.59 | 13% | 3.9–6.8 | 3.8 |
+| 8 | Saola, beat the blocker | 78% | 6.4–4.1 | 1.7 | 1.66 | 20% | 3.5–6.6 | 4.9 |
+| 9 | Golden Monkeys, sunbacks | 93% | 6.8–3.1 | 0.0 | 1.39 | 13% | 2.8–6.7 | 4.9 |
+| 10 | Macaws, a new serve | 90% | 6.8–3.9 | 0.4 | 1.63 | 8% | 3.7–6.8 | 5.0 |
+| 11 | Kangaroos, deep serves | 98% | 7.0–2.9 | 0.0 | 1.42 | 15% | 4.0–6.6 | 5.1 |
+| 12 | Lynx, a new set | 93% | 6.9–2.8 | 0.0 | 1.46 | 0% | 1.6–7.0 | 5.8 |
+
+Coins a minute to the first star stay under the story's at the same stage: 7.7 to 23.9 against 27.4 to 50.2.
+
+Every story, quick, daily, raga, Open and doubles match replays as before: a hash of each snapshot, view, mark and event over 185 runs is the same as the base commit's.
+
 ## Tactical timeouts and replays
 
 After the World Cup, press T during live play or use Timeout to pause and pick a plan. The board counts successful digs over attacks for three lanes at two depths. Dashes mark untested areas. The existing timeout bonus lasts three rallies plus the clipboard bonus. Attack wide reduces corner spike dig odds by 22%, Play short reduces drop dig odds by 30%, Fast sets defaults to quick sets and Defend deep adds 18 cm of dig reach. Escape resumes with Defend deep.
@@ -678,6 +724,7 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 - Painted art (Codex) is in `public/takraw/`.
 - `lib/takraw-open.ts`: the Toa Payoh Open: the draw, the schedule and table, divisions, energy, pairs, the memory and the save. `app/takraw/open.tsx` and `open.css` draw its cards; `window.__tk().open` is the match being played.
 - `lib/takraw-doubles.ts`: doubles: the rounds, the cup's draw, life and save, and what is left out with no third teammate. `app/takraw/doubles.tsx` and `doubles.css` draw its cards; `window.__tk().doubles` is the match being played and `.dbl` adds the spot to cover.
+- `lib/takraw-nights.ts`: Captain's nights: the twelve rules, unlocks, strength, booking and the save. `app/takraw/nights.tsx` and `nights.css` draw the list, cards, rule strip and result; `window.__tk().night` is the night being played.
 - `lib/takraw-daily.ts`: the daily rally: dates in Singapore time, the day's club, court, goal and seed, the streak, the 7-day row and the share line. `app/takraw/daily.tsx` and `daily.css` draw its card and result.
 - Test hooks:
   - `window.__tk()` reads the game (its `daily` field is the daily being played: date, paid, club, court, goal and progress);
@@ -699,6 +746,7 @@ Points earn a slow-motion replay, unless replays are off or the system asks for 
 - `node tests/e2e/takraw.mjs`, with `npm run dev` running, clicks every button and mode in muted Chromium. It also checks that text is readable and that fonts and images load. With a season-two save it picks the void deck in Quick match, calls sunbacks with `X` and waits for the crowd to clap and stand, then plays the hall. With a champion save it wears each pair of shoes in turn and checks that the shop shows each look, that Dora and Enzo are drawn in the look's sprites, that the competition ball and the owned 100PLUS, Tiger Balm and MILO appear, and that a replay keeps the look. With a champion's save that owns Mizuno it buys the Nanyang, Adidas and Vans, plays a rally in each and checks Dora and Enzo are drawn in its look, checks that every shoe card shows its speed and jump pips and trait with text that contrasts with the card, swaps back to Mizuno and Nanyang for free, and reloads with the pair still worn. On a fresh save it checks the side pairs are shown locked and that Mizuno opens the Nanyang.
 - The Toa Payoh Open (17-12-2026): `tests/takraw-open.mjs` checks the draw over 120 leagues at six stages of the story, the schedule, the table, promotion, energy, pairs, the memory, broken saves, and the engine's lineup, booking, leaving and standing read. `tests/takraw-open-bot.mjs` plays whole leagues with chosen habits. A level 5 kit must win Community usually and World sometimes (20 to 60% of leagues), repeating must lose more return legs than with the memory off, switching must win clearly more, everything there is to buy must not make Community a walkover, and each division must pay less a minute than the story at the same stage. `--kit`, `--profile`, `--div`, `--stage`, `--modes` and `--o` try other settings without the gates.
 - Doubles (17-12-2026): `tests/takraw-doubles.mjs` checks the draw, every club in every round, the second chance, broken saves, and whole matches in the engine: two a side, nobody touching it twice running, the kicker staying ours, no call or line naming what is hidden, the poses, the booking. `tests/takraw-doubles-bot.mjs` plays whole cups. A casual level 5 kit must win most early rounds and 20 to 60% of cups, a bot that never runs back to cover and one that repeats itself must do worse, a good player with everything bought must concede real points, and it must pay less a minute than the story. `--kit`, `--profile`, `--modes cover,stay`, `--same`, `--why` and `--o` try other settings without the gates.
+- Captain's nights (17-12-2026): `tests/takraw-nights.mjs` checks the twelve rules, unlocks, the save, first to 7 with no deuce, the star paying once, leaving, Reset, and that every rule is called in the engine when broken. `tests/takraw-nights-bot.mjs` holds each night to its gates (play at least 70%, ignore at most 25%, coins a minute under the story's); `--quick` runs 12 tries in `npm test`.
 - Seasons ten to fourteen (17-12-2026): `tests/takraw-late-bot.mjs` (in `npm run test:takraw`) holds each one to the same gates with kits a player can own: a light kit wins at least 40%, good varied play wins 85% but gives up at least a fifth of the points (15% in season ten), repeating gives up more than mixing, gold is not worse than level 5, and standing still loses.
 - The home court and training levels 4 and 5 (13-12-2026): `tests/takraw.mjs` checks the prices, that nothing of it opens before the Herons are beaten, buying every level and no further, each effect (the lights 4% a level on every kind of spot at home and none on any away court, the stand only after a lost point and only at home, stacking with Tukae, the stall's 5% a level on a bot match, a quick match and the daily's paid go with the same point log, each training perk at levels 4 and 5, Lulu's error staying above 0 and Ah Boon's team staying slower), saves, clamping and Reset. Section 3c of the e2e opens a cup-won save, clicks every home court buy and Train 4 and 5 for all six teammates, checks every shop and team state readable, finds the lights, the stall and nine neighbours drawn on the home court and none of them on the void deck, and wins a quick match whose result names the stall's coins. `--stall N` on `tests/takraw-bot.mjs` plays with the stall owned and prints coins a minute a club. Determinism: the point logs, stats and coins of seasons 1 to 4 (fresh, mid and pro kits, the void deck, the hall, the sunback, five teammates), 21 dailies with two kits and 48 raga rounds were dumped before and after the change and are byte-identical.
 - Season eight (13-12-2026): `tests/takraw.mjs` checks the SEA Games content (clubs, captains, venues, story, challenges, the call-up, the feint card and drill, Henning and the Oakleys), the unlock and the save fields and that Reset clears them, `markSea`, the feint drill passing (three feints) and failing (too early, too late, ↓ held), that no older club ever commits, a bot match that feints with its call, ticker and log, Henning's notebook, the challenge bonus and every new pose in a bot match. `node tests/e2e/takraw.mjs` section 19 plays the call-up and the feint card, the feint drill (by a first-timer bot tapping the arrow 0.3 s after the blocker commits), week one with the feint in a match and its ticker, the Expo hall and the National Stadium in Quick match, Henning picked and trained, the Oakleys bought, the locks before the King's Cup, the other captains and the final won to its finale.
