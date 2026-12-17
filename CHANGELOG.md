@@ -12,6 +12,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Takraw**: the Bison, the Gallic Roosters and the Asia All-Stars (phoenix) now have their own paintings, with every pose and a captain portrait each. They used to borrow another team's.
+
 - **Takraw**: the Pumas, the Kangaroos, the Pandas and your teammate Kenji now have their own paintings, with every pose and a captain portrait each. They used to borrow another team's.
 
 - **Takraw**: the main menu shows every mode at once, two by two, instead of scrolling.

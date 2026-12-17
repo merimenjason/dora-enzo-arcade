@@ -180,7 +180,10 @@ export function parseOpen(v: unknown, beaten: Record<string, boolean>): OpenSave
 
 /* ---------- the draw ---------- */
 /** one painting, one animal: a club drawn with another's sprites, and a season-two club, count as the same */
-export const animal = (c: Club) => SPR_STYLE[c.spr]?.base ?? c.spr;
+/** the season 10–12 clubs that shared another's paintings keep that pairing in the draw once painted, so new art
+ *  does not change who the Open and the doubles cup draw */
+const DRAW_KIN: Record<string, string> = { rooster: 'junglefowl', bison: 'gaur', eagle: 'heron', dragon: 'komodo', garuda: 'peacock', phoenix: 'goldmonkey', worldxi: 'elephant' };
+export const animal = (c: Club) => DRAW_KIN[c.spr] ?? SPR_STYLE[c.spr]?.base ?? c.spr;
 /** the clubs a league can draw: beaten ones, each animal once, as it last played */
 export function pool(beaten: Record<string, boolean>): Club[] {
   const by = new Map<string, Club>(); for (const c of ALL_CLUBS) if (beaten[c.id]) by.set(animal(c), c);

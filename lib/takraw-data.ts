@@ -126,14 +126,11 @@ export const STYLED_LOOKS: Partial<Record<Look, { base: Look; accent: string }>>
 /** season 10–12 clubs still drawn with another club's paintings, until their own are finished */
 export const SPR_STYLE: Record<string, { base: string; filter?: string }> = {
   // Season 10 rivals (ISTAF World Tour)
-  rooster: { base: 'junglefowl' },
-  bison: { base: 'gaur' },
   // Season 11 rivals (Olympic Exhibition)
   eagle: { base: 'heron' },
   // Season 12 rivals (World Legends Homecoming)
   dragon: { base: 'komodo' },
   garuda: { base: 'peacock' },
-  phoenix: { base: 'goldmonkey' },
   worldxi: { base: 'elephant' },
 };
 /** the owned items that sit by the bench on court, from the side panel's own paintings */
@@ -1022,10 +1019,10 @@ export const TOUR: Club[] = [
  {id:'puma', name:'Buenos Aires Pumas', short:'Pumas', spr:'puma', hm:1.4, col:'#d9822b', cap:'Mateo', capImg:'/takraw/cap-puma.jpg',
   twist:'Two prowlers: either puma pounces with a heavy power spike. Use the double block (↑ + Space) and bend your curve serves wide.',
   p:{dig:0.965, srv:.98, guess:.88, stuff:.88, err:.004, drop:.18, spikeT:0.29, aim:0.97, spd:5.1, twoHitters:true, power:.6}},
- {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-junglefowl.jpg',
+ {id:'rooster', name:'Lyon Gallic Roosters', short:'Roosters', spr:'rooster', hm:1.3, col:'#2e62c7', cap:'Luc', capImg:'/takraw/cap-rooster.jpg',
   twist:'Paris flair: greedy blockers who jump early and trick lanes that fake late. Feint past their wall and keep your curve serves sharp.',
   p:{dig:0.97, srv:.98, guess:.9, stuff:.9, err:.003, drop:.25, spikeT:0.29, aim:0.97, spd:5.2, fake:.42, commit:true, power:.15}},
- {id:'bison', name:'Chicago Lakefront Bison', short:'Bison', spr:'bison', hm:1.58, col:'#8a5a2b', cap:'Darius', capImg:'/takraw/cap-gaur.jpg',
+ {id:'bison', name:'Chicago Lakefront Bison', short:'Bison', spr:'bison', hm:1.58, col:'#8a5a2b', cap:'Darius', capImg:'/takraw/cap-bison.jpg',
   twist:'The World Tour final: thunderous power spikes, a lane that drifts late, and an unyielding back court. Mix curve serves, feints and double blocks.',
   p:{dig:0.988, srv:.988, guess:.93, stuff:.94, err:.002, drop:.2, spikeT:0.265, aim:0.985, spd:5.3, power:.52, retarget:true, twoHitters:true}}];
 ALL_CLUBS.push(...TOUR);
@@ -1188,7 +1185,7 @@ export const LEGENDS: Club[] = [
   quick:'Royal wings: greedy blockers and razor-sharp fakes.',
   p:{dig:0.985, srv:.99, guess:.94, stuff:.93, err:.002, drop:.22, spikeT:0.265, aim:0.985, spd:5.3, commit:true, fake:.48, power:.2},
   sets:[{txt:'Set two: the Royal Garudas hammer heavy power spikes over the net.', p:{dig:0.985, srv:.99, guess:.94, stuff:.94, err:.002, drop:.16, spikeT:0.245, aim:0.99, spd:5.32, power:.55, twoHitters:true}}]},
- {id:'phoenix', name:'Asia All-Stars', short:'All-Stars', spr:'phoenix', hm:1.38, col:'#e85d04', cap:'Master Ren', capImg:'/takraw/cap-goldmonkey.jpg',
+ {id:'phoenix', name:'Asia All-Stars', short:'All-Stars', spr:'phoenix', hm:1.38, col:'#e85d04', cap:'Master Ren', capImg:'/takraw/cap-phoenix.jpg',
   twist:'Back at Toa Payoh CC: set one digs everything; set two brings greedy blockers and drifting lanes; set three turns up the pace.',
   quick:'All-Star brilliance: relentless defense and blazing tempo.',
   p:{dig:0.994, srv:.99, guess:.95, stuff:.94, err:.0015, drop:.24, spikeT:0.265, aim:0.988, spd:5.35, power:.25, fake:.42},
