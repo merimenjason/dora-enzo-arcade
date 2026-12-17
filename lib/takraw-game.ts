@@ -182,8 +182,9 @@ export const FEINT = { lead: .5, glass: .08, close: .04, slow: 1.15, dig: .25 };
  *    up to `blkMax`, the hitter plays off our hands; `wipe` of those go out for their point, the rest come back to us
  *  - their spikes look `wide` m further across and `deep` m nearer both lines for the gap
  *  - a spike dug more than `edge` m from the ring's middle, which takes reach from gear, comes up wild: the next ball
- *    strays `shank` m, so somebody has to run for it, and `hot` of them are too hot to hold */
-export const SCOUT = { by: { 10: .6, 11: .7, 12: .8, 13: .9, 14: .95 } as Record<number, number>, last: 4, floor: .2, serve: .35, serveRep: .2, gunBase: .25, gun: .14, gunMax: .85, gunLane: .3,
+ *    strays `shank` m, so somebody has to run for it, and `hot` of them are too hot to hold
+ *  - a serve, Gunting or block seen more than `forget` points ago is forgotten, so an old habit stops counting */
+export const SCOUT = { by: { 10: .6, 11: .7, 12: .8, 13: .9, 14: .95 } as Record<number, number>, last: 4, forget: 6, floor: .2, serve: .3, serveRep: .2, gunBase: .25, gun: .14, gunMax: .85, gunLane: .3,
   blkBase: .2, blk: .15, blkMax: .7, wipe: .5, wide: 1.6, deep: 1, edge: .7, shank: 2.2, hot: .35 };
 /** the bench (season nine) opens once this club is beaten: the SEA Games final */
 export const BENCH_OPENS = 'gaur';
@@ -417,6 +418,12 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   /** how hard these rivals scout us (`SCOUT`), and what they have seen: our last serves (kind and lane), this set's Guntings */
   let scoutTold = 0;   // the ticker explains each thing they read (serve 1, Gunting 2, block 4) once a match
   let scout = 0, seenServes: string[] = [], seenGuns: number[] = [], seenBlocks: boolean[] = [];
+  /** the point each scouted play was seen on: a play older than `SCOUT.forget` points is forgotten, however few came since */
+  let ptsSeen = 0, forget = SCOUT.forget;   // the Open's higher divisions remember longer: `forget` + 2 a division
+  const seenAt = { serves: [] as number[], guns: [] as number[], blocks: [] as number[] };
+  const seen = () => ({ serves: seenServes, guns: seenGuns, blocks: seenBlocks } as Record<keyof typeof seenAt, unknown[]>);
+  const see = (k: keyof typeof seenAt, v: never) => { const a = seen()[k], at = seenAt[k]; a.push(v); at.push(ptsSeen); if (a.length > SCOUT.last) { a.shift(); at.shift(); } };
+  const fade = () => { const A = seen(); for (const k of ['serves', 'guns', 'blocks'] as const) { const a = A[k], at = seenAt[k]; at.splice(0, at.length - a.length); while (at.length && at[0] <= ptsSeen - forget) { a.shift(); at.shift(); } } };
   const laneOf = (x: number) => (x < 2 ? 0 : x > 4.1 ? 2 : 1);
   let netAt = -1, netX = 3.05;
   const playingPlan = (plan: MatchPlan) => G.mode === 'match' && G.toLeft > 0 && report.plan === plan;
@@ -965,7 +972,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
       const id = `${o.kuda ? 'kuda' : o.curve ? 'curve' : 'plain'}${laneOf(L.x)}`, rep = seenServes.filter((v) => v === id).length;
       odds += (p.srv - odds) * Math.min(.95, (SCOUT.serve + rep * SCOUT.serveRep) * scout);
       servedBefore = rep >= 2;
-      seenServes.push(id); if (seenServes.length > SCOUT.last) seenServes.shift();
+      see('serves', id as never);
     }
     const mem = G.open?.known;   // the Open's return legs: a standing read on what we repeated in the first (`MEM`)
     let remembered = false;
@@ -989,7 +996,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
         if (G.open) G.open.h.guns[ln]++;
         if (mem?.gun) { if (mem.gun.lane === ln) { wait = Math.max(wait, MEM.gun); remembered = true; } else wait *= MEM.off; }
         waiting = rnd() < wait;
-        seenGuns.push(ln); if (seenGuns.length > SCOUT.last) seenGuns.shift();
+        see('guns', ln as never);
         if (waiting) odds = p.dig;
       }
     }
@@ -1075,9 +1082,9 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     else if (G.open && !dblockOpen()) blkRead = 0;   // the Open before season six: there is only one way to block, so it is not held against us
     if (memB) blkRead = memB.dbl === !!t.dbl ? Math.max(blkRead, MEM.blk) : blkRead * MEM.off;   // the Open: they remember how we blocked
     if (G.open && t.jumped && !t.drop) G.open.h.blocks[t.dbl ? 1 : 0]++;
-    if (t.dbl && resolveDouble(t, blkRead)) { if (scout && !t.drop) { seenBlocks.push(true); if (seenBlocks.length > SCOUT.last) seenBlocks.shift(); } return; }
+    if (t.dbl && resolveDouble(t, blkRead)) { if (scout && !t.drop) { see('blocks', true as never); } return; }
     const blocked = !t.dbl && !t.drop && t.jumped && t.jumped >= t.Ts - BLOCK_EARLY && t.jumped <= t.Ts + blockWin() && Math.abs(A.dora.x - t.x) < blockReach() && (!duo() || A.dora.z > DUO.net);
-    if (scout && t.jumped && !t.drop) { seenBlocks.push(!!t.dbl); if (seenBlocks.length > SCOUT.last) seenBlocks.shift(); }
+    if (scout && t.jumped && !t.drop) { see('blocks', !!t.dbl as never); }
     sfx(t.drop ? 'kick' : 'spike', 1);
     if (blocked && blkRead && rnd() < blkRead) { sfx('block'); return offBlock(t); }
     if (blocked) {
@@ -1207,7 +1214,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function point(us: boolean, why: string, o: { kind?: CallKind; replay?: boolean; foul?: boolean } = {}) {
     if (G.mode !== 'match' || !G.run || G.over || G.brk) return;   // nothing scores in the break between cup sets
     need = null; threat = null; toss = null; ctrl = null;
-    G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why);
+    G.lastRally = G.rally; G.rally = 0; G.log.push((us ? '+ ' : '- ') + why); ptsSeen++; fade();
     const toOn = G.toLeft > 0; if (toOn) G.toLeft--;   // our timeout counts down a point at a time
     if (G.rallyLeft > 0) G.rallyLeft--;   // Captain's Rally counts down a point at a time
     G.counterReady = false;
@@ -1288,7 +1295,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     } else tick(`Set ${G.set + 1} next. ${next === 'us' ? `${usNm} serve` : `The ${G.club.short} serve`} first. Sets: ${usNm} ${G.won.us}, ${G.club.short} ${G.won.them}.`, BO3.brk + 2);
     after(BO3.brk, () => {
       if (!G.run || G.over) return;
-      G.brk = null; G.set++; seenGuns = []; G.us = 0; G.them = 0; G.serve = next; G.lostLast = false;
+      G.brk = null; G.set++; seenGuns = []; seenAt.guns = []; G.us = 0; G.them = 0; G.serve = next; G.lostLast = false;
       if (P.icebath > 0) G.meter = Math.min(5, G.meter + P.icebath * TOUR_GEAR.icebath);
       if (baseClub.sets) { G.club = { ...baseClub, p: style ? style.p : baseClub.p }; G.setStyle = nextStyle || ''; }
       G.subUsed = G.subNext;   // once a set: a sub called in the break is this set's
@@ -1403,7 +1410,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   function toMenu() { G.mode = 'menu'; G.venue = 'home'; G.daily = null; G.open = null; G.night = null; if (G.dbl) { G.dbl = null; makeActors(); } G.run = false; G.paused = false; G.benchNow = ''; G.setStyle = ''; G.mateNow = mateSel(); tick(''); call = ''; callT = 0; emit({ type: 'endReplay' }); }
   /** a story week is played where the league says (`VENUE_OF`); a quick match where the player picked, else at home */
   function startMatch(club: Club, story: boolean, venue?: VenueId, daily?: Daily, bo3?: boolean, open?: OpenMatch, dbl?: DuoMatch, night?: NightMatch) {
-    netAt = -1; G.open = open ?? null; G.dbl = dbl ?? null; G.night = night ?? null; const D = dbl ? ROUNDS[dbl.round] : open ? DIVISIONS[open.div] : null; covering = false; coverTold = false;
+    netAt = -1; G.open = open ?? null; G.dbl = dbl ?? null; G.night = night ?? null; const D = dbl ? ROUNDS[dbl.round] : open ? DIVISIONS[open.div] : null; forget = SCOUT.forget + (open && !dbl ? 2 * open.div : 0); covering = false; coverTold = false;
     if (daily) {   /* the daily rally: the day's dice from a clean clock, so the match opens the same for everyone */
       src = rng(daily.seed); clock = 0; B = null; lastB = null; toss = null; call = ''; callT = 0; tickT = 0; shake = 0; acc = 0; recAcc = 0;
       for (const k in downAt) delete downAt[k]; for (const k in K) K[k] = false;
@@ -1415,7 +1422,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
     G.club = club; G.story = story; G.mode = 'match'; G.venue = venue && VENUES[venue] ? venue : story ? VENUE_OF[club.id] || 'home' : 'home';
     report = courtReport();
     adaptation = D ? D.adapt : clamp((seasonOf(club.id) - 1) / 8, 0, 1);
-    scout = daily || night ? 0 : (D ? D.scout : SCOUT.by[seasonOf(club.id)] ?? 0) * (SCOUT.floor + (1 - SCOUT.floor) * clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 10) / 15, 0, 1)); goldShare = dbl ? clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 25) / 16, 0, 1) : 0; seenServes = []; seenGuns = []; seenBlocks = []; scoutTold = 0;
+    scout = daily || night ? 0 : (D ? D.scout : SCOUT.by[seasonOf(club.id)] ?? 0) * (SCOUT.floor + (1 - SCOUT.floor) * clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 10) / 15, 0, 1)); goldShare = dbl ? clamp((P.knees + P.ball + P.sleeves + P.drink + P.tape - 25) / 16, 0, 1) : 0; seenServes = []; seenGuns = []; seenBlocks = []; seenAt.serves = []; seenAt.guns = []; seenAt.blocks = []; scoutTold = 0;
     G.spikes = { normal: 0, sunback: 0 }; G.sunTold = false; G.kudaTold = false; G.diveTold = false; G.dblockTold = false; G.feintTold = false; G.toLeft = 0; G.toUsed = false; G.toTold = false; G.toWon = false; clapAt = -1;
     G.subUsed = false; G.subNext = false; G.benchNow = dbl || night ? '' : open ? open.bench : P.bench && P.bench !== P.mate ? P.bench : ''; G.iceLeft = 0; G.iceMate = ''; G.subOn = false; G.subTold = false; G.counterReady = false; G.rallyLeft = 0; G.rallyUsed = false; baseClub = club;
     G.bo3 = daily ? false : bo3 ?? (story && !!SEASON_BY_N[seasonOf(club.id)]?.bo3); G.set = 1; G.won = { us: 0, them: 0 }; G.scores = []; G.brk = null; G.setStyle = ''; G.setPtTold = false; G.lostLast = false;
@@ -1573,7 +1580,7 @@ export function createTakraw(opts: { seed?: number; save?: Save; random?: () => 
   let toN = 0;
   function timeout() {
     if (!timeoutOpen() || !G.run || G.over || G.paused || G.brk || G.toUsed) return false;
-    report.recent = []; seenGuns = []; seenBlocks = [];
+    report.recent = []; seenGuns = []; seenBlocks = []; seenAt.guns = []; seenAt.blocks = [];
     G.toUsed = true; G.toLeft = TIMEOUT.rallies + P.clipboard * TIMEOUT.clip; G.spikes = { normal: 0, sunback: 0 };
     const first = !P.timeout; P.timeout = true; save();
     sfx('whistle'); say('Timeout!', 1.4);
