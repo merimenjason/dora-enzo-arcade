@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and thirty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -148,6 +148,7 @@ Listed in arcade-menu order.
 | 136 | Karung Guni | `/karung-guni` | Stacking and haggling |
 | 137 | Shadow Parade | `/shadow-parade` | Puzzle platformer |
 | 138 | The Battle Chins | `/battle-chins` | Lane tower defence |
+| 139 | Nine Lives High | `/nine-lives-high` | Rescue tactics |
 
 ## Run
 
@@ -2099,6 +2100,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:battle-chins` verifies determinism, combat, knockback thresholds, boss shockwaves, Worker Chin & Dust Bath Cannon, save validation, treasure bonuses, Lv.10 evolutions and clearing stages across all three chapters.
 
 **Docs:** [Game guide](docs/battle-chins.md), [data](lib/battle-chins-data.ts), [engine](lib/battle-chins-game.ts), [scene](lib/battle-chins-scene.ts) and [page](app/battle-chins/page.tsx).
+
+### 139 · Nine Lives High (`/nine-lives-high`)
+
+**Play:** Guide three ducklings to the bus on each of three crossings. Watch the tabby’s paws, lure them off the next steps, and save the box for a tile that gets hit repeatedly.
+
+**Controls:** Tap a tool, choose a tile and press End Turn. Keys 1–3 select the laser, sardine and box. Use the arrows and Space to aim, Enter to move, Z to undo and H for help.
+
+**Tests:** `npm run test:nine-lives-high` checks the forecasts and solves all three routes. `npm run test:e2e:nine-lives-high` plays the crossings in Chromium.
+
+**Docs:** [Game guide](docs/nine-lives-high.md), [rules](lib/nine-lives-high-game.ts) and [page](app/nine-lives-high/page.tsx).
 
 ## Validation
 

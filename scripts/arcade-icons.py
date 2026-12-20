@@ -128,6 +128,7 @@ HIGH_RES_SINGLES = {
  'karung-guni': 'single-karung-guni.png',
  'shadow-parade': 'single-shadow-parade.png',
  'battle-chins': 'single-battle-chins.png',
+ 'nine-lives-high': 'single-nine-lives-high.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

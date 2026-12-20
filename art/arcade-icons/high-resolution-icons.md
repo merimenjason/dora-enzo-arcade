@@ -369,3 +369,9 @@ Shadow Parade is new, so image 3 is the game scene for theme only. Dora on left 
 ### The Battle Chins
 
 Source: [single-battle-chins.png](single-battle-chins.png). Output: [battle-chins.png](../../public/arcade/icons/battle-chins.png). Composed on 15-12-2026 in the house style using the painted Dora and Enzo sprites from `public/art/critter-cup/anim-dora.webp` and `anim-enzo.webp` beside a chunky terracotta Block 92 Pavilion Fort and brass Dust Bath Cannon with heavy dark-brown outlines and transparent padding.
+
+### nine-lives-high (house style)
+
+Source [single-nine-lives-high.png](single-nine-lives-high.png). Built-in image generation with the shared house prompt and the original gameplay artwork as the third reference.
+
+Game: Nine Lives High. Dora in a tiny yellow safety vest and Enzo in a tiny orange safety vest peek around a single big soft raised cat paw with pink pads, white toes and orange tabby wrist between them. One tiny round yellow duckling at their feet. Nothing on their heads. Use the third image, this game's original scene, for theme only.
