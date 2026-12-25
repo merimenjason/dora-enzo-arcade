@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 26-12-2026
+
+### Fixed
+
+- **The Battle Chins** and **Hawker Heights** have new menu icons in the arcade’s painted style. Dora and Enzo are easier to spot behind the fort and at the kopi stall, even on a phone.
+
 ## 25-12-2026
 
 ### Added
