@@ -27,19 +27,8 @@ const paint = (el: HTMLElement) => {
  el.querySelectorAll<HTMLCanvasElement>('.ic').forEach(c=>{c.width=c.height=9;const q=c.getContext('2d')!;q.fillStyle=c.dataset.c!;IC[c.dataset.i!].split('|').forEach((s,j)=>[...s].forEach((k,i)=>k==='#'&&q.fillRect(i,j,1,1)))});
  el.querySelectorAll<HTMLCanvasElement>('.pt').forEach(c=>{c.width=c.height=32;const q=c.getContext('2d')!;q.imageSmoothingEnabled=false;const k=c.dataset.p!,d=(G.STALLS as Record<string, G.StallDef>)[k],fo=(G.FOLK as Record<string, G.FolkDef>)[k],who=d?d.who:fo?fo.skin[0]:k;q.drawImage(critter(who,d?{apron:'#fff'}:k==='enzo'?{apron:'#ffd36b'}:{}),/^(dora|enzo|ink|sand|lilac)/.test(who)?2:3,1)})};
 // ---------- saving, in this browser like every game here
-/** the stored game, or null when any part of it is missing or not a number, so a damaged save can never reach the panels */
-const check = (j: string | null): G.State | null => {
- const s = G.load(j); if (!s) return null;
- try {
-  const num = (o: object, ks: string[]) => ks.every((k) => Number.isFinite((o as Record<string, unknown>)[k]));
-  const stalls = [...Object.values(s.slots), ...s.bench].filter((q): q is G.Stall => !!q);
-  if (!stalls.length || stalls.some((q) => !G.STALLS[q.k] || !num(q, ['lv', 'taste', 'speed', 'charm', 'trained', 'total', 'sold']))) return null;
-  if (!G.WEATHER[s.weather] || !G.WEATHER[s.next] || !G.CATS[s.theme] || !num(s, ['day', 't', 'cash', 'pts', 'fame', 'star', 'served', 'earned', 'wins', 'goal', 'rng', 'best', 'won5'])) return null;
-  return [s.sets, s.regs, s.fac].every((o) => num(o, Object.keys(o))) ? s : null;
- } catch { return null; }
-};
 const save = () => { if (!S || !started) return; S.ts = Date.now(); S.snd = snd; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } dirtySave = 0; };
-const readLocal = () => { try { return check(localStorage.getItem(KEY)); } catch { return null; } };
+const readLocal = () => { try { return G.load(localStorage.getItem(KEY)); } catch { return null; } };
 // ---------- panels
 const show = (name: string, ttl: string, html: string, mid = false) => {sheet=name;$('sh').textContent=ttl;$('body').innerHTML=html;$('shade').hidden=false;$('shade').className=mid?'mid':'';$('x').hidden=!!mid;paint($('body'));$('body').scrollTop=0;const b=$('body').querySelector<HTMLElement>('button:not(:disabled)');(mid&&b?b:$('x')).focus({preventScroll:true})};
 const shut=()=>{sheet=null;sel=null;$('shade').hidden=true;acts={};nextUp();hud()};
@@ -76,6 +65,7 @@ const P = {
    `<h3>Regulars</h3>`+ids(G.FOLK).map(k=>{const f=G.FOLK[k];const v=S.regs[k]||0,i=G.REG.findIndex(x=>v<x),lv=i<0?5:i,nx=i<0?v:G.REG[i];return f.star>S.star?`<div class="row"><div><big>${f.name}</big><small>They come at ${f.star} stars</small></div></div>`:`<div class="row">${face(k)}<div><big>${f.name}, level ${lv}</big><small>Like ${(Object.keys(f.like) as G.Cat[]).map(c=>G.CATS[c].toLowerCase()).join(', ')}. ${i<0?'Fully loyal':`${v} of ${nx} visits`}</small></div></div>`}).join(''))},
  more(){acts={};show('more','More',`<button class="row" ${on('snd',()=>{snd=!snd;sfx('set');save();P.more()})}><div><big>Sound ${snd?'on':'off'}</big><small>Tap to switch it ${snd?'off':'on'}</small></div>${icon('snd')}</button>
   <h3>How to play</h3><p>Rent stalls and put good neighbours side by side to find sets. Sets sell for more, and some customers order both.</p><p>Happy customers leave hearts. Tap the heart at the top to spend them on training Enzo and your hawkers. Every heart also counts towards your next star.</p><p>Enzo clears tables. Tap a table with a sign over it to help him. With no clean seat, people take away and leave less happy.</p>
+  <button class="row" ${on('bring',()=>bring())}><div><big>Bring in a save</big><small>Carry on a game from somewhere else</small></div></button>
   <h3>So far</h3><p>${S.served.toLocaleString('en-SG')} customers, ${money(S.earned)} earned, ${S.wins} ${S.wins===1?'contest':'contests'} won, best day ${money(S.best)}.${S.won5?` Five stars on day ${S.won5}.`:''}</p>
   <button class="btn alt" ${on('new',()=>{shut();ask('Start again?','<p>This erases your hawker centre and opens a new one on day 1.</p>',[['Keep playing',shut],['Erase and start again',()=>{newGame();shut()}]])})}>New game</button>`)}};
 const wx = (w: G.WeatherId) => {const d=G.WEATHER[w];return d.name.toLowerCase().replace('tv','TV')+', '+d.note[0].toLowerCase()+d.note.slice(1)};
@@ -92,7 +82,12 @@ const result=()=>{acts={};const c=S.contest!,rows=c.rows!,place=c.place!,mx=Math
 const starUp = (n: number) => {const nw=ids(G.STALLS).filter(k=>D(k).star===n);queue.push(()=>{acts={};sfx('star');const five=n===5;
  show('starup',five?'Five stars!':`${n} stars!`,`<div class="duo"><canvas class="pt" data-p="dora"></canvas><canvas class="pt" data-p="enzo"></canvas></div><p class="c">${five?`On day ${S.won5}, Hawker Heights became a five-star hawker centre. Dora cried into the kopi. You can keep playing for as long as you like.`:['','','Word is getting around. School kids and night owls are coming.','Tourists have found you, and you can build a new wing.','People cross the island to eat here.'][n]}</p>${nw.length?`<p class="c">New hawkers: ${nw.map(k=>D(k).name.toLowerCase()).join(', ')}.</p>`:''}<button class="btn" ${on('ok',shut)}>Carry on</button>`,true)});if(!sheet)nextUp()};
 const setUp = (s: G.SetDef) => {queue.push(()=>{acts={};sfx('set');show('newset',s.name,`<div class="duo">${face(s.a)}<span>+</span>${face(s.b)}</div><p class="c">You found a new set. While these two are neighbours, both sell for 25% more, and some customers order from both.</p><button class="btn" ${on('ok',shut)}>Lovely</button>`,true)})};
-const title=()=>{acts={};const s=local;show('title','Hawker Heights',`<div class="duo"><canvas class="pt" data-p="dora"></canvas><canvas class="pt" data-p="enzo"></canvas></div><p class="c">Dora has one kopi stall and five empty ones. Fill them, find out who makes good neighbours, and grow into a five-star hawker centre.</p>`+(s?`<button class="btn" ${on('cont',()=>{S=s;begin()})}>Carry on from day ${s.day}</button><button class="btn alt" ${on('fresh',()=>{ask('Start again?',`<p>This erases your day ${s.day} hawker centre.</p>`,[['Go back',()=>{sheet=null;title()}],['Erase and start again',()=>{newGame();begin()}]]);sheet=null;nextUp()})}>New game</button>`:`<button class="btn" ${on('fresh',()=>{newGame();begin()})}>Open the shutters</button>`),true)};
+const title=()=>{acts={};const s=local;show('title','Hawker Heights',`<div class="duo"><canvas class="pt" data-p="dora"></canvas><canvas class="pt" data-p="enzo"></canvas></div><p class="c">Dora has one kopi stall and five empty ones. Fill them, find out who makes good neighbours, and grow into a five-star hawker centre.</p>`+(s?`<button class="btn" ${on('cont',()=>{S=s;begin()})}>Carry on from day ${s.day}</button><button class="btn alt" ${on('fresh',()=>{ask('Start again?',`<p>This erases your day ${s.day} hawker centre.</p>`,[['Go back',()=>{sheet=null;title()}],['Erase and start again',()=>{newGame();begin()}]]);sheet=null;nextUp()})}>New game</button>`:`<button class="btn" ${on('fresh',()=>{newGame();begin()})}>Open the shutters</button>`)+`<button class="btn alt" ${on('bring',()=>bring())}>Bring in a save</button>`,true)};
+const bring=()=>{acts={};show('bring','Bring in a save',`<p>In the other game, open More and copy your save. Then paste the code here.</p><textarea id="hh-code" rows="4" aria-label="Save code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="bad" id="hh-codeno" role="alert"></p>
+ <button class="btn" ${on('ok',()=>{const got=G.unpack($<HTMLTextAreaElement>('code').value);if(!got){sfx('bad');$('codeno').textContent='That code isn’t complete. Copy the whole code again, then paste it here.';return}
+  const use=()=>{S=got;begin();sfx('set');toast(`Welcome back to day ${S.day}`)},old=started?S:local;if(!old){use();return}
+  sheet=null;ask('Replace this game?',`<p>Your game here is on day ${old.day}. The one you’re bringing in is on day ${got.day}.</p>`,[['Bring in day '+got.day,use],['Keep day '+old.day,()=>{if(started)shut();else title()}]])})}>Bring it in</button>
+ <button class="btn alt" ${on('no',()=>{if(started)P.more();else title()})}>Go back</button>`,true)};
 const newGame=()=>{const seed=new URLSearchParams(location.search).get('seed');S=G.fresh(seed&&/^\d+$/.test(seed)?+seed:(Math.random()*2**31)|0);S.snd=snd;started=true;save();layout()};
 const begin=()=>{started=true;boot();save();if(S.day===1&&S.phase==='plan'&&G.open(S).length===1)toast('Tap an empty stall to rent it out')};
 const boot=()=>{snd=!!S.snd;layout();sheet=null;queue=[];shut();if(S.phase==='done'){if(S.contest&&S.contest.over)nextDay();else summary()}};
@@ -133,7 +128,7 @@ listen(c,'click',ev=>{if(sheet)return;const e=ev as MouseEvent;const r=c.getBoun
 listen($('body'),'click',e=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-a]');if(b&&!b.disabled)acts[b.dataset.a!]?.()});
 listen($('x'),'click',shut);
 listen($('shade'),'click',e=>{if(e.target===$('shade')&&!$('x').hidden)shut()});
-listen(window,'keydown',ev=>{const e=ev as KeyboardEvent;if(e.metaKey||e.ctrlKey||e.altKey)return;
+listen(window,'keydown',ev=>{const e=ev as KeyboardEvent;if(e.metaKey||e.ctrlKey||e.altKey||(e.target as Element).closest?.('textarea'))return;
  if(e.key==='Escape'){if(sheet&&!$('x').hidden)shut();return}
  if(e.key==='m'||e.key==='M'){snd=!snd;sfx('set');save();if(sheet==='more')P.more();else toast(`Sound ${snd?'on':'off'}`);return}
  if(sheet||e.repeat||(e.target as Element).closest?.('button,a'))return;

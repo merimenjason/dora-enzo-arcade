@@ -50,4 +50,4 @@ The bot fails if a careful game takes more than 30 days, if the middle careful g
 
 ## Saving
 
-The whole game state is plain JSON under `hawker-heights-v1` in `localStorage`, saved every few seconds of trading, after every purchase and when the page is hidden or left. A save made in the middle of a day carries on from the same moment. A damaged save is ignored. `?seed=4` starts the next new game from that seed, and `window.__hawker()` returns the running game for the browser test.
+The whole game state is plain JSON under `hawker-heights-v1` in `localStorage`, saved every few seconds of trading, after every purchase and when the page is hidden or left. A save made in the middle of a day carries on from the same moment. A damaged save is ignored. **Bring in a save**, on the title and under More, takes a code that holds a whole game (`pack` and `unpack` in the rules) and carries on from it. A code that is cut short, altered or can't be played on from is refused, and a game already here is replaced only after a question. `?seed=4` starts the next new game from that seed, and `window.__hawker()` returns the running game for the browser test.

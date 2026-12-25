@@ -235,5 +235,30 @@ export const step = (s: State) => {
  goals(s);
  if(s.t>=DAY&&!s.folk.length)close(s)};
 const close = (s: State) => {s.phase='done';s.seats={};s.best=Math.max(s.best,s.today.cash);for(const l of links(s))if(l.set)s.sets[l.set.id]++;s.contest=s.day%5===0?{theme:s.theme,over:false}:null;s.log.push([s.day,s.today.cash]);if(s.log.length>14)s.log.shift();say({type:'close'})};
+/** false when any part of a game is missing or not a number, so a damaged save can never reach the panels */
+const whole = (s: State) => {
+  const num = (o: object, ks: string[]) => ks.every((k) => Number.isFinite((o as Record<string, unknown>)[k]));
+  const stalls = [...Object.values(s.slots), ...s.bench].filter((q): q is Stall => !!q);
+  return stalls.length > 0 && stalls.every((q) => !!STALLS[q.k] && num(q, ['lv', 'taste', 'speed', 'charm', 'trained', 'total', 'sold'])) && !!WEATHER[s.weather] && !!WEATHER[s.next] && !!CATS[s.theme]
+    && num(s, ['day', 't', 'cash', 'pts', 'fame', 'star', 'served', 'earned', 'wins', 'goal', 'rng', 'best', 'won5']) && num(s.fac, ids(FACS)) && [s.sets, s.regs].every((o) => num(o, Object.keys(o)));
+};
 /** a stored game, or null when it is missing, broken or from another version */
-export const load = (j: string | null): State | null => {try{const s=JSON.parse(j||'null');if(!s||s.v!==1||!s.slots||!s.fac)return null;const h=s.helper,ok=h&&ids(HELP).every(k=>typeof h[k]==='number')&&typeof h.trained==='number';if(!ok)s.helper={legs:1,hands:1,arms:1,trained:0};return s}catch(e){return null}};
+export const load = (j: string | null): State | null => {try{const s=JSON.parse(j||'null');if(!s||s.v!==1||!s.slots||!s.fac)return null;const h=s.helper,ok=h&&ids(HELP).every(k=>typeof h[k]==='number')&&typeof h.trained==='number';if(!ok)s.helper={legs:1,hands:1,arms:1,trained:0};return whole(s)?s:null}catch(e){return null}};
+
+// ---- a save as a code to copy from one place to another
+const MARK = 'HH1.';
+/** the game as one line of plain letters and digits, safe to paste into any message */
+export const pack = (s: State) => MARK + btoa(Array.from(new TextEncoder().encode(JSON.stringify(s)), (b) => String.fromCharCode(b)).join(''));
+/** true when a value holds nothing but numbers and plain words, since names from a save are shown on the page */
+const plain = (v: unknown): boolean => v === null || typeof v === 'boolean' || (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' ? /^[\w .,'’-]{0,60}$/.test(v) : Array.isArray(v) ? v.every(plain) : typeof v === 'object' && Object.entries(v as object).every(([k, x]) => /^[\w+-]{1,40}$/.test(k) && plain(x)));
+/** the game in a code, or null when the code is cut short, altered or can't be played on from */
+export const unpack = (code: string): State | null => {
+  const c = code.replace(/\s+/g, ''), was = sink;
+  if (!c.startsWith(MARK)) return null;
+  try {
+    const j = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(c.slice(MARK.length)), (x) => x.charCodeAt(0)));
+    const s = load(j), t = load(j); if (!s || !t || !plain(s)) return null;
+    sink = null; if (t.phase === 'plan') act.start(t); for (let i = 0; i < 400 && t.phase === 'open'; i++) step(t);
+    return Number.isFinite(t.cash) && Number.isFinite(t.fame) ? s : null;
+  } catch { return null; } finally { sink = was; }
+};

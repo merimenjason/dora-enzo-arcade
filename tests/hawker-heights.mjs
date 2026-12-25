@@ -65,4 +65,13 @@ for (const big of [false, true]) for (const weather of Object.keys(G.WEATHER)) {
   assert.notEqual(act.next(s), ''); assert.notEqual(act.enter(s, 'R0'), ''); for (let i = 0; i < 9; i++) act.train(s, 'L0', 'taste'); assert.equal(act.enter(s, 'L0'), '');
   assert.equal(s.contest.place, 0); assert.equal(s.wins, 1); assert.equal(act.next(s), ''); assert.equal(s.day, 6); assert.equal(s.contest, null);
 }
-console.log('hawker heights: rules, saves, neighbours, goals, busy days and contests passed');
+// ---- a save as a code: the same game comes out at any moment, and a damaged or meddled code is refused
+{
+  const s = rich(6, 4); act.rent(s, 'R0', 'toast'); act.rent(s, 'L1', 'laksa'); let n = 0;
+  for (let d = 0; d < 6; d++) { act.start(s); while (s.phase === 'open') { if (n++ % 97 === 0) assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); G.step(s); } assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); if (s.contest) act.enter(s, 'L0'); assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); act.next(s); }
+  const c = G.pack(s), code = (x) => 'HH1.' + Buffer.from(JSON.stringify(x)).toString('base64'); assert.match(c, /^HH1\.[A-Za-z0-9+/=]+$/);
+  assert.ok(G.unpack('  ' + c.replace(/(.{70})/g, '$1\n') + '\n'), 'line breaks are fine'); for (const b of ['', 'hello', c.slice(4), c.slice(0, -40), c.slice(0, 90) + c.slice(99), 'HH1.', 'HH1.e30=']) assert.equal(G.unpack(b), null);
+  for (const f of [(q) => { q.theme = '<img src=x onerror=alert(1)>'; }, (q) => { q['<b>'] = 1; }, (q) => { q.slots.L0.k = 'pizza'; }, (q) => { q.fac = {}; q.slots = 4; }]) { const q = JSON.parse(JSON.stringify(s)); f(q); assert.equal(G.unpack(code(q)), null, String(f)); }
+  let heard = 0; G.listen(() => heard++); G.unpack(c); assert.equal(heard, 0, 'checking a code makes no noise'); act.start(s); run(s); assert.ok(heard, 'the listener is back'); G.listen(null);
+}
+console.log('hawker heights: rules, saves, save codes, neighbours, goals, busy days and contests passed');
