@@ -52,6 +52,9 @@ try {
       await p.click('#hh-x');
     }
   }
+  // a save copied out and brought back in: it asks before it replaces the game here
+  await p.click('#hh-m-more'); await press('Copy my save'); const code = await p.locator('#hh-code').inputValue(); assert.match(code, /^HH2\./); await press('Copy my save'); await p.waitForFunction(() => document.querySelector('#hh-codeok').textContent); await p.click('#hh-x');
+  await p.click('#hh-m-more'); await press('Bring in a save'); await p.fill('#hh-code', code); await press('Bring it in'); assert.equal(await p.locator('#hh-sh').textContent(), 'Erase your day 2 game?'); await press('Erase it and use day 2'); assert.equal((await st()).S.day, 2);
   const cash = (await st()).S.cash; await p.reload(); await ready(); await press('Carry on from day 2'); assert.equal((await st()).S.cash, cash);
   await p.click('#hh-back'); await p.waitForSelector('.arcade-grid');
   assert.deepEqual(errors, []);
