@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and thirty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -149,6 +149,7 @@ Listed in arcade-menu order.
 | 137 | Shadow Parade | `/shadow-parade` | Puzzle platformer |
 | 138 | The Battle Chins | `/battle-chins` | Lane tower defence |
 | 139 | Nine Lives High | `/nine-lives-high` | Rescue tactics |
+| 140 | Hawker Heights | `/hawker-heights` | Hawker centre sim |
 
 ## Run
 
@@ -2110,6 +2111,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:nine-lives-high` checks the forecasts and solves all three routes. `npm run test:e2e:nine-lives-high` plays the crossings in Chromium.
 
 **Docs:** [Game guide](docs/nine-lives-high.md), [rules](lib/nine-lives-high-game.ts) and [page](app/nine-lives-high/page.tsx).
+
+### 140 · Hawker Heights (`/hawker-heights`)
+
+**Play:** Dora has one kopi stall and five empty ones. Rent the empty stalls and put good neighbours side by side: 16 pairs make a set, which sells for more and which some customers buy whole. Some pairs clash instead. Happy customers leave hearts, which fill the bar towards the next star and pay for training the hawkers and Enzo, who clears the tables. Cash improves stalls and buys tables, fans, a tray return, fairy lights and, at three stars, a new wing. There is a cooking contest every fifth day. Reach five stars, then keep going for as long as you like.
+
+**Controls:** Tap or click a stall, Enzo, or a table with a sign over it, and use the buttons under the picture. Tap the goal bar to see how to meet the goal, and the heart to train. Space opens the centre, then pauses and resumes; 1 to 3 set the speed; M switches sound, which starts off; Escape closes a panel.
+
+**Tests:** `npm run test:hawker-heights` checks the rules, saves, neighbours, goals, busy days and contests. `npm run bot:hawker-heights` plays 48 whole games to check the balance. `npm run test:e2e:hawker-heights` plays a day in Chromium at three window sizes.
+
+**Docs:** [Game guide](docs/hawker-heights.md), [rules](lib/hawker-heights-game.ts), [picture](lib/hawker-heights-scene.ts) and [page](app/hawker-heights/ui.ts).
 
 ## Validation
 

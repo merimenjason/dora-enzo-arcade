@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 25-12-2026
+
+### Added
+
+- **Hawker Heights** joins the arcade as game 140: a pixel-art hawker-centre sim for phone and desktop. Rent stalls, put good neighbours side by side to find 16 sets, train your hawkers and Enzo, win a contest every fifth day and grow to five stars.
+
 ## 21-12-2026
 
 ### Added
