@@ -4,9 +4,11 @@ Where Dora & Enzo's Arcade stands, how the newest games fit together, how to che
 
 This file replaces the handover of 26-09-2026 (`HANDOVER.md`), whose notes are folded in below.
 
-## Current handover · 07-12-2026
+## Current handover · 25-12-2026
 
-The arcade has **140 games**, ending with **Haw Par Afterhours** (`/haw-par`, 132), **Court Clerk** (`/court-clerk`, 133), **Lost and Found, Changi** (`/lost-and-found`, 134), **Otter Defence** (`/otter-defence`, 135), **Karung Guni** (`/karung-guni`, 136), **Shadow Parade** (`/shadow-parade`, 137), **The Battle Chins** (`/battle-chins`, 138), **Nine Lives High** (`/nine-lives-high`, 139) and **Hawker Heights** (`/hawker-heights`, 140). The Battle Chins is a nine-stage Battle Cats-style 2D lane defence game with painted 4-frame buddy animations, Singapore backdrops, Worker Chin wallet upgrades, Dust Bath Cannon, chapter treasures and Lv.10 evolutions (see [`docs/battle-chins.md`](docs/battle-chins.md)).
+Platform Pals combines a seeded 15-year MRT campaign with a phone-sized station view. See [the game guide](docs/platform-pals.md) for saves, test commands and balancing.
+
+The arcade has **141 games**, ending with **Haw Par Afterhours** (`/haw-par`, 132), **Court Clerk** (`/court-clerk`, 133), **Lost and Found, Changi** (`/lost-and-found`, 134), **Otter Defence** (`/otter-defence`, 135), **Karung Guni** (`/karung-guni`, 136), **Shadow Parade** (`/shadow-parade`, 137), **The Battle Chins** (`/battle-chins`, 138), **Nine Lives High** (`/nine-lives-high`, 139), **Hawker Heights** (`/hawker-heights`, 140) and **Platform Pals** (`/platform-pals`, 141). The Battle Chins is a nine-stage Battle Cats-style 2D lane defence game with painted 4-frame buddy animations, Singapore backdrops, Worker Chin wallet upgrades, Dust Bath Cannon, chapter treasures and Lv.10 evolutions (see [`docs/battle-chins.md`](docs/battle-chins.md)).
 
 Hawker Heights, added on 25-12-2026, is a hawker-centre management sim (see [`docs/hawker-heights.md`](docs/hawker-heights.md)): stalls sit in one row round two walls, so each has at most two neighbours, and 16 pairs make a set. Like Nine Lives High, its page is plain markup that `mount` in `app/hawker-heights/ui.ts` wires up. Its art is all drawn in code, and its menu icon is too, so a painted icon in the house style is still worth doing.
 

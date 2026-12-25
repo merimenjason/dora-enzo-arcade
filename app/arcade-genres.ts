@@ -154,4 +154,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/battle-chins': ['strategy', 'action'],
  '/nine-lives-high': ['puzzle', 'strategy'],
  '/hawker-heights': ['strategy', 'cozy'],
+ '/platform-pals': ['strategy', 'cozy'],
 };
