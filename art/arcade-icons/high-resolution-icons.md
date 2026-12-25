@@ -368,7 +368,9 @@ Shadow Parade is new, so image 3 is the game scene for theme only. Dora on left 
 
 ### The Battle Chins
 
-Source: [single-battle-chins.png](single-battle-chins.png). Output: [battle-chins.png](../../public/arcade/icons/battle-chins.png). Composed on 15-12-2026 in the house style using the painted Dora and Enzo sprites from `public/art/critter-cup/anim-dora.webp` and `anim-enzo.webp` beside a chunky terracotta Block 92 Pavilion Fort and brass Dust Bath Cannon with heavy dark-brown outlines and transparent padding.
+Source: [single-battle-chins.png](single-battle-chins.png). Output: [battle-chins.png](../../public/arcade/icons/battle-chins.png). Repainted on 26-12-2026 with the shared house prompt, Pips and Market as style references and the previous menu icon for the theme. The centred source has 6% transparent padding.
+
+Game: The Battle Chins. Two chubby chinchillas, cheek to cheek, playfully defending their tiny fort. Dora on the left with just a little coral-red neck scarf, Enzo on the right with just a little sky-blue neck scarf. Nothing on their heads. Their big round ears and happy, determined faces are the stars. Both rest little paws atop ONE short, wide terracotta brick battlement with a single chunky stubby bronze dust cannon protruding from its centre, angled a bit toward the viewer and left. The fort is low across the bottom third. No roof behind them, no weapons in their hands. Tiny tufts of green grass at the base. Keep the silhouettes very round, outlines heavy as in Pips, and the whole vignette noticeably wider than tall.
 
 ### nine-lives-high (house style)
 
@@ -378,6 +380,6 @@ Game: Nine Lives High. Dora in a tiny yellow safety vest and Enzo in a tiny oran
 
 ### Hawker Heights
 
-Source: [single-hawker-heights.png](single-hawker-heights.png). Output: [hawker-heights.png](../../public/arcade/icons/hawker-heights.png). Drawn in code as vector shapes on 25-12-2026, not painted: Dora behind a kopi stall with a red and cream striped awning and a steaming cup, and Enzo in front with a bowl on a tray. It passes `tests/icon-style.mjs`, but its shading is flatter than the painted icons beside it. To repaint it, use the shared house prompt with this paragraph.
+Source: [single-hawker-heights.png](single-hawker-heights.png). Output: [hawker-heights.png](../../public/arcade/icons/hawker-heights.png). Repainted on 26-12-2026 with the shared house prompt, Pips and Market as style references and the previous menu icon for the theme. The centred source has 6% transparent padding.
 
-Game: Hawker Heights. Dora behind the counter of one small chunky hawker stall with a red and cream striped awning, a steaming cup of kopi by her paws. Enzo in front on the right, carrying one bowl of noodles on a small wooden tray. Nothing on their heads. A little grass at their feet.
+Game: Hawker Heights. Dora behind the counter of one small chunky hawker stall with a red and cream striped awning, a steaming cup of kopi by her paws. Enzo in front on the right, carrying one bowl of noodles on a small wooden tray. Nothing on their heads. A little grass at their feet. Put the two big heads very close together. Let the striped awning be small and low. Make the bowl, steam, and two fluffy faces easy to read at thumbnail size. Very thick dark outlines as in Market.
