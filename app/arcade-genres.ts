@@ -152,4 +152,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/karung-guni': ['arcade', 'puzzle'],
  '/shadow-parade': ['puzzle', 'adventure'],
  '/battle-chins': ['strategy', 'action'],
+ '/nine-lives-high': ['puzzle', 'strategy'],
 };

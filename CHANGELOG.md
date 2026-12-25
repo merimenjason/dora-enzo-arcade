@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 21-12-2026
+
+### Added
+
+- **Nine Lives High** brings three crossings to the arcade. Distract a giant tabby with Dora’s laser and guide nine ducklings to Enzo’s bus. The cat follows your aim and swipes at the marked tiles.
+
 ## 17-12-2026
 
 ### Added
