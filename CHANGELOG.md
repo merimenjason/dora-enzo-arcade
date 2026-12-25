@@ -6,7 +6,12 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Hawker Heights** has a second wing: from four stars, $5,000 adds two more stalls (ten in all) and room for twelve tables. Five stars now takes about two more days. Games already under way carry on and can build it.
 - **Hawker Heights** joins the arcade as game 140: a pixel-art hawker-centre sim for phone and desktop. Rent stalls, put good neighbours side by side to find 16 sets, train your hawkers and Enzo, win a contest every fifth day and grow to five stars.
+
+### Fixed
+
+- **Hawker Heights**: the text in its panels was pale grey on cream, because the menu's dark-page styles reached it, and switched-off buttons were faded. Both now read clearly.
 
 ## 21-12-2026
 

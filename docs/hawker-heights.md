@@ -33,7 +33,8 @@ Three kinds of pair **clash**, and both stalls sell for 20% less: durian beside 
 
 - **Cash** rents and improves stalls (to level 5) and buys tables, fans, a tray return and fairy lights.
 - **Hearts** come from happy customers and pay for training. Hawkers learn taste, speed and charm, up to 10 each. Enzo learns legs, hands (10 each) and arms (4). Every lesson costs 3 more than that pupil's last one.
-- **Stars** need 130, 520, 1,400 and 3,000 fame. Each brings new hawkers. The new wing (two more stalls, room for nine tables) costs $2,400 from three stars.
+- **Stars** need 130, 520, 1,400 and 3,400 fame. Each brings new hawkers.
+- **Wings** each add a stall at both ends of the row. The first costs $2,400 from three stars and makes room for nine tables. The second costs $5,000 from four stars and makes room for twelve, for ten stalls in all. Its floor is longer on the right (16 by 13), because the row starts further out on that side.
 
 A customer's happiness starts at 44 and gains 4 a point of taste, 5 a stall level, 5 a fan level, 8 for a dish they like and 8 for a set. It loses 2.5 for each second in the queue and 22 for no seat. From 45 it is worth one heart, from 62 two and from 80 three.
 
@@ -43,11 +44,13 @@ A customer's happiness starts at 44 and gains 4 a point of taste, 5 a stall leve
 
 | Bot | 2 stars | 3 stars | 4 stars | 5 stars |
 | --- | --- | --- | --- | --- |
-| Careful | day 5 (4-5) | day 9 (9-10) | day 15 (14-16) | day 20 (19-23) |
-| Careless | day 5 (4-6) | day 13 (9-15) | day 21 (16-25) | day 30 (23-36) |
+| Careful | day 5 (4-5) | day 9 (9-10) | day 15 (14-16) | day 22 (20-23) |
+| Careless | day 5 (4-6) | day 13 (9-15) | day 21 (16-25) | day 31 (25-38) |
 
-The bot fails if a careful game takes more than 30 days, if the middle careful game takes fewer than 16, if a careless game takes more than 50, or if care saves fewer than 4 days.
+The careful bot saves for the second wing as soon as it has four stars and builds it at about day 21. By day 40 a centre with it earns about 30% more a day than one without.
+
+The bot fails if a careful game takes more than 30 days, if the middle careful game takes fewer than 16, if a careless game takes more than 50, if care saves fewer than 4 days, or if fewer than 20 of the 24 careful games can build the second wing before their fifth star.
 
 ## Saving
 
-The whole game state is plain JSON under `hawker-heights-v1` in `localStorage`, saved every few seconds of trading, after every purchase and when the page is hidden or left. A save made in the middle of a day carries on from the same moment. A damaged save is ignored. **Bring in a save**, on the title and under More, takes a code that holds a whole game (`pack` and `unpack` in the rules) and carries on from it. A code that is cut short, altered or can't be played on from is refused, and a game already here is replaced only after a question. `?seed=4` starts the next new game from that seed, and `window.__hawker()` returns the running game for the browser test.
+The whole game state is plain JSON under `hawker-heights-v1` in `localStorage`, saved every few seconds of trading, after every purchase and when the page is hidden or left. A save made in the middle of a day carries on from the same moment. A damaged save is ignored. A save from before the second wing is brought up to date when it loads (`load`): it keeps everything, and its place in the goals moves past the new one. **Bring in a save**, on the title and under More, takes a code that holds a whole game (`pack` and `unpack` in the rules; codes start `HH2.`, and the older `HH1.` still works) and carries on from it. A code that is cut short, altered or can't be played on from is refused, and a game already here is replaced only after a question. `?seed=4` starts the next new game from that seed, and `window.__hawker()` returns the running game for the browser test.

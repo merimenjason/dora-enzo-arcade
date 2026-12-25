@@ -1,5 +1,6 @@
 // Hawker Heights: the rules. Compile the engine into .checks/ first (see package.json).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as G from '../.checks/hawker-heights-game.js';
 
 const { act } = G, run = (s) => { let n = 0; while (s.phase === 'open') { G.step(s); assert.ok(++n < 3000, 'the day ends'); } return n; };
@@ -44,13 +45,33 @@ assert.match(G.clash('durian', 'kopi'), /smell/); assert.match(G.clash('ice', 's
   const old = JSON.parse(j); delete old.helper; assert.deepEqual(G.load(JSON.stringify(old)).helper, { legs: 1, hands: 1, arms: 1, trained: 0 }, 'saves from before Enzo could train still load');
 }
 
-// ---- busy days on both floors: everyone leaves, no seat is left taken, and the money adds up
-for (const big of [false, true]) for (const weather of Object.keys(G.WEATHER)) {
-  const s = rich(big ? 5 : 3); if (big) act.expand(s); s.weather = weather; const can = Object.keys(G.STALLS).filter((k) => k !== 'kopi');
+// ---- busy days on all three floors: everyone leaves, no seat is left taken, and the money adds up
+for (const wings of [0, 1, 2]) for (const weather of Object.keys(G.WEATHER)) {
+  const s = rich(wings ? 5 : 3); for (let i = 0; i < wings; i++) assert.equal(act.expand(s), ''); s.weather = weather; const can = Object.keys(G.STALLS).filter((k) => k !== 'kopi');
   for (const slot of G.chain(s)) if (!s.slots[slot]) act.rent(s, slot, can.pop());
-  while (!act.build(s, 'tables')); assert.equal(s.fac.tables, big ? 9 : 4);
+  while (!act.build(s, 'tables')); assert.equal(s.fac.tables, [4, 9, 12][wings]); assert.equal(G.chain(s).length, 6 + wings * 2);
   const cash = s.cash; act.start(s); run(s);
   assert.equal(s.folk.length, 0); assert.deepEqual(s.seats, {}); assert.ok(s.today.served > 30, weather); assert.equal(s.cash - cash, s.today.cash); assert.equal(Object.values(s.today.by).reduce((a, b) => a + b, 0), s.today.cash);
+}
+
+// ---- the wings: one after the other, each at its own star and price, with every seat and queue on the floor
+{
+  const s = rich(3, 2); assert.match(act.expand(s), /3 stars/); s.star = 3; assert.equal(act.expand(s), ''); assert.match(act.expand(s), /4 stars/); s.star = 4;
+  s.cash = G.WINGS[1].cost - 1; assert.match(act.expand(s), /cash/); s.cash++; act.start(s); assert.match(act.expand(s), /closing/); run(s); s.cash = G.WINGS[1].cost; assert.equal(act.expand(s), ''); assert.equal(s.cash, 0); assert.match(act.expand(s), /Already/);
+  assert.deepEqual(G.chain(s), ['L4', 'L3', 'L2', 'L1', 'L0', 'R0', 'R1', 'R2', 'R3', 'R4']); const [w, d] = G.size(s);
+  for (let i = 0; i < 48; i++) { const [x, y] = G.seatXY(i); assert.ok(x < w && y < d, 'seat ' + i); } for (const k of G.chain(s)) { const g = G.slotAt(k); assert.ok(g.qx + g.dx * 3 < w && g.qy + g.dy * 3 < d, k); }
+}
+
+// ---- a save from before the second wing: nothing is lost, and the goal it was on still stands
+{
+  const at = (t) => G.GOALS.findIndex((g) => g.t === t), wing = at('Build the second wing'), was = G.GOALS.filter((g, i) => i !== wing).map((g) => g.t); assert.equal(wing, 14);
+  const s = rich(9, 5); act.expand(s); act.rent(s, 'R3', 'toast'); act.rent(s, 'L3', 'durian');
+  for (let goal = 0; goal <= was.length; goal++) {
+    const j = JSON.parse(JSON.stringify({ ...s, goal })); delete j.wide; const n = G.load(JSON.stringify(j)), code = G.unpack('HH1.' + Buffer.from(JSON.stringify(j)).toString('base64'));
+    assert.equal(G.GOALS[n.goal]?.t, goal === wing ? 'Build the second wing' : was[goal]); assert.deepEqual(code, n); assert.equal(n.wide, false); assert.equal(n.big, true);
+    assert.deepEqual({ ...n, goal, wide: undefined }, { ...JSON.parse(JSON.stringify(s)), goal, wide: undefined }); assert.deepEqual(G.load(JSON.stringify(n)), n, 'moved on only once');
+    assert.equal(act.expand(n), ''); assert.equal(act.rent(n, 'L4', 'laksa'), ''); act.start(n); run(n); assert.deepEqual(G.unpack(G.pack(n)), JSON.parse(JSON.stringify(n)));
+  }
 }
 
 // ---- a trained Enzo leaves fewer dirty bowls standing
@@ -69,9 +90,14 @@ for (const big of [false, true]) for (const weather of Object.keys(G.WEATHER)) {
 {
   const s = rich(6, 4); act.rent(s, 'R0', 'toast'); act.rent(s, 'L1', 'laksa'); let n = 0;
   for (let d = 0; d < 6; d++) { act.start(s); while (s.phase === 'open') { if (n++ % 97 === 0) assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); G.step(s); } assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); if (s.contest) act.enter(s, 'L0'); assert.deepEqual(G.unpack(G.pack(s)), JSON.parse(JSON.stringify(s))); act.next(s); }
-  const c = G.pack(s), code = (x) => 'HH1.' + Buffer.from(JSON.stringify(x)).toString('base64'); assert.match(c, /^HH1\.[A-Za-z0-9+/=]+$/);
+  const c = G.pack(s), code = (x) => 'HH1.' + Buffer.from(JSON.stringify(x)).toString('base64'); assert.match(c, /^HH2\.[A-Za-z0-9+/=]+$/);
   assert.ok(G.unpack('  ' + c.replace(/(.{70})/g, '$1\n') + '\n'), 'line breaks are fine'); for (const b of ['', 'hello', c.slice(4), c.slice(0, -40), c.slice(0, 90) + c.slice(99), 'HH1.', 'HH1.e30=']) assert.equal(G.unpack(b), null);
   for (const f of [(q) => { q.theme = '<img src=x onerror=alert(1)>'; }, (q) => { q['<b>'] = 1; }, (q) => { q.slots.L0.k = 'pizza'; }, (q) => { q.fac = {}; q.slots = 4; }]) { const q = JSON.parse(JSON.stringify(s)); f(q); assert.equal(G.unpack(code(q)), null, String(f)); }
   let heard = 0; G.listen(() => heard++); G.unpack(c); assert.equal(heard, 0, 'checking a code makes no noise'); act.start(s); run(s); assert.ok(heard, 'the listener is back'); G.listen(null);
 }
-console.log('hawker heights: rules, saves, save codes, neighbours, goals, busy days and contests passed');
+// ---- the page hands back what app/globals.css gives to bare elements: pale text for p, a margin under header, faded disabled buttons
+{
+  const css = readFileSync(new URL('../app/hawker-heights/hawker-heights.css', import.meta.url), 'utf8');
+  for (const r of [/\.hh p\{[^}]*font:inherit;color:inherit\}/, /\.hh header\{margin:0\}/, /\.hh button:disabled\{opacity:1/]) assert.match(css, r);
+}
+console.log('hawker heights: rules, wings, older saves, saves, save codes, neighbours, goals, busy days and contests passed');

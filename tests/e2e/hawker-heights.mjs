@@ -32,6 +32,17 @@ try {
   await p.click('#hh-m-book'); const t = (await st()).S.t; await p.waitForTimeout(600); assert.equal((await st()).S.t, t); await p.click('#hh-x');
   await p.waitForFunction(() => window.__hawker().sheet === 'sum', null, { timeout: 60000 }); await press('Plan day 2'); await settle();
 
+  // app/globals.css styles bare elements for the arcade's dark pages: no text in the game may end up too pale to read
+  const pale = () => p.evaluate(() => {
+    const px = (s) => s.match(/[\d.]+/g).map(Number), lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+    return [...document.querySelectorAll('.hh #hh-sheet *, .hh .chip, .hh #hh-goal *, .hh #hh-bar button, .hh #hh-menu button')].filter((e) => e.offsetParent && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => {
+      let o = 1, bg = null; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n), c = px(s.backgroundColor); o *= +s.opacity; if (!bg && (c[3] ?? 1) === 1) bg = c.slice(0, 3); }
+      const f = px(getComputedStyle(e).color).slice(0, 3).map((v, i) => v * o + bg[i] * (1 - o)), [a, b] = [lum(f), lum(bg)].sort((x, y) => x - y); return [(b + .05) / (a + .05), e.textContent.slice(0, 40)];
+    }).filter((r) => r[0] < 4.5);
+  });
+  for (const m of ['stalls', 'centre', 'book', 'more']) { await p.click('#hh-m-' + m); assert.deepEqual(await pale(), [], m); await p.click('#hh-x'); }
+  await p.click('#hh-pts'); assert.deepEqual(await pale(), [], 'train'); await press('Enzo'); assert.deepEqual(await pale(), [], 'enzo'); await p.click('#hh-x'); await p.click('#hh-goal'); assert.deepEqual(await pale(), [], 'goal'); await p.click('#hh-x');
+
   // nothing hangs over the side, and the day survives a reload
   for (const [width, height] of [[360, 640], [390, 844], [1280, 800]]) {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(100);
