@@ -1,0 +1,53 @@
+# Hawker Heights
+
+Game 140, at `/hawker-heights`. A management sim: Dora has one kopi stall in an empty hawker centre, Enzo clears the tables, and you fill the other stalls and grow the place to five stars. It is built for a phone held upright and short sessions; on a wide window the game stays a phone-shaped column. Written 25-12-2026.
+
+## Files
+
+| Part | File |
+| --- | --- |
+| Rules: stalls, sets, customers, training, contests, goals, stars, saves | `lib/hawker-heights-game.ts` |
+| Picture: sky, flats, stalls, tables and customers on a small canvas scaled up | `lib/hawker-heights-scene.ts` |
+| Pixel-art kit: hard-edged shapes, lettering, the animals, the isometric room, icons | `lib/hawker-heights-art.ts` |
+| Page: markup, then `mount`, which wires up input, the clock, the panels and saving | `app/hawker-heights/page.tsx`, `app/hawker-heights/ui.ts` |
+| Styles (every rule under `.hh`) and sound (off until switched on) | `app/hawker-heights/hawker-heights.css`, `app/hawker-heights/sound.ts` |
+| Tests | `tests/hawker-heights.mjs`, `tests/hawker-heights-bot.mjs`, `tests/e2e/hawker-heights.mjs` |
+
+There are no image files: everything is drawn in code.
+
+## A day
+
+1. **Plan.** Nothing moves. Rent, move (`$30`) or pack away stalls. A packed stall keeps its level and training and comes back free.
+2. **Open.** A day is 60 seconds of trading at normal speed (breakfast, lunch and dinner, 20 seconds each), then the last customers finish. Opening any panel pauses it. Speeds are ×1, ×2 and ×4.
+3. **Close.** A summary, then on every fifth day a contest, then the next plan. Tomorrow's weather is shown a day ahead.
+
+Customers come in at one of two doors, pick a stall by how much they want it and how long its queue is, order, and take a clean seat if there is one. With no clean seat they take the food away and leave less happy. Someone who has waited too long gives up. One in four clears their own table (more with a tray return); Enzo clears the rest, and you can tap a table with a sign over it to clear it yourself.
+
+## Neighbours
+
+The stalls stand in one row round the two back walls, so each has at most two neighbours, and the row carries on round the corner. Sixteen pairs make a **set**: both stalls sell for 25% more, and 40% of their customers also buy the neighbour's dish at 80% of its price. The bonus grows to 35% after the set has run for 4 days and 50% after 10. Finding a set pays 8 hearts and 10 towards the next star. Each hint in the set book describes its pair without naming it.
+
+Three kinds of pair **clash**, and both stalls sell for 20% less: durian beside anything but ice kachang, ice kachang beside a grill, and two noodle stalls.
+
+## Cash, hearts and stars
+
+- **Cash** rents and improves stalls (to level 5) and buys tables, fans, a tray return and fairy lights.
+- **Hearts** come from happy customers and pay for training. Hawkers learn taste, speed and charm, up to 10 each. Enzo learns legs, hands (10 each) and arms (4). Every lesson costs 3 more than that pupil's last one.
+- **Stars** need 130, 520, 1,400 and 3,000 fame. Each brings new hawkers. The new wing (two more stalls, room for nine tables) costs $2,400 from three stars.
+
+A customer's happiness starts at 44 and gains 4 a point of taste, 5 a stall level, 5 a fan level, 8 for a dish they like and 8 for a set. It loses 2.5 for each second in the queue and 22 for no seat. From 45 it is worth one heart, from 62 two and from 80 three.
+
+## Balance
+
+`npm run bot:hawker-heights` plays 24 seeds each with two bots. The careful one looks for sets, trains everyone and replaces weak stalls; the careless one rents and places at random and seldom trains. On 25-12-2026:
+
+| Bot | 2 stars | 3 stars | 4 stars | 5 stars |
+| --- | --- | --- | --- | --- |
+| Careful | day 5 (4-5) | day 9 (9-10) | day 15 (14-16) | day 20 (19-23) |
+| Careless | day 5 (4-6) | day 13 (9-15) | day 21 (16-25) | day 30 (23-36) |
+
+The bot fails if a careful game takes more than 30 days, if the middle careful game takes fewer than 16, if a careless game takes more than 50, or if care saves fewer than 4 days.
+
+## Saving
+
+The whole game state is plain JSON under `hawker-heights-v1` in `localStorage`, saved every few seconds of trading, after every purchase and when the page is hidden or left. A save made in the middle of a day carries on from the same moment. A damaged save is ignored. **Bring in a save**, on the title and under More, takes a code that holds a whole game (`pack` and `unpack` in the rules) and carries on from it. A code that is cut short, altered or can't be played on from is refused, and a game already here is replaced only after a question. `?seed=4` starts the next new game from that seed, and `window.__hawker()` returns the running game for the browser test.

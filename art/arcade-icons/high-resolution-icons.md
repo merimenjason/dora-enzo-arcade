@@ -375,3 +375,9 @@ Source: [single-battle-chins.png](single-battle-chins.png). Output: [battle-chin
 Source [single-nine-lives-high.png](single-nine-lives-high.png). Built-in image generation with the shared house prompt and the original gameplay artwork as the third reference.
 
 Game: Nine Lives High. Dora in a tiny yellow safety vest and Enzo in a tiny orange safety vest peek around a single big soft raised cat paw with pink pads, white toes and orange tabby wrist between them. One tiny round yellow duckling at their feet. Nothing on their heads. Use the third image, this game's original scene, for theme only.
+
+### Hawker Heights
+
+Source: [single-hawker-heights.png](single-hawker-heights.png). Output: [hawker-heights.png](../../public/arcade/icons/hawker-heights.png). Drawn in code as vector shapes on 25-12-2026, not painted: Dora behind a kopi stall with a red and cream striped awning and a steaming cup, and Enzo in front with a bowl on a tray. It passes `tests/icon-style.mjs`, but its shading is flatter than the painted icons beside it. To repaint it, use the shared house prompt with this paragraph.
+
+Game: Hawker Heights. Dora behind the counter of one small chunky hawker stall with a red and cream striped awning, a steaming cup of kopi by her paws. Enzo in front on the right, carrying one bowl of noodles on a small wooden tray. Nothing on their heads. A little grass at their feet.
