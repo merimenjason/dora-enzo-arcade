@@ -2117,7 +2117,7 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 
 **Play:** Dora has one kopi stall and five empty ones. Rent the empty stalls and put good neighbours side by side: 16 pairs make a set, which sells for more and which some customers buy whole. Some pairs clash instead. Happy customers leave hearts, which fill the bar towards the next star and pay for training the hawkers and Enzo, who clears the tables. Cash improves stalls and buys tables, fans, a tray return, fairy lights and two new wings, one at three stars and one at four. There is a cooking contest every fifth day. Reach five stars, then keep going for as long as you like.
 
-**Controls:** Tap or click a stall, Enzo, or a table with a sign over it, and use the buttons under the picture. Tap the goal bar to see how to meet the goal, and the heart to train. Space opens the centre, then pauses and resumes; 1 to 3 set the speed; M switches sound, which starts off; Escape closes a panel. More has a box to bring in a save from another copy of the game.
+**Controls:** Tap or click a stall, Enzo, or a table with a sign over it, and use the buttons under the picture. Tap the goal bar to see how to meet the goal, and the heart to train. Space opens the centre, then pauses and resumes; 1 to 3 set the speed; M switches sound, which starts off; Escape closes a panel. More can copy your save as a code and bring one in, to carry a game to another phone or computer.
 
 **Tests:** `npm run test:hawker-heights` checks the rules, saves, neighbours, goals, busy days and contests. `npm run bot:hawker-heights` plays 48 whole games to check the balance. `npm run test:e2e:hawker-heights` plays a day in Chromium at three window sizes.
 
