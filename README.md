@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -150,6 +150,7 @@ Listed in arcade-menu order.
 | 138 | The Battle Chins | `/battle-chins` | Lane tower defence |
 | 139 | Nine Lives High | `/nine-lives-high` | Rescue tactics |
 | 140 | Hawker Heights | `/hawker-heights` | Hawker centre sim |
+| 141 | Platform Pals | `/platform-pals` | MRT tycoon |
 
 ## Run
 
@@ -2121,6 +2122,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:hawker-heights` checks the rules, saves, neighbours, goals, busy days and contests. `npm run bot:hawker-heights` plays 48 whole games to check the balance. `npm run test:e2e:hawker-heights` plays a day in Chromium at three window sizes.
 
 **Docs:** [Game guide](docs/hawker-heights.md), [rules](lib/hawker-heights-game.ts), [picture](lib/hawker-heights-scene.ts) and [page](app/hawker-heights/ui.ts).
+
+### 141 · Platform Pals (`/platform-pals`)
+
+**Play:** Run a Singapore interchange for 15 years with Dora and Enzo. Pair kiosks, hire staff, dispatch trains, handle Marsey Con and connect Cat Airport. After the final review, keep playing or carry your discoveries into a new run.
+
+**Controls:** Tap plots and commuters, or use the Shops, Staff, Lines and More menus. Space starts a shift or helps with a queue. P pauses, Escape closes a panel and the speed button cycles through 1×, 2× and 4×.
+
+**Tests:** `npm run test:platform-pals`, `npm run bot:platform-pals` and `npm run test:e2e:platform-pals` cover the rules, campaigns and browser controls.
+
+**Docs:** [Guide](docs/platform-pals.md), [engine](lib/platform-pals-game.ts) and [page](app/platform-pals/page.tsx).
 
 ## Validation
 

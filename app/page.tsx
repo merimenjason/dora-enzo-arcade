@@ -140,7 +140,8 @@ const GAMES=[
  {href:'/shadow-parade',title:'Shadow Parade',tag:'NEW · PUZZLE PLATFORMER',blurb:'Dora can walk on shadows. Enzo has a lantern and three paper puppets. Ride a koi, tilt a heron’s wing over the shophouses and leap from a serpent into the jaws of the eclipse lion to rescue nine butterflies.',color:'#8b3645',art:'🏮'},
  {href:'/battle-chins',title:'The Battle Chins',tag:'NEW · LANE TOWER DEFENCE',blurb:'A Battle Cats-style 2D lane battle starring Dora, Enzo and their Toa Payoh buddies. Upgrade Worker Chin, send Ah Boon and Puff Chin ahead of Tupai, Kopi, Enzo and Dora, fire the Dust Bath Cannon, evolve buddies at level 10 and conquer nine stages from Toa Payoh Park to Sentosa Marsey Fort.',color:'#d45c38',art:'🏰'},
  {href:'/nine-lives-high',title:'Nine Lives High',tag:'NEW · RESCUE TACTICS',blurb:'An enormous tabby has taken over the crossing! Aim Dora’s laser, throw a sardine and shelter ducklings in a cardboard box as Enzo guides them to the bus.',color:'#ea9246',art:'🐾'},
- {href:'/hawker-heights',title:'Hawker Heights',tag:'NEW · HAWKER CENTRE SIM',blurb:'Dora has one kopi stall and five empty ones. Rent them out, find out who makes good neighbours, train your hawkers, help Enzo clear the tables and grow into a five-star hawker centre.',color:'#e0a02c',art:'🍜'}
+ {href:'/hawker-heights',title:'Hawker Heights',tag:'NEW · HAWKER CENTRE SIM',blurb:'Dora has one kopi stall and five empty ones. Rent them out, find out who makes good neighbours, train your hawkers, help Enzo clear the tables and grow into a five-star hawker centre.',color:'#e0a02c',art:'🍜'},
+ {href:'/platform-pals',title:'Platform Pals',tag:'NEW · MRT TYCOON',blurb:'Kopi beside kaya toast brings the breakfast crowd. Now nobody can reach the fare gates! Run a Singapore interchange with Dora and Enzo, catch the convention rush and open the Airport Express.',color:'#19ba95',art:'🚆'}
 ];
 export default function Arcade(){
  return <div className="arcade-shell">
