@@ -256,7 +256,7 @@ export const unpack = (code: string): State | null => {
   const c = code.replace(/\s+/g, ''), was = sink;
   if (!c.startsWith(MARK)) return null;
   try {
-    const j = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(c.slice(MARK.length)), (x) => x.charCodeAt(0)));
+    const j = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(Uint8Array.from(atob(c.slice(MARK.length)), (x) => x.charCodeAt(0)));
     const s = load(j), t = load(j); if (!s || !t || !plain(s)) return null;
     sink = null; if (t.phase === 'plan') act.start(t); for (let i = 0; i < 400 && t.phase === 'open'; i++) step(t);
     return Number.isFinite(t.cash) && Number.isFinite(t.fame) ? s : null;
