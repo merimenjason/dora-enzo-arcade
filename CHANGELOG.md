@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 26-12-2026
+
+### Added
+
+- **Slipper Squad**, an online co-op run-and-gun for up to four phones, has its own site at https://ss.huatah.lol. Robots made of tissue packets have choped a whole Singapore void deck: pick one of four heroes, share a QR code or a two-word code, and win the seats back. Empty spots are played by helpers, so it works alone too. It isn't part of the arcade menu.
+
 ## 25-12-2026
 
 ### Added

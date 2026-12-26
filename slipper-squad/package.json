@@ -1,0 +1,14 @@
+{
+  "name": "slipper-squad",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "wrangler dev --port 8799",
+    "test": "node tests/play.cjs && node tests/click.cjs .shots",
+    "test:rooms": "node tests/guard.cjs && node tests/online.cjs 4 80 40 25"
+  },
+  "devDependencies": {
+    "jsdom": "31.3.0",
+    "wrangler": "4.177.0"
+  }
+}

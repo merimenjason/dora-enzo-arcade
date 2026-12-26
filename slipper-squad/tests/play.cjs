@@ -1,0 +1,6 @@
+// Plays the stage many times with a careful or careless pretend player and three helpers.
+const S=require('../public/sim.js');const run=(seed,humans,sloppy)=>{const w=S.create(seed);let mx=0,big=0;w.p.forEach((p,i)=>p.human=i<humans?1:0);let q=seed;const r=()=>(q=q*16807%2147483647)/2147483647;let gates=[];
+ while(w.state<2&&w.t<30*900){for(let k=0;k<humans;k++){const i=S.bot(w,w.p[k],k===0);if(sloppy){if(r()<.5)i.j=w.in[k].j;if(r()<.35)i.b&=~S.F}w.in[k]=i}const g=w.gate;S.step(w);if(w.gate!==g)gates.push(w.t/30|0);const e=S.encode(w);mx=Math.max(mx,JSON.stringify(e).length);big=Math.max(big,e.length);if(e.some(v=>!Number.isInteger(v)||Math.abs(v)>32767))throw Error('number '+e.find(v=>!Number.isInteger(v)||Math.abs(v)>32767));if(!S.decode(e))throw Error('decode')}
+ return[w.state,w.t/30|0,w.lives,S.done(w.packs.reduce((m,v,i)=>m|(v>0?1<<i:0),0)),gates.join('/'),mx,big*2,w.p.map(p=>Math.round(p.dealt)).join(' ')]};
+let lost=0;for(const[h,s]of[[1,0],[1,1],[2,1],[4,1]]){console.log('people',h,s?'careless':'careful');for(let k=1;k<=6;k++){const r=run(k*13,h,s);if(r[0]!==2)lost++;console.log(' ',r.join('  '))}}
+if(lost>4){console.error(lost+' of 24 games were not won');process.exit(1)}

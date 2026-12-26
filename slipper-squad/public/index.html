@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slipper Squad stage 1</title>
+<meta name="description" content="An online co-op run-and-gun in a Singapore void deck. Play alone, or with friends who scan a QR code.">
+<meta name="theme-color" content="#ffd84a">
+<meta name="claude:search" content="Slipper Squad stage 1 is a playable online co-op run-and-gun game set in a Singapore void deck, in bright pixel art. Pick one of four heroes, run, jump, shoot tissue-packet robots and throw a slipper that comes back, then beat the walking hawker table. Play alone with helpers or with friends who join by QR code or a two-word code. Also called a side-scrolling shooter or arcade platform shooter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page" id="home">
+<canvas id="cover" width="400" height="185" role="img" aria-label="Slipper Squad title picture: four heroes, an ice-cream cart and a giant tissue packet on the skyline"></canvas>
+<div class="in">
+<h1>Stage 1: the void deck</h1>
+<p class="msg" id="oops" role="status" hidden></p>
+<button class="go" id="solo">Play now</button>
+<button class="alt" id="host">Start a game with friends</button>
+<form class="code" id="enter"><input id="word" aria-label="Code word" placeholder="Code word" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"><button id="join">Join</button></form>
+<div class="how"><b>How to play</b><span>Hold the phone sideways. Your left thumb runs and aims, your right thumb shoots, jumps and throws your slipper.</span><span>Shoot tissue packets off the tables to unchope them. Stand beside a wrapped teammate to free them.</span><span id="keys" hidden>On a keyboard: arrow keys, J to shoot, K to jump, L for the slipper, Esc to pause.</span></div>
+<claude-share></claude-share>
+</div>
+</main>
+<main class="page" id="crew" hidden>
+<div class="top" id="codebox"><span id="codelab">Your code word is</span><b id="code"></b></div>
+<div class="in">
+<div class="qr" id="qrbox"><canvas id="qr" role="img" aria-label="QR code that joins this game"></canvas><span id="qrnote">Friends scan this with their camera.</span><button id="copy">Copy the link</button></div>
+<h2 id="pickhead">Pick your fighter</h2>
+<div class="who" id="who"></div>
+<p class="msg" id="note" role="status" hidden></p>
+<button class="go" id="start" disabled>Move out</button>
+<button class="back" id="leave">Leave</button>
+</div>
+</main>
+<div id="play" hidden><div id="stage"><canvas id="game" width="400" height="185"></canvas><div id="hint" hidden></div>
+<div id="panel" hidden><div><h2 id="ptitle"></h2><p id="ptext"></p><div class="stats" id="stats"></div><div class="row"><button class="go" id="pyes"></button><button class="alt" id="pno"></button></div><button class="back" id="psound" style="justify-self:center"></button></div></div>
+</div></div>
+<script src="config.js"></script><script src="pix.js"></script><script src="cast.js"></script><script src="scenes.js"></script><script src="sim.js"></script><script src="level.js"></script><script src="room.js"></script><script src="net.js"></script><script src="view.js"></script><script src="sound.js"></script><script src="qrcode.js"></script><script src="app.js"></script>
+</body>
+</html>

@@ -2185,6 +2185,10 @@ The job needs two repository secrets, under **Settings → Secrets and variables
 - `CLOUDFLARE_ACCOUNT_ID`: the ID of the Cloudflare account that owns the Worker.
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token. Create it in the Cloudflare dashboard under **My Profile → API Tokens → Create Token** with the **Edit Cloudflare Workers** template, limited to that account and the `jason.engineering` zone. Store it with `gh secret set CLOUDFLARE_API_TOKEN`, which prompts for the value so it stays out of your shell history.
 
+### Slipper Squad
+
+[`slipper-squad/`](slipper-squad/README.md) is a separate online game with a Worker of its own at https://ss.huatah.lol. It isn't an arcade cabinet: `.github/workflows/slipper-squad.yml` tests and deploys it, only when that folder changes, with the same two secrets.
+
 ### Manual deploys
 
 Wrangler, Cloudflare's CLI, is already a dev dependency.
