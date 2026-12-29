@@ -34,17 +34,32 @@ export const ASSIST = { strong: 1, light: 0.5, off: 0 };
  * Steering lock at a forward speed: full lock at parking speed, much less at the top end so a held key asks the
  * tyres for about their limit instead of far past it. Counter-steer into a slide gets back up to the full lock.
  */
-export function steerLock(s: CarSpec, u: number) { const v = Math.max(0, u); return s.lock / (1 + v / 14 + (v * v) / 400); }
+export function steerLock(s: CarSpec, u: number) {
+  const v = Math.max(0, u);
+  return s.lock / (1 + v / 14 + (v * v) / 400);
+}
 
 export type CarSpec = {
-  mass: number; inertia: number; a: number; b: number; cgh: number; // a/b: CG to front/rear axle (m), cgh: CG height
+  mass: number;
+  inertia: number;
+  a: number;
+  b: number;
+  cgh: number; // a/b: CG to front/rear axle (m), cgh: CG height
   mu: number; // peak tyre friction
-  bf: number; br: number; cf: number; cr: number; // Pacejka-lite B (stiffness) and C (shape) front/rear
-  slideF: number; slideR: number; // how much grip is left far past the peak (0..1)
+  bf: number;
+  br: number;
+  cf: number;
+  cr: number; // Pacejka-lite B (stiffness) and C (shape) front/rear
+  slideF: number;
+  slideR: number; // how much grip is left far past the peak (0..1)
   torque: number; // peak engine torque (N·m)
-  redline: number; idle: number;
-  ratios: number[]; final: number; wheelR: number;
-  drag: number; roll: number;
+  redline: number;
+  idle: number;
+  ratios: number[];
+  final: number;
+  wheelR: number;
+  drag: number;
+  roll: number;
   lock: number; // max road-wheel steering angle (rad)
   steerRate: number; // rad/s
   brake: number; // max braking decel as a fraction of g
@@ -54,12 +69,32 @@ export type CarSpec = {
 };
 
 export const BASE: CarSpec = {
-  mass: 1050, inertia: 1550, a: 1.12, b: 1.28, cgh: 0.5,
-  mu: 1.12, bf: 8, br: 12, cf: 1.6, cr: 1.3, slideF: 0.85, slideR: 0.78,
-  torque: 235, redline: 7600, idle: 950,
-  ratios: [3.3, 2.05, 1.45, 1.1, 0.88], final: 4.1, wheelR: 0.3,
-  drag: 0.42, roll: 0.012,
-  lock: 0.6, steerRate: 2.6, brake: 1.0, flywheel: 1, lsd: 0.35, bunDamp: 1,
+  mass: 1050,
+  inertia: 1550,
+  a: 1.12,
+  b: 1.28,
+  cgh: 0.5,
+  mu: 1.12,
+  bf: 8,
+  br: 12,
+  cf: 1.6,
+  cr: 1.3,
+  slideF: 0.85,
+  slideR: 0.78,
+  torque: 235,
+  redline: 7600,
+  idle: 950,
+  ratios: [3.3, 2.05, 1.45, 1.1, 0.88],
+  final: 4.1,
+  wheelR: 0.3,
+  drag: 0.42,
+  roll: 0.012,
+  lock: 0.6,
+  steerRate: 2.6,
+  brake: 1.0,
+  flywheel: 1,
+  lsd: 0.35,
+  bunDamp: 1,
 };
 
 export type Input = { steer: number; throttle: number; brake: number; hand: boolean; up: boolean; down: boolean };
@@ -70,18 +105,29 @@ export function quantise(i: Input, out: Input = i): Input {
   out.steer = Math.round(Math.max(-1, Math.min(1, i.steer)) * 16) / 16 || 0;
   out.throttle = Math.round(Math.max(0, Math.min(1, i.throttle)) * 4) / 4;
   out.brake = Math.round(Math.max(0, Math.min(1, i.brake)) * 4) / 4;
-  out.hand = !!i.hand; out.up = !!i.up; out.down = !!i.down;
+  out.hand = !!i.hand;
+  out.up = !!i.up;
+  out.down = !!i.down;
   return out;
 }
 
 export type Car = {
   spec: CarSpec;
-  x: number; y: number; h: number; // world position and heading (rad, CCW, forward = (cos h, sin h))
-  u: number; v: number; r: number; // forward speed, leftward speed (m/s), yaw rate (rad/s)
+  x: number;
+  y: number;
+  h: number; // world position and heading (rad, CCW, forward = (cos h, sin h))
+  u: number;
+  v: number;
+  r: number; // forward speed, leftward speed (m/s), yaw rate (rad/s)
   delta: number; // road-wheel steering angle
-  gear: number; rpm: number; auto: boolean; shiftCool: number;
-  ax: number; ay: number; // smoothed body accelerations (for weight transfer, roll and buns)
-  slipF: number; slipR: number; // current slip angles
+  gear: number;
+  rpm: number;
+  auto: boolean;
+  shiftCool: number;
+  ax: number;
+  ay: number; // smoothed body accelerations (for weight transfer, roll and buns)
+  slipF: number;
+  slipR: number; // current slip angles
   wheelSpin: number; // 0..1 how hard the rear is spinning or sliding (smoke)
   assist: number; // counter-steer assist 0..1
   boost: number; // seconds of drift boost left
@@ -89,22 +135,61 @@ export type Car = {
   grip: number; // grip multiplier from the road (gutter, crest)
   lastIn: Input;
   /** the steering after the filter (-1..1) and which filter */
-  steerIn: number; steerMode: SteerMode;
+  steerIn: number;
+  steerMode: SteerMode;
   /** 1 while the car is in a slide the drift hold is managing */
   drifting: number;
   betaPrev: number;
   wheelRot: number;
 };
 
-export function makeCar(spec: CarSpec, x: number, y: number, h: number, auto = true, assist: number = ASSIST.strong, steerMode: SteerMode = 'smooth'): Car {
-  return { spec, x, y, h, u: 0, v: 0, r: 0, delta: 0, gear: 1, rpm: spec.idle, auto, shiftCool: 0, ax: 0, ay: 0, slipF: 0, slipR: 0,
-    wheelSpin: 0, assist, boost: 0, hooked: 0, grip: 1, lastIn: idleInput(), steerIn: 0, steerMode, drifting: 0, wheelRot: 0, betaPrev: 0 };
+export function makeCar(
+  spec: CarSpec,
+  x: number,
+  y: number,
+  h: number,
+  auto = true,
+  assist: number = ASSIST.strong,
+  steerMode: SteerMode = 'smooth',
+): Car {
+  return {
+    spec,
+    x,
+    y,
+    h,
+    u: 0,
+    v: 0,
+    r: 0,
+    delta: 0,
+    gear: 1,
+    rpm: spec.idle,
+    auto,
+    shiftCool: 0,
+    ax: 0,
+    ay: 0,
+    slipF: 0,
+    slipR: 0,
+    wheelSpin: 0,
+    assist,
+    boost: 0,
+    hooked: 0,
+    grip: 1,
+    lastIn: idleInput(),
+    steerIn: 0,
+    steerMode,
+    drifting: 0,
+    wheelRot: 0,
+    betaPrev: 0,
+  };
 }
 
 /** Ease the raw steering toward the input: in at the filter's rise rate, back toward the centre at its fall rate. */
 export function filterSteer(c: Car, raw: number) {
   const f = STEER_FILTER[c.steerMode];
-  if (f.rise === 0) { c.steerIn = raw; return raw; }
+  if (f.rise === 0) {
+    c.steerIn = raw;
+    return raw;
+  }
   const s = c.steerIn;
   // moving away from the centre (and on the same side) rises; anything toward or through the centre falls
   const out = raw * s >= 0 && Math.abs(raw) > Math.abs(s);
@@ -117,7 +202,8 @@ export function filterSteer(c: Car, raw: number) {
 
 /** Normalised tyre force for a slip angle: rises, peaks near ~0.12 rad, then falls away to `slide` of the peak. */
 export function tyre(alpha: number, B: number, C: number, slide: number) {
-  const a = Math.abs(alpha), peakA = Math.tan(Math.PI / (2 * C)) / B;
+  const a = Math.abs(alpha),
+    peakA = Math.tan(Math.PI / (2 * C)) / B;
   const f = a <= peakA ? Math.sin(C * Math.atan(B * a)) : 1 - (1 - slide) * Math.min(1, (a - peakA) / 0.6);
   return Math.sign(alpha) * f;
 }
@@ -128,7 +214,8 @@ export function torqueAt(spec: CarSpec, rpm: number) {
   return spec.torque * Math.max(0.25, Math.min(1, 0.55 + 1.5 * x - 1.45 * x * x));
 }
 
-export const gearSpeed = (spec: CarSpec, gear: number, rpm = spec.redline) => (rpm / 60) * 2 * Math.PI * spec.wheelR / (spec.ratios[gear - 1] * spec.final);
+export const gearSpeed = (spec: CarSpec, gear: number, rpm = spec.redline) =>
+  ((rpm / 60) * 2 * Math.PI * spec.wheelR) / (spec.ratios[gear - 1] * spec.final);
 
 /** dir: which way a held slide goes (1 left, -1 right, 0 none). carve: how hard it pulls round. */
 export type StepEnv = { grade: number; gripMul: number; boostMul: number; dir?: number; carve?: number };
@@ -138,24 +225,38 @@ export type StepEnv = { grade: number; gripMul: number; boostMul: number; dir?: 
  * (gutter hook, a light crest). Returns the shift that happened (+1/−1/0).
  */
 export function stepCar(c: Car, inp: Input, env: StepEnv): number {
-  const s = c.spec, L = s.a + s.b, dt = DT;
+  const s = c.spec,
+    L = s.a + s.b,
+    dt = DT;
   let shifted = 0;
   // ---- gears
   c.shiftCool = Math.max(0, c.shiftCool - dt);
   if (c.shiftCool === 0) {
     if (c.auto) {
-      if (c.rpm > s.redline * 0.94 && c.gear < s.ratios.length && inp.throttle > 0) { c.gear++; shifted = 1; }
-      else if (c.gear > 1 && c.rpm < s.redline * 0.5) { c.gear--; shifted = -1; }
+      if (c.rpm > s.redline * 0.94 && c.gear < s.ratios.length && inp.throttle > 0) {
+        c.gear++;
+        shifted = 1;
+      } else if (c.gear > 1 && c.rpm < s.redline * 0.5) {
+        c.gear--;
+        shifted = -1;
+      }
     } else {
-      if (inp.up && !c.lastIn.up && c.gear < s.ratios.length) { c.gear++; shifted = 1; }
-      if (inp.down && !c.lastIn.down && c.gear > 1) { c.gear--; shifted = -1; }
+      if (inp.up && !c.lastIn.up && c.gear < s.ratios.length) {
+        c.gear++;
+        shifted = 1;
+      }
+      if (inp.down && !c.lastIn.down && c.gear > 1) {
+        c.gear--;
+        shifted = -1;
+      }
     }
     if (shifted) c.shiftCool = c.auto ? 0.22 : 0.12;
   }
   // ---- steering: the lock softens with speed; assist turns the wheels toward the direction of travel
   const speed = Math.hypot(c.u, c.v);
   const beta = speed > 2 ? Math.atan2(c.v, Math.abs(c.u)) : 0; // body slip: + = sliding to the left
-  const latch = env.dir ?? 0, steer = filterSteer(c, latch && inp.steer * latch < 0 ? inp.steer * LATCH.counter : inp.steer);
+  const latch = env.dir ?? 0,
+    steer = filterSteer(c, latch && inp.steer * latch < 0 ? inp.steer * LATCH.counter : inp.steer);
   let lock = steerLock(s, c.u);
   // counter-steering into a slide may use more of the rack, up to the full lock
   if (steer * beta > 0) lock = Math.max(lock, Math.min(s.lock, Math.abs(beta) + 0.1));
@@ -163,7 +264,9 @@ export function stepCar(c: Car, inp: Input, env: StepEnv): number {
   if (c.assist > 0 && speed > 6) {
     // counter-steer: aim the front wheels along the velocity, more as the slide grows
     // (outside a drift it leaves the small slip of ordinary cornering alone, so it never costs grip)
-    const cs = c.drifting ? Math.max(-0.7, Math.min(0.7, beta)) * HOLD.cs : Math.sign(beta) * Math.min(0.7, Math.max(0, Math.abs(beta) - 0.08)) * c.assist;
+    const cs = c.drifting
+      ? Math.max(-0.7, Math.min(0.7, beta)) * HOLD.cs
+      : Math.sign(beta) * Math.min(0.7, Math.max(0, Math.abs(beta) - 0.08)) * c.assist;
     target = Math.max(-s.lock - 0.25, Math.min(s.lock + 0.25, target + cs));
   }
   const maxD = s.steerRate * dt * (steer === 0 && c.assist === 0 ? 1.4 : 1);
@@ -177,19 +280,24 @@ export function stepCar(c: Car, inp: Input, env: StepEnv): number {
 
   // ---- engine and drive
   const ratio = s.ratios[c.gear - 1] * s.final;
-  const wheelRpm = (Math.abs(c.u) / s.wheelR) * 60 / (2 * Math.PI);
+  const wheelRpm = ((Math.abs(c.u) / s.wheelR) * 60) / (2 * Math.PI);
   const targetRpm = Math.max(s.idle, wheelRpm * ratio + (inp.throttle > 0 && c.u < 3 ? 2800 * inp.throttle : 0));
   // the engine follows the wheels; a lighter flywheel follows faster
   c.rpm += (targetRpm - c.rpm) * Math.min(1, dt * 14 * s.flywheel);
   if (c.rpm > s.redline) c.rpm = s.redline;
   // the rev limiter cuts the drive at the redline, so each gear has a real top speed
   const limiter = wheelRpm * ratio >= s.redline ? 0 : c.rpm >= s.redline * 0.995 ? 0.3 : 1;
-  let drive = c.shiftCool > 0.05 ? 0 : (torqueAt(s, c.rpm) * ratio * 0.88 / s.wheelR) * inp.throttle * limiter * (s.flywheel > 1 ? 1.03 : 1);
-  if (c.boost > 0) { drive *= env.boostMul; c.boost = Math.max(0, c.boost - dt); }
+  let drive =
+    c.shiftCool > 0.05 ? 0 : ((torqueAt(s, c.rpm) * ratio * 0.88) / s.wheelR) * inp.throttle * limiter * (s.flywheel > 1 ? 1.03 : 1);
+  if (c.boost > 0) {
+    drive *= env.boostMul;
+    c.boost = Math.max(0, c.boost - dt);
+  }
   if (c.u < -0.5) drive = Math.min(drive, 0) + inp.throttle * 2500; // pushing out of a spin backwards
   // ---- brakes and handbrake (forces along the car, opposing the motion)
   const dir = c.u >= 0 ? 1 : -1;
-  let fxF = 0, fxR = drive;
+  let fxF = 0,
+    fxR = drive;
   if (inp.brake > 0) {
     if (c.u > 0.3 || c.u < -0.3) {
       const bf = inp.brake * s.brake * W;
@@ -218,11 +326,16 @@ export function stepCar(c: Car, inp: Input, env: StepEnv): number {
   let fyR = -sideR * tyre(c.slipR, s.br, s.cr, s.slideR) * (inp.hand ? 0.42 : 1) * (1 - spinLoss) * (1 - feint);
   // a spinning rear (lots of throttle at low speed or in a slide) shows as smoke
   const spinAmt = Math.min(1, Math.abs(fxR) / capR) * (Math.abs(c.slipR) > 0.12 || (c.u < 12 && inp.throttle > 0.7) ? 1 : 0.2);
-  c.wheelSpin += (Math.max(spinAmt, Math.min(1, Math.abs(c.slipR) * 3 - 0.3), inp.hand && speed > 4 ? 0.9 : 0) - c.wheelSpin) * Math.min(1, dt * 10);
-  if (Math.abs(c.u) < 1.5) { fyF *= Math.abs(c.u) / 1.5; fyR *= Math.abs(c.u) / 1.5; }
+  c.wheelSpin +=
+    (Math.max(spinAmt, Math.min(1, Math.abs(c.slipR) * 3 - 0.3), inp.hand && speed > 4 ? 0.9 : 0) - c.wheelSpin) * Math.min(1, dt * 10);
+  if (Math.abs(c.u) < 1.5) {
+    fyF *= Math.abs(c.u) / 1.5;
+    fyR *= Math.abs(c.u) / 1.5;
+  }
 
   // ---- body forces
-  const cd = Math.cos(c.delta), sd = Math.sin(c.delta);
+  const cd = Math.cos(c.delta),
+    sd = Math.sin(c.delta);
   const dragF = s.drag * c.u * Math.abs(c.u) + s.roll * W * Math.sign(c.u) * Math.min(1, Math.abs(c.u));
   const gradeF = -W * env.grade;
   const Fx = fxR + fxF * cd - fyF * sd - dragF + gradeF;
@@ -234,39 +347,64 @@ export function stepCar(c: Car, inp: Input, env: StepEnv): number {
     // a slide starts it, and so does a handbrake pull or a lift-off with the wheel turned hard in (a feint)
     const lift = inp.throttle === 0 && Math.abs(steer) > 0.7 && absBeta > 0.05 && speed > 10;
     if (!c.drifting && (absBeta > HOLD.start || lift || (inp.hand && Math.abs(steer) > 0.3 && speed > 9))) c.drifting = 1;
-    else if (c.drifting && (absBeta < HOLD.end && !inp.hand)) c.drifting = 0;
+    else if (c.drifting && absBeta < HOLD.end && !inp.hand) c.drifting = 0;
   } else c.drifting = 0;
   let carve = 0;
-  if (latch && c.assist > 0) { // LATCH: Space held. The slide goes one way, the arrows tighten or widen it
-    c.drifting = 1; const into = steer * latch > 0 ? steer * latch : (steer * latch) / LATCH.counter, angle = -beta * latch;
+  if (latch && c.assist > 0) {
+    // LATCH: Space held. The slide goes one way, the arrows tighten or widen it
+    c.drifting = 1;
+    const into = steer * latch > 0 ? steer * latch : (steer * latch) / LATCH.counter,
+      angle = -beta * latch;
     const want = LATCH.base + LATCH.in * Math.max(0, into) - LATCH.out * Math.max(0, -into);
-    const err = angle - want, k = err > 0 ? 1 + Math.min(2, err * 6) : LATCH.push;
+    const err = angle - want,
+      k = err > 0 ? 1 + Math.min(2, err * 6) : LATCH.push;
     Mz += LATCH.gain * k * s.inertia * err * -latch;
     // and the engine pushes the car round the bend
-    carve = latch * dt * Math.max(0, angle) * (env.carve ?? 1) * (LATCH.carve + LATCH.carveIn * Math.max(0, into) - LATCH.carveOut * Math.max(0, -into));
+    carve =
+      latch *
+      dt *
+      Math.max(0, angle) *
+      (env.carve ?? 1) *
+      (LATCH.carve + LATCH.carveIn * Math.max(0, into) - LATCH.carveOut * Math.max(0, -into));
   } else if (c.drifting && absBeta > 0.02) {
     const turn = beta < 0 ? 1 : -1; // a slide with the tail out to the right is a left-hand drift
     const into = Math.max(0, steer * turn);
     const want = Math.min(HOLD.max, (HOLD.base + HOLD.steer * into) * (into > 0 ? 1 : 0.4) + HOLD.throttle * inp.throttle * into);
     // past the wanted angle it pulls back hard (no spins), below it pushes gently (the slide doesn't die)
-    const err = absBeta - want, k = err > 0 ? 1 + Math.min(2, err * 6) : HOLD.push;
+    const err = absBeta - want,
+      k = err > 0 ? 1 + Math.min(2, err * 6) : HOLD.push;
     Mz += c.assist * HOLD.gain * k * s.inertia * err * -turn * Math.min(1, speed / 12) * (inp.hand ? 0.3 : 1);
   }
   // slide damper (part of the assist): resists the slip angle changing quickly, so a slide holds at the angle you set
   // instead of snapping back or spinning on, the way a calm driver would feather the wheel
-  const bRate = (beta - c.betaPrev) / dt; c.betaPrev = beta;
-  if (c.assist > 0 && speed > 6 && Math.abs(beta) > 0.06) Mz += c.assist * DAMP * (c.drifting ? HOLD.damp : 1) * s.inertia * Math.max(-3, Math.min(3, bRate));
+  const bRate = (beta - c.betaPrev) / dt;
+  c.betaPrev = beta;
+  if (c.assist > 0 && speed > 6 && Math.abs(beta) > 0.06)
+    Mz += c.assist * DAMP * (c.drifting ? HOLD.damp : 1) * s.inertia * Math.max(-3, Math.min(3, bRate));
   const du = Fx / s.mass + c.v * c.r;
   const dv = Fy / s.mass - c.u * c.r;
   const sp0 = speed;
-  c.u += du * dt; c.v += dv * dt; c.r += (Mz / s.inertia) * dt;
-  if (carve) { const cc = Math.cos(carve), sc = Math.sin(carve), u0 = c.u; c.u = u0 * cc - c.v * sc; c.v = u0 * sc + c.v * cc; }
+  c.u += du * dt;
+  c.v += dv * dt;
+  c.r += (Mz / s.inertia) * dt;
+  if (carve) {
+    const cc = Math.cos(carve),
+      sc = Math.sin(carve),
+      u0 = c.u;
+    c.u = u0 * cc - c.v * sc;
+    c.v = u0 * sc + c.v * cc;
+  }
   // drift momentum: a held slide on the throttle scrubs less speed than physics alone would (this is what makes a
   // drift feel like flowing rather than skidding); the more throttle, the more it carries
   const absB = Math.abs(beta);
   if (absB > 0.1 && absB < 1.1 && inp.throttle > 0.2 && inp.brake === 0 && sp0 > 6) {
     const sp1 = Math.hypot(c.u, c.v);
-    if (sp1 < sp0 && sp1 > 0.1) { const keep = SUSTAIN * inp.throttle * (1 + s.lsd * 0.3); const k = (sp0 - (sp0 - sp1) * (1 - keep)) / sp1; c.u *= k; c.v *= k; }
+    if (sp1 < sp0 && sp1 > 0.1) {
+      const keep = SUSTAIN * inp.throttle * (1 + s.lsd * 0.3);
+      const k = (sp0 - (sp0 - sp1) * (1 - keep)) / sp1;
+      c.u *= k;
+      c.v *= k;
+    }
   }
   // low speed: blend toward rolling without sliding, so the car can creep and turn from a standstill
   const slow = Math.max(0, 1 - Math.abs(c.u) / 4);
@@ -275,27 +413,42 @@ export function stepCar(c: Car, inp: Input, env: StepEnv): number {
     c.r += (rk - c.r) * slow * Math.min(1, dt * 20);
     c.v *= 1 - slow * Math.min(1, dt * 12);
   }
-  if (Math.abs(c.u) < 0.05 && inp.throttle === 0 && Math.abs(c.v) < 0.05) { c.u = 0; c.v = 0; c.r *= 0.5; }
+  if (Math.abs(c.u) < 0.05 && inp.throttle === 0 && Math.abs(c.v) < 0.05) {
+    c.u = 0;
+    c.v = 0;
+    c.r *= 0.5;
+  }
   // smoothed accelerations for weight transfer and the bun tray
   c.ax += (Fx / s.mass - c.ax) * Math.min(1, dt * 8);
   c.ay += (Fy / s.mass - c.ay) * Math.min(1, dt * 8);
   // ---- move
-  const ch = Math.cos(c.h), sh = Math.sin(c.h);
-  c.x += (c.u * ch - c.v * sh) * dt; c.y += (c.u * sh + c.v * ch) * dt; c.h += c.r * dt;
+  const ch = Math.cos(c.h),
+    sh = Math.sin(c.h);
+  c.x += (c.u * ch - c.v * sh) * dt;
+  c.y += (c.u * sh + c.v * ch) * dt;
+  c.h += c.r * dt;
   c.wheelRot += (c.u / s.wheelR) * dt;
-  c.lastIn.steer = inp.steer; c.lastIn.throttle = inp.throttle; c.lastIn.brake = inp.brake; c.lastIn.hand = inp.hand; c.lastIn.up = inp.up; c.lastIn.down = inp.down;
+  c.lastIn.steer = inp.steer;
+  c.lastIn.throttle = inp.throttle;
+  c.lastIn.brake = inp.brake;
+  c.lastIn.hand = inp.hand;
+  c.lastIn.up = inp.up;
+  c.lastIn.down = inp.down;
   return shifted;
 }
 
 /** World-space velocity of the car's centre. */
 export const worldVel = (c: Car) => {
-  const ch = Math.cos(c.h), sh = Math.sin(c.h);
+  const ch = Math.cos(c.h),
+    sh = Math.sin(c.h);
   return { vx: c.u * ch - c.v * sh, vy: c.u * sh + c.v * ch };
 };
 /** Set the body velocities from a world-space velocity. */
 export function setWorldVel(c: Car, vx: number, vy: number) {
-  const ch = Math.cos(c.h), sh = Math.sin(c.h);
-  c.u = vx * ch + vy * sh; c.v = -vx * sh + vy * ch;
+  const ch = Math.cos(c.h),
+    sh = Math.sin(c.h);
+  c.u = vx * ch + vy * sh;
+  c.v = -vx * sh + vy * ch;
 }
 /** Body slip angle: how sideways the car is travelling (rad, + = sliding left). */
 export const slipAngle = (c: Car) => (Math.hypot(c.u, c.v) > 2 ? Math.atan2(c.v, Math.abs(c.u)) : 0);
