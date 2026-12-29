@@ -1,44 +1,293 @@
 // Halley's Backhand: players made of code, for the tests. They act on what is drawn, some time after it was drawn: the ring
 // where it shows, a shadow where there is no ring, a lean, a swell. They never read where the comet will really come down.
-import { BRACE, NONE, PLANT, W, goldOf, landing, reachOf, seemsAt, weakAim, type Aim, type Game, type Input } from './halley-game.js';
+import {
+  BRACE,
+  NONE,
+  PLANT,
+  W,
+  goldOf,
+  landing,
+  reachOf,
+  seemsAt,
+  weakAim,
+  type Aim,
+  type Game,
+  type Input,
+} from './halley-game.js';
 
-export interface Skill { /** seconds behind the picture */ lag: number; /** how far off the middle they stop */ err: number; slack: number; /** share of shots played at his habit, of the rest away from him, and of the rest short */ read: number; away: number; short: number; /** share of gold ones driven, with the pan */ drive?: number; /** share of high balls smashed, of low ones smashed by mistake, of far ones dived for, of heavy ones braced in time, of wild ones left alone */ smash: number; slip: number; dive: number; brace: number; leave: number; fix?: Aim; mash?: boolean; /** always at where he seems to be */ at?: boolean }
+export interface Skill {
+  /** seconds behind the picture */ lag: number;
+  /** how far off the middle they stop */ err: number;
+  slack: number;
+  /** share of shots played at his habit, of the rest away from him, and of the rest short */ read: number;
+  away: number;
+  short: number;
+  /** share of gold ones driven, with the pan */ drive?: number;
+  /** share of high balls smashed, of low ones smashed by mistake, of far ones dived for, of heavy ones braced in time, of wild ones left alone */ smash: number;
+  slip: number;
+  dive: number;
+  brace: number;
+  leave: number;
+  fix?: Aim;
+  mash?: boolean;
+  /** always at where he seems to be */ at?: boolean;
+}
 export const SKILLS: Record<string, Skill> = {
-  slow: { lag: 0.35, err: 0.5, slack: 0.34, read: 0.25, away: 0.4, short: 0.2, drive: 0.3, smash: 0.6, slip: 0.05, dive: 0.4, brace: 0.4, leave: 0.4 },
-  casual: { lag: 0.25, err: 0.42, slack: 0.3, read: 0.5, away: 0.5, short: 0.15, drive: 0.6, smash: 0.8, slip: 0.04, dive: 0.6, brace: 0.6, leave: 0.6 },
-  good: { lag: 0.2, err: 0.26, slack: 0.2, read: 0.9, away: 0.9, short: 0.1, drive: 0.9, smash: 0.96, slip: 0, dive: 0.9, brace: 0.9, leave: 0.9 },
+  slow: {
+    lag: 0.35,
+    err: 0.5,
+    slack: 0.34,
+    read: 0.25,
+    away: 0.4,
+    short: 0.2,
+    drive: 0.3,
+    smash: 0.6,
+    slip: 0.05,
+    dive: 0.4,
+    brace: 0.4,
+    leave: 0.4,
+  },
+  casual: {
+    lag: 0.25,
+    err: 0.42,
+    slack: 0.3,
+    read: 0.5,
+    away: 0.5,
+    short: 0.15,
+    drive: 0.6,
+    smash: 0.8,
+    slip: 0.04,
+    dive: 0.6,
+    brace: 0.6,
+    leave: 0.6,
+  },
+  good: {
+    lag: 0.2,
+    err: 0.26,
+    slack: 0.2,
+    read: 0.9,
+    away: 0.9,
+    short: 0.1,
+    drive: 0.9,
+    smash: 0.96,
+    slip: 0,
+    dive: 0.9,
+    brace: 0.9,
+    leave: 0.9,
+  },
 };
-const base: Skill = { lag: 0.25, err: 0.42, slack: 0.3, read: 0, away: 0, short: 0, smash: 0, slip: 0, dive: 0, brace: 0, leave: 0 };
+const base: Skill = {
+  lag: 0.25,
+  err: 0.42,
+  slack: 0.3,
+  read: 0,
+  away: 0,
+  short: 0,
+  smash: 0,
+  slip: 0,
+  dive: 0,
+  brace: 0,
+  leave: 0,
+};
 /** one habit and nothing else: these must not get anybody through the road */
 export const LAZY: Record<string, Skill | null> = {
-  still: null, middle: base, left: { ...base, fix: { x: -1, z: 0 } }, right: { ...base, fix: { x: 1, z: 0 } }, short: { ...base, fix: { x: 0, z: 1 } }, deep: { ...base, fix: { x: 0, z: -1 } }, mash: { ...base, mash: true }, mashleft: { ...base, mash: true, fix: { x: -1, z: 0 } },
+  still: null,
+  middle: base,
+  left: { ...base, fix: { x: -1, z: 0 } },
+  right: { ...base, fix: { x: 1, z: 0 } },
+  short: { ...base, fix: { x: 0, z: 1 } },
+  deep: { ...base, fix: { x: 0, z: -1 } },
+  mash: { ...base, mash: true },
+  mashleft: { ...base, mash: true, fix: { x: -1, z: 0 } },
 };
 /** always away from him, and always smashing the high one: two habits, no reading */
-export const AWAY: Skill = { ...base, away: 1, smash: 1, dive: 0.6, brace: 0.6 };
+export const AWAY: Skill = {
+  ...base,
+  away: 1,
+  smash: 1,
+  dive: 0.6,
+  brace: 0.6,
+};
 
 /** the other way round: always at him */
 export const AT: Skill = { ...AWAY, at: true };
 
 export function bot(seed: number, P: Skill | null) {
-  let s = (seed * 7919 + 17) >>> 0; const rnd = () => { s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5) | 0; const t = Math.imul(s ^ (s >>> 7), 61 | s) ^ s; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  let id = -1, ox = 0, oz = 0, pick: Aim = { x: 0, z: 0 }, wait = 0, press = 9, dive = false, brace = 0, leave = false, chosen = false; const seen: { t: number; x: number; z: number }[] = [];
-  return (g: Game): Input => {
-    const o = { ...NONE }, f = g.b.f, p = g.p; if (g.state === 'serve' && g.side === 0) { wait += 1 / 60; if (wait > 0.6) { wait = 0; o.hit = true; if (P?.fix) { o.l = P.fix.x < 0; o.r = P.fix.x > 0; } } return o; } wait = 0; if (!P) return o;
-    const arrows = () => { if (pick.x < 0) o.l = true; if (pick.x > 0) o.r = true; if (pick.z < 0) o.u = true; if (pick.z > 0) o.d = true; };
-    if (g.b.hold?.who === 0) { arrows(); return o; } let tx = 0, tz = 5.4;
-    if (f?.by === 1 && g.state === 'rally') {
-      if (f.at !== id) { id = f.at; seen.length = 0; chosen = false; const a = rnd() * 6.283, e = P.err * Math.sqrt(rnd()) * 1.6 * (f.dark ? 1.5 : 1); ox = Math.cos(a) * e; oz = Math.sin(a) * e; press = rnd() < (f.high ? P.smash : P.slip) ? f.T * (0.45 + 0.3 * rnd()) : 9; dive = rnd() < P.dive; brace = rnd() < P.brace ? 0.04 + rnd() * (BRACE - 0.12) : rnd() < 0.5 ? BRACE + 0.1 : 0; leave = rnd() < P.leave; }
-      // what the picture shows this tick, kept until this player has taken it in
-      const q = landing(f), shown = !f.dark || f.T - f.t < 0.35; if (shown) seen.push({ t: g.time, x: q.x, z: q.z }); else if (f.t > 0.12) { const u = f.t / f.T, k = 1 / Math.max(u, 0.12) - 1; seen.push({ t: g.time, x: g.b.x + (g.b.x - f.x0) * k * 0.9, z: g.b.z + (g.b.z - f.z0) * k * 0.9 }); }
-      while (seen.length > 1 && seen[1].t <= g.time - P.lag) seen.shift(); const v = seen[0]?.t <= g.time - P.lag ? seen[0] : null, left = f.T - f.t, d = v ? Math.hypot(v.x - p.x, v.z - p.z) : 9;
-      if (P.mash) { if (g.tick % 9 === 0) o.hit = true; } if (f.t > press) { press = 9; o.hit = true; }
-      if (v) { tx = v.x + ox; tz = v.z + oz; if (f.mate) { tx = clampx(v.x) * 0.5; tz = 5; } else if (Math.abs(v.x) > W + 0.25 && leave) { tx = p.x; tz = p.z; if (d < reachOf(g) + 0.4) tx = p.x - Math.sign(v.x); } } else { tx = p.x; tz = p.z; }
-      if (v && dive && !f.high && !f.mate && p.st === 'run' && left < 0.3 && left > 0.12 && d > reachOf(g) + 0.1 && d - 7.2 * left > reachOf(g) && Math.abs(v.x) < W + 0.25) { dive = false; o.hit = true; }
-      if (v && brace && (f.kind === 'heavy' || f.kind === 'backhand') && left < brace) { brace = 0; o.hit = true; }
-      if (v && left < PLANT - 0.03 && d < reachOf(g)) { if (!chosen) { chosen = true; pick = choose(g); if (g.kit.pan && !f.high && (f.kind === 'plain' || f.kind === 'puff' || f.kind === 'serve' || f.kind === 'counter') && d < goldOf(g) && rnd() < (P.drive ?? 0)) o.hit = true; } arrows(); return o; }
-    }
-    const dx = tx - p.x, dz = tz - p.z; if (Math.abs(dx) > P.slack) o[dx > 0 ? 'r' : 'l'] = true; if (Math.abs(dz) > P.slack) o[dz > 0 ? 'd' : 'u'] = true; return o;
+  let s = (seed * 7919 + 17) >>> 0;
+  const rnd = () => {
+    s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5) | 0;
+    const t = Math.imul(s ^ (s >>> 7), 61 | s) ^ s;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  function choose(g: Game): Aim { if (P!.fix) return P!.fix; if (P!.at && !(g.p.smash && g.b.f?.high)) { const x = seemsAt(g); return { x: (Math.abs(x) < 0.6 ? 0 : Math.sign(x)) as Aim['x'], z: 0 }; } if (g.p.smash && g.b.f?.high && P!.read) return { x: (-Math.sign(seemsAt(g)) || 1) as Aim['x'], z: (Math.floor(rnd() * 3) - 1) as Aim['z'] }; const away: Aim = { x: (-Math.sign(seemsAt(g)) || (rnd() < 0.5 ? -1 : 1)) as Aim['x'], z: 0 }; if (rnd() < P!.read) return weakAim(g); if (rnd() < P!.away) return away; if (rnd() < P!.short) return { x: 0, z: 1 }; return { x: P!.read ? ((Math.floor(rnd() * 3) - 1) as Aim['x']) : 0, z: 0 }; }
+  let id = -1,
+    ox = 0,
+    oz = 0,
+    pick: Aim = { x: 0, z: 0 },
+    wait = 0,
+    press = 9,
+    dive = false,
+    brace = 0,
+    leave = false,
+    chosen = false;
+  const seen: { t: number; x: number; z: number }[] = [];
+  return (g: Game): Input => {
+    const o = { ...NONE },
+      f = g.b.f,
+      p = g.p;
+    if (g.state === 'serve' && g.side === 0) {
+      wait += 1 / 60;
+      if (wait > 0.6) {
+        wait = 0;
+        o.hit = true;
+        if (P?.fix) {
+          o.l = P.fix.x < 0;
+          o.r = P.fix.x > 0;
+        }
+      }
+      return o;
+    }
+    wait = 0;
+    if (!P) return o;
+    const arrows = () => {
+      if (pick.x < 0) o.l = true;
+      if (pick.x > 0) o.r = true;
+      if (pick.z < 0) o.u = true;
+      if (pick.z > 0) o.d = true;
+    };
+    if (g.b.hold?.who === 0) {
+      arrows();
+      return o;
+    }
+    let tx = 0,
+      tz = 5.4;
+    if (f?.by === 1 && g.state === 'rally') {
+      if (f.at !== id) {
+        id = f.at;
+        seen.length = 0;
+        chosen = false;
+        const a = rnd() * 6.283,
+          e = P.err * Math.sqrt(rnd()) * 1.6 * (f.dark ? 1.5 : 1);
+        ox = Math.cos(a) * e;
+        oz = Math.sin(a) * e;
+        press =
+          rnd() < (f.high ? P.smash : P.slip) ? f.T * (0.45 + 0.3 * rnd()) : 9;
+        dive = rnd() < P.dive;
+        brace =
+          rnd() < P.brace
+            ? 0.04 + rnd() * (BRACE - 0.12)
+            : rnd() < 0.5
+              ? BRACE + 0.1
+              : 0;
+        leave = rnd() < P.leave;
+      }
+      // what the picture shows this tick, kept until this player has taken it in
+      const q = landing(f),
+        shown = !f.dark || f.T - f.t < 0.35;
+      if (shown) seen.push({ t: g.time, x: q.x, z: q.z });
+      else if (f.t > 0.12) {
+        const u = f.t / f.T,
+          k = 1 / Math.max(u, 0.12) - 1;
+        seen.push({
+          t: g.time,
+          x: g.b.x + (g.b.x - f.x0) * k * 0.9,
+          z: g.b.z + (g.b.z - f.z0) * k * 0.9,
+        });
+      }
+      while (seen.length > 1 && seen[1].t <= g.time - P.lag) seen.shift();
+      const v = seen[0]?.t <= g.time - P.lag ? seen[0] : null,
+        left = f.T - f.t,
+        d = v ? Math.hypot(v.x - p.x, v.z - p.z) : 9;
+      if (P.mash) {
+        if (g.tick % 9 === 0) o.hit = true;
+      }
+      if (f.t > press) {
+        press = 9;
+        o.hit = true;
+      }
+      if (v) {
+        tx = v.x + ox;
+        tz = v.z + oz;
+        if (f.mate) {
+          tx = clampx(v.x) * 0.5;
+          tz = 5;
+        } else if (Math.abs(v.x) > W + 0.25 && leave) {
+          tx = p.x;
+          tz = p.z;
+          if (d < reachOf(g) + 0.4) tx = p.x - Math.sign(v.x);
+        }
+      } else {
+        tx = p.x;
+        tz = p.z;
+      }
+      if (
+        v &&
+        dive &&
+        !f.high &&
+        !f.mate &&
+        p.st === 'run' &&
+        left < 0.3 &&
+        left > 0.12 &&
+        d > reachOf(g) + 0.1 &&
+        d - 7.2 * left > reachOf(g) &&
+        Math.abs(v.x) < W + 0.25
+      ) {
+        dive = false;
+        o.hit = true;
+      }
+      if (
+        v &&
+        brace &&
+        (f.kind === 'heavy' || f.kind === 'backhand') &&
+        left < brace
+      ) {
+        brace = 0;
+        o.hit = true;
+      }
+      if (v && left < PLANT - 0.03 && d < reachOf(g)) {
+        if (!chosen) {
+          chosen = true;
+          pick = choose(g);
+          if (
+            g.kit.pan &&
+            !f.high &&
+            (f.kind === 'plain' ||
+              f.kind === 'puff' ||
+              f.kind === 'serve' ||
+              f.kind === 'counter') &&
+            d < goldOf(g) &&
+            rnd() < (P.drive ?? 0)
+          )
+            o.hit = true;
+        }
+        arrows();
+        return o;
+      }
+    }
+    const dx = tx - p.x,
+      dz = tz - p.z;
+    if (Math.abs(dx) > P.slack) o[dx > 0 ? 'r' : 'l'] = true;
+    if (Math.abs(dz) > P.slack) o[dz > 0 ? 'd' : 'u'] = true;
+    return o;
+  };
+  function choose(g: Game): Aim {
+    if (P!.fix) return P!.fix;
+    if (P!.at && !(g.p.smash && g.b.f?.high)) {
+      const x = seemsAt(g);
+      return { x: (Math.abs(x) < 0.6 ? 0 : Math.sign(x)) as Aim['x'], z: 0 };
+    }
+    if (g.p.smash && g.b.f?.high && P!.read)
+      return {
+        x: (-Math.sign(seemsAt(g)) || 1) as Aim['x'],
+        z: (Math.floor(rnd() * 3) - 1) as Aim['z'],
+      };
+    const away: Aim = {
+      x: (-Math.sign(seemsAt(g)) || (rnd() < 0.5 ? -1 : 1)) as Aim['x'],
+      z: 0,
+    };
+    if (rnd() < P!.read) return weakAim(g);
+    if (rnd() < P!.away) return away;
+    if (rnd() < P!.short) return { x: 0, z: 1 };
+    return { x: P!.read ? ((Math.floor(rnd() * 3) - 1) as Aim['x']) : 0, z: 0 };
+  }
 }
 const clampx = (x: number) => Math.max(-W, Math.min(W, x));

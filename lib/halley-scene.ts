@@ -1,9 +1,45 @@
 // Halley's Backhand: the picture. It reads the rules and never writes them. Grey shapes, one warm thing: the comet, what it
 // lights and what it has burnt. Three.js on the WebGPU renderer, WebGL 2 by itself where there is none.
 import * as T from 'three/webgpu';
-import { attribute, float, length, max, mix, mx_noise_float, normalView, pass, screenUV, texture, vec2, positionLocal, positionViewDirection, dot, pow, abs, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import {
+  attribute,
+  float,
+  length,
+  max,
+  mix,
+  mx_noise_float,
+  normalView,
+  pass,
+  screenUV,
+  texture,
+  vec2,
+  positionLocal,
+  positionViewDirection,
+  dot,
+  pow,
+  abs,
+  smoothstep,
+  time,
+  uniform,
+  uv,
+  vec3,
+} from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { BRACE, NONE, W, aim, aimSpot, endTime, goldOf, landing, reachOf, weakAim, type Ev, type Game, type Input } from './halley-game.js';
+import {
+  BRACE,
+  NONE,
+  W,
+  aim,
+  aimSpot,
+  endTime,
+  goldOf,
+  landing,
+  reachOf,
+  weakAim,
+  type Ev,
+  type Game,
+  type Input,
+} from './halley-game.js';
 import { LAST, RIVALS } from './halley-rivals.js';
 import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
@@ -12,131 +48,1251 @@ import { clamp, lerp, uChar, uRim } from './halley-figures.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
-const hyp = Math.hypot, r1 = (a = 1) => (Math.random() * 2 - 1) * a;
+const hyp = Math.hypot,
+  r1 = (a = 1) => (Math.random() * 2 - 1) * a;
 /** a spring: value, speed */
-export function spring(v: number, s: number, to: number, w: number, z: number, d: number): [number, number] { const n = Math.max(1, Math.ceil(d / 0.008)); d /= n; for (let i = 0; i < n; i++) { s += ((to - v) * w * w - 2 * z * w * s) * d; v += s * d; } return [v, s]; }
+export function spring(
+  v: number,
+  s: number,
+  to: number,
+  w: number,
+  z: number,
+  d: number,
+): [number, number] {
+  const n = Math.max(1, Math.ceil(d / 0.008));
+  d /= n;
+  for (let i = 0; i < n; i++) {
+    s += ((to - v) * w * w - 2 * z * w * s) * d;
+    v += s * d;
+  }
+  return [v, s];
+}
 export type View = 'title' | 'play' | 'replay' | 'card';
 
-const far0 = (v: T.Vector3, g: Game) => new T.Vector3((v.x + g.bx) / 2, Math.min(9, v.y * 0.8), Math.max(-14, (v.z + g.bz) / 2));
+const far0 = (v: T.Vector3, g: Game) =>
+  new T.Vector3(
+    (v.x + g.bx) / 2,
+    Math.min(9, v.y * 0.8),
+    Math.max(-14, (v.z + g.bz) / 2),
+  );
 export class HalleyScene {
-  backend: 'webgpu' | 'webgl2'; shakeOn = true; flash = 0; view: View = 'title'; hints = false; readonly fx = new Fx(); readonly court = new Court(); readonly cast = new Actors(this.fx);
-  private scene = new T.Scene(); private cam = new T.PerspectiveCamera(44, 1.6, 0.5, 420); private pipe: T.RenderPipeline; private moon = new T.DirectionalLight('#d6e2f6', 2.1); private fill = new T.HemisphereLight('#a5b6d2', '#3a404d', 1.35); private glow = new T.PointLight('#ff7a20', 60, 0, 1.7); private rimL = new T.DirectionalLight('#bcd0ff', 0.9);
-  private uH = uniform(0); private uFl = uniform(0); private uCol = uniform(new T.Color('#ff5a10')); private uSee = uniform(0); private uDark = uniform(0); private uHole = uniform(0.3); private uHalo = uniform(1); private comet = new T.Group(); private core = new T.Group(); private orb: T.Mesh; private halo: T.Mesh; private blob: T.Mesh; private uBlob = uniform(0.4); private trail: T.InstancedMesh; private trailA: T.InstancedBufferAttribute; private tr: { x: number; y: number; z: number; r: number; t: number }[] = []; private trT = 0; private echoT = 0;
-  private uT = uniform(0); private uIn = uniform(0); private uGo = uniform(0); private uHigh = uniform(0); private uHeavy = uniform(0); private uOut = uniform(0); private uShow = uniform(1); private uReach = uniform(1.15); private uGold = uniform(0.45); private uMate = uniform(0); private spot: T.Mesh; private mark: T.Mesh; private uMark = uniform(0); private AM = { x: 0, z: -5, o: 0 }; private tip: T.Mesh; private uTip = uniform(0);
-  private rt: T.RenderTarget; private fcam = new T.PerspectiveCamera(34, 4 / 3, 0.1, 200); private uIn2 = uniform(0); private uPW = uniform(0.25); private uPH = uniform(0.3); private uPY = uniform(0.6); private uPX = uniform(0.018); private corner: View = 'play'; private face: 'dora' | 'enzo' = 'dora'; private faceT = 0; panel = true;
-  private pot: T.Sprite; private potX: CanvasRenderingContext2D; private potT: T.CanvasTexture; private slab = new T.Group(); private slabT = 9; private slabU = 0; private wake!: T.Mesh; private uWake = uniform(0); private uWakeL = uniform(4); private wakeD = 1; private potN = -1; private potPop = 0; /** the number steps aside in a long hold, where it sat on a face; not on an ordinary hit, where it would twitch */ private potS = 0;
-  private now = 0; private vel = new T.Vector3(); private last = new T.Vector3(); private lastHeat = 0; private A = new T.Vector3(); private P = new T.Vector3(); private Q = new T.Quaternion(); private M = new T.Matrix4(); private look = new T.Vector3(0, 1.6, -1); private eye = new T.Vector3(0, 8.8, 18.9);
-  private c = { kx: 0, ky: 0, kvx: 0, kvy: 0, sh: 0, punch: 0, pv: 0, x: 0, h: 0, tilt: 0, brace: 0 };
+  backend: 'webgpu' | 'webgl2';
+  shakeOn = true;
+  flash = 0;
+  view: View = 'title';
+  hints = false;
+  readonly fx = new Fx();
+  readonly court = new Court();
+  readonly cast = new Actors(this.fx);
+  private scene = new T.Scene();
+  private cam = new T.PerspectiveCamera(44, 1.6, 0.5, 420);
+  private pipe: T.RenderPipeline;
+  private moon = new T.DirectionalLight('#d6e2f6', 2.1);
+  private fill = new T.HemisphereLight('#a5b6d2', '#3a404d', 1.35);
+  private glow = new T.PointLight('#ff7a20', 60, 0, 1.7);
+  private rimL = new T.DirectionalLight('#bcd0ff', 0.9);
+  private uH = uniform(0);
+  private uFl = uniform(0);
+  private uCol = uniform(new T.Color('#ff5a10'));
+  private uSee = uniform(0);
+  private uDark = uniform(0);
+  private uHole = uniform(0.3);
+  private uHalo = uniform(1);
+  private comet = new T.Group();
+  private core = new T.Group();
+  private orb: T.Mesh;
+  private halo: T.Mesh;
+  private blob: T.Mesh;
+  private uBlob = uniform(0.4);
+  private trail: T.InstancedMesh;
+  private trailA: T.InstancedBufferAttribute;
+  private tr: { x: number; y: number; z: number; r: number; t: number }[] = [];
+  private trT = 0;
+  private echoT = 0;
+  private uT = uniform(0);
+  private uIn = uniform(0);
+  private uGo = uniform(0);
+  private uHigh = uniform(0);
+  private uHeavy = uniform(0);
+  private uOut = uniform(0);
+  private uShow = uniform(1);
+  private uReach = uniform(1.15);
+  private uGold = uniform(0.45);
+  private uMate = uniform(0);
+  private spot: T.Mesh;
+  private mark: T.Mesh;
+  private uMark = uniform(0);
+  private AM = { x: 0, z: -5, o: 0 };
+  private tip: T.Mesh;
+  private uTip = uniform(0);
+  private rt: T.RenderTarget;
+  private fcam = new T.PerspectiveCamera(34, 4 / 3, 0.1, 200);
+  private uIn2 = uniform(0);
+  private uPW = uniform(0.25);
+  private uPH = uniform(0.3);
+  private uPY = uniform(0.6);
+  private uPX = uniform(0.018);
+  private corner: View = 'play';
+  private face: 'dora' | 'enzo' = 'dora';
+  private faceT = 0;
+  panel = true;
+  private pot: T.Sprite;
+  private potX: CanvasRenderingContext2D;
+  private potT: T.CanvasTexture;
+  private slab = new T.Group();
+  private slabT = 9;
+  private slabU = 0;
+  private wake!: T.Mesh;
+  private uWake = uniform(0);
+  private uWakeL = uniform(4);
+  private wakeD = 1;
+  private potN = -1;
+  private potPop = 0;
+  /** the number steps aside in a long hold, where it sat on a face; not on an ordinary hit, where it would twitch */ private potS = 0;
+  private now = 0;
+  private vel = new T.Vector3();
+  private last = new T.Vector3();
+  private lastHeat = 0;
+  private A = new T.Vector3();
+  private P = new T.Vector3();
+  private Q = new T.Quaternion();
+  private M = new T.Matrix4();
+  private look = new T.Vector3(0, 1.6, -1);
+  private eye = new T.Vector3(0, 8.8, 18.9);
+  private c = {
+    kx: 0,
+    ky: 0,
+    kvx: 0,
+    kvy: 0,
+    sh: 0,
+    punch: 0,
+    pv: 0,
+    x: 0,
+    h: 0,
+    tilt: 0,
+    brace: 0,
+  };
 
-  static async create(canvas: HTMLCanvasElement, gl = false) { const r = new T.WebGPURenderer({ canvas, antialias: true, powerPreference: 'high-performance', forceWebGL: gl }); await r.init(); return new HalleyScene(r, canvas); }
-  private constructor(private r: T.WebGPURenderer, private canvas: HTMLCanvasElement) {
-    this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2'; r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.05;
-    const S = this.scene, sky = new T.Color('#0d1118'); S.background = sky; S.fog = new T.Fog(sky, 42, 120); const m = this.moon; m.position.set(-14, 22, 9); m.castShadow = true; m.shadow.mapSize.set(2048, 2048); m.shadow.radius = 3; m.shadow.bias = -0.0005; m.shadow.normalBias = 0.03; Object.assign(m.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 60 }); this.rimL.position.set(8, 9, -18); S.add(m, m.target, this.fill, this.rimL, this.rimL.target);
-    const g = this.glow; g.castShadow = true; g.shadow.mapSize.set(512, 512); g.shadow.radius = 2; g.shadow.bias = -0.004; g.shadow.normalBias = 0.05; g.shadow.camera.near = 0.3; g.shadow.camera.far = 40; S.add(g, this.court.root, this.fx.root, this.cast.root);
-    // ---- the comet ----
-    const { uH, uCol, uFl, uSee, uDark } = this as Record<string, N>, n1: N = mx_noise_float(positionLocal.mul(2.6).add(vec3(0, time.mul(0.9), 0))).mul(0.5).add(0.5), n2: N = mx_noise_float(positionLocal.mul(5.5).sub(vec3(time.mul(1.3), 0, 0))).mul(0.5).add(0.5), crack: N = smoothstep(uH.mul(-0.16).add(0.6), uH.mul(-0.14).add(0.8), n1.mul(0.65).add(n2.mul(0.45))), edge: N = pow(float(1).sub(dot(normalView, positionViewDirection).abs()), 2.2), cm = new T.MeshBasicNodeMaterial({ fog: false, transparent: true });
-    const crust: N = mix(uCol.mul(0.08), vec3(0.62, 0.13, 0.02), uH.mul(uH)), hotC: N = mix(crust, mix(uCol.mul(1.35), vec3(1.25, 0.92, 0.5), uH.mul(uH).mul(0.8)), crack).mul(float(1).sub(smoothstep(0.12, 0.62, edge).mul(0.85))), darkC: N = vec3(0.012, 0.014, 0.022).add(vec3(0.35, 0.45, 0.65).mul(edge)); cm.colorNode = mix(hotC, darkC, uDark).add(vec3(0.85, 0.7, 0.5).mul(uFl)).add(uCol.mul(edge).mul(uSee).mul(1.2)); cm.opacityNode = mix(float(1), edge.mul(0.8).add(0.3), uSee); this.orb = new T.Mesh(new T.IcosahedronGeometry(1, 5), cm); this.core.add(this.orb); this.comet.add(this.core); this.comet.renderOrder = 5; S.add(this.comet);
-    const hm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), hd: N = length(uv().sub(0.5)).mul(2); hm.colorNode = uCol.mul(pow(max(float(1).sub(hd), 0), 2.6)).mul(smoothstep(this.uHole.mul(0.8), this.uHole.mul(1.06), hd).mul(0.94).add(0.06)).mul(uH.mul(0.1).add(0.34)).mul(float(1).sub(uSee.mul(0.75))).mul(float(1).sub(uDark)).mul(this.uHalo); hm.opacityNode = float(1); this.halo = new T.Mesh(new T.PlaneGeometry(2, 2), hm); this.halo.renderOrder = 6; S.add(this.halo);
-    const bm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); bm.colorNode = vec3(0.0, 0.002, 0.006); bm.opacityNode = smoothstep(1, 0.45, hd).mul(this.uBlob); this.blob = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), bm); this.blob.renderOrder = 1; S.add(this.blob);
-    const tg = new T.IcosahedronGeometry(1, 2); this.trailA = new T.InstancedBufferAttribute(new Float32Array(64), 1); this.trailA.setUsage(T.DynamicDrawUsage); tg.setAttribute('aA', this.trailA); const tm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), a: N = attribute('aA', 'float'); tm.colorNode = mix(uCol.mul(0.5), vec3(1.1, 0.8, 0.45), a.mul(a).mul(uH.mul(0.6).add(0.15))).mul(a.mul(0.2)); this.trail = new T.InstancedMesh(tg, tm, 64); this.trail.frustumCulled = false; this.trail.instanceMatrix.setUsage(T.DynamicDrawUsage); this.trail.count = 0; S.add(this.trail);
-    // ---- where to stand, and where it will go ----
-    const u = this as Record<string, N>, d: N = length(positionLocal.xz), band = (r: N, w: N, s = 0.03): N => smoothstep(float(r).sub(w).sub(s), float(r).sub(w), d).mul(smoothstep(float(r).add(s), float(r), d)), ang: N = (positionLocal.x as N).atan(positionLocal.z), dash: N = smoothstep(0.35, 0.5, ang.mul(9).sin().mul(0.5).add(0.5)), sm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, fog: false }), gold: N = vec3(1.25, 0.72, 0.2);
-    const outer: N = band(u.uReach, float(0.09).add(u.uHeavy.mul(0.1))).mul(mix(float(1), dash, max(u.uMate, u.uOut))), mid: N = smoothstep(u.uGold.add(0.02), u.uGold, d).mul(mix(float(0.3), float(0.9), u.uGo)), disc: N = smoothstep(u.uReach, u.uReach.sub(0.02), d).mul(mix(float(0.1), float(0.26), u.uIn)), close: N = band(u.uT, 0.06).mul(0.85), twin: N = band(u.uReach.add(0.32), 0.06).mul(u.uHigh), call: N = smoothstep(u.uReach, u.uReach.sub(0.1), d).mul(u.uHeavy).mul(smoothstep(0.5, 1.0, u.uHeavy)).mul(0.6);
-    sm.colorNode = mix(mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), max(u.uMate, u.uOut)), gold, max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy))); sm.opacityNode = max(max(max(outer.mul(0.95), mid.mul(float(1).sub(max(u.uMate, u.uOut)))), max(disc, close)), max(twin, call)).mul(u.uShow); this.spot = new T.Mesh(new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), sm); this.spot.renderOrder = 2; S.add(this.spot);
-    const am = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }); am.colorNode = vec3(1.0, 1.08, 1.2); am.opacityNode = max(band(0.75, 0.12), smoothstep(0.24, 0.2, d)).mul(this.uMark); this.mark = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), am); this.mark.renderOrder = 3; S.add(this.mark);
-    const pm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }); pm.colorNode = vec3(1.2, 0.75, 0.25); pm.opacityNode = max(band(0.95, 0.07).mul(dash), band(0.6, 0.05)).mul(this.uTip); this.tip = new T.Mesh(new T.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2), pm); this.tip.renderOrder = 3; S.add(this.tip);
-    // Halley's tail lies on the floor where she has just come from
-    const wm = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }), wx: N = uv().x, wy: N = abs(uv().y.sub(0.5)).mul(2), end: N = smoothstep(1, 0.75, length(vec2(wx.mul(this.uWakeL).sub(1.55).div(1.5), wy))); wm.colorNode = mix(vec3(0.1, 0.32, 0.95), vec3(0.8, 0.95, 1.25), end); wm.opacityNode = max(end.mul(0.95), smoothstep(1, 0, wy.div(float(1.02).sub(wx).mul(0.8))).mul(float(1).sub(wx)).mul(mx_noise_float(vec3(wx.mul(9).add(time.mul(4)), wy.mul(3), 0)).mul(0.3).add(0.6))).mul(this.uWake); this.wake = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm); this.wake.renderOrder = 2; S.add(this.wake);
-    // Quarry's loose slab: it has come up out of the floor and it rocks
-    { const m = new T.MeshStandardNodeMaterial({ color: '#f2f5fa', roughness: 0.7 }); m.emissiveNode = vec3(0.5, 0.62, 0.85).mul(time.mul(7).sin().mul(0.22).add(0.5)); const d = new T.MeshStandardNodeMaterial({ color: '#59606d', roughness: 0.95 }), q = new T.Mesh(new T.BoxGeometry(2.5, 0.16, 1.9), m), u = new T.Mesh(new T.BoxGeometry(2.3, 0.5, 1.7), d); q.position.y = 0.33; q.castShadow = u.castShadow = true; this.slab.add(q, u); this.slab.visible = false; S.add(this.slab); }
-    // what the point is worth rides on the comet
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; this.potX = cv.getContext('2d')!; this.potT = new T.CanvasTexture(cv); this.potT.colorSpace = T.SRGBColorSpace; this.pot = new T.Sprite(new T.SpriteNodeMaterial({ map: this.potT, transparent: true, depthTest: false, depthWrite: false, fog: false }) as N); this.pot.renderOrder = 20; S.add(this.pot);
-    this.pipe = new T.RenderPipeline(r); const sc = pass(S, this.cam), col: N = sc.getTextureNode(); this.rt = new T.RenderTarget(560, 420, { type: T.HalfFloatType, samples: 4 });
-    // a panel, as in a comic: the face of whoever matters just now, over the corner of the picture
-    const q: N = screenUV.sub(vec2(this.uPX, this.uPY)).div(vec2(this.uPW, this.uPH)), px: N = q.x.add(q.y.mul(0.12)).sub(0.06).sub(this.uIn2.sub(1).mul(1.3).mul(this.uPX.sub(0.3).sign().negate())), py: N = q.y, inX: N = smoothstep(0, 0.006, px).mul(smoothstep(1, 0.994, px)), inY: N = smoothstep(0, 0.008, py).mul(smoothstep(1, 0.992, py)), mask: N = inX.mul(inY), b2 = 0.022, inner: N = smoothstep(b2, b2 + 0.006, px).mul(smoothstep(1 - b2, 0.994 - b2, px)).mul(smoothstep(b2 * 1.35, b2 * 1.35 + 0.008, py)).mul(smoothstep(1 - b2 * 1.35, 0.992 - b2 * 1.35, py)), face: N = texture(this.rt.texture, vec2(px, py)).rgb, all: N = col.add(bloom(col, 0.24, 0.42, 1.0)); this.pipe.outputNode = mix(all, mix(vec3(0.96, 0.98, 1.0), face, inner), mask); this.resize();
+  static async create(canvas: HTMLCanvasElement, gl = false) {
+    const r = new T.WebGPURenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      forceWebGL: gl,
+    });
+    await r.init();
+    return new HalleyScene(r, canvas);
   }
-  resize() { const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.frame(); }
-  private frame() { const c = this.corner, w = c === 'card' ? 0.31 : 0.25; this.uPX.value = c === 'replay' ? 0.725 : 0.018; this.uPW.value = w; this.uPH.value = (w * this.cam.aspect * 3) / 4; this.uPY.value = c !== 'play' ? 0.05 : 0.975 - this.uPH.value; }
-  dispose() { this.r.dispose(); }
-  project(x: number, y: number, z: number) { this.A.set(x, y, z).project(this.cam); return { x: (this.A.x + 1) / 2, y: (1 - this.A.y) / 2 }; }
-  get info() { return this.r.info; }
+  private constructor(
+    private r: T.WebGPURenderer,
+    private canvas: HTMLCanvasElement,
+  ) {
+    this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
+      ? 'webgpu'
+      : 'webgl2';
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = T.PCFSoftShadowMap;
+    r.toneMapping = T.NeutralToneMapping;
+    r.toneMappingExposure = 1.05;
+    const S = this.scene,
+      sky = new T.Color('#0d1118');
+    S.background = sky;
+    S.fog = new T.Fog(sky, 42, 120);
+    const m = this.moon;
+    m.position.set(-14, 22, 9);
+    m.castShadow = true;
+    m.shadow.mapSize.set(2048, 2048);
+    m.shadow.radius = 3;
+    m.shadow.bias = -0.0005;
+    m.shadow.normalBias = 0.03;
+    Object.assign(m.shadow.camera, {
+      left: -17,
+      right: 17,
+      top: 17,
+      bottom: -17,
+      near: 1,
+      far: 60,
+    });
+    this.rimL.position.set(8, 9, -18);
+    S.add(m, m.target, this.fill, this.rimL, this.rimL.target);
+    const g = this.glow;
+    g.castShadow = true;
+    g.shadow.mapSize.set(512, 512);
+    g.shadow.radius = 2;
+    g.shadow.bias = -0.004;
+    g.shadow.normalBias = 0.05;
+    g.shadow.camera.near = 0.3;
+    g.shadow.camera.far = 40;
+    S.add(g, this.court.root, this.fx.root, this.cast.root);
+    // ---- the comet ----
+    const { uH, uCol, uFl, uSee, uDark } = this as Record<string, N>,
+      n1: N = mx_noise_float(
+        positionLocal.mul(2.6).add(vec3(0, time.mul(0.9), 0)),
+      )
+        .mul(0.5)
+        .add(0.5),
+      n2: N = mx_noise_float(
+        positionLocal.mul(5.5).sub(vec3(time.mul(1.3), 0, 0)),
+      )
+        .mul(0.5)
+        .add(0.5),
+      crack: N = smoothstep(
+        uH.mul(-0.16).add(0.6),
+        uH.mul(-0.14).add(0.8),
+        n1.mul(0.65).add(n2.mul(0.45)),
+      ),
+      edge: N = pow(
+        float(1).sub(dot(normalView, positionViewDirection).abs()),
+        2.2,
+      ),
+      cm = new T.MeshBasicNodeMaterial({ fog: false, transparent: true });
+    const crust: N = mix(uCol.mul(0.08), vec3(0.62, 0.13, 0.02), uH.mul(uH)),
+      hotC: N = mix(
+        crust,
+        mix(uCol.mul(1.35), vec3(1.25, 0.92, 0.5), uH.mul(uH).mul(0.8)),
+        crack,
+      ).mul(float(1).sub(smoothstep(0.12, 0.62, edge).mul(0.85))),
+      darkC: N = vec3(0.012, 0.014, 0.022).add(
+        vec3(0.35, 0.45, 0.65).mul(edge),
+      );
+    cm.colorNode = mix(hotC, darkC, uDark)
+      .add(vec3(0.85, 0.7, 0.5).mul(uFl))
+      .add(uCol.mul(edge).mul(uSee).mul(1.2));
+    cm.opacityNode = mix(float(1), edge.mul(0.8).add(0.3), uSee);
+    this.orb = new T.Mesh(new T.IcosahedronGeometry(1, 5), cm);
+    this.core.add(this.orb);
+    this.comet.add(this.core);
+    this.comet.renderOrder = 5;
+    S.add(this.comet);
+    const hm = new T.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        fog: false,
+      }),
+      hd: N = length(uv().sub(0.5)).mul(2);
+    hm.colorNode = uCol
+      .mul(pow(max(float(1).sub(hd), 0), 2.6))
+      .mul(
+        smoothstep(this.uHole.mul(0.8), this.uHole.mul(1.06), hd)
+          .mul(0.94)
+          .add(0.06),
+      )
+      .mul(uH.mul(0.1).add(0.34))
+      .mul(float(1).sub(uSee.mul(0.75)))
+      .mul(float(1).sub(uDark))
+      .mul(this.uHalo);
+    hm.opacityNode = float(1);
+    this.halo = new T.Mesh(new T.PlaneGeometry(2, 2), hm);
+    this.halo.renderOrder = 6;
+    S.add(this.halo);
+    const bm = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
+    });
+    bm.colorNode = vec3(0.0, 0.002, 0.006);
+    bm.opacityNode = smoothstep(1, 0.45, hd).mul(this.uBlob);
+    this.blob = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), bm);
+    this.blob.renderOrder = 1;
+    S.add(this.blob);
+    const tg = new T.IcosahedronGeometry(1, 2);
+    this.trailA = new T.InstancedBufferAttribute(new Float32Array(64), 1);
+    this.trailA.setUsage(T.DynamicDrawUsage);
+    tg.setAttribute('aA', this.trailA);
+    const tm = new T.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        fog: false,
+      }),
+      a: N = attribute('aA', 'float');
+    tm.colorNode = mix(
+      uCol.mul(0.5),
+      vec3(1.1, 0.8, 0.45),
+      a.mul(a).mul(uH.mul(0.6).add(0.15)),
+    ).mul(a.mul(0.2));
+    this.trail = new T.InstancedMesh(tg, tm, 64);
+    this.trail.frustumCulled = false;
+    this.trail.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.trail.count = 0;
+    S.add(this.trail);
+    // ---- where to stand, and where it will go ----
+    const u = this as Record<string, N>,
+      d: N = length(positionLocal.xz),
+      band = (r: N, w: N, s = 0.03): N =>
+        smoothstep(float(r).sub(w).sub(s), float(r).sub(w), d).mul(
+          smoothstep(float(r).add(s), float(r), d),
+        ),
+      ang: N = (positionLocal.x as N).atan(positionLocal.z),
+      dash: N = smoothstep(0.35, 0.5, ang.mul(9).sin().mul(0.5).add(0.5)),
+      sm = new T.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -8,
+        polygonOffsetUnits: -8,
+        fog: false,
+      }),
+      gold: N = vec3(1.25, 0.72, 0.2);
+    const outer: N = band(u.uReach, float(0.09).add(u.uHeavy.mul(0.1))).mul(
+        mix(float(1), dash, max(u.uMate, u.uOut)),
+      ),
+      mid: N = smoothstep(u.uGold.add(0.02), u.uGold, d).mul(
+        mix(float(0.3), float(0.9), u.uGo),
+      ),
+      disc: N = smoothstep(u.uReach, u.uReach.sub(0.02), d).mul(
+        mix(float(0.1), float(0.26), u.uIn),
+      ),
+      close: N = band(u.uT, 0.06).mul(0.85),
+      twin: N = band(u.uReach.add(0.32), 0.06).mul(u.uHigh),
+      call: N = smoothstep(u.uReach, u.uReach.sub(0.1), d)
+        .mul(u.uHeavy)
+        .mul(smoothstep(0.5, 1.0, u.uHeavy))
+        .mul(0.6);
+    sm.colorNode = mix(
+      mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), max(u.uMate, u.uOut)),
+      gold,
+      max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy)),
+    );
+    sm.opacityNode = max(
+      max(
+        max(outer.mul(0.95), mid.mul(float(1).sub(max(u.uMate, u.uOut)))),
+        max(disc, close),
+      ),
+      max(twin, call),
+    ).mul(u.uShow);
+    this.spot = new T.Mesh(new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), sm);
+    this.spot.renderOrder = 2;
+    S.add(this.spot);
+    const am = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    am.colorNode = vec3(1.0, 1.08, 1.2);
+    am.opacityNode = max(band(0.75, 0.12), smoothstep(0.24, 0.2, d)).mul(
+      this.uMark,
+    );
+    this.mark = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), am);
+    this.mark.renderOrder = 3;
+    S.add(this.mark);
+    const pm = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+    });
+    pm.colorNode = vec3(1.2, 0.75, 0.25);
+    pm.opacityNode = max(band(0.95, 0.07).mul(dash), band(0.6, 0.05)).mul(
+      this.uTip,
+    );
+    this.tip = new T.Mesh(
+      new T.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2),
+      pm,
+    );
+    this.tip.renderOrder = 3;
+    S.add(this.tip);
+    // Halley's tail lies on the floor where she has just come from
+    const wm = new T.MeshBasicNodeMaterial({
+        side: T.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -7,
+        polygonOffsetUnits: -7,
+      }),
+      wx: N = uv().x,
+      wy: N = abs(uv().y.sub(0.5)).mul(2),
+      end: N = smoothstep(
+        1,
+        0.75,
+        length(vec2(wx.mul(this.uWakeL).sub(1.55).div(1.5), wy)),
+      );
+    wm.colorNode = mix(vec3(0.1, 0.32, 0.95), vec3(0.8, 0.95, 1.25), end);
+    wm.opacityNode = max(
+      end.mul(0.95),
+      smoothstep(1, 0, wy.div(float(1.02).sub(wx).mul(0.8)))
+        .mul(float(1).sub(wx))
+        .mul(
+          mx_noise_float(vec3(wx.mul(9).add(time.mul(4)), wy.mul(3), 0))
+            .mul(0.3)
+            .add(0.6),
+        ),
+    ).mul(this.uWake);
+    this.wake = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm);
+    this.wake.renderOrder = 2;
+    S.add(this.wake);
+    // Quarry's loose slab: it has come up out of the floor and it rocks
+    {
+      const m = new T.MeshStandardNodeMaterial({
+        color: '#f2f5fa',
+        roughness: 0.7,
+      });
+      m.emissiveNode = vec3(0.5, 0.62, 0.85).mul(
+        time.mul(7).sin().mul(0.22).add(0.5),
+      );
+      const d = new T.MeshStandardNodeMaterial({
+          color: '#59606d',
+          roughness: 0.95,
+        }),
+        q = new T.Mesh(new T.BoxGeometry(2.5, 0.16, 1.9), m),
+        u = new T.Mesh(new T.BoxGeometry(2.3, 0.5, 1.7), d);
+      q.position.y = 0.33;
+      q.castShadow = u.castShadow = true;
+      this.slab.add(q, u);
+      this.slab.visible = false;
+      S.add(this.slab);
+    }
+    // what the point is worth rides on the comet
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 128;
+    this.potX = cv.getContext('2d')!;
+    this.potT = new T.CanvasTexture(cv);
+    this.potT.colorSpace = T.SRGBColorSpace;
+    this.pot = new T.Sprite(
+      new T.SpriteNodeMaterial({
+        map: this.potT,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+      }) as N,
+    );
+    this.pot.renderOrder = 20;
+    S.add(this.pot);
+    this.pipe = new T.RenderPipeline(r);
+    const sc = pass(S, this.cam),
+      col: N = sc.getTextureNode();
+    this.rt = new T.RenderTarget(560, 420, {
+      type: T.HalfFloatType,
+      samples: 4,
+    });
+    // a panel, as in a comic: the face of whoever matters just now, over the corner of the picture
+    const q: N = screenUV
+        .sub(vec2(this.uPX, this.uPY))
+        .div(vec2(this.uPW, this.uPH)),
+      px: N = q.x
+        .add(q.y.mul(0.12))
+        .sub(0.06)
+        .sub(this.uIn2.sub(1).mul(1.3).mul(this.uPX.sub(0.3).sign().negate())),
+      py: N = q.y,
+      inX: N = smoothstep(0, 0.006, px).mul(smoothstep(1, 0.994, px)),
+      inY: N = smoothstep(0, 0.008, py).mul(smoothstep(1, 0.992, py)),
+      mask: N = inX.mul(inY),
+      b2 = 0.022,
+      inner: N = smoothstep(b2, b2 + 0.006, px)
+        .mul(smoothstep(1 - b2, 0.994 - b2, px))
+        .mul(smoothstep(b2 * 1.35, b2 * 1.35 + 0.008, py))
+        .mul(smoothstep(1 - b2 * 1.35, 0.992 - b2 * 1.35, py)),
+      face: N = texture(this.rt.texture, vec2(px, py)).rgb,
+      all: N = col.add(bloom(col, 0.24, 0.42, 1.0));
+    this.pipe.outputNode = mix(
+      all,
+      mix(vec3(0.96, 0.98, 1.0), face, inner),
+      mask,
+    );
+    this.resize();
+  }
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth,
+      h = this.canvas.clientHeight || window.innerHeight;
+    this.r.setSize(w, h, false);
+    this.cam.aspect = w / h;
+    this.cam.updateProjectionMatrix();
+    this.frame();
+  }
+  private frame() {
+    const c = this.corner,
+      w = c === 'card' ? 0.31 : 0.25;
+    this.uPX.value = c === 'replay' ? 0.725 : 0.018;
+    this.uPW.value = w;
+    this.uPH.value = (w * this.cam.aspect * 3) / 4;
+    this.uPY.value = c !== 'play' ? 0.05 : 0.975 - this.uPH.value;
+  }
+  dispose() {
+    this.r.dispose();
+  }
+  project(x: number, y: number, z: number) {
+    this.A.set(x, y, z).project(this.cam);
+    return { x: (this.A.x + 1) / 2, y: (1 - this.A.y) / 2 };
+  }
+  get info() {
+    return this.r.info;
+  }
 
   /** a new match: who, how many are beaten, and a clean floor */
-  setGame(g: Game, beaten: number) { this.goTo(g.who); this.court.reset(RIVALS[g.who].tricks.includes('hole')); this.court.guestsAre(beaten, g.who, false); this.cast.setRival(RIVALS[g.who].id); this.fx.clear(); this.tr = []; this.lastHeat = 0; this.c.tilt = 0; uChar.value = 0; this.last.set(g.b.x, g.b.y, g.b.z); }
+  setGame(g: Game, beaten: number) {
+    this.goTo(g.who);
+    this.court.reset(RIVALS[g.who].tricks.includes('hole'));
+    this.court.guestsAre(beaten, g.who, false);
+    this.cast.setRival(RIVALS[g.who].id);
+    this.fx.clear();
+    this.tr = [];
+    this.lastHeat = 0;
+    this.c.tilt = 0;
+    uChar.value = 0;
+    this.last.set(g.b.x, g.b.y, g.b.z);
+  }
   /** its own sky, light and floor for every match */
-  private goTo(n: number) { this.court.setPlace(n); const p = this.court.place, m = this.moon; (this.scene.background as T.Color).set(p.sky); const f = this.scene.fog as T.Fog; f.color.set(p.sky); f.near = p.fog[0]; f.far = p.fog[1]; m.position.set(...p.sun); m.color.set(p.tint); this.fill.groundColor.set(p.low); this.rimL.position.set(...p.rim); this.rimL.intensity = p.edge; }
-  halleySits() { this.court.guestsAre(LAST, LAST, true); }
-  floor() { return this.court.state(); } setFloor(s: number[][]) { this.court.restore(s); this.fx.clear(); this.cast.settle(); this.tr = []; }
-  private shake(a: number) { if (this.shakeOn) this.c.sh = Math.min(1.5, Math.max(this.c.sh, a)); } private kick(x: number, y: number) { this.c.kvx += x; this.c.kvy += y; } private zoom(a: number) { this.c.pv += a; }
+  private goTo(n: number) {
+    this.court.setPlace(n);
+    const p = this.court.place,
+      m = this.moon;
+    (this.scene.background as T.Color).set(p.sky);
+    const f = this.scene.fog as T.Fog;
+    f.color.set(p.sky);
+    f.near = p.fog[0];
+    f.far = p.fog[1];
+    m.position.set(...p.sun);
+    m.color.set(p.tint);
+    this.fill.groundColor.set(p.low);
+    this.rimL.position.set(...p.rim);
+    this.rimL.intensity = p.edge;
+  }
+  halleySits() {
+    this.court.guestsAre(LAST, LAST, true);
+  }
+  floor() {
+    return this.court.state();
+  }
+  setFloor(s: number[][]) {
+    this.court.restore(s);
+    this.fx.clear();
+    this.cast.settle();
+    this.tr = [];
+  }
+  private shake(a: number) {
+    if (this.shakeOn) this.c.sh = Math.min(1.5, Math.max(this.c.sh, a));
+  }
+  private kick(x: number, y: number) {
+    this.c.kvx += x;
+    this.c.kvy += y;
+  }
+  private zoom(a: number) {
+    this.c.pv += a;
+  }
 
   on(e: Ev, g: Game) {
-    const b = g.b, h = g.heat, u = clamp(h / 14, 0, 1), fx = this.fx, C = this.court, mine = e.who === 0; fx.heat = h; this.cast.on(e, g);
-    if (e.type === 'touch') { fx.spark(b.x, b.y, b.z, Math.floor(8 + h * 2), 6 + h * 0.6, { d: 0.35 + u * 0.3 }); this.uFl.value = 0.6; if (h > 4) this.shake(0.12 + u * 0.35); if (e.how === 'brace') { this.shake(0.7); this.zoom(-3.2); this.flash = 0.25; C.wave(b.x, b.z, 0.35, 13, 1.6, 1.2); } }
-    else if (e.type === 'hit') {
-      const s = e.who ? 1 : -1, sm = !!e.sm || (!!e.serve && mine) || e.how === 'brace'; this.lastHeat = h; this.potPop = 1; C.wave(b.x, b.z, 0.05 + u * 0.3 + (sm ? 0.12 : 0), 14, 1.3, 1.1); fx.ring(b.x, 0.08, b.z, 0.4, 2.4 + u * 4.5 + (sm ? 1.5 : 0), 0.35 + u * 0.15, 0.75, 0.22); this.kick((e.a?.x ?? 0) * (2 + u * 3), -(1.5 + u * 4) * (mine ? 1 : 0.5)); this.zoom(-(0.25 + u * 0.8 + (sm ? 0.8 : 0)) * (mine ? 1 : 0.4)); this.shake(0.1 + u * 0.5 + (sm ? 0.25 : 0)); fx.spark(b.x, b.y, b.z, Math.floor(10 + u * 34 + (sm ? 16 : 0)), 7 + u * 9, { vz: s * (4 + u * 10), d: 0.4 + u * 0.4 }); fx.puff(b.x, 0.1, b.z - s * 0.8, Math.floor(3 + u * 9), 0.3 + u * 0.3, 3 + u * 5);
-      if (e.gold && mine) { fx.ring(b.x, b.y, b.z, 0.3, 1.9, 0.25, 1, 0.12, '#ffc46a', 1.5, 'camera'); fx.spark(b.x, b.y, b.z, 14, 6, { d: 0.5, h: 9 }); } if (sm && mine) this.flash = Math.max(this.flash, 0.1 + u * 0.14); if (e.high) fx.puff(b.x, 0.2, b.z, 8, 0.5, 4); this.trT = 0;
-    } else if (e.type === 'stage') { this.flash = Math.max(this.flash, 0.18); this.uFl.value = 1.2; this.zoom(-1.6); this.shake(0.5); const p = this.comet.position; fx.ring(p.x, p.y, p.z, 0.5, 5, 0.4, 1, 0.12, '#ffb060', 1.6, 'camera'); fx.spark(p.x, p.y, p.z, 40, 13, { d: 0.8 }); }
-    else if (e.type === 'doom') this.zoom(-0.9); else if (e.type === 'strain') this.shake(0.4); else if (e.type === 'dent') { C.wave(e.x!, e.z!, 0.16 + u * 0.2, 12, 1.2, 0.9); this.shake(0.3 + u * 0.3); fx.chip(e.x!, e.z!, 14, 0.16, 3, 5); fx.puff(e.x!, 0.1, e.z!, 10, 0.5, 4); fx.ring(e.x!, 0.1, e.z!, 0.3, 2.6, 0.35, 0.9, 0.2); } else if (e.type === 'kick') { this.slabT = 0; this.shake(0.7); this.zoom(-1.4); fx.chip(e.x!, e.z!, 26, 0.2, 5, 7); fx.ring(e.x!, 0.1, e.z!, 0.3, 3.6, 0.3, 1, 0.2, '#ffb060', 1.4); }
-    else if (e.type === 'guts') { this.shake(0.5); this.zoom(-1.2); fx.ring(b.x, 0.1, b.z, 0.4, 4.4, 0.35, 1, 0.16); fx.puff(b.x, 0.2, b.z, 16, 0.5, 5); } else if (e.type === 'enzo' && e.how === 'save') this.faceT = 1.1; else if (e.type === 'dazzle') { this.flash = Math.max(this.flash, 0.3); this.uFl.value = 1.6; const p = this.comet.position; fx.ring(p.x, p.y, p.z, 0.5, 7, 0.45, 1, 0.3, '#ffffff', 1.6, 'camera'); } 
-    else if (e.type === 'wind9') { this.zoom(-2.5); this.shake(0.3); } else if (e.type === 'boom') this.boom(e, g); else if (e.type === 'over' && e.win) fx.twinkle();
+    const b = g.b,
+      h = g.heat,
+      u = clamp(h / 14, 0, 1),
+      fx = this.fx,
+      C = this.court,
+      mine = e.who === 0;
+    fx.heat = h;
+    this.cast.on(e, g);
+    if (e.type === 'touch') {
+      fx.spark(b.x, b.y, b.z, Math.floor(8 + h * 2), 6 + h * 0.6, {
+        d: 0.35 + u * 0.3,
+      });
+      this.uFl.value = 0.6;
+      if (h > 4) this.shake(0.12 + u * 0.35);
+      if (e.how === 'brace') {
+        this.shake(0.7);
+        this.zoom(-3.2);
+        this.flash = 0.25;
+        C.wave(b.x, b.z, 0.35, 13, 1.6, 1.2);
+      }
+    } else if (e.type === 'hit') {
+      const s = e.who ? 1 : -1,
+        sm = !!e.sm || (!!e.serve && mine) || e.how === 'brace';
+      this.lastHeat = h;
+      this.potPop = 1;
+      C.wave(b.x, b.z, 0.05 + u * 0.3 + (sm ? 0.12 : 0), 14, 1.3, 1.1);
+      fx.ring(
+        b.x,
+        0.08,
+        b.z,
+        0.4,
+        2.4 + u * 4.5 + (sm ? 1.5 : 0),
+        0.35 + u * 0.15,
+        0.75,
+        0.22,
+      );
+      this.kick((e.a?.x ?? 0) * (2 + u * 3), -(1.5 + u * 4) * (mine ? 1 : 0.5));
+      this.zoom(-(0.25 + u * 0.8 + (sm ? 0.8 : 0)) * (mine ? 1 : 0.4));
+      this.shake(0.1 + u * 0.5 + (sm ? 0.25 : 0));
+      fx.spark(
+        b.x,
+        b.y,
+        b.z,
+        Math.floor(10 + u * 34 + (sm ? 16 : 0)),
+        7 + u * 9,
+        { vz: s * (4 + u * 10), d: 0.4 + u * 0.4 },
+      );
+      fx.puff(
+        b.x,
+        0.1,
+        b.z - s * 0.8,
+        Math.floor(3 + u * 9),
+        0.3 + u * 0.3,
+        3 + u * 5,
+      );
+      if (e.gold && mine) {
+        fx.ring(
+          b.x,
+          b.y,
+          b.z,
+          0.3,
+          1.9,
+          0.25,
+          1,
+          0.12,
+          '#ffc46a',
+          1.5,
+          'camera',
+        );
+        fx.spark(b.x, b.y, b.z, 14, 6, { d: 0.5, h: 9 });
+      }
+      if (sm && mine) this.flash = Math.max(this.flash, 0.1 + u * 0.14);
+      if (e.high) fx.puff(b.x, 0.2, b.z, 8, 0.5, 4);
+      this.trT = 0;
+    } else if (e.type === 'stage') {
+      this.flash = Math.max(this.flash, 0.18);
+      this.uFl.value = 1.2;
+      this.zoom(-1.6);
+      this.shake(0.5);
+      const p = this.comet.position;
+      fx.ring(p.x, p.y, p.z, 0.5, 5, 0.4, 1, 0.12, '#ffb060', 1.6, 'camera');
+      fx.spark(p.x, p.y, p.z, 40, 13, { d: 0.8 });
+    } else if (e.type === 'doom') this.zoom(-0.9);
+    else if (e.type === 'strain') this.shake(0.4);
+    else if (e.type === 'dent') {
+      C.wave(e.x!, e.z!, 0.16 + u * 0.2, 12, 1.2, 0.9);
+      this.shake(0.3 + u * 0.3);
+      fx.chip(e.x!, e.z!, 14, 0.16, 3, 5);
+      fx.puff(e.x!, 0.1, e.z!, 10, 0.5, 4);
+      fx.ring(e.x!, 0.1, e.z!, 0.3, 2.6, 0.35, 0.9, 0.2);
+    } else if (e.type === 'kick') {
+      this.slabT = 0;
+      this.shake(0.7);
+      this.zoom(-1.4);
+      fx.chip(e.x!, e.z!, 26, 0.2, 5, 7);
+      fx.ring(e.x!, 0.1, e.z!, 0.3, 3.6, 0.3, 1, 0.2, '#ffb060', 1.4);
+    } else if (e.type === 'guts') {
+      this.shake(0.5);
+      this.zoom(-1.2);
+      fx.ring(b.x, 0.1, b.z, 0.4, 4.4, 0.35, 1, 0.16);
+      fx.puff(b.x, 0.2, b.z, 16, 0.5, 5);
+    } else if (e.type === 'enzo' && e.how === 'save') this.faceT = 1.1;
+    else if (e.type === 'dazzle') {
+      this.flash = Math.max(this.flash, 0.3);
+      this.uFl.value = 1.6;
+      const p = this.comet.position;
+      fx.ring(p.x, p.y, p.z, 0.5, 7, 0.45, 1, 0.3, '#ffffff', 1.6, 'camera');
+    } else if (e.type === 'wind9') {
+      this.zoom(-2.5);
+      this.shake(0.3);
+    } else if (e.type === 'boom') this.boom(e, g);
+    else if (e.type === 'over' && e.win) fx.twinkle();
   }
   private boom(e: Ev, g: Game) {
-    const p = e.pow!, x = e.x!, z = e.z!, how = e.how, fx = this.fx, C = this.court; if (e.side === 1) fx.pay(x, how === 'sky' ? 3 : 0.8, z, Math.min(46, 4 + e.pay!)); C.jump(x, z, p); this.cast.boomed(e, g);
-    if (how === 'sky' || how === 'home') { this.flash = 0.7; this.shake(1); this.zoom(3); C.wave(g.p.x, g.p.z, 1.1, 17, 2.4, 2.2); fx.spark(g.b.x, g.b.y, g.b.z, 220, 18, { d: 1.8, up: 9 }); fx.ring(g.b.x, 0.1, g.b.z, 1, 22, 0.7, 1, 0.1); fx.ring(g.b.x, g.b.y, g.b.z, 0.5, 11, 0.5, 1, 0.1, '#ffffff', 1.5, 'camera'); return; }
-    if (how === 'hole') { this.shake(0.9); C.wave(0, 0, 0.9, 13, 2.2, 2); fx.blast(0, -0.6, 0, p * 0.7); fx.chip(0, 0, 40, 0.2, 3, 13); this.flash = 0.35; return; }
-    const y = how === 'burst' ? this.comet.position.y : 0.3; this.flash = 0.35 + 0.45 * p; this.shake(0.7 + 0.8 * p); this.zoom(1.2 + 2.6 * p); C.wave(x, z, 0.5 + 1.5 * p, 17, 2.4, 2.2); C.wave(x, z, 0.25 + 0.6 * p, 9, 2, 1.8); fx.blast(x, y, z, p); fx.chip(x, z, Math.floor(26 + 70 * p), 0.2 + 0.22 * p, 4 + 6 * p, 7 + 7 * p); if (how !== 'burst') C.crater(x, z, e.rad!, p); else { fx.ring(x, y, z, 1, 26, 0.7, 1, 0.08, '#ffffff', 1.3, 'camera'); C.wave(x, z, 1.6, 20, 2.6, 2.2); }
+    const p = e.pow!,
+      x = e.x!,
+      z = e.z!,
+      how = e.how,
+      fx = this.fx,
+      C = this.court;
+    if (e.side === 1)
+      fx.pay(x, how === 'sky' ? 3 : 0.8, z, Math.min(46, 4 + e.pay!));
+    C.jump(x, z, p);
+    this.cast.boomed(e, g);
+    if (how === 'sky' || how === 'home') {
+      this.flash = 0.7;
+      this.shake(1);
+      this.zoom(3);
+      C.wave(g.p.x, g.p.z, 1.1, 17, 2.4, 2.2);
+      fx.spark(g.b.x, g.b.y, g.b.z, 220, 18, { d: 1.8, up: 9 });
+      fx.ring(g.b.x, 0.1, g.b.z, 1, 22, 0.7, 1, 0.1);
+      fx.ring(
+        g.b.x,
+        g.b.y,
+        g.b.z,
+        0.5,
+        11,
+        0.5,
+        1,
+        0.1,
+        '#ffffff',
+        1.5,
+        'camera',
+      );
+      return;
+    }
+    if (how === 'hole') {
+      this.shake(0.9);
+      C.wave(0, 0, 0.9, 13, 2.2, 2);
+      fx.blast(0, -0.6, 0, p * 0.7);
+      fx.chip(0, 0, 40, 0.2, 3, 13);
+      this.flash = 0.35;
+      return;
+    }
+    const y = how === 'burst' ? this.comet.position.y : 0.3;
+    this.flash = 0.35 + 0.45 * p;
+    this.shake(0.7 + 0.8 * p);
+    this.zoom(1.2 + 2.6 * p);
+    C.wave(x, z, 0.5 + 1.5 * p, 17, 2.4, 2.2);
+    C.wave(x, z, 0.25 + 0.6 * p, 9, 2, 1.8);
+    fx.blast(x, y, z, p);
+    fx.chip(
+      x,
+      z,
+      Math.floor(26 + 70 * p),
+      0.2 + 0.22 * p,
+      4 + 6 * p,
+      7 + 7 * p,
+    );
+    if (how !== 'burst') C.crater(x, z, e.rad!, p);
+    else {
+      fx.ring(x, y, z, 1, 26, 0.7, 1, 0.08, '#ffffff', 1.3, 'camera');
+      C.wave(x, z, 1.6, 20, 2.6, 2.2);
+    }
   }
 
   render(g: Game, dt: number, inp: Input = NONE) {
-    this.now += dt; const now = this.now, b = g.b, f = b.f, p = g.p, frozen = g.stop > 0, adt = frozen ? 0 : dt * g.ts, hot = clamp(g.heat / 14, 0, 1.15), alive = g.state === 'rally' || g.state === 'serve'; if (alive) this.lastHeat = g.heat;
+    this.now += dt;
+    const now = this.now,
+      b = g.b,
+      f = b.f,
+      p = g.p,
+      frozen = g.stop > 0,
+      adt = frozen ? 0 : dt * g.ts,
+      hot = clamp(g.heat / 14, 0, 1.15),
+      alive = g.state === 'rally' || g.state === 'serve';
+    if (alive) this.lastHeat = g.heat;
     // ---- the comet, its light, its tail ----
-    const { P, A, comet, core } = this; P.set(b.x, b.y, b.z); if (b.hold && !frozen) { const s = 0.03 + hot * 0.06; P.x += r1(s); P.y += r1(s); P.z += r1(s * 0.5); } this.vel.copy(P).sub(this.last).divideScalar(Math.max(dt, 0.001)); this.last.copy(P); comet.position.copy(P); comet.visible = this.halo.visible = b.vis; const spd = f ? this.vel.length() : 0; if (spd > 2) { this.Q.setFromUnitVectors(A.set(0, 0, 1), P.copy(this.vel).normalize()); core.quaternion.slerp(this.Q, 0.6); }
-    const st = clamp(spd * 0.012, 0, 0.4), sq = b.hold ? 0.72 + 0.1 * Math.sin(now * 60) : 1, wide = b.r * (1 - st * 0.4) * (b.hold ? 1.14 : 1); core.scale.set(wide, wide, b.r * (1 + st) * sq); this.orb.rotation.x += dt * (4 + hot * 9); this.uH.value += (hot - this.uH.value) * (1 - Math.exp(-8 * dt)); this.uFl.value *= Math.exp(-9 * dt); warm(this.lastHeat, 1, this.uCol.value); const dark = f?.dark && f.T - f.t > 0.12 ? 1 : 0; this.uDark.value += (dark - this.uDark.value) * (1 - Math.exp(-(dark ? 14 : 30) * dt)); const lit = 1 - this.uDark.value;
+    const { P, A, comet, core } = this;
+    P.set(b.x, b.y, b.z);
+    if (b.hold && !frozen) {
+      const s = 0.03 + hot * 0.06;
+      P.x += r1(s);
+      P.y += r1(s);
+      P.z += r1(s * 0.5);
+    }
+    this.vel.copy(P).sub(this.last).divideScalar(Math.max(dt, 0.001));
+    this.last.copy(P);
+    comet.position.copy(P);
+    comet.visible = this.halo.visible = b.vis;
+    const spd = f ? this.vel.length() : 0;
+    if (spd > 2) {
+      this.Q.setFromUnitVectors(A.set(0, 0, 1), P.copy(this.vel).normalize());
+      core.quaternion.slerp(this.Q, 0.6);
+    }
+    const st = clamp(spd * 0.012, 0, 0.4),
+      sq = b.hold ? 0.72 + 0.1 * Math.sin(now * 60) : 1,
+      wide = b.r * (1 - st * 0.4) * (b.hold ? 1.14 : 1);
+    core.scale.set(wide, wide, b.r * (1 + st) * sq);
+    this.orb.rotation.x += dt * (4 + hot * 9);
+    this.uH.value += (hot - this.uH.value) * (1 - Math.exp(-8 * dt));
+    this.uFl.value *= Math.exp(-9 * dt);
+    warm(this.lastHeat, 1, this.uCol.value);
+    const dark = f?.dark && f.T - f.t > 0.12 ? 1 : 0;
+    this.uDark.value +=
+      (dark - this.uDark.value) * (1 - Math.exp(-(dark ? 14 : 30) * dt));
+    const lit = 1 - this.uDark.value;
     // the players are never lost behind it: it turns to glass in front of whoever it covers
-    const over = (x: number, y: number, z: number) => { if (!b.vis || z > comet.position.z) return 0; const q = this.project(x, y, z), k = this.project(comet.position.x, comet.position.y, comet.position.z), e = this.project(comet.position.x, comet.position.y + b.r, comet.position.z), rr = Math.abs(e.y - k.y) + 0.035; return hyp((q.x - k.x) * this.cam.aspect, q.y - k.y) < rr * 1.25 ? 1 : 0; }; const see = Math.max(over(g.r.x, 1.2, g.r.z), over(g.r.x, 2.1, g.r.z), over(p.x, 0.9, p.z)); this.uSee.value += (see * (b.hold ? 0.5 : 1) - this.uSee.value) * (1 - Math.exp(-14 * dt)); uRim.value += (0.14 + hot * 0.7 + this.uDark.value * 0.5 - uRim.value) * (1 - Math.exp(-6 * dt));
-    this.halo.position.copy(comet.position); this.halo.quaternion.copy(this.cam.quaternion); { const s = (3.0 + hot * 0.6) * (1 + 0.05 * Math.sin(now * 37)); this.halo.scale.setScalar(b.r * s); this.uHole.value = 1.12 / s; this.uHalo.value += ((b.hold ? 0.3 : Math.min(hyp(b.x - g.r.x, b.z - g.r.z), hyp(b.x - p.x, b.z - p.z)) < 3.2 ? 1 - 0.8 * Math.min(1, hot) : 1) - this.uHalo.value) * (1 - Math.exp(-60 * dt)); if (b.hold) this.halo.position.addScaledVector(A.copy(this.cam.position).sub(comet.position).normalize(), -b.r * 1.4); }
-    this.blob.visible = b.vis; this.blob.position.set(b.x, 0.09, b.z); this.blob.scale.setScalar(b.r * (1.5 + Math.min(1.2, b.y * 0.12))); this.uBlob.value = 0.45 + this.uDark.value * 0.5;
-    if (this.uDark.value > 0.5 && f && (this.echoT -= adt) <= 0) { this.echoT = 0.17; this.fx.ring(b.x, 0.1, b.z, 0.3, 2.3, 0.5, 0.85, 0.1, '#cfe0ff'); }
-    const bl = this.fx.fireT < 1.6 ? Math.pow(1 - this.fx.fireT / 1.6, 2) : 0, hs = b.hold ? (b.hold.who ? 1 : -1) : 0; if (b.vis) this.glow.position.set(comet.position.x, Math.max(1.3 + b.r, comet.position.y + b.r * 0.5 + (hs ? 0.9 : 0)), comet.position.z + hs * (b.hold?.crush ? 2.6 : b.hold?.brace && !b.hold.who ? 2.4 : hs > 0 ? 0.6 + 1.6 * Math.min(1, hot) : 0.6)); else this.glow.position.set(g.bx, 2.6, g.bz); warm(b.vis ? this.lastHeat * 0.75 : 5, 1, this.glow.color); this.glow.intensity = (b.vis ? (26 + 50 * hot * hot + 50 * hot + this.uFl.value * 60) * (0.93 + 0.07 * Math.sin(now * 43)) * (0.06 + 0.94 * lit) * (1 - 0.55 * this.c.brace) * (hs < 0 ? 0.75 : hs > 0 ? 1 - 0.6 * Math.min(1, hot) : 1) : bl * (110 + 380 * g.pow) + 6); /* light falls off with the square of the way, so whoever stands next to a hot one would burn out white: hold it to what a face can take */ if (b.vis) { const q = this.glow.position, near = Math.min((q.x - g.r.x) ** 2 + (q.y - 1.4) ** 2 + (q.z - g.r.z) ** 2, (q.x - p.x) ** 2 + (q.y - 1) ** 2 + (q.z - p.z) ** 2); this.glow.intensity = Math.min(this.glow.intensity, 7 * Math.max(1, near)); } this.moon.intensity = this.court.place.power * (1 - 0.35 * Math.min(1, hot) * (b.vis ? lit : 0)); this.fill.intensity = this.court.place.fill * (1 - 0.3 * Math.min(1, hot) * (b.vis ? lit : 0));
-    this.trT += adt; if (b.vis && f && this.trT > 0.012) { this.trT = 0; this.tr.unshift({ x: comet.position.x + r1(b.r * 0.12), y: comet.position.y + r1(b.r * 0.12), z: comet.position.z, r: b.r, t: 0 }); if (this.tr.length > 60) this.tr.pop(); if (Math.random() < (0.25 + hot) * lit) this.fx.spark(comet.position.x, comet.position.y, comet.position.z, 1, 1.5 + hot * 2, { d: 0.8, g: 1.5, r: 0.05 + hot * 0.03, vx: this.vel.x * 0.15, vz: this.vel.z * 0.15 }); }
-    { let k = 0; const life = 0.2 + hot * 0.4, a = this.trailA.array as Float32Array; for (const q of this.tr) { q.t += adt; const u = 1 - q.t / life; if (u <= 0) continue; const s = q.r * (0.25 + 0.7 * u); this.M.makeScale(s, s, s).setPosition(q.x, q.y, q.z); this.trail.setMatrixAt(k, this.M); const d2 = Math.min(hyp(q.x - g.r.x, q.z - g.r.z), hyp(q.x - p.x, q.z - p.z)); a[k++] = u * lit * (d2 < 2.4 ? 1 - 0.85 * Math.min(1, hot) : 1); } this.tr = this.tr.filter((q) => q.t < life); this.trail.count = k; this.trail.visible = k > 0; this.trail.instanceMatrix.needsUpdate = true; this.trailA.needsUpdate = true; }
+    const over = (x: number, y: number, z: number) => {
+      if (!b.vis || z > comet.position.z) return 0;
+      const q = this.project(x, y, z),
+        k = this.project(comet.position.x, comet.position.y, comet.position.z),
+        e = this.project(
+          comet.position.x,
+          comet.position.y + b.r,
+          comet.position.z,
+        ),
+        rr = Math.abs(e.y - k.y) + 0.035;
+      return hyp((q.x - k.x) * this.cam.aspect, q.y - k.y) < rr * 1.25 ? 1 : 0;
+    };
+    const see = Math.max(
+      over(g.r.x, 1.2, g.r.z),
+      over(g.r.x, 2.1, g.r.z),
+      over(p.x, 0.9, p.z),
+    );
+    this.uSee.value +=
+      (see * (b.hold ? 0.5 : 1) - this.uSee.value) * (1 - Math.exp(-14 * dt));
+    uRim.value +=
+      (0.14 + hot * 0.7 + this.uDark.value * 0.5 - uRim.value) *
+      (1 - Math.exp(-6 * dt));
+    this.halo.position.copy(comet.position);
+    this.halo.quaternion.copy(this.cam.quaternion);
+    {
+      const s = (3.0 + hot * 0.6) * (1 + 0.05 * Math.sin(now * 37));
+      this.halo.scale.setScalar(b.r * s);
+      this.uHole.value = 1.12 / s;
+      this.uHalo.value +=
+        ((b.hold
+          ? 0.3
+          : Math.min(hyp(b.x - g.r.x, b.z - g.r.z), hyp(b.x - p.x, b.z - p.z)) <
+              3.2
+            ? 1 - 0.8 * Math.min(1, hot)
+            : 1) -
+          this.uHalo.value) *
+        (1 - Math.exp(-60 * dt));
+      if (b.hold)
+        this.halo.position.addScaledVector(
+          A.copy(this.cam.position).sub(comet.position).normalize(),
+          -b.r * 1.4,
+        );
+    }
+    this.blob.visible = b.vis;
+    this.blob.position.set(b.x, 0.09, b.z);
+    this.blob.scale.setScalar(b.r * (1.5 + Math.min(1.2, b.y * 0.12)));
+    this.uBlob.value = 0.45 + this.uDark.value * 0.5;
+    if (this.uDark.value > 0.5 && f && (this.echoT -= adt) <= 0) {
+      this.echoT = 0.17;
+      this.fx.ring(b.x, 0.1, b.z, 0.3, 2.3, 0.5, 0.85, 0.1, '#cfe0ff');
+    }
+    const bl = this.fx.fireT < 1.6 ? Math.pow(1 - this.fx.fireT / 1.6, 2) : 0,
+      hs = b.hold ? (b.hold.who ? 1 : -1) : 0;
+    if (b.vis)
+      this.glow.position.set(
+        comet.position.x,
+        Math.max(1.3 + b.r, comet.position.y + b.r * 0.5 + (hs ? 0.9 : 0)),
+        comet.position.z +
+          hs *
+            (b.hold?.crush
+              ? 2.6
+              : b.hold?.brace && !b.hold.who
+                ? 2.4
+                : hs > 0
+                  ? 0.6 + 1.6 * Math.min(1, hot)
+                  : 0.6),
+      );
+    else this.glow.position.set(g.bx, 2.6, g.bz);
+    warm(b.vis ? this.lastHeat * 0.75 : 5, 1, this.glow.color);
+    this.glow.intensity = b.vis
+      ? (26 + 50 * hot * hot + 50 * hot + this.uFl.value * 60) *
+        (0.93 + 0.07 * Math.sin(now * 43)) *
+        (0.06 + 0.94 * lit) *
+        (1 - 0.55 * this.c.brace) *
+        (hs < 0 ? 0.75 : hs > 0 ? 1 - 0.6 * Math.min(1, hot) : 1)
+      : bl * (110 + 380 * g.pow) + 6;
+    /* light falls off with the square of the way, so whoever stands next to a hot one would burn out white: hold it to what a face can take */ if (
+      b.vis
+    ) {
+      const q = this.glow.position,
+        near = Math.min(
+          (q.x - g.r.x) ** 2 + (q.y - 1.4) ** 2 + (q.z - g.r.z) ** 2,
+          (q.x - p.x) ** 2 + (q.y - 1) ** 2 + (q.z - p.z) ** 2,
+        );
+      this.glow.intensity = Math.min(
+        this.glow.intensity,
+        7 * Math.max(1, near),
+      );
+    }
+    this.moon.intensity =
+      this.court.place.power *
+      (1 - 0.35 * Math.min(1, hot) * (b.vis ? lit : 0));
+    this.fill.intensity =
+      this.court.place.fill * (1 - 0.3 * Math.min(1, hot) * (b.vis ? lit : 0));
+    this.trT += adt;
+    if (b.vis && f && this.trT > 0.012) {
+      this.trT = 0;
+      this.tr.unshift({
+        x: comet.position.x + r1(b.r * 0.12),
+        y: comet.position.y + r1(b.r * 0.12),
+        z: comet.position.z,
+        r: b.r,
+        t: 0,
+      });
+      if (this.tr.length > 60) this.tr.pop();
+      if (Math.random() < (0.25 + hot) * lit)
+        this.fx.spark(
+          comet.position.x,
+          comet.position.y,
+          comet.position.z,
+          1,
+          1.5 + hot * 2,
+          {
+            d: 0.8,
+            g: 1.5,
+            r: 0.05 + hot * 0.03,
+            vx: this.vel.x * 0.15,
+            vz: this.vel.z * 0.15,
+          },
+        );
+    }
+    {
+      let k = 0;
+      const life = 0.2 + hot * 0.4,
+        a = this.trailA.array as Float32Array;
+      for (const q of this.tr) {
+        q.t += adt;
+        const u = 1 - q.t / life;
+        if (u <= 0) continue;
+        const s = q.r * (0.25 + 0.7 * u);
+        this.M.makeScale(s, s, s).setPosition(q.x, q.y, q.z);
+        this.trail.setMatrixAt(k, this.M);
+        const d2 = Math.min(
+          hyp(q.x - g.r.x, q.z - g.r.z),
+          hyp(q.x - p.x, q.z - p.z),
+        );
+        a[k++] = u * lit * (d2 < 2.4 ? 1 - 0.85 * Math.min(1, hot) : 1);
+      }
+      this.tr = this.tr.filter((q) => q.t < life);
+      this.trail.count = k;
+      this.trail.visible = k > 0;
+      this.trail.instanceMatrix.needsUpdate = true;
+      this.trailA.needsUpdate = true;
+    }
 
     // ---- the floor and the crowd ----
-    this.court.update(now, dt, adt, hot * (lit > 0.5 ? 1 : 0.5), !!f, b.vis ? comet.position.x : g.bx, b.vis ? comet.position.z : g.bz, alive);
+    this.court.update(
+      now,
+      dt,
+      adt,
+      hot * (lit > 0.5 ? 1 : 0.5),
+      !!f,
+      b.vis ? comet.position.x : g.bx,
+      b.vis ? comet.position.z : g.bz,
+      alive,
+    );
     // ---- where to stand ----
-    const inc = f && f.by === 1 && g.state === 'rally' ? f : null; this.spot.visible = !!inc && p.st !== 'out'; let inside = false; if (inc) { const q = landing(inc), d = hyp(p.x - q.x, p.z - q.z), left = inc.T - inc.t, heavy = inc.kind === 'heavy' || inc.kind === 'backhand'; inside = d <= reachOf(g); this.spot.position.set(q.x, 0.1, q.z); this.uReach.value = reachOf(g); this.uGold.value = goldOf(g); this.uIn.value = inside ? 1 : 0; this.uGo.value += ((d <= goldOf(g) ? 1 : 0) - this.uGo.value) * (1 - Math.exp(-30 * dt)); this.uHigh.value = inc.high ? 0.6 + 0.4 * Math.sin(now * 14) : 0; this.uHeavy.value = heavy ? (left < BRACE ? 1.6 : 0.45) : 0; this.uMate.value = inc.mate ? 1 : 0; const out = Math.abs(q.x) > W + 0.25; this.uOut.value = out ? 1 : 0; this.uT.value = left < 0.75 && !inc.mate && !out ? reachOf(g) + left * 2.6 : 0; this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1; }
-    const aiming = (inc && !inc.mate && inside && inc.T - inc.t < 0.6) || (b.hold?.who === 0 && !b.hold.crush) || (g.state === 'serve' && g.side === 0 && this.view === 'play'), a = aim(g, inp), t = aimSpot(a, true, false), M = this.AM; if (aiming) { if (M.o < 0.05) { M.x = t.x; M.z = t.z; } M.x += (t.x - M.x) * (1 - Math.exp(-28 * dt)); M.z += (t.z - M.z) * (1 - Math.exp(-28 * dt)); } M.o += ((aiming ? (a.x || a.z ? 1 : 0.4) : 0) - M.o) * (1 - Math.exp(-(aiming ? 22 : 10) * dt)); this.mark.visible = M.o > 0.02 && this.view === 'play'; this.uMark.value = M.o; this.mark.position.set(M.x, 0.07, M.z); this.mark.scale.setScalar(1 + 0.12 * Math.sin(now * 12));
-    { const r = g.r, on = r.sweep && alive && r.st !== 'out' && this.view !== 'title' ? 1 : 0; if (on) this.wakeD = r.sweep; this.uWake.value += (on - this.uWake.value) * (1 - Math.exp(-(on ? 16 : 7) * dt)); this.wake.visible = this.uWake.value > 0.02; const from = -this.wakeD * 4.3, len = Math.max(2.9, Math.abs(r.x - from)); if (on || !this.wake.visible) this.wake.scale.set(this.wakeD * len, 1, 3.3); this.uWakeL.value = Math.abs(this.wake.scale.x); this.wake.position.set(from + this.wakeD * this.wake.scale.x * this.wakeD * 0.5, 0.09, -5.4); }
-    { const q = g.dents[0], s = this.slab; this.slabT += adt; if (q) { this.slabU += (1 - this.slabU) * (1 - Math.exp(-9 * dt)); s.visible = true; s.position.set(q.x, -0.5 + this.slabU * (q.z > -4 ? 1.35 : 0.95), q.z); s.rotation.set(Math.sin(now * 9) * 0.1 + 0.12, Math.sin(now * 3) * 0.05, Math.sin(now * 11) * 0.11); } else if (this.slabT < 0.8) { const t = this.slabT; s.position.y = 0.8 + 7 * t - 10 * t * t; s.rotation.x = -t * 11; } else { s.visible = false; this.slabU = 0; } if (q && this.slabT < 0.8) this.slabT = 9; }
+    const inc = f && f.by === 1 && g.state === 'rally' ? f : null;
+    this.spot.visible = !!inc && p.st !== 'out';
+    let inside = false;
+    if (inc) {
+      const q = landing(inc),
+        d = hyp(p.x - q.x, p.z - q.z),
+        left = inc.T - inc.t,
+        heavy = inc.kind === 'heavy' || inc.kind === 'backhand';
+      inside = d <= reachOf(g);
+      this.spot.position.set(q.x, 0.1, q.z);
+      this.uReach.value = reachOf(g);
+      this.uGold.value = goldOf(g);
+      this.uIn.value = inside ? 1 : 0;
+      this.uGo.value +=
+        ((d <= goldOf(g) ? 1 : 0) - this.uGo.value) * (1 - Math.exp(-30 * dt));
+      this.uHigh.value = inc.high ? 0.6 + 0.4 * Math.sin(now * 14) : 0;
+      this.uHeavy.value = heavy ? (left < BRACE ? 1.6 : 0.45) : 0;
+      this.uMate.value = inc.mate ? 1 : 0;
+      const out = Math.abs(q.x) > W + 0.25;
+      this.uOut.value = out ? 1 : 0;
+      this.uT.value =
+        left < 0.75 && !inc.mate && !out ? reachOf(g) + left * 2.6 : 0;
+      this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1;
+    }
+    const aiming =
+        (inc && !inc.mate && inside && inc.T - inc.t < 0.6) ||
+        (b.hold?.who === 0 && !b.hold.crush) ||
+        (g.state === 'serve' && g.side === 0 && this.view === 'play'),
+      a = aim(g, inp),
+      t = aimSpot(a, true, false),
+      M = this.AM;
+    if (aiming) {
+      if (M.o < 0.05) {
+        M.x = t.x;
+        M.z = t.z;
+      }
+      M.x += (t.x - M.x) * (1 - Math.exp(-28 * dt));
+      M.z += (t.z - M.z) * (1 - Math.exp(-28 * dt));
+    }
+    M.o +=
+      ((aiming ? (a.x || a.z ? 1 : 0.4) : 0) - M.o) *
+      (1 - Math.exp(-(aiming ? 22 : 10) * dt));
+    this.mark.visible = M.o > 0.02 && this.view === 'play';
+    this.uMark.value = M.o;
+    this.mark.position.set(M.x, 0.07, M.z);
+    this.mark.scale.setScalar(1 + 0.12 * Math.sin(now * 12));
+    {
+      const r = g.r,
+        on =
+          r.sweep && alive && r.st !== 'out' && this.view !== 'title' ? 1 : 0;
+      if (on) this.wakeD = r.sweep;
+      this.uWake.value +=
+        (on - this.uWake.value) * (1 - Math.exp(-(on ? 16 : 7) * dt));
+      this.wake.visible = this.uWake.value > 0.02;
+      const from = -this.wakeD * 4.3,
+        len = Math.max(2.9, Math.abs(r.x - from));
+      if (on || !this.wake.visible)
+        this.wake.scale.set(this.wakeD * len, 1, 3.3);
+      this.uWakeL.value = Math.abs(this.wake.scale.x);
+      this.wake.position.set(
+        from + this.wakeD * this.wake.scale.x * this.wakeD * 0.5,
+        0.09,
+        -5.4,
+      );
+    }
+    {
+      const q = g.dents[0],
+        s = this.slab;
+      this.slabT += adt;
+      if (q) {
+        this.slabU += (1 - this.slabU) * (1 - Math.exp(-9 * dt));
+        s.visible = true;
+        s.position.set(q.x, -0.5 + this.slabU * (q.z > -4 ? 1.35 : 0.95), q.z);
+        s.rotation.set(
+          Math.sin(now * 9) * 0.1 + 0.12,
+          Math.sin(now * 3) * 0.05,
+          Math.sin(now * 11) * 0.11,
+        );
+      } else if (this.slabT < 0.8) {
+        const t = this.slabT;
+        s.position.y = 0.8 + 7 * t - 10 * t * t;
+        s.rotation.x = -t * 11;
+      } else {
+        s.visible = false;
+        this.slabU = 0;
+      }
+      if (q && this.slabT < 0.8) this.slabT = 9;
+    }
     // the way in, shown on the floor while somebody is still learning him
-    const show = this.hints && this.view === 'play' && !!inc && !inc.mate && g.r.st !== 'out', w = weakAim(g), ws = aimSpot(w, true, false); this.uTip.value += ((show ? 0.55 + 0.35 * Math.sin(now * 7) : 0) - this.uTip.value) * (1 - Math.exp(-10 * dt)); this.tip.visible = this.uTip.value > 0.02; if (show) this.tip.position.set(ws.x, 0.08, ws.z);
+    const show =
+        this.hints &&
+        this.view === 'play' &&
+        !!inc &&
+        !inc.mate &&
+        g.r.st !== 'out',
+      w = weakAim(g),
+      ws = aimSpot(w, true, false);
+    this.uTip.value +=
+      ((show ? 0.55 + 0.35 * Math.sin(now * 7) : 0) - this.uTip.value) *
+      (1 - Math.exp(-10 * dt));
+    this.tip.visible = this.uTip.value > 0.02;
+    if (show) this.tip.position.set(ws.x, 0.08, ws.z);
 
-    this.cast.update(g, dt, adt, now, hot, comet.position, this.court, alive, frozen); this.fx.update(now, dt, adt, this.cam, this.cast.heart, this.cast.far);
-    if (this.potN !== g.pot) { this.potN = g.pot; const x = this.potX; x.clearRect(0, 0, 256, 128); x.font = 'italic 900 92px "Arial Black",Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 22; x.lineJoin = 'round'; x.strokeStyle = '#0b0d12'; x.strokeText(String(g.pot), 128, 66); x.fillStyle = '#fff'; x.fillText(String(g.pot), 128, 66); this.potT.needsUpdate = true; }
-    this.potPop *= Math.exp(-7 * dt); this.pot.visible = b.vis && g.pot > 0 && this.view === 'play' && alive; { const s = (0.8 + hot * 0.6) * (1 + this.potPop * 0.45), to = b.hold && (b.hold.brace || b.hold.crush || b.hold.d > 0.24) ? (b.hold.who ? (comet.position.x < -0.3 ? -1 : 1) : -1) : 0; this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 26 : 9) * dt)); const o = Math.abs(this.potS); this.pot.position.set(comet.position.x + this.potS * (b.r + 0.5 + s * 0.95), comet.position.y + (b.r + 0.4 + s * 0.22) * (1 - o * 0.55), comet.position.z); this.pot.scale.set(s * 2, s, 1); }
-    this.camera(g, dt, hot, alive); this.faces(g, dt, now); this.flash = Math.max(0, this.flash - dt * 4.2); this.pipe.render();
+    this.cast.update(
+      g,
+      dt,
+      adt,
+      now,
+      hot,
+      comet.position,
+      this.court,
+      alive,
+      frozen,
+    );
+    this.fx.update(now, dt, adt, this.cam, this.cast.heart, this.cast.far);
+    if (this.potN !== g.pot) {
+      this.potN = g.pot;
+      const x = this.potX;
+      x.clearRect(0, 0, 256, 128);
+      x.font = 'italic 900 92px "Arial Black",Arial';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.lineWidth = 22;
+      x.lineJoin = 'round';
+      x.strokeStyle = '#0b0d12';
+      x.strokeText(String(g.pot), 128, 66);
+      x.fillStyle = '#fff';
+      x.fillText(String(g.pot), 128, 66);
+      this.potT.needsUpdate = true;
+    }
+    this.potPop *= Math.exp(-7 * dt);
+    this.pot.visible = b.vis && g.pot > 0 && this.view === 'play' && alive;
+    {
+      const s = (0.8 + hot * 0.6) * (1 + this.potPop * 0.45),
+        to =
+          b.hold && (b.hold.brace || b.hold.crush || b.hold.d > 0.24)
+            ? b.hold.who
+              ? comet.position.x < -0.3
+                ? -1
+                : 1
+              : -1
+            : 0;
+      this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 26 : 9) * dt));
+      const o = Math.abs(this.potS);
+      this.pot.position.set(
+        comet.position.x + this.potS * (b.r + 0.5 + s * 0.95),
+        comet.position.y + (b.r + 0.4 + s * 0.22) * (1 - o * 0.55),
+        comet.position.z,
+      );
+      this.pot.scale.set(s * 2, s, 1);
+    }
+    this.camera(g, dt, hot, alive);
+    this.faces(g, dt, now);
+    this.flash = Math.max(0, this.flash - dt * 4.2);
+    this.pipe.render();
   }
   /** the panel: Dora or Enzo, large, when a point ends, before a serve, in the replay, and when Enzo saves one */
   private faces(g: Game, dt: number, now: number) {
-    this.faceT = Math.max(0, this.faceT - dt); let who: 'dora' | 'enzo' | null = null; if (this.view === 'card') who = 'dora'; else if (this.view === 'replay') who = 'dora'; else if (this.view === 'play') { if (this.faceT > 0) who = 'enzo'; else if (g.state === 'boom' && g.st > 0.2) who = g.loser === 0 && g.points.length % 2 ? 'enzo' : 'dora'; else if (g.state === 'serve') who = g.points.length % 2 ? 'dora' : 'enzo'; }
-    if (!this.panel) who = null; const at = this.view; if (who && (who !== this.face || at !== this.corner) && this.uIn2.value < 0.1) { this.face = who; this.corner = at; this.frame(); } const on = who === this.face && (at === this.corner || !who); this.uIn2.value += ((on ? 1 : 0) - this.uIn2.value) * (1 - Math.exp(-(on ? 13 : 16) * dt)); if (this.uIn2.value < 0.02 && !this.warming) return;
-    const c = this.face === 'dora' ? this.cast.dora : this.cast.enzo, o = c.root, f = this.fcam, A = this.A, side = this.face === 'dora' ? 0.42 : -0.42; o.updateWorldMatrix(true, true); c.body.getWorldQuaternion(this.Q); A.set(0, 1.12, 0); c.body.localToWorld(A); f.up.set(0, 1, 0).applyQuaternion(this.Q); this.P2.set(Math.sin(side) * 3.1, 0.42 + 0.05 * Math.sin(now * 2), Math.cos(side) * 3.1).applyQuaternion(this.Q); f.position.copy(A).add(this.P2); A.addScaledVector(f.up, 0.2); f.lookAt(A); const gl = this.glow.intensity; const fl = this.fill.intensity; this.glow.intensity = Math.min(9, gl * 0.2); this.fill.intensity = 2.1;
-    const hide: T.Object3D[] = [this.comet, this.halo, this.pot, this.trail, this.spot, this.mark, this.tip, this.wake, this.slab, this.blob, this.court.root, this.fx.root, this.cast.foe.root, (this.face === 'dora' ? this.cast.enzo : this.cast.dora).root, ...(this.cast.light ? [this.cast.light] : [])], was = hide.map((q) => q.visible); for (const q of hide) q.visible = false; const bg = this.scene.background; this.scene.background = this.flat; this.r.setRenderTarget(this.rt); this.r.render(this.scene, f); this.r.setRenderTarget(null); this.scene.background = bg; this.glow.intensity = gl; this.fill.intensity = fl; hide.forEach((q, i) => { q.visible = was[i]; });
+    this.faceT = Math.max(0, this.faceT - dt);
+    let who: 'dora' | 'enzo' | null = null;
+    if (this.view === 'card') who = 'dora';
+    else if (this.view === 'replay') who = 'dora';
+    else if (this.view === 'play') {
+      if (this.faceT > 0) who = 'enzo';
+      else if (g.state === 'boom' && g.st > 0.2)
+        who = g.loser === 0 && g.points.length % 2 ? 'enzo' : 'dora';
+      else if (g.state === 'serve') who = g.points.length % 2 ? 'dora' : 'enzo';
+    }
+    if (!this.panel) who = null;
+    const at = this.view;
+    if (
+      who &&
+      (who !== this.face || at !== this.corner) &&
+      this.uIn2.value < 0.1
+    ) {
+      this.face = who;
+      this.corner = at;
+      this.frame();
+    }
+    const on = who === this.face && (at === this.corner || !who);
+    this.uIn2.value +=
+      ((on ? 1 : 0) - this.uIn2.value) * (1 - Math.exp(-(on ? 13 : 16) * dt));
+    if (this.uIn2.value < 0.02 && !this.warming) return;
+    const c = this.face === 'dora' ? this.cast.dora : this.cast.enzo,
+      o = c.root,
+      f = this.fcam,
+      A = this.A,
+      side = this.face === 'dora' ? 0.42 : -0.42;
+    o.updateWorldMatrix(true, true);
+    c.body.getWorldQuaternion(this.Q);
+    A.set(0, 1.12, 0);
+    c.body.localToWorld(A);
+    f.up.set(0, 1, 0).applyQuaternion(this.Q);
+    this.P2.set(
+      Math.sin(side) * 3.1,
+      0.42 + 0.05 * Math.sin(now * 2),
+      Math.cos(side) * 3.1,
+    ).applyQuaternion(this.Q);
+    f.position.copy(A).add(this.P2);
+    A.addScaledVector(f.up, 0.2);
+    f.lookAt(A);
+    const gl = this.glow.intensity;
+    const fl = this.fill.intensity;
+    this.glow.intensity = Math.min(9, gl * 0.2);
+    this.fill.intensity = 2.1;
+    const hide: T.Object3D[] = [
+        this.comet,
+        this.halo,
+        this.pot,
+        this.trail,
+        this.spot,
+        this.mark,
+        this.tip,
+        this.wake,
+        this.slab,
+        this.blob,
+        this.court.root,
+        this.fx.root,
+        this.cast.foe.root,
+        (this.face === 'dora' ? this.cast.enzo : this.cast.dora).root,
+        ...(this.cast.light ? [this.cast.light] : []),
+      ],
+      was = hide.map((q) => q.visible);
+    for (const q of hide) q.visible = false;
+    const bg = this.scene.background;
+    this.scene.background = this.flat;
+    this.r.setRenderTarget(this.rt);
+    this.r.render(this.scene, f);
+    this.r.setRenderTarget(null);
+    this.scene.background = bg;
+    this.glow.intensity = gl;
+    this.fill.intensity = fl;
+    hide.forEach((q, i) => {
+      q.visible = was[i];
+    });
   }
-  private warming = false; private flat = new T.Color('#4b5464');
+  private warming = false;
+  private flat = new T.Color('#4b5464');
   /** fixed behind her. It breathes with the heat and jumps with the hits; only an ending may turn its head */
   private camera(g: Game, dt: number, hot: number, alive: boolean) {
-    const c = this.c, b = g.b, now = this.now, { A, P, cam } = this; [c.kx, c.kvx] = spring(c.kx, c.kvx, 0, 22, 0.5, dt); [c.ky, c.kvy] = spring(c.ky, c.kvy, 0, 22, 0.5, dt); [c.punch, c.pv] = spring(c.punch, c.pv, 0, 16, 0.55, dt); c.sh = Math.max(0, c.sh - dt * 2.1); const s = this.shakeOn ? c.sh * c.sh * 0.4 + (hot > 0.55 && b.f ? (hot - 0.55) * 0.045 : 0) : 0, k = (r: number) => 1 - Math.exp(-r * dt);
-    c.x += (g.p.x * 0.24 + (b.vis ? this.comet.position.x * 0.07 : 0) - c.x) * k(4); c.h += (Math.min(1, hot) * (alive ? 1 : 0.3) - c.h) * k(2.4); const brace = b.hold?.who === 0 && b.hold.brace ? 1 : 0; c.brace += (brace - c.brace) * k(brace ? 9 : 4); const far = this.cast.far, end = g.state === 'boom' && ((g.last && g.loser === 1 && g.st > 0.35) || ((g.how === 'fence' || g.how === 'sky' || g.how === 'home') && g.loser === 1 && g.st > 0.12)); c.tilt += ((end ? (g.last || g.how === 'home' || g.how === 'sky' ? 1 : 0.45) : 0) - c.tilt) * k(end ? 3.4 : 4);
-    if (this.view === 'title') { this.eye.set(Math.sin(now * 0.12) * 1.6 + 2.4, 3.6, 15.4); this.look.set(-0.6, 2.7, -6); } else if (this.view === 'replay') { P.set(9.6 * this.wing, 3.4, 2.6); this.eye.lerp(P, k(3)); if (g.state === 'boom') A.copy(far0(this.cast.far, g)); else A.set(b.x * 0.6, clamp(b.y * 0.7, 1.2, 4.5), b.z * 0.75 - 0.6); this.look.lerp(A, k(g.state === 'boom' ? 5 : 7)); }
-    else { P.set(c.x, 8.8 - c.h * 0.9 - c.brace * 2.6, 18.9 - c.h * 0.7 + c.punch * 0.55 - c.brace * 1.2); A.set(c.x * 0.75, 2.1 + c.h * 0.35 - c.brace * 1.9 - (this.view === 'card' ? 3.2 : 0), -1); if (c.tilt > 0.001) A.lerp(this.P2.set(far.x, far.y, far.z), Math.min(0.85, c.tilt)); const q = k(this.view === 'card' ? 4 : 16); this.eye.lerp(P, q); this.look.lerp(A, q); }
-    cam.position.copy(this.eye); cam.position.x += c.kx * 0.12 + Math.sin(now * 71) * s; cam.position.y += c.ky * 0.06 + Math.sin(now * 93 + 1) * s; A.copy(this.look); A.x += c.kx * 0.05; cam.lookAt(A); cam.rotateZ(c.kx * 0.004 + Math.sin(now * 57) * s * 0.03);
+    const c = this.c,
+      b = g.b,
+      now = this.now,
+      { A, P, cam } = this;
+    [c.kx, c.kvx] = spring(c.kx, c.kvx, 0, 22, 0.5, dt);
+    [c.ky, c.kvy] = spring(c.ky, c.kvy, 0, 22, 0.5, dt);
+    [c.punch, c.pv] = spring(c.punch, c.pv, 0, 16, 0.55, dt);
+    c.sh = Math.max(0, c.sh - dt * 2.1);
+    const s = this.shakeOn
+        ? c.sh * c.sh * 0.4 + (hot > 0.55 && b.f ? (hot - 0.55) * 0.045 : 0)
+        : 0,
+      k = (r: number) => 1 - Math.exp(-r * dt);
+    c.x +=
+      (g.p.x * 0.24 + (b.vis ? this.comet.position.x * 0.07 : 0) - c.x) * k(4);
+    c.h += (Math.min(1, hot) * (alive ? 1 : 0.3) - c.h) * k(2.4);
+    const brace = b.hold?.who === 0 && b.hold.brace ? 1 : 0;
+    c.brace += (brace - c.brace) * k(brace ? 9 : 4);
+    const far = this.cast.far,
+      end =
+        g.state === 'boom' &&
+        ((g.last && g.loser === 1 && g.st > 0.35) ||
+          ((g.how === 'fence' || g.how === 'sky' || g.how === 'home') &&
+            g.loser === 1 &&
+            g.st > 0.12));
+    c.tilt +=
+      ((end ? (g.last || g.how === 'home' || g.how === 'sky' ? 1 : 0.45) : 0) -
+        c.tilt) *
+      k(end ? 3.4 : 4);
+    if (this.view === 'title') {
+      this.eye.set(Math.sin(now * 0.12) * 1.6 + 2.4, 3.6, 15.4);
+      this.look.set(-0.6, 2.7, -6);
+    } else if (this.view === 'replay') {
+      P.set(9.6 * this.wing, 3.4, 2.6);
+      this.eye.lerp(P, k(3));
+      if (g.state === 'boom') A.copy(far0(this.cast.far, g));
+      else A.set(b.x * 0.6, clamp(b.y * 0.7, 1.2, 4.5), b.z * 0.75 - 0.6);
+      this.look.lerp(A, k(g.state === 'boom' ? 5 : 7));
+    } else {
+      P.set(
+        c.x,
+        8.8 - c.h * 0.9 - c.brace * 2.6,
+        18.9 - c.h * 0.7 + c.punch * 0.55 - c.brace * 1.2,
+      );
+      A.set(
+        c.x * 0.75,
+        2.1 + c.h * 0.35 - c.brace * 1.9 - (this.view === 'card' ? 3.2 : 0),
+        -1,
+      );
+      if (c.tilt > 0.001)
+        A.lerp(this.P2.set(far.x, far.y, far.z), Math.min(0.85, c.tilt));
+      const q = k(this.view === 'card' ? 4 : 16);
+      this.eye.lerp(P, q);
+      this.look.lerp(A, q);
+    }
+    cam.position.copy(this.eye);
+    cam.position.x += c.kx * 0.12 + Math.sin(now * 71) * s;
+    cam.position.y += c.ky * 0.06 + Math.sin(now * 93 + 1) * s;
+    A.copy(this.look);
+    A.x += c.kx * 0.05;
+    cam.lookAt(A);
+    cam.rotateZ(c.kx * 0.004 + Math.sin(now * 57) * s * 0.03);
   }
   private P2 = new T.Vector3();
-  cut() { this.eye.set(this.c.x, 8.8, 18.9); this.look.set(this.c.x * 0.75, 2.1, -1); }
-  side(g: Game) { this.wing = g.r.x > 0 ? -1 : 1; this.eye.set(9.6 * this.wing, 3.4, 2.6); this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6); }
+  cut() {
+    this.eye.set(this.c.x, 8.8, 18.9);
+    this.look.set(this.c.x * 0.75, 2.1, -1);
+  }
+  side(g: Game) {
+    this.wing = g.r.x > 0 ? -1 : 1;
+    this.eye.set(9.6 * this.wing, 3.4, 2.6);
+    this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6);
+  }
   private wing = 1;
   /** the seconds of a point's ending, for whoever has to wait for it */
   static endTime = endTime;
-  async warm(g: Game) { this.warming = true; const vis = [this.spot, this.mark, this.tip, this.trail, this.wake, this.slab, ...this.cast.all()]; this.trail.count = 1; for (let i = 0; i < 4; i++) { this.render(g, 0.001); this.fx.prime(true); for (const v of vis) v.visible = true; if (!i) await this.r.compileAsync(this.scene, this.cam); this.pipe.render(); await new Promise(requestAnimationFrame); } this.fx.prime(false); this.trail.count = 0; this.warming = false; }
+  async warm(g: Game) {
+    this.warming = true;
+    const vis = [
+      this.spot,
+      this.mark,
+      this.tip,
+      this.trail,
+      this.wake,
+      this.slab,
+      ...this.cast.all(),
+    ];
+    this.trail.count = 1;
+    for (let i = 0; i < 4; i++) {
+      this.render(g, 0.001);
+      this.fx.prime(true);
+      for (const v of vis) v.visible = true;
+      if (!i) await this.r.compileAsync(this.scene, this.cam);
+      this.pipe.render();
+      await new Promise(requestAnimationFrame);
+    }
+    this.fx.prime(false);
+    this.trail.count = 0;
+    this.warming = false;
+  }
 }

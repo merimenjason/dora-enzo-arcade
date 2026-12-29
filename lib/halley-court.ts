@@ -1,7 +1,25 @@
 // Halley's Backhand: the place. A bowl on the moon: loose slabs that ride every shock, a low row of stones for a net, the crowd,
 // the front row where beaten rivals sit, Halley's empty chair above it all, and her comet in the sky, nearer with every match.
 import * as T from 'three/webgpu';
-import { attribute, float, length, max, mix, mx_noise_float, normalLocal, positionLocal, positionWorld, smoothstep, uniform, uv, vec3, vertexColor, pow, abs, time } from 'three/tsl';
+import {
+  attribute,
+  float,
+  length,
+  max,
+  mix,
+  mx_noise_float,
+  normalLocal,
+  positionLocal,
+  positionWorld,
+  smoothstep,
+  uniform,
+  uv,
+  vec3,
+  vertexColor,
+  pow,
+  abs,
+  time,
+} from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, HOLE, W } from './halley-game.js';
 import { Kit, PLACES, kitSkins, type Place } from './halley-places.js';
@@ -9,74 +27,694 @@ import { clamp, rig, TAU, type Rig } from './halley-figures.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
-const hyp = Math.hypot, TS = 0.8, NX = 33, NZ = 31, COUNT = NX * NZ, SEATS = 520, UP = new T.Vector3(0, 1, 0);
+const hyp = Math.hypot,
+  TS = 0.8,
+  NX = 33,
+  NZ = 31,
+  COUNT = NX * NZ,
+  SEATS = 520,
+  UP = new T.Vector3(0, 1, 0);
 const jag = (i: number, k: number) => ((i * k + 49297) % 233) / 233;
-interface Tile { x: number; z: number; in: boolean; line: boolean; base: number; y: number; to: number; tx: number; tz: number; tox: number; toz: number; ch: number; gl: number; j: number; hole: boolean; /** how it lies when nothing has happened to it; -99: not there */ h: number }
-interface Wave { x: number; z: number; amp: number; sp: number; wid: number; t: number; life: number }
-interface Seat { x: number; y: number; z: number; r: number; ph: number; y0: number; vy: number; k: number; hop: number; hv: number }
-interface Guest { g: T.Group; b: number; who: number; ph: number; y: number; vy: number }
+interface Tile {
+  x: number;
+  z: number;
+  in: boolean;
+  line: boolean;
+  base: number;
+  y: number;
+  to: number;
+  tx: number;
+  tz: number;
+  tox: number;
+  toz: number;
+  ch: number;
+  gl: number;
+  j: number;
+  hole: boolean;
+  /** how it lies when nothing has happened to it; -99: not there */ h: number;
+}
+interface Wave {
+  x: number;
+  z: number;
+  amp: number;
+  sp: number;
+  wid: number;
+  t: number;
+  life: number;
+}
+interface Seat {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  ph: number;
+  y0: number;
+  vy: number;
+  k: number;
+  hop: number;
+  hv: number;
+}
+interface Guest {
+  g: T.Group;
+  b: number;
+  who: number;
+  ph: number;
+  y: number;
+  vy: number;
+}
 /** a whole rig as one still shape: for whoever only sits and watches */
 export function bake(r: Rig) {
-  r.root.updateMatrixWorld(true); const geos: T.BufferGeometry[] = []; r.root.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh || !m.visible) return; const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()) as T.BufferGeometry; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.applyMatrix4(m.matrixWorld); const n = g.attributes.position.count, c = new Float32Array(n * 3), col = (m.material as T.MeshStandardNodeMaterial).color; for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); geos.push(g); });
-  const mat = new T.MeshStandardNodeMaterial({ roughness: 0.8 }); mat.colorNode = vertexColor().rgb; return new T.Mesh(mergeGeometries(geos), mat);
+  r.root.updateMatrixWorld(true);
+  const geos: T.BufferGeometry[] = [];
+  r.root.traverse((o) => {
+    const m = o as T.Mesh;
+    if (!m.isMesh || !m.visible) return;
+    const g = (
+      m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    ) as T.BufferGeometry;
+    for (const k of Object.keys(g.attributes))
+      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    g.applyMatrix4(m.matrixWorld);
+    const n = g.attributes.position.count,
+      c = new Float32Array(n * 3),
+      col = (m.material as T.MeshStandardNodeMaterial).color;
+    for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3);
+    g.setAttribute('color', new T.BufferAttribute(c, 3));
+    geos.push(g);
+  });
+  const mat = new T.MeshStandardNodeMaterial({ roughness: 0.8 });
+  mat.colorNode = vertexColor().rgb;
+  return new T.Mesh(mergeGeometries(geos), mat);
 }
 
 export class Court {
-  readonly root = new T.Group(); private tiles: T.InstancedMesh; private at: T.InstancedBufferAttribute; private list: Tile[]; private waves: Wave[] = []; private stones: T.InstancedMesh; private crowd: T.InstancedMesh; private seats: Seat[] = []; private hole = false; excite = 0; place: Place = PLACES[0]; private set = new T.Group(); private skins = kitSkins(); private netSkin = new T.MeshStandardNodeMaterial({ color: '#c3c9d4', roughness: 0.8 }); private tint!: T.InstancedBufferAttribute;
-  private guests: Guest[] = []; private row = new T.Group(); private chair = new T.Group(); private beam: T.Mesh; private uBeam = uniform(0.5); private streak: T.Mesh; private uStreak = uniform(0.3); private pit: T.Mesh; private M = new T.Matrix4(); private Q = new T.Quaternion(); private Q2 = new T.Quaternion(); private E = new T.Euler(); private P = new T.Vector3(); private S = new T.Vector3(1, 1, 1); private A = new T.Vector3(1, 0, 0);
+  readonly root = new T.Group();
+  private tiles: T.InstancedMesh;
+  private at: T.InstancedBufferAttribute;
+  private list: Tile[];
+  private waves: Wave[] = [];
+  private stones: T.InstancedMesh;
+  private crowd: T.InstancedMesh;
+  private seats: Seat[] = [];
+  private hole = false;
+  excite = 0;
+  place: Place = PLACES[0];
+  private set = new T.Group();
+  private skins = kitSkins();
+  private netSkin = new T.MeshStandardNodeMaterial({
+    color: '#c3c9d4',
+    roughness: 0.8,
+  });
+  private tint!: T.InstancedBufferAttribute;
+  private guests: Guest[] = [];
+  private row = new T.Group();
+  private chair = new T.Group();
+  private beam: T.Mesh;
+  private uBeam = uniform(0.5);
+  private streak: T.Mesh;
+  private uStreak = uniform(0.3);
+  private pit: T.Mesh;
+  private M = new T.Matrix4();
+  private Q = new T.Quaternion();
+  private Q2 = new T.Quaternion();
+  private E = new T.Euler();
+  private P = new T.Vector3();
+  private S = new T.Vector3(1, 1, 1);
+  private A = new T.Vector3(1, 0, 0);
   constructor() {
-    const s = TS * 0.485, c = 0.05, sh = new T.Shape(); sh.moveTo(-s + c, -s); sh.lineTo(s - c, -s); sh.lineTo(s, -s + c); sh.lineTo(s, s - c); sh.lineTo(s - c, s); sh.lineTo(-s + c, s); sh.lineTo(-s, s - c); sh.lineTo(-s, -s + c); const g = new T.ExtrudeGeometry(sh, { depth: 1.3, bevelEnabled: true, bevelSize: 0, bevelThickness: 0.03, bevelOffset: -0.03, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -1.33, 0);
-    this.at = new T.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4); this.at.setUsage(T.DynamicDrawUsage); g.setAttribute('aT', this.at); const m = new T.MeshStandardNodeMaterial({ roughness: 0.88 }), aT: N = attribute('aT', 'vec4'), top = smoothstep(0.4, 0.8, normalLocal.y), grain: N = mx_noise_float(positionWorld.mul(2.1)).mul(0.05);
-    m.colorNode = vec3(0.93, 0.97, 1.04).mul(aT.x.add(grain)).mul(mix(float(0.5), float(1), top)).mul(float(1).sub(aT.y.mul(0.8))); const em: N = mx_noise_float(positionWorld.mul(3.1)).mul(0.5).add(0.5); m.emissiveNode = vec3(1, 0.24, 0.03).mul(aT.z).mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top)).add(vec3(0.5, 0.62, 0.8).mul(aT.w));
-    this.tiles = new T.InstancedMesh(g, m, COUNT); this.tiles.instanceMatrix.setUsage(T.DynamicDrawUsage); this.tiles.frustumCulled = false; this.tiles.receiveShadow = true; this.root.add(this.tiles);
-    this.list = Array.from({ length: COUNT }, (_, i) => { const x = ((i % NX) - (NX - 1) / 2) * TS, z = (Math.floor(i / NX) - 17) * TS + 0.4 * TS, inside = Math.abs(x) < W + 0.35 && Math.abs(z) < D + 0.3, line = !inside && Math.abs(x) < W + 1.1 && Math.abs(z) < D + 1.1; return { x, z, in: inside, line, h: 0, base: 0.4, y: 0, to: 0, tx: 0, tz: 0, tox: 0, toz: 0, ch: 0, gl: 0, j: jag(i, 9301), hole: hyp(x, z) < HOLE + 0.25 }; });
-    const sg = new T.CylinderGeometry(0.17, 0.22, 0.78, 7); sg.translate(0, 0.39, 0); this.stones = new T.InstancedMesh(sg, this.netSkin, 25); this.stones.castShadow = this.stones.receiveShadow = true; this.stones.frustumCulled = false; this.root.add(this.stones);
-    const pm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); pm.colorNode = vec3(0.01, 0.012, 0.018); pm.opacityNode = smoothstep(1, 0.8, length(uv().sub(0.5)).mul(2)); this.pit = new T.Mesh(new T.PlaneGeometry(HOLE * 2.9, HOLE * 2.9).rotateX(-Math.PI / 2), pm); this.pit.position.y = -1.6; this.root.add(this.pit);
-    this.crowd = this.people(); this.root.add(this.crowd, this.set); this.sky(); this.throne(); const bm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }); bm.colorNode = vec3(0.75, 0.85, 1.05).mul(pow(uv().y, 1.4)).mul(0.32).mul(this.uBeam); this.beam = new T.Mesh(new T.CylinderGeometry(0.5, 2.1, 9, 28, 1, true), bm); this.beam.position.set(0, 9.6, -20.2); this.root.add(this.beam); this.streak = this.halley(); this.root.add(this.streak, this.row);
+    const s = TS * 0.485,
+      c = 0.05,
+      sh = new T.Shape();
+    sh.moveTo(-s + c, -s);
+    sh.lineTo(s - c, -s);
+    sh.lineTo(s, -s + c);
+    sh.lineTo(s, s - c);
+    sh.lineTo(s - c, s);
+    sh.lineTo(-s + c, s);
+    sh.lineTo(-s, s - c);
+    sh.lineTo(-s, -s + c);
+    const g = new T.ExtrudeGeometry(sh, {
+      depth: 1.3,
+      bevelEnabled: true,
+      bevelSize: 0,
+      bevelThickness: 0.03,
+      bevelOffset: -0.03,
+      bevelSegments: 1,
+    });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, -1.33, 0);
+    this.at = new T.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4);
+    this.at.setUsage(T.DynamicDrawUsage);
+    g.setAttribute('aT', this.at);
+    const m = new T.MeshStandardNodeMaterial({ roughness: 0.88 }),
+      aT: N = attribute('aT', 'vec4'),
+      top = smoothstep(0.4, 0.8, normalLocal.y),
+      grain: N = mx_noise_float(positionWorld.mul(2.1)).mul(0.05);
+    m.colorNode = vec3(0.93, 0.97, 1.04)
+      .mul(aT.x.add(grain))
+      .mul(mix(float(0.5), float(1), top))
+      .mul(float(1).sub(aT.y.mul(0.8)));
+    const em: N = mx_noise_float(positionWorld.mul(3.1)).mul(0.5).add(0.5);
+    m.emissiveNode = vec3(1, 0.24, 0.03)
+      .mul(aT.z)
+      .mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top))
+      .add(vec3(0.5, 0.62, 0.8).mul(aT.w));
+    this.tiles = new T.InstancedMesh(g, m, COUNT);
+    this.tiles.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.tiles.frustumCulled = false;
+    this.tiles.receiveShadow = true;
+    this.root.add(this.tiles);
+    this.list = Array.from({ length: COUNT }, (_, i) => {
+      const x = ((i % NX) - (NX - 1) / 2) * TS,
+        z = (Math.floor(i / NX) - 17) * TS + 0.4 * TS,
+        inside = Math.abs(x) < W + 0.35 && Math.abs(z) < D + 0.3,
+        line = !inside && Math.abs(x) < W + 1.1 && Math.abs(z) < D + 1.1;
+      return {
+        x,
+        z,
+        in: inside,
+        line,
+        h: 0,
+        base: 0.4,
+        y: 0,
+        to: 0,
+        tx: 0,
+        tz: 0,
+        tox: 0,
+        toz: 0,
+        ch: 0,
+        gl: 0,
+        j: jag(i, 9301),
+        hole: hyp(x, z) < HOLE + 0.25,
+      };
+    });
+    const sg = new T.CylinderGeometry(0.17, 0.22, 0.78, 7);
+    sg.translate(0, 0.39, 0);
+    this.stones = new T.InstancedMesh(sg, this.netSkin, 25);
+    this.stones.castShadow = this.stones.receiveShadow = true;
+    this.stones.frustumCulled = false;
+    this.root.add(this.stones);
+    const pm = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+    });
+    pm.colorNode = vec3(0.01, 0.012, 0.018);
+    pm.opacityNode = smoothstep(1, 0.8, length(uv().sub(0.5)).mul(2));
+    this.pit = new T.Mesh(
+      new T.PlaneGeometry(HOLE * 2.9, HOLE * 2.9).rotateX(-Math.PI / 2),
+      pm,
+    );
+    this.pit.position.y = -1.6;
+    this.root.add(this.pit);
+    this.crowd = this.people();
+    this.root.add(this.crowd, this.set);
+    this.sky();
+    this.throne();
+    const bm = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      side: T.DoubleSide,
+      fog: false,
+    });
+    bm.colorNode = vec3(0.75, 0.85, 1.05)
+      .mul(pow(uv().y, 1.4))
+      .mul(0.32)
+      .mul(this.uBeam);
+    this.beam = new T.Mesh(
+      new T.CylinderGeometry(0.5, 2.1, 9, 28, 1, true),
+      bm,
+    );
+    this.beam.position.set(0, 9.6, -20.2);
+    this.root.add(this.beam);
+    this.streak = this.halley();
+    this.root.add(this.streak, this.row);
   }
   private people() {
-    const part = (geo: T.BufferGeometry, col: string, x: number, y: number, z: number, sx: number, sy: number, sz: number) => { const g = geo.toNonIndexed(); g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion(), new T.Vector3(sx, sy, sz))); g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 3), k = new T.Color(col); for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }, ball = (r: number, n: number) => new T.SphereGeometry(r, n, Math.max(5, Math.floor(n * 0.7)));
-    const geo = mergeGeometries([part(ball(0.42, 9), '#fff', 0, 0.4, 0, 1, 1.05, 1), ...[-1, 1].flatMap((k) => [part(ball(0.2, 7), '#fff', k * 0.25, 0.9, 0, 0.7, 1.3, 0.4), part(ball(0.1, 6), '#fff', k * 0.15, 0.52, 0.36, 1, 1.25, 0.5), part(ball(0.05, 5), '#050608', k * 0.15, 0.52, 0.42, 1, 1.25, 0.5)])]), a = new T.InstancedBufferAttribute(new Float32Array(SEATS).fill(0.5), 1); a.setUsage(T.DynamicDrawUsage); geo.setAttribute('aS', a);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.9 }); m.colorNode = vertexColor().rgb.mul(attribute('aS', 'float') as N); const q = new T.InstancedMesh(geo, m, SEATS); q.frustumCulled = false; q.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    this.tint = a; return q;
+    const part = (
+        geo: T.BufferGeometry,
+        col: string,
+        x: number,
+        y: number,
+        z: number,
+        sx: number,
+        sy: number,
+        sz: number,
+      ) => {
+        const g = geo.toNonIndexed();
+        g.applyMatrix4(
+          new T.Matrix4().compose(
+            new T.Vector3(x, y, z),
+            new T.Quaternion(),
+            new T.Vector3(sx, sy, sz),
+          ),
+        );
+        g.deleteAttribute('uv');
+        const n = g.attributes.position.count,
+          c = new Float32Array(n * 3),
+          k = new T.Color(col);
+        for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
+        g.setAttribute('color', new T.BufferAttribute(c, 3));
+        return g;
+      },
+      ball = (r: number, n: number) =>
+        new T.SphereGeometry(r, n, Math.max(5, Math.floor(n * 0.7)));
+    const geo = mergeGeometries([
+        part(ball(0.42, 9), '#fff', 0, 0.4, 0, 1, 1.05, 1),
+        ...[-1, 1].flatMap((k) => [
+          part(ball(0.2, 7), '#fff', k * 0.25, 0.9, 0, 0.7, 1.3, 0.4),
+          part(ball(0.1, 6), '#fff', k * 0.15, 0.52, 0.36, 1, 1.25, 0.5),
+          part(ball(0.05, 5), '#050608', k * 0.15, 0.52, 0.42, 1, 1.25, 0.5),
+        ]),
+      ]),
+      a = new T.InstancedBufferAttribute(new Float32Array(SEATS).fill(0.5), 1);
+    a.setUsage(T.DynamicDrawUsage);
+    geo.setAttribute('aS', a);
+    const m = new T.MeshStandardNodeMaterial({ roughness: 0.9 });
+    m.colorNode = vertexColor().rgb.mul(attribute('aS', 'float') as N);
+    const q = new T.InstancedMesh(geo, m, SEATS);
+    q.frustumCulled = false;
+    q.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.tint = a;
+    return q;
   }
   /** the match moves to another part of the moon */
   setPlace(n: number) {
-    const p = PLACES[n]; if (this.place === p && this.set.children.length) return; this.place = p; for (const q of [...this.set.children]) { this.set.remove(q); q.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) m.geometry.dispose(); }); }
-    const k = new Kit(); p.build(k); this.set.add(k.take(...this.skins)); this.chair.position.set(...p.chair); this.beam.position.set(0, p.chair[1] + 6.1, p.chair[2] - 0.6); this.netSkin.color.set(p.net[0]); this.orb.visible = !!p.orb; if (p.orb) { this.orb.position.set(p.orb[0], p.orb[1], -165); this.orb.scale.setScalar(p.orb[2]); }
-    this.list.forEach((t, i) => { const j = jag(i, 7919), o = t.in ? [p.court(t.x, t.z, j), 0] : p.off(t.x, t.z, j); t.base = t.line ? 0.82 : o ? o[0] : 0; t.h = t.line ? 0 : o ? o[1] : -99; });
-    const [lo, hi, size, tall] = p.crowd; this.seats = p.seats().slice(0, SEATS) as Seat[]; this.seats.forEach((t, i) => { const j = jag(i, 7193); t.x += (j - 0.5) * 0.24; t.r = size * (0.85 + jag(i, 3331) * 0.4); t.ph = j * 6; t.y0 = t.vy = t.hv = 0; t.hop = -1; t.k = 0.5 + jag(i, 5557) * 0.8; this.tint.array[i] = lo + jag(i, 6113) * (hi - lo); }); this.tall = tall; this.tint.needsUpdate = true; this.crowd.count = this.seats.length;
+    const p = PLACES[n];
+    if (this.place === p && this.set.children.length) return;
+    this.place = p;
+    for (const q of [...this.set.children]) {
+      this.set.remove(q);
+      q.traverse((o) => {
+        const m = o as T.Mesh;
+        if (m.isMesh) m.geometry.dispose();
+      });
+    }
+    const k = new Kit();
+    p.build(k);
+    this.set.add(k.take(...this.skins));
+    this.chair.position.set(...p.chair);
+    this.beam.position.set(0, p.chair[1] + 6.1, p.chair[2] - 0.6);
+    this.netSkin.color.set(p.net[0]);
+    this.orb.visible = !!p.orb;
+    if (p.orb) {
+      this.orb.position.set(p.orb[0], p.orb[1], -165);
+      this.orb.scale.setScalar(p.orb[2]);
+    }
+    this.list.forEach((t, i) => {
+      const j = jag(i, 7919),
+        o = t.in ? [p.court(t.x, t.z, j), 0] : p.off(t.x, t.z, j);
+      t.base = t.line ? 0.82 : o ? o[0] : 0;
+      t.h = t.line ? 0 : o ? o[1] : -99;
+    });
+    const [lo, hi, size, tall] = p.crowd;
+    this.seats = p.seats().slice(0, SEATS) as Seat[];
+    this.seats.forEach((t, i) => {
+      const j = jag(i, 7193);
+      t.x += (j - 0.5) * 0.24;
+      t.r = size * (0.85 + jag(i, 3331) * 0.4);
+      t.ph = j * 6;
+      t.y0 = t.vy = t.hv = 0;
+      t.hop = -1;
+      t.k = 0.5 + jag(i, 5557) * 0.8;
+      this.tint.array[i] = lo + jag(i, 6113) * (hi - lo);
+    });
+    this.tall = tall;
+    this.tint.needsUpdate = true;
+    this.crowd.count = this.seats.length;
   }
-  private tall = 1; private orb!: T.Mesh;
+  private tall = 1;
+  private orb!: T.Mesh;
   private sky() {
-    const n = 900, g = new T.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = jag(i, 9301) * TAU + i * 0.61, e = jag(i, 4447) ** 1.6 * 1.2 - 0.06, b = 0.35 + jag(i, 3701) ** 3 * 0.9; p.set([Math.cos(a) * Math.cos(e) * 190, Math.sin(e) * 190, Math.sin(a) * Math.cos(e) * 190], i * 3); c.set([b * 0.85, b * 0.92, b], i * 3); } g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); const m = new T.PointsNodeMaterial({ fog: false }); m.colorNode = vertexColor().rgb; const q = new T.Points(g, m); q.frustumCulled = false; this.root.add(q);
-    const e = new T.MeshStandardNodeMaterial({ roughness: 1, fog: false }), k: N = mx_noise_float(positionLocal.mul(3)).mul(0.5).add(mx_noise_float(positionLocal.mul(9)).mul(0.25)); e.colorNode = vec3(0.6, 0.64, 0.72).mul(k.mul(0.6).add(0.75)); e.emissiveNode = vec3(0.05, 0.06, 0.08).mul(k.add(1)); const big = new T.Mesh(new T.SphereGeometry(1, 48, 32), e); this.orb = big; this.root.add(big);
+    const n = 900,
+      g = new T.BufferGeometry(),
+      p = new Float32Array(n * 3),
+      c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = jag(i, 9301) * TAU + i * 0.61,
+        e = jag(i, 4447) ** 1.6 * 1.2 - 0.06,
+        b = 0.35 + jag(i, 3701) ** 3 * 0.9;
+      p.set(
+        [
+          Math.cos(a) * Math.cos(e) * 190,
+          Math.sin(e) * 190,
+          Math.sin(a) * Math.cos(e) * 190,
+        ],
+        i * 3,
+      );
+      c.set([b * 0.85, b * 0.92, b], i * 3);
+    }
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('color', new T.BufferAttribute(c, 3));
+    const m = new T.PointsNodeMaterial({ fog: false });
+    m.colorNode = vertexColor().rgb;
+    const q = new T.Points(g, m);
+    q.frustumCulled = false;
+    this.root.add(q);
+    const e = new T.MeshStandardNodeMaterial({ roughness: 1, fog: false }),
+      k: N = mx_noise_float(positionLocal.mul(3))
+        .mul(0.5)
+        .add(mx_noise_float(positionLocal.mul(9)).mul(0.25));
+    e.colorNode = vec3(0.6, 0.64, 0.72).mul(k.mul(0.6).add(0.75));
+    e.emissiveNode = vec3(0.05, 0.06, 0.08).mul(k.add(1));
+    const big = new T.Mesh(new T.SphereGeometry(1, 48, 32), e);
+    this.orb = big;
+    this.root.add(big);
   }
   /** her comet, far off: a bright head and a tail drawn out behind it */
-  private halley() { const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), u: N = uv().x, v: N = abs(uv().y.sub(0.5)).mul(2), head: N = pow(max(float(1).sub(length(vec3(u.sub(0.1).mul(13), v.mul(1.7), 0))), 0), 2).mul(2.4), tail: N = pow(max(float(1).sub(v.div(u.mul(0.85).add(0.06))), 0), 1.6).mul(pow(max(float(1).sub(u), 0), 1.6)).mul(smoothstep(0.085, 0.11, u)); m.colorNode = vec3(0.72, 0.86, 1.15).mul(head.add(tail.mul(mx_noise_float(vec3(u.mul(9).sub(time.mul(0.3)), v.mul(3), 0)).mul(0.25).add(0.8)))).mul(this.uStreak); m.opacityNode = float(1); const q = new T.Mesh(new T.PlaneGeometry(60, 15), m); q.position.set(-46, 13, -170); q.rotation.z = 0.2; q.renderOrder = -1; return q; }
+  private halley() {
+    const m = new T.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        fog: false,
+      }),
+      u: N = uv().x,
+      v: N = abs(uv().y.sub(0.5)).mul(2),
+      head: N = pow(
+        max(float(1).sub(length(vec3(u.sub(0.1).mul(13), v.mul(1.7), 0))), 0),
+        2,
+      ).mul(2.4),
+      tail: N = pow(max(float(1).sub(v.div(u.mul(0.85).add(0.06))), 0), 1.6)
+        .mul(pow(max(float(1).sub(u), 0), 1.6))
+        .mul(smoothstep(0.085, 0.11, u));
+    m.colorNode = vec3(0.72, 0.86, 1.15)
+      .mul(
+        head.add(
+          tail.mul(
+            mx_noise_float(vec3(u.mul(9).sub(time.mul(0.3)), v.mul(3), 0))
+              .mul(0.25)
+              .add(0.8),
+          ),
+        ),
+      )
+      .mul(this.uStreak);
+    m.opacityNode = float(1);
+    const q = new T.Mesh(new T.PlaneGeometry(60, 15), m);
+    q.position.set(-46, 13, -170);
+    q.rotation.z = 0.2;
+    q.renderOrder = -1;
+    return q;
+  }
   private throne() {
-    const a = new T.MeshStandardNodeMaterial({ color: '#cfd6e2', roughness: 0.5 }), b = new T.MeshStandardNodeMaterial({ color: '#666f7f', roughness: 0.8 }), box = (w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material = a) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); this.chair.add(q); return q; }; box(3.6, 0.5, 2.6, 0, 0, 0, b); box(1.7, 0.22, 1.5, 0, 1.15, 0); for (const s of [-1, 1]) { box(0.2, 0.9, 1.4, s * 0.78, 0.65, 0); box(0.22, 0.2, 1.4, s * 0.86, 1.75, 0); } box(1.7, 2.5, 0.22, 0, 2.3, -0.7); for (let i = 0; i < 5; i++) { const q = box(0.16, 1.5 - Math.abs(i - 2) * 0.3, 0.12, (i - 2) * 0.36, 4.0 - Math.abs(i - 2) * 0.15, -0.72); q.rotation.z = (2 - i) * 0.16; }
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#10131a'; x.fillRect(0, 0, 512, 128); x.font = '900 86px "Arial Black",Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.fillText('HALLEY', 256, 70, 470); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const sign = new T.Mesh(new T.PlaneGeometry(3.4, 0.85), new T.MeshBasicNodeMaterial({ map: t })); sign.position.set(0, 0.05, 1.32); this.chair.add(sign); this.chair.position.set(0, 3.5, -19.6); this.chair.scale.setScalar(1.05); this.root.add(this.chair);
+    const a = new T.MeshStandardNodeMaterial({
+        color: '#cfd6e2',
+        roughness: 0.5,
+      }),
+      b = new T.MeshStandardNodeMaterial({ color: '#666f7f', roughness: 0.8 }),
+      box = (
+        w: number,
+        h: number,
+        d: number,
+        x: number,
+        y: number,
+        z: number,
+        m: T.Material = a,
+      ) => {
+        const q = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+        q.position.set(x, y, z);
+        this.chair.add(q);
+        return q;
+      };
+    box(3.6, 0.5, 2.6, 0, 0, 0, b);
+    box(1.7, 0.22, 1.5, 0, 1.15, 0);
+    for (const s of [-1, 1]) {
+      box(0.2, 0.9, 1.4, s * 0.78, 0.65, 0);
+      box(0.22, 0.2, 1.4, s * 0.86, 1.75, 0);
+    }
+    box(1.7, 2.5, 0.22, 0, 2.3, -0.7);
+    for (let i = 0; i < 5; i++) {
+      const q = box(
+        0.16,
+        1.5 - Math.abs(i - 2) * 0.3,
+        0.12,
+        (i - 2) * 0.36,
+        4.0 - Math.abs(i - 2) * 0.15,
+        -0.72,
+      );
+      q.rotation.z = (2 - i) * 0.16;
+    }
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#10131a';
+    x.fillRect(0, 0, 512, 128);
+    x.font = '900 86px "Arial Black",Arial';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = '#ffffff';
+    x.fillText('HALLEY', 256, 70, 470);
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    const sign = new T.Mesh(
+      new T.PlaneGeometry(3.4, 0.85),
+      new T.MeshBasicNodeMaterial({ map: t }),
+    );
+    sign.position.set(0, 0.05, 1.32);
+    this.chair.add(sign);
+    this.chair.position.set(0, 3.5, -19.6);
+    this.chair.scale.setScalar(1.05);
+    this.root.add(this.chair);
   }
   /** who sits where: those already beaten along the front row, the next one standing at the side with his arms folded */
   guestsAre(beaten: number, playing: number, halleyIn: boolean) {
-    for (const q of this.guests) { this.row.remove(q.g); q.g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) m.geometry.dispose(); }); } this.guests = []; const ids = ['gulp', 'stilts', 'quarry', 'twins', 'eclipse', 'champion', 'tide', 'gulp2', 'halley']; for (let i = 0; i < Math.min(beaten, 8); i++) { if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue; const g = new T.Group(), m = bake(rig(ids[i])), s = i === 3 ? 0.6 : 0.82; m.scale.setScalar(s); g.add(m); const at = this.place.row?.(i) ?? [[-3.1, 3.1, -5.9, 6.6, -8.9, 9.6, -11.7, 0][i], 0.48, -13.1]; g.position.set(at[0], at[1], at[2]); this.row.add(g); this.guests.push({ g, who: i, ph: i * 1.7, y: 0, vy: 0, b: at[1] }); }
-    if (halleyIn) { const g = new T.Group(), m = bake(rig('halley')); m.scale.setScalar(0.85); g.add(m); g.position.set(0, this.place.chair[1] + 1.1, this.place.chair[2] + 0.2); this.row.add(g); this.guests.push({ g, who: 8, ph: 0, y: 0, vy: 0, b: this.place.chair[1] + 1.1 }); }
-    this.streak.scale.setScalar(0.45 + playing * 0.17); this.uStreak.value = 0.55 + playing * 0.11; this.streak.position.set(-50 + playing * 3, 12 + playing * 0.9, -170);
+    for (const q of this.guests) {
+      this.row.remove(q.g);
+      q.g.traverse((o) => {
+        const m = o as T.Mesh;
+        if (m.isMesh) m.geometry.dispose();
+      });
+    }
+    this.guests = [];
+    const ids = [
+      'gulp',
+      'stilts',
+      'quarry',
+      'twins',
+      'eclipse',
+      'champion',
+      'tide',
+      'gulp2',
+      'halley',
+    ];
+    for (let i = 0; i < Math.min(beaten, 8); i++) {
+      if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue;
+      const g = new T.Group(),
+        m = bake(rig(ids[i])),
+        s = i === 3 ? 0.6 : 0.82;
+      m.scale.setScalar(s);
+      g.add(m);
+      const at = this.place.row?.(i) ?? [
+        [-3.1, 3.1, -5.9, 6.6, -8.9, 9.6, -11.7, 0][i],
+        0.48,
+        -13.1,
+      ];
+      g.position.set(at[0], at[1], at[2]);
+      this.row.add(g);
+      this.guests.push({ g, who: i, ph: i * 1.7, y: 0, vy: 0, b: at[1] });
+    }
+    if (halleyIn) {
+      const g = new T.Group(),
+        m = bake(rig('halley'));
+      m.scale.setScalar(0.85);
+      g.add(m);
+      g.position.set(0, this.place.chair[1] + 1.1, this.place.chair[2] + 0.2);
+      this.row.add(g);
+      this.guests.push({
+        g,
+        who: 8,
+        ph: 0,
+        y: 0,
+        vy: 0,
+        b: this.place.chair[1] + 1.1,
+      });
+    }
+    this.streak.scale.setScalar(0.45 + playing * 0.17);
+    this.uStreak.value = 0.55 + playing * 0.11;
+    this.streak.position.set(-50 + playing * 3, 12 + playing * 0.9, -170);
   }
-  wave(x: number, z: number, amp: number, sp = 15, wid = 1.6, life = 1.6) { this.waves.push({ x, z, amp, sp, wid, t: 0, life }); if (this.waves.length > 9) this.waves.shift(); }
-  lift(x: number, z: number) { let y = 0; for (const w of this.waves) { const d = hyp(x - w.x, z - w.z) - w.sp * w.t; if (d > w.wid || d < -w.wid * 3) continue; const u = d > 0 ? 1 - d / w.wid : 1 + d / (w.wid * 3), f = 1 / (1 + 0.05 * w.sp * w.t); y += w.amp * f * u * u * (d > 0 ? 1 : Math.cos((-d / w.wid) * 2.6)) * (1 - w.t / w.life); } return y; }
-  crater(x: number, z: number, r: number, p: number) { for (const t of this.list) { const d = hyp(t.x - x, t.z - z); if (d >= r * 1.5 || t.hole) continue; const u = d / r; t.to = Math.min(t.to, u < 1 ? -(0.32 + 0.5 * p) * (1 - u * u) - t.j * 0.08 : 0) + (u > 0.85 && u < 1.45 ? 0.16 * t.j * (1 + p) : 0); const k = (u < 1 ? 0.3 * u : 0.16) * (0.4 + t.j); t.tox += ((t.z - z) / (d + 0.3)) * k; t.toz -= ((t.x - x) / (d + 0.3)) * k; t.ch = Math.max(t.ch, clamp(1.45 - u, 0, 1)); t.gl = Math.max(t.gl, clamp(1.35 - u, 0, 1) * 1.4); } }
-  jump(x: number, z: number, p: number) { for (const s of this.seats) { const d = hyp(s.x - x, s.z - z); s.hop = d / 17; s.hv = (2.5 + 6 * p) * Math.max(0.2, 1.2 - d / 40) * s.k; } for (const q of this.guests) q.vy = 3 + 4 * p; this.excite = 1; }
-  reset(hole: boolean) { this.hole = hole; this.waves = []; for (const t of this.list) { Object.assign(t, { to: 0, tox: 0, toz: 0, ch: 0, gl: 0 }); if (hole && t.hole) { t.to = -3.2 - t.j; t.tox = (t.j - 0.5) * 0.6; } } this.pit.visible = hole; }
-  state() { return this.list.map((t) => [t.to, t.tox, t.toz, t.ch, t.gl]); }
-  restore(s: number[][]) { this.list.forEach((t, i) => { [t.to, t.tox, t.toz, t.ch, t.gl] = s[i]; t.y = t.to; t.tx = t.tox; t.tz = t.toz; }); this.waves = []; }
-  update(now: number, dt: number, adt: number, hot: number, flying: boolean, cx: number, cz: number, alive: boolean) {
-    const { M, Q, Q2, E, P, S, A } = this; for (const w of this.waves) w.t += adt || dt * 0.15; this.waves = this.waves.filter((w) => w.t < w.life); const rum = hot > 0.6 && flying ? (hot - 0.6) * 0.05 : 0, a = this.at.array as Float32Array, k = 1 - Math.exp(-14 * adt), cool = 1 - Math.exp(-0.55 * adt); S.set(1, 1, 1);
-    for (let i = 0; i < COUNT; i++) { const t = this.list[i]; t.y += (t.to - t.y) * k; t.tx += (t.tox - t.tx) * k; t.tz += (t.toz - t.tz) * k; t.gl += (t.ch * 0.16 - t.gl) * cool; const y = this.lift(t.x, t.z), y2 = y ? this.lift(t.x + 0.4, t.z) - y : 0, y3 = y ? this.lift(t.x, t.z + 0.4) - y : 0; E.set(t.tx + y3 * 1.4, 0, t.tz - y2 * 1.4); Q.setFromEuler(E); M.compose(P.set(t.x, t.h + t.y + y * (0.75 + t.j * 0.5) + (rum ? Math.sin(now * 60 + t.j * 40) * rum * t.j : 0), t.z), Q, S); this.tiles.setMatrixAt(i, M); const o = i * 4; a[o] = t.base; a[o + 1] = t.ch; a[o + 2] = t.gl; a[o + 3] = 0; }
-    this.tiles.instanceMatrix.needsUpdate = true; this.at.needsUpdate = true; for (let i = 0; i < 25; i++) { const x = (i - 12) * 0.46, y = this.lift(x, 0), gone = this.hole && Math.abs(x) < HOLE; E.set(y * 0.4, i, y * 0.25); Q.setFromEuler(E); M.compose(P.set(x, y * 1.3 - (gone ? 5 : 0), 0), Q, S.set(1, (1 + (i % 12 === 0 ? 0.5 : 0) + (i % 3) * 0.06) * this.place.net[1], 1)); this.stones.setMatrixAt(i, M); } this.stones.instanceMatrix.needsUpdate = true;
+  wave(x: number, z: number, amp: number, sp = 15, wid = 1.6, life = 1.6) {
+    this.waves.push({ x, z, amp, sp, wid, t: 0, life });
+    if (this.waves.length > 9) this.waves.shift();
+  }
+  lift(x: number, z: number) {
+    let y = 0;
+    for (const w of this.waves) {
+      const d = hyp(x - w.x, z - w.z) - w.sp * w.t;
+      if (d > w.wid || d < -w.wid * 3) continue;
+      const u = d > 0 ? 1 - d / w.wid : 1 + d / (w.wid * 3),
+        f = 1 / (1 + 0.05 * w.sp * w.t);
+      y +=
+        w.amp *
+        f *
+        u *
+        u *
+        (d > 0 ? 1 : Math.cos((-d / w.wid) * 2.6)) *
+        (1 - w.t / w.life);
+    }
+    return y;
+  }
+  crater(x: number, z: number, r: number, p: number) {
+    for (const t of this.list) {
+      const d = hyp(t.x - x, t.z - z);
+      if (d >= r * 1.5 || t.hole) continue;
+      const u = d / r;
+      t.to =
+        Math.min(
+          t.to,
+          u < 1 ? -(0.32 + 0.5 * p) * (1 - u * u) - t.j * 0.08 : 0,
+        ) + (u > 0.85 && u < 1.45 ? 0.16 * t.j * (1 + p) : 0);
+      const k = (u < 1 ? 0.3 * u : 0.16) * (0.4 + t.j);
+      t.tox += ((t.z - z) / (d + 0.3)) * k;
+      t.toz -= ((t.x - x) / (d + 0.3)) * k;
+      t.ch = Math.max(t.ch, clamp(1.45 - u, 0, 1));
+      t.gl = Math.max(t.gl, clamp(1.35 - u, 0, 1) * 1.4);
+    }
+  }
+  jump(x: number, z: number, p: number) {
+    for (const s of this.seats) {
+      const d = hyp(s.x - x, s.z - z);
+      s.hop = d / 17;
+      s.hv = (2.5 + 6 * p) * Math.max(0.2, 1.2 - d / 40) * s.k;
+    }
+    for (const q of this.guests) q.vy = 3 + 4 * p;
+    this.excite = 1;
+  }
+  reset(hole: boolean) {
+    this.hole = hole;
+    this.waves = [];
+    for (const t of this.list) {
+      Object.assign(t, { to: 0, tox: 0, toz: 0, ch: 0, gl: 0 });
+      if (hole && t.hole) {
+        t.to = -3.2 - t.j;
+        t.tox = (t.j - 0.5) * 0.6;
+      }
+    }
+    this.pit.visible = hole;
+  }
+  state() {
+    return this.list.map((t) => [t.to, t.tox, t.toz, t.ch, t.gl]);
+  }
+  restore(s: number[][]) {
+    this.list.forEach((t, i) => {
+      [t.to, t.tox, t.toz, t.ch, t.gl] = s[i];
+      t.y = t.to;
+      t.tx = t.tox;
+      t.tz = t.toz;
+    });
+    this.waves = [];
+  }
+  update(
+    now: number,
+    dt: number,
+    adt: number,
+    hot: number,
+    flying: boolean,
+    cx: number,
+    cz: number,
+    alive: boolean,
+  ) {
+    const { M, Q, Q2, E, P, S, A } = this;
+    for (const w of this.waves) w.t += adt || dt * 0.15;
+    this.waves = this.waves.filter((w) => w.t < w.life);
+    const rum = hot > 0.6 && flying ? (hot - 0.6) * 0.05 : 0,
+      a = this.at.array as Float32Array,
+      k = 1 - Math.exp(-14 * adt),
+      cool = 1 - Math.exp(-0.55 * adt);
+    S.set(1, 1, 1);
+    for (let i = 0; i < COUNT; i++) {
+      const t = this.list[i];
+      t.y += (t.to - t.y) * k;
+      t.tx += (t.tox - t.tx) * k;
+      t.tz += (t.toz - t.tz) * k;
+      t.gl += (t.ch * 0.16 - t.gl) * cool;
+      const y = this.lift(t.x, t.z),
+        y2 = y ? this.lift(t.x + 0.4, t.z) - y : 0,
+        y3 = y ? this.lift(t.x, t.z + 0.4) - y : 0;
+      E.set(t.tx + y3 * 1.4, 0, t.tz - y2 * 1.4);
+      Q.setFromEuler(E);
+      M.compose(
+        P.set(
+          t.x,
+          t.h +
+            t.y +
+            y * (0.75 + t.j * 0.5) +
+            (rum ? Math.sin(now * 60 + t.j * 40) * rum * t.j : 0),
+          t.z,
+        ),
+        Q,
+        S,
+      );
+      this.tiles.setMatrixAt(i, M);
+      const o = i * 4;
+      a[o] = t.base;
+      a[o + 1] = t.ch;
+      a[o + 2] = t.gl;
+      a[o + 3] = 0;
+    }
+    this.tiles.instanceMatrix.needsUpdate = true;
+    this.at.needsUpdate = true;
+    for (let i = 0; i < 25; i++) {
+      const x = (i - 12) * 0.46,
+        y = this.lift(x, 0),
+        gone = this.hole && Math.abs(x) < HOLE;
+      E.set(y * 0.4, i, y * 0.25);
+      Q.setFromEuler(E);
+      M.compose(
+        P.set(x, y * 1.3 - (gone ? 5 : 0), 0),
+        Q,
+        S.set(
+          1,
+          (1 + (i % 12 === 0 ? 0.5 : 0) + (i % 3) * 0.06) * this.place.net[1],
+          1,
+        ),
+      );
+      this.stones.setMatrixAt(i, M);
+    }
+    this.stones.instanceMatrix.needsUpdate = true;
     // every head follows the comet; the hotter it is, the higher they bounce
-    this.excite += ((alive ? hot : 0.6) - this.excite) * (1 - Math.exp(-2 * dt)); const beat = now * (5 + hot * 7); this.seats.forEach((s, i) => { if (s.hop >= 0) { s.hop -= adt; if (s.hop < 0) s.vy = s.hv; } s.vy -= 9 * adt; s.y0 += s.vy * adt; if (s.y0 < 0) { s.y0 = 0; s.vy = 0; } const bob = Math.max(0, Math.sin(beat + s.ph)) * 0.32 * this.excite * s.k; Q.setFromAxisAngle(UP, Math.atan2(cx - s.x, cz - s.z)); if (s.y0 > 0.1) { Q2.setFromAxisAngle(A, s.y0 * 0.7 * s.k); Q.multiply(Q2); } M.compose(P.set(s.x, s.y + bob + s.y0, s.z), Q, S.set(s.r, s.r * this.tall * (1 + bob * 0.4), s.r)); this.crowd.setMatrixAt(i, M); }); this.crowd.instanceMatrix.needsUpdate = true;
-    for (const q of this.guests) { q.vy -= 9 * adt; q.y = Math.max(0, q.y + q.vy * adt); if (q.y === 0) q.vy = Math.max(0, q.vy); const b = Math.abs(Math.sin(now * 3 + q.ph)) * 0.12 * (0.4 + this.excite * 2); q.g.position.y = q.b + q.y + b; q.g.rotation.y = Math.atan2(cx - q.g.position.x, cz + 13 + (q.who === 8 ? 6 : 0)); q.g.scale.set(1 - b * 0.3, 1 + b * 0.5, 1 - b * 0.3); } this.uBeam.value = 0.8 + 0.12 * Math.sin(now * 1.3);
+    this.excite +=
+      ((alive ? hot : 0.6) - this.excite) * (1 - Math.exp(-2 * dt));
+    const beat = now * (5 + hot * 7);
+    this.seats.forEach((s, i) => {
+      if (s.hop >= 0) {
+        s.hop -= adt;
+        if (s.hop < 0) s.vy = s.hv;
+      }
+      s.vy -= 9 * adt;
+      s.y0 += s.vy * adt;
+      if (s.y0 < 0) {
+        s.y0 = 0;
+        s.vy = 0;
+      }
+      const bob = Math.max(0, Math.sin(beat + s.ph)) * 0.32 * this.excite * s.k;
+      Q.setFromAxisAngle(UP, Math.atan2(cx - s.x, cz - s.z));
+      if (s.y0 > 0.1) {
+        Q2.setFromAxisAngle(A, s.y0 * 0.7 * s.k);
+        Q.multiply(Q2);
+      }
+      M.compose(
+        P.set(s.x, s.y + bob + s.y0, s.z),
+        Q,
+        S.set(s.r, s.r * this.tall * (1 + bob * 0.4), s.r),
+      );
+      this.crowd.setMatrixAt(i, M);
+    });
+    this.crowd.instanceMatrix.needsUpdate = true;
+    for (const q of this.guests) {
+      q.vy -= 9 * adt;
+      q.y = Math.max(0, q.y + q.vy * adt);
+      if (q.y === 0) q.vy = Math.max(0, q.vy);
+      const b =
+        Math.abs(Math.sin(now * 3 + q.ph)) * 0.12 * (0.4 + this.excite * 2);
+      q.g.position.y = q.b + q.y + b;
+      q.g.rotation.y = Math.atan2(
+        cx - q.g.position.x,
+        cz + 13 + (q.who === 8 ? 6 : 0),
+      );
+      q.g.scale.set(1 - b * 0.3, 1 + b * 0.5, 1 - b * 0.3);
+    }
+    this.uBeam.value = 0.8 + 0.12 * Math.sin(now * 1.3);
   }
 }

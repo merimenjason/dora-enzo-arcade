@@ -2,24 +2,48 @@
 
 /** A trick is a habit with a hole in it. Each one has its own few lines in the rules, its own tell in the drawing, and one
  *  thing the hand does about it (weakAim in halley-game.ts names it). */
-export type Trick = 'flop' | 'guess' | 'dents' | 'gap' | 'dark' | 'spin' | 'hole' | 'orbit' | 'heavy' | 'backhand' | 'borrow';
+export type Trick =
+  | 'flop'
+  | 'guess'
+  | 'dents'
+  | 'gap'
+  | 'dark'
+  | 'spin'
+  | 'hole'
+  | 'orbit'
+  | 'heavy'
+  | 'backhand'
+  | 'borrow';
 
 export interface Rival {
-  id: string; name: string; /** for the row of nine on the card */ short: string; tricks: Trick[];
+  id: string;
+  name: string;
+  /** for the row of nine on the card */ short: string;
+  tricks: Trick[];
   /** m/s, seconds before a move, metres of clean reach and of the lunge past it */
-  speed: number; react: number; reach: number; lunge: number;
+  speed: number;
+  react: number;
+  reach: number;
+  lunge: number;
   /** share of that speed he keeps running to the net or away from it */
   fwd: number;
   /** seconds on the floor after a lunge; how long the high ball that comes of it hangs */
-  down: number; lob: number;
+  down: number;
+  lob: number;
   /** the heat at which it starts to be too much, and how fast it flies here (more is slower) */
-  grit: number; pace: number;
+  grit: number;
+  pace: number;
   /** share of returns played to your open side; how wide; share of big ones and of drops */
-  cross: number; wide: number; puff: number; drop: number;
+  cross: number;
+  wide: number;
+  puff: number;
+  drop: number;
   /** how near every return is kept: 1 is just within reach of somebody `grace` seconds late */
-  fair: number; grace: number;
+  fair: number;
+  grace: number;
   /** how early he runs, in metres off the middle, and what a wrong guess costs in seconds */
-  cheat?: number; turn?: number;
+  cheat?: number;
+  turn?: number;
   /** metres more that he throws himself for a smash: the later ones do not lie down for one */
   save: number;
   /** points to win, 6 if not given */
@@ -32,31 +56,320 @@ export interface Rival {
   heavy?: number;
   /** what he taught you, on the card after you beat him, and the way to beat him, shown once you have lost two points */
   /** the habit is hidden for this many hits, and for this many more by match point (6 if not given) */
-  wait?: number; grow?: number; /** Halley: how often she is already past the middle when it comes to be hit */ early?: number;
-  mate?: boolean; line: string; tip: string;
+  wait?: number;
+  grow?: number;
+  /** Halley: how often she is already past the middle when it comes to be hit */ early?: number;
+  mate?: boolean;
+  line: string;
+  tip: string;
 }
 
 export const RIVALS: Rival[] = [
-  { id: 'gulp', name: 'GULP', short: 'Gulp', tricks: ['flop'], guts: 2.4, speed: 5.4, react: 0.26, reach: 1.25, lunge: 1.5, save: 0, fwd: 0.5, down: 1.25, lob: 1.95, grit: 13, pace: 1, cross: 0.7, wide: 0.78, puff: 0.24, drop: 0, fair: 0.98, grace: 0.34, line: 'Short ones. Every time. My poor belly.', tip: 'He belly-flops on short ones' },
-  { id: 'stilts', name: 'STILTS', short: 'Stilts', tricks: ['guess'], guts: 2.8, speed: 7.2, react: 0.2, reach: 1.3, lunge: 1.0, save: 0.6, fwd: 1, down: 0.95, lob: 1.85, grit: 13.5, pace: 0.93, cross: 0.62, wide: 0.9, puff: 0, drop: 0.3, fair: 0.98, grace: 0.3, cheat: 3.3, turn: 0.55, line: 'I was sure you would go the other way.', tip: 'Watch where he runs. Hit where he was' },
-  { id: 'quarry', name: 'QUARRY', short: 'Quarry', tricks: ['dents', 'heavy'], guts: 3, heavy: 0.3, speed: 4.0, react: 0.36, reach: 1.4, lunge: 0.9, save: 0.4, fwd: 1, down: 1.25, lob: 1.95, grit: 13, pace: 0.94, cross: 0.45, wide: 0.8, puff: 0, drop: 0.06, fair: 0.95, grace: 0.36, line: 'You broke my floor. Nobody breaks my floor.', tip: 'Hit the slab that has come loose' },
-  { id: 'twins', name: 'THE TWINS', short: 'Twins', tricks: ['gap'], guts: 2.4, speed: 6.6, react: 0.2, reach: 1.7, lunge: 0.9, save: 1, fwd: 1, down: 1.0, lob: 1.85, grit: 13, pace: 1.03, cross: 0.6, wide: 0.95, puff: 0, drop: 0.12, fair: 1.0, grace: 0.34, mate: true, line: 'It was yours. No, it was yours.', tip: 'Left, right, then through the middle' },
-  { id: 'eclipse', name: 'MADAM ECLIPSE', short: 'Eclipse', tricks: ['dark'], help: 1.5, guts: 2.8, speed: 6.4, react: 0.2, reach: 1.45, lunge: 1.0, save: 1, fwd: 1, down: 1.0, lob: 1.85, grit: 12, pace: 1.14, cross: 0.6, wide: 0.75, puff: 0, drop: 0.1, fair: 0.92, grace: 0.37, line: 'You looked at the floor. How clever.', tip: 'Her light has no shadow. Hit the light' },
-  { id: 'champion', name: 'THE OLD CHAMPION', short: 'Champion', tricks: ['spin'], help: 1.5, guts: 2.8, speed: 5.6, react: 0.24, reach: 1.5, lunge: 0.9, save: 1.4, fwd: 1, down: 1.5, lob: 1.95, grit: 13.5, pace: 0.86, cross: 0.55, wide: 0.86, puff: 0, drop: 0.08, fair: 0.95, grace: 0.32, line: 'I held her backhand for one second. Plant your feet, late. Like this.', tip: 'He leans one way. Hit the other side' },
-  { id: 'tide', name: 'LOW TIDE', short: 'Low Tide', wait: 3, tricks: ['hole', 'heavy'], help: 1.25, guts: 3, speed: 8.6, react: 0.18, reach: 1.35, lunge: 1.0, save: 1.6, fwd: 0.28, down: 1.0, lob: 1.85, grit: 14, pace: 0.93, cross: 0.6, wide: 0.92, puff: 0, drop: 0.12, heavy: 0.2, fair: 1.0, grace: 0.28, line: 'Sideways I am perfect. Sideways.', tip: 'She only runs sideways. Short to a corner, then deep' },
-  { id: 'gulp2', name: 'GULP AGAIN', short: 'Gulp again', tricks: ['borrow', 'heavy'], guts: 2.8, speed: 7.0, react: 0.18, reach: 1.35, lunge: 1.0, save: 2.2, fwd: 1, down: 1.0, lob: 1.8, grit: 13.5, pace: 0.88, cross: 0.65, wide: 0.9, puff: 0, drop: 0.12, heavy: 0.24, fair: 1.05, grace: 0.24, cheat: 3.3, turn: 0.4, line: 'I trained all year for that. Go on. She is waiting.', tip: 'See whose trick he is using' },
-  { id: 'halley', name: 'HALLEY', short: 'Halley', need: 7, tricks: ['orbit'], guts: 2.8, speed: 7.6, react: 0.14, reach: 1.7, lunge: 1.0, save: 3, fwd: 1, down: 0.8, lob: 1.6, grit: 13, pace: 1.02, cross: 0.6, wide: 0.82, puff: 0, drop: 0.14, heavy: 0.12, fair: 1.1, grace: 0.2, turn: 0.4, line: 'I only come this way once in a long while. I am glad it was you.', tip: 'Hit where she has just come from' },
+  {
+    id: 'gulp',
+    name: 'GULP',
+    short: 'Gulp',
+    tricks: ['flop'],
+    guts: 2.4,
+    speed: 5.4,
+    react: 0.26,
+    reach: 1.25,
+    lunge: 1.5,
+    save: 0,
+    fwd: 0.5,
+    down: 1.25,
+    lob: 1.95,
+    grit: 13,
+    pace: 1,
+    cross: 0.7,
+    wide: 0.78,
+    puff: 0.24,
+    drop: 0,
+    fair: 0.98,
+    grace: 0.34,
+    line: 'Short ones. Every time. My poor belly.',
+    tip: 'He belly-flops on short ones',
+  },
+  {
+    id: 'stilts',
+    name: 'STILTS',
+    short: 'Stilts',
+    tricks: ['guess'],
+    guts: 2.8,
+    speed: 7.2,
+    react: 0.2,
+    reach: 1.3,
+    lunge: 1.0,
+    save: 0.6,
+    fwd: 1,
+    down: 0.95,
+    lob: 1.85,
+    grit: 13.5,
+    pace: 0.93,
+    cross: 0.62,
+    wide: 0.9,
+    puff: 0,
+    drop: 0.3,
+    fair: 0.98,
+    grace: 0.3,
+    cheat: 3.3,
+    turn: 0.55,
+    line: 'I was sure you would go the other way.',
+    tip: 'Watch where he runs. Hit where he was',
+  },
+  {
+    id: 'quarry',
+    name: 'QUARRY',
+    short: 'Quarry',
+    tricks: ['dents', 'heavy'],
+    guts: 3,
+    heavy: 0.3,
+    speed: 4.0,
+    react: 0.36,
+    reach: 1.4,
+    lunge: 0.9,
+    save: 0.4,
+    fwd: 1,
+    down: 1.25,
+    lob: 1.95,
+    grit: 13,
+    pace: 0.94,
+    cross: 0.45,
+    wide: 0.8,
+    puff: 0,
+    drop: 0.06,
+    fair: 0.95,
+    grace: 0.36,
+    line: 'You broke my floor. Nobody breaks my floor.',
+    tip: 'Hit the slab that has come loose',
+  },
+  {
+    id: 'twins',
+    name: 'THE TWINS',
+    short: 'Twins',
+    tricks: ['gap'],
+    guts: 2.4,
+    speed: 6.6,
+    react: 0.2,
+    reach: 1.7,
+    lunge: 0.9,
+    save: 1,
+    fwd: 1,
+    down: 1.0,
+    lob: 1.85,
+    grit: 13,
+    pace: 1.03,
+    cross: 0.6,
+    wide: 0.95,
+    puff: 0,
+    drop: 0.12,
+    fair: 1.0,
+    grace: 0.34,
+    mate: true,
+    line: 'It was yours. No, it was yours.',
+    tip: 'Left, right, then through the middle',
+  },
+  {
+    id: 'eclipse',
+    name: 'MADAM ECLIPSE',
+    short: 'Eclipse',
+    tricks: ['dark'],
+    help: 1.5,
+    guts: 2.8,
+    speed: 6.4,
+    react: 0.2,
+    reach: 1.45,
+    lunge: 1.0,
+    save: 1,
+    fwd: 1,
+    down: 1.0,
+    lob: 1.85,
+    grit: 12,
+    pace: 1.14,
+    cross: 0.6,
+    wide: 0.75,
+    puff: 0,
+    drop: 0.1,
+    fair: 0.92,
+    grace: 0.37,
+    line: 'You looked at the floor. How clever.',
+    tip: 'Her light has no shadow. Hit the light',
+  },
+  {
+    id: 'champion',
+    name: 'THE OLD CHAMPION',
+    short: 'Champion',
+    tricks: ['spin'],
+    help: 1.5,
+    guts: 2.8,
+    speed: 5.6,
+    react: 0.24,
+    reach: 1.5,
+    lunge: 0.9,
+    save: 1.4,
+    fwd: 1,
+    down: 1.5,
+    lob: 1.95,
+    grit: 13.5,
+    pace: 0.86,
+    cross: 0.55,
+    wide: 0.86,
+    puff: 0,
+    drop: 0.08,
+    fair: 0.95,
+    grace: 0.32,
+    line: 'I held her backhand for one second. Plant your feet, late. Like this.',
+    tip: 'He leans one way. Hit the other side',
+  },
+  {
+    id: 'tide',
+    name: 'LOW TIDE',
+    short: 'Low Tide',
+    wait: 3,
+    tricks: ['hole', 'heavy'],
+    help: 1.25,
+    guts: 3,
+    speed: 8.6,
+    react: 0.18,
+    reach: 1.35,
+    lunge: 1.0,
+    save: 1.6,
+    fwd: 0.28,
+    down: 1.0,
+    lob: 1.85,
+    grit: 14,
+    pace: 0.93,
+    cross: 0.6,
+    wide: 0.92,
+    puff: 0,
+    drop: 0.12,
+    heavy: 0.2,
+    fair: 1.0,
+    grace: 0.28,
+    line: 'Sideways I am perfect. Sideways.',
+    tip: 'She only runs sideways. Short to a corner, then deep',
+  },
+  {
+    id: 'gulp2',
+    name: 'GULP AGAIN',
+    short: 'Gulp again',
+    tricks: ['borrow', 'heavy'],
+    guts: 2.8,
+    speed: 7.0,
+    react: 0.18,
+    reach: 1.35,
+    lunge: 1.0,
+    save: 2.2,
+    fwd: 1,
+    down: 1.0,
+    lob: 1.8,
+    grit: 13.5,
+    pace: 0.88,
+    cross: 0.65,
+    wide: 0.9,
+    puff: 0,
+    drop: 0.12,
+    heavy: 0.24,
+    fair: 1.05,
+    grace: 0.24,
+    cheat: 3.3,
+    turn: 0.4,
+    line: 'I trained all year for that. Go on. She is waiting.',
+    tip: 'See whose trick he is using',
+  },
+  {
+    id: 'halley',
+    name: 'HALLEY',
+    short: 'Halley',
+    need: 7,
+    tricks: ['orbit'],
+    guts: 2.8,
+    speed: 7.6,
+    react: 0.14,
+    reach: 1.7,
+    lunge: 1.0,
+    save: 3,
+    fwd: 1,
+    down: 0.8,
+    lob: 1.6,
+    grit: 13,
+    pace: 1.02,
+    cross: 0.6,
+    wide: 0.82,
+    puff: 0,
+    drop: 0.14,
+    heavy: 0.12,
+    fair: 1.1,
+    grace: 0.2,
+    turn: 0.4,
+    line: 'I only come this way once in a long while. I am glad it was you.',
+    tip: 'Hit where she has just come from',
+  },
 ];
 export const LAST = RIVALS.length - 1;
 
-export interface Item { id: string; name: string; what: string; cost: number; /** on the shelf once this rival is beaten */ after: number }
+export interface Item {
+  id: string;
+  name: string;
+  what: string;
+  cost: number;
+  /** on the shelf once this rival is beaten */ after: number;
+}
 export const SHOP: Item[] = [
-  { id: 'boots', name: 'SPRING BOOTS', what: 'once a point, a dive you can aim', cost: 80, after: -1 },
-  { id: 'pan', name: 'BIG PAN', what: 'Space in the gold: a hard drive', cost: 220, after: -1 },
-  { id: 'furnace', name: 'FURNACE BAT', what: 'your hits scald: they give way sooner', cost: 380, after: 0 },
-  { id: 'eye', name: 'HERON EYE', what: 'a bigger gold middle', cost: 500, after: 1 },
-  { id: 'hammer', name: 'STONE HAMMER', what: 'smashes land in half the time', cost: 620, after: 2 },
-  { id: 'enzo', name: 'ENZO', what: 'saves you, twice a match', cost: 740, after: 3 },
-  { id: 'tea', name: 'MOON TEA', what: 'the comet starts out slower', cost: 860, after: 4 },
-  { id: 'wind', name: 'SECOND WIND', what: 'the point that beats you is played again, once', cost: 980, after: 5 },
+  {
+    id: 'boots',
+    name: 'SPRING BOOTS',
+    what: 'once a point, a dive you can aim',
+    cost: 80,
+    after: -1,
+  },
+  {
+    id: 'pan',
+    name: 'BIG PAN',
+    what: 'Space in the gold: a hard drive',
+    cost: 220,
+    after: -1,
+  },
+  {
+    id: 'furnace',
+    name: 'FURNACE BAT',
+    what: 'your hits scald: they give way sooner',
+    cost: 380,
+    after: 0,
+  },
+  {
+    id: 'eye',
+    name: 'HERON EYE',
+    what: 'a bigger gold middle',
+    cost: 500,
+    after: 1,
+  },
+  {
+    id: 'hammer',
+    name: 'STONE HAMMER',
+    what: 'smashes land in half the time',
+    cost: 620,
+    after: 2,
+  },
+  {
+    id: 'enzo',
+    name: 'ENZO',
+    what: 'saves you, twice a match',
+    cost: 740,
+    after: 3,
+  },
+  {
+    id: 'tea',
+    name: 'MOON TEA',
+    what: 'the comet starts out slower',
+    cost: 860,
+    after: 4,
+  },
+  {
+    id: 'wind',
+    name: 'SECOND WIND',
+    what: 'the point that beats you is played again, once',
+    cost: 980,
+    after: 5,
+  },
 ];

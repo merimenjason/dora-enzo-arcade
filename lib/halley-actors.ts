@@ -2,93 +2,1027 @@
 // point can end has its own little scene here, for whichever side it happens to.
 import * as T from 'three/webgpu';
 import { uniform, vec3, vertexColor } from 'three/tsl';
-import { D, DRAG, GHOST, SPLIT, W, endTime, has, landing, reachOf, type Ev, type Game } from './halley-game.js';
-import { REST, TAU, chin, clamp, lerp, look, rig, uChar, uLit, type Chin, type Pose, type Rig } from './halley-figures.js';
+import {
+  D,
+  DRAG,
+  GHOST,
+  SPLIT,
+  W,
+  endTime,
+  has,
+  landing,
+  reachOf,
+  type Ev,
+  type Game,
+} from './halley-game.js';
+import {
+  REST,
+  TAU,
+  chin,
+  clamp,
+  lerp,
+  look,
+  rig,
+  uChar,
+  uLit,
+  type Chin,
+  type Pose,
+  type Rig,
+} from './halley-figures.js';
 import { bake, type Court } from './halley-court.js';
 import type { Fx } from './halley-fx.js';
 
-const hyp = Math.hypot, r1 = (a = 1) => (Math.random() * 2 - 1) * a, ease = (u: number) => 1 - Math.pow(1 - clamp(u, 0, 1), 3), soft = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-function spring(v: number, s: number, w: number, z: number, d: number, to = 0): [number, number] { const n = Math.max(1, Math.ceil(d / 0.008)); d /= n; for (let i = 0; i < n; i++) { s += ((to - v) * w * w - 2 * z * w * s) * d; v += s * d; } return [v, s]; }
-interface Fall { x: number; y: number; z: number; rx: number; ry: number; rz: number; sq: number; wide: number; sink: number; thrown: number; daze: number; char: number; still: boolean; gone: boolean }
+const hyp = Math.hypot,
+  r1 = (a = 1) => (Math.random() * 2 - 1) * a,
+  ease = (u: number) => 1 - Math.pow(1 - clamp(u, 0, 1), 3),
+  soft = (u: number) => {
+    u = clamp(u, 0, 1);
+    return u * u * (3 - 2 * u);
+  };
+const turn = (a: number, b: number, k: number) =>
+  a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+function spring(
+  v: number,
+  s: number,
+  w: number,
+  z: number,
+  d: number,
+  to = 0,
+): [number, number] {
+  const n = Math.max(1, Math.ceil(d / 0.008));
+  d /= n;
+  for (let i = 0; i < n; i++) {
+    s += ((to - v) * w * w - 2 * z * w * s) * d;
+    v += s * d;
+  }
+  return [v, s];
+}
+interface Fall {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  sq: number;
+  wide: number;
+  sink: number;
+  thrown: number;
+  daze: number;
+  char: number;
+  still: boolean;
+  gone: boolean;
+}
 
 export class Actors {
-  readonly root = new T.Group(); readonly heart = new T.Vector3(); readonly far = new T.Vector3(0, 3, -5); dora: Chin; enzo: Chin; foe!: Rig; /** her light, where she is not */ private twin: T.Mesh | null = null; private skins: { m: T.MeshStandardNodeMaterial; c: T.Color }[] = []; private shade = 0; private tw = 0; private pose: Pose = { ...REST }; private F = { sq: 0, sqv: 0, yaw: 0, sw: 9, land: 9, guts: 9 }; private spinDir = 1; private won = 0;
-  private H = { yaw: Math.PI, foot: 0, sq: 0, sqv: 0, ear: 0, earV: 0, sw: 9, kind: 'hit' as 'hit' | 'smash' | 'flub' | 'brace', sd: 1, wind: 0, char: 0, buy: 9, land: 9, up: 9, cheer: 0, spr: 9 }; private N = { yaw: Math.PI, sq: 0, sqv: 0, sw: 9, save: false, foot: 0, x: 7.4, z: 4.2 };
-  constructor(private fx: Fx) { this.dora = chin('#fff3df', '#ffffff', '#b3122c', true); this.enzo = chin('#7f8691', '#ccd1d8', '#1b1d24', false); this.dora.root.scale.setScalar(0.68); this.root.add(this.dora.root, this.enzo.root); this.setRival('gulp'); }
-  all() { return [this.dora.root, this.enzo.root, this.foe.root, ...(this.twin ? [this.twin] : [])]; }
-  setRival(id: string) { if (this.foe) this.root.remove(this.foe.root); this.foe = rig(id); this.root.add(this.foe.root); this.settle(); if (this.twin) { this.root.remove(this.twin); this.twin.geometry.dispose(); this.twin = null; } this.skins = []; this.shade = 0; if (id !== 'eclipse' && id !== 'gulp2') return; const seen = new Set<unknown>(); this.foe.root.traverse((o) => { const m = (o as T.Mesh).material as T.MeshStandardNodeMaterial; if (m?.color && !seen.has(m)) { seen.add(m); this.skins.push({ m, c: m.color.clone() }); } }); const q: T.Mesh = bake(rig(id)) as T.Mesh, g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: true }); g.colorNode = vertexColor().rgb.mul(0.75).add(vec3(0.42, 0.5, 0.66)); g.opacityNode = this.uTwin; (q as T.Mesh).material = g; q.castShadow = false; q.visible = false; this.twin = q; this.root.add(q); }
-  private uTwin = uniform(0); get light() { return this.twin; }
-  settle() { Object.assign(this.F, { sq: 0, sqv: 0, land: 9, sw: 9, guts: 9 }); this.H.spr = 9; Object.assign(this.H, { char: 0, land: 9, up: 9, sw: 9 }); this.pose = { ...REST }; uChar.value = 0; }
-  on(e: Ev, g: Game) {
-    const H = this.H, F = this.F, h = g.heat; if (e.type === 'call') { H.wind = Math.max(H.wind, 0.01); H.sqv += 5; } else if (e.type === 'touch') { if (e.who === 0) { H.sw = 0; H.kind = e.how === 'brace' ? 'brace' : e.how === 'flub' ? 'flub' : e.sm ? 'smash' : 'hit'; H.sqv += 9 + h * 0.4; H.earV -= 12; } else { F.sw = 0; F.sqv += 9 + h * 0.3; } }
-    else if (e.type === 'hit') { if (e.kind === 'mate') { this.N.sw = 0; this.N.sqv += 12; } else if (e.who === 0) { H.earV += 16; if (e.serve) { H.sw = 0; H.kind = 'hit'; } if (e.a?.x) H.sd = -e.a.x; else H.sd = -H.sd; } else { F.sqv -= 8; if (e.serve) F.sw = 0; } } else if (e.type === 'enzo') this.N.save = e.how === 'save'; else if (e.type === 'tangle' || e.type === 'topple') F.sqv += 8; else if (e.type === 'dive') { H.sqv += 7; H.earV += 10; } else if (e.type === 'slide') { this.fx.puff(g.p.x, 0.1, g.p.z, 8, 0.35, 3); H.sqv += 10; } else if (e.type === 'brace') { H.sqv += 12; this.fx.puff(g.p.x, 0.1, g.p.z, 6, 0.3, 3); } else if (e.type === 'ready') H.cheer = 0; else if (e.type === 'guts') { F.guts = 0; F.sqv += 14; } else if (e.type === 'spring') { H.spr = 0; H.sqv -= 16; H.earV += 18; this.fx.puff(g.p.x, 0.1, g.p.z, 12, 0.4, 4); } else if (e.type === 'slip') { F.sqv += 10; this.fx.puff(g.r.x, 0.1, g.r.z, 10, 0.4, 3); }
+  readonly root = new T.Group();
+  readonly heart = new T.Vector3();
+  readonly far = new T.Vector3(0, 3, -5);
+  dora: Chin;
+  enzo: Chin;
+  foe!: Rig;
+  /** her light, where she is not */ private twin: T.Mesh | null = null;
+  private skins: { m: T.MeshStandardNodeMaterial; c: T.Color }[] = [];
+  private shade = 0;
+  private tw = 0;
+  private pose: Pose = { ...REST };
+  private F = { sq: 0, sqv: 0, yaw: 0, sw: 9, land: 9, guts: 9 };
+  private spinDir = 1;
+  private won = 0;
+  private H = {
+    yaw: Math.PI,
+    foot: 0,
+    sq: 0,
+    sqv: 0,
+    ear: 0,
+    earV: 0,
+    sw: 9,
+    kind: 'hit' as 'hit' | 'smash' | 'flub' | 'brace',
+    sd: 1,
+    wind: 0,
+    char: 0,
+    buy: 9,
+    land: 9,
+    up: 9,
+    cheer: 0,
+    spr: 9,
+  };
+  private N = {
+    yaw: Math.PI,
+    sq: 0,
+    sqv: 0,
+    sw: 9,
+    save: false,
+    foot: 0,
+    x: 7.4,
+    z: 4.2,
+  };
+  constructor(private fx: Fx) {
+    this.dora = chin('#fff3df', '#ffffff', '#b3122c', true);
+    this.enzo = chin('#7f8691', '#ccd1d8', '#1b1d24', false);
+    this.dora.root.scale.setScalar(0.68);
+    this.root.add(this.dora.root, this.enzo.root);
+    this.setRival('gulp');
   }
-  boomed(e: Ev, g: Game) { const how = e.how; this.spinDir = Math.random() > 0.5 ? 1 : -1; this.won = e.side ? 1 : 0; if (!e.side && (how === 'fence' || how === 'burst' || how === 'drag' || how === 'bury')) this.H.char = 1; if (e.side === 1) this.H.cheer = 1; void g; }
-  bought() { this.H.sqv -= 14; this.H.earV += 14; this.H.buy = 0; }
+  all() {
+    return [
+      this.dora.root,
+      this.enzo.root,
+      this.foe.root,
+      ...(this.twin ? [this.twin] : []),
+    ];
+  }
+  setRival(id: string) {
+    if (this.foe) this.root.remove(this.foe.root);
+    this.foe = rig(id);
+    this.root.add(this.foe.root);
+    this.settle();
+    if (this.twin) {
+      this.root.remove(this.twin);
+      this.twin.geometry.dispose();
+      this.twin = null;
+    }
+    this.skins = [];
+    this.shade = 0;
+    if (id !== 'eclipse' && id !== 'gulp2') return;
+    const seen = new Set<unknown>();
+    this.foe.root.traverse((o) => {
+      const m = (o as T.Mesh).material as T.MeshStandardNodeMaterial;
+      if (m?.color && !seen.has(m)) {
+        seen.add(m);
+        this.skins.push({ m, c: m.color.clone() });
+      }
+    });
+    const q: T.Mesh = bake(rig(id)) as T.Mesh,
+      g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: true });
+    g.colorNode = vertexColor()
+      .rgb.mul(0.75)
+      .add(vec3(0.42, 0.5, 0.66));
+    g.opacityNode = this.uTwin;
+    (q as T.Mesh).material = g;
+    q.castShadow = false;
+    q.visible = false;
+    this.twin = q;
+    this.root.add(q);
+  }
+  private uTwin = uniform(0);
+  get light() {
+    return this.twin;
+  }
+  settle() {
+    Object.assign(this.F, { sq: 0, sqv: 0, land: 9, sw: 9, guts: 9 });
+    this.H.spr = 9;
+    Object.assign(this.H, { char: 0, land: 9, up: 9, sw: 9 });
+    this.pose = { ...REST };
+    uChar.value = 0;
+  }
+  on(e: Ev, g: Game) {
+    const H = this.H,
+      F = this.F,
+      h = g.heat;
+    if (e.type === 'call') {
+      H.wind = Math.max(H.wind, 0.01);
+      H.sqv += 5;
+    } else if (e.type === 'touch') {
+      if (e.who === 0) {
+        H.sw = 0;
+        H.kind =
+          e.how === 'brace'
+            ? 'brace'
+            : e.how === 'flub'
+              ? 'flub'
+              : e.sm
+                ? 'smash'
+                : 'hit';
+        H.sqv += 9 + h * 0.4;
+        H.earV -= 12;
+      } else {
+        F.sw = 0;
+        F.sqv += 9 + h * 0.3;
+      }
+    } else if (e.type === 'hit') {
+      if (e.kind === 'mate') {
+        this.N.sw = 0;
+        this.N.sqv += 12;
+      } else if (e.who === 0) {
+        H.earV += 16;
+        if (e.serve) {
+          H.sw = 0;
+          H.kind = 'hit';
+        }
+        if (e.a?.x) H.sd = -e.a.x;
+        else H.sd = -H.sd;
+      } else {
+        F.sqv -= 8;
+        if (e.serve) F.sw = 0;
+      }
+    } else if (e.type === 'enzo') this.N.save = e.how === 'save';
+    else if (e.type === 'tangle' || e.type === 'topple') F.sqv += 8;
+    else if (e.type === 'dive') {
+      H.sqv += 7;
+      H.earV += 10;
+    } else if (e.type === 'slide') {
+      this.fx.puff(g.p.x, 0.1, g.p.z, 8, 0.35, 3);
+      H.sqv += 10;
+    } else if (e.type === 'brace') {
+      H.sqv += 12;
+      this.fx.puff(g.p.x, 0.1, g.p.z, 6, 0.3, 3);
+    } else if (e.type === 'ready') H.cheer = 0;
+    else if (e.type === 'guts') {
+      F.guts = 0;
+      F.sqv += 14;
+    } else if (e.type === 'spring') {
+      H.spr = 0;
+      H.sqv -= 16;
+      H.earV += 18;
+      this.fx.puff(g.p.x, 0.1, g.p.z, 12, 0.4, 4);
+    } else if (e.type === 'slip') {
+      F.sqv += 10;
+      this.fx.puff(g.r.x, 0.1, g.r.z, 10, 0.4, 3);
+    }
+  }
+  boomed(e: Ev, g: Game) {
+    const how = e.how;
+    this.spinDir = Math.random() > 0.5 ? 1 : -1;
+    this.won = e.side ? 1 : 0;
+    if (
+      !e.side &&
+      (how === 'fence' || how === 'burst' || how === 'drag' || how === 'bury')
+    )
+      this.H.char = 1;
+    if (e.side === 1) this.H.cheer = 1;
+    void g;
+  }
+  bought() {
+    this.H.sqv -= 14;
+    this.H.earV += 14;
+    this.H.buy = 0;
+  }
 
   /** where a body is, and how it lies, `t` seconds into the ending that took it */
   private fall(g: Game, side: 0 | 1): Fall {
-    const v = side ? g.r : g.p, t = v.t, E = endTime(g), u = clamp(t / E, 0, 1), s = side ? -1 : 1, dir = this.spinDir, p = g.pow, o: Fall = { x: v.fx, y: 0, z: v.fz, rx: 0, ry: 0, rz: 0, sq: 1, wide: 1, sink: 0, thrown: 1, daze: 0, char: 0, still: false, gone: false }, back = soft((u - 0.72) / 0.28);
+    const v = side ? g.r : g.p,
+      t = v.t,
+      E = endTime(g),
+      u = clamp(t / E, 0, 1),
+      s = side ? -1 : 1,
+      dir = this.spinDir,
+      p = g.pow,
+      o: Fall = {
+        x: v.fx,
+        y: 0,
+        z: v.fz,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        sq: 1,
+        wide: 1,
+        sink: 0,
+        thrown: 1,
+        daze: 0,
+        char: 0,
+        still: false,
+        gone: false,
+      },
+      back = soft((u - 0.72) / 0.28);
     if (g.how === 'fence' || g.how === 'burst') {
-      if (g.last && side) { o.x = lerp(v.fx, 3.2, clamp(t / 1.6, 0, 1)); o.y = 13.5 * t + 1.2 * t * t; o.z = v.fz - 13 * t; o.rx = -t * 9; o.rz = dir * t * 5; o.gone = t > 1.7; return o; }
-      if (side) { // over the fence, into the crowd, and thrown back
-        const a = 0.56; if (u < a) { const k = u / a; o.x = lerp(v.fx, v.fx + dir * 2.5, k); o.z = lerp(v.fz, -17.5, k); o.y = 3.2 * k + 4 * (2.2 + p) * k * (1 - k); o.rx = -k * TAU * 1.5; o.rz = dir * Math.sin(k * 3) * 1.2; } else { const k = (u - a) / (1 - a); o.x = lerp(v.fx + dir * 2.5, v.lx, k); o.z = lerp(-17.5, v.lz, k); o.y = lerp(3.2, 0, k * k) + 4 * 2.6 * k * (1 - k); o.rx = k * TAU; } return o; }
-      const k = clamp(t / (E * 0.92), 0, 1); o.y = 4 * (2.4 + 3.6 * p) * k * (1 - k); o.x = lerp(v.fx, v.lx, k); o.z = lerp(v.fz, v.lz, k); o.rx = -k * TAU * (p > 0.5 ? 2 : 1); o.rz = Math.sin(k * 3.1) * 1.4 * dir; if (k >= 1) o.thrown = 0; return o;
+      if (g.last && side) {
+        o.x = lerp(v.fx, 3.2, clamp(t / 1.6, 0, 1));
+        o.y = 13.5 * t + 1.2 * t * t;
+        o.z = v.fz - 13 * t;
+        o.rx = -t * 9;
+        o.rz = dir * t * 5;
+        o.gone = t > 1.7;
+        return o;
+      }
+      if (side) {
+        // over the fence, into the crowd, and thrown back
+        const a = 0.56;
+        if (u < a) {
+          const k = u / a;
+          o.x = lerp(v.fx, v.fx + dir * 2.5, k);
+          o.z = lerp(v.fz, -17.5, k);
+          o.y = 3.2 * k + 4 * (2.2 + p) * k * (1 - k);
+          o.rx = -k * TAU * 1.5;
+          o.rz = dir * Math.sin(k * 3) * 1.2;
+        } else {
+          const k = (u - a) / (1 - a);
+          o.x = lerp(v.fx + dir * 2.5, v.lx, k);
+          o.z = lerp(-17.5, v.lz, k);
+          o.y = lerp(3.2, 0, k * k) + 4 * 2.6 * k * (1 - k);
+          o.rx = k * TAU;
+        }
+        return o;
+      }
+      const k = clamp(t / (E * 0.92), 0, 1);
+      o.y = 4 * (2.4 + 3.6 * p) * k * (1 - k);
+      o.x = lerp(v.fx, v.lx, k);
+      o.z = lerp(v.fz, v.lz, k);
+      o.rx = -k * TAU * (p > 0.5 ? 2 : 1);
+      o.rz = Math.sin(k * 3.1) * 1.4 * dir;
+      if (k >= 1) o.thrown = 0;
+      return o;
     }
-    if (g.how === 'squash') { const k = ease(t / 0.12); o.sq = lerp(1, 0.16, k); o.wide = lerp(1, 1.55, k); o.thrown = 0.3; o.daze = 1; if (u > 0.72 && !g.last) { o.sq = lerp(0.16, 1, back) + Math.sin(back * 3.1) * 0.35; o.wide = lerp(1.55, 1, back); } return o; }
-    if (g.how === 'drag') { const k = ease(t / 0.35), wall = side ? -11.6 : 9.6; o.z = lerp(v.fz, wall, k); o.y = 1.9 * k - Math.max(0, t - 0.5) * 1.1; o.rx = s * -k * 2.9; o.thrown = 0.5; o.daze = t > 0.35 ? 1 : 0; o.y = Math.max(0.9 * k, o.y); if (!g.last) { o.z = lerp(o.z, v.lz, back); o.y = lerp(o.y, 0, back) + Math.sin(back * 3.1) * 1.4; o.rx = lerp(o.rx, 0, back); o.x = lerp(v.fx, v.lx, back); } return o; }
-    if (g.how === 'bury') { const k = ease(t / 0.1); o.sink = k * (g.last ? 1 : 1 - soft((u - 0.8) / 0.12)); o.thrown = 0; o.daze = 1; o.sq = 1; o.ry = Math.sin(t * 7) * 0.4 * (1 - back); if (u > 0.8 && !g.last) o.y = Math.sin(clamp((u - 0.8) / 0.2, 0, 1) * Math.PI) * 1.7; return o; }
-    if (g.how === 'skid') { const k = clamp(t / (E * 0.8), 0, 1); o.y = 4 * (2.2 + 2.2 * p) * k * (1 - k); o.x = lerp(v.fx, v.lx, k); o.z = lerp(v.fz, v.lz, k); o.ry = k * TAU * 3 * dir; o.sq = k >= 1 ? 0.6 + 0.4 * soft((u - 0.8) / 0.2) : 1.12; o.thrown = k < 1 ? 1 : 0.2; o.daze = 1; return o; }
-    if (g.how === 'sky' || g.how === 'home') { o.thrown = 0; o.rx = -0.35 * ease(t / 0.4); o.still = true; return o; } if (g.how === 'hole') { o.thrown = 0; o.daze = 0; o.rx = 0.4 * ease(t / 0.3); o.sq = 1 - 0.12 * ease(t / 0.3); o.still = true; return o; } if (g.how === 'out') { o.thrown = 0; o.rx = 0.25; o.rz = Math.sin(t * 13) * 0.1; o.still = true; return o; }
+    if (g.how === 'squash') {
+      const k = ease(t / 0.12);
+      o.sq = lerp(1, 0.16, k);
+      o.wide = lerp(1, 1.55, k);
+      o.thrown = 0.3;
+      o.daze = 1;
+      if (u > 0.72 && !g.last) {
+        o.sq = lerp(0.16, 1, back) + Math.sin(back * 3.1) * 0.35;
+        o.wide = lerp(1.55, 1, back);
+      }
+      return o;
+    }
+    if (g.how === 'drag') {
+      const k = ease(t / 0.35),
+        wall = side ? -11.6 : 9.6;
+      o.z = lerp(v.fz, wall, k);
+      o.y = 1.9 * k - Math.max(0, t - 0.5) * 1.1;
+      o.rx = s * -k * 2.9;
+      o.thrown = 0.5;
+      o.daze = t > 0.35 ? 1 : 0;
+      o.y = Math.max(0.9 * k, o.y);
+      if (!g.last) {
+        o.z = lerp(o.z, v.lz, back);
+        o.y = lerp(o.y, 0, back) + Math.sin(back * 3.1) * 1.4;
+        o.rx = lerp(o.rx, 0, back);
+        o.x = lerp(v.fx, v.lx, back);
+      }
+      return o;
+    }
+    if (g.how === 'bury') {
+      const k = ease(t / 0.1);
+      o.sink = k * (g.last ? 1 : 1 - soft((u - 0.8) / 0.12));
+      o.thrown = 0;
+      o.daze = 1;
+      o.sq = 1;
+      o.ry = Math.sin(t * 7) * 0.4 * (1 - back);
+      if (u > 0.8 && !g.last)
+        o.y = Math.sin(clamp((u - 0.8) / 0.2, 0, 1) * Math.PI) * 1.7;
+      return o;
+    }
+    if (g.how === 'skid') {
+      const k = clamp(t / (E * 0.8), 0, 1);
+      o.y = 4 * (2.2 + 2.2 * p) * k * (1 - k);
+      o.x = lerp(v.fx, v.lx, k);
+      o.z = lerp(v.fz, v.lz, k);
+      o.ry = k * TAU * 3 * dir;
+      o.sq = k >= 1 ? 0.6 + 0.4 * soft((u - 0.8) / 0.2) : 1.12;
+      o.thrown = k < 1 ? 1 : 0.2;
+      o.daze = 1;
+      return o;
+    }
+    if (g.how === 'sky' || g.how === 'home') {
+      o.thrown = 0;
+      o.rx = -0.35 * ease(t / 0.4);
+      o.still = true;
+      return o;
+    }
+    if (g.how === 'hole') {
+      o.thrown = 0;
+      o.daze = 0;
+      o.rx = 0.4 * ease(t / 0.3);
+      o.sq = 1 - 0.12 * ease(t / 0.3);
+      o.still = true;
+      return o;
+    }
+    if (g.how === 'out') {
+      o.thrown = 0;
+      o.rx = 0.25;
+      o.rz = Math.sin(t * 13) * 0.1;
+      o.still = true;
+      return o;
+    }
     // clean past an outstretched paw: full length on the floor, nose first
-    { const k = ease(t / 0.28); o.x = lerp(v.fx, v.lx, k); o.z = lerp(v.fz, v.lz, k); o.y = 0.5 * Math.sin(clamp(t / 0.28, 0, 1) * Math.PI); const up = soft((u - 0.7) / 0.3), dx = v.lx - v.fx, tilt = s * (side ? 1 : 1); o.rx = 1.35 * k * (1 - up); o.rz = clamp(-dx * 0.35, -0.6, 0.6) * k * (1 - up) * tilt; o.thrown = 0.6 * (1 - k) + 0.15 * (1 - up); o.daze = up > 0 ? 0.4 : 0; return o; }
+    {
+      const k = ease(t / 0.28);
+      o.x = lerp(v.fx, v.lx, k);
+      o.z = lerp(v.fz, v.lz, k);
+      o.y = 0.5 * Math.sin(clamp(t / 0.28, 0, 1) * Math.PI);
+      const up = soft((u - 0.7) / 0.3),
+        dx = v.lx - v.fx,
+        tilt = s * (side ? 1 : 1);
+      o.rx = 1.35 * k * (1 - up);
+      o.rz = clamp(-dx * 0.35, -0.6, 0.6) * k * (1 - up) * tilt;
+      o.thrown = 0.6 * (1 - k) + 0.15 * (1 - up);
+      o.daze = up > 0 ? 0.4 : 0;
+      return o;
+    }
   }
 
-  update(g: Game, dt: number, adt: number, now: number, hot: number, comet: T.Vector3, court: Court, alive: boolean, frozen: boolean) { this.doraIs(g, dt, adt, now, hot, comet, court, alive, frozen); this.enzoIs(g, dt, adt, now, comet, court); this.foeIs(g, dt, adt, now, hot, comet, court, frozen); }
+  update(
+    g: Game,
+    dt: number,
+    adt: number,
+    now: number,
+    hot: number,
+    comet: T.Vector3,
+    court: Court,
+    alive: boolean,
+    frozen: boolean,
+  ) {
+    this.doraIs(g, dt, adt, now, hot, comet, court, alive, frozen);
+    this.enzoIs(g, dt, adt, now, comet, court);
+    this.foeIs(g, dt, adt, now, hot, comet, court, frozen);
+  }
 
-  private doraIs(g: Game, dt: number, adt: number, now: number, hot: number, comet: T.Vector3, court: Court, alive: boolean, frozen: boolean) {
-    const d = this.dora, H = this.H, p = g.p, b = g.b, f = b.f, fx = this.fx, hold = b.hold?.who === 0 ? b.hold : null, inc = f && f.by === 1 && g.state === 'rally' ? f : null, q = inc ? landing(inc) : null, inside = q ? hyp(p.x - q.x, p.z - q.z) <= reachOf(g) : false, left = inc ? inc.T - inc.t : 9, mv = p.st === 'run' && !frozen ? hyp(p.vx, p.vz) : 0, run = hold ? 0 : clamp(mv / 5, 0, 1), win = g.state === 'over' && g.last && g.loser === 1, lost = g.state === 'over' && g.loser === 0;
-    H.foot += mv * dt * g.ts * 2.6; [H.sq, H.sqv] = spring(H.sq, H.sqv, 27, 0.34, dt); [H.ear, H.earV] = spring(H.ear, H.earV, 15, 0.26, dt, run * 0.8 + (hold ? 0.6 + hot : 0) + (p.st === 'dive' ? 1.2 : 0)); H.sw += dt * (frozen ? 0.15 : 1); H.buy += dt; H.land += dt; H.char = Math.max(0, H.char - (p.st === 'out' && g.state !== 'over' ? 0 : dt * 0.55)); uChar.value = clamp(H.char * 1.6, 0, 0.8); H.wind += ((p.smash ? 1 : 0) - H.wind) * (1 - Math.exp(-20 * dt));
-    let x = p.x, y = Math.abs(Math.sin(H.foot)) * 0.16 * run, z = p.z, rx = run * 0.16, rz = 0, sy = clamp(1 - H.sq * 0.32, 0.5, 1.6), wide = 1, yaw = run > 0.3 && !p.plant && !hold ? Math.atan2(p.vx, p.vz) : Math.atan2(comet.x - p.x, comet.z - p.z - (alive ? 0.6 : 6)), hands = run * 0.3, flail = 0, sad = 0; const prep = inc && inside ? clamp(1 - left / 0.28, 0, 1) : 0;
-    if (inc && inside && p.smash && inc.high && left < 0.24) y += Math.sin(((1 - left / 0.24) * Math.PI) / 2) * 1.35; else if (H.kind === 'smash' && H.sw < 0.42) y += Math.max(0, 1.35 * (1 - (H.sw / 0.42) ** 2));
-    if (hold) { rx = 0.28 + hot * 0.2; x += r1(0.03 * hot); if (Math.random() < 0.6) fx.puff(p.x, 0.05, p.z + 0.4, 1, 0.22 + hot * 0.25, 2, { up: 1 }); if (hold.brace) { rx = 0.62; sy = 0.86; wide = 1.08; x += r1(0.05); if (Math.random() < 0.8) fx.chip(p.x, p.z + 0.4, 2, 0.09, 3, 4); fx.spark(b.x, b.y, b.z, 4, 9, { d: 0.5, vz: 4 }); } else if (hold.crush || hold.from === 'heavy') { rx = -0.9; y += 0.25; flail = 1; } if (H.kind === 'flub') { rx = 0.75; } }
-    if (p.st === 'dive') { rx = 1.32; y = 0.35 * Math.sin(clamp(p.t / Math.max(p.bt, 0.05), 0, 1) * Math.PI) + 0.08; yaw = Math.atan2(p.dx, p.dz); hands = 1; if (Math.random() < 0.6) fx.puff(p.x, 0.05, p.z, 1, 0.25, 1.5); } else if (p.st === 'lie') { const up = p.soon ? soft((p.t - 0.72) / 0.22) : g.kit.boots ? soft((p.t - 0.1) / 0.18) : soft((p.t - 0.42) / 0.2); rx = 1.38 * (1 - up); yaw = lerp(Math.atan2(p.dx, p.dz), yaw, up); hands = 1 - up; sy *= 1 - 0.12 * (1 - up); if (p.t < 0.18) fx.puff(p.x, 0.05, p.z, 1, 0.22, 1.5); } else if (p.st === 'stun') { rz = Math.sin(now * 30) * 0.16; rx = 0.5 * (1 - p.t / 0.34); } else if (p.st === 'hit' && hold?.q === 0) { rx = 1.2; rz = (p.dx > 0 ? -1 : 1) * 0.4; hands = 1; }
-    H.spr += dt * (frozen ? 0.15 : 1); if (H.spr < 0.5 && p.st !== 'out') { const u = H.spr / 0.5; y = 1.5 * Math.sin(Math.min(1, u * 1.1) * Math.PI) + 0.1; rx = 1.3 - u * (TAU + 1.3); hands = 1; }
-    if (p.st === 'out') { const o = this.fall(g, 0); x = o.x; y = o.y; z = o.z; rx = o.rx; rz = o.rz; sy *= o.sq; wide *= o.wide; flail = o.thrown; yaw = o.still ? Math.PI : (g.how === 'pass' ? Math.atan2(p.lx - p.fx, p.lz - p.fz - 0.01) : 0.3) + o.ry; if (o.sink) y -= o.sink * 0.98; if (o.thrown > 0.5 && Math.random() < 0.7) fx.puff(x, y + 0.5, z, 1, 0.3, 0.6, { d: 0.9, o: 0.5 }); if (g.how === 'hole' || g.how === 'pass') sad = 1; } else if (H.char > 0.25 && Math.random() < 0.3) fx.puff(p.x, 1.4, p.z, 1, 0.16, 0.3, { d: 0.9, up: 2, k: 1 });
+  private doraIs(
+    g: Game,
+    dt: number,
+    adt: number,
+    now: number,
+    hot: number,
+    comet: T.Vector3,
+    court: Court,
+    alive: boolean,
+    frozen: boolean,
+  ) {
+    const d = this.dora,
+      H = this.H,
+      p = g.p,
+      b = g.b,
+      f = b.f,
+      fx = this.fx,
+      hold = b.hold?.who === 0 ? b.hold : null,
+      inc = f && f.by === 1 && g.state === 'rally' ? f : null,
+      q = inc ? landing(inc) : null,
+      inside = q ? hyp(p.x - q.x, p.z - q.z) <= reachOf(g) : false,
+      left = inc ? inc.T - inc.t : 9,
+      mv = p.st === 'run' && !frozen ? hyp(p.vx, p.vz) : 0,
+      run = hold ? 0 : clamp(mv / 5, 0, 1),
+      win = g.state === 'over' && g.last && g.loser === 1,
+      lost = g.state === 'over' && g.loser === 0;
+    H.foot += mv * dt * g.ts * 2.6;
+    [H.sq, H.sqv] = spring(H.sq, H.sqv, 27, 0.34, dt);
+    [H.ear, H.earV] = spring(
+      H.ear,
+      H.earV,
+      15,
+      0.26,
+      dt,
+      run * 0.8 + (hold ? 0.6 + hot : 0) + (p.st === 'dive' ? 1.2 : 0),
+    );
+    H.sw += dt * (frozen ? 0.15 : 1);
+    H.buy += dt;
+    H.land += dt;
+    H.char = Math.max(
+      0,
+      H.char - (p.st === 'out' && g.state !== 'over' ? 0 : dt * 0.55),
+    );
+    uChar.value = clamp(H.char * 1.6, 0, 0.8);
+    H.wind += ((p.smash ? 1 : 0) - H.wind) * (1 - Math.exp(-20 * dt));
+    let x = p.x,
+      y = Math.abs(Math.sin(H.foot)) * 0.16 * run,
+      z = p.z,
+      rx = run * 0.16,
+      rz = 0,
+      sy = clamp(1 - H.sq * 0.32, 0.5, 1.6),
+      wide = 1,
+      yaw =
+        run > 0.3 && !p.plant && !hold
+          ? Math.atan2(p.vx, p.vz)
+          : Math.atan2(comet.x - p.x, comet.z - p.z - (alive ? 0.6 : 6)),
+      hands = run * 0.3,
+      flail = 0,
+      sad = 0;
+    const prep = inc && inside ? clamp(1 - left / 0.28, 0, 1) : 0;
+    if (inc && inside && p.smash && inc.high && left < 0.24)
+      y += Math.sin(((1 - left / 0.24) * Math.PI) / 2) * 1.35;
+    else if (H.kind === 'smash' && H.sw < 0.42)
+      y += Math.max(0, 1.35 * (1 - (H.sw / 0.42) ** 2));
+    if (hold) {
+      rx = 0.28 + hot * 0.2;
+      x += r1(0.03 * hot);
+      if (Math.random() < 0.6)
+        fx.puff(p.x, 0.05, p.z + 0.4, 1, 0.22 + hot * 0.25, 2, { up: 1 });
+      if (hold.brace) {
+        rx = 0.62;
+        sy = 0.86;
+        wide = 1.08;
+        x += r1(0.05);
+        if (Math.random() < 0.8) fx.chip(p.x, p.z + 0.4, 2, 0.09, 3, 4);
+        fx.spark(b.x, b.y, b.z, 4, 9, { d: 0.5, vz: 4 });
+      } else if (hold.crush || hold.from === 'heavy') {
+        rx = -0.9;
+        y += 0.25;
+        flail = 1;
+      }
+      if (H.kind === 'flub') {
+        rx = 0.75;
+      }
+    }
+    if (p.st === 'dive') {
+      rx = 1.32;
+      y =
+        0.35 * Math.sin(clamp(p.t / Math.max(p.bt, 0.05), 0, 1) * Math.PI) +
+        0.08;
+      yaw = Math.atan2(p.dx, p.dz);
+      hands = 1;
+      if (Math.random() < 0.6) fx.puff(p.x, 0.05, p.z, 1, 0.25, 1.5);
+    } else if (p.st === 'lie') {
+      const up = p.soon
+        ? soft((p.t - 0.72) / 0.22)
+        : g.kit.boots
+          ? soft((p.t - 0.1) / 0.18)
+          : soft((p.t - 0.42) / 0.2);
+      rx = 1.38 * (1 - up);
+      yaw = lerp(Math.atan2(p.dx, p.dz), yaw, up);
+      hands = 1 - up;
+      sy *= 1 - 0.12 * (1 - up);
+      if (p.t < 0.18) fx.puff(p.x, 0.05, p.z, 1, 0.22, 1.5);
+    } else if (p.st === 'stun') {
+      rz = Math.sin(now * 30) * 0.16;
+      rx = 0.5 * (1 - p.t / 0.34);
+    } else if (p.st === 'hit' && hold?.q === 0) {
+      rx = 1.2;
+      rz = (p.dx > 0 ? -1 : 1) * 0.4;
+      hands = 1;
+    }
+    H.spr += dt * (frozen ? 0.15 : 1);
+    if (H.spr < 0.5 && p.st !== 'out') {
+      const u = H.spr / 0.5;
+      y = 1.5 * Math.sin(Math.min(1, u * 1.1) * Math.PI) + 0.1;
+      rx = 1.3 - u * (TAU + 1.3);
+      hands = 1;
+    }
+    if (p.st === 'out') {
+      const o = this.fall(g, 0);
+      x = o.x;
+      y = o.y;
+      z = o.z;
+      rx = o.rx;
+      rz = o.rz;
+      sy *= o.sq;
+      wide *= o.wide;
+      flail = o.thrown;
+      yaw = o.still
+        ? Math.PI
+        : (g.how === 'pass'
+            ? Math.atan2(p.lx - p.fx, p.lz - p.fz - 0.01)
+            : 0.3) + o.ry;
+      if (o.sink) y -= o.sink * 0.98;
+      if (o.thrown > 0.5 && Math.random() < 0.7)
+        fx.puff(x, y + 0.5, z, 1, 0.3, 0.6, { d: 0.9, o: 0.5 });
+      if (g.how === 'hole' || g.how === 'pass') sad = 1;
+    } else if (H.char > 0.25 && Math.random() < 0.3)
+      fx.puff(p.x, 1.4, p.z, 1, 0.16, 0.3, { d: 0.9, up: 2, k: 1 });
     // a point won: two hops and the bat in the air. The match: she does not stop
-    if (g.state === 'boom' && g.loser === 1 && p.st !== 'out') { const t = Math.max(0, g.st - 0.25); if (g.how === 'burst') { rx = -0.5 * Math.exp(-g.st * 3); } if (t > 0 && t < 0.95) { y += Math.abs(Math.sin(t * 6.6)) * 0.7; hands = 1; yaw = 0; rz = Math.sin(t * 13) * 0.14; } } if (win) { y += Math.abs(Math.sin(now * 6)) * 0.75; yaw = Math.sin(now * 1.5) * 0.6; hands = 1; rz = Math.sin(now * 3) * 0.12; } if (lost) { sad = 1; rx = 0.32; yaw = 0.2; sy *= 0.94; }
-    const buy = H.buy < 0.5 ? Math.max(0, Math.sin(H.buy * TAU)) * 1.1 : 0; H.yaw = turn(H.yaw, yaw, 1 - Math.exp(-(p.st === 'out' ? 8 : 24) * dt)); const S = 0.68, w = (S * wide) / Math.sqrt(sy); d.root.position.set(x, y + buy + court.lift(x, z), z); d.root.scale.set(w, S * sy, w); d.root.rotation.set(0, H.yaw + (H.buy < 0.5 ? H.buy * 2 * TAU : 0), 0); d.body.rotation.set(rx, 0, rz + Math.sin(H.foot) * 0.12 * run);
-    d.ears.forEach((e, i) => { e.rotation.x = -H.ear * 1.15 - sad * 0.7; e.rotation.z = (i ? -1 : 1) * (0.32 + Math.abs(H.ear) * 0.22 + sad * 0.7); }); d.tail.rotation.x = -H.ear * 0.5 + (win ? Math.sin(now * 12) * 0.4 : 0); d.tail.rotation.z = Math.sin(now * 5) * 0.12 + Math.sin(H.foot) * 0.25 * run;
-    d.feet.forEach((e, i) => { const c = H.foot + i * Math.PI, s = i ? 1 : -1, st = hold?.brace ? 1 : 0; e.position.set(s * (0.42 + st * 0.16), 0.14 + Math.max(0, Math.sin(c)) * 0.3 * run + flail * (0.2 + 0.2 * Math.sin(now * 19 + i * 2)), 0.15 + Math.cos(c) * 0.42 * run + st * (i ? 0.45 : -0.45) + (p.st === 'dive' || p.st === 'lie' ? -0.6 : 0)); d.springs[i].visible = !!g.kit.boots; });
-    d.hands.forEach((e, i) => { const s = i ? 1 : -1; e.position.set(s * (0.78 - hands * 0.1), 0.98 + hands * 0.35 + flail * 0.4 * Math.sin(now * 21 + i), 0.42 + hands * 0.35); }); const eyes = H.char > 0.2 || (hold && hot > 0.4) || flail > 0.5 ? 1.35 : 1; d.eyes.forEach((e) => e.scale.set(0.15 * eyes, 0.18 * eyes, 0.1)); if (g.kit.boots && run > 0.5 && !frozen && Math.random() < 0.4) fx.puff(p.x, 0.02, p.z, 1, 0.16, 0.8, { d: 0.4, o: 0.4 });
+    if (g.state === 'boom' && g.loser === 1 && p.st !== 'out') {
+      const t = Math.max(0, g.st - 0.25);
+      if (g.how === 'burst') {
+        rx = -0.5 * Math.exp(-g.st * 3);
+      }
+      if (t > 0 && t < 0.95) {
+        y += Math.abs(Math.sin(t * 6.6)) * 0.7;
+        hands = 1;
+        yaw = 0;
+        rz = Math.sin(t * 13) * 0.14;
+      }
+    }
+    if (win) {
+      y += Math.abs(Math.sin(now * 6)) * 0.75;
+      yaw = Math.sin(now * 1.5) * 0.6;
+      hands = 1;
+      rz = Math.sin(now * 3) * 0.12;
+    }
+    if (lost) {
+      sad = 1;
+      rx = 0.32;
+      yaw = 0.2;
+      sy *= 0.94;
+    }
+    const buy = H.buy < 0.5 ? Math.max(0, Math.sin(H.buy * TAU)) * 1.1 : 0;
+    H.yaw = turn(H.yaw, yaw, 1 - Math.exp(-(p.st === 'out' ? 8 : 24) * dt));
+    const S = 0.68,
+      w = (S * wide) / Math.sqrt(sy);
+    d.root.position.set(x, y + buy + court.lift(x, z), z);
+    d.root.scale.set(w, S * sy, w);
+    d.root.rotation.set(0, H.yaw + (H.buy < 0.5 ? H.buy * 2 * TAU : 0), 0);
+    d.body.rotation.set(rx, 0, rz + Math.sin(H.foot) * 0.12 * run);
+    d.ears.forEach((e, i) => {
+      e.rotation.x = -H.ear * 1.15 - sad * 0.7;
+      e.rotation.z = (i ? -1 : 1) * (0.32 + Math.abs(H.ear) * 0.22 + sad * 0.7);
+    });
+    d.tail.rotation.x = -H.ear * 0.5 + (win ? Math.sin(now * 12) * 0.4 : 0);
+    d.tail.rotation.z =
+      Math.sin(now * 5) * 0.12 + Math.sin(H.foot) * 0.25 * run;
+    d.feet.forEach((e, i) => {
+      const c = H.foot + i * Math.PI,
+        s = i ? 1 : -1,
+        st = hold?.brace ? 1 : 0;
+      e.position.set(
+        s * (0.42 + st * 0.16),
+        0.14 +
+          Math.max(0, Math.sin(c)) * 0.3 * run +
+          flail * (0.2 + 0.2 * Math.sin(now * 19 + i * 2)),
+        0.15 +
+          Math.cos(c) * 0.42 * run +
+          st * (i ? 0.45 : -0.45) +
+          (p.st === 'dive' || p.st === 'lie' ? -0.6 : 0),
+      );
+      d.springs[i].visible = !!g.kit.boots;
+    });
+    d.hands.forEach((e, i) => {
+      const s = i ? 1 : -1;
+      e.position.set(
+        s * (0.78 - hands * 0.1),
+        0.98 + hands * 0.35 + flail * 0.4 * Math.sin(now * 21 + i),
+        0.42 + hands * 0.35,
+      );
+    });
+    const eyes = H.char > 0.2 || (hold && hot > 0.4) || flail > 0.5 ? 1.35 : 1;
+    d.eyes.forEach((e) => e.scale.set(0.15 * eyes, 0.18 * eyes, 0.1));
+    if (g.kit.boots && run > 0.5 && !frozen && Math.random() < 0.4)
+      fx.puff(p.x, 0.02, p.z, 1, 0.16, 0.8, { d: 0.4, o: 0.4 });
     // the bat: back as the comet comes, through it, and round
-    const sd = H.sd; let by = -1.9 * sd, bx = 0.15; if (H.sw < 0.34) { const u = H.sw / 0.34; if (H.kind === 'smash') { bx = lerp(-0.2, 1.25, ease(u * 1.6)); by = 0; } else if (H.kind === 'flub') { bx = lerp(-1.2, 1.7, ease(u * 1.3)); by = 0; } else by = lerp(hold ? 0 : 0.1, 1.9, ease(u)) * sd; if (hold) { by = 0; bx = H.kind === 'smash' ? -0.3 : 0; } } else if (hold) { by = 0; bx = 0; } else if (H.wind > 0.05) { by = lerp(-1.9 * sd, 0, H.wind); bx = lerp(0.15, -2.1, H.wind) + Math.sin(now * 40) * 0.05 * H.wind; } else if (p.brace) { by = 0; bx = -0.2; } else if (p.st === 'dive' || p.st === 'lie') { by = 0.1; bx = -0.25; } else if (g.state === 'serve' && g.side === 0) by = -1.4 * sd; else by = (-1.9 - prep * 0.75) * sd; if (win) { by = 0; bx = -1.5; }
-    d.bat.rotation.set(bx, by, 0, 'YXZ'); const pan = g.kit.pan ? 1.22 : 1; d.blade.scale.setScalar((H.sw < 0.12 ? 1.25 : 1) * pan); d.glow.value += ((p.smash ? 1.5 : 0) + (p.brace ? 2 : 0) + (g.kit.furnace ? 0.75 + 0.25 * Math.sin(now * 9) : 0) + (H.sw < 0.2 ? hot : 0) - d.glow.value) * (1 - Math.exp(-18 * dt)); this.heart.set(x, y + 0.8, z); void adt;
+    const sd = H.sd;
+    let by = -1.9 * sd,
+      bx = 0.15;
+    if (H.sw < 0.34) {
+      const u = H.sw / 0.34;
+      if (H.kind === 'smash') {
+        bx = lerp(-0.2, 1.25, ease(u * 1.6));
+        by = 0;
+      } else if (H.kind === 'flub') {
+        bx = lerp(-1.2, 1.7, ease(u * 1.3));
+        by = 0;
+      } else by = lerp(hold ? 0 : 0.1, 1.9, ease(u)) * sd;
+      if (hold) {
+        by = 0;
+        bx = H.kind === 'smash' ? -0.3 : 0;
+      }
+    } else if (hold) {
+      by = 0;
+      bx = 0;
+    } else if (H.wind > 0.05) {
+      by = lerp(-1.9 * sd, 0, H.wind);
+      bx = lerp(0.15, -2.1, H.wind) + Math.sin(now * 40) * 0.05 * H.wind;
+    } else if (p.brace) {
+      by = 0;
+      bx = -0.2;
+    } else if (p.st === 'dive' || p.st === 'lie') {
+      by = 0.1;
+      bx = -0.25;
+    } else if (g.state === 'serve' && g.side === 0) by = -1.4 * sd;
+    else by = (-1.9 - prep * 0.75) * sd;
+    if (win) {
+      by = 0;
+      bx = -1.5;
+    }
+    d.bat.rotation.set(bx, by, 0, 'YXZ');
+    const pan = g.kit.pan ? 1.22 : 1;
+    d.blade.scale.setScalar((H.sw < 0.12 ? 1.25 : 1) * pan);
+    d.glow.value +=
+      ((p.smash ? 1.5 : 0) +
+        (p.brace ? 2 : 0) +
+        (g.kit.furnace ? 0.75 + 0.25 * Math.sin(now * 9) : 0) +
+        (H.sw < 0.2 ? hot : 0) -
+        d.glow.value) *
+      (1 - Math.exp(-18 * dt));
+    this.heart.set(x, y + 0.8, z);
+    void adt;
   }
 
-  private enzoIs(g: Game, dt: number, adt: number, now: number, comet: T.Vector3, court: Court) {
-    const d = this.enzo, N = this.N, e = g.e, act = e.t < 0.9 && g.state !== 'over', f = g.b.f; let ex = 7.4, ez = 4.2, y = court.excite * Math.abs(Math.sin(now * 7)) * 0.35, rx = 0, hands = court.excite * 0.6; [N.sq, N.sqv] = spring(N.sq, N.sqv, 27, 0.34, dt); N.sw += adt;
-    const last = g.b.hold?.who === 0 && g.backs >= 2; if (last) { ex = g.p.x; ez = g.p.z + 1.0; rx = 0.55; y = 0; hands = 1; } // at the last he puts his shoulder to her back
-    else if (e.mode === 'mate') { ex = 1.6 - g.p.x * 0.35; ez = 7.7; y = 0; if (f?.mate && g.state === 'rally') { ex = f.x1; ez = f.z1 + 0.35; } hands = 0.1; } else if (e.mode === 'saver') { ex = g.p.x * 0.35 + 2.6; ez = 9.0; y = e.saves ? Math.abs(Math.sin(now * 5)) * 0.12 : 0; }
-    let vx = 0, vz = 0; if (act && N.save) { const u = e.t / 0.9; N.x = e.x; N.z = e.z + 0.4 + u * 1.5; y = 1.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI); rx = -u * TAU; hands = 1; } else { const s = last ? 14 : 8.2, dx = ex - N.x, dz = ez - N.z, l = hyp(dx, dz), m = Math.min(1, (s * dt) / (l || 1)); if (l > 0.05) { vx = dx * m; vz = dz * m; N.x += vx; N.z += vz; } } const mv = clamp(hyp(vx, vz) / Math.max(dt, 0.001) / 5, 0, 1); N.foot += hyp(vx, vz) * 2.8;
-    if (g.state === 'over' && g.loser === 1) { y = Math.abs(Math.sin(now * 7 + 1)) * 0.8; hands = 1; } const yaw = mv > 0.4 && !act ? Math.atan2(vx, vz) : Math.atan2(comet.x - N.x, comet.z - N.z), sy = clamp(1 - N.sq * 0.32, 0.6, 1.5); N.yaw = turn(N.yaw, yaw, 1 - Math.exp(-18 * dt)); d.root.position.set(N.x, y + Math.abs(Math.sin(N.foot)) * 0.14 * mv + court.lift(N.x, N.z), N.z); d.root.scale.set(0.62 / Math.sqrt(sy), 0.62 * sy, 0.62 / Math.sqrt(sy)); d.root.rotation.set(0, N.yaw, 0); d.body.rotation.set(rx + mv * 0.16, 0, Math.sin(N.foot) * 0.1 * mv);
-    d.ears.forEach((k, i) => { k.rotation.x = -mv * 0.8 - Math.sin(now * 7) * 0.15 * court.excite; k.rotation.z = (i ? -1 : 1) * 0.32; }); d.tail.rotation.z = Math.sin(now * 6) * 0.2; d.feet.forEach((k, i) => { const c = N.foot + i * Math.PI; k.position.set((i ? 1 : -1) * 0.42, 0.14 + Math.max(0, Math.sin(c)) * 0.3 * mv, 0.15 + Math.cos(c) * 0.42 * mv); }); d.hands.forEach((k, i) => { k.position.set((i ? 1 : -1) * 0.74, 0.98 + hands * 0.5 + Math.sin(now * 9 + i * 2) * 0.1 * hands, 0.42 + hands * 0.2); }); const plays = e.mode !== 'bench'; d.bat.visible = plays; const u = N.sw / 0.34; d.bat.rotation.set(0.15, u < 1 ? lerp(0, 1.9, ease(u)) : -1.9, 0, 'YXZ'); d.blade.scale.setScalar(u < 0.4 ? 1.2 : 1);
+  private enzoIs(
+    g: Game,
+    dt: number,
+    adt: number,
+    now: number,
+    comet: T.Vector3,
+    court: Court,
+  ) {
+    const d = this.enzo,
+      N = this.N,
+      e = g.e,
+      act = e.t < 0.9 && g.state !== 'over',
+      f = g.b.f;
+    let ex = 7.4,
+      ez = 4.2,
+      y = court.excite * Math.abs(Math.sin(now * 7)) * 0.35,
+      rx = 0,
+      hands = court.excite * 0.6;
+    [N.sq, N.sqv] = spring(N.sq, N.sqv, 27, 0.34, dt);
+    N.sw += adt;
+    const last = g.b.hold?.who === 0 && g.backs >= 2;
+    if (last) {
+      ex = g.p.x;
+      ez = g.p.z + 1.0;
+      rx = 0.55;
+      y = 0;
+      hands = 1;
+    } // at the last he puts his shoulder to her back
+    else if (e.mode === 'mate') {
+      ex = 1.6 - g.p.x * 0.35;
+      ez = 7.7;
+      y = 0;
+      if (f?.mate && g.state === 'rally') {
+        ex = f.x1;
+        ez = f.z1 + 0.35;
+      }
+      hands = 0.1;
+    } else if (e.mode === 'saver') {
+      ex = g.p.x * 0.35 + 2.6;
+      ez = 9.0;
+      y = e.saves ? Math.abs(Math.sin(now * 5)) * 0.12 : 0;
+    }
+    let vx = 0,
+      vz = 0;
+    if (act && N.save) {
+      const u = e.t / 0.9;
+      N.x = e.x;
+      N.z = e.z + 0.4 + u * 1.5;
+      y = 1.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI);
+      rx = -u * TAU;
+      hands = 1;
+    } else {
+      const s = last ? 14 : 8.2,
+        dx = ex - N.x,
+        dz = ez - N.z,
+        l = hyp(dx, dz),
+        m = Math.min(1, (s * dt) / (l || 1));
+      if (l > 0.05) {
+        vx = dx * m;
+        vz = dz * m;
+        N.x += vx;
+        N.z += vz;
+      }
+    }
+    const mv = clamp(hyp(vx, vz) / Math.max(dt, 0.001) / 5, 0, 1);
+    N.foot += hyp(vx, vz) * 2.8;
+    if (g.state === 'over' && g.loser === 1) {
+      y = Math.abs(Math.sin(now * 7 + 1)) * 0.8;
+      hands = 1;
+    }
+    const yaw =
+        mv > 0.4 && !act
+          ? Math.atan2(vx, vz)
+          : Math.atan2(comet.x - N.x, comet.z - N.z),
+      sy = clamp(1 - N.sq * 0.32, 0.6, 1.5);
+    N.yaw = turn(N.yaw, yaw, 1 - Math.exp(-18 * dt));
+    d.root.position.set(
+      N.x,
+      y + Math.abs(Math.sin(N.foot)) * 0.14 * mv + court.lift(N.x, N.z),
+      N.z,
+    );
+    d.root.scale.set(0.62 / Math.sqrt(sy), 0.62 * sy, 0.62 / Math.sqrt(sy));
+    d.root.rotation.set(0, N.yaw, 0);
+    d.body.rotation.set(rx + mv * 0.16, 0, Math.sin(N.foot) * 0.1 * mv);
+    d.ears.forEach((k, i) => {
+      k.rotation.x = -mv * 0.8 - Math.sin(now * 7) * 0.15 * court.excite;
+      k.rotation.z = (i ? -1 : 1) * 0.32;
+    });
+    d.tail.rotation.z = Math.sin(now * 6) * 0.2;
+    d.feet.forEach((k, i) => {
+      const c = N.foot + i * Math.PI;
+      k.position.set(
+        (i ? 1 : -1) * 0.42,
+        0.14 + Math.max(0, Math.sin(c)) * 0.3 * mv,
+        0.15 + Math.cos(c) * 0.42 * mv,
+      );
+    });
+    d.hands.forEach((k, i) => {
+      k.position.set(
+        (i ? 1 : -1) * 0.74,
+        0.98 + hands * 0.5 + Math.sin(now * 9 + i * 2) * 0.1 * hands,
+        0.42 + hands * 0.2,
+      );
+    });
+    const plays = e.mode !== 'bench';
+    d.bat.visible = plays;
+    const u = N.sw / 0.34;
+    d.bat.rotation.set(0.15, u < 1 ? lerp(0, 1.9, ease(u)) : -1.9, 0, 'YXZ');
+    d.blade.scale.setScalar(u < 0.4 ? 1.2 : 1);
   }
 
-  private foeIs(g: Game, dt: number, adt: number, now: number, hot: number, comet: T.Vector3, court: Court, frozen: boolean) {
-    const R = this.foe, F = this.F, P = this.pose, r = g.r, b = g.b, f = b.f, fx = this.fx, hold = b.hold?.who === 1 ? b.hold : null, mine = f && f.by === 0, mv = frozen || r.st === 'out' ? 0 : hyp(r.vx, r.vz), k = (n: number) => 1 - Math.exp(-n * dt), to = (key: keyof Pose, v: number, n = 12) => { P[key] += (v - P[key]) * k(n); }; [F.sq, F.sqv] = spring(F.sq, F.sqv, 22, 0.3, dt); F.sw += adt; F.land += dt;
-    const down = r.st === 'down' || (!!hold && hold.how !== 'clean'), strain = hold?.crush ? clamp(hold.t / 0.95, 0, 1) : 0, dragging = !!hold?.crush && r.far > DRAG, over = g.state === 'over', lostIt = g.state === 'boom' && g.loser === 0, dark = has(g, 'dark'); P.t = now; P.dt = dt; P.run = clamp(mv / 3, 0, 1); P.foot += mv * dt * g.ts * (R.hop > 0.3 ? 1.5 : 1.9); P.vx = r.vx; P.vz = r.vz;
-    to('flop', down ? 1 : 0, down ? 26 : 7); to('puff', Math.max(r.puff, r.plan?.kind === 'heavy' && mine ? 0.8 : 0, f && f.by === 0 && f.kind === 'smash' && r.st === 'run' ? 0.5 : 0), 18); P.strain = strain; P.hit = F.sw < 0.3 ? Math.sin((F.sw / 0.3) * Math.PI) : hold ? 0.6 : 0; to('tangle', r.st === 'tangle' ? 1 : 0, 20); to('topple', r.st === 'topple' ? 1 : 0, 14); to('dazzle', r.st === 'dazzle' ? 1 : 0, 20); to('wrap', dark && hold && !hold.crush ? 1 : dark && mine && f!.T - f!.t < 0.3 ? 0.7 : 0, 14); to('wind', r.plan?.kind === 'backhand' && mine ? 1 : 0, 7); to('split', r.split >= SPLIT ? 1 : r.split * 0.35, 9); to('lifted', r.plan?.kind === 'drop' && mine ? 1 : 0, 14); to('lean', r.lean, 10); to('guess', r.guess, 9); to('face', clamp(-r.vx * 0.05, -0.5, 0.5) * -1, 12); to('happy', (over && g.loser === 0) || (lostIt && g.st > 0.3 && g.st < 1.2) ? 1 : 0, 12); to('sad', over && g.loser === 1 ? 1 : 0, 6);
-    let x = r.x, y = Math.abs(Math.sin(P.foot)) * R.hop * P.run, z = r.z, rx = P.flop * (R.mid ? 1.3 : 1.2), ry = 0, rz = 0, sq = clamp(1 - F.sq * 0.3 - (dragging ? 0 : strain * 0.42 * (R.tall > 3 ? 0.6 : 1)), 0.4, 1.5), wide = 1 + P.puff * 0.14, sink = 0, gone = false; P.thrown = 0; P.daze = 0; if (P.happy > 0.05) y += Math.abs(Math.sin(now * 8)) * 0.5 * P.happy;
-    if (hold && !down) { rx = strain ? 0.05 * Math.sin(now * 31) : -0.15; rz = strain ? Math.sin(now * 23) * 0.12 : 0; x += r1(0.03 + 0.1 * strain + hot * 0.03); if (dragging) { rx = -0.75 - strain * 0.5; y += 0.35; } if (Math.random() < 0.5 + strain) fx.puff(r.x + r1(0.8), 0.05, r.z - 0.7, 1, 0.3 + 0.3 * strain, 2, { up: 1 }); if (strain) fx.spark(b.x, b.y - b.r, b.z, 3, 6, { d: 0.6 }); }
-    F.guts += dt * (frozen ? 0.15 : 1); if (F.guts < 0.55 && r.st !== 'out') { const u = F.guts / 0.55; y += 1.7 * Math.sin(u * Math.PI); rz += u * TAU * (r.x > 0 ? 1 : -1); wide *= 1.1; if (Math.random() < 0.7) fx.puff(x, y + 0.6, z, 1, 0.3, 1.5); }
-    if (r.st === 'tangle') { rz = Math.sin(now * 22) * 0.3; rx = 0.3; } if (r.st === 'dazzle') { rx = -0.35; rz = Math.sin(now * 17) * 0.14; } if (P.topple > 0.02) { rx -= P.topple * 1.55; ry += P.topple * now * 0; rz += Math.sin(now * 5) * 0.3 * P.topple; y += P.topple * 0.5; } if (r.st === 'dazed') { rz = Math.sin(now * 26) * 0.18; P.daze = 1; } if (!P.topple && r.lean) rz -= P.lean * 0.52; else rz -= P.lean * 0.52 * (1 - P.topple); if (P.guess) rz -= P.guess * 0.1 * P.run;
-    if (r.st === 'out') { const o = this.fall(g, 1); x = o.x; y = o.y; z = o.z; rx = o.rx; ry = o.ry; rz = o.rz; sq = o.sq; wide = o.wide; sink = o.sink; gone = o.gone; P.thrown = o.thrown; P.daze = o.daze; P.flop = 0; F.land = 0; if (o.thrown > 0.6 && r.t < 1.5 && !frozen) { if (Math.random() < 0.8) fx.puff(x, y + 1, z, 1, 0.5, 0.8, { d: 1.1, o: 0.5 }); fx.spark(x, y + 1, z, 1, 2, { d: 0.7, g: 2, r: 0.1, h: 6 }); } } else if (F.land < 0.5) sq *= 1 - 0.4 * Math.exp(-F.land * 8);
-    P.scared = strain > 0.1 || (f?.doom && f.by === 0) || P.thrown > 0.5 || r.st === 'topple' ? 1 : 0; const dx = (comet.x - x) * 0.09, dy = (comet.y - 2) * 0.1; P.lx = dx; P.ly = dy; uLit.value += ((P.thrown ? 0.45 : strain ? 0.3 : 0) - uLit.value) * k(12); F.yaw += (clamp(r.vx * 0.05, -0.5, 0.5) - F.yaw) * k(12);
+  private foeIs(
+    g: Game,
+    dt: number,
+    adt: number,
+    now: number,
+    hot: number,
+    comet: T.Vector3,
+    court: Court,
+    frozen: boolean,
+  ) {
+    const R = this.foe,
+      F = this.F,
+      P = this.pose,
+      r = g.r,
+      b = g.b,
+      f = b.f,
+      fx = this.fx,
+      hold = b.hold?.who === 1 ? b.hold : null,
+      mine = f && f.by === 0,
+      mv = frozen || r.st === 'out' ? 0 : hyp(r.vx, r.vz),
+      k = (n: number) => 1 - Math.exp(-n * dt),
+      to = (key: keyof Pose, v: number, n = 12) => {
+        P[key] += (v - P[key]) * k(n);
+      };
+    [F.sq, F.sqv] = spring(F.sq, F.sqv, 22, 0.3, dt);
+    F.sw += adt;
+    F.land += dt;
+    const down = r.st === 'down' || (!!hold && hold.how !== 'clean'),
+      strain = hold?.crush ? clamp(hold.t / 0.95, 0, 1) : 0,
+      dragging = !!hold?.crush && r.far > DRAG,
+      over = g.state === 'over',
+      lostIt = g.state === 'boom' && g.loser === 0,
+      dark = has(g, 'dark');
+    P.t = now;
+    P.dt = dt;
+    P.run = clamp(mv / 3, 0, 1);
+    P.foot += mv * dt * g.ts * (R.hop > 0.3 ? 1.5 : 1.9);
+    P.vx = r.vx;
+    P.vz = r.vz;
+    to('flop', down ? 1 : 0, down ? 26 : 7);
+    to(
+      'puff',
+      Math.max(
+        r.puff,
+        r.plan?.kind === 'heavy' && mine ? 0.8 : 0,
+        f && f.by === 0 && f.kind === 'smash' && r.st === 'run' ? 0.5 : 0,
+      ),
+      18,
+    );
+    P.strain = strain;
+    P.hit = F.sw < 0.3 ? Math.sin((F.sw / 0.3) * Math.PI) : hold ? 0.6 : 0;
+    to('tangle', r.st === 'tangle' ? 1 : 0, 20);
+    to('topple', r.st === 'topple' ? 1 : 0, 14);
+    to('dazzle', r.st === 'dazzle' ? 1 : 0, 20);
+    to(
+      'wrap',
+      dark && hold && !hold.crush
+        ? 1
+        : dark && mine && f!.T - f!.t < 0.3
+          ? 0.7
+          : 0,
+      14,
+    );
+    to('wind', r.plan?.kind === 'backhand' && mine ? 1 : 0, 7);
+    to('split', r.split >= SPLIT ? 1 : r.split * 0.35, 9);
+    to('lifted', r.plan?.kind === 'drop' && mine ? 1 : 0, 14);
+    to('lean', r.lean, 10);
+    to('guess', r.guess, 9);
+    to('face', clamp(-r.vx * 0.05, -0.5, 0.5) * -1, 12);
+    to(
+      'happy',
+      (over && g.loser === 0) || (lostIt && g.st > 0.3 && g.st < 1.2) ? 1 : 0,
+      12,
+    );
+    to('sad', over && g.loser === 1 ? 1 : 0, 6);
+    let x = r.x,
+      y = Math.abs(Math.sin(P.foot)) * R.hop * P.run,
+      z = r.z,
+      rx = P.flop * (R.mid ? 1.3 : 1.2),
+      ry = 0,
+      rz = 0,
+      sq = clamp(
+        1 -
+          F.sq * 0.3 -
+          (dragging ? 0 : strain * 0.42 * (R.tall > 3 ? 0.6 : 1)),
+        0.4,
+        1.5,
+      ),
+      wide = 1 + P.puff * 0.14,
+      sink = 0,
+      gone = false;
+    P.thrown = 0;
+    P.daze = 0;
+    if (P.happy > 0.05) y += Math.abs(Math.sin(now * 8)) * 0.5 * P.happy;
+    if (hold && !down) {
+      rx = strain ? 0.05 * Math.sin(now * 31) : -0.15;
+      rz = strain ? Math.sin(now * 23) * 0.12 : 0;
+      x += r1(0.03 + 0.1 * strain + hot * 0.03);
+      if (dragging) {
+        rx = -0.75 - strain * 0.5;
+        y += 0.35;
+      }
+      if (Math.random() < 0.5 + strain)
+        fx.puff(r.x + r1(0.8), 0.05, r.z - 0.7, 1, 0.3 + 0.3 * strain, 2, {
+          up: 1,
+        });
+      if (strain) fx.spark(b.x, b.y - b.r, b.z, 3, 6, { d: 0.6 });
+    }
+    F.guts += dt * (frozen ? 0.15 : 1);
+    if (F.guts < 0.55 && r.st !== 'out') {
+      const u = F.guts / 0.55;
+      y += 1.7 * Math.sin(u * Math.PI);
+      rz += u * TAU * (r.x > 0 ? 1 : -1);
+      wide *= 1.1;
+      if (Math.random() < 0.7) fx.puff(x, y + 0.6, z, 1, 0.3, 1.5);
+    }
+    if (r.st === 'tangle') {
+      rz = Math.sin(now * 22) * 0.3;
+      rx = 0.3;
+    }
+    if (r.st === 'dazzle') {
+      rx = -0.35;
+      rz = Math.sin(now * 17) * 0.14;
+    }
+    if (P.topple > 0.02) {
+      rx -= P.topple * 1.55;
+      ry += P.topple * now * 0;
+      rz += Math.sin(now * 5) * 0.3 * P.topple;
+      y += P.topple * 0.5;
+    }
+    if (r.st === 'dazed') {
+      rz = Math.sin(now * 26) * 0.18;
+      P.daze = 1;
+    }
+    if (!P.topple && r.lean) rz -= P.lean * 0.52;
+    else rz -= P.lean * 0.52 * (1 - P.topple);
+    if (P.guess) rz -= P.guess * 0.1 * P.run;
+    if (r.st === 'out') {
+      const o = this.fall(g, 1);
+      x = o.x;
+      y = o.y;
+      z = o.z;
+      rx = o.rx;
+      ry = o.ry;
+      rz = o.rz;
+      sq = o.sq;
+      wide = o.wide;
+      sink = o.sink;
+      gone = o.gone;
+      P.thrown = o.thrown;
+      P.daze = o.daze;
+      P.flop = 0;
+      F.land = 0;
+      if (o.thrown > 0.6 && r.t < 1.5 && !frozen) {
+        if (Math.random() < 0.8)
+          fx.puff(x, y + 1, z, 1, 0.5, 0.8, { d: 1.1, o: 0.5 });
+        fx.spark(x, y + 1, z, 1, 2, { d: 0.7, g: 2, r: 0.1, h: 6 });
+      }
+    } else if (F.land < 0.5) sq *= 1 - 0.4 * Math.exp(-F.land * 8);
+    P.scared =
+      strain > 0.1 ||
+      (f?.doom && f.by === 0) ||
+      P.thrown > 0.5 ||
+      r.st === 'topple'
+        ? 1
+        : 0;
+    const dx = (comet.x - x) * 0.09,
+      dy = (comet.y - 2) * 0.1;
+    P.lx = dx;
+    P.ly = dy;
+    uLit.value += ((P.thrown ? 0.45 : strain ? 0.3 : 0) - uLit.value) * k(12);
+    F.yaw += (clamp(r.vx * 0.05, -0.5, 0.5) - F.yaw) * k(12);
     // tipping turns about the feet; tumbling turns about the middle
-    const free = r.st === 'out' && (g.how === 'fence' || g.how === 'burst' || g.how === 'drag' || g.how === 'skid') ? 1 : 0, mid = 1.1; const big = R.k * 1.15, s = big / Math.sqrt(sq); R.root.visible = !gone; R.root.position.set(x, y + court.lift(x, z) - sink * R.tall * 0.62, z); R.root.scale.set(s * wide, big * sq * (1 + P.puff * 0.08), s * wide); R.root.rotation.set(0, F.yaw + ry, 0); R.body.rotation.set(rx, 0, rz); R.body.position.set(0, R.mid * (1 - P.flop * 0.65) - (R.mid ? 0 : P.flop * 0.3), P.flop * 0.35); if (free) { const c = Math.cos(rx), n = Math.sin(rx); R.body.position.y += mid * (1 - c); R.body.position.z += -mid * n; } R.move(P); look(R, P); this.far.set(x, y + 1.4, z); if (over && g.loser === 1 && (g.how === 'fence' || g.how === 'burst')) R.root.visible = false; void D; void W;
+    const free =
+        r.st === 'out' &&
+        (g.how === 'fence' ||
+          g.how === 'burst' ||
+          g.how === 'drag' ||
+          g.how === 'skid')
+          ? 1
+          : 0,
+      mid = 1.1;
+    const big = R.k * 1.15,
+      s = big / Math.sqrt(sq);
+    R.root.visible = !gone;
+    R.root.position.set(x, y + court.lift(x, z) - sink * R.tall * 0.62, z);
+    R.root.scale.set(s * wide, big * sq * (1 + P.puff * 0.08), s * wide);
+    R.root.rotation.set(0, F.yaw + ry, 0);
+    R.body.rotation.set(rx, 0, rz);
+    R.body.position.set(
+      0,
+      R.mid * (1 - P.flop * 0.65) - (R.mid ? 0 : P.flop * 0.3),
+      P.flop * 0.35,
+    );
+    if (free) {
+      const c = Math.cos(rx),
+        n = Math.sin(rx);
+      R.body.position.y += mid * (1 - c);
+      R.body.position.z += -mid * n;
+    }
+    R.move(P);
+    look(R, P);
+    this.far.set(x, y + 1.4, z);
+    if (over && g.loser === 1 && (g.how === 'fence' || g.how === 'burst'))
+      R.root.visible = false;
+    void D;
+    void W;
     // the moth: her light goes one way and she goes the other, dark, with her shadow at her feet
-    const gone2 = r.ghost && r.st === 'run' && !over ? 1 : 0; this.shade += (gone2 - this.shade) * k(gone2 ? 9 : 16); if (this.twin) { for (const q of this.skins) q.m.color.copy(q.c).multiplyScalar(1 - 0.86 * this.shade); this.tw += (-(r.ghost || Math.sign(this.tw) * -1) * GHOST - this.tw) * k(9); const t = this.twin; t.visible = this.shade > 0.05; this.uTwin.value = this.shade * (0.86 + 0.14 * Math.sin(now * 23)); t.position.set(lerp(x, this.tw, this.shade), 0.25 + Math.abs(Math.sin(now * 5)) * 0.25, z); t.scale.setScalar(1.12); t.rotation.y = -this.tw * 0.05; if (t.visible && Math.random() < 0.5) fx.spark(t.position.x, 1.4, z, 1, 3, { d: 0.6, g: -1, r: 0.06, h: 1 }); }
+    const gone2 = r.ghost && r.st === 'run' && !over ? 1 : 0;
+    this.shade += (gone2 - this.shade) * k(gone2 ? 9 : 16);
+    if (this.twin) {
+      for (const q of this.skins)
+        q.m.color.copy(q.c).multiplyScalar(1 - 0.86 * this.shade);
+      this.tw +=
+        (-(r.ghost || Math.sign(this.tw) * -1) * GHOST - this.tw) * k(9);
+      const t = this.twin;
+      t.visible = this.shade > 0.05;
+      this.uTwin.value = this.shade * (0.86 + 0.14 * Math.sin(now * 23));
+      t.position.set(
+        lerp(x, this.tw, this.shade),
+        0.25 + Math.abs(Math.sin(now * 5)) * 0.25,
+        z,
+      );
+      t.scale.setScalar(1.12);
+      t.rotation.y = -this.tw * 0.05;
+      if (t.visible && Math.random() < 0.5)
+        fx.spark(t.position.x, 1.4, z, 1, 3, { d: 0.6, g: -1, r: 0.06, h: 1 });
+    }
   }
 }

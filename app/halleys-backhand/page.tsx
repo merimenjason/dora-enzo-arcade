@@ -3,7 +3,19 @@
 // match-point replay (the rules run again from a copy), the shelf after each match and the save. Rules in lib/halley-game.ts,
 // drawing in lib/halley-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BRACE, NONE, TICK, W, create, landing, reachOf, step, type Ev, type Game, type Input } from '@/lib/halley-game';
+import {
+  BRACE,
+  NONE,
+  TICK,
+  W,
+  create,
+  landing,
+  reachOf,
+  step,
+  type Ev,
+  type Game,
+  type Input,
+} from '@/lib/halley-game';
 import { LAST, RIVALS, SHOP } from '@/lib/halley-rivals';
 import { SAVE_KEY, freshSave, parseSave, type Save } from '@/lib/halley-save';
 import { AWAY, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
@@ -11,103 +23,1066 @@ import { HalleySound } from '@/lib/halley-sound';
 import type { HalleyScene } from '@/lib/halley-scene';
 import './halley.css';
 
-type Screen = 'title' | 'play' | 'pause' | 'settings' | 'replay' | 'card' | 'ending';
-interface Pop { id: number; text: string; x: number; y: number; z: number }
-interface Card { win: boolean; us: number; them: number; won: number; who: number; first: boolean }
-const KEY: Record<string, 'l' | 'r' | 'u' | 'd'> = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd' };
-const TRICK: Partial<Record<string, string>> = { guess: 'LIKE STILTS!', dents: 'LIKE QUARRY!', dark: 'LIKE ECLIPSE!', spin: 'LIKE THE CHAMPION!' };
-const WORDS: Partial<Record<string, string>> = { squash: 'SQUASHED!', drag: 'CARRIED OFF!', fence: 'OVER THE FENCE!', bury: 'UP TO THE EARS!', pass: 'CLEAN PAST!', skid: 'BAD BOUNCE!', burst: 'IT BURST!', sky: 'BACK TO THE SKY!', hole: 'DOWN THE HOLE!', out: 'OUT!' };
+type Screen =
+  | 'title'
+  | 'play'
+  | 'pause'
+  | 'settings'
+  | 'replay'
+  | 'card'
+  | 'ending';
+interface Pop {
+  id: number;
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+}
+interface Card {
+  win: boolean;
+  us: number;
+  them: number;
+  won: number;
+  who: number;
+  first: boolean;
+}
+const KEY: Record<string, 'l' | 'r' | 'u' | 'd'> = {
+  ArrowLeft: 'l',
+  ArrowRight: 'r',
+  ArrowUp: 'u',
+  ArrowDown: 'd',
+  KeyA: 'l',
+  KeyD: 'r',
+  KeyW: 'u',
+  KeyS: 'd',
+};
+const TRICK: Partial<Record<string, string>> = {
+  guess: 'LIKE STILTS!',
+  dents: 'LIKE QUARRY!',
+  dark: 'LIKE ECLIPSE!',
+  spin: 'LIKE THE CHAMPION!',
+};
+const WORDS: Partial<Record<string, string>> = {
+  squash: 'SQUASHED!',
+  drag: 'CARRIED OFF!',
+  fence: 'OVER THE FENCE!',
+  bury: 'UP TO THE EARS!',
+  pass: 'CLEAN PAST!',
+  skid: 'BAD BOUNCE!',
+  burst: 'IT BURST!',
+  sky: 'BACK TO THE SKY!',
+  hole: 'DOWN THE HOLE!',
+  out: 'OUT!',
+};
 
 /** time for a hint: two points behind him, or a whole point without finding what beats him */
-const lost = (g: Game) => (g.score[1] >= 2 && g.score[1] >= g.score[0]) || (g.who > 0 && g.points.length > 0 && g.stats.firstTrick < 0);
+const lost = (g: Game) =>
+  (g.score[1] >= 2 && g.score[1] >= g.score[0]) ||
+  (g.who > 0 && g.points.length > 0 && g.stats.firstTrick < 0);
 /** the nearest button that way on the screen, if there is one */
-const toward = (L: HTMLElement[], i: number, k: 'l' | 'r' | 'u' | 'd') => { if (i < 0) return null; const c = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = c(L[i]); let best: HTMLElement | null = null, m = 1e9; for (const e of L) { const [a, b] = c(e), dx = a - x, dy = b - y, go = k === 'l' ? -dx : k === 'r' ? dx : k === 'u' ? -dy : dy, off = k === 'l' || k === 'r' ? Math.abs(dy) : Math.abs(dx); if (go > 8 && go + off * 3 < m) { m = go + off * 3; best = e; } } return best; };
+const toward = (L: HTMLElement[], i: number, k: 'l' | 'r' | 'u' | 'd') => {
+  if (i < 0) return null;
+  const c = (e: HTMLElement) => {
+      const r = e.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
+    [x, y] = c(L[i]);
+  let best: HTMLElement | null = null,
+    m = 1e9;
+  for (const e of L) {
+    const [a, b] = c(e),
+      dx = a - x,
+      dy = b - y,
+      go = k === 'l' ? -dx : k === 'r' ? dx : k === 'u' ? -dy : dy,
+      off = k === 'l' || k === 'r' ? Math.abs(dy) : Math.abs(dx);
+    if (go > 8 && go + off * 3 < m) {
+      m = go + off * 3;
+      best = e;
+    }
+  }
+  return best;
+};
 
 export default function Page() {
-  const canvas = useRef<HTMLCanvasElement>(null), flash = useRef<HTMLDivElement>(null), main = useRef<HTMLElement>(null), scene = useRef<HalleyScene | null>(null), sound = useRef<HalleySound | null>(null), game = useRef<Game | null>(null), keys = useRef({ ...NONE }), hit = useRef(false), auto = useRef<((g: Game) => Input) | null>(null), manual = useRef(false);
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState(''), [screen, setScreen] = useState<Screen>('title'), [save, setSave] = useState<Save>(freshSave), [score, setScore] = useState<[number, number]>([0, 0]), [who, setWho] = useState(0), [purse, setPurse] = useState(0), [pops, setPops] = useState<Pop[]>([]), [cue, setCue] = useState(''), [name, setName] = useState(0), [tip, setTip] = useState(''), [card, setCard] = useState<Card | null>(null);
-  const scr = useRef<Screen>('title'), back = useRef<Screen>('title'), saveR = useRef<Save>(freshSave()), at = useRef(0), cueEl = useRef<HTMLDivElement>(null), popEls = useRef(new Map<number, HTMLDivElement>()), popList = useRef<Pop[]>([]), popId = useRef(0), shown = useRef(0), done = useRef<Record<string, number>>({}), snaps = useRef<{ g: Game; n: number }[]>([]), inputs = useRef<Input[]>([]), floor = useRef<number[][] | null>(null), reel = useRef<{ g: Game; n: number; acc: number } | null>(null), paid = useRef(false), stats = useRef({ frames: [] as number[], log: [] as (string | number)[][] });
-  const go = useCallback((s: Screen) => { scr.current = s; at.current = performance.now(); keys.current = { ...NONE }; hit.current = false; setScreen(s); sound.current?.hush(s !== 'play' && s !== 'replay'); if (scene.current) scene.current.view = s === 'title' ? 'title' : s === 'replay' ? 'replay' : s === 'card' || s === 'ending' ? 'card' : 'play'; }, []);
-  const write = useCallback((f: (s: Save) => void) => { const s = structuredClone(saveR.current); f(s); saveR.current = s; setSave(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* a private window: play on without saving */ } }, []);
+  const canvas = useRef<HTMLCanvasElement>(null),
+    flash = useRef<HTMLDivElement>(null),
+    main = useRef<HTMLElement>(null),
+    scene = useRef<HalleyScene | null>(null),
+    sound = useRef<HalleySound | null>(null),
+    game = useRef<Game | null>(null),
+    keys = useRef({ ...NONE }),
+    hit = useRef(false),
+    auto = useRef<((g: Game) => Input) | null>(null),
+    manual = useRef(false);
+  const [ready, setReady] = useState(false),
+    [failed, setFailed] = useState(''),
+    [screen, setScreen] = useState<Screen>('title'),
+    [save, setSave] = useState<Save>(freshSave),
+    [score, setScore] = useState<[number, number]>([0, 0]),
+    [who, setWho] = useState(0),
+    [purse, setPurse] = useState(0),
+    [pops, setPops] = useState<Pop[]>([]),
+    [cue, setCue] = useState(''),
+    [name, setName] = useState(0),
+    [tip, setTip] = useState(''),
+    [card, setCard] = useState<Card | null>(null);
+  const scr = useRef<Screen>('title'),
+    back = useRef<Screen>('title'),
+    saveR = useRef<Save>(freshSave()),
+    at = useRef(0),
+    cueEl = useRef<HTMLDivElement>(null),
+    popEls = useRef(new Map<number, HTMLDivElement>()),
+    popList = useRef<Pop[]>([]),
+    popId = useRef(0),
+    shown = useRef(0),
+    done = useRef<Record<string, number>>({}),
+    snaps = useRef<{ g: Game; n: number }[]>([]),
+    inputs = useRef<Input[]>([]),
+    floor = useRef<number[][] | null>(null),
+    reel = useRef<{ g: Game; n: number; acc: number } | null>(null),
+    paid = useRef(false),
+    stats = useRef({
+      frames: [] as number[],
+      log: [] as (string | number)[][],
+    });
+  const go = useCallback((s: Screen) => {
+    scr.current = s;
+    at.current = performance.now();
+    keys.current = { ...NONE };
+    hit.current = false;
+    setScreen(s);
+    sound.current?.hush(s !== 'play' && s !== 'replay');
+    if (scene.current)
+      scene.current.view =
+        s === 'title'
+          ? 'title'
+          : s === 'replay'
+            ? 'replay'
+            : s === 'card' || s === 'ending'
+              ? 'card'
+              : 'play';
+  }, []);
+  const write = useCallback((f: (s: Save) => void) => {
+    const s = structuredClone(saveR.current);
+    f(s);
+    saveR.current = s;
+    setSave(s);
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    } catch {
+      /* a private window: play on without saving */
+    }
+  }, []);
   const query = () => new URLSearchParams(window.location.search);
 
   /** a match, from the first serve */
-  const begin = useCallback((n: number) => {
-    const q = query(), s = saveR.current, seed = (Number(q.get('seed')) || (Math.floor(performance.now()) % 9973) + 1) + s.played * 101, g = create(seed, n, s.kit, s.lost[n] ?? 0); game.current = g; snaps.current = []; inputs.current = []; paid.current = false; reel.current = null; const sc = scene.current; if (sc) { sc.shakeOn = s.shake; sc.setGame(g, s.beaten); sc.cut(); floor.current = sc.floor(); }
-    const b = q.get('bot'); auto.current = b ? makeBot(seed, b in SKILLS ? SKILLS[b] : b === 'away' ? AWAY : LAZY[b]) : null; popList.current = []; setPops([]); setScore([0, 0]); setWho(n); setName((v) => v + 1); setCard(null); setTip(''); sound.current?.start(s.sound, s.music); go('play');
+  const begin = useCallback(
+    (n: number) => {
+      const q = query(),
+        s = saveR.current,
+        seed =
+          (Number(q.get('seed')) ||
+            (Math.floor(performance.now()) % 9973) + 1) +
+          s.played * 101,
+        g = create(seed, n, s.kit, s.lost[n] ?? 0);
+      game.current = g;
+      snaps.current = [];
+      inputs.current = [];
+      paid.current = false;
+      reel.current = null;
+      const sc = scene.current;
+      if (sc) {
+        sc.shakeOn = s.shake;
+        sc.setGame(g, s.beaten);
+        sc.cut();
+        floor.current = sc.floor();
+      }
+      const b = q.get('bot');
+      auto.current = b
+        ? makeBot(seed, b in SKILLS ? SKILLS[b] : b === 'away' ? AWAY : LAZY[b])
+        : null;
+      popList.current = [];
+      setPops([]);
+      setScore([0, 0]);
+      setWho(n);
+      setName((v) => v + 1);
+      setCard(null);
+      setTip('');
+      sound.current?.start(s.sound, s.music);
+      go('play');
+    },
+    [go],
+  );
+  const start = useCallback(() => {
+    sound.current?.start(saveR.current.sound, saveR.current.music);
+    sound.current?.ui('go');
+    begin(Math.min(LAST, saveR.current.beaten));
+  }, [begin]);
+  const finish = useCallback(() => {
+    const g = game.current!,
+      win = g.score[0] >= g.need;
+    reel.current = null;
+    if (win && g.who === LAST) scene.current?.halleySits();
+    setCard((c) => c);
+    go(win && g.who === LAST ? 'ending' : 'card');
   }, [go]);
-  const start = useCallback(() => { sound.current?.start(saveR.current.sound, saveR.current.music); sound.current?.ui('go'); begin(Math.min(LAST, saveR.current.beaten)); }, [begin]);
-  const finish = useCallback(() => { const g = game.current!, win = g.score[0] >= g.need; reel.current = null; if (win && g.who === LAST) scene.current?.halleySits(); setCard((c) => c); go(win && g.who === LAST ? 'ending' : 'card'); }, [go]);
-  const say = useCallback((text: string, x: number, y: number, z: number) => { const p: Pop = { id: ++popId.current, text, x, y, z }; popList.current = [...popList.current.slice(-1), p]; setPops(popList.current); window.setTimeout(() => { popList.current = popList.current.filter((q) => q.id !== p.id); popEls.current.delete(p.id); setPops(popList.current); }, 1150); }, []);
+  const say = useCallback((text: string, x: number, y: number, z: number) => {
+    const p: Pop = { id: ++popId.current, text, x, y, z };
+    popList.current = [...popList.current.slice(-1), p];
+    setPops(popList.current);
+    window.setTimeout(() => {
+      popList.current = popList.current.filter((q) => q.id !== p.id);
+      popEls.current.delete(p.id);
+      setPops(popList.current);
+    }, 1150);
+  }, []);
 
   /** what the page itself does about what happened */
-  const hear = useCallback((evs: Ev[]) => {
-    const g = game.current!, p = g.p, r = g.r, S = stats.current, did = (k: string) => { done.current[k] = (done.current[k] ?? 0) + 1; }; for (const e of evs) {
-      if (e.type === 'ready') { floor.current = scene.current?.floor() ?? null; snaps.current = []; inputs.current = []; if (g.who === LAST && e.match) say('MATCH POINT', 0, 4, -2); else if (e.match) say('MATCH POINT', 0, 3.6, 0); if (lost(g) && saveR.current.hints) setTip(RIVALS[g.who].tip); }
-      else if (e.type === 'boom') { setScore([...g.score]); const v = e.side ? r : p; if (e.how !== 'home') say(WORDS[e.how!] ?? '', e.how === 'out' ? e.x! * 0.8 : v.fx * 0.7, 3.4, e.side ? -4 : 3.5); setTip(''); S.log.push(['boom', +g.real.toFixed(1), e.how!, e.side!, e.hits!, +e.heat.toFixed(1), performance.now() | 0]); }
-      else if (e.type === 'touch' && e.who === 0) { if (e.how === 'flub') say('TOO LOW TO SMASH', p.x, 3, p.z); else if (e.how === 'brace') { did('brace'); say(g.b.hold?.from === 'backhand' ? ['ONE!', 'TWO!', 'THREE!'][g.backs] ?? 'THREE!' : 'HELD IT!', p.x + (p.x > 1 ? -3.6 : 3.6), 2.4, p.z); } if (e.sm) did('smash'); } else if (e.type === 'dive' && !e.how) did('dive'); else if (e.type === 'early') say('TOO SOON', p.x, 3, p.z); else if (e.type === 'enzo' && e.how === 'save') say('ENZO!', e.x!, 2.8, e.z!); else if (e.type === 'high') did('high'); else if (e.type === 'guts') say('NOT YET!', r.x, 3.6, r.z); else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
-      else if (e.type === 'trick') { if (TRICK[e.trick!]) say(TRICK[e.trick!]!, 0, 4.4, -4); } else if (e.type === 'act') say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3); else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');
-      else if (e.type === 'over' && !paid.current) { paid.current = true; const win = !!e.win, first = win && g.who >= saveR.current.beaten; setCard({ win, us: g.score[0], them: g.score[1], won: g.won, who: g.who, first }); S.log.push(['over', +g.real.toFixed(1), g.score[0], g.score[1], g.won, performance.now() | 0]); write((s) => { s.coins += g.won; s.played++; s.lost[g.who] = win ? 0 : (s.lost[g.who] ?? 0) + 1; if (win) { s.beaten = Math.max(s.beaten, g.who + 1); if (g.who === LAST) s.done = true; } s.best[g.who] = Math.max(s.best[g.who] ?? 0, ...g.points.map((q) => q.hits)); }); }
-    }
-  }, [say, write]);
+  const hear = useCallback(
+    (evs: Ev[]) => {
+      const g = game.current!,
+        p = g.p,
+        r = g.r,
+        S = stats.current,
+        did = (k: string) => {
+          done.current[k] = (done.current[k] ?? 0) + 1;
+        };
+      for (const e of evs) {
+        if (e.type === 'ready') {
+          floor.current = scene.current?.floor() ?? null;
+          snaps.current = [];
+          inputs.current = [];
+          if (g.who === LAST && e.match) say('MATCH POINT', 0, 4, -2);
+          else if (e.match) say('MATCH POINT', 0, 3.6, 0);
+          if (lost(g) && saveR.current.hints) setTip(RIVALS[g.who].tip);
+        } else if (e.type === 'boom') {
+          setScore([...g.score]);
+          const v = e.side ? r : p;
+          if (e.how !== 'home')
+            say(
+              WORDS[e.how!] ?? '',
+              e.how === 'out' ? e.x! * 0.8 : v.fx * 0.7,
+              3.4,
+              e.side ? -4 : 3.5,
+            );
+          setTip('');
+          S.log.push([
+            'boom',
+            +g.real.toFixed(1),
+            e.how!,
+            e.side!,
+            e.hits!,
+            +e.heat.toFixed(1),
+            performance.now() | 0,
+          ]);
+        } else if (e.type === 'touch' && e.who === 0) {
+          if (e.how === 'flub') say('TOO LOW TO SMASH', p.x, 3, p.z);
+          else if (e.how === 'brace') {
+            did('brace');
+            say(
+              g.b.hold?.from === 'backhand'
+                ? (['ONE!', 'TWO!', 'THREE!'][g.backs] ?? 'THREE!')
+                : 'HELD IT!',
+              p.x + (p.x > 1 ? -3.6 : 3.6),
+              2.4,
+              p.z,
+            );
+          }
+          if (e.sm) did('smash');
+        } else if (e.type === 'dive' && !e.how) did('dive');
+        else if (e.type === 'early') say('TOO SOON', p.x, 3, p.z);
+        else if (e.type === 'enzo' && e.how === 'save')
+          say('ENZO!', e.x!, 2.8, e.z!);
+        else if (e.type === 'high') did('high');
+        else if (e.type === 'guts') say('NOT YET!', r.x, 3.6, r.z);
+        else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
+        else if (e.type === 'trick') {
+          if (TRICK[e.trick!]) say(TRICK[e.trick!]!, 0, 4.4, -4);
+        } else if (e.type === 'act')
+          say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3);
+        else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');
+        else if (e.type === 'over' && !paid.current) {
+          paid.current = true;
+          const win = !!e.win,
+            first = win && g.who >= saveR.current.beaten;
+          setCard({
+            win,
+            us: g.score[0],
+            them: g.score[1],
+            won: g.won,
+            who: g.who,
+            first,
+          });
+          S.log.push([
+            'over',
+            +g.real.toFixed(1),
+            g.score[0],
+            g.score[1],
+            g.won,
+            performance.now() | 0,
+          ]);
+          write((s) => {
+            s.coins += g.won;
+            s.played++;
+            s.lost[g.who] = win ? 0 : (s.lost[g.who] ?? 0) + 1;
+            if (win) {
+              s.beaten = Math.max(s.beaten, g.who + 1);
+              if (g.who === LAST) s.done = true;
+            }
+            s.best[g.who] = Math.max(
+              s.best[g.who] ?? 0,
+              ...g.points.map((q) => q.hits),
+            );
+          });
+        }
+      }
+    },
+    [say, write],
+  );
 
   useEffect(() => {
-    let alive = true, raf = 0, last = 0, acc = 0, cueKey = ''; const q = query(), s0 = parseSave((() => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } })()); if (q.has('kit')) for (const k of q.get('kit')!.split(',')) s0.kit[k] = true; if (q.has('beaten')) s0.beaten = Number(q.get('beaten')); if (q.has('coins')) s0.coins = Number(q.get('coins')); saveR.current = s0; setSave(s0); setPurse(s0.coins); shown.current = s0.coins; sound.current = new HalleySound(); const first = q.has('who') ? Number(q.get('who')) - 1 : Math.min(LAST, s0.beaten); game.current = create(7, first, s0.kit); setWho(first);
-    const read = (): Input => { const o = auto.current && !manual.current ? auto.current(game.current!) : { ...keys.current, hit: hit.current }; hit.current = false; return o; };
+    let alive = true,
+      raf = 0,
+      last = 0,
+      acc = 0,
+      cueKey = '';
+    const q = query(),
+      s0 = parseSave(
+        (() => {
+          try {
+            return localStorage.getItem(SAVE_KEY);
+          } catch {
+            return null;
+          }
+        })(),
+      );
+    if (q.has('kit'))
+      for (const k of q.get('kit')!.split(',')) s0.kit[k] = true;
+    if (q.has('beaten')) s0.beaten = Number(q.get('beaten'));
+    if (q.has('coins')) s0.coins = Number(q.get('coins'));
+    saveR.current = s0;
+    setSave(s0);
+    setPurse(s0.coins);
+    shown.current = s0.coins;
+    sound.current = new HalleySound();
+    const first = q.has('who')
+      ? Number(q.get('who')) - 1
+      : Math.min(LAST, s0.beaten);
+    game.current = create(7, first, s0.kit);
+    setWho(first);
+    const read = (): Input => {
+      const o =
+        auto.current && !manual.current
+          ? auto.current(game.current!)
+          : { ...keys.current, hit: hit.current };
+      hit.current = false;
+      return o;
+    };
     const tick = (inp: Input) => {
-      const g = game.current!; if (g.state === 'rally' || g.state === 'serve') { if (g.tick % 12 === 0) { const { ev: _e, ...rest } = g; void _e; snaps.current.push({ g: { ...structuredClone(rest), ev: [] }, n: inputs.current.length }); if (snaps.current.length > 14) snaps.current.shift(); } } inputs.current.push(inp); if (inputs.current.length > 4000) { inputs.current.splice(0, 2000); for (const k of snaps.current) k.n -= 2000; }
-      step(g, inp); const ev = g.ev; if (ev.length) { g.ev = []; for (const e of ev) { scene.current?.on(e, g); sound.current?.on(e); } hear(ev); }
-      if (g.state === 'over' && g.st > 0.5 && scr.current === 'play') { const win = g.score[0] >= g.need, k = snaps.current.length > 5 ? snaps.current[Math.max(0, snaps.current.length - 6)] : null, sc = scene.current; if (win && k && sc && floor.current && g.how !== 'home' && !manual.current) { reel.current = { g: structuredClone(k.g), n: k.n, acc: 0 }; sc.setFloor(floor.current); go('replay'); sc.side(k.g); } else finish(); }
+      const g = game.current!;
+      if (g.state === 'rally' || g.state === 'serve') {
+        if (g.tick % 12 === 0) {
+          const { ev: _e, ...rest } = g;
+          void _e;
+          snaps.current.push({
+            g: { ...structuredClone(rest), ev: [] },
+            n: inputs.current.length,
+          });
+          if (snaps.current.length > 14) snaps.current.shift();
+        }
+      }
+      inputs.current.push(inp);
+      if (inputs.current.length > 4000) {
+        inputs.current.splice(0, 2000);
+        for (const k of snaps.current) k.n -= 2000;
+      }
+      step(g, inp);
+      const ev = g.ev;
+      if (ev.length) {
+        g.ev = [];
+        for (const e of ev) {
+          scene.current?.on(e, g);
+          sound.current?.on(e);
+        }
+        hear(ev);
+      }
+      if (g.state === 'over' && g.st > 0.5 && scr.current === 'play') {
+        const win = g.score[0] >= g.need,
+          k =
+            snaps.current.length > 5
+              ? snaps.current[Math.max(0, snaps.current.length - 6)]
+              : null,
+          sc = scene.current;
+        if (
+          win &&
+          k &&
+          sc &&
+          floor.current &&
+          g.how !== 'home' &&
+          !manual.current
+        ) {
+          reel.current = { g: structuredClone(k.g), n: k.n, acc: 0 };
+          sc.setFloor(floor.current);
+          go('replay');
+          sc.side(k.g);
+        } else finish();
+      }
     };
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const raw = (now - last) / 1000 || 0.016, dt = Math.min(0.05, raw), g = game.current, sc = scene.current; last = now; if (!g || !sc) return; const s = scr.current; if (raw < 1) stats.current.frames.push(raw * 1000);
-      let drawn = g, inp: Input = NONE; if (s === 'play' && !manual.current) { acc = Math.min(acc + dt, 0.07); while (acc >= TICK && scr.current === 'play') { acc -= TICK; inp = read(); tick(inp); } } else if (s === 'title') { g.time += dt; g.b.y = 2.5 + Math.sin(now / 500) * 0.16; g.b.x = 0; g.b.z = 3.4; g.heat = 7; g.b.r = 0.62; }
-      else if ((s === 'card' || s === 'ending') && !manual.current) { acc = Math.min(acc + dt, 0.07); while (acc >= TICK) { acc -= TICK; step(g, NONE); g.ev = []; } }
-      if (s === 'replay' && reel.current) { const R = reel.current, boom = R.g.state === 'boom'; R.acc += dt * (boom ? 0.75 : 0.42); while (R.acc >= TICK) { R.acc -= TICK; const i = inputs.current[R.n++] ?? NONE; step(R.g, i); for (const e of R.g.ev) { sc.on(e, R.g); if (e.type === 'boom' || e.type === 'hit') sound.current?.on(e); } R.g.ev = []; } drawn = R.g; if (R.g.state === 'over' || (boom && R.g.st > 1.25)) finish(); }
-      if (scr.current === 'play') sound.current?.frame(g); sc.hints = saveR.current.hints && ((g.who === 0 && saveR.current.beaten === 0 && (done.current.high ?? 0) < 3) || lost(g)); sc.render(drawn, s === 'pause' || (s === 'settings' && back.current === 'pause') ? 0 : dt, manual.current ? NONE : { ...keys.current, ...(auto.current ? inp : {}) }); if (flash.current) flash.current.style.opacity = String(Math.min(0.85, sc.flash) * (saveR.current.shake ? 1 : 0.4));
-      const want = s === 'play' && !paid.current ? saveR.current.coins + (g.state === 'boom' && g.st < 0.7 ? g.won - (g.points.at(-1)?.pay ?? 0) : g.won) : saveR.current.coins, was = Math.round(shown.current); if (want < shown.current) shown.current = want; else shown.current += (want - shown.current) * (1 - Math.exp(-7 * dt)); if (want - shown.current < 0.5) shown.current = want; if (Math.round(shown.current) !== was) setPurse(Math.round(shown.current));
+      raf = requestAnimationFrame(frame);
+      const raw = (now - last) / 1000 || 0.016,
+        dt = Math.min(0.05, raw),
+        g = game.current,
+        sc = scene.current;
+      last = now;
+      if (!g || !sc) return;
+      const s = scr.current;
+      if (raw < 1) stats.current.frames.push(raw * 1000);
+      let drawn = g,
+        inp: Input = NONE;
+      if (s === 'play' && !manual.current) {
+        acc = Math.min(acc + dt, 0.07);
+        while (acc >= TICK && scr.current === 'play') {
+          acc -= TICK;
+          inp = read();
+          tick(inp);
+        }
+      } else if (s === 'title') {
+        g.time += dt;
+        g.b.y = 2.5 + Math.sin(now / 500) * 0.16;
+        g.b.x = 0;
+        g.b.z = 3.4;
+        g.heat = 7;
+        g.b.r = 0.62;
+      } else if ((s === 'card' || s === 'ending') && !manual.current) {
+        acc = Math.min(acc + dt, 0.07);
+        while (acc >= TICK) {
+          acc -= TICK;
+          step(g, NONE);
+          g.ev = [];
+        }
+      }
+      if (s === 'replay' && reel.current) {
+        const R = reel.current,
+          boom = R.g.state === 'boom';
+        R.acc += dt * (boom ? 0.75 : 0.42);
+        while (R.acc >= TICK) {
+          R.acc -= TICK;
+          const i = inputs.current[R.n++] ?? NONE;
+          step(R.g, i);
+          for (const e of R.g.ev) {
+            sc.on(e, R.g);
+            if (e.type === 'boom' || e.type === 'hit') sound.current?.on(e);
+          }
+          R.g.ev = [];
+        }
+        drawn = R.g;
+        if (R.g.state === 'over' || (boom && R.g.st > 1.25)) finish();
+      }
+      if (scr.current === 'play') sound.current?.frame(g);
+      sc.hints =
+        saveR.current.hints &&
+        ((g.who === 0 &&
+          saveR.current.beaten === 0 &&
+          (done.current.high ?? 0) < 3) ||
+          lost(g));
+      sc.render(
+        drawn,
+        s === 'pause' || (s === 'settings' && back.current === 'pause')
+          ? 0
+          : dt,
+        manual.current
+          ? NONE
+          : { ...keys.current, ...(auto.current ? inp : {}) },
+      );
+      if (flash.current)
+        flash.current.style.opacity = String(
+          Math.min(0.85, sc.flash) * (saveR.current.shake ? 1 : 0.4),
+        );
+      const want =
+          s === 'play' && !paid.current
+            ? saveR.current.coins +
+              (g.state === 'boom' && g.st < 0.7
+                ? g.won - (g.points.at(-1)?.pay ?? 0)
+                : g.won)
+            : saveR.current.coins,
+        was = Math.round(shown.current);
+      if (want < shown.current) shown.current = want;
+      else shown.current += (want - shown.current) * (1 - Math.exp(-7 * dt));
+      if (want - shown.current < 0.5) shown.current = want;
+      if (Math.round(shown.current) !== was)
+        setPurse(Math.round(shown.current));
       // the prompts: what to press, beside her, only while it is news
-      const f = g.b.f, D = done.current; let c = ''; if (s === 'play') { if (g.state === 'serve' && g.side === 0 && g.st > 0.35 && (D.serve ?? 0) < 4) c = 'SPACE'; else if (f?.by === 1 && g.state === 'rally') { const p = landing(f), left = f.T - f.t, d = Math.hypot(p.x - g.p.x, p.z - g.p.z), heavy = f.kind === 'heavy' || f.kind === 'backhand'; if (f.high && !g.p.smash && (D.smash ?? 0) < 4) c = 'SPACE'; else if (heavy && (D.brace ?? 0) < 5 && !g.p.brace) c = left < BRACE ? 'NOW' : 'WAIT'; else if (!f.mate && !heavy && !f.high && g.p.st === 'run' && left < 0.45 && d - 7.2 * left > reachOf(g) && d < 4 && Math.abs(p.x) < W + 0.25 && (D.dive ?? 0) < 4) c = 'SPACE'; else if (g.who === 0 && saveR.current.played === 0 && g.score[0] + g.score[1] === 0 && g.hits < 5) c = 'ARROWS'; } } if (c !== cueKey) { cueKey = c; setCue(c); }
-      const w = canvas.current!.clientWidth, h = canvas.current!.clientHeight, place = (el: HTMLElement | null | undefined, x: number, y: number, z: number) => { if (!el) return; const k = sc.project(x, y, z); el.style.transform = `translate(${Math.max(130, Math.min(w - 130, k.x * w)).toFixed(1)}px,${Math.max(100, Math.min(h - 96, k.y * h)).toFixed(1)}px)`; el.style.visibility = 'visible'; }; place(cueEl.current, g.p.x, 0, g.p.z + 0.9); for (const p of popList.current) place(popEls.current.get(p.id), p.x, p.y, p.z);
+      const f = g.b.f,
+        D = done.current;
+      let c = '';
+      if (s === 'play') {
+        if (
+          g.state === 'serve' &&
+          g.side === 0 &&
+          g.st > 0.35 &&
+          (D.serve ?? 0) < 4
+        )
+          c = 'SPACE';
+        else if (f?.by === 1 && g.state === 'rally') {
+          const p = landing(f),
+            left = f.T - f.t,
+            d = Math.hypot(p.x - g.p.x, p.z - g.p.z),
+            heavy = f.kind === 'heavy' || f.kind === 'backhand';
+          if (f.high && !g.p.smash && (D.smash ?? 0) < 4) c = 'SPACE';
+          else if (heavy && (D.brace ?? 0) < 5 && !g.p.brace)
+            c = left < BRACE ? 'NOW' : 'WAIT';
+          else if (
+            !f.mate &&
+            !heavy &&
+            !f.high &&
+            g.p.st === 'run' &&
+            left < 0.45 &&
+            d - 7.2 * left > reachOf(g) &&
+            d < 4 &&
+            Math.abs(p.x) < W + 0.25 &&
+            (D.dive ?? 0) < 4
+          )
+            c = 'SPACE';
+          else if (
+            g.who === 0 &&
+            saveR.current.played === 0 &&
+            g.score[0] + g.score[1] === 0 &&
+            g.hits < 5
+          )
+            c = 'ARROWS';
+        }
+      }
+      if (c !== cueKey) {
+        cueKey = c;
+        setCue(c);
+      }
+      const w = canvas.current!.clientWidth,
+        h = canvas.current!.clientHeight,
+        place = (
+          el: HTMLElement | null | undefined,
+          x: number,
+          y: number,
+          z: number,
+        ) => {
+          if (!el) return;
+          const k = sc.project(x, y, z);
+          el.style.transform = `translate(${Math.max(130, Math.min(w - 130, k.x * w)).toFixed(1)}px,${Math.max(100, Math.min(h - 96, k.y * h)).toFixed(1)}px)`;
+          el.style.visibility = 'visible';
+        };
+      place(cueEl.current, g.p.x, 0, g.p.z + 0.9);
+      for (const p of popList.current)
+        place(popEls.current.get(p.id), p.x, p.y, p.z);
     };
-    void import('@/lib/halley-scene').then((m) => m.HalleyScene.create(canvas.current!, q.has('gl'))).then(async (sc) => { if (!alive) { sc.dispose(); return; } scene.current = sc; sc.fx.got = () => sound.current?.ui('got'); sc.setGame(game.current!, saveR.current.beaten); await sc.warm(game.current!); if (!alive) return; setReady(true); if (q.has('who')) begin(first); raf = requestAnimationFrame((t) => { last = t; frame(t); }); }).catch((e: unknown) => { console.error(e); setFailed(String(e)); });
-    const focusables = () => [...(main.current?.querySelectorAll<HTMLElement>('[data-menu] button:not(:disabled),[data-menu] a') ?? [])];
+    void import('@/lib/halley-scene')
+      .then((m) => m.HalleyScene.create(canvas.current!, q.has('gl')))
+      .then(async (sc) => {
+        if (!alive) {
+          sc.dispose();
+          return;
+        }
+        scene.current = sc;
+        sc.fx.got = () => sound.current?.ui('got');
+        sc.setGame(game.current!, saveR.current.beaten);
+        await sc.warm(game.current!);
+        if (!alive) return;
+        setReady(true);
+        if (q.has('who')) begin(first);
+        raf = requestAnimationFrame((t) => {
+          last = t;
+          frame(t);
+        });
+      })
+      .catch((e: unknown) => {
+        console.error(e);
+        setFailed(String(e));
+      });
+    const focusables = () => [
+      ...(main.current?.querySelectorAll<HTMLElement>(
+        '[data-menu] button:not(:disabled),[data-menu] a',
+      ) ?? []),
+    ];
     const down = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return; const k = KEY[e.code], act = e.code === 'Space' || e.code === 'Enter', s = scr.current; if (k || act) e.preventDefault(); if (e.repeat) return; sound.current?.start(saveR.current.sound, saveR.current.music);
-      if (e.code === 'KeyM') { write((o) => { o.sound = !o.sound; }); sound.current?.setOn(saveR.current.sound); return; } if (s === 'play') { if (e.code === 'Escape' || e.code === 'KeyP') { go('pause'); return; } if (k) keys.current[k] = true; else if (e.code === 'Space') hit.current = true; return; } if (s === 'replay') { if ((act || e.code === 'Escape') && performance.now() - at.current > 250) finish(); return; }
-      if (e.code === 'Escape') { if (s === 'pause') go('play'); else if (s === 'settings') go(back.current); return; } const L = focusables(), i = L.indexOf(document.activeElement as HTMLElement); if (k) { const n = L.length; if (n) { (toward(L, i, k) ?? L[(i + (k === 'r' || k === 'd' ? 1 : n - 1) + n) % n]).focus(); sound.current?.ui('move'); } } else if (act && performance.now() - at.current > 350) (L[i] ?? L[0])?.click();
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = KEY[e.code],
+        act = e.code === 'Space' || e.code === 'Enter',
+        s = scr.current;
+      if (k || act) e.preventDefault();
+      if (e.repeat) return;
+      sound.current?.start(saveR.current.sound, saveR.current.music);
+      if (e.code === 'KeyM') {
+        write((o) => {
+          o.sound = !o.sound;
+        });
+        sound.current?.setOn(saveR.current.sound);
+        return;
+      }
+      if (s === 'play') {
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          go('pause');
+          return;
+        }
+        if (k) keys.current[k] = true;
+        else if (e.code === 'Space') hit.current = true;
+        return;
+      }
+      if (s === 'replay') {
+        if (
+          (act || e.code === 'Escape') &&
+          performance.now() - at.current > 250
+        )
+          finish();
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (s === 'pause') go('play');
+        else if (s === 'settings') go(back.current);
+        return;
+      }
+      const L = focusables(),
+        i = L.indexOf(document.activeElement as HTMLElement);
+      if (k) {
+        const n = L.length;
+        if (n) {
+          (
+            toward(L, i, k) ??
+            L[(i + (k === 'r' || k === 'd' ? 1 : n - 1) + n) % n]
+          ).focus();
+          sound.current?.ui('move');
+        }
+      } else if (act && performance.now() - at.current > 350)
+        (L[i] ?? L[0])?.click();
     };
-    const up = (e: KeyboardEvent) => { const k = KEY[e.code]; if (k) keys.current[k] = false; if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); }, blur = () => { keys.current = { ...NONE }; if (scr.current === 'play' && !auto.current && !manual.current) go('pause'); }, size = () => scene.current?.resize(); window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur); window.addEventListener('resize', size);
-    (window as unknown as { __halley: unknown }).__halley = { get g() { return game.current; }, get scene() { return scene.current; }, get sound() { return sound.current; }, get screen() { return scr.current; }, get save() { return saveR.current; }, get stats() { return stats.current; }, get reel() { return reel.current; }, get manual() { return manual.current; }, set manual(v: boolean) { manual.current = v; }, begin, step: (n = 1, inp?: Partial<Input>) => { for (let i = 0; i < n; i++) tick({ ...NONE, ...inp }); }, bot: (k: string | null) => { auto.current = k ? makeBot(5, k in SKILLS ? SKILLS[k] : LAZY[k]) : null; }, run: (k: string, max = 60 * 600) => { const b = makeBot(game.current!.seed, SKILLS[k]); for (let i = 0; i < max && game.current!.state !== 'over'; i++) tick(b(game.current!)); } };
-    return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); window.removeEventListener('resize', size); sound.current?.stop(); scene.current?.dispose(); scene.current = null; };
+    const up = (e: KeyboardEvent) => {
+        const k = KEY[e.code];
+        if (k) keys.current[k] = false;
+        if (e.code === 'Space' || e.code === 'Enter') e.preventDefault();
+      },
+      blur = () => {
+        keys.current = { ...NONE };
+        if (scr.current === 'play' && !auto.current && !manual.current)
+          go('pause');
+      },
+      size = () => scene.current?.resize();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    window.addEventListener('resize', size);
+    (window as unknown as { __halley: unknown }).__halley = {
+      get g() {
+        return game.current;
+      },
+      get scene() {
+        return scene.current;
+      },
+      get sound() {
+        return sound.current;
+      },
+      get screen() {
+        return scr.current;
+      },
+      get save() {
+        return saveR.current;
+      },
+      get stats() {
+        return stats.current;
+      },
+      get reel() {
+        return reel.current;
+      },
+      get manual() {
+        return manual.current;
+      },
+      set manual(v: boolean) {
+        manual.current = v;
+      },
+      begin,
+      step: (n = 1, inp?: Partial<Input>) => {
+        for (let i = 0; i < n; i++) tick({ ...NONE, ...inp });
+      },
+      bot: (k: string | null) => {
+        auto.current = k ? makeBot(5, k in SKILLS ? SKILLS[k] : LAZY[k]) : null;
+      },
+      run: (k: string, max = 60 * 600) => {
+        const b = makeBot(game.current!.seed, SKILLS[k]);
+        for (let i = 0; i < max && game.current!.state !== 'over'; i++)
+          tick(b(game.current!));
+      },
+    };
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('resize', size);
+      sound.current?.stop();
+      scene.current?.dispose();
+      scene.current = null;
+    };
   }, [begin, finish, go, hear, write]);
 
   // the button that matters is lit when a menu opens
-  useEffect(() => { if (ready) main.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }); }, [ready, screen, save.coins]);
-  const buy = (id: string, cost: number) => { if (saveR.current.coins < cost) { sound.current?.ui('no'); return; } write((s) => { s.coins -= cost; s.kit[id] = true; }); if (game.current) game.current.kit[id] = true; sound.current?.ui('buy'); scene.current?.cast.bought(); };
-  const nearest = SHOP.filter((i) => !save.kit[i.id] && i.after < save.beaten).sort((a, b) => a.cost - b.cost)[0], R = RIVALS[who], openTo = Math.min(LAST, save.beaten), next = card ? (card.win ? Math.min(LAST, card.who + 1) : card.who) : openTo;
-  const shelf = SHOP.filter((i) => !save.kit[i.id]), best = shelf.filter((i) => i.after < save.beaten && i.cost <= save.coins).at(-1), onOff = (v: boolean) => (v ? 'on' : 'off');
-  const pips = (n: number, cls: string, need: number) => <span className={`hb-pips ${cls}`} aria-label={`${n} of ${need}`}>{Array.from({ length: need }, (_, i) => <i key={i} className={`${i < n ? 'on' : ''} ${i === n - 1 ? 'new' : ''}`} />)}</span>;
+  useEffect(() => {
+    if (ready)
+      main.current
+        ?.querySelector<HTMLElement>('[data-first]')
+        ?.focus({ preventScroll: true });
+  }, [ready, screen, save.coins]);
+  const buy = (id: string, cost: number) => {
+    if (saveR.current.coins < cost) {
+      sound.current?.ui('no');
+      return;
+    }
+    write((s) => {
+      s.coins -= cost;
+      s.kit[id] = true;
+    });
+    if (game.current) game.current.kit[id] = true;
+    sound.current?.ui('buy');
+    scene.current?.cast.bought();
+  };
+  const nearest = SHOP.filter(
+      (i) => !save.kit[i.id] && i.after < save.beaten,
+    ).sort((a, b) => a.cost - b.cost)[0],
+    R = RIVALS[who],
+    openTo = Math.min(LAST, save.beaten),
+    next = card ? (card.win ? Math.min(LAST, card.who + 1) : card.who) : openTo;
+  const shelf = SHOP.filter((i) => !save.kit[i.id]),
+    best = shelf
+      .filter((i) => i.after < save.beaten && i.cost <= save.coins)
+      .at(-1),
+    onOff = (v: boolean) => (v ? 'on' : 'off');
+  const pips = (n: number, cls: string, need: number) => (
+    <span className={`hb-pips ${cls}`} aria-label={`${n} of ${need}`}>
+      {Array.from({ length: need }, (_, i) => (
+        <i
+          key={i}
+          className={`${i < n ? 'on' : ''} ${i === n - 1 ? 'new' : ''}`}
+        />
+      ))}
+    </span>
+  );
   return (
     <main className="hb" ref={main} data-ready={ready} data-screen={screen}>
-      <canvas ref={canvas} tabIndex={-1} aria-label="The court on the moon" /><div className="hb-flash" ref={flash} />
-      {ready && (screen === 'play' || screen === 'pause') && <div className="hb-score"><span>DORA</span>{pips(score[0], 'us', R.need ?? 6)}{pips(score[1], 'them', R.need ?? 6)}<span>{R.name}</span></div>}
-      {ready && screen !== 'title' && screen !== 'replay' && screen !== 'settings' && <div className="hb-purse"><b data-purse>{purse}</b>{nearest && <><span>{nearest.name} {nearest.cost}</span><span className="hb-bar"><i style={{ width: `${Math.min(100, (purse / nearest.cost) * 100)}%` }} /></span></>}</div>}
-      <div className="hb-at" ref={cueEl}>{cue === 'ARROWS' ? <div className="hb-arrows"><i style={{ left: 41, top: 0 }}>↑</i><i style={{ left: 2, top: 40 }}>←</i><i style={{ left: 41, top: 40 }}>↓</i><i style={{ left: 80, top: 40 }}>→</i></div> : cue && <div><span className={`hb-key${cue === 'WAIT' ? ' wait' : cue === 'NOW' ? ' now' : ''}`}>{cue === 'NOW' ? 'SPACE' : cue}</span></div>}</div>
-      {screen === 'play' && pops.map((p) => <div key={p.id} className="hb-pop" ref={(el) => { if (el) popEls.current.set(p.id, el); }}><div>{p.text}</div></div>)}
-      {screen === 'play' && name > 0 && <div className="hb-name" key={name}>{R.name}<small>match {who + 1} of {LAST + 1}</small></div>}
-      {screen === 'play' && tip && <div className="hb-tip">{tip}</div>}{screen === 'replay' && <div className="hb-again">SPACE to go on</div>}
-      {!ready && <div className="hb-load">{failed ? `The moon would not load: ${failed}` : 'Catching the comet...'}</div>}
+      <canvas ref={canvas} tabIndex={-1} aria-label="The court on the moon" />
+      <div className="hb-flash" ref={flash} />
+      {ready && (screen === 'play' || screen === 'pause') && (
+        <div className="hb-score">
+          <span>DORA</span>
+          {pips(score[0], 'us', R.need ?? 6)}
+          {pips(score[1], 'them', R.need ?? 6)}
+          <span>{R.name}</span>
+        </div>
+      )}
+      {ready &&
+        screen !== 'title' &&
+        screen !== 'replay' &&
+        screen !== 'settings' && (
+          <div className="hb-purse">
+            <b data-purse>{purse}</b>
+            {nearest && (
+              <>
+                <span>
+                  {nearest.name} {nearest.cost}
+                </span>
+                <span className="hb-bar">
+                  <i
+                    style={{
+                      width: `${Math.min(100, (purse / nearest.cost) * 100)}%`,
+                    }}
+                  />
+                </span>
+              </>
+            )}
+          </div>
+        )}
+      <div className="hb-at" ref={cueEl}>
+        {cue === 'ARROWS' ? (
+          <div className="hb-arrows">
+            <i style={{ left: 41, top: 0 }}>↑</i>
+            <i style={{ left: 2, top: 40 }}>←</i>
+            <i style={{ left: 41, top: 40 }}>↓</i>
+            <i style={{ left: 80, top: 40 }}>→</i>
+          </div>
+        ) : (
+          cue && (
+            <div>
+              <span
+                className={`hb-key${cue === 'WAIT' ? ' wait' : cue === 'NOW' ? ' now' : ''}`}
+              >
+                {cue === 'NOW' ? 'SPACE' : cue}
+              </span>
+            </div>
+          )
+        )}
+      </div>
+      {screen === 'play' &&
+        pops.map((p) => (
+          <div
+            key={p.id}
+            className="hb-pop"
+            ref={(el) => {
+              if (el) popEls.current.set(p.id, el);
+            }}
+          >
+            <div>{p.text}</div>
+          </div>
+        ))}
+      {screen === 'play' && name > 0 && (
+        <div className="hb-name" key={name}>
+          {R.name}
+          <small>
+            match {who + 1} of {LAST + 1}
+          </small>
+        </div>
+      )}
+      {screen === 'play' && tip && <div className="hb-tip">{tip}</div>}
+      {screen === 'replay' && <div className="hb-again">SPACE to go on</div>}
+      {!ready && (
+        <div className="hb-load">
+          {failed
+            ? `The moon would not load: ${failed}`
+            : 'Catching the comet...'}
+        </div>
+      )}
 
-      {ready && screen === 'title' && <><div className="hb-title" data-menu><h1>Halley’s<br /><em>Backhand</em></h1><p>{save.done ? 'She will be back, in a long while.' : 'Nobody has ever returned it.'}</p><div className="hb-row"><button className="hb-btn" data-first onClick={start}>{save.beaten ? `Play ${RIVALS[openTo].name}` : 'Start'}</button></div><div className="hb-row"><button className="hb-btn alt" onClick={() => { back.current = 'title'; go('settings'); }}>Settings</button><a className="hb-btn alt" href="/">Back to the arcade</a></div></div>
-        <div className="hb-road" data-menu>{RIVALS.map((r, i) => (i < save.beaten ? <button key={r.id} onClick={() => begin(i)}><b>✓</b>{r.name}</button> : <div key={r.id} className={i === save.beaten ? 'now' : ''}><b>{i + 1}</b>{r.name}</div>))}</div></>}
-      {screen === 'pause' && <div className="hb-veil" data-menu><div className="hb-box"><h2>Paused</h2><button className="hb-btn" data-first onClick={() => go('play')}>Resume</button><button className="hb-btn alt" onClick={() => begin(who)}>Restart</button><button className="hb-btn alt" onClick={() => { write((s) => { s.sound = !s.sound; }); sound.current?.setOn(saveR.current.sound); }}>Sound: {onOff(save.sound)}</button><button className="hb-btn alt" onClick={() => { back.current = 'pause'; go('settings'); }}>Settings</button><a className="hb-btn alt" href="/">Back to the arcade</a></div></div>}
-      {screen === 'settings' && <div className="hb-veil" data-menu><div className="hb-box"><h2>Settings</h2><button className="hb-btn alt" data-first onClick={() => { write((s) => { s.sound = !s.sound; }); sound.current?.setOn(saveR.current.sound); }}>Sound: {onOff(save.sound)}</button><button className="hb-btn alt" onClick={() => { write((s) => { s.music = !s.music; }); sound.current?.setMusic(saveR.current.music); }}>Music: {onOff(save.music)}</button><button className="hb-btn alt" onClick={() => { write((s) => { s.shake = !s.shake; }); if (scene.current) scene.current.shakeOn = saveR.current.shake; }}>Shake and flashes: {save.shake ? 'full' : 'less'}</button><button className="hb-btn alt" onClick={() => write((s) => { s.hints = !s.hints; })}>Hints: {onOff(save.hints)}</button><button className="hb-btn" onClick={() => go(back.current)}>Done</button></div></div>}
-      {screen === 'card' && card && <div className="hb-end" data-menu><h2>{card.us}–{card.them} <em>+{card.won}</em></h2><p className="say">{card.win ? <><b>{RIVALS[card.who].name}:</b> {RIVALS[card.who].line}</> : <>{RIVALS[card.who].tip}.</>}</p>
-        <ol className="hb-line">{RIVALS.map((r, i) => <li key={r.id} className={i < save.beaten ? 'done' : i === save.beaten ? 'now' : ''}><b>{i < save.beaten ? '✓' : i + 1}</b>{r.short}</li>)}</ol><div className="hb-shelf"><div className="hb-goods">
-        {SHOP.map((i) => { const mine = !!save.kit[i.id], locked = i.after >= save.beaten, can = !mine && !locked && i.cost <= save.coins; return <button key={i.id} disabled={mine} className={mine ? 'mine' : can ? '' : 'far'} data-first={best?.id === i.id || undefined} onClick={() => (locked ? sound.current?.ui('no') : buy(i.id, i.cost))}><span>{i.name}<s>{mine ? '✓' : i.cost}</s></span><p>{i.what}</p>{mine ? <u>yours</u> : locked ? <u>beat {RIVALS[i.after].name} first</u> : can ? <u className="yes">buy it</u> : <u>{i.cost - save.coins} more</u>}</button>; })}
-        </div><button className="go" data-first={!best || undefined} data-go onClick={() => begin(next)}>{card.win ? 'NEXT' : 'AGAIN'}<p>{RIVALS[next].name}</p></button></div></div>}
-      {screen === 'ending' && card && <div className="hb-end" data-menu><h2>{card.us}–{card.them} <em>+{card.won}</em></h2><p className="say"><b>HALLEY:</b> {RIVALS[LAST].line}</p><div className="hb-shelf"><button className="go" data-first onClick={() => { game.current = create(7, LAST, saveR.current.kit); scene.current?.setGame(game.current, LAST + 1); go('title'); }}>THE MOON<p>is yours</p></button></div></div>}
+      {ready && screen === 'title' && (
+        <>
+          <div className="hb-title" data-menu>
+            <h1>
+              Halley’s
+              <br />
+              <em>Backhand</em>
+            </h1>
+            <p>
+              {save.done
+                ? 'She will be back, in a long while.'
+                : 'Nobody has ever returned it.'}
+            </p>
+            <div className="hb-row">
+              <button className="hb-btn" data-first onClick={start}>
+                {save.beaten ? `Play ${RIVALS[openTo].name}` : 'Start'}
+              </button>
+            </div>
+            <div className="hb-row">
+              <button
+                className="hb-btn alt"
+                onClick={() => {
+                  back.current = 'title';
+                  go('settings');
+                }}
+              >
+                Settings
+              </button>
+              <a className="hb-btn alt" href="/">
+                Back to the arcade
+              </a>
+            </div>
+          </div>
+          <div className="hb-road" data-menu>
+            {RIVALS.map((r, i) =>
+              i < save.beaten ? (
+                <button key={r.id} onClick={() => begin(i)}>
+                  <b>✓</b>
+                  {r.name}
+                </button>
+              ) : (
+                <div key={r.id} className={i === save.beaten ? 'now' : ''}>
+                  <b>{i + 1}</b>
+                  {r.name}
+                </div>
+              ),
+            )}
+          </div>
+        </>
+      )}
+      {screen === 'pause' && (
+        <div className="hb-veil" data-menu>
+          <div className="hb-box">
+            <h2>Paused</h2>
+            <button className="hb-btn" data-first onClick={() => go('play')}>
+              Resume
+            </button>
+            <button className="hb-btn alt" onClick={() => begin(who)}>
+              Restart
+            </button>
+            <button
+              className="hb-btn alt"
+              onClick={() => {
+                write((s) => {
+                  s.sound = !s.sound;
+                });
+                sound.current?.setOn(saveR.current.sound);
+              }}
+            >
+              Sound: {onOff(save.sound)}
+            </button>
+            <button
+              className="hb-btn alt"
+              onClick={() => {
+                back.current = 'pause';
+                go('settings');
+              }}
+            >
+              Settings
+            </button>
+            <a className="hb-btn alt" href="/">
+              Back to the arcade
+            </a>
+          </div>
+        </div>
+      )}
+      {screen === 'settings' && (
+        <div className="hb-veil" data-menu>
+          <div className="hb-box">
+            <h2>Settings</h2>
+            <button
+              className="hb-btn alt"
+              data-first
+              onClick={() => {
+                write((s) => {
+                  s.sound = !s.sound;
+                });
+                sound.current?.setOn(saveR.current.sound);
+              }}
+            >
+              Sound: {onOff(save.sound)}
+            </button>
+            <button
+              className="hb-btn alt"
+              onClick={() => {
+                write((s) => {
+                  s.music = !s.music;
+                });
+                sound.current?.setMusic(saveR.current.music);
+              }}
+            >
+              Music: {onOff(save.music)}
+            </button>
+            <button
+              className="hb-btn alt"
+              onClick={() => {
+                write((s) => {
+                  s.shake = !s.shake;
+                });
+                if (scene.current) scene.current.shakeOn = saveR.current.shake;
+              }}
+            >
+              Shake and flashes: {save.shake ? 'full' : 'less'}
+            </button>
+            <button
+              className="hb-btn alt"
+              onClick={() =>
+                write((s) => {
+                  s.hints = !s.hints;
+                })
+              }
+            >
+              Hints: {onOff(save.hints)}
+            </button>
+            <button className="hb-btn" onClick={() => go(back.current)}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      {screen === 'card' && card && (
+        <div className="hb-end" data-menu>
+          <h2>
+            {card.us}–{card.them} <em>+{card.won}</em>
+          </h2>
+          <p className="say">
+            {card.win ? (
+              <>
+                <b>{RIVALS[card.who].name}:</b> {RIVALS[card.who].line}
+              </>
+            ) : (
+              <>{RIVALS[card.who].tip}.</>
+            )}
+          </p>
+          <ol className="hb-line">
+            {RIVALS.map((r, i) => (
+              <li
+                key={r.id}
+                className={
+                  i < save.beaten ? 'done' : i === save.beaten ? 'now' : ''
+                }
+              >
+                <b>{i < save.beaten ? '✓' : i + 1}</b>
+                {r.short}
+              </li>
+            ))}
+          </ol>
+          <div className="hb-shelf">
+            <div className="hb-goods">
+              {SHOP.map((i) => {
+                const mine = !!save.kit[i.id],
+                  locked = i.after >= save.beaten,
+                  can = !mine && !locked && i.cost <= save.coins;
+                return (
+                  <button
+                    key={i.id}
+                    disabled={mine}
+                    className={mine ? 'mine' : can ? '' : 'far'}
+                    data-first={best?.id === i.id || undefined}
+                    onClick={() =>
+                      locked ? sound.current?.ui('no') : buy(i.id, i.cost)
+                    }
+                  >
+                    <span>
+                      {i.name}
+                      <s>{mine ? '✓' : i.cost}</s>
+                    </span>
+                    <p>{i.what}</p>
+                    {mine ? (
+                      <u>yours</u>
+                    ) : locked ? (
+                      <u>beat {RIVALS[i.after].name} first</u>
+                    ) : can ? (
+                      <u className="yes">buy it</u>
+                    ) : (
+                      <u>{i.cost - save.coins} more</u>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              className="go"
+              data-first={!best || undefined}
+              data-go
+              onClick={() => begin(next)}
+            >
+              {card.win ? 'NEXT' : 'AGAIN'}
+              <p>{RIVALS[next].name}</p>
+            </button>
+          </div>
+        </div>
+      )}
+      {screen === 'ending' && card && (
+        <div className="hb-end" data-menu>
+          <h2>
+            {card.us}–{card.them} <em>+{card.won}</em>
+          </h2>
+          <p className="say">
+            <b>HALLEY:</b> {RIVALS[LAST].line}
+          </p>
+          <div className="hb-shelf">
+            <button
+              className="go"
+              data-first
+              onClick={() => {
+                game.current = create(7, LAST, saveR.current.kit);
+                scene.current?.setGame(game.current, LAST + 1);
+                go('title');
+              }}
+            >
+              THE MOON<p>is yours</p>
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
