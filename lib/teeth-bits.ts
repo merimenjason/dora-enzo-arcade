@@ -1,0 +1,196 @@
+// The Road Has Teeth: loose things: smoke, sparks, chips and the rings that run out from a blow.
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { clamp, type Spot } from './teeth-road.js';
+import { GOLD } from './teeth-figures.js';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type N = any; // a shader node
+const { uniform, vec3 } = TSL as N,
+  V3 = THREE.Vector3,
+  R0 = Math.random;
+interface Bit {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  t: number;
+  life: number;
+  r: number;
+  g: number;
+  drag: number;
+  sx: number;
+  rx: number;
+  ry: number;
+}
+export interface Pool {
+  m: THREE.InstancedMesh;
+  cap: number;
+  l: Bit[];
+  soft: boolean;
+}
+interface Ring {
+  o: THREE.Mesh;
+  u: { value: number };
+  t: number;
+  life: number;
+  size: number;
+  v: number[];
+}
+
+export class Bits {
+  smoke: Pool;
+  hot: Pool;
+  chips: Pool;
+  private rings: Ring[] = [];
+  private ringI = 0;
+  private M = new THREE.Matrix4();
+  private Q = new THREE.Quaternion();
+  private A = new V3();
+  private B = new V3();
+  private C = new V3();
+  private E = new THREE.Euler();
+  constructor(S: THREE.Scene) {
+    const pool = (geo: THREE.BufferGeometry, m: THREE.Material, cap: number, shadow = false, isSoft = false): Pool => {
+      const q = new THREE.InstancedMesh(geo, m, cap);
+      q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      q.frustumCulled = false;
+      q.castShadow = shadow;
+      q.count = 0;
+      S.add(q);
+      return { m: q, cap, l: [], soft: isSoft };
+    };
+    this.smoke = pool(
+      new THREE.IcosahedronGeometry(1, 2),
+      new THREE.MeshStandardNodeMaterial({ color: '#dfe3ea', roughness: 1, emissive: '#3a3f48' }),
+      380,
+      false,
+      true,
+    );
+    this.hot = pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.9) }), 420);
+    this.chips = pool(
+      new THREE.TetrahedronGeometry(1),
+      new THREE.MeshStandardNodeMaterial({ color: '#cfd4dc', flatShading: true }),
+      90,
+      true,
+    );
+    for (let i = 0; i < 6; i++) {
+      const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        u = uniform(0);
+      m.colorNode = vec3(GOLD.r, GOLD.g, GOLD.b).mul(2);
+      m.opacityNode = u;
+      const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), m);
+      o.visible = false;
+      o.frustumCulled = false;
+      S.add(o);
+      this.rings.push({ o, u, t: 9, life: 1, size: 1, v: [0, 0, 0] });
+    }
+  }
+  clear() {
+    for (const q of [this.smoke, this.hot, this.chips]) q.l = [];
+  }
+  /** one of each, too small to see, so that nothing has to be built in the middle of a race */
+  warm(on: boolean) {
+    if (on)
+      for (const p of [this.smoke, this.hot, this.chips]) {
+        p.m.count = 1;
+        p.m.setMatrixAt(0, this.M.makeScale(1e-4, 1e-4, 1e-4));
+      }
+    for (const r of this.rings) r.o.visible = on;
+  }
+  // ---------------------------------------------------------------- loose things: smoke, sparks, chips, rings
+  spawn(p: Pool, o: Partial<Bit> & { x: number; y: number; z: number; vx: number; vy: number; vz: number }) {
+    if (p.l.length >= p.cap) p.l.shift();
+    p.l.push({ t: 0, life: 0.6, r: 0.4, g: 0, drag: 1.5, sx: 0, rx: 12, ry: 9, ...o });
+  }
+  tick(dt: number, cam: THREE.Vector3) {
+    const { M, Q, A, C, E } = this;
+    for (const p of [this.smoke, this.hot, this.chips]) {
+      let k = 0;
+      for (const o of p.l) {
+        o.t += dt;
+        const u = o.t / o.life;
+        if (u >= 1) continue;
+        const d = Math.exp(-o.drag * dt);
+        o.vx *= d;
+        o.vy = o.vy * d - o.g * dt;
+        o.vz *= d;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        o.z += o.vz * dt;
+        const near = clamp((Math.hypot(o.x - cam.x, o.y - cam.y, o.z - cam.z) - 2.2) / 6, 0, 1),
+          sz = near * (p.soft ? o.r * Math.min(1, u * 7) * (1 + u * 1.5) * Math.pow(1 - u, 0.7) : o.r * (1 - u * u));
+        if (o.sx) {
+          A.set(o.vx, o.vy, o.vz);
+          const l = A.length() || 1;
+          Q.setFromUnitVectors(C.set(0, 0, 1), A.divideScalar(l));
+          M.compose(A.set(o.x, o.y, o.z), Q, C.set(sz * 0.6, sz * 0.6, sz + Math.min(1.1, l * o.sx * 0.55) * near));
+        } else
+          M.compose(
+            A.set(o.x, o.y, o.z),
+            Q.setFromEuler(E.set(p === this.chips ? o.t * o.rx : 0, p === this.chips ? o.t * o.ry : 0, 0)),
+            C.set(sz, sz, sz),
+          );
+        p.m.setMatrixAt(k++, M);
+      }
+      p.l = p.l.filter((o) => o.t < o.life);
+      p.m.count = k;
+      p.m.instanceMatrix.needsUpdate = true;
+    }
+    this.drawRings(dt);
+  }
+  ring(p: Spot, flat: boolean, size: number, life = 0.45, kv = 0) {
+    const r = this.rings[this.ringI++ % 6];
+    r.t = 0;
+    r.v = [p.tx * kv, p.ty * kv, p.tz * kv];
+    r.life = life;
+    r.size = size;
+    r.o.visible = true;
+    r.o.position.set(p.x, p.y, p.z);
+    if (flat) this.M.makeBasis(this.A.set(p.bx, p.by, p.bz), this.B.set(p.tx, p.ty, p.tz), this.C.set(p.nx, p.ny, p.nz));
+    else this.M.makeBasis(this.A.set(p.bx, p.by, p.bz), this.B.set(p.nx, p.ny, p.nz), this.C.set(-p.tx, -p.ty, -p.tz));
+    r.o.quaternion.setFromRotationMatrix(this.M);
+  }
+  private drawRings(dt: number) {
+    for (const q of this.rings) {
+      q.t += dt;
+      const u = q.t / q.life;
+      if (u >= 1) {
+        q.o.visible = false;
+        continue;
+      }
+      q.o.position.x += q.v[0] * dt;
+      q.o.position.y += q.v[1] * dt;
+      q.o.position.z += q.v[2] * dt;
+      q.o.scale.setScalar(q.size * (0.15 + 0.85 * (1 - (1 - u) ** 3)));
+      q.u.value = 1 - u * u;
+    }
+  }
+  burst(
+    p: Spot,
+    n: number,
+    o: { pool?: Pool; v?: number; up?: number; kv?: number; r?: number; life?: number; sx?: number; drag?: number; g?: number } = {},
+  ) {
+    for (let i = 0; i < n; i++) {
+      const a = R0() * 6.283,
+        u = (o.v ?? 12) * (0.4 + R0() * 0.8),
+        b = Math.cos(a) * u,
+        t = Math.sin(a) * u + (o.kv ?? 0),
+        up = (o.up ?? 5) * R0();
+      this.spawn(o.pool ?? this.smoke, {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        vx: p.bx * b + p.tx * t + p.nx * up,
+        vy: p.by * b + p.ty * t + p.ny * up,
+        vz: p.bz * b + p.tz * t + p.nz * up,
+        r: o.r ?? 0.7,
+        life: (o.life ?? 0.7) * (0.6 + R0() * 0.6),
+        sx: o.sx ?? 0,
+        drag: o.drag ?? 2,
+        g: o.g ?? 0,
+      });
+    }
+  }
+}

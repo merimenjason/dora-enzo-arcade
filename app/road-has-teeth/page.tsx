@@ -26,7 +26,7 @@ import { SERPENTS, type PartId } from '@/lib/teeth-world';
 import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
 import { TeethSound } from '@/lib/teeth-sound';
-import { Result, RoadMap, Shelf, clock, nth, type Outcome } from './panels';
+import { Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
 import './road-has-teeth.css';
 
 type Screen = 'title' | 'parts' | 'settings' | 'play' | 'pause' | 'result';
@@ -254,6 +254,8 @@ export default function Page() {
         }
       } else if (e.type === 'pass') flash(e.first ? (g.rivals.length > 1 ? 'First!' : 'Past!') : nth(g.place), e.first);
       else if (e.type === 'boost' && e.why === 'sling') flash('Slingshot!', true, 0.7);
+      else if (e.type === 'boost' && e.why === 'lamps') flash('Lamps lit!', true, 0.8);
+      else if (e.type === 'spring' && e.clean) flash('Clean!', true, 0.6);
       else if (e.type === 'loot') flash(`+${e.n} coins`, true, 1.1);
       else if (e.type === 'spin') flash('Held too long', false, 1);
       else if (e.type === 'ring' && e.n % 4 === 1) flash('Ring', true, 0.4);
@@ -350,6 +352,14 @@ export default function Page() {
               ? 'keep holding'
               : 'hold';
       else if (bend) w = `${bend[2] > 0 ? '←' : '→'} and hold`;
+    }
+    // the glowing crests: said on the two roads that teach them, until it has been done twice
+    const lip = on && !g.spin ? g.t.crests.find((q) => q > g.S - 2 && q < g.S + 90) : undefined;
+    if (g.index === 2 && g.stats.springs < 2 && lip && !g.drift && g.h < 0.5)
+      w = g.wind ? 'hold!' : lip - g.S < 44 ? 'now!' : 'on the gold';
+    if (g.index === 8 && g.stats.sideways < 2) {
+      if (lip && !g.drift && g.h < 0.5) w = 'on the gold, and hold';
+      else if (g.h > 1 && g.sprung >= 0 && g.time > 1) w = 'hold until you land';
     }
     if (cue.current) {
       vis(cue.current, w ? 1 : 0);
@@ -602,21 +612,7 @@ export default function Page() {
 
   const r = RACES[sel],
     R = RACES[index],
-    next = out ? nextOf(out) : 0,
-    st = save.set,
-    Sound = (
-      <button
-        type="button"
-        data-f
-        onClick={() =>
-          set((s) => {
-            s.sound = !s.sound;
-          })
-        }
-      >
-        Sound: <b>{st.sound ? 'on' : 'off'}</b>
-      </button>
-    );
+    next = out ? nextOf(out) : 0;
   return (
     <main ref={root} className="rt" data-ready={ready} data-screen={screen}>
       <canvas ref={canvas} aria-label="A hot rod racing along the back of a flying serpent" />
@@ -747,75 +743,22 @@ export default function Page() {
           </div>
         </div>
       )}
-      {screen === 'settings' && (
-        <div className="rt-card">
-          <h2>Settings</h2>
-          <div className="rt-list">
-            {Sound}
-            <button
-              type="button"
-              data-f
-              onClick={() =>
-                set((s) => {
-                  s.wild = !s.wild;
-                })
-              }
-            >
-              Camera: <b>{st.wild ? 'wild' : 'calm'}</b>
-            </button>
-            <button
-              type="button"
-              data-f
-              onClick={() =>
-                set((s) => {
-                  s.steer = s.steer === 'smooth' ? 'sharp' : 'smooth';
-                })
-              }
-            >
-              Steering: <b>{st.steer}</b>
-            </button>
-            <button type="button" data-f data-main className="rt-go" onClick={() => go(back.current)}>
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+      {screen === 'settings' && <Settings save={save} set={set} done={() => go(back.current)} />}
       {screen === 'pause' && (
-        <div className="rt-card">
-          <h2>Paused</h2>
-          <div className="rt-list">
-            <button type="button" data-f data-main className="rt-go" onClick={() => go('play')}>
-              Resume
-            </button>
-            <button
-              type="button"
-              data-f
-              onClick={() => {
-                load(index);
-                race(index, 0.7);
-              }}
-            >
-              Restart
-            </button>
-            {Sound}
-            <button
-              type="button"
-              data-f
-              onClick={() => {
-                back.current = 'pause';
-                go('settings');
-              }}
-            >
-              Settings
-            </button>
-            <button type="button" data-f onClick={() => title(index)}>
-              Road map
-            </button>
-            <a href="/" data-f>
-              Back to the arcade
-            </a>
-          </div>
-        </div>
+        <Paused
+          save={save}
+          set={set}
+          resume={() => go('play')}
+          again={() => {
+            load(index);
+            race(index, 0.7);
+          }}
+          settings={() => {
+            back.current = 'pause';
+            go('settings');
+          }}
+          road={() => title(index)}
+        />
       )}
       {screen === 'result' && out && (
         <Result

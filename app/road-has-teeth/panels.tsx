@@ -232,3 +232,80 @@ export function Result({
   );
 }
 export type { Fit };
+
+type Set = (f: (s: Save['set']) => void) => void;
+function Sound({ save, set }: { save: Save; set: Set }) {
+  return (
+    <button
+      type="button"
+      data-f
+      onClick={() =>
+        set((s) => {
+          s.sound = !s.sound;
+        })
+      }
+    >
+      Sound: <b>{save.set.sound ? 'on' : 'off'}</b>
+    </button>
+  );
+}
+export function Settings({ save, set, done }: { save: Save; set: Set; done: () => void }) {
+  return (
+    <div className="rt-card">
+      <h2>Settings</h2>
+      <div className="rt-list">
+        <Sound save={save} set={set} />
+        <button
+          type="button"
+          data-f
+          onClick={() =>
+            set((s) => {
+              s.wild = !s.wild;
+            })
+          }
+        >
+          Camera: <b>{save.set.wild ? 'wild' : 'calm'}</b>
+        </button>
+        <button
+          type="button"
+          data-f
+          onClick={() =>
+            set((s) => {
+              s.steer = s.steer === 'smooth' ? 'sharp' : 'smooth';
+            })
+          }
+        >
+          Steering: <b>{save.set.steer}</b>
+        </button>
+        <button type="button" data-f data-main className="rt-go" onClick={done}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+export function Paused(p: { save: Save; set: Set; resume: () => void; again: () => void; settings: () => void; road: () => void }) {
+  return (
+    <div className="rt-card">
+      <h2>Paused</h2>
+      <div className="rt-list">
+        <button type="button" data-f data-main className="rt-go" onClick={p.resume}>
+          Resume
+        </button>
+        <button type="button" data-f onClick={p.again}>
+          Restart
+        </button>
+        <Sound save={p.save} set={p.set} />
+        <button type="button" data-f onClick={p.settings}>
+          Settings
+        </button>
+        <button type="button" data-f onClick={p.road}>
+          Road map
+        </button>
+        <a href="/" data-f>
+          Back to the arcade
+        </a>
+      </div>
+    </div>
+  );
+}
