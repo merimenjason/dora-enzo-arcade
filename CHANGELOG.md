@@ -10,6 +10,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **Matchbox** joins the arcade as game 143. It is 1973: catch a jumping spider in the pandan, name him, and match him on a leaf against five kampong children. Poke the one who crouches, jump on the one who stands tall, and listen to Enzo, who calls what he sees. The loser lands on his back and nobody is hurt.
 - **Block 88** joins the arcade as game 144. Fourteen families move into an HDB block, and every family is one line of music. Find out who is loud when and who needs to sleep, drag them into flats where they suit each other, and hear the block turn into one song by New Year’s Eve.
 - **Merlion on Leave** joins the arcade as game 145. After fifty-four years of spouting, the Merlion hops off its plinth with Dora and Enzo on its head. Hose the tourists until their umbrellas open, lift a wedding couple onto the Fullerton’s roof, drink the sea at East Coast Park and hose the Haze until it sneezes. Nothing breaks and nobody can lose.
+- **Black Ice** joins the arcade as game 146. Skate Lake Baikal with a blade in one boot: hold Space to cut, close the loop, and that piece of the lake breaks off with whatever is standing on it. Open breathing holes for baby seals, sink the Baron’s clockwork drills and keep enough ice to stand on, over six stages.
 
 ## 25-12-2026
 
