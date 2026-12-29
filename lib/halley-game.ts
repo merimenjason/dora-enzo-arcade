@@ -34,7 +34,7 @@ export interface Game {
   p: Dora; r: Foe; e: { x: number; z: number; t: number; saves: number; mode: 'bench' | 'saver' | 'mate' };
   b: { x: number; y: number; z: number; r: number; vis: boolean; f: Flight | null; hold: Hold | null };
   xs: number[]; zs: number[]; was: Input; key: { l: number; r: number; u: number; d: number }; trick: Trick | null; /** matches lost to him in a row: each one takes a little off the pace, up to eight */ ease: number; stage: number; backs: number; wind: boolean; used: number; flops: number; /** how many times running she has played the very same shot, and how many wild swings this point */ rep: number; wild: number;
-  stats: { hits: number; gold: number; smash: number; flub: number; high: number; dive: number; whiff: number; brace: number; saves: number; left: number; firstHigh: number; weak: number; lost: number };
+  stats: { hits: number; gold: number; smash: number; flub: number; high: number; dive: number; whiff: number; brace: number; saves: number; left: number; firstHigh: number; weak: number; lost: number; /** times his own habit undid him */ undone: number };
 }
 
 const clamp = (a: number, l: number, h: number) => Math.max(l, Math.min(h, a)), hyp = Math.hypot, sgn = (v: number): -1 | 0 | 1 => (v > 0 ? 1 : v < 0 ? -1 : 0);
@@ -64,11 +64,12 @@ export function create(seed = 7, who = 0, kit: Record<string, boolean> = {}, los
     r: { ...body(-5.4), st: 'run', react: 0, plan: null, puff: 0, far: 0, lean: 0, guess: 0, wary: 0, split: 0, phase: 0, upAt: -9, trip: false },
     e: { x: 7.4, z: 4.2, t: 9, saves: kit.enzo ? 2 : 0, mode: 'bench' }, b: { x: 0, y: 2.1, z: 4.4, r: 0.36, vis: true, f: null, hold: null },
     xs: [], zs: [], was: { ...NONE }, key: { l: -9, r: -9, u: -9, d: -9 }, trick: null, ease: Math.min(8, lost), stage: 1, backs: 0, wind: false, used: 0, flops: 0, rep: 0, wild: 0,
-    stats: { hits: 0, gold: 0, smash: 0, flub: 0, high: 0, dive: 0, whiff: 0, brace: 0, saves: 0, left: 0, firstHigh: -1, weak: 0, lost: 0 },
+    stats: { hits: 0, gold: 0, smash: 0, flub: 0, high: 0, dive: 0, whiff: 0, brace: 0, saves: 0, left: 0, firstHigh: -1, weak: 0, lost: 0, undone: 0 },
   };
   g.e.mode = RIVALS[who].mate ? 'mate' : kit.enzo ? 'saver' : 'bench'; if (g.e.mode === 'mate') Object.assign(g.e, { x: 1.6, z: 7.6 }); turnOf(g); return g;
 }
-const ev = (g: Game, type: string, o: Partial<Ev> = {}) => { g.ev.push({ type, heat: g.heat, ...o }); };
+const UNDO = new Set(['tangle', 'topple', 'dazzle', 'through', 'kick']);
+const ev = (g: Game, type: string, o: Partial<Ev> = {}) => { if (UNDO.has(type) || (type === 'touch' && o.how === 'flop')) g.stats.undone++; g.ev.push({ type, heat: g.heat, ...o }); };
 
 // ---- aiming ----
 /** the arrow held as it leaves the bat, or tapped just before */
@@ -154,8 +155,8 @@ function playerLaunch(g: Game, inp: Input) {
   if (weak || flub) fly(g, 0, flub ? 'flub' : 'dig', (rnd(g) - 0.5) * 3, -4.6 + jz, T * 1.3 + 0.1, 4.2, { high: true });
   else if (sm && gold && g.heat >= SKY) { fly(g, 0, 'smash', t.x, -30, 1.2, 9, { gold: true }); g.b.f!.y1 = 34; ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: 'smash' }); point(g, 1, g.r.x, g.r.z, 'sky'); return; }
   else fly(g, 0, sm ? 'smash' : 'plain', t.x + jx, t.z + jz, T *= sm ? (g.kit.hammer ? 0.46 : 0.52) : h.brace ? 0.62 : 1, sm ? 0.25 : a.z > 0 ? 2.6 * T : arc(T), { gold, sink, ax: a.x, az: a.z });
-  if (g.heat >= BURST && !g.wind) g.b.f!.burst = true; if (h.from === 'backhand') g.backs++;
-  ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: g.b.f!.kind, gold, how: h.brace ? 'brace' : '' }); seen(g);
+  if (h.from === 'backhand') g.backs++;
+  ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: g.b.f!.kind, gold, how: h.brace ? 'brace' : '' }); seen(g); if (g.heat >= BURST && !g.wind && !read(g)) g.b.f!.burst = true;
 }
 /** Enzo's: over her head when they play together, or the one she could not get to when she has hired him */
 function enzoHit(g: Game, save: boolean) {
@@ -164,7 +165,7 @@ function enzoHit(g: Game, save: boolean) {
 function rivalTouch(g: Game, how: Touch) {
   const b = g.b, r = g.r, R = rivalOf(g), f = b.f!, grit = R.grit + 2.2 * deep(g) - 0.5 * g.ease - (g.kit.furnace ? 1.2 : 0); g.hits++;
   // too hot to hold: the hotter it is and the further he had to run, the likelier
-  const over = how === 'mate' ? 0 : Math.max(0, g.heat - grit) * 0.17 * clamp(r.far / 3 - 0.3, 0, 1.2) + (f.kind === 'smash' && g.heat > grit - 2 ? 0.12 : 0), crush = g.stage < 3 && f.kind !== 'dig' && f.kind !== 'flub' && rnd(g) < over;
+  const over = how === 'mate' ? 0 : Math.max(0, g.heat - grit) * 0.17 * clamp(r.far / 3 - 0.3, 0, 1.2) + (f.kind === 'smash' && g.heat > grit - 2 ? 0.12 : 0), crush = g.stage < 3 && f.kind !== 'dig' && f.kind !== 'flub' && !read(g) && rnd(g) < over;
   if (how !== 'clean' && r.plan?.kind !== 'backhand') r.plan = null; b.hold = { who: 1, t: 0, d: crush ? 0.95 : holdTime(g.heat) * (how === 'flop' ? 0.6 : 1.15), q: 1, how, crush, sm: f.kind === 'smash', brace: f.kind === 'plain' && f.gold, high: f.high, from: f.kind }; b.f = null; r.st = how === 'clean' ? 'hit' : 'down'; r.t = how === 'clean' ? 0 : 9; ev(g, 'touch', { who: 1, how, hits: g.hits, kind: r.plan?.kind === 'puff' ? 'puff' : 'plain' }); if (crush) ev(g, 'strain', { d: 0.95 });
 }
 function rivalLaunch(g: Game) {
@@ -219,7 +220,7 @@ function dora(g: Game, inp: Input, dt: number) {
   const p = g.p, b = g.b, f = b.f, inc = f && f.by === 1 ? f : null, left = inc ? inc.T - inc.t : 9, q = inc ? landing(inc) : null, dx = q ? q.x - p.x : 0, dz = q ? q.z - p.z : 0, dist = hyp(dx, dz); p.plant = false; p.air = Math.max(0, p.air - dt); p.t += dt; if (p.st === 'out') return;
   let vx = 0, vz = 0; if (p.st === 'dive') { if (p.t < p.bt) { vx = p.dx * DIVE.v; vz = p.dz * DIVE.v; } else { p.st = 'lie'; p.t = 0; ev(g, 'slide'); } }
   else if (p.st === 'lie') { if (p.soon ? p.t > 0.95 : g.kit.boots ? p.t > 0.28 : p.t > DIVE.lie + DIVE.up) { p.st = 'run'; if (p.whiff && inc) g.stats.whiff++; p.whiff = false; } } else if (p.st === 'stun') { if (p.t > 0.34) p.st = 'run'; }
-  if (b.hold?.who === 0) { const back = b.hold.from === 'heavy' || b.hold.from === 'backhand'; vx = 0; vz = back ? (b.hold.brace ? 2.6 : 5.5) : 1.2 + g.heat * 0.2; }
+  if (b.hold?.who === 0) { const back = b.hold.from === 'heavy' || b.hold.from === 'backhand'; vx = 0; vz = back ? (b.hold.brace ? 1.7 : 5.5) : 1.2 + g.heat * 0.2; }
   else if (p.st === 'run') {
     vx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0); vz = (inp.d ? 1 : 0) - (inp.u ? 1 : 0); const m = hyp(vx, vz) || 1, sp = speedOf(g) * (p.air > 0 ? 0.4 : 1); vx *= sp / m; vz *= sp / m;
     // once she is in the ring her feet set themselves for the last third of a second, so that the arrows can aim
@@ -279,16 +280,16 @@ const scramble = (g: Game, f: Flight, d: number) => f.kind !== 'smash' && d < 7.
 function meets(g: Game, f: Flight) {
   const r = g.r, R = rivalOf(g), d = hyp(r.x - f.x1, r.z - f.z1), out = r.st === 'down' || r.st === 'topple', short = f.z1 > -3; const to = (k: number, dz = 0) => { r.x += (f.x1 - r.x) * k; r.z += (f.z1 + dz - r.z) * k; }, lose = (how?: End) => { if (!out && scramble(g, f, d)) { to(0.75); rivalTouch(g, 'lunge'); return; } point(g, 1, f.x1, f.z1, how ?? (out && d < 2.6 ? 'bury' : f.kind !== 'smash' ? 'pass' : f.az > 0 ? 'skid' : g.heat < 6.5 ? 'pass' : f.az < 0 || f.gold ? 'fence' : d < 5 ? 'drag' : 'pass')); };
   if (has(g, 'backhand')) { to(0.9); rivalTouch(g, 'clean'); return; } // match point against Halley: nothing gets past her. It has to be the backhand
-  if (f.kind === 'kick') { if (d <= 0.9) { rivalTouch(g, 'lunge'); return; } lose('skid'); return; }
+  if (f.kind === 'kick') { if (d <= 0.9 || scramble(g, f, d + 1.5)) { to(0.8); rivalTouch(g, 'flop'); return; } lose('skid'); return; }
   if (out) { if (r.st === 'topple' && scramble(g, f, d)) { to(0.7); rivalTouch(g, 'flop'); r.lean = 0; } else lose(); return; }
   if (has(g, 'gap')) { if (Math.abs(f.x1) < 1.2 && r.split >= SPLIT) { ev(g, 'through'); r.split = 0; if (scramble(g, f, 3)) { rivalTouch(g, 'flop'); return; } lose('pass'); return; } if (Math.abs(f.x1) < 1.2) r.split = 0; }
   // Quarry lets it bounce, and a bounce in a hole goes sideways
-  if (has(g, 'dents') && f.kind !== 'bounce' && f.kind !== 'smash' && !f.high && d > 1.75) {
-    const hole = g.dents.concat(g.craters.filter((c) => c.side === 1)).find((q) => q.t > 0.3 && hyp(q.x - f.x1, q.z - f.z1) < DENT); g.b.x = f.x1; g.b.z = f.z1; g.b.y = 0.5;
+  if (has(g, 'dents') && f.kind !== 'bounce' && f.kind !== 'smash' && !f.high && !read(g) && d > 1.0) {
+    const hole = g.dents.concat(g.craters.filter((c) => c.side === 1)).find((q) => q.t > 0.3 && hyp(q.x - f.x1, q.z - f.z1) < DENT && hyp(q.x - r.x, q.z - r.z) > 1.6); g.b.x = f.x1; g.b.z = f.z1; g.b.y = 0.5;
     if (hole) { const s = sgn(f.x1 - r.x) || 1; ev(g, 'kick', { x: f.x1, z: f.z1 }); fly(g, 0, 'kick', clamp(f.x1 + s * 1.9, -W - 1, W + 1), f.z1 - 0.6, 0.42, 1.2); return; }
     g.dents.push({ x: f.x1, z: f.z1, r: 0.75, side: 1, t: 0 }); if (g.dents.length > 3) g.dents.shift(); ev(g, 'dent', { x: f.x1, z: f.z1 }); fly(g, 0, 'bounce', f.x1 + (rnd(g) - 0.5) * 0.4, Math.max(-D, f.z1 - 0.9), 0.5, 1.1, { gold: f.gold, ax: f.ax, az: f.az }); return;
   }
-  if (has(g, 'dents')) g.dents = g.dents.filter((q) => hyp(q.x - r.x, q.z - r.z) > 1.5); // stood in, stamped flat
+  if (has(g, 'dents')) g.dents = g.dents.filter((q) => hyp(q.x - r.x, q.z - r.z) > 0.9); // stood in, stamped flat
   const reach = R.reach + (f.high ? 0.5 : 0) + (f.kind === 'smash' ? R.save * (0.6 + 0.4 * deep(g)) - 0.15 : 0) - (has(g, 'hole') && Math.abs(f.z1 - r.z) > 1.7 ? 0.25 : 0);
   if (has(g, 'flop') && short && r.z < f.z1 - R.reach * 0.7) { if (d <= 4) { to(0.8, -0.9); rivalTouch(g, 'flop'); } else lose(); return; }
   if (r.st === 'dazzle') { if (d <= 3.6 && f.kind !== 'smash') { to(0.5); rivalTouch(g, 'lunge'); } else lose(); return; }
