@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -152,6 +152,7 @@ Listed in arcade-menu order.
 | 140 | Hawker Heights | `/hawker-heights` | Hawker centre sim |
 | 141 | Platform Pals | `/platform-pals` | MRT tycoon |
 | 142 | Same Rain | `/same-rain` | Puzzle platformer |
+| 143 | Matchbox | `/matchbox` | Spider duels |
 
 ## Run
 
@@ -2143,6 +2144,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:same-rain` checks the rules and plays the street with two slow-handed bots, one that follows the glints and one that reads nothing. `npm run test:e2e:same-rain` plays every action in a muted browser.
 
 **Docs:** [Guide](docs/same-rain.md), [rules](lib/same-rain-game.ts), [picture](lib/same-rain-scene.ts) and [page](app/same-rain/page.tsx).
+
+### 143 · Matchbox (`/matchbox`)
+
+**Play:** Singapore, 1973. Dora catches a jumping spider in the pandan, keeps him in a matchbox and matches him on a leaf against five kampong children and their spiders. Read how the other one stands: poke him when he crouches to jump, jump on him when he stands up tall, and stay still when he leans back to poke. A flip wins a matchstick, and shoving him off the edge afterwards wins one more. Enzo calls out what he sees until you can read it yourself. Nobody is hurt.
+
+**Controls:** Arrow keys or WASD walk. Tap Space to poke; hold it until the ring turns gold, then let go, for a big jump. Stand still to raise your front legs and block. The mouse button works like Space. Esc or P pauses and M mutes. A gamepad works: stick or d-pad walks, A is Space, Start pauses. Made for a desktop.
+
+**Tests:** `npm run test:matchbox` checks the rules, the balance and that Enzo never gives advice that loses. `npm run bot:matchbox` prints the full balance table, which takes a minute or two. `npm run test:e2e:matchbox` plays it in a muted browser.
+
+**Docs:** [Guide](docs/matchbox.md), [rules](lib/matchbox-game.ts), [spider](lib/matchbox-spider.ts), [picture](lib/matchbox-scene.ts) and [page](app/matchbox/page.tsx).
 
 ## Validation
 

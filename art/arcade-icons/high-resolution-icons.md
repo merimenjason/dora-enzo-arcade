@@ -389,3 +389,11 @@ Source: [single-same-rain.png](single-same-rain.png). Output: [same-rain.png](..
 ```text
 Game: Same Rain. A wet street and its reflection. Prop: one very wide patched red umbrella and one long flat puddle. Top half: Dora, VERY big, short and squat, a round blob almost all head, stands upright under the wide shallow umbrella, which rests right on top of her ears; its brown handle is held to one side so that nothing crosses her face; she smiles. Bottom half: Enzo, exactly as big as Dora and just as squat, hangs upside down directly beneath her as if he were her reflection, his feet touching her feet, his head at the bottom, smiling. Their bodies are tiny, so the two big heads nearly fill the picture. Between them, seen edge-on, one flat pale blue puddle with a thick outline and soft ripple lines, a little wider than the umbrella. The whole vignette is a little wider than tall, about 6 wide to 5 tall. Dora wears only a small yellow raincoat; Enzo wears only a small cream vest. Nothing on their heads.
 ```
+
+### matchbox (house style)
+
+Source: [single-matchbox.png](single-matchbox.png). Output: [matchbox.png](../../public/arcade/icons/matchbox.png). Painted on 29-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Matchbox, catching jumping spiders in a 1970s kampong. Prop: one big chunky matchbox lying on its side, its cream drawer slid half open, plain warm red sleeve with no writing and no picture on it. A round, fluffy, very cute little brown jumping spider with two big shiny black eyes sits in the open drawer with its front legs on the edge. Dora on the left and Enzo on the right lean over the matchbox from behind, cheek to cheek, looking at the spider and smiling, their paws on the box. Dora wears only a small pale pink flowered blouse; Enzo wears only a small white singlet. Nothing on their heads.
+```
