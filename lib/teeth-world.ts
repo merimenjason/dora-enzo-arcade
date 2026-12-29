@@ -1,0 +1,121 @@
+// The Road Has Teeth: who races, what can be bolted on, and the roads themselves. Only facts here, no rules.
+import type { Stretch } from './teeth-road.js';
+
+// ---------------------------------------------------------------- the drivers: what they are is how they drive
+export type Who = 'slipper' | 'nib' | 'clatter' | 'fandango' | 'wick' | 'ballast' | 'thunder' | 'quicksilver';
+export interface Driver {
+  name: string; line: string; /** size of the picture, and how far a knock throws them */ size: number; weight: number;
+  /** mirrors your line this much, this many ticks late */ block?: number; late?: number;
+  /** swings from side to side */ weave?: number;
+  /** loses this share of speed in bends, in the dark, close behind (cannot stand being watched) */ bends?: number; dark?: number; watched?: number;
+  /** picks up the coins ahead of you, and drops them when knocked */ thief?: 1; /** sits in your wake and slings past */ drafts?: 1; /** leans on you when alongside */ shoves?: 1;
+  says: { pass: string[]; passed: string[]; knock: string[]; win: string; lose: string };
+}
+export const CAST: Record<Who, Driver> = {
+  slipper: { name: 'Slipper', line: 'Brakes for every bend', size: 1.3, weight: 1, bends: 0.09, says: { pass: ['Mind the slime!', 'Slow and steady!'], passed: ['Oh, dear me.', 'Is it a bend?'], knock: ['My shell!'], win: 'Well! Nobody is more surprised than I am.', lose: 'I knew I should have left yesterday.' } },
+  nib: { name: 'Nib', line: 'Never sits still', size: 1.05, weight: 1.6, weave: 1, says: { pass: ['Can’t stop can’t stop!', 'Zip!'], passed: ['Wait wait wait!', 'Not fair!'], knock: ['Wheee!'], win: 'Again again again!', lose: 'Best of three? Best of nine?' } },
+  clatter: { name: 'Clatter', line: 'Takes your coins', size: 1.2, weight: 1.1, thief: 1, says: { pass: ['Finders keepers!', 'Ooh, shiny!'], passed: ['That’s mine!', 'Oi!'], knock: ['My lovely money!'], win: 'A pleasure doing business.', lose: 'You’ll want to count your spoons.' } },
+  fandango: { name: 'Fandango', line: 'Can’t bear being watched', size: 1.35, weight: 1, watched: 0.075, says: { pass: ['Admire me!', 'Do try to keep up!'], passed: ['How very DARE you!', 'My good side!'], knock: ['Not the feathers!'], win: 'Applause, please.', lose: 'The light was all wrong.' } },
+  wick: { name: 'Wick', line: 'Slows down in the dark', size: 1.15, weight: 1.35, dark: 0.1, says: { pass: ['Leave a light on!', 'So bright up here!'], passed: ['Don’t leave me!', 'Is it dark? It’s dark.'], knock: ['My lamp!'], win: 'I found the way! Me!', lose: 'It was ever so dark.' } },
+  ballast: { name: 'Ballast', line: 'Won’t move over', size: 1.8, weight: 0.4, block: 1, late: 27, says: { pass: ['Coming through.', 'Mind your backs.'], passed: ['Hrmph.', 'You’ll tire.'], knock: ['Was that you?'], win: 'Told you.', lose: 'Hrm. Take the keel, then.' } },
+  thunder: { name: 'Old Thunder', line: 'Taught all the others', size: 2.0, weight: 0.45, block: 0.7, late: 20, drafts: 1, shoves: 1, says: { pass: ['Watch and learn!', 'Boom!'], passed: ['Cheek!', 'Who taught you that?'], knock: ['Ha! Better!'], win: 'Come back when you’ve grown.', lose: 'Well, well. She’s going to like you.' } },
+  quicksilver: { name: 'Quicksilver', line: 'You hear it first', size: 1.3, weight: 1, drafts: 1, says: { pass: ['...'], passed: ['Oh. Hello.'], knock: ['...!'], win: 'Tomorrow, then.', lose: 'At last. Somebody.' } },
+};
+
+// ---------------------------------------------------------------- the parts: each changes what you do, and shows on the car. Two fit at once
+export type PartId = 'burner' | 'nose' | 'tyres' | 'horns' | 'fan' | 'keel' | 'spurs' | 'bell';
+export interface Part { id: PartId; name: string; line: string; more: string; cost: number; /** price of the second, bigger one */ cost2: number; /** won from this driver, never sold */ from?: Who }
+export const PARTS: readonly Part[] = [
+  { id: 'burner', name: 'Second burner', line: 'Boosts last half as long again', more: 'Boosts last twice as long', cost: 60, cost2: 320 },
+  { id: 'nose', name: 'Long nose', line: 'Catch a tow from twice as far', more: 'And the sling is a full boost', cost: 90, cost2: 320 },
+  { id: 'tyres', name: 'Fat tyres', line: 'Slides bite harder, charge faster', more: 'Faster still', cost: 150, cost2: 360 },
+  { id: 'horns', name: 'Ram horns', line: 'Touch a rival and they fly', more: 'And each one is a boost', cost: 210, cost2: 360 },
+  { id: 'fan', name: 'Fandango’s fan', line: 'Opens in the air: glide, and rings push you', more: 'Rings push twice as hard', cost: 0, cost2: 340, from: 'fandango' },
+  { id: 'keel', name: 'Ballast’s keel', line: 'The tail never steps out', more: 'And a long slide keeps filling', cost: 0, cost2: 340, from: 'ballast' },
+  { id: 'spurs', name: 'Nib’s spurs', line: 'Ride the walls: faster, not slower', more: 'Wall slides fill twice as fast', cost: 0, cost2: 340, from: 'nib' },
+  { id: 'bell', name: 'Thunder’s bell', line: 'Every pass is a boost', more: 'Every pass is a big boost', cost: 0, cost2: 400, from: 'thunder' },
+];
+
+// ---------------------------------------------------------------- the serpents
+export interface Serpent { name: string; line: string; /** how she looks: fins, girth, sheen, what the sky does */ fin: 'rag' | 'lamp' | 'spiral' | 'plate'; girth: number; shine: number; deck: 'low' | 'mid' | 'none' }
+export const SERPENTS: readonly Serpent[] = [
+  { name: 'Tatters', line: 'Old, gentle, and ticklish', fin: 'rag', girth: 1, shine: 0, deck: 'low' },
+  { name: 'Low Water', line: 'Goes under. Often', fin: 'lamp', girth: 1.1, shine: 1, deck: 'mid' },
+  { name: 'Corkscrew', line: 'Rolls over in her sleep', fin: 'spiral', girth: 0.85, shine: 0.3, deck: 'low' },
+  { name: 'The Grandmother', line: 'Shedding, and not in the mood', fin: 'plate', girth: 1.5, shine: 0, deck: 'low' },
+];
+
+export interface Race {
+  serpent: number; name: string; /** what the hand learns here, in a few words */ learn: string; foes: Who[]; road: readonly Stretch[]; flip?: 1 | -1;
+  /** how fast the best of them goes: 1 is a car on the throttle that never slides */ pace: number; /** step down in pace from one rival to the next */ spread?: number;
+  /** the last stretch is the chase */ chase?: 1; day?: 1;
+}
+const HEAD: Stretch[] = [[300, 0, { p: 4, tag: 'neck' }], [60, 0, { p: 16, tag: 'head' }]];
+const S = (len = 80, o: Stretch[2] = {}): Stretch => [len, 0, o];
+
+const TATTERS_1: Stretch[] = [ // slide, and let go
+  S(130, { p: -3 }), [150, 100, { p: 2 }], S(80, { p: 4 }), [160, -120, { p: 5 }], S(90, { w: 1, p: 4 }), [130, 78, { p: 5 }], S(150, { w: 2.3, p: 4 }), [130, -92, { p: 4 }], [130, 92, { p: 6 }], S(70, { p: 5 }),
+  [290, 185, { p: 6, tag: 'coil' }], S(330, { p: 2, tag: 'rise' }), [400, 0, { loop: 1, tag: 'loop' }], S(110, { p: 4 }), [160, -105, { p: 5 }], S(80, { p: 6 }), [150, 95, { p: 5 }], [150, -95, { p: 6 }], S(140, { w: 2, p: 4 }),
+  [230, 165, { p: 5 }], S(110, { p: 5, arch: 1 }), [170, -112, { p: 8, arch: 1 }], S(170, { p: 8, arch: 1 }), [130, 88, { p: 6 }], S(150, { w: 2, p: 4 }), [210, -145, { p: 5, tag: 'last' }], ...HEAD];
+const TATTERS_2: Stretch[] = [ // long straights to sit in a wake, a bend at the end of each
+  S(150, { p: 0 }), [150, -95, { p: 3 }], S(260, { p: 3 }), [140, 92, { p: 4 }], S(230, { w: 1, p: 3 }), [170, 125, { p: 5 }], [140, -90, { p: 4 }], S(280, { p: 2 }), [250, -180, { p: 5, tag: 'coil' }], S(120, { w: 2, p: 3 }), S(240, { p: 4, arch: 1 }), [130, 85, { p: 5, arch: 1 }], S(90, { p: 5 }),
+  [160, 115, { p: 6 }], S(270, { p: 3 }), [140, -92, { p: 5 }], [140, 92, { p: 5 }], S(200, { w: 2, p: 3 }), [270, 190, { p: 5 }], S(260, { p: 2 }), [160, -110, { p: 4 }], S(240, { w: 1, p: 3 }), [190, 138, { p: 4, tag: 'last' }], ...HEAD];
+const TATTERS_3: Stretch[] = [ // crests at the end of bends, and humps coming down the back
+  S(130, { p: 0 }), [150, 100, { p: 4 }], S(230, { p: 0, crest: 9 }), [150, -105, { p: 4 }], S(80, { p: 4 }), [150, 98, { p: 5 }], S(250, { p: 2, crest: 11 }), [260, -185, { p: 5, tag: 'coil' }], S(330, { p: 2, tag: 'rise' }), [400, 0, { loop: 1, tag: 'loop' }], S(330, { p: 2, shiver: 2 }), [160, 110, { p: 5 }], S(250, { p: 2, crest: 11 }),
+  [150, -98, { p: 5 }], [140, 90, { p: 5 }], S(330, { p: 2, shiver: 3 }), [170, -122, { p: 5 }], S(270, { p: 3, crest: 13 }), S(90, { p: 4 }), [210, 150, { p: 5, tag: 'last' }], S(270, { p: 3, crest: 13 }), ...HEAD];
+
+const LOW_1: Stretch[] = [ // the first dive: wet, dark, follow the coins
+  S(140, { p: 0 }), [150, -98, { p: 2 }], S(130, { w: 2, p: 2 }), [140, 90, { p: 0 }], S(70, { p: 0 }), S(420, { p: -42, tag: 'dive' }), S(110, { p: -6, wet: 1 }), [150, 100, { wet: 1 }], S(90, { wet: 1 }), [160, -110, { wet: 1 }], S(120, { w: 1.5, wet: 1 }), [240, 170, { wet: 1, tag: 'deep' }], S(120, { p: 14, arch: 1, wet: 1 }), [160, -105, { p: 24, arch: 1, wet: 1 }], S(230, { p: 26, arch: 1, tag: 'burst' }),
+  S(120, { p: 2, crest: 8 }), [160, 112, { p: 0 }], S(90, { p: -2 }), [150, -100, { p: -4 }], S(300, { p: -36 }), [170, 120, { p: -4, wet: 1 }], S(80, { wet: 1 }), [150, -100, { p: 4, wet: 1 }], [150, 100, { p: 10, wet: 1 }], S(280, { p: 28, arch: 1 }), S(110, { p: 2 }), [200, -142, { p: 2, tag: 'last' }], ...HEAD];
+const LOW_2: Stretch[] = [ // walls of rivals on wet road
+  S(170, { p: -2 }), [150, 100, { p: -3 }], S(150, { p: -4 }), S(300, { p: -34, tag: 'dive' }), S(130, { wet: 1 }), [160, -108, { wet: 1 }], S(200, { wet: 1 }), [150, 98, { wet: 1 }], [150, -98, { wet: 1 }], S(220, { w: 1.5, wet: 1 }), [250, 178, { wet: 1, p: 4, tag: 'deep' }], S(260, { p: 27, arch: 1, wet: 1, tag: 'burst' }), S(150, { p: 0 }), [150, -100, { p: 0 }], S(230, { p: 0, crest: 9 }),
+  [160, 110, { p: -4 }], S(290, { p: -32 }), S(160, { wet: 1 }), [170, -120, { wet: 1 }], S(200, { wet: 1 }), [160, 108, { p: 6, wet: 1 }], S(260, { p: 27, arch: 1 }), S(130, { p: 2 }), [200, -140, { p: 2, tag: 'last' }], ...HEAD];
+const LOW_3: Stretch[] = [ // a porpoise: in and out, in and out, behind something wide
+  S(140, { p: 2 }), [150, 98, { p: 2 }], S(190, { p: -30, tag: 'dive' }), S(100, { wet: 1 }), [150, -100, { p: 4, wet: 1 }], S(200, { p: 28, arch: 1 }), S(210, { p: -6, crest: 9 }), [160, 112, { p: -8 }], S(190, { p: -30 }), [240, -172, { wet: 1, tag: 'deep' }], S(110, { p: 6, wet: 1 }), S(210, { p: 29, arch: 1, tag: 'burst' }), S(220, { p: -4, crest: 11 }), [150, 100, { p: -4 }], [150, -100, { p: -4 }], S(230, { p: -30 }),
+  S(140, { wet: 1, w: 1.5 }), [170, 122, { wet: 1 }], S(120, { wet: 1 }), [160, -108, { p: 8, wet: 1 }], S(230, { p: 29, arch: 1 }), S(240, { p: -4, crest: 12 }), S(90, { p: 0 }), [210, 150, { p: 2, tag: 'last' }], S(140, { p: 2, w: 2 }), ...HEAD];
+
+const CORK_1: Stretch[] = [ // she rolls: the vein goes from wall to wall
+  S(130, { p: 0 }), [150, 100, { p: 2 }], S(100, { p: 2 }), S(480, { p: 2, roll: 1, tag: 'roll' }), [150, -100, { p: 2 }], S(80, { p: 2 }), S(260, { p: 2, roll: 0.5 }), [160, 105, { p: 2 }], S(100, { p: 2 }), S(260, { p: 2, roll: 0.5 }), [160, -112, { p: 3 }], [150, 98, { p: 3 }], S(130, { w: 2, p: 2 }), S(460, { p: 2, roll: -1 }), [240, 170, { p: 3 }], S(90, { p: 2 }), S(620, { p: 2, roll: 2 }),
+  [160, -110, { p: 3 }], S(90, { p: 3 }), [150, 98, { p: 3 }], S(400, { p: 2, roll: -1 }), [200, -140, { p: 2, tag: 'last' }], ...HEAD];
+const CORK_2: Stretch[] = [ // high walls: put your wheels up and the slide will hold
+  S(150, { p: 0 }), [260, 165, { p: 2, wall: 1 }], S(120, { p: 2, wall: 1 }), S(260, { p: 2, roll: 0.5, tag: 'roll' }), [270, -175, { p: 2, wall: 1 }], S(90, { p: 2 }), S(260, { p: 2, roll: 0.5 }), S(110, { p: 2 }), [300, 200, { p: 3, wall: 1, tag: 'coil' }], S(200, { p: 2 }), S(420, { p: 2, roll: -1 }), [250, -165, { p: 3, wall: 1 }], [250, 165, { p: 3, wall: 1 }], S(150, { w: 2, p: 2 }), S(440, { p: 2, roll: 1 }),
+  [300, -205, { p: 3, wall: 1 }], S(220, { p: 2 }), [280, 190, { p: 2, wall: 1, tag: 'last' }], ...HEAD];
+const CORK_3: Stretch[] = [ // off a crest and straight into a bend: land it sideways
+  S(130, { p: 0 }), S(210, { p: 0, crest: 10 }), [170, 118, { p: 1 }], S(80, { p: 2 }), S(400, { p: 2, roll: 1, tag: 'roll' }), S(220, { p: 0, crest: 11 }), [180, -128, { p: 2 }], S(330, { p: 2, shiver: 2 }), [150, 100, { p: 2 }], S(230, { p: 2, roll: 0.5 }), [190, -130, { p: 2, wall: 1 }], S(230, { p: 2, roll: 0.5 }), S(220, { p: 0, crest: 11 }), [170, 120, { p: 2 }], [150, -100, { p: 2 }],
+  S(560, { p: 2, roll: -2 }), S(220, { p: 0, crest: 12 }), [180, 128, { p: 2 }], S(330, { p: 2, shiver: 3 }), [170, -118, { p: 2 }], S(230, { p: 0, crest: 13 }), [220, 158, { p: 2, tag: 'last' }], ...HEAD];
+
+/** a bow in the road that a lifted plate throws you across: out, round and back, ending on the same heading */
+const bow = (a: 1 | -1, plate: 1 | -1 | 2 = a): Stretch[] => [[84, a * 64, { p: 2, plate, cut: 316 }], [152, -a * 128, { p: 2 }], [84, a * 64, { p: 2 }]];
+const GRAN_1: Stretch[] = [ // plates lift: over the top is shorter than round
+  S(160, { p: 0 }), [150, 100, { p: 1 }], S(170, { p: 1 }), ...bow(1), S(120, { p: 1 }), [160, -112, { p: 1 }], S(190, { p: 1 }), ...bow(-1), S(130, { w: 2, p: 1 }), [260, 185, { p: 1, tag: 'coil' }], S(190, { p: 1 }), ...bow(1, -1), S(130, { p: 1 }), [160, -110, { p: 1 }], [150, 100, { p: 1 }], S(230, { p: 0, crest: 10 }), S(170, { p: 1 }), ...bow(-1, 1), S(120, { p: 1, arch: 1 }), [170, 122, { p: 2, arch: 1 }], S(190, { p: 1 }), ...bow(1),
+  S(140, { p: 1 }), [200, -142, { p: 1, tag: 'last' }], ...HEAD];
+const GRAN_2: Stretch[] = [ // the road comes away: keep to what is left
+  S(170, { p: 0 }), [150, -100, { p: 1 }], S(150, { p: 1 }), S(110, { p: 1, hole: 1 }), S(110, { p: 1 }), [160, 112, { p: 1 }], S(130, { p: 1 }), S(110, { p: 1, hole: -1 }), S(90, { p: 1 }), S(110, { p: 1, hole: 1 }), S(110, { p: 1 }), [240, -172, { p: 1, tag: 'coil' }], S(190, { p: 1 }), ...bow(1), S(150, { p: 1 }), S(150, { p: 1, hole: -1 }), S(100, { p: 1 }), [160, 110, { p: 1 }], S(230, { p: 0, crest: 11 }), [150, -100, { p: 1 }],
+  S(130, { p: 1 }), S(90, { p: 1, hole: 1 }), S(80, { p: 1 }), S(90, { p: 1, hole: -1 }), S(80, { p: 1 }), S(90, { p: 1, hole: 1 }), S(120, { p: 1 }), ...bow(-1), S(140, { p: 1 }), [210, 150, { p: 1, tag: 'last' }], ...HEAD];
+const GRAN_3: Stretch[] = [ // everything at once, and then she turns round
+  S(150, { p: 0 }), [160, 110, { p: 1 }], S(160, { p: 1 }), ...bow(-1), S(110, { p: 1 }), S(110, { p: 1, hole: 1 }), S(90, { p: 1 }), [250, -178, { p: 1, wall: 1, tag: 'coil' }], S(400, { p: 1, roll: 1, tag: 'roll' }), S(220, { p: 0, crest: 11 }), [170, 120, { p: 1 }], S(170, { p: 1 }), ...bow(1), S(110, { p: 1 }), S(300, { p: 1, shiver: 2 }), [160, -112, { p: 1 }], S(110, { p: 1 }), S(110, { p: 1, hole: -1 }), S(100, { p: 1 }), [200, 142, { p: 1, tag: 'last' }], S(260, { p: 1, tag: 'neck' }),
+  // the chase
+  S(200, { p: -6, tag: 'chase' }), [150, -100, { p: -3 }], S(110, { p: -2, hole: 1 }), S(100, { p: -2 }), [170, 122, { p: -2 }], S(200, { p: -2, crest: 10 }), [150, -98, { p: -2 }], [150, 98, { p: -2 }], S(120, { p: -2 }), S(110, { p: -2, hole: -1 }), S(100, { p: -2 }), [230, -165, { p: -2, wall: 1 }], S(330, { p: 0, tag: 'mouth' }), S(300, { p: 5, arch: 1, tag: 'throat' }), S(60, { p: 14, tag: 'head' })];
+
+export const RACES: readonly Race[] = [
+  { serpent: 0, name: 'The tail end', learn: 'Slide the bends, let go for a boost', foes: ['slipper'], road: TATTERS_1, pace: 1.0 },
+  { serpent: 0, name: 'Up the back', learn: 'Sit in a wake, then swing out', foes: ['fandango', 'clatter', 'nib', 'slipper'], road: TATTERS_2, flip: -1, pace: 1.06, spread: 0.02 },
+  { serpent: 0, name: 'Fandango’s leap', learn: 'Boost over a crest and fly', foes: ['fandango'], road: TATTERS_3, pace: 1.1 },
+  { serpent: 1, name: 'Lamp and wing', learn: 'Wet: slides run on. Follow the coins', foes: ['wick'], road: LOW_1, pace: 1.12 },
+  { serpent: 1, name: 'Shoulder to shoulder', learn: 'Boost or slide into them', foes: ['ballast', 'clatter', 'nib', 'wick'], road: LOW_2, flip: -1, pace: 1.13, spread: 0.018 },
+  { serpent: 1, name: 'Ballast won’t budge', learn: 'Show him one side, take the other', foes: ['ballast'], road: LOW_3, pace: 1.14 },
+  { serpent: 2, name: 'Turning in', learn: 'Stay on the glowing vein', foes: ['clatter'], road: CORK_1, pace: 1.16 },
+  { serpent: 2, name: 'Up the walls', learn: 'Slide with two wheels on the wall', foes: ['fandango', 'nib', 'wick', 'clatter'], road: CORK_2, flip: -1, pace: 1.17, spread: 0.018 },
+  { serpent: 2, name: 'Nib, never still', learn: 'Hold Space in the air: land sideways', foes: ['nib'], road: CORK_3, pace: 1.18 },
+  { serpent: 3, name: 'Loose plates', learn: 'Up a lifted plate is a short cut', foes: ['slipper'], road: GRAN_1, pace: 1.2 },
+  { serpent: 3, name: 'Coming away', learn: 'Half the road is missing', foes: ['ballast', 'fandango', 'clatter', 'wick'], road: GRAN_2, flip: -1, pace: 1.2, spread: 0.018 },
+  { serpent: 3, name: 'Old Thunder', learn: 'Then she turns round', foes: ['thunder'], road: GRAN_3, pace: 1.22, chase: 1 },
+  // by day, the other way round, against the one who is faster than all of them
+  { serpent: 0, name: 'Tatters by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: TATTERS_3, flip: -1, pace: 1.26, day: 1 },
+  { serpent: 1, name: 'Low Water by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: LOW_1, flip: -1, pace: 1.27, day: 1 },
+  { serpent: 2, name: 'Corkscrew by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: CORK_3, flip: -1, pace: 1.28, day: 1 },
+  { serpent: 3, name: 'Grandmother by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: GRAN_1, flip: -1, pace: 1.3, day: 1 },
+];
+/** the twelve that are the road; the rest open when it is done */
+export const MAIN = 12;
+export const lengthOf = (r: Race) => r.road.reduce((a, q) => a + q[0], 0);
