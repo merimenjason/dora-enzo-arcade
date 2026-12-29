@@ -72,7 +72,7 @@ export function create(seed = 7, who = 0, kit: Record<string, boolean> = {}, los
     p: { ...body(5.6), st: 'run', kz: 0, smash: false, late: false, brace: false, bt: 9, dx: 0, dz: 0, whiff: false, soon: false, plant: false, serve: false, air: 0 },
     r: { ...body(-5.4), st: 'run', react: 0, plan: null, puff: 0, far: 0, lean: 0, guess: 0, ghost: 0, sweep: 0, back: false, goal: 0, pace: 5, wary: 0, split: 0, phase: 0, upAt: -9, trip: false },
     e: { x: 7.4, z: 4.2, t: 9, saves: kit.enzo ? 2 : 0, mode: 'bench' }, b: { x: 0, y: 2.1, z: 4.4, r: 0.36, vis: true, f: null, hold: null },
-    xs: [], zs: [], was: { ...NONE }, key: { l: -9, r: -9, u: -9, d: -9 }, trick: null, ease: Math.min(8, lost), stage: 1, backs: 0, wind: false, used: 0, flops: 0, rep: 0, wild: 0, sprung: false, need: RIVALS[who].need ?? 6, open: 0, guts: 0,
+    xs: [], zs: [], was: { ...NONE }, key: { l: -9, r: -9, u: -9, d: -9 }, trick: null, ease: Math.min(8, lost * (RIVALS[who].help ?? 1)), stage: 1, backs: 0, wind: false, used: 0, flops: 0, rep: 0, wild: 0, sprung: false, need: RIVALS[who].need ?? 6, open: 0, guts: 0,
     stats: { hits: 0, gold: 0, smash: 0, flub: 0, high: 0, dive: 0, whiff: 0, brace: 0, saves: 0, left: 0, firstHigh: -1, weak: 0, lost: 0, undone: 0, firstTrick: -1, drive: 0, guts: 0 },
   };
   g.e.mode = RIVALS[who].mate ? 'mate' : kit.enzo ? 'saver' : 'bench'; if (g.e.mode === 'mate') Object.assign(g.e, { x: 1.6, z: 7.6 }); turnOf(g); return g;

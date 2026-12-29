@@ -23,7 +23,7 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - Guessing his covered side is punished with a big fast one. No side is the right answer three times running (`swap`).
 - **Not yet.** As the match goes on he gets a last-ditch save or two a point (`guts` in the rivals table): he leaps at a lost one, the comet cools a little and the rally goes on. Early points have none, so rallies grow.
 - The same shot three times running is read and comes back harder (from match two). Wild smashes and digs cost more each time in a point.
-- **Help after losing** (`HELP`): each match lost in a row to the same rival takes 12% off his pace, gives more time, makes him slip now and then, shows the habit sooner, takes away last-ditch saves, and widens the moment for Space against a heavy one. Against Halley two returned backhands are enough after two losses.
+- **Help after losing** (`HELP`): each match lost in a row to the same rival takes 12% off his pace, gives more time, makes him slip now and then, shows the habit sooner, takes away last-ditch saves, and widens the moment for Space against a heavy one. One lost match counts for one and a half at Eclipse and the Champion, one and a quarter at Low Tide (`help`). Against Halley two returned backhands are enough after two losses.
 - Hints: the way in is marked on the floor when she is two points behind, or after a whole point in which his habit was not found.
 - Halley at match point: nothing goes past her. Three returned backhands end it, and they are kept between tries.
 
@@ -43,21 +43,21 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 
 ## The road, by bots
 
-`npm run bot:halley` (40 roads). Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s. Tries are with help after losing and with what the shelf has sold by then. Hits a point are thirds of a casual match.
+`npm run bot:halley` (60 roads). Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s. Tries are with help after losing and with what the shelf has sold by then. Hits a point are thirds of a casual match.
 
 | | Slow, tries | Casual, tries | Good, tries | Casual match | Hits a point |
 |---|---|---|---|---|---|
 | Gulp | 1.4 | 1.0 | 1.0 | 117 s | 9.4, 10.7, 13.7 |
-| Stilts | 1.7 | 1.0 | 1.0 | 133 s | 8.5, 12.2, 14.5 |
-| Quarry | 1.9 | 1.0 | 1.0 | 124 s | 7.9, 12.7, 15.7 |
-| The Twins | 2.1 | 1.4 | 1.0 | 182 s | 14.1, 15.7, 17.1 |
-| Madam Eclipse | 2.7 | 1.3 | 1.0 | 164 s | 10.2, 13.5, 15.4 |
-| The Old Champion | 2.6 | 1.6 | 1.0 | 139 s | 9.7, 11.5, 12.3 |
-| Low Tide | 2.7 | 1.3 | 1.0 | 134 s | 8.3, 13.3, 14.6 |
-| Gulp Again | 2.6 | 1.7 | 1.0 | 148 s | 9.9, 11.5, 13.0 |
-| Halley | 2.6 | 1.6 | 1.0 | 179 s | 9.7, 12.9, 13.9 |
+| Stilts | 1.8 | 1.0 | 1.0 | 127 s | 8.5, 12.2, 14.5 |
+| Quarry | 2.0 | 1.0 | 1.0 | 122 s | 7.9, 12.7, 15.7 |
+| The Twins | 2.1 | 1.3 | 1.0 | 179 s | 14.1, 15.7, 17.1 |
+| Madam Eclipse | 2.5 | 1.3 | 1.0 | 164 s | 10.2, 13.5, 15.4 |
+| The Old Champion | 2.4 | 1.5 | 1.0 | 139 s | 9.7, 11.5, 12.3 |
+| Low Tide | 2.8 | 1.3 | 1.0 | 134 s | 8.3, 13.3, 14.6 |
+| Gulp Again | 2.6 | 1.5 | 1.0 | 145 s | 9.9, 11.5, 13.0 |
+| Halley | 2.6 | 1.6 | 1.0 | 182 s | 9.7, 12.9, 13.9 |
 
-Whole road with twelve seconds a match for replay and shelf: slow 54 min, casual 30.5 (27 to 37), good 16.
+Whole road: slow 54 min, casual 30 (one in ten under 25, one in ten over 35), good 16. That counts twelve seconds a match for the replay (six, measured) and the shelf (six, a guess).
 
 ## Pass marks
 
@@ -65,7 +65,7 @@ Whole road with twelve seconds a match for replay and shelf: slow 54 min, casual
 
 - Hitting away and smashing, without the trick, wins nothing at matches 3 to 8 and about 18% at Halley, against 53 to 100% for casual.
 - One habit all day (one side, only short, only deep, Space hammered) wins nothing from the third match on. One exception: always hitting at the light beats Eclipse, because that is her trick.
-- Slow needs fewer than three tries on average everywhere, and gets past the first three within two tries at least 90% of the time.
+- Slow gets through any match within three tries at least 94% of the time, and through the first three within two tries 87 to 100%.
 - His trick first pays within 3 to 14 seconds (casual, median).
 - The boots are worth 26 to 43 points to a casual player, furnace, hammer, Enzo and tea 9 to 28 on the match after they are bought. Pan, heron eye and second wind change what she does or how it ends more than how often she wins: 0 to 9 points.
 
