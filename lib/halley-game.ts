@@ -159,7 +159,7 @@ function playerLaunch(g: Game, inp: Input) {
   else if (sm && gold && g.heat >= SKY) { fly(g, 0, 'smash', t.x, -30, 1.2, 9, { gold: true }); g.b.f!.y1 = 34; ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: 'smash' }); point(g, 1, g.r.x, g.r.z, 'sky'); return; }
   else fly(g, 0, sm ? 'smash' : 'plain', t.x + jx, t.z + jz, T *= sm ? (g.kit.hammer ? 0.46 : 0.52) : h.brace ? 0.62 : 1, sm ? 0.25 : a.z > 0 ? 2.6 * T : arc(T), { gold, sink, ax: a.x, az: a.z });
   if (h.from === 'backhand') g.backs++;
-  ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: g.b.f!.kind, gold, how: h.brace ? 'brace' : '' }); seen(g); if (g.heat >= BURST && !g.wind && !read(g)) g.b.f!.burst = true;
+  ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: g.b.f!.kind, gold, how: h.brace ? 'brace' : '' }); seen(g); /* a burst is earned: not off the same shot again, nor out of a point spent on her belly */ if (g.heat >= BURST && !g.wind && !read(g) && g.wild < 2) g.b.f!.burst = true;
 }
 /** Enzo's: over her head when they play together, or the one she could not get to when she has hired him */
 function enzoHit(g: Game, save: boolean) {
