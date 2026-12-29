@@ -15,7 +15,7 @@ export type Input = { x: number; press: boolean; held: boolean };
 export type Fit = Partial<Record<PartId, number>>;
 export type Ev =
   | { type: 'drop' | 'roar' | 'spin' | 'fall' | 'back' | 'ghosted' | 'wake' | 'mouth' | 'snap' | 'gulp' | 'chase' | 'scream' | 'side' | 'shiver' }
-  | { type: 'drift'; dir: number } | { type: 'tier'; tier: number } | { type: 'letgo'; tier: number; long: number } | { type: 'boost'; why: 'sling' | 'ring' | 'bell' | 'horns' }
+  | { type: 'loot'; n: number } | { type: 'drift'; dir: number } | { type: 'tier'; tier: number } | { type: 'letgo'; tier: number; long: number } | { type: 'boost'; why: 'sling' | 'ring' | 'bell' | 'horns' }
   | { type: 'land'; v: number; big: boolean; air: number } | { type: 'lip'; side: number } | { type: 'dot'; n: number; q: Dot } | { type: 'ring'; q: Ring; n: number }
   | { type: 'pass' | 'lost'; r: Rival; first: boolean } | { type: 'knock'; r: Rival; big: boolean; side: number } | { type: 'toss' | 'rland' | 'honk' | 'rfall'; r: Rival } | { type: 'say'; r: Rival; text: string }
   | { type: 'place'; k: string } | { type: 'hop' | 'hopped' } | { type: 'leap'; won: boolean } | { type: 'over'; won: boolean };
@@ -240,7 +240,7 @@ export function settle(s: Save, g: Game): { part: PartId | null; opened: boolean
   s.coins += g.coins; s.races++; s.lost = [g.index, g.won ? 0 : easeOf(s, g.index) + 1]; let part: PartId | null = null, opened = false, record = false;
   if (g.won) {
     const p = PARTS.find((q) => q.from && g.race.foes.length === 1 && q.from === g.race.foes[0]); if (p && !s.own[p.id] && g.index % 3 === 2) { s.own[p.id] = 1; part = p.id; if (s.fit.length < 2) s.fit.push(p.id); }
-    if (g.index === s.open) { s.open++; opened = true; } if (s.open >= MAIN) s.ended = true; const old = s.best[g.index]; if (!old || g.time < old) { record = !!old; for (let i = 0; i < g.index; i++) s.best[i] ??= 0; s.best[g.index] = Math.round(g.time * 100) / 100; s.ghost[g.index] = g.trace.slice(); for (const k of Object.keys(s.ghost)) if (!RACES[+k].day && +k !== g.index) delete s.ghost[+k]; }
+    if (g.index === s.open) { s.open = g.index === MAIN - 1 ? RACES.length - 1 : s.open + 1; opened = true; } /* the last one opens all four by day */ if (s.open >= MAIN) s.ended = true; const old = s.best[g.index]; if (!old || g.time < old) { record = !!old; for (let i = 0; i < g.index; i++) s.best[i] ??= 0; s.best[g.index] = Math.round(g.time * 100) / 100; s.ghost[g.index] = g.trace.slice(); for (const k of Object.keys(s.ghost)) if (!RACES[+k].day && +k !== g.index) delete s.ghost[+k]; }
   } return { part, opened, record };
 }
 export { CAST, PARTS, RACES, MAIN };

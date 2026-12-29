@@ -7,7 +7,7 @@ import { CRUISE, push, type Ev, type Game } from './teeth-game.js';
 
 export interface Rival {
   i: number; who: Who; k: Driver; pace: number; s: number; d: number; h: number; vh: number; v: number; dv: number; psi: number; gap: number; ahead: boolean;
-  /** seconds left of tumbling after a knock */ out: number; spin: number; tumble: number; wob: number; boost: number; fan: number; look: number; cool: number; talk: number; pit: number; purse: number; seat: number; drafting: number; phase: number; done: number; gone: boolean;
+  /** seconds left of tumbling after a knock */ out: number; spin: number; tumble: number; wob: number; boost: number; fan: number; look: number; cool: number; talk: number; pit: number; purse: number; seat: number; drafting: number; phase: number; done: number; /** seconds since it left the end of the road */ off: number; gone: boolean;
 }
 const say = (g: Game, r: Rival, list: string[], gap = 1.6) => { if (g.time < r.talk) return; r.talk = g.time + gap; g.ev.push({ type: 'say', r, text: list[(g.rand() * list.length) | 0] }); };
 
@@ -17,13 +17,14 @@ const caughtBy = (g: Game, i: number) => { const n = g.race.foes.length; return 
 
 export function makeRivals(g: Game): Rival[] {
   const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: (g.race.pace - i * (g.race.spread ?? 0)) * (1 - 0.01 * g.ease), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
-    out: 0, spin: 0, tumble: 1, wob: 0, boost: 0, fan: 1, look: 0, cool: 0, talk: 0, pit: 0, purse: 0, seat: n > 1 ? (i % 2 ? 1 : -1) * (1 + (i % 3)) : 0, drafting: 0, phase: i * 2.1, done: 0, gone: false }));
+    out: 0, spin: 0, tumble: 1, wob: 0, boost: 0, fan: 1, look: 0, cool: 0, talk: 0, pit: 0, purse: 0, seat: n > 1 ? (i % 2 ? 1 : -1) * (1 + (i % 3)) : 0, drafting: 0, phase: i * 2.1, done: 0, off: 0, gone: false }));
 }
 
 export function rivals(g: Game, dt = TICK) {
   const { t, b } = g, last = t.tags.last?.[0] ?? t.len;
   for (const r of g.rivals) {
     if (r.gone) { if (g.chase?.on) r.s = g.S - g.chase.gap - 6; continue; }
+    if (r.done) r.off += dt;
     r.cool -= dt; const W = r.k; r.gap = r.s - g.S; const gap = r.gap;
     if (g.state === 'ready') { r.v = 0; r.s += (g.S + headStart(g, r.i) - r.s) * 0.1; r.psi = PI + sin(g.time * 2 + r.phase) * 0.25; continue; }
     const node = nodeAt(t, r.s), k = kAt(t, r.s), bend = abs(k) > 0.006 ? sign(k) : 0, prog = r.s / t.len, base = (1.95 + 0.6 * (0.08 + 0.5 * prog)) * CRUISE * r.pace;
@@ -71,7 +72,7 @@ function touch(g: Game, r: Rival) {
   const side = sign(r.d - g.d) || 1, dv = g.vd - r.v, H = g.fit.horns ?? 0, W = r.k; r.cool = 0.55; const E = (e: Ev) => g.ev.push(e);
   if (H || (r.gap > 0 && (g.boost > 0 || g.drift) && dv > 1)) {
     const w = H ? max(0.8, W.weight) : W.weight; r.vh = (H ? 32 : 22) * Math.sqrt(min(1.3, w)); r.out = (H ? 1.7 : 1.15) * max(0.35, w); r.tumble = side; r.dv = side * 9; r.v *= 1 - (H ? 0.5 : 0.3) * min(1, w + 0.2); r.wob = 1; g.stop = H ? 6 : 4; g.heat = min(1, g.heat + 0.04); g.stats.knocks++;
-    g.coins += 3 + r.purse; if (r.purse) r.purse = 0; if (!H && W.weight < 0.6) g.c.u *= 0.9; if (H > 1) { push(g, 0.8, 1.5, 2); E({ type: 'boost', why: 'horns' }); } E({ type: 'knock', r, big: true, side }); say(g, r, W.says.knock, 1.2);
+    const loot = 3 + min(40, r.purse); g.coins += loot; if (r.purse) { r.purse = 0; E({ type: 'loot', n: loot }); } if (!H && W.weight < 0.6) g.c.u *= 0.9; if (H > 1) { push(g, 0.8, 1.5, 2); E({ type: 'boost', why: 'horns' }); } E({ type: 'knock', r, big: true, side }); say(g, r, W.says.knock, 1.2);
   } else { r.dv = side * 6 * min(1.2, W.weight + 0.2); g.c.v -= side * (W.weight < 0.6 ? 3 : 1.6) * cos(g.psi); if (r.gap > 0) { g.c.u *= W.weight < 0.6 ? 0.88 : 0.95; r.v += 5; } else r.v -= 6; r.wob = 1; E({ type: 'knock', r, big: false, side }); }
 }
 export const nodeOf = (s: number) => (s / DS) | 0;

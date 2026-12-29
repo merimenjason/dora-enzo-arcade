@@ -40,7 +40,7 @@ export function Result({ o, save, next, go, act, road }: { o: Outcome; save: Sav
       {o.says && <span className="rt-quote"><b>{o.says.who}</b> “{o.says.text}”</span>}
       <span className="rt-facts">{clock(o.time)}{o.record ? ' · your best yet' : o.best && o.won ? ` · best ${clock(o.best)}` : ''}</span></div>
       <div className="rt-purse"><b>+{o.coins}</b><span>{o.coins - o.prize} picked up, {o.prize} {o.won ? 'for the win' : 'for trying'}</span><i>{save.coins} coins</i></div></div>
-    {won && <div className="rt-won"><Glyph id={won.id} /><span><b>{won.name} is yours.</b> {won.line}.</span></div>}
+    {won && <div className="rt-won"><Glyph id={won.id} /><span><b>{won.name}: yours.</b> {won.line}.</span></div>}
     {o.ended && <div className="rt-won"><span><b>Four roads by day are open.</b> Quicksilver has been watching you, and would like a word.</span></div>}
     <Shelf save={save} act={act} />
     <div className="rt-row"><button type="button" data-f data-main className="rt-go" onClick={go}>{o.won ? `Next: ${nx.name}` : 'Again'} <kbd>Space</kbd></button><span className="rt-learn">{o.won ? nx.learn : r.learn}</span><button type="button" data-f className="rt-plain" onClick={road}>Road map</button></div>

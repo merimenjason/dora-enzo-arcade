@@ -46,7 +46,7 @@ export default function Page() {
   const hear = useCallback((e: Ev, g: Game) => {
     scene.current?.on(e, g); sound.current?.on(e, g);
     if (e.type === 'say') { talk.current = { i: e.r.i, t: 0 }; const b = bubble.current; if (b) { b.textContent = e.text; b.dataset.who = e.r.k.name; } }
-    else if (e.type === 'pass') flash(e.first ? (g.rivals.length > 1 ? 'First!' : 'Past!') : nth(g.place), e.first); else if (e.type === 'boost' && e.why === 'sling') flash('Slingshot!', true, 0.7); else if (e.type === 'spin') flash('Held too long', false, 1); else if (e.type === 'ring' && e.n % 4 === 1) flash('Ring', true, 0.4);
+    else if (e.type === 'pass') flash(e.first ? (g.rivals.length > 1 ? 'First!' : 'Past!') : nth(g.place), e.first); else if (e.type === 'boost' && e.why === 'sling') flash('Slingshot!', true, 0.7); else if (e.type === 'loot') flash(`+${e.n} coins`, true, 1.1); else if (e.type === 'spin') flash('Held too long', false, 1); else if (e.type === 'ring' && e.n % 4 === 1) flash('Ring', true, 0.4);
     else if (e.type === 'chase') flash('She has turned. Go!', true, 1.8); else if (e.type === 'gulp') flash('Swallowed. Spat out.', false, 1.4); else if (e.type === 'mouth') flash('Through the teeth!', true, 1.6); else if (e.type === 'snap') flash(g.won ? 'Snap!' : 'Snap', true, 0.8);
     if (e.type === 'leap' || e.type === 'over') finish(g);
   }, [finish, flash]);
@@ -70,7 +70,7 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    let dead = false, last = 0, acc = 0; const sv = (() => { try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return freshSave(); } })(); saveR.current = sv; const at = Math.min(sv.open, sv.ended ? RACES.length - 1 : MAIN - 1); selR.current = at; const snd = (sound.current = new TeethSound());
+    let dead = false, last = 0, acc = 0; const sv = (() => { try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return freshSave(); } })(); saveR.current = sv; const todo = RACES.findIndex((_, i) => !sv.best[i]), at = sv.ended ? (todo < 0 ? RACES.length - 1 : Math.min(todo, sv.open)) : Math.min(sv.open, MAIN - 1); selR.current = at; const snd = (sound.current = new TeethSound());
     void (async () => {
       try {
         const { TeethScene } = await import('@/lib/teeth-scene'); if (dead || !canvas.current) return; const s = await TeethScene.create(canvas.current); if (dead) { s.dispose(); return; } scene.current = s; setSave(sv); setSel(at); const g = load(at); await s.warm(g); if (dead) return; setReady(true);
