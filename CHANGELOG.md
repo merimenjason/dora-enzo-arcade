@@ -8,6 +8,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 - **Same Rain** joins the arcade as game 142. After the rain, the reflection in a wet Geylang Serai street is the same spot in 1965. Dora walks above, Enzo walks upside down below, and one set of keys moves both. What you change in the 1965 reflection has grown old by tonight, so plant trees, sail a boat and move the water to get them both down the street.
 - **Matchbox** joins the arcade as game 143. It is 1973: catch a jumping spider in the pandan, name him, and match him on a leaf against five kampong children. Poke the one who crouches, jump on the one who stands tall, and listen to Enzo, who calls what he sees. The loser lands on his back and nobody is hurt.
+- **Block 88** joins the arcade as game 144. Fourteen families move into an HDB block, and every family is one line of music. Find out who is loud when and who needs to sleep, drag them into flats where they suit each other, and hear the block turn into one song by New Year’s Eve.
 
 ## 25-12-2026
 

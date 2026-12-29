@@ -397,3 +397,11 @@ Source: [single-matchbox.png](single-matchbox.png). Output: [matchbox.png](../..
 ```text
 Game: Matchbox, catching jumping spiders in a 1970s kampong. Prop: one big chunky matchbox lying on its side, its cream drawer slid half open, plain warm red sleeve with no writing and no picture on it. A round, fluffy, very cute little brown jumping spider with two big shiny black eyes sits in the open drawer with its front legs on the edge. Dora on the left and Enzo on the right lean over the matchbox from behind, cheek to cheek, looking at the spider and smiling, their paws on the box. Dora wears only a small pale pink flowered blouse; Enzo wears only a small white singlet. Nothing on their heads.
 ```
+
+### block-88 (house style)
+
+Source: [single-block-88.png](single-block-88.png). Output: [block-88.png](../../public/arcade/icons/block-88.png). Painted on 29-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Block 88, neighbours in a Singapore HDB flat. Prop: one low mint-green window ledge with a thick cream concrete sill under it, and just two short brown wooden window shutters open at the far left and right. There is no wall and no top frame: the window opening is only hinted at by the ledge and the shutters. Dora on the left and Enzo on the right lean far out over the ledge, side by side, cheeks touching, VERY big and close: their round heads and ears are the largest thing in the picture and rise well above the shutters. Their paws hang over the ledge. On the ledge between their paws one chunky terracotta pot with a small round green plant. Dora wears only a small teal waistcoat; Enzo wears only a small blue denim apron. Nothing on their heads. No musical notes.
+```
