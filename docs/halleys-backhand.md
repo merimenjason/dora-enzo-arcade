@@ -19,7 +19,8 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - Every hit heats the comet: bigger, faster, worth more. At 18 it bursts on whoever has to take it next.
 - Sending a cool comet to the open side does not win the point. He throws himself at it and sends it up high, and the smash wins it. Hot, golden and smashed ones go clean past.
 - The same shot three times running is read and comes back harder (from match two). Wild smashes and digs cost more each time in a point, and a burst is not given out of a point spent on her belly.
-- A habit shows later in each point as the match goes on, so rallies grow.
+- A habit shows later in each point as the match goes on, which is meant to make rallies grow (see the pass marks: it does so in some matches only).
+- The first three rivals dig in when she is two or more points ahead.
 - Any glowing hole in his floor throws the comet sideways, whether it is a dent or a crater.
 - Each match lost in a row to the same rival takes 5.5% off his pace, up to eight times.
 - Halley at match point: nothing goes past her. Three returned backhands end it, and they are kept between tries.
@@ -42,12 +43,15 @@ Measured with `node tests/halley-bot.mjs --road --n=60 --bots=slow,casual,good`,
 
 Whole road, tries included: slow 62 min, casual 26 min, good 17 min.
 
-## Pass marks, by bots
+## Pass marks, by bots only
 
-- One habit all day (stand still, one direction, only short, only deep, Space hammered with or without a direction) wins 0 to 8% from the third match on.
+- One habit all day (stand still, one direction, only short, only deep, Space hammered with or without a direction) wins 0 to 8% from the third match on, except hammering Space while holding left at the Champion: 8 to 18%, by seeds.
+- NOT MET, tricks that must be used: a bot that ignores every trick, always hits away from him and always smashes the high ones does as well as the casual bot or better at Quarry (100 against 98%), Eclipse (78, 68), the Champion (70, 73) and Gulp Again (88, 50). Only the Twins (48, 78) and Low Tide (5, 48) really refuse it; Halley is close (43, 50).
+- PARTLY MET, rallies that grow (hits a point, by thirds of the match, casual): Gulp 9.6, 10.2, 11.4; Twins 14.7, 15.5, 16.5; Eclipse 9.6, 9.9, 10.9; Champion 9.6, 10.1, 10.8. Flat at Stilts, Quarry, Low Tide and Gulp Again. Halley falls, 12.3 to 9.2.
+- NOT MET, road length: about 26 minutes for casual, against 30 to 45. Matches one and two average under 90 seconds.
 - Slow gets past each of the first three within two tries at least 97% of the time.
 - A buy moves the casual win rate on the next match by 16 to 23 points when it is the one that match wants (furnace, eye, hammer, Enzo, tea), 5 to 11 when it is a second buy, and by nothing for the pan. The boots move the slow player by 2.
-- Every match is over a minute; the wait after a point is under two seconds.
+- The shortest casual match in 40 per rival was 61 s, the shortest good one 59 s; the wait after a point is under two seconds.
 - 60 frames a second at 1280 by 800, checked in real time through whole matches.
 
 ## Done
@@ -57,7 +61,8 @@ All nine matches, the shelf, the save, the replay, the ending, sound, pause and 
 ## Next
 
 - A person has not played it yet. Tune on that before painting.
-- The road is about 26 minutes for the casual bot; the mark is 30 to 45.
-- The slow bot needs four or five tries a match from the fifth on.
+- Make the tricks of Quarry, Eclipse, the Champion and Gulp Again matter more: hitting away from him should stop being enough there.
+- The Twins' gap is first used after about a minute (median, casual), too late to teach by itself. Low Tide's weakness has no event, so it is not measured.
+- The slow bot needs three to five tries a match from the fourth on.
 - Boots and pan hardly move the odds, because the first three matches are already kind.
 - Then the paint, the voices, and the menu entry, icon, README and changelog at release.
