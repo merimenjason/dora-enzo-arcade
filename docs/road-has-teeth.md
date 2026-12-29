@@ -42,7 +42,7 @@ sky) and the style sheet.
 - Every loss in a row on the same race makes the others 1.2 percent slower, up to five times. A win ends it.
 - In the first race Slipper comes past once, half way (`tease`), so that there is somebody to catch.
 - `tip` in a race is the part the bots gained most from there. The shelf flags it "Good here". Playing the whole road without
-  ever changing parts takes a casual bot about 12 minutes longer.
+  ever changing parts takes a casual bot about 5 minutes longer (35 against 30, 8 and 16 seeds).
 - The jaws in the last race are 3 percent slower after each time they catch you.
 
 
@@ -52,6 +52,13 @@ sky) and the style sheet.
 - Eight parts, each seen on the car, two at once, each with a bigger version. Save, settings, pause, cards, road map.
 - Eight rivals with a way of driving, a weakness and something to shout.
 - An animation for each thing the two of them do (`POSES` in `teeth-figures.ts`), blended.
+
+## Measured on the last rules (bots, not people)
+
+- Whole road, 13 s counted between races: casual 30 min on average (22 to 39, 16 seeds, half of them under 30), slow 45 (36 to 51).
+- Slow bot through races 1 to 3 within two tries: 27 of 30 seeds. Lazy habits (arrows only, always holding, mashing) win no race.
+- Casual bot's win rate with one more part (n=100): races 3, 5, 6, 7, 11 and 12 gain 15 to 25 points. Race 4 gains 13, race 10
+  gains 32, race 8 only 4, and races 2 and 9 nothing. Those last three want a better answer than a bigger number.
 
 ## What is next
 
