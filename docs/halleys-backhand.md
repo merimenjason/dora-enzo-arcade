@@ -66,3 +66,21 @@ All nine matches, the shelf, the save, the replay, the ending, sound, pause and 
 - The slow bot needs three to five tries a match from the fourth on.
 - Boots and pan hardly move the odds, because the first three matches are already kind.
 - Then the paint, the voices, and the menu entry, icon, README and changelog at release.
+
+## Round two: the plan
+
+One gate for everybody from the third match on: a rival who has not been undone by his own trick in this rally takes any cool comet cleanly. Only the trick makes him throw it up, and a burst only goes his way if he has been undone in that point. The help after losing shows the tell sooner and opens him wider, as well as slowing him.
+
+| | Place | What the comet obeys there | What opens him | The tell | Hitting away from him |
+|---|---|---|---|---|---|
+| 1 Gulp | a village in a crater, round stones | | a short one | he swells, then flops | works |
+| 2 Stilts | a marsh of tall poles, planks | | the side he has just left | he runs early | works, if you see him run |
+| 3 Quarry | stepped quarry, great slabs | a slab hit once is loose; hit again it kicks | the same slab twice | the loose slab glows | only loosens a new slab |
+| 4 The Twins | two leaning towers and the gap between | | left, right, then the middle | the bat pulls apart | opens the gap, never uses it |
+| 5 Madam Eclipse | under a covered sun, long shadows | goes dark | away from her shadow, not from her light | the light has no shadow | straight into her |
+| 6 The Old Champion | old arena, columns | bends the way he leans | the side he is standing on | he leans over the open side | the side he is covering |
+| 7 Low Tide | drained harbour, wreck | falls in the hole | short, then deep | she only runs sideways | sideways is her best |
+| 8 Gulp Again | the village again, feast night | whatever he borrows | whichever trick it is | he says so and shows it | wrong three times in four |
+| 9 Halley | a loose ring of floor in open space | goes dark, then heavy | where she has just come from | her tail lies there | where she is going |
+
+The brace is met at Quarry, from the fourth point. Boots make a dive a shot that can be aimed; the pan makes a low smash from the gold a hard drive.
