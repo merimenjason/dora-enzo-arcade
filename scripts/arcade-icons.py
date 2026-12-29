@@ -134,6 +134,7 @@ HIGH_RES_SINGLES = {
  'same-rain': 'single-same-rain.png',
  'matchbox': 'single-matchbox.png',
  'block-88': 'single-block-88.png',
+ 'merlion': 'single-merlion.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
