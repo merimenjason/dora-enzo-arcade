@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-five original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -154,6 +154,7 @@ Listed in arcade-menu order.
 | 142 | Same Rain | `/same-rain` | Puzzle platformer |
 | 143 | Matchbox | `/matchbox` | Spider duels |
 | 144 | Block 88 | `/block-88` | Musical neighbour puzzle |
+| 145 | Merlion on Leave | `/merlion` | Splashy sandbox |
 
 ## Run
 
@@ -2165,6 +2166,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:block-88` checks the rules, a dozen deals and the music. `npm run bot:block-88` checks sixty deals and plays whole blocks with four kinds of player. `npm run test:e2e:block-88` plays all seven days in a muted browser.
 
 **Docs:** [Guide](docs/block-88.md), [rules](lib/block-88-game.ts), [families](lib/block-88-people.ts), [music](lib/block-88-music.ts) and [page](app/block-88/ui.ts).
+
+### 145 · Merlion on Leave (`/merlion`)
+
+**Play:** The Merlion has spouted since 15 September 1972 without a day off. Its leave is approved, so it hops off its plinth with Dora and Enzo on its head. Work through the leave form at Marina Bay, East Coast Park and in the Haze: open the tourists' umbrellas, lift a wedding couple onto the Fullerton's roof, put out the barbecue pits, sneak past Officer Lim, drink the sea. Or pick **Just hop about** and look for silly things to do. Nothing breaks and nobody can lose.
+
+**Controls:** WASD or the arrow keys hop. Hold the mouse button to spout where you point, or hold Space to spout at whatever is in front. Water lifts loose things: point where you want them and let go to put them down. Esc or P pauses and M mutes. A gamepad works: left stick hops, right stick aims, the trigger spouts. Made for a desktop.
+
+**Tests:** `npm run test:merlion` checks the rules and plays every job with three casual bots. `npm run bot:merlion` uses five and prints how long each job takes. `npm run test:e2e:merlion` presses every key and button in a muted browser.
+
+**Docs:** [Guide](docs/merlion.md), [rules](lib/merlion-game.ts), [the two boards](lib/merlion-boards.ts), [picture](lib/merlion-scene.ts) and [page](app/merlion/page.tsx).
 
 ## Validation
 

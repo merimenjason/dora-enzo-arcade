@@ -405,3 +405,11 @@ Source: [single-block-88.png](single-block-88.png). Output: [block-88.png](../..
 ```text
 Game: Block 88, neighbours in a Singapore HDB flat. Prop: one low mint-green window ledge with a thick cream concrete sill under it, and just two short brown wooden window shutters open at the far left and right. There is no wall and no top frame: the window opening is only hinted at by the ledge and the shutters. Dora on the left and Enzo on the right lean far out over the ledge, side by side, cheeks touching, VERY big and close: their round heads and ears are the largest thing in the picture and rise well above the shutters. Their paws hang over the ledge. On the ledge between their paws one chunky terracotta pot with a small round green plant. Dora wears only a small teal waistcoat; Enzo wears only a small blue denim apron. Nothing on their heads. No musical notes.
 ```
+
+### merlion (house style)
+
+Source: [single-merlion.png](single-merlion.png). Output: [merlion.png](../../public/arcade/icons/merlion.png). Painted on 29-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Merlion on Leave. Prop: one small, round, chubby, cream-white Merlion: a friendly lion's face and fluffy simple mane, smiling with its eyes closed, a plump fish body with a few big soft scales and a curled fish tail, lying low and long like a cushion, facing left, with one short soft arc of pale blue water from its mouth. Dora and Enzo ride side by side on its back, big and close, paws up, laughing. Dora wears only a small yellow dress with white flowers; Enzo wears only a small teal holiday shirt. Nothing on their heads. A few round pale blue splashes underneath.
+```
