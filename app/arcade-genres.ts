@@ -157,4 +157,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/platform-pals': ['strategy', 'cozy'],
  '/same-rain': ['puzzle', 'adventure'],
  '/matchbox': ['action', 'sports'],
+ '/block-88': ['puzzle', 'cozy'],
 };

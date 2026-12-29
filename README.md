@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -153,6 +153,7 @@ Listed in arcade-menu order.
 | 141 | Platform Pals | `/platform-pals` | MRT tycoon |
 | 142 | Same Rain | `/same-rain` | Puzzle platformer |
 | 143 | Matchbox | `/matchbox` | Spider duels |
+| 144 | Block 88 | `/block-88` | Musical neighbour puzzle |
 
 ## Run
 
@@ -2154,6 +2155,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:matchbox` checks the rules, the balance and that Enzo never gives advice that loses. `npm run bot:matchbox` prints the full balance table, which takes a minute or two. `npm run test:e2e:matchbox` plays it in a muted browser.
 
 **Docs:** [Guide](docs/matchbox.md), [rules](lib/matchbox-game.ts), [spider](lib/matchbox-spider.ts), [picture](lib/matchbox-scene.ts) and [page](app/matchbox/page.tsx).
+
+### 144 · Block 88 (`/block-88`)
+
+**Play:** Fourteen families are moving into the sixteen flats of an HDB block, and every family is one line of music. Each is busy at one time of day, rests at another, and misses something from next door. Work out from what they say who keeps which hours, then give each family a flat beside somebody it likes and away from anybody who would wake it. The block's song grows as it fills, for seven days, up to a show on New Year's Eve. If a day's trips run out, sleep on it: nobody can get stuck.
+
+**Controls:** Drag a family into a flat with the mouse; two residents change places. Click a family to hear about their hours again. Or use the keys: arrows, Space to pick up and put down, Esc to let go, E for Enzo, B for the notebook, 1, 2 and 3 for the times of day, S for the council's offer, Enter for good night and M for sound. A gamepad works too. Made for a desktop.
+
+**Tests:** `npm run test:block-88` checks the rules, a dozen deals and the music. `npm run bot:block-88` checks sixty deals and plays whole blocks with four kinds of player. `npm run test:e2e:block-88` plays all seven days in a muted browser.
+
+**Docs:** [Guide](docs/block-88.md), [rules](lib/block-88-game.ts), [families](lib/block-88-people.ts), [music](lib/block-88-music.ts) and [page](app/block-88/ui.ts).
 
 ## Validation
 
