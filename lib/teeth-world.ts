@@ -111,10 +111,10 @@ export const RACES: readonly Race[] = [
   { serpent: 3, name: 'Coming away', learn: 'Half the road is missing', foes: ['ballast', 'fandango', 'clatter', 'wick'], road: GRAN_2, flip: -1, pace: 1.325, tip: 'horns', spread: 0.018 },
   { serpent: 3, name: 'Old Thunder', learn: 'Then she turns round', foes: ['thunder'], road: GRAN_3, pace: 1.39, tip: 'spurs', chase: 1 },
   // by day, the other way round, against the one who is faster than all of them
-  { serpent: 0, name: 'Tatters by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: TATTERS_3, flip: -1, pace: 1.36, tip: 'fan', day: 1 },
+  { serpent: 0, name: 'Tatters by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: TATTERS_3, flip: -1, pace: 1.335, tip: 'fan', day: 1 },
   { serpent: 1, name: 'Low Water by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: LOW_1, flip: -1, pace: 1.45, tip: 'tyres', day: 1 },
   { serpent: 2, name: 'Corkscrew by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: CORK_3, flip: -1, pace: 1.37, tip: 'spurs', day: 1 },
-  { serpent: 3, name: 'Grandmother by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: GRAN_1, flip: -1, pace: 1.51, tip: 'burner', day: 1 },
+  { serpent: 3, name: 'Grandmother by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: GRAN_1, flip: -1, pace: 1.485, tip: 'burner', day: 1 },
 ];
 /** the twelve that are the road; the rest open when it is done */
 export const MAIN = 12;
