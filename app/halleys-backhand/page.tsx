@@ -86,7 +86,7 @@ export default function Page() {
   return (
     <main className="hb" ref={main} data-ready={ready} data-screen={screen}>
       <canvas ref={canvas} tabIndex={-1} aria-label="The court on the moon" /><div className="hb-flash" ref={flash} />
-      {ready && (screen === 'play' || screen === 'pause') && <div className="hb-score"><span>DORA</span>{pips(score[0], 'us')}{pips(score[1], 'them')}<span>{R.name}</span></div>}
+      {ready && (screen === 'play' || screen === 'pause') && <div className="hb-score"><span>DORA</span>{pips(score[0], 'us', R.need ?? 6)}{pips(score[1], 'them', R.need ?? 6)}<span>{R.name}</span></div>}
       {ready && screen !== 'title' && screen !== 'replay' && screen !== 'settings' && <div className="hb-purse"><b data-purse>{purse}</b>{nearest && <><span>{nearest.name} {nearest.cost}</span><span className="hb-bar"><i style={{ width: `${Math.min(100, (purse / nearest.cost) * 100)}%` }} /></span></>}</div>}
       <div className="hb-at" ref={cueEl}>{cue === 'ARROWS' ? <div className="hb-arrows"><i style={{ left: 41, top: 0 }}>↑</i><i style={{ left: 2, top: 40 }}>←</i><i style={{ left: 41, top: 40 }}>↓</i><i style={{ left: 80, top: 40 }}>→</i></div> : cue && <div><span className={`hb-key${cue === 'WAIT' ? ' wait' : cue === 'NOW' ? ' now' : ''}`}>{cue === 'NOW' ? 'SPACE' : cue}</span></div>}</div>
       {screen === 'play' && pops.map((p) => <div key={p.id} className="hb-pop" ref={(el) => { if (el) popEls.current.set(p.id, el); }}><div>{p.text}</div></div>)}
