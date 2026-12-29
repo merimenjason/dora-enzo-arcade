@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-five original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-six original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -155,6 +155,7 @@ Listed in arcade-menu order.
 | 143 | Matchbox | `/matchbox` | Spider duels |
 | 144 | Block 88 | `/block-88` | Musical neighbour puzzle |
 | 145 | Merlion on Leave | `/merlion` | Splashy sandbox |
+| 146 | Black Ice | `/black-ice` | Ice-cutting action |
 
 ## Run
 
@@ -2176,6 +2177,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:merlion` checks the rules and plays every job with three casual bots. `npm run bot:merlion` uses five and prints how long each job takes. `npm run test:e2e:merlion` presses every key and button in a muted browser.
 
 **Docs:** [Guide](docs/merlion.md), [rules](lib/merlion-game.ts), [the two boards](lib/merlion-boards.ts), [picture](lib/merlion-scene.ts) and [page](app/merlion/page.tsx).
+
+### 146 · Black Ice (`/black-ice`)
+
+**Play:** Dora skates on Lake Baikal with a blade in one boot. Cut a line, close it, and that piece of the lake breaks off. With iron on it, it tips and sinks; empty, it floats, and she can stand on it. Open breathing holes for the baby seals, sink the Baron's clockwork drills, bridge the open lead with pieces Enzo tows, keep the thieves off the tea and bait the great polisher, before the Baron comes himself in his ice-yacht. Each of the six stages has three stars: finish it, don't get hit, and leave enough ice.
+
+**Controls:** Arrow keys or WASD skate. Hold Space to cut, let go to stop. With Space up, skate at a narrow gap to jump it. Esc or P pauses, M mutes, and R while paused starts the stage again. Made for a desktop.
+
+**Tests:** `npm run test:black-ice` checks the cutting on random paths, the rules, and a casual and a practised bot on every stage. `npm run bot:black-ice` runs more random play and more games of each. `npm run test:e2e:black-ice` plays with real keys in a muted browser.
+
+**Docs:** [Guide](docs/black-ice.md), [rules](lib/black-ice-game.ts), [the ice](lib/black-ice-grid.ts), [stages](lib/black-ice-stages.ts) and [page](app/black-ice/page.tsx).
 
 ## Validation
 
