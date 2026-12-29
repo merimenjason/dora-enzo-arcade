@@ -132,6 +132,7 @@ HIGH_RES_SINGLES = {
  'hawker-heights': 'single-hawker-heights.png',
  'platform-pals': 'single-platform-pals.png',
  'same-rain': 'single-same-rain.png',
+ 'matchbox': 'single-matchbox.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
