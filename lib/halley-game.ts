@@ -166,7 +166,7 @@ function enzoHit(g: Game, save: boolean) {
   const e = g.e, f = g.b.f!; e.t = 0; e.x = f.x1; e.z = f.z1; g.hits++; if (save) { e.saves--; g.stats.saves++; } heatUp(g, 1); const s = save ? 0 : rnd(g) < 0.5 ? -1 : 1, T = flightTime(g.heat, ours(g)) * (save ? 1.25 : 1.05); fly(g, 0, 'mate', s * 3.1 + (rnd(g) - 0.5) * 0.4, save ? -6.4 : -5.4, T, save ? 4.4 : arc(T) + 0.4, { ax: s }); g.p.smash = g.p.brace = false; ev(g, 'enzo', { x: f.x1, z: f.z1, how: save ? 'save' : 'mate' }); ev(g, 'hit', { who: 0, q: 1, hits: g.hits, kind: 'mate' }); seen(g);
 }
 function rivalTouch(g: Game, how: Touch) {
-  const b = g.b, r = g.r, R = rivalOf(g), f = b.f!, grit = R.grit + 2.2 * deep(g) - 0.5 * g.ease - (g.kit.furnace ? 1.2 : 0); g.hits++;
+  const b = g.b, r = g.r, R = rivalOf(g), f = b.f!, grit = R.grit + 2.2 * deep(g) - 0.5 * g.ease - (g.kit.furnace ? 2 : 0); g.hits++;
   // too hot to hold: the hotter it is and the further he had to run, the likelier
   const over = how === 'mate' ? 0 : Math.max(0, g.heat - grit) * 0.17 * clamp(r.far / 3 - 0.3, 0, 1.2) + (f.kind === 'smash' && g.heat > grit - 2 ? 0.12 : 0), crush = g.stage < 3 && f.kind !== 'dig' && f.kind !== 'flub' && !read(g) && rnd(g) < over;
   if (how !== 'clean' && r.plan?.kind !== 'backhand') r.plan = null; b.hold = { who: 1, t: 0, d: crush ? 0.95 : holdTime(g.heat) * (how === 'flop' ? 0.6 : 1.15), q: 1, how, crush, sm: f.kind === 'smash', brace: f.kind === 'plain' && f.gold, high: f.high, from: f.kind }; b.f = null; r.st = how === 'clean' ? 'hit' : 'down'; r.t = how === 'clean' ? 0 : 9; ev(g, 'touch', { who: 1, how, hits: g.hits, kind: r.plan?.kind === 'puff' ? 'puff' : 'plain' }); if (crush) ev(g, 'strain', { d: 0.95 });
