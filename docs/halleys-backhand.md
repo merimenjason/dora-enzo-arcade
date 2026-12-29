@@ -29,7 +29,7 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 
 ## The nine
 
-| | Rival and place | New for the hand | How it is shown | The same bot, ignoring it |
+| | Rival and place | New for the hand | How it is shown | A casual bot that ignores it, first try |
 |---|---|---|---|---|
 | 1 | Gulp, a village of round huts | a short one, then smash | he swells and belly-flops | still wins |
 | 2 | Stilts, a marsh of poles over black water | the side he has just left | he runs early | still wins: he can be seen running |
@@ -39,7 +39,7 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 | 6 | The Old Champion, an old arena | against his lean, on a comet that bends | he leans right over | 0% |
 | 7 | Low Tide, a drained harbour | short, then deep, around a hole | she only runs sideways | 0% |
 | 8 | Gulp Again, the village on feast night | name whose habit it is | he says so, and does it | 0% |
-| 9 | Halley, loose floor in open space | where she has just come from, then three backhands | her tail lies there | about 18% |
+| 9 | Halley, loose floor in open space | where she has just come from, then three backhands | her tail lies there | 16 to 20% |
 
 ## The road, by bots
 
@@ -63,11 +63,12 @@ Whole road: slow 54 min, casual 30 (one in ten under 25, one in ten over 35), go
 
 `npm run test:halley` checks these on 30 seeds a rival, with some room; `--assert --n=100` was run on all nine.
 
-- Hitting away and smashing, without the trick, wins nothing at matches 3 to 8 and about 18% at Halley, against 53 to 100% for casual.
-- One habit all day (one side, only short, only deep, Space hammered) wins nothing from the third match on. One exception: always hitting at the light beats Eclipse, because that is her trick.
+- Hitting away and smashing, without the trick, wins nothing at the first go at matches 3 to 8 and 16 to 20% at Halley, against 51 to 100% for casual.
+- NOT MET after a loss: the help opens the same door. After one lost match that bot wins 100% at Quarry, 93% at the Twins, 3% at Eclipse, 55% at the Champion, 85% at Low Tide, 28% at Gulp Again and 98% at Halley; after two, 75% or more everywhere. Taking his own slips out of the help did not close it and cost the slow player the third try.
+- One habit all day (one side, middle, only short, only deep, Space hammered) wins nothing from the third match on. Always hitting at the light beats Eclipse 88% of the time, because that is her trick; aiming at Halley herself wins 23%.
 - Slow gets through any match within three tries at least 94% of the time, and through the first three within two tries 87 to 100%.
-- His trick first pays within 3 to 14 seconds (casual, median).
-- The boots are worth 26 to 43 points to a casual player, furnace, hammer, Enzo and tea 9 to 28 on the match after they are bought. Pan, heron eye and second wind change what she does or how it ends more than how often she wins: 0 to 9 points.
+- His trick first pays within 3 to 14 seconds (casual, median). At the Twins 56% of casual matches and 40% of slow ones see it within 20 seconds.
+- The shelf. Boots are worth 26 to 43 points of winning to a casual player. On the match after they are bought: furnace 18, hammer 12 and 21, Enzo 13 and 28, tea 9, 11 and 27, second wind 2 and 7, heron eye 0. The pan does not move the odds (minus 4 to 9); it is a different swing, used four to seven times a match, and ends about one point in a match at Stilts, Eclipse and Halley and one in five matches at Quarry and the Twins.
 
 ## Next
 
