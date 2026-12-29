@@ -1,7 +1,13 @@
 // Halley's Backhand: the rules. One against one with a comet that gets hotter with every hit. No DOM, no clock of its own,
 // 60 ticks a second, all chance from one seed kept in the state, and the state is plain data: a copy of it plays on by itself
 // (that is how the replay works). x runs left to right, z towards the camera. Our half is z > 0, theirs z < 0.
-import { LAST, RIVALS, type Rival, type Trick } from './halley-rivals.js';
+import {
+  LAST,
+  LEARNT,
+  RIVALS,
+  type Rival,
+  type Trick,
+} from './halley-rivals.js';
 
 export const TICK = 1 / 60,
   W = 4.9,
@@ -12,6 +18,8 @@ export const RING = 1.15,
   PLANT = 0.32,
   STRETCH = 0.32,
   LATCH = 0.35;
+/** no habit is shown unless there is half a second to see it in before her feet set and the arrows count */
+export const SEE = 0.52 + PLANT;
 /** a dive: how fast, how far, how long she lies there with the bat up, how long to get up */
 export const DIVE = { v: 15, far: 2.6, lie: 0.42, up: 0.2 };
 /** the heat it bursts at, the heat for the shot to the sky, the last moment in which a brace counts, the hole in the middle */
@@ -204,6 +212,12 @@ export interface Foe extends Body {
   /** Halley: the way she is running */ sweep: -1 | 0 | 1;
   /** she swings out first; then where she will be when it is hit */ back: boolean;
   goal: number;
+  /** Halley: was the last one hit away from where she stood (1) or at her (-1)? Next time that is the wrong thing to do */
+  /** the side she was on when Dora's feet set, which is when the arrows count */ stood:
+    | -1
+    | 0
+    | 1;
+  knows: -1 | 0 | 1;
   pace: number;
   wary: number;
   split: number;
@@ -214,6 +228,7 @@ export interface Foe extends Body {
 export interface Game {
   s: number;
   seed: number;
+  /** 1 the first time round, 2 and more after Halley: everybody has learnt something */ year: number;
   who: number;
   kit: Record<string, boolean>;
   ev: Ev[];
@@ -263,7 +278,10 @@ export interface Game {
   was: Input;
   key: { l: number; r: number; u: number; d: number };
   trick: Trick | null;
-  /** matches lost to him in a row: each one takes a little off the pace, up to eight */ ease: number;
+  /** the habits he goes back and forth between, if he has more than one, and whether he is about to change */ pool: Trick[];
+  flip: boolean;
+  /** the first two matches lost to him in a row: his habit is easier to see and pays more. He is not a bit slower for it */ show: number;
+  /** from the third on he does get slower as well, a little more each time */ ease: number;
   stage: number;
   backs: number;
   wind: boolean;
@@ -271,6 +289,8 @@ export interface Game {
   flops: number;
   /** how many times running she has played the very same shot, and how many wild swings this point */ rep: number;
   wild: number;
+  /** the heron has called in this point: he shows his habit from now on */ called: boolean;
+  /** the pan has driven one in this point */ drove: boolean;
   /** points to win this match */ need: number;
   /** the boots have thrown her up once in this point: that is all they do */ sprung: boolean;
   /** how often he has been undone in this point: nothing else lets the comet burst on him */ open: number;
@@ -293,6 +313,7 @@ export interface Game {
     firstTrick: number;
     drive: number;
     guts: number;
+    calls: number;
   };
 }
 
@@ -307,15 +328,35 @@ export const rnd = (g: Game) => {
 };
 export const rivalOf = (g: Game): Rival => RIVALS[g.who];
 const BORROW: Trick[] = ['spin', 'dents', 'dark', 'guess'];
+const poolOf = (who: number, year: number): Trick[] => {
+  const own = RIVALS[who].tricks[0],
+    more = year > 1 ? [LEARNT[RIVALS[who].id]] : [];
+  return own === 'borrow'
+    ? [...BORROW, ...more]
+    : more.length
+      ? [own, ...more]
+      : [];
+};
+/** the way he serves up his places in the row: the first two let anything through, but only the first time round */
+/** each year after the first they hit quicker and wider, up to the fourth: the early ones have the most to catch up */
+export const YEAR = { pace: 0.2, wide: 0.13, guts: 1 };
+const years = (g: Game) =>
+  g.year < 2 ? 0 : (0.7 + 0.3 * Math.min(3, g.year - 1)) * (1.4 - 0.1 * g.who);
+const easy = (g: Game) => g.year < 2 && g.who < 3;
 /** from the third match on: a rival whose habit has not been used against him gets to everything that is not smashed */
-export const gated = (g: Game) => g.who > 1;
+export const gated = (g: Game) => g.who > 1 || g.year > 1;
 /** where he seems to be. The moth's light is not where the moth is */
 export const seemsAt = (g: Game) => (g.r.ghost ? -g.r.ghost * GHOST : g.r.x);
 /** is this habit in play right now? The last two rivals change theirs as the match goes on */
 export function has(g: Game, t: Trick) {
   const R = rivalOf(g);
-  if (t === g.trick) return true;
-  if (R.tricks.includes('orbit'))
+  if (t === g.trick && !(g.stage === 3 && t !== 'orbit')) return true;
+  // with two habits to choose from only one is out at a time
+  if (g.year > 1 && t === R.tricks[0] && g.stage < 3) return false;
+  if (
+    R.tricks.includes('orbit') &&
+    !(g.year > 1 && g.stage < 3 && g.trick !== 'orbit')
+  )
     return t === 'dark'
       ? g.stage === 2
       : t === 'backhand'
@@ -330,17 +371,22 @@ export const flightTime = (heat: number, pace = 1) =>
   Math.max(0.62, 1.5 * Math.exp(-0.056 * heat)) * pace;
 export const reachOf = (_g: Game) => RING;
 /** how late Space may come against a heavy one, in seconds before it lands: longer for somebody who keeps losing here */
-export const braceOf = (g: Game) => BRACE + 0.06 * Math.min(4, g.ease);
-export const goldOf = (g: Game) => GOLD * (g.kit.eye ? 1.5 : 1);
+export const braceOf = (g: Game) => BRACE + 0.06 * Math.min(4, g.show + g.ease);
+export const goldOf = (_g: Game) => GOLD;
 export const speedOf = (_g: Game) => 7.2;
 export const holdTime = (heat: number) => 0.045 + 0.02 * Math.max(0, heat - 2);
 const radius = (heat: number) => 0.34 + 0.043 * Math.min(heat, 16);
-/** what each lost match in a row to the same rival gives her: slower comets, more time, a slip now and then, an earlier tell */
+/** What losing gives her. The first two in a row only help with his habit: it shows sooner, that one flight takes longer, and
+ *  once it has undone him he has fewer last saves left. From the third on he slows down too: pace, grace, slips and grit */
 export const HELP = {
+  show: 0.4,
+  look: 0.2,
+  spent: 2,
+  give: 4,
+  tired: 0.5,
   pace: 0.12,
   grace: 0.06,
   slip: 0.25,
-  show: 0.2,
   grit: 0.8,
 };
 /** the first three dig in when she is well ahead */
@@ -349,7 +395,8 @@ const paceOf = (g: Game) =>
     rivalOf(g).pace *
     (g.kit.tea ? 1.08 : 1) *
     (1 + HELP.pace * g.ease) *
-    (g.who < 3 ? 1 - 0.05 * clamp(g.score[0] - g.score[1] - 1, 0, 3) : 1),
+    (1 - YEAR.pace * years(g)) *
+    (easy(g) ? 1 - 0.05 * clamp(g.score[0] - g.score[1] - 1, 0, 3) : 1),
   ours = (g: Game) => Math.max(1, rivalOf(g).pace);
 /** how far into the match we are, 0 to 1: they warm up, and rallies grow */
 const deep = (g: Game) =>
@@ -360,6 +407,7 @@ export function create(
   who = 0,
   kit: Record<string, boolean> = {},
   lost = 0,
+  year = 1,
 ): Game {
   const body = (z: number): Body => ({
     x: 0,
@@ -375,6 +423,7 @@ export function create(
   const g: Game = {
     s: (seed * 2654435761) >>> 0,
     seed,
+    year,
     who,
     kit: { ...kit },
     ev: [],
@@ -430,6 +479,8 @@ export function create(
       sweep: 0,
       back: false,
       goal: 0,
+      knows: 0,
+      stood: 0,
       pace: 5,
       wary: 0,
       split: 0,
@@ -444,7 +495,10 @@ export function create(
     was: { ...NONE },
     key: { l: -9, r: -9, u: -9, d: -9 },
     trick: null,
-    ease: Math.min(8, lost * (RIVALS[who].help ?? 1)),
+    pool: poolOf(who, year),
+    flip: false,
+    show: Math.min(2, lost),
+    ease: Math.min(8, Math.max(0, lost - 2)),
     stage: 1,
     backs: 0,
     wind: false,
@@ -452,6 +506,8 @@ export function create(
     flops: 0,
     rep: 0,
     wild: 0,
+    called: false,
+    drove: false,
     sprung: false,
     need: RIVALS[who].need ?? 6,
     open: 0,
@@ -474,6 +530,7 @@ export function create(
       firstTrick: -1,
       drive: 0,
       guts: 0,
+      calls: 0,
     },
   };
   g.e.mode = RIVALS[who].mate ? 'mate' : kit.enzo ? 'saver' : 'bench';
@@ -481,6 +538,11 @@ export function create(
   turnOf(g);
   return g;
 }
+/** has his habit undone him in this point? Halley takes two */
+const beaten = (g: Game) => g.open >= (has(g, 'orbit') ? 2 : 1);
+/** help that only counts once his own habit has undone him in this point. Halley gives nothing away: with her it is the sweep
+ *  that takes longer, and two backhands instead of three */
+const caught = (g: Game) => (g.open && !has(g, 'orbit') ? g.show : 0);
 const UNDO = new Set([
   'tangle',
   'topple',
@@ -496,7 +558,9 @@ const ev = (g: Game, type: string, o: Partial<Ev> = {}) => {
   ) {
     g.stats.undone++;
     g.open++;
+    if (g.year > 1) g.flip = true;
     if (g.stats.firstTrick < 0) g.stats.firstTrick = g.real;
+    g.guts = Math.max(0, g.guts - HELP.spent * caught(g));
   }
   g.ev.push({ type, heat: g.heat, ...o });
 };
@@ -602,12 +666,13 @@ function fly(
   b.hold = null;
 }
 /** a habit shows a little later in each point as the match goes on: rallies grow, and the tell is hidden until it is true */
-const shows = (g: Game) =>
+export const shows = (g: Game) =>
+  g.called ||
   g.hits >=
-  Math.floor(
-    (rivalOf(g).wait ?? 0) +
-      (rivalOf(g).grow ?? 6) * deep(g) * (1 - HELP.show * g.ease),
-  );
+    Math.floor(
+      (rivalOf(g).wait ?? 0) +
+        (rivalOf(g).grow ?? 6) * deep(g) * (1 - HELP.show * g.show),
+    );
 /** how high the arc goes for a flight of this length: about moon gravity */
 const arc = (T: number) => 1.9 * T * T + 0.3;
 function heatUp(g: Game, n: number) {
@@ -624,8 +689,9 @@ function heatUp(g: Game, n: number) {
 function turnOf(g: Game) {
   const R = rivalOf(g),
     n = g.score[0] + g.score[1];
-  if (R.tricks.includes('borrow')) {
-    const t = BORROW[n % BORROW.length];
+  g.flip = false;
+  if (g.pool.length) {
+    const t = g.pool[n % g.pool.length];
     if (t !== g.trick) {
       g.trick = t;
       ev(g, 'trick', { trick: t });
@@ -651,10 +717,13 @@ function serve(g: Game, side: 0 | 1) {
   g.hits = 0;
   g.xs = [];
   g.zs = [];
-  g.sprung = false;
+  g.sprung = g.called = g.drove = false;
   g.rep = g.wild = g.open = 0;
   g.guts = Math.floor(
-    deep(g) * (rivalOf(g).guts ?? 0) * Math.max(0, 1 - 0.35 * g.ease) + 0.01,
+    deep(g) *
+      ((rivalOf(g).guts ?? 0) + YEAR.guts * years(g)) *
+      Math.max(0, 1 - 0.35 * g.ease) +
+      0.01,
   );
   g.wind = false;
   b.f = b.hold = null;
@@ -747,9 +816,10 @@ function plan(g: Game) {
     }
   }
   r.plan = q;
+  if (r.lean) ev(g, 'tell', { trick: 'spin', x: -r.lean });
 }
 /** the same shot a third time running: anybody after the first match sees it coming, and hits it back harder each time */
-const read = (g: Game) => g.who > 0 && g.rep >= 2;
+const read = (g: Game) => (g.who > 0 || g.year > 1) && g.rep >= 2;
 /** the comet leaves our bat: he sees it, and his habit answers */
 function seen(g: Game) {
   const r = g.r,
@@ -772,9 +842,14 @@ function seen(g: Game) {
     if (side === -r.guess) undo('tangle', 'tangle', turn);
     else if (side === r.guess) covered = true;
   }
+  if (has(g, 'orbit') && r.sweep)
+    r.knows = side ? ((side === -r.stood ? 1 : -1) as -1 | 1) : 0;
   if (has(g, 'orbit') && up && r.sweep) {
     if (side === -r.sweep) undo('tangle', 'tangle', turn);
-    else if (side === r.sweep) covered = true;
+    else if (side === r.sweep) {
+      covered = true;
+      g.open = 0;
+    }
   }
   if (has(g, 'spin') && up && r.lean) {
     if (side === -r.lean) undo('topple', 'topple');
@@ -792,12 +867,15 @@ function seen(g: Game) {
     f.kind !== 'serve'
   )
     undo('beach', 'tangle', 0.2);
+  if (has(g, 'flop') && gated(g) && up && f.az > 0 && r.wary <= 0)
+    f.trick = true;
   if (has(g, 'gap')) {
     const last = sgn(g.xs[g.xs.length - 1] ?? 0);
     if (!side && r.split >= SPLIT && up) f.trick = true;
     else if (side && last && side !== last && shows(g)) {
       r.split = 1;
       ev(g, 'split');
+      ev(g, 'tell', { trick: 'gap', x: 0 });
     }
   }
   // who has lost to him before finds him clumsier: now and then he slips on any shot that sends him running
@@ -848,7 +926,7 @@ function playerHit(g: Game, q: number) {
   const p = g.p,
     b = g.b,
     f = b.f!,
-    drive = p.smash && !f.high && !!g.kit.pan && q === 2 && p.late,
+    drive = p.smash && !f.high && !!g.kit.pan && !g.drove && q > 0 && p.late,
     flub = p.smash && !f.high && !(g.kit.pan && p.late);
   g.hits++;
   g.stats.hits++;
@@ -858,8 +936,10 @@ function playerHit(g: Game, q: number) {
     if (flub) {
       g.stats.flub++;
       g.wild++;
-    } else if (drive) g.stats.drive++;
-    else if (f.high) g.stats.smash++;
+    } else if (drive) {
+      g.stats.drive++;
+      g.drove = true;
+    } else if (f.high) g.stats.smash++;
   }
   const back = f.kind === 'heavy' || f.kind === 'backhand',
     braced = back && p.brace;
@@ -927,7 +1007,7 @@ function playerLaunch(g: Game, inp: Input) {
   b.y = Math.max(b.y, sm ? 2.6 : 0.7);
   const jx = (rnd(g) - 0.5) * 0.4,
     jz = (rnd(g) - 0.5) * 0.4,
-    sink = has(g, 'hole') && Math.abs(t.x) < 1.2 && a.z > 0;
+    sink = rivalOf(g).tricks.includes('hole') && Math.abs(t.x) < 1.2 && a.z > 0;
   if (weak || flub)
     fly(
       g,
@@ -981,7 +1061,7 @@ function playerLaunch(g: Game, inp: Input) {
     !g.wind &&
     !read(g) &&
     g.wild < 2 &&
-    (g.open || !gated(g))
+    (beaten(g) || !gated(g))
   )
     g.b.f!.burst = true;
 }
@@ -1021,7 +1101,11 @@ function rivalTouch(g: Game, how: Touch) {
     R = rivalOf(g),
     f = b.f!,
     grit =
-      R.grit + 2.2 * deep(g) - HELP.grit * g.ease - (g.kit.furnace ? 2 : 0);
+      R.grit +
+      2.2 * deep(g) -
+      HELP.grit * g.ease -
+      (g.kit.furnace ? 2 : 0) -
+      caught(g) * HELP.give;
   g.hits++;
   // too hot to hold: the hotter it is and the further he had to run, the likelier
   const over =
@@ -1034,7 +1118,7 @@ function rivalTouch(g: Game, how: Touch) {
       f.kind !== 'dig' &&
       f.kind !== 'flub' &&
       !read(g) &&
-      (f.trick || g.open > 0 || !gated(g)) &&
+      ((f.trick && !has(g, 'orbit')) || beaten(g) || !gated(g)) &&
       rnd(g) < over;
   if (how !== 'clean' && r.plan?.kind !== 'backhand') r.plan = null;
   b.hold = {
@@ -1065,7 +1149,7 @@ function rivalTouch(g: Game, how: Touch) {
 function waits(g: Game, T: number) {
   const r = g.r;
   r.ghost = r.sweep = 0;
-  if (!shows(g)) return;
+  if (!shows(g) || (gated(g) && T < SEE)) return;
   // a slab works loose, short or deep, and stays loose until it is hit
   if (has(g, 'dents') && !g.dents.length) {
     const x = (Math.floor(rnd(g) * 3) - 1) as Aim['x'],
@@ -1074,19 +1158,24 @@ function waits(g: Game, T: number) {
       { x: t.x, z: t.z, r: 0.85, side: 1, t: 0 },
     ];
     ev(g, 'dent', { x: t.x, z: t.z });
+    ev(g, 'tell', { trick: 'dents', x: t.x, z: t.z });
   }
   if (has(g, 'dark') && !has(g, 'orbit')) {
     if (rnd(g) < 0.85) {
       r.ghost = swap(g, rnd(g) < 0.5 ? -1 : 1);
       ev(g, 'ghost', { x: -r.ghost * GHOST });
+      ev(g, 'tell', { trick: 'dark', x: -r.ghost * GHOST });
     }
   }
+  if (has(g, 'guess')) ev(g, 'tell', { trick: 'guess', x: r.x });
   // Halley swings out to one side and then sweeps across. Where she is when Dora has to choose says nothing about which way she runs
   if (has(g, 'orbit')) {
     r.sweep = swap(g, (-sgn(r.x) || (rnd(g) < 0.5 ? -1 : 1)) as -1 | 1);
     r.back = true;
-    r.goal = r.sweep * (rnd(g) < (rivalOf(g).early ?? 0.5) ? 1.3 : -1.1);
+    // whoever always hits away from her, or always at her, was right once. She sees to it that it is wrong the next time
+    r.goal = r.sweep * (rnd(g) < 0.5 - 0.46 * r.knows ? 1.3 : -1.1);
     ev(g, 'sweep', { x: r.sweep });
+    ev(g, 'tell', { trick: 'orbit', x: -r.sweep });
   }
 }
 function rivalLaunch(g: Game) {
@@ -1096,6 +1185,15 @@ function rivalLaunch(g: Game) {
     h = b.hold!,
     p = g.p;
   heatUp(g, 1);
+  // caught at the one, he goes over to the other
+  if (g.flip && g.pool.length > 1 && g.stage < 3) {
+    g.flip = false;
+    g.trick = g.pool[(g.pool.indexOf(g.trick!) + 1) % g.pool.length];
+    g.dents = [];
+    Object.assign(r, { split: 0, guess: 0, ghost: 0, sweep: 0 });
+    if (r.st !== 'topple') r.lean = 0;
+    ev(g, 'trick', { trick: g.trick });
+  }
   b.y = Math.max(b.y, 0.7);
   const high = (how: string) => {
     const x = (rnd(g) - 0.5) * 3.4,
@@ -1128,7 +1226,7 @@ function rivalLaunch(g: Game) {
   if (P.kind === 'backhand') {
     g.heat = Math.max(g.heat, 12 + g.backs * 2);
     b.r = radius(g.heat);
-    if (g.backs >= (g.ease > 1 ? 2 : 3)) {
+    if (g.backs >= (g.show > 1 ? 2 : 3)) {
       b.vis = true;
       point(g, 1, r.x, r.z, 'home');
       return;
@@ -1138,7 +1236,13 @@ function rivalLaunch(g: Game) {
     return;
   }
   // the first match gives one away if none has come yet: the big swell goes wrong, and up it goes
-  if (g.who === 0 && g.stats.high === 0 && g.hits >= 6 && P.kind !== 'drop') {
+  if (
+    g.who === 0 &&
+    g.year < 2 &&
+    g.stats.high === 0 &&
+    g.hits >= 6 &&
+    P.kind !== 'drop'
+  ) {
     r.st = 'down';
     r.t = 0.9;
     ev(g, 'oops');
@@ -1163,7 +1267,10 @@ function rivalLaunch(g: Game) {
                   ? 1.4
                   : h.brace
                     ? 1.06
-                    : 1),
+                    : 1) *
+      (shows(g) && gated(g)
+        ? 1 + HELP.look * Math.min(2, g.show + (g.called ? 1 : 0))
+        : 1),
     kind: Kind = P.kind === 'save' ? 'plain' : loose ? 'counter' : P.kind;
   if (loose) {
     x = (sgn(-p.x) || 1) * W * 0.82;
@@ -1171,6 +1278,7 @@ function rivalLaunch(g: Game) {
   }
   if (P.kind === 'puff') heatUp(g, 1);
   if (kind === 'heavy') T *= 1.12;
+  if (gated(g) && shows(g) && kind === 'plain') T = Math.max(T, SEE);
   const mate = !!R.mate && z > 6.7 && !loose;
   // every ball can be reached from where she stands by somebody who sees it late, until it gets really hot
   if (!mate) {
@@ -1185,12 +1293,13 @@ function rivalLaunch(g: Game) {
               ? 0.2
               : R.grace +
                 HELP.grace * g.ease -
-                (g.who < 3
+                (easy(g)
                   ? 0.05 * clamp(g.score[0] - g.score[1] - 1, 0, 3)
                   : 0))) *
             7.2,
         ) *
           R.fair *
+          (1 + YEAR.wide * years(g)) *
           (1 +
             Math.max(0, g.heat - HARD) * 0.09 +
             (read(g)
@@ -1402,6 +1511,15 @@ function press(g: Game, inp: Input) {
     if (g.side === 0) p.serve = true;
     return;
   }
+  // while it is on its way to him: the heron calls, he looks round and gives his habit away
+  if (g.state === 'rally' && f?.by === 0) {
+    if (g.kit.eye && !g.called && f.t > 0.08) {
+      g.called = true;
+      g.stats.calls++;
+      ev(g, 'heron');
+    }
+    return;
+  }
   if (g.state !== 'rally' || f?.by !== 1 || p.st !== 'run') return;
   if (f.high) {
     if (!p.smash) {
@@ -1567,7 +1685,7 @@ function foe(g: Game, dt: number) {
     if (has(g, 'guess')) {
       const [a, c] = g.xs.slice(-2);
       r.guess =
-        g.xs.length < 1 || !shows(g)
+        g.xs.length < 1 || !shows(g) || (gated(g) && f && f.T < SEE)
           ? 0
           : g.xs.length > 1 && a && a === c
             ? (c as -1 | 1)
@@ -1598,6 +1716,7 @@ function foe(g: Game, dt: number) {
           14,
         );
       }
+      if (f && f.T - f.t > PLANT - 0.04) r.stood = sgn(r.x);
       gx = r.sweep * (r.back ? -2.7 : 3.4);
       gz = -5.4 - 0.9 * Math.cos((r.x / 3.4) * 1.5);
       sp = r.back ? 11 : r.pace;
@@ -1804,7 +1923,7 @@ const scramble = (g: Game, f: Flight, d: number) =>
   f.kind !== 'smash' &&
   d <
     7.4 -
-      (f.drive ? 5 : 0) -
+      (f.drive ? 3.2 : 0) -
       Math.max(0, g.heat - 7 - 1.5 * deep(g)) * 1.05 -
       (f.gold ? 0.8 : 0);
 /** it comes down on his */
@@ -1824,7 +1943,7 @@ function meets(g: Game, f: Flight) {
         rivalTouch(g, 'lunge');
         return;
       }
-      if (g.guts > 0) {
+      if (g.guts > 0 && !(f.drive && f.trick)) {
         g.guts--;
         g.stats.guts++;
         to(0.92);
@@ -1927,7 +2046,9 @@ function meets(g: Game, f: Flight) {
   const reach =
     R.reach +
     (f.high ? 0.5 : 0) +
-    (f.kind === 'smash' ? R.save * (0.6 + 0.4 * deep(g)) - 0.15 : 0) -
+    (f.kind === 'smash'
+      ? R.save * (0.6 + 0.4 * deep(g)) * (1 - HELP.tired * caught(g)) - 0.15
+      : 0) -
     (has(g, 'hole') && Math.abs(f.z1 - r.z) > 1.7 ? 0.25 : 0);
   if (has(g, 'flop') && short && r.z < f.z1 - R.reach * 0.7) {
     if (d <= 4) {
@@ -1937,6 +2058,14 @@ function meets(g: Game, f: Flight) {
     return;
   }
   if (gated(g) && f.trick) {
+    // Halley laughs off the first one. Caught again before one goes straight to her, she is beaten like anybody else
+    if (!beaten(g) && has(g, 'orbit')) {
+      to(0.9);
+      ev(g, 'once');
+      rivalTouch(g, 'clean');
+      r.plan = { kind: 'save', x: (rnd(g) - 0.5) * 5, z: 4.6, bend: 0 };
+      return;
+    }
     lose();
     return;
   }

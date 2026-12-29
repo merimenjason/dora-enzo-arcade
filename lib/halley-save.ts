@@ -5,7 +5,10 @@ export interface Save {
   v: 1;
   coins: number;
   kit: Record<string, boolean>;
-  /** how many are beaten: the next rival's place in the row */ beaten: number;
+  /** how many are beaten this year: the next rival's place in the row */ beaten: number;
+  /** 1 is the road to Halley. After her everybody has learnt something and the row begins again */ year: number;
+  /** second year and later: matches won one after another at the head of the row, and the most there have been */ streak: number;
+  top: number;
   best: Record<number, number>;
   /** matches lost in a row, by rival */ lost: Record<number, number>;
   played: number;
@@ -20,6 +23,9 @@ export const freshSave = (): Save => ({
   coins: 0,
   kit: {},
   beaten: 0,
+  year: 1,
+  streak: 0,
+  top: 0,
   best: {},
   lost: {},
   played: 0,
@@ -29,6 +35,39 @@ export const freshSave = (): Save => ({
   shake: true,
   hints: true,
 });
+/** what the shelf goes by: once she has been beaten it is all there */
+export const reached = (s: Save) => (s.year > 1 ? LAST + 1 : s.beaten);
+/** a match is over. True if it was the one at the head of the row */
+export function settle(
+  s: Save,
+  who: number,
+  win: boolean,
+  won: number,
+  longest: number,
+) {
+  const head = who === s.beaten;
+  s.coins += won;
+  s.played++;
+  if (win) delete s.lost[who];
+  else s.lost[who] = (s.lost[who] ?? 0) + 1;
+  s.best[who] = Math.max(s.best[who] ?? 0, longest);
+  if (win) {
+    s.beaten = Math.max(s.beaten, who + 1);
+    if (who === LAST) s.done = true;
+  }
+  if (s.year > 1 && head) {
+    s.streak = win ? s.streak + 1 : 0;
+    s.top = Math.max(s.top, s.streak);
+  }
+  return head;
+}
+/** the row begins again. What was bought stays, and so does the streak */
+export function nextYear(s: Save) {
+  if (s.beaten <= LAST) return;
+  s.year++;
+  s.beaten = 0;
+  s.lost = {};
+}
 export function parseSave(raw: string | null): Save {
   const s = freshSave();
   if (!raw) return s;
@@ -42,7 +81,12 @@ export function parseSave(raw: string | null): Save {
     s.coins = int(o.coins, 999999);
     s.beaten = int(o.beaten, LAST + 1);
     s.played = int(o.played, 1e6);
-    s.done = o.done === true && s.beaten > LAST;
+    s.year = Math.max(1, int(o.year, 99));
+    if (s.year > 1) {
+      s.streak = int(o.streak, 9999);
+      s.top = Math.max(s.streak, int(o.top, 9999));
+    }
+    s.done = o.done === true && (s.beaten > LAST || s.year > 1);
     for (const k of SHOP)
       if (o.kit && typeof o.kit === 'object' && o.kit[k.id] === true)
         s.kit[k.id] = true;

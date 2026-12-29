@@ -50,15 +50,12 @@ export interface Rival {
   need?: number;
   /** last-ditch saves in a point by the end of the match, times 7/8 or so */
   guts?: number;
-  /** how much one lost match helps against this one; 1 when not said */
-  help?: number;
   /** share of heavy ones */
   heavy?: number;
   /** what he taught you, on the card after you beat him, and the way to beat him, shown once you have lost two points */
   /** the habit is hidden for this many hits, and for this many more by match point (6 if not given) */
   wait?: number;
   grow?: number;
-  /** Halley: how often she is already past the middle when it comes to be hit */ early?: number;
   mate?: boolean;
   line: string;
   tip: string;
@@ -95,7 +92,7 @@ export const RIVALS: Rival[] = [
     name: 'STILTS',
     short: 'Stilts',
     tricks: ['guess'],
-    guts: 2.8,
+    guts: 3.6,
     speed: 7.2,
     react: 0.2,
     reach: 1.3,
@@ -122,7 +119,7 @@ export const RIVALS: Rival[] = [
     name: 'QUARRY',
     short: 'Quarry',
     tricks: ['dents', 'heavy'],
-    guts: 3,
+    guts: 4,
     heavy: 0.3,
     speed: 4.0,
     react: 0.36,
@@ -148,7 +145,7 @@ export const RIVALS: Rival[] = [
     name: 'THE TWINS',
     short: 'Twins',
     tricks: ['gap'],
-    guts: 2.4,
+    guts: 2.6,
     speed: 6.6,
     react: 0.2,
     reach: 1.7,
@@ -174,8 +171,7 @@ export const RIVALS: Rival[] = [
     name: 'MADAM ECLIPSE',
     short: 'Eclipse',
     tricks: ['dark'],
-    help: 1.5,
-    guts: 2.8,
+    guts: 4,
     speed: 6.4,
     react: 0.2,
     reach: 1.45,
@@ -185,7 +181,7 @@ export const RIVALS: Rival[] = [
     down: 1.0,
     lob: 1.85,
     grit: 12,
-    pace: 1.14,
+    pace: 1.06,
     cross: 0.6,
     wide: 0.75,
     puff: 0,
@@ -200,8 +196,7 @@ export const RIVALS: Rival[] = [
     name: 'THE OLD CHAMPION',
     short: 'Champion',
     tricks: ['spin'],
-    help: 1.5,
-    guts: 2.8,
+    guts: 3,
     speed: 5.6,
     react: 0.24,
     reach: 1.5,
@@ -227,8 +222,7 @@ export const RIVALS: Rival[] = [
     short: 'Low Tide',
     wait: 3,
     tricks: ['hole', 'heavy'],
-    help: 1.25,
-    guts: 3,
+    guts: 4,
     speed: 8.6,
     react: 0.18,
     reach: 1.35,
@@ -238,7 +232,7 @@ export const RIVALS: Rival[] = [
     down: 1.0,
     lob: 1.85,
     grit: 14,
-    pace: 0.93,
+    pace: 0.88,
     cross: 0.6,
     wide: 0.92,
     puff: 0,
@@ -254,7 +248,7 @@ export const RIVALS: Rival[] = [
     name: 'GULP AGAIN',
     short: 'Gulp again',
     tricks: ['borrow', 'heavy'],
-    guts: 2.8,
+    guts: 3,
     speed: 7.0,
     react: 0.18,
     reach: 1.35,
@@ -283,7 +277,7 @@ export const RIVALS: Rival[] = [
     short: 'Halley',
     need: 7,
     tricks: ['orbit'],
-    guts: 2.8,
+    guts: 0.8,
     speed: 7.6,
     react: 0.14,
     reach: 1.7,
@@ -308,6 +302,31 @@ export const RIVALS: Rival[] = [
 ];
 export const LAST = RIVALS.length - 1;
 
+/** The second year: everybody keeps his own habit and has learnt one more from somebody he watched. Caught at one, he goes
+ *  over to the other. Gulp has learnt them all */
+export const LEARNT: Record<string, Trick> = {
+  gulp: 'guess',
+  stilts: 'dents',
+  quarry: 'spin',
+  twins: 'dents',
+  eclipse: 'guess',
+  champion: 'dents',
+  tide: 'dark',
+  gulp2: 'flop',
+  halley: 'guess',
+};
+/** whose habit it was first: for the words on the court and the card */
+export const WHOSE: Partial<Record<Trick, string>> = {
+  flop: 'gulp',
+  guess: 'stilts',
+  dents: 'quarry',
+  gap: 'twins',
+  dark: 'eclipse',
+  spin: 'champion',
+  hole: 'tide',
+  orbit: 'halley',
+};
+
 export interface Item {
   id: string;
   name: string;
@@ -326,7 +345,7 @@ export const SHOP: Item[] = [
   {
     id: 'pan',
     name: 'BIG PAN',
-    what: 'Space in the gold: a hard drive',
+    what: 'once a point, Space as it lands: a drive he cannot save',
     cost: 220,
     after: -1,
   },
@@ -339,8 +358,8 @@ export const SHOP: Item[] = [
   },
   {
     id: 'eye',
-    name: 'HERON EYE',
-    what: 'a bigger gold middle',
+    name: 'HERON CALL',
+    what: 'once a point, Space as it flies off: he shows his trick',
     cost: 500,
     after: 1,
   },

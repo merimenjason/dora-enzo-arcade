@@ -19,8 +19,8 @@ const N = +arg('n', 60),
   );
 export const skill = (n) =>
   n in SKILLS ? SKILLS[n] : n === 'away' ? AWAY : n === 'at' ? AT : LAZY[n];
-export function match(w, name, seed, k = {}, lost = 0) {
-  const g = create(seed, w, k, lost),
+export function match(w, name, seed, k = {}, lost = 0, year = 1) {
+  const g = create(seed, w, k, lost, year),
     b = bot(seed, skill(name));
   for (let i = 0; i < 60 * 900 && g.state !== 'over'; i++) {
     step(g, b(g));
@@ -142,9 +142,9 @@ if (want) {
       } else console.log('ok ' + what);
     },
     pc = (x) => Math.round(x * 100) + '%';
-  const runs = (w, n, lost = 0, k = kitFor(w), c = N) => {
+  const runs = (w, n, lost = 0, k = kitFor(w), c = N, year = 1) => {
     const G = Array.from({ length: c }, (_, i) =>
-      match(w, n, i * 7 + 1, k, lost),
+      match(w, n, i * 7 + 1, k, lost, year),
     );
     return { p: G.filter((g) => g.score[0] >= g.need).length / c, G };
   };
@@ -162,8 +162,9 @@ if (want) {
         if (l === 2) left = q;
       }
       tries += q * 2;
+      // three tries, and four at the last three
       must(
-        tries <= 3 && left <= 0.15,
+        tries <= (w > 5 ? 4 : 3) && left <= (w > 5 ? 0.4 : 0.15),
         `${name}: a slow player needs ${tries.toFixed(1)} tries, ${pc(1 - left)} are through in three`,
       );
       must(
@@ -192,11 +193,26 @@ if (want) {
         h[2] > h[0],
         `${name}: rallies grow (${h.map((x) => x.toFixed(1)).join(', ')})`,
       );
+      // the second year: both habits are needed, and it can be done
+      const all = Object.fromEntries(SHOP.map((i) => [i.id, true])),
+        y2 = ['good', 'casual', 'away'].map(
+          (n) => runs(w, n, 0, all, N >> 1, 2).p,
+        );
+      must(
+        y2[0] >= 0.75 && y2[1] >= 0.15 && y2[2] < 0.25,
+        `${name}, second year: good ${pc(y2[0])}, casual ${pc(y2[1])}, without the trick ${pc(y2[2])}`,
+      );
       if (w < 2) continue;
       const a = runs(w, 'away');
       must(
         a.p < 0.4 && c.p - a.p >= 0.25,
         `${name}: hitting away without the trick wins ${pc(a.p)}, casual ${pc(c.p)}`,
+      );
+      // losing is no way round the trick
+      const again = [1, 2].map((l) => runs(w, 'away', l).p);
+      must(
+        again.every((p) => p < 0.25),
+        `${name}: without the trick the second and third try win ${again.map(pc).join(' and ')}`,
       );
       for (const n of [
         'middle',
@@ -215,7 +231,7 @@ if (want) {
     const A = Array.from({ length: 12 }, (_, i) => road('casual', i + 1)),
       t = med(A.map((a) => a.time / 60));
     must(
-      A.every((a) => a.who >= RIVALS.length) && t >= 28 && t <= 42,
+      A.every((a) => a.who >= RIVALS.length) && t >= 25 && t <= 40,
       `a casual player walks the road in ${t.toFixed(0)} minutes`,
     );
   }

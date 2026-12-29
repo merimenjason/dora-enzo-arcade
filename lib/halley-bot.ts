@@ -5,10 +5,10 @@ import {
   NONE,
   PLANT,
   W,
-  goldOf,
   landing,
   reachOf,
   seemsAt,
+  shows,
   weakAim,
   type Aim,
   type Game,
@@ -22,7 +22,8 @@ export interface Skill {
   /** share of shots played at his habit, of the rest away from him, and of the rest short */ read: number;
   away: number;
   short: number;
-  /** share of gold ones driven, with the pan */ drive?: number;
+  /** share of low ones driven, with the pan */ drive?: number;
+  /** share of points in which the heron is made to call when he hides his habit */ call?: number;
   /** share of high balls smashed, of low ones smashed by mistake, of far ones dived for, of heavy ones braced in time, of wild ones left alone */ smash: number;
   slip: number;
   dive: number;
@@ -41,6 +42,7 @@ export const SKILLS: Record<string, Skill> = {
     away: 0.4,
     short: 0.2,
     drive: 0.3,
+    call: 0.4,
     smash: 0.6,
     slip: 0.05,
     dive: 0.4,
@@ -55,6 +57,7 @@ export const SKILLS: Record<string, Skill> = {
     away: 0.5,
     short: 0.15,
     drive: 0.6,
+    call: 0.7,
     smash: 0.8,
     slip: 0.04,
     dive: 0.6,
@@ -69,6 +72,7 @@ export const SKILLS: Record<string, Skill> = {
     away: 0.9,
     short: 0.1,
     drive: 0.9,
+    call: 1,
     smash: 0.96,
     slip: 0,
     dive: 0.9,
@@ -128,7 +132,10 @@ export function bot(seed: number, P: Skill | null) {
     dive = false,
     brace = 0,
     leave = false,
-    chosen = false;
+    chosen = false,
+    knew = false,
+    cry = -1,
+    calls = 0;
   const seen: { t: number; x: number; z: number }[] = [];
   return (g: Game): Input => {
     const o = { ...NONE },
@@ -158,6 +165,11 @@ export function bot(seed: number, P: Skill | null) {
       arrows();
       return o;
     }
+    if (f?.by === 0 && f.at !== cry) {
+      cry = f.at;
+      if (g.kit.eye && !shows(g) && rnd() < (P.call ?? 0) * 0.5) calls = 0.25;
+    }
+    if (calls > 0 && (calls -= 1 / 60) <= 0) o.hit = f?.by === 0;
     let tx = 0,
       tz = 5.4;
     if (f?.by === 1 && g.state === 'rally') {
@@ -249,12 +261,13 @@ export function bot(seed: number, P: Skill | null) {
           pick = choose(g);
           if (
             g.kit.pan &&
+            !g.drove &&
+            knew &&
             !f.high &&
             (f.kind === 'plain' ||
               f.kind === 'puff' ||
               f.kind === 'serve' ||
               f.kind === 'counter') &&
-            d < goldOf(g) &&
             rnd() < (P.drive ?? 0)
           )
             o.hit = true;
@@ -270,6 +283,7 @@ export function bot(seed: number, P: Skill | null) {
     return o;
   };
   function choose(g: Game): Aim {
+    knew = false;
     if (P!.fix) return P!.fix;
     if (P!.at && !(g.p.smash && g.b.f?.high)) {
       const x = seemsAt(g);
@@ -284,7 +298,9 @@ export function bot(seed: number, P: Skill | null) {
       x: (-Math.sign(seemsAt(g)) || (rnd() < 0.5 ? -1 : 1)) as Aim['x'],
       z: 0,
     };
-    if (rnd() < P!.read) return weakAim(g);
+    // a habit that shows sooner and larger, with its mark on the floor, is read more often. How much more is a guess
+    if (rnd() < P!.read + (1 - P!.read) * 0.2 * g.show * (P!.read ? 1 : 0))
+      return ((knew = shows(g)), weakAim(g));
     if (rnd() < P!.away) return away;
     if (rnd() < P!.short) return { x: 0, z: 1 };
     return { x: P!.read ? ((Math.floor(rnd() * 3) - 1) as Aim['x']) : 0, z: 0 };

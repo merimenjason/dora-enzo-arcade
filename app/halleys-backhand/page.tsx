@@ -16,8 +16,16 @@ import {
   type Game,
   type Input,
 } from '@/lib/halley-game';
-import { LAST, RIVALS, SHOP } from '@/lib/halley-rivals';
-import { SAVE_KEY, freshSave, parseSave, type Save } from '@/lib/halley-save';
+import { LAST, LEARNT, RIVALS, SHOP, WHOSE } from '@/lib/halley-rivals';
+import {
+  SAVE_KEY,
+  freshSave,
+  nextYear,
+  parseSave,
+  reached,
+  settle,
+  type Save,
+} from '@/lib/halley-save';
 import { AWAY, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
 import { HalleySound } from '@/lib/halley-sound';
 import type { HalleyScene } from '@/lib/halley-scene';
@@ -56,12 +64,22 @@ const KEY: Record<string, 'l' | 'r' | 'u' | 'd'> = {
   KeyW: 'u',
   KeyS: 'd',
 };
-const TRICK: Partial<Record<string, string>> = {
-  guess: 'LIKE STILTS!',
-  dents: 'LIKE QUARRY!',
-  dark: 'LIKE ECLIPSE!',
-  spin: 'LIKE THE CHAMPION!',
+/** whose habit he has just put on */
+const likeWhom = (g: Game) => {
+  const id = g.trick && WHOSE[g.trick];
+  if (!id) return '';
+  return id === RIVALS[g.who].id
+    ? 'HIS OWN AGAIN!'
+    : `LIKE ${RIVALS.find((r) => r.id === id)!.short.toUpperCase()}!`;
 };
+/** what to do about the habit he is showing now */
+const tipOf = (g: Game) =>
+  RIVALS.find((r) => g.trick && r.id === WHOSE[g.trick])?.tip ??
+  RIVALS[g.who].tip;
+const YEARS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const learntFrom = (who: number) =>
+  RIVALS.find((r) => r.id === WHOSE[LEARNT[RIVALS[who].id]])!;
+const yearName = (n: number) => `The ${YEARS[n] ?? `${n}th`} year`;
 const WORDS: Partial<Record<string, string>> = {
   squash: 'SQUASHED!',
   drag: 'CARRIED OFF!',
@@ -75,8 +93,9 @@ const WORDS: Partial<Record<string, string>> = {
   out: 'OUT!',
 };
 
-/** time for a hint: two points behind him, or a whole point without finding what beats him */
+/** time for a hint: a match lost to him, two points behind him, or a whole point without finding what beats him */
 const lost = (g: Game) =>
+  g.show > 0 ||
   (g.score[1] >= 2 && g.score[1] >= g.score[0]) ||
   (g.who > 0 && g.points.length > 0 && g.stats.firstTrick < 0);
 /** the nearest button that way on the screen, if there is one */
@@ -184,7 +203,7 @@ export default function Page() {
           (Number(q.get('seed')) ||
             (Math.floor(performance.now()) % 9973) + 1) +
           s.played * 101,
-        g = create(seed, n, s.kit, s.lost[n] ?? 0);
+        g = create(seed, n, s.kit, s.lost[n] ?? 0, s.year);
       game.current = g;
       snaps.current = [];
       inputs.current = [];
@@ -193,7 +212,7 @@ export default function Page() {
       const sc = scene.current;
       if (sc) {
         sc.shakeOn = s.shake;
-        sc.setGame(g, s.beaten);
+        sc.setGame(g, reached(s));
         sc.cut();
         floor.current = sc.floor();
       }
@@ -213,11 +232,17 @@ export default function Page() {
     },
     [go],
   );
+  /** after Halley: the same nine again, each with something new */
+  const again = useCallback(() => {
+    write(nextYear);
+    begin(0);
+  }, [begin, write]);
   const start = useCallback(() => {
+    if (saveR.current.beaten > LAST) write(nextYear);
     sound.current?.start(saveR.current.sound, saveR.current.music);
     sound.current?.ui('go');
     begin(Math.min(LAST, saveR.current.beaten));
-  }, [begin]);
+  }, [begin, write]);
   const finish = useCallback(() => {
     const g = game.current!,
       win = g.score[0] >= g.need;
@@ -254,7 +279,7 @@ export default function Page() {
           inputs.current = [];
           if (g.who === LAST && e.match) say('MATCH POINT', 0, 4, -2);
           else if (e.match) say('MATCH POINT', 0, 3.6, 0);
-          if (lost(g) && saveR.current.hints) setTip(RIVALS[g.who].tip);
+          if (lost(g) && saveR.current.hints) setTip(tipOf(g));
         } else if (e.type === 'boom') {
           setScore([...g.score]);
           const v = e.side ? r : p;
@@ -297,7 +322,8 @@ export default function Page() {
         else if (e.type === 'guts') say('NOT YET!', r.x, 3.6, r.z);
         else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
         else if (e.type === 'trick') {
-          if (TRICK[e.trick!]) say(TRICK[e.trick!]!, 0, 4.4, -4);
+          const t = likeWhom(g);
+          if (t && (g.year > 1 || g.who === 7)) say(t, 0, 4.4, -4);
         } else if (e.type === 'act')
           say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3);
         else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');
@@ -322,16 +348,12 @@ export default function Page() {
             performance.now() | 0,
           ]);
           write((s) => {
-            s.coins += g.won;
-            s.played++;
-            s.lost[g.who] = win ? 0 : (s.lost[g.who] ?? 0) + 1;
-            if (win) {
-              s.beaten = Math.max(s.beaten, g.who + 1);
-              if (g.who === LAST) s.done = true;
-            }
-            s.best[g.who] = Math.max(
-              s.best[g.who] ?? 0,
-              ...g.points.map((q) => q.hits),
+            settle(
+              s,
+              g.who,
+              win,
+              g.won,
+              Math.max(...g.points.map((q) => q.hits)),
             );
           });
         }
@@ -360,6 +382,7 @@ export default function Page() {
       for (const k of q.get('kit')!.split(',')) s0.kit[k] = true;
     if (q.has('beaten')) s0.beaten = Number(q.get('beaten'));
     if (q.has('coins')) s0.coins = Number(q.get('coins'));
+    if (q.has('year')) s0.year = Number(q.get('year'));
     saveR.current = s0;
     setSave(s0);
     setPurse(s0.coins);
@@ -368,7 +391,7 @@ export default function Page() {
     const first = q.has('who')
       ? Number(q.get('who')) - 1
       : Math.min(LAST, s0.beaten);
-    game.current = create(7, first, s0.kit);
+    game.current = create(7, first, s0.kit, 0, s0.year);
     setWho(first);
     const read = (): Input => {
       const o =
@@ -483,6 +506,7 @@ export default function Page() {
       sc.hints =
         saveR.current.hints &&
         ((g.who === 0 &&
+          g.year < 2 &&
           saveR.current.beaten === 0 &&
           (done.current.high ?? 0) < 3) ||
           lost(g));
@@ -583,7 +607,7 @@ export default function Page() {
         }
         scene.current = sc;
         sc.fx.got = () => sound.current?.ui('got');
-        sc.setGame(game.current!, saveR.current.beaten);
+        sc.setGame(game.current!, reached(saveR.current));
         await sc.warm(game.current!);
         if (!alive) return;
         setReady(true);
@@ -743,14 +767,14 @@ export default function Page() {
     scene.current?.cast.bought();
   };
   const nearest = SHOP.filter(
-      (i) => !save.kit[i.id] && i.after < save.beaten,
+      (i) => !save.kit[i.id] && i.after < reached(save),
     ).sort((a, b) => a.cost - b.cost)[0],
     R = RIVALS[who],
     openTo = Math.min(LAST, save.beaten),
     next = card ? (card.win ? Math.min(LAST, card.who + 1) : card.who) : openTo;
   const shelf = SHOP.filter((i) => !save.kit[i.id]),
     best = shelf
-      .filter((i) => i.after < save.beaten && i.cost <= save.coins)
+      .filter((i) => i.after < reached(save) && i.cost <= save.coins)
       .at(-1),
     onOff = (v: boolean) => (v ? 'on' : 'off');
   const pips = (n: number, cls: string, need: number) => (
@@ -833,7 +857,9 @@ export default function Page() {
         <div className="hb-name" key={name}>
           {R.name}
           <small>
-            match {who + 1} of {LAST + 1}
+            {save.year > 1
+              ? `year ${save.year}, match ${who + 1} · ${save.streak} in a row`
+              : `match ${who + 1} of ${LAST + 1}`}
           </small>
         </div>
       )}
@@ -856,13 +882,19 @@ export default function Page() {
               <em>Backhand</em>
             </h1>
             <p>
-              {save.done
-                ? 'She will be back, in a long while.'
-                : 'Nobody has ever returned it.'}
+              {save.beaten > LAST
+                ? `${yearName(save.year + 1)}: they have all learnt something.`
+                : save.year > 1
+                  ? `${yearName(save.year)}. ${save.streak} in a row, ${save.top} at best.`
+                  : 'Nobody has ever returned it.'}
             </p>
             <div className="hb-row">
               <button className="hb-btn" data-first onClick={start}>
-                {save.beaten ? `Play ${RIVALS[openTo].name}` : 'Start'}
+                {save.beaten > LAST
+                  ? yearName(save.year + 1)
+                  : save.beaten || save.year > 1
+                    ? `Play ${RIVALS[openTo].name}`
+                    : 'Start'}
               </button>
             </div>
             <div className="hb-row">
@@ -991,6 +1023,11 @@ export default function Page() {
         <div className="hb-end" data-menu>
           <h2>
             {card.us}–{card.them} <em>+{card.won}</em>
+            {save.year > 1 && (
+              <small data-streak>
+                {save.streak} in a row · best {save.top}
+              </small>
+            )}
           </h2>
           <p className="say">
             {card.win ? (
@@ -998,7 +1035,21 @@ export default function Page() {
                 <b>{RIVALS[card.who].name}:</b> {RIVALS[card.who].line}
               </>
             ) : (
-              <>{RIVALS[card.who].tip}.</>
+              <>
+                {save.year > 1 && card.who !== 7 && (
+                  <>
+                    Watch for the trick of <b>{learntFrom(card.who).name}</b>
+                    :{' '}
+                  </>
+                )}
+                {
+                  (save.year > 1 && card.who !== 7
+                    ? learntFrom(card.who)
+                    : RIVALS[card.who]
+                  ).tip
+                }
+                .
+              </>
             )}
           </p>
           <ol className="hb-line">
@@ -1018,7 +1069,7 @@ export default function Page() {
             <div className="hb-goods">
               {SHOP.map((i) => {
                 const mine = !!save.kit[i.id],
-                  locked = i.after >= save.beaten,
+                  locked = i.after >= reached(save),
                   can = !mine && !locked && i.cost <= save.coins;
                 return (
                   <button
@@ -1068,10 +1119,13 @@ export default function Page() {
           <p className="say">
             <b>HALLEY:</b> {RIVALS[LAST].line}
           </p>
-          <div className="hb-shelf">
+          <div className="hb-shelf two">
+            <button className="go" data-first data-year onClick={again}>
+              {yearName(save.year + 1).toUpperCase()}
+              <p>they have all learnt something</p>
+            </button>
             <button
-              className="go"
-              data-first
+              className="go alt"
               onClick={() => {
                 game.current = create(7, LAST, saveR.current.kit);
                 scene.current?.setGame(game.current, LAST + 1);

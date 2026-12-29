@@ -3,17 +3,26 @@ import assert from 'node:assert/strict';
 import {
   BRACE,
   NONE,
+  PLANT,
   TICK,
   W,
   create,
   endTime,
   landing,
+  shows,
   step,
   weakAim,
 } from '../.checks/halley-game.js';
-import { LAST, RIVALS, SHOP } from '../.checks/halley-rivals.js';
+import { LAST, LEARNT, RIVALS, SHOP } from '../.checks/halley-rivals.js';
 import { AWAY, LAZY, SKILLS, bot } from '../.checks/halley-bot.js';
-import { SAVE_KEY, freshSave, parseSave } from '../.checks/halley-save.js';
+import {
+  SAVE_KEY,
+  freshSave,
+  nextYear,
+  parseSave,
+  reached,
+  settle,
+} from '../.checks/halley-save.js';
 const test = (name, f) => {
   f();
   console.log('ok ' + name);
@@ -245,25 +254,81 @@ test('Halley only falls to three returned backhands', () => {
   }
   assert.ok(n > 5);
 });
-test('losing to somebody takes a little off the pace, and no more than a little', () => {
-  const T = (lost) => {
+test('two matches lost help with the trick only; from the third on he slows down as well', () => {
+  const pace = (lost) => {
+    // the first serve he hits: the same place, the same heat, so any difference is the help
     const g = create(7, 6, {}, lost);
     until(
       g,
-      (q) => q.b.f?.by === 1 && q.hits > 1,
-      (q) => ({
-        ...NONE,
-        hit: q.state === 'serve',
-        l: q.b.f?.by === 1 && q.b.f.x1 < q.p.x - 0.3,
-        r: q.b.f?.by === 1 && q.b.f.x1 > q.p.x + 0.3,
-      }),
+      (q) => q.b.f?.by === 1,
+      (q) => ({ ...NONE, hit: q.state === 'serve' }),
     );
-    return create(7, 6, {}, lost).ease;
+    return g.b.f.T;
   };
-  assert.equal(T(0), 0);
-  assert.equal(T(2), 2 * (RIVALS[6].help ?? 1));
-  assert.equal(create(7, 3, {}, 2).ease, 2);
-  assert.equal(T(50), 8);
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map((l) => [
+      create(7, 6, {}, l).show,
+      create(7, 6, {}, l).ease,
+    ]),
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [2, 2],
+    ],
+  );
+  assert.equal(pace(1), pace(0));
+  assert.equal(pace(2), pace(0));
+  assert.ok(pace(3) > pace(0));
+  assert.equal(create(7, 6, {}, 50).ease, 8);
+});
+test('no habit is shown with less than half a second to see it in', () => {
+  for (const year of [1, 2])
+    for (const w of [2, 4, 5, 7, 8]) {
+      const g = create(4, w, {}, 0, year),
+        b = bot(4, SKILLS.good);
+      play(g, b, (q) => {
+        for (const e of q.ev)
+          if (e.type === 'tell' && ['dark', 'orbit', 'dents'].includes(e.trick))
+            assert.ok(
+              q.b.f.T - q.b.f.t - PLANT >= 0.5,
+              `${w + 1}, year ${year}: ${e.trick}`,
+            );
+      });
+    }
+});
+test('in the second year everybody has two habits, and caught at one he goes over to the other', () => {
+  for (let w = 0; w <= LAST; w++) {
+    const g = create(3, w, {}, 0, 2),
+      seen = new Set();
+    let flips = 0;
+    assert.ok(g.pool.includes(LEARNT[RIVALS[w].id]));
+    assert.equal(create(3, w).pool.length, RIVALS[w].id === 'gulp2' ? 4 : 0);
+    play(g, bot(3, SKILLS.good), (q) => {
+      if (q.trick) seen.add(q.trick);
+      for (const e of q.ev) if (e.type === 'trick' && q.hits > 2) flips++;
+    });
+    assert.ok(seen.size >= 2 && flips > 0, `${w + 1}: ${[...seen]}, ${flips}`);
+  }
+});
+test('the row begins again after Halley, with a streak to keep', () => {
+  const s = freshSave();
+  nextYear(s);
+  assert.equal(s.year, 1);
+  s.beaten = LAST;
+  s.kit.boots = true;
+  settle(s, LAST, true, 100, 9);
+  assert.ok(s.done && s.streak === 0);
+  nextYear(s);
+  assert.deepEqual([s.year, s.beaten, reached(s)], [2, 0, LAST + 1]);
+  settle(s, 0, true, 10, 9);
+  settle(s, 1, true, 10, 9);
+  settle(s, 0, true, 10, 9); // an old one again does not count
+  assert.deepEqual([s.streak, s.top], [2, 2]);
+  assert.deepEqual(parseSave(JSON.stringify(s)), s);
+  settle(s, 2, false, 10, 9);
+  assert.deepEqual([s.streak, s.top, s.beaten], [0, 2, 2]);
 });
 test('the open shot is always one that can be aimed', () => {
   for (let w = 0; w <= LAST; w++)
@@ -302,19 +367,22 @@ test('a rival of the later matches gets to anything that does not use his trick'
     );
   }
 });
-test('the boots throw her up once a point; the pan drives from the gold; a late Space with the pan is never a mistake', () => {
+test('the boots throw her up, the pan drives and the heron calls, each once a point', () => {
   let springs = 0,
-    drives = 0;
+    drives = 0,
+    calls = 0;
   for (let s = 1; s <= 8; s++) {
-    const g = create(s, 4, { boots: true, pan: true }),
+    const g = create(s, 4, { boots: true, pan: true, eye: true }),
       b = bot(s, SKILLS.casual);
     let n = 0,
+      d = 0,
+      c = 0,
       point = 0;
     for (let i = 0; i < 60 * 600 && g.state !== 'over'; i++) {
       step(g, b(g));
       if (g.points.length !== point) {
         point = g.points.length;
-        n = 0;
+        n = d = c = 0;
       }
       for (const e of g.ev) {
         if (e.type === 'spring') {
@@ -322,12 +390,22 @@ test('the boots throw her up once a point; the pan drives from the gold; a late 
           n++;
           assert.ok(n <= 1);
         }
-        if (e.type === 'touch' && e.how === 'drive') drives++;
+        if (e.type === 'touch' && e.how === 'drive') {
+          drives++;
+          assert.ok(++d <= 1);
+        }
+        if (e.type === 'heron') {
+          calls++;
+          assert.ok(++c <= 1 && shows(g));
+        }
       }
       g.ev.length = 0;
     }
   }
-  assert.ok(springs > 3 && drives > 3, `${springs} springs, ${drives} drives`);
+  assert.ok(
+    springs > 3 && drives > 3 && calls > 3,
+    `${springs} springs, ${drives} drives, ${calls} calls`,
+  );
 });
 test('a save comes back as it was, and nonsense starts fresh', () => {
   assert.equal(SAVE_KEY, 'halleys-backhand-1');
