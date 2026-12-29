@@ -16,7 +16,7 @@ const headStart = (g: Game, i: number) => { const n = g.race.foes.length; return
 const caughtBy = (g: Game, i: number) => { const n = g.race.foes.length; return n > 1 ? 0.8 - (i / (n - 1)) * 0.62 : 0.34; };
 
 export function makeRivals(g: Game): Rival[] {
-  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: g.race.pace - i * (g.race.spread ?? 0), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
+  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: (g.race.pace - i * (g.race.spread ?? 0)) * (1 - 0.01 * g.ease), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
     out: 0, spin: 0, tumble: 1, wob: 0, boost: 0, fan: 1, look: 0, cool: 0, talk: 0, pit: 0, purse: 0, seat: n > 1 ? (i % 2 ? 1 : -1) * (1 + (i % 3)) : 0, drafting: 0, phase: i * 2.1, done: 0, gone: false }));
 }
 

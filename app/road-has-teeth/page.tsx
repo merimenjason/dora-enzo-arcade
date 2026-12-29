@@ -2,7 +2,7 @@
 // The Road Has Teeth: the page. Keys, the fixed 60 Hz loop, the little that is written over the picture, the cards between races
 // and the save. Rules in lib/teeth-game.ts, the picture in lib/teeth-scene.ts, sound in lib/teeth-sound.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CAST, MAIN, RACES, SAVE_KEY, TICK, buy, create, fitOf, fitPart, freshSave, parseSave, settle, step, type Ev, type Fit, type Game, type Save } from '@/lib/teeth-game';
+import { CAST, MAIN, RACES, SAVE_KEY, TICK, buy, create, easeOf, fitOf, fitPart, freshSave, parseSave, settle, step, type Ev, type Fit, type Game, type Save } from '@/lib/teeth-game';
 import { SERPENTS, type PartId } from '@/lib/teeth-world';
 import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
@@ -24,11 +24,11 @@ export default function Page() {
   const write = useCallback((f: (s: Save) => void) => { const s = structuredClone(saveR.current); f(s); saveR.current = s; setSave(s); try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* a private window: play on without saving */ } }, []);
   const obey = useCallback((g: Game) => { g.c.steerMode = saveR.current.set.steer; if (scene.current) scene.current.eye.wild = saveR.current.set.wild; sound.current?.setOn(saveR.current.set.sound); }, []);
   const load = useCallback((i: number, seed?: number, fit?: Fit) => {
-    const g = create(seed ?? 1 + ((saveR.current.races * 7 + i) % 997), i, fit ?? fitOf(saveR.current)); game.current = g; obey(g); setIndex(i); done.current = false; talk.current = null; popEnds.current = 0; if (pop.current) pop.current.style.opacity = '0'; if (bubble.current) bubble.current.style.opacity = '0';
+    const g = create(seed ?? 1 + ((saveR.current.races * 7 + i) % 997), i, fit ?? fitOf(saveR.current), fit ? 0 : easeOf(saveR.current, i)); game.current = g; obey(g); setIndex(i); done.current = false; talk.current = null; popEnds.current = 0; if (pop.current) pop.current.style.opacity = '0'; if (bubble.current) bubble.current.style.opacity = '0';
     if (scene.current) { scene.current.setGame(g); scene.current.ghostTrace = saveR.current.ghost[i] ?? null; } return g;
   }, [obey]);
   /** into a race: the name of it for a moment, and down you go. Space drops you sooner */
-  const race = useCallback((i: number, wait = 1.5) => { sound.current?.boot(); if (game.current?.index !== i || game.current.state !== 'ready' || JSON.stringify(game.current.fit) !== JSON.stringify(fitOf(saveR.current))) load(i); auto.current = wait; setIntro(true); go('play'); }, [go, load]);
+  const race = useCallback((i: number, wait = 1.5) => { sound.current?.boot(); if (game.current?.index !== i || game.current.state !== 'ready' || JSON.stringify(game.current.fit) !== JSON.stringify(fitOf(saveR.current)) || game.current.ease !== Math.min(5, easeOf(saveR.current, i))) load(i); auto.current = wait; setIntro(true); go('play'); }, [go, load]);
   const pick = useCallback((i: number) => { if (selR.current === i && game.current?.index === i) return; selR.current = i; setSel(i); if (scr.current === 'title') load(i); }, [load]);
   const nextOf = useCallback((o: Outcome) => (o.won ? Math.min(o.index + 1, RACES.length - 1) : o.index), []);
   const title = useCallback((i: number) => { selR.current = i; setSel(i); load(i); go('title'); }, [go, load]);

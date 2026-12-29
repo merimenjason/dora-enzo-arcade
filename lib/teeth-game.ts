@@ -23,7 +23,7 @@ export interface Hop { s0: number; s1: number; t: number; T: number; a: Spot; b:
 export interface Fly extends Spot { x0: number; y0: number; z0: number; vx: number; vy: number; vz: number; side: number }
 export interface Stats { slides: number; tiers: number[]; spins: number; lipT: number; knocks: number; tosses: number; dots: number; rings: number; top: number; slings: number; veinT: number; hops: number; falls: number; caught: number; sideways: number; airT: number }
 export interface Game {
-  seed: number; index: number; race: Race; fit: Fit; t: Track; b: Body; rand: () => number; state: 'ready' | 'play' | 'leap' | 'over'; tick: number; time: number; stateT: number; ev: Ev[]; /** ticks of hit-stop left */ stop: number; /** seconds of slow motion the page should show */ slow: number;
+  seed: number; index: number; race: Race; ease: number; fit: Fit; t: Track; b: Body; rand: () => number; state: 'ready' | 'play' | 'leap' | 'over'; tick: number; time: number; stateT: number; ev: Ev[]; /** ticks of hit-stop left */ stop: number; /** seconds of slow motion the page should show */ slow: number;
   c: Car; S: number; d: number; psi: number; h: number; vh: number; vd: number; lam: number; heat: number; air: number; squash: number; lip: number; onLip: boolean; press: number;
   drift: number; charge: number; tier: number; over: number; rel: number; relWet: boolean; driftT: number; want: boolean; hand: number; lastDir: number; spin: number; spinDir: number;
   boost: number; boostT: number; boostN: number; tow: number; towing: number; vein: boolean; walled: boolean; pit: number;
@@ -34,11 +34,12 @@ export interface Game {
 const level = (g: Game, p: PartId) => g.fit[p] ?? 0;
 const ev = (g: Game, e: Ev) => { g.ev.push(e); };
 
-export function create(seed = 1, index = 0, fit: Fit = {}): Game {
+/** `ease`: races lost in a row on this road. Each one and the others drive a touch slower, up to five: nobody stays stuck */
+export function create(seed = 1, index = 0, fit: Fit = {}, ease = 0): Game {
   const race = RACES[index], t = track(race.road, race.flip ?? 1), b = makeBody(t), spec = fit.tyres ? { ...SPEC, mu: SPEC.mu * 1.04 } : SPEC;
   grow(b, 0, 0, t.n - 1); rings(b); b.calm = false; if (t.tags.loop) b.amp = 0; hump(b, 0, t.n - 1);
   const g: Game = {
-    seed, index, race, fit: { ...fit }, t, b, rand: rng(seed * 77 + 5 + index * 1013), state: 'ready', tick: 0, time: 0, stateT: 0, ev: [], stop: 0, slow: 0,
+    seed, index, race, ease: min(5, ease), fit: { ...fit }, t, b, rand: rng(seed * 77 + 5 + index * 1013), state: 'ready', tick: 0, time: 0, stateT: 0, ev: [], stop: 0, slow: 0,
     c: makeCar(spec, 0, 0, 0), S: 26, d: 0, psi: 0, h: 34, vh: 0, vd: 0, lam: 1.95, heat: 0, air: 1, squash: 0, lip: 0, onLip: false, press: 0,
     drift: 0, charge: 0, tier: 0, over: 0, rel: 9, relWet: false, driftT: 0, want: false, hand: 0, lastDir: 1, spin: 0, spinDir: 1, boost: 0, boostT: 0, boostN: 0, tow: 0, towing: -1, vein: false, walled: false, pit: 0,
     hop: null, rearing: !t.tags.loop, rearT: 0, woken: false, seen: {}, run: 0, runT: 9, coins: 0, bonus: 0, place: race.foes.length + 1, won: false, dist: 0, fly: null, lunge: 0, snapped: false, ts: 1,
@@ -211,8 +212,8 @@ function leap(g: Game, inp: Input) {
 
 // ---------------------------------------------------------------- what is kept between races
 export const SAVE_KEY = 'road-has-teeth-1';
-export interface Save { coins: number; own: Fit; fit: PartId[]; open: number; best: number[]; ghost: Record<number, number[]>; races: number; ended: boolean; set: { sound: boolean; wild: boolean; steer: 'smooth' | 'sharp' } }
-export const freshSave = (): Save => ({ coins: 0, own: {}, fit: [], open: 0, best: [], ghost: {}, races: 0, ended: false, set: { sound: true, wild: false, steer: 'smooth' } });
+export interface Save { coins: number; own: Fit; fit: PartId[]; open: number; best: number[]; ghost: Record<number, number[]>; races: number; ended: boolean; /** which race was lost last, and how often in a row */ lost: [number, number]; set: { sound: boolean; wild: boolean; steer: 'smooth' | 'sharp' } }
+export const freshSave = (): Save => ({ coins: 0, own: {}, fit: [], open: 0, best: [], ghost: {}, races: 0, ended: false, lost: [0, 0], set: { sound: true, wild: false, steer: 'smooth' } });
 /** Read a save from any text at all. What makes no sense is left out; if it is not a save, start fresh. */
 export function parseSave(text: string | null): Save {
   const s = freshSave(); let q: unknown; try { q = JSON.parse(text ?? ''); } catch { return s; } if (!q || typeof q !== 'object' || Array.isArray(q)) return s;
@@ -222,8 +223,10 @@ export function parseSave(text: string | null): Save {
   if (Array.isArray(o.fit)) s.fit = [...new Set(o.fit.filter((x): x is PartId => ids.includes(x as PartId) && !!s.own[x as PartId]))].slice(0, 2);
   if (Array.isArray(o.best)) s.best = o.best.slice(0, RACES.length).map((v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0));
   if (o.ghost && typeof o.ghost === 'object') for (const [k, v] of Object.entries(o.ghost)) if (RACES[+k] && Array.isArray(v) && v.length < 6000 && v.every((x) => typeof x === 'number' && Number.isFinite(x))) s.ghost[+k] = v;
+  if (Array.isArray(o.lost)) s.lost = [num(o.lost[0], 0, RACES.length - 1, 0), num(o.lost[1], 0, 99, 0)];
   const e = o.set as Record<string, unknown> | undefined; if (e && typeof e === 'object') { s.set.sound = e.sound !== false; s.set.wild = e.wild === true; s.set.steer = e.steer === 'sharp' ? 'sharp' : 'smooth'; } return s;
 }
+export const easeOf = (s: Save, i: number) => (s.lost[0] === i ? s.lost[1] : 0);
 export const fitOf = (s: Save): Fit => Object.fromEntries(s.fit.map((id) => [id, s.own[id] ?? 0]));
 export const priceOf = (s: Save, id: PartId) => { const p = PARTS.find((q) => q.id === id)!, n = s.own[id] ?? 0; return n >= 2 ? 0 : n === 1 ? p.cost2 : p.cost; };
 /** Buy a part or its bigger version. It goes on the car if there is a free place, or takes the place of `out`. */
@@ -234,7 +237,7 @@ export function buy(s: Save, id: PartId): boolean {
 export function fitPart(s: Save, id: PartId) { if (!s.own[id]) return; if (s.fit.includes(id)) s.fit = s.fit.filter((x) => x !== id); else s.fit = [...s.fit, id].slice(-2); }
 /** Write a finished race into the save. Says what was won. */
 export function settle(s: Save, g: Game): { part: PartId | null; opened: boolean; record: boolean } {
-  s.coins += g.coins; s.races++; let part: PartId | null = null, opened = false, record = false;
+  s.coins += g.coins; s.races++; s.lost = [g.index, g.won ? 0 : easeOf(s, g.index) + 1]; let part: PartId | null = null, opened = false, record = false;
   if (g.won) {
     const p = PARTS.find((q) => q.from && g.race.foes.length === 1 && q.from === g.race.foes[0]); if (p && !s.own[p.id] && g.index % 3 === 2) { s.own[p.id] = 1; part = p.id; if (s.fit.length < 2) s.fit.push(p.id); }
     if (g.index === s.open) { s.open++; opened = true; } if (s.open >= MAIN) s.ended = true; const old = s.best[g.index]; if (!old || g.time < old) { record = !!old; for (let i = 0; i < g.index; i++) s.best[i] ??= 0; s.best[g.index] = Math.round(g.time * 100) / 100; s.ghost[g.index] = g.trace.slice(); for (const k of Object.keys(s.ghost)) if (!RACES[+k].day && +k !== g.index) delete s.ghost[+k]; }
