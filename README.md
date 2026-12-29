@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -151,6 +151,7 @@ Listed in arcade-menu order.
 | 139 | Nine Lives High | `/nine-lives-high` | Rescue tactics |
 | 140 | Hawker Heights | `/hawker-heights` | Hawker centre sim |
 | 141 | Platform Pals | `/platform-pals` | MRT tycoon |
+| 142 | Same Rain | `/same-rain` | Puzzle platformer |
 
 ## Run
 
@@ -2132,6 +2133,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:platform-pals`, `npm run bot:platform-pals` and `npm run test:e2e:platform-pals` cover the rules, campaigns and browser controls.
 
 **Docs:** [Guide](docs/platform-pals.md), [engine](lib/platform-pals-game.ts) and [page](app/platform-pals/page.tsx).
+
+### 142 · Same Rain (`/same-rain`)
+
+**Play:** After the rain, the reflection in a wet street in Geylang Serai is the same spot in 1965. Dora walks tonight's street and Enzo walks the kampong upside down beneath her, always at the same place. What you change in the 1965 reflection has grown old by tonight: plant a seedling and a tree stands here, pull one up and it never was. Sail a boat, move the water about and choose which tree goes in which hole to bring them both down the street. Dry ground has no reflection, so there is no Enzo on it.
+
+**Controls:** Left and right (or A and D) walk both of them. Up or W hops, and climbs a grown trunk. E or Enter does the thing here, and the picture beside the key says what; Space does the same, or hops when there is nothing to do. Down or S puts a hand on the water, lets go of a branch or dives. Esc or P pauses and M mutes. A gamepad works: stick or d-pad, A hops, X or B does the thing, Start pauses. Made for a desktop.
+
+**Tests:** `npm run test:same-rain` checks the rules and plays the street with two slow-handed bots, one that follows the glints and one that reads nothing. `npm run test:e2e:same-rain` plays every action in a muted browser.
+
+**Docs:** [Guide](docs/same-rain.md), [rules](lib/same-rain-game.ts), [picture](lib/same-rain-scene.ts) and [page](app/same-rain/page.tsx).
 
 ## Validation
 
