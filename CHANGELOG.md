@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 29-12-2026
+
+### Added
+
+- **Same Rain** joins the arcade as game 142. After the rain, the reflection in a wet Geylang Serai street is the same spot in 1965. Dora walks above, Enzo walks upside down below, and one set of keys moves both. What you change in the 1965 reflection has grown old by tonight, so plant trees, sail a boat and move the water to get them both down the street.
+
 ## 25-12-2026
 
 ### Added

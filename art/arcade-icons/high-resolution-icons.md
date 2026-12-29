@@ -381,3 +381,11 @@ Game: Nine Lives High. Dora in a tiny yellow safety vest and Enzo in a tiny oran
 Source: [single-hawker-heights.png](single-hawker-heights.png). Output: [hawker-heights.png](../../public/arcade/icons/hawker-heights.png). Drawn in code as vector shapes on 25-12-2026, not painted: Dora behind a kopi stall with a red and cream striped awning and a steaming cup, and Enzo in front with a bowl on a tray. It passes `tests/icon-style.mjs`, but its shading is flatter than the painted icons beside it. To repaint it, use the shared house prompt with this paragraph.
 
 Game: Hawker Heights. Dora behind the counter of one small chunky hawker stall with a red and cream striped awning, a steaming cup of kopi by her paws. Enzo in front on the right, carrying one bowl of noodles on a small wooden tray. Nothing on their heads. A little grass at their feet.
+
+### same-rain (house style)
+
+Source: [single-same-rain.png](single-same-rain.png). Output: [same-rain.png](../../public/arcade/icons/same-rain.png). Painted on 29-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and image 3 an earlier try at the same icon, for its idea and size only. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Same Rain. A wet street and its reflection. Prop: one very wide patched red umbrella and one long flat puddle. Top half: Dora, VERY big, short and squat, a round blob almost all head, stands upright under the wide shallow umbrella, which rests right on top of her ears; its brown handle is held to one side so that nothing crosses her face; she smiles. Bottom half: Enzo, exactly as big as Dora and just as squat, hangs upside down directly beneath her as if he were her reflection, his feet touching her feet, his head at the bottom, smiling. Their bodies are tiny, so the two big heads nearly fill the picture. Between them, seen edge-on, one flat pale blue puddle with a thick outline and soft ripple lines, a little wider than the umbrella. The whole vignette is a little wider than tall, about 6 wide to 5 tall. Dora wears only a small yellow raincoat; Enzo wears only a small cream vest. Nothing on their heads.
+```
