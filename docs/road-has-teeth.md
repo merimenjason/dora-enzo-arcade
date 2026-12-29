@@ -60,7 +60,14 @@ sky) and the style sheet.
 - Casual bot's win rate with one more part (n=100): races 3, 5, 6, 7, 11 and 12 gain 15 to 25 points. Race 4 gains 13, race 10
   gains 32, race 8 only 4, and races 2 and 9 nothing. Those last three want a better answer than a bigger number.
 
+- What a race's own trick is worth to the good bot, in seconds, with parts likely by then (n=40): plates (race 10) 3.2, going
+  round the holes and landings (race 11) 2.2, walls with spurs (race 8) 2.1, vein (race 7) 0.9, wake (race 2) 0.8. Nothing that
+  can be told from chance: crest rings (race 3), following the coins in the dark (race 4), landing sideways with the fan on
+  (race 9). Without spurs the wall costs time.
+
 ## What is next
+
+0. Make the tricks of races 3, 4 and 9 pay. They look and feel like something, but skipping them costs nothing.
 
 1. Let people play it. The bots cannot say whether race 7 to 9 is too hard for hands, or whether the sound is good: nobody has
    listened to it yet, only checked that it plays.
