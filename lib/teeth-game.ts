@@ -35,7 +35,7 @@ const level = (g: Game, p: PartId) => g.fit[p] ?? 0;
 const ev = (g: Game, e: Ev) => { g.ev.push(e); };
 
 export function create(seed = 1, index = 0, fit: Fit = {}): Game {
-  const race = RACES[index], t = track(race.road, race.flip ?? 1), b = makeBody(t), spec = fit.tyres ? { ...SPEC, mu: SPEC.mu * 1.08 } : SPEC;
+  const race = RACES[index], t = track(race.road, race.flip ?? 1), b = makeBody(t), spec = fit.tyres ? { ...SPEC, mu: SPEC.mu * 1.04 } : SPEC;
   grow(b, 0, 0, t.n - 1); rings(b); b.calm = false; if (t.tags.loop) b.amp = 0; hump(b, 0, t.n - 1);
   const g: Game = {
     seed, index, race, fit: { ...fit }, t, b, rand: rng(seed * 77 + 5 + index * 1013), state: 'ready', tick: 0, time: 0, stateT: 0, ev: [], stop: 0, slow: 0,
@@ -67,7 +67,7 @@ export function carSpot(g: Game, s: number, x: number, y: number, out: Spot = sp
 function kick(c: Car, dir: number) { c.r += dir * 1.9; c.v -= dir * 1.2; }
 /** Space let go: the nose swings back to where the car is going, and the car a little to where the nose points. On wet scales it takes its time. Returns the turn of the nose. */
 function straighten(c: Car, dt: number, t: number, wet: boolean) { if (t > (wet ? 0.7 : 0.3)) return 0; const sp = hypot(c.u, c.v), b = Math.atan2(c.v, c.u), b1 = b * exp(-dt * (wet ? 4.2 : 11)); c.u = sp * cos(b1); c.v = sp * sin(b1); c.r *= exp(-dt * 9); c.betaPrev = b1; return (b - b1) * (wet ? 0.35 : 0.72); }
-export function push(g: Game, secs: number, kickBy: number, n: number) { const B = level(g, 'burner'); g.boost = max(g.boost, secs * (1 + 0.5 * B)); g.boostN = n; g.boostT = 0; g.c.u += kickBy * (1 + 0.25 * B); }
+export function push(g: Game, secs: number, kickBy: number, n: number) { const B = level(g, 'burner'); g.boost = max(g.boost, secs * (1 + 0.42 * B)); g.boostN = n; g.boostT = 0; g.c.u += kickBy * (1 + 0.25 * B); }
 function ripple(g: Game, A: number, w = 17) { g.b.ripples.push({ s: g.S + 14, v: g.vd + 95, A, w, t: 0, life: 2.4, in: false, hit: new Set() }); if (g.b.ripples.length > 6) g.b.ripples.shift(); }
 
 export function step(g: Game, inp: Input) {
@@ -82,9 +82,9 @@ export function step(g: Game, inp: Input) {
   g.walled = !!g.drift && !!t.wall[i] && g.h < 0.3 && -g.d * g.drift > HALF - 0.55;
   if (g.drift) {
     const a = abs(slipAngle(c)), round = t.k[i] * g.drift > 0.0015, ty = level(g, 'tyres'), sp = level(g, 'spurs');
-    if (g.charge < 1) g.charge = min(1, g.charge + (round && g.h < 1 ? TICK * SLIDE.fill * (1 + 0.45 * ty) * (wet ? 1.25 : 1) * clamp(a / 0.36, 0.25, 1.4) * (g.walled ? 1.35 + 0.8 * max(0, sp - 1) : abs(g.d) > HALF && !sp ? 0.3 : 1) : 0));
+    if (g.charge < 1) g.charge = min(1, g.charge + (round && g.h < 1 ? TICK * SLIDE.fill * (1 + 0.45 * ty) * (wet ? 1.25 : 1) * clamp(a / 0.36, 0.25, 1.4) * (g.walled ? 1.35 + 0.8 * max(0, sp - 1) : abs(g.d) > HALF ? (sp ? 0.7 : 0.3) : 1) : 0));
     else if (!g.walled) { if (!g.over) ev(g, { type: 'scream' }); g.over += TICK; const room = (g.index === 0 ? 1.0 : SLIDE.scream) * (wet ? 1.35 : 1); if (g.over > room) { if (level(g, 'keel')) g.over = room; else spinOut(g); } } else g.over = min(0.9, g.over + TICK * (level(g, 'spurs') > 1 ? 1.2 : 0.6));
-    if (!round && g.h < 0.3) c.u *= 1 - TICK * 0.12;
+    if (!round && g.h < 0.3) c.u *= 1 - TICK * 0.12; else if (g.h < 0.3) c.u += 1.1 * ty * TICK; // fat tyres pull you through the bend
     const tier = SLIDE.marks.filter((x) => g.charge >= x).length; if (g.drift && tier > g.tier) { g.tier = tier; ev(g, { type: 'tier', tier }); }
   }
   g.spin = max(0, g.spin - TICK); g.squash *= 0.86; g.boostT = g.boost > 0 ? g.boostT + TICK : 0; g.stats.top = max(g.stats.top, g.vd * 3.6); g.heat = max(g.heat, (0.3 * g.S) / t.len);
@@ -116,7 +116,7 @@ function drive(g: Game, inp: Input) {
   g.rel += DT; g.hand = max(0, g.hand - DT); if (g.drift) g.driftT += DT; else g.psi += straighten(c, DT, g.rel, g.relWet);
   const th = b.T[i * 3 + 1], grade = t.loop[i] > 0 || g.hop ? 0 : th < 0 ? th * 0.3 : th * 0.1;
   c.boost = g.boost; const ty = level(g, 'tyres');
-  stepCar(c, { steer: inp.x, throttle: g.hold ? (c.u < g.hold ? 1 : 0) : g.spin > 0 ? 0.3 : 1, brake: 0, hand: g.hand > 0, up: false, down: false }, { grade: g.hold ? 0 : grade, gripMul: airborne ? 0.92 : 1, boostMul: SLIDE.mul, dir: g.drift, carve: (1 + 0.18 * ty) * (t.wet[i] ? 0.86 : 1) }); g.boost = max(0, g.boost - DT);
+  stepCar(c, { steer: inp.x, throttle: g.hold ? (c.u < g.hold ? 1 : 0) : g.spin > 0 ? 0.3 : 1, brake: 0, hand: g.hand > 0, up: false, down: false }, { grade: g.hold ? 0 : grade, gripMul: airborne ? 0.92 : 1, boostMul: SLIDE.mul, dir: g.drift, carve: (1 + 0.05 * ty) * (t.wet[i] ? 0.86 : 1) }); g.boost = max(0, g.boost - DT);
   if (g.hold) c.u = min(c.u, g.hold);
   // ---- where that takes it, against the road
   g.lam = 1.95 + 0.6 * g.heat; const k = g.hop ? 0 : kAt(t, g.S) * 1.62, cs = cos(g.psi), sn = sin(g.psi), ds = (c.u * cs - c.v * sn) / max(0.5, 1 - g.d * k);
@@ -127,7 +127,7 @@ function drive(g: Game, inp: Input) {
   const wall = !!t.wall[i], spurs = level(g, 'spurs'), pen = abs(g.d) - HALF, side = sign(g.d), lipW = wall ? LIP * 1.5 : LIP; g.lip = max(0, pen);
   if (pen > 0) {
     const vy = (c.u * sn + c.v * cs) * side, f = (pen * (wall ? 46 : 75) + max(0, vy) * 9) * DT * -side; c.v += f * cs; c.u += f * sn * 0.3;
-    if (abs(g.psi) < 1.3) g.psi += clamp(-side * 0.05 - g.psi, -1, 1) * DT * (g.drift ? 1.2 : 3.2) * min(1, pen * 2); const rub = g.walled || spurs ? (spurs ? 1.0004 : 1) : exp(-DT * (0.28 + pen * 0.55)); c.u *= rub; c.v *= rub;
+    if (abs(g.psi) < 1.3) g.psi += clamp(-side * 0.05 - g.psi, -1, 1) * DT * (g.drift ? 1.2 : 3.2) * min(1, pen * 2); const rub = g.walled || (spurs && wall) ? (spurs && g.walled ? 1.0002 : 1) : spurs ? exp(-DT * 0.1) : exp(-DT * (0.17 + pen * 0.42)); c.u *= rub; c.v *= rub;
     if (pen > lipW) g.d = side * (HALF + lipW); if (!g.onLip && pen > 0.12) { g.onLip = true; if (!g.walled) g.heat = max(0, g.heat - 0.02); ev(g, { type: 'lip', side }); } if (!g.walled) g.stats.lipT += DT;
   } else if (pen < -0.3) g.onLip = false;
   // the throttle is always down here and would keep the tail working after the key is up: Kumori Pass's driver lifts, this one is helped
@@ -157,7 +157,7 @@ function tow(g: Game) {
   const far = TOW.far * (level(g, 'nose') ? 2 : 1); let on = -1; for (const r of g.rivals) if (!r.gone && r.gap > TOW.near && r.gap < far && abs(r.d - g.d) < TOW.side && g.h < 2 && !g.hop && r.out <= 0 && !r.pit) on = r.i;
   if (on >= 0) { g.towing = on; g.tow = min(1, g.tow + TICK * TOW.fill); g.c.u += TOW.pull * TICK * (0.4 + 0.6 * g.tow); }
   else if (g.tow > 0) {
-    const r = g.rivals[g.towing]; if (g.tow > 0.6 && r && r.gap > -2 && r.gap < far + 6 && abs(r.d - g.d) >= TOW.side && abs(r.d - g.d) < 6) { const n = level(g, 'nose') > 1 ? 3 : 2; push(g, n > 2 ? 1.5 : 0.85, 2.2, n); g.tow = 0; g.stats.slings++; g.heat = min(1, g.heat + 0.03); ripple(g, 2.5); ev(g, { type: 'boost', why: 'sling' }); }
+    const r = g.rivals[g.towing]; if (g.tow > 0.6 && r && r.gap > -2 && r.gap < far + 6 && abs(r.d - g.d) >= TOW.side && abs(r.d - g.d) < 6) { const n = level(g, 'nose') > 1 ? 3 : 2; push(g, n > 2 ? 1.6 : level(g, 'nose') ? 1.15 : 0.85, 2.2, n); g.tow = 0; g.stats.slings++; g.heat = min(1, g.heat + 0.03); ripple(g, 2.5); ev(g, { type: 'boost', why: 'sling' }); }
     else g.tow = max(0, g.tow - TICK * 1.6);
   }
 }
@@ -166,7 +166,7 @@ function tow(g: Game) {
 function things(g: Game) {
   const { t, c } = g; g.runT += TICK; if (g.runT > 1.1) g.run = 0;
   for (const q of t.dots) { if (q.hit || abs(q.s - g.S) > 3.4) continue; if (g.h < 4 && !g.hop && abs(q.d - g.d) < 1.25) { q.hit = g.time + 0.001; g.run++; g.runT = 0; g.stats.dots++; g.coins++; g.heat = min(1, g.heat + 0.0035); ev(g, { type: 'dot', n: g.run, q }); } }
-  for (const q of t.rings) if (!q.hit && abs(q.s - g.S) < 2.2 && abs(q.h - g.h) < (level(g, 'fan') ? 4.6 : 3) && abs(q.d - g.d) < 2.3) { q.hit = g.time + 0.001; g.stats.rings++; g.coins += 2; g.heat = min(1, g.heat + 0.012); const f = level(g, 'fan'); c.u += 0.7 + f * 0.9; if (f) push(g, 0.3 * f, 0, 1); ev(g, { type: 'ring', q, n: g.stats.rings }); if (f) ev(g, { type: 'boost', why: 'ring' }); }
+  for (const q of t.rings) if (!q.hit && abs(q.s - g.S) < 2.2 && abs(q.h - g.h) < (level(g, 'fan') ? 6 : 3) && abs(q.d - g.d) < (level(g, 'fan') ? 3.8 : 2.3)) { q.hit = g.time + 0.001; g.stats.rings++; g.coins += 2; g.heat = min(1, g.heat + 0.012); const f = level(g, 'fan'); c.u += 0.7 + f * 0.9; if (f) push(g, 0.5 + 0.35 * f, 0, 1); ev(g, { type: 'ring', q, n: g.stats.rings }); if (f) ev(g, { type: 'boost', why: 'ring' }); }
   for (const q of t.plates) if (!q.used && g.S >= q.s0 - 3 && g.S < q.s0 + 12) { q.used = 1; if ((q.side === 0 || g.d * q.side > 0.1) && g.h < 3) jump(g, q.s0, q.s1); }
   for (const q of t.holes) if (g.S > q.s0 && g.S < q.s1 && g.d * q.side > 0.35 && g.h < 0.4 && g.pit <= 0 && !g.hop) { g.pit = 0.95; g.spinDir = -q.side; g.drift = 0; g.charge = 0; g.tier = 0; g.boost = 0; c.u *= 0.55; c.v = 0; g.heat = max(0, g.heat - 0.05); g.stats.falls++; ev(g, { type: 'fall' }); }
 }
@@ -182,7 +182,7 @@ function chase(g: Game) {
     if (g.S < s0) return; if (r.gap > 0) { g.state = 'over'; g.stateT = 0; g.won = false; g.place = 2; bank(g); ev(g, { type: 'over', won: false }); return; }
     g.chase = { gap: 95, v: 0, on: true, done: false, tries: 0 }; g.place = 1; r.gone = true; ev(g, { type: 'say', r, text: 'Don’t look back, little one.' }); ev(g, { type: 'chase' }); return;
   }
-  const q = g.chase; if (!q.on) return; const base = 2.32 * CRUISE * 1.17, v = base * (1 + 0.16 * smooth(60, 130, q.gap)); q.v += (v - q.v) * 0.04; q.gap += (g.vd - q.v) * TICK; q.gap = min(q.gap, 150);
+  const q = g.chase; if (!q.on) return; const base = 2.32 * CRUISE * 1.14 * (1 - 0.03 * min(q.tries, 5)), v = base * (1 + 0.16 * smooth(60, 130, q.gap)); q.v += (v - q.v) * 0.04; q.gap += (g.vd - q.v) * TICK; q.gap = min(q.gap, 150);
   if (g.S > m0) { q.on = false; q.done = true; ev(g, { type: 'mouth' }); return; }
   if (q.gap < 4) { // swallowed, and coughed up where the chase began
     q.tries++; g.stats.caught++; q.gap = 95; q.v = 40; g.S = s0 + 6; g.d = 0; g.psi = 0; g.h = 12; g.vh = 0; g.drift = 0; g.charge = 0; g.tier = 0; g.boost = 0; g.spin = 0; g.pit = 0; g.hop = null; g.c.u = 24; g.c.v = 0; g.c.r = 0; for (const d of t.dots) if (d.s > s0) d.hit = 0; for (const h of t.rings) if (h.s > s0) h.hit = 0; g.stop = 24; ev(g, { type: 'gulp' });
@@ -196,7 +196,7 @@ function finish(g: Game) {
   g.fly = { ...p, x0: p.x, y0: p.y, z0: p.z, vx: p.tx * v + p.nx * 9, vy: p.ty * v + p.ny * 9 + 7, vz: p.tz * v + p.nz * 9, side: 0 }; g.drift = 0; g.boost = 0; g.tow = 0; ev(g, { type: 'leap', won: g.won });
 }
 function leap(g: Game, inp: Input) {
-  const f = g.fly; if (!f) { near(g); return; } // the race ended on the road
+  const f = g.fly; if (!f) { g.S += g.vd * TICK; g.vd *= 0.985; near(g); rivals(g); return; } // the race ended on the road
   g.ts += ((g.stateT < 0.75 ? 1.25 : g.stateT < 1.7 ? 0.32 : 0.85) - g.ts) * 0.12; const dt = TICK * g.ts, fan = level(g, 'fan') ? 0.7 : 1; f.vy -= 19 * dt * fan; f.side += (inp.x - f.side) * 0.12; f.x += (f.vx - f.bx * f.side * 16) * dt; f.y += f.vy * dt; f.z += (f.vz - f.bz * f.side * 16) * dt; if (g.state === 'leap') g.dist = Math.round(hypot(f.x - f.x0, f.z - f.z0));
   g.c.wheelRot += 0.8; rivals(g, dt);
   // she comes after you, jaws first, and misses by a car's length. After the last race she only watches you go
@@ -205,7 +205,7 @@ function leap(g: Game, inp: Input) {
     const w0 = smooth(0.12, 1.0, T) * (1 - smooth(1.35, 3.4, T)), L = on ? clamp(g.dist - 88, 0, 150) * w0 : g.lunge * 0.96, up = on ? (f.y - f.y0 + 15) * smooth(0.2, 1.0, T) * (1 - smooth(1.35, 3.4, T)) : 0, l = hypot(f.vx, f.vz) || 1; g.lunge = L;
     const a = t.n - 100; for (let i = a; i < t.n; i++) { const w = smooth(0, 1, (i - a) / 88), j = i * 3; b.oP[j] = b.P[j] + (f.vx / l) * L * w; b.oP[j + 1] = b.P[j + 1] + up * w; b.oP[j + 2] = b.P[j + 2] + (f.vz / l) * L * w; } if (on && T > 1.12 && !g.snapped) { g.snapped = true; ev(g, { type: 'snap' }); }
   }
-  if (on && (f.y < f.y0 - 34 || T > 4.2)) { g.state = 'over'; g.stateT = 0; ev(g, { type: 'over', won: g.won }); }
+  if (on && (f.y < f.y0 - 34 || T > 3.7)) { g.state = 'over'; g.stateT = 0; ev(g, { type: 'over', won: g.won }); }
   if (g.state === 'over' && f.y < f.y0 - 120) { f.vy = max(f.vy, -50); f.y = f.y0 - 120 + sin(g.stateT * 2); }
 }
 

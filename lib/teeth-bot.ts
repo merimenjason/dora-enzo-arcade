@@ -9,10 +9,10 @@ export const SKILL: Record<'good' | 'casual' | 'slow', Skill> = { good: { late: 
 interface Seen { d: number; psi: number; r: number; k: number; u: number; tier: number; over: number; drift: number; h: number }
 
 export function bot(kind: Kind, seed = 1): (g: Game) => Input {
-  const lazy = kind === 'arrows' || kind === 'hold' || kind === 'mash' || kind === 'none', S = SKILL[lazy ? 'casual' : (kind as 'good')], rand = rng(seed * 131 + kind.length * 17 + 3), q: Seen[] = [];
+  const lazy = kind === 'arrows' || kind === 'hold' || kind === 'mash' || kind === 'none', S = SKILL[lazy ? 'casual' : (kind as 'good')], rand = rng(seed * 131 + kind.length * 17 + 3), q: Seen[] = [], did: number[] = [];
   let key = 0, rest = 0, wander = 0, sp = false, prev = false, spT = 0, seg = -1, use = true, sloppy = 0, side = 1, sideT = 0, bendSeen = -1, lateBy = 0, wasUp = false;
   return (g) => {
-    if (g.state !== 'play') { q.length = 0; sp = false; key = 0; const press = g.state === 'ready' && g.stateT > 0.8 && !prev; prev = press; return { x: 0, press, held: press }; }
+    if (g.state !== 'play') { q.length = 0; did.length = 0; sp = false; key = 0; const press = g.state === 'ready' && g.stateT > 0.8 && !prev; prev = press; return { x: 0, press, held: press }; }
     if (kind === 'none') return { x: 0, press: false, held: false };
     const { t } = g, v = max(30, g.vd); if (g.tick % 40 === 0) wander = (rand() - 0.5) * S.wander;
     if (((g.S / 300) | 0) !== seg) { seg = (g.S / 300) | 0; use = rand() < S.wit; } // does this driver think of it, this time?
@@ -27,10 +27,12 @@ export function bot(kind: Kind, seed = 1): (g: Game) => Input {
     } else if (ahead && ahead.gap < 14) to = ahead.d + (ahead.d > 0 ? -2.7 : 2.7);
     const vein = veinAt(g.b, g.S + v * 0.3); if (vein === vein && (use || kind === 'casual')) to = vein + wander * 0.4;
     for (const p of t.plates) if (p.s0 > g.S && p.s0 < g.S + 170) to = (use || rand() < 0 ? p.side : -p.side) * 2.6 + wander * 0.3;
-    for (const h of t.holes) if (h.s1 > g.S && h.s0 < g.S + S.eye) to = -h.side * 2.7 + wander * 0.35;
+    const h = t.holes.find((q) => q.s1 > g.S); if (h && h.s0 < g.S + S.eye) to = -h.side * 2.7 + wander * 0.35;
     // ---- the hand, late
     q.push({ d: g.d, psi: g.psi, r: g.c.r, k: kAt(t, g.S + v * 0.25), u: g.c.u, tier: g.tier, over: g.over, drift: g.drift, h: g.h }); if (q.length <= S.late) return { x: 0, press: false, held: false }; const s = q.shift()!;
-    const bend = s.k * 1.62 * s.u, want = clamp((to - s.d) * 0.1, -0.24, 0.24), turn = s.r - bend, err = want - s.psi - turn * 0.42 + (sp ? 0 : bend * 0.12); if (--rest <= 0) { const k = abs(err) > (sp ? 0.13 : key ? 0.05 : 0.1) ? sign(err) : 0; if (k !== key) { key = k; rest = 6; } }
+    // like anybody, it knows what its own fingers have done since the picture it is looking at
+    const bend = s.k * 1.62 * s.u; let r = s.r - bend, psi = s.psi, d = s.d; for (const k of did) { if (!sp) r += (k * 0.95 - r) * TICK * (k ? 4 : 5); psi += r * TICK; d += s.u * psi * TICK; } if (did.push(key) > S.late) did.shift();
+    const want = clamp((to - d) * 0.11, -0.24, 0.24), err = want - psi - r * (sp ? 0.3 : 0.2) + (sp ? 0 : bend * 0.12); if (--rest <= 0) { const k = abs(err) > (sp ? 0.13 : key ? 0.05 : 0.1) ? sign(err) : 0; if (k !== key) { key = k; rest = 6; } }
     // ---- Space
     let dir = next ? next[2] : 0; spT += TICK; const id = next ? next[0] : -1; if (id !== bendSeen) { bendSeen = id; sloppy = rand() < S.slip ? (rand() < 0.5 ? 0.45 : -0.6) : 0; lateBy = (rand() * S.late) / 60 / 2; }
     if (kind === 'arrows') sp = false; else if (kind === 'hold') { sp = g.time > 1.2 && g.spin <= 0; } else if (kind === 'mash') sp = (g.time * 2.2) % 1 < 0.6;
