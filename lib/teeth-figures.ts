@@ -156,6 +156,9 @@ export const POSES = {
   tow: { lean: 0, crouch: 0.8, arms: 0, back: -0.4, nod: 0.25, look: 0, float: 0, shake: 0.1, hop: 0 },
   air: { lean: 0, crouch: 0, arms: 1, back: 0.1, nod: -0.25, look: 0, float: 1, shake: 0, hop: 0 },
   // over the gap on a lifted plate, thrown out of a wake, and coughed up again
+  // Space held for the lip, then off it: both down on their heels, then both flung up with every arm in the air
+  wind: { lean: 0, crouch: 1.35, arms: -0.2, back: -0.5, nod: 0.5, look: 0, float: 0, shake: 0.5, hop: 0 },
+  spring: { lean: 0, crouch: -0.35, arms: 1.45, back: 0.5, nod: -0.5, look: 0, float: 1.7, shake: 0.15, hop: 0 },
   hop: { lean: 0, crouch: 0.7, arms: -0.9, back: 0.7, nod: -0.45, look: 0, float: 0.8, shake: 0, hop: 0 },
   sling: { lean: 0.8, crouch: 0, arms: 0.8, back: 0.8, nod: -0.2, look: -0.8, float: 0.2, shake: 0.2, hop: 0 },
   spat: { lean: 0, crouch: 0.4, arms: 0.35, back: 0.2, nod: 0.45, look: 0, float: 0.5, shake: 2.4, hop: 0 },

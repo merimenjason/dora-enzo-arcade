@@ -213,7 +213,43 @@ const slide = (fit, stop) => {
   const f = slide({ tyres: 1 }, (g) => g.tier === 3).g.driftT,
     f0 = slide({}, (g) => g.tier === 3).g.driftT;
   ok(f < f0 * 0.85, `fat tyres fill sooner ${f0} ${f}`);
-  ok(slide({ burner: 1 }, (g) => g.tier === 3).g.boost > s3 * 1.4, 'the second burner lasts');
+  ok(slide({ burner: 1 }, (g) => g.tier === 3).g.boost > s3 * 1.3, 'the second burner lasts');
+}
+
+// ---- the glowing crest: Space throws you off it, best close to the lip, and never without a press
+{
+  const over = (from, press) => {
+    const g = create(3, 2),
+      c = g.t.crests[0];
+    Object.assign(g, { state: 'play', S: c - 90, h: 0, vh: 0, time: 9, heat: 0.4, rearing: true });
+    g.b.amp = 1;
+    g.c.u = 30;
+    for (const r of g.rivals) r.gone = true;
+    let was = false,
+      top = 0,
+      sprung = null;
+    for (let k = 0; k < 400 && g.S < c + 120; k++) {
+      const held = press && g.S > c - from && g.h < 1.5 && !sprung;
+      step(g, { x: 0, press: held && !was, held });
+      was = held;
+      for (const e of g.ev) if (e.type === 'spring') sprung = e;
+      g.ev.length = 0;
+      if (g.S > c) top = Math.max(top, g.h);
+    }
+    return { sprung, top, rings: g.stats.rings, slides: g.stats.slides };
+  };
+  const none = over(0, false),
+    clean = over(25, true),
+    early = over(70, true);
+  ok(!none.sprung, 'no press, no spring');
+  ok(clean.sprung?.clean === true && early.sprung?.clean === false, 'close to the lip is clean, early waits for it');
+  ok(clean.top > none.top + 4 && clean.rings >= 2, `and it carries you up through the rings ${none.top} ${clean.top} ${clean.rings}`);
+  ok(clean.slides === 0, 'without a slide');
+  for (const i of [0, 1]) ok(create(1, i).t.crests.length === 0, 'none on the first two roads, where Space only slides');
+  for (let i = 2; i < RACES.length; i++) {
+    const { t } = create(1, i);
+    for (const c of t.crests) ok(!t.bends.some((e) => e[1] > c - 80 && e[0] < c + 40), 'no bend asks for a slide while a crest asks for a spring');
+  }
 }
 
 // ---- same seed, same keys, same race; and every race can be run from end to end

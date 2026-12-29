@@ -8,8 +8,11 @@ import { slipAngle } from './teeth-car.js';
 import { carSpot, type Ev, type Game } from './teeth-game.js';
 import { SERPENTS, type Who } from './teeth-world.js';
 import { GOLD, POSES, carFig, gaze, headFig, rivalFig, type Pose, type RivalFig } from './teeth-figures.js';
-import { HAZE, Skin, Sky, plateY } from './teeth-skin.js';
+import { Skin, plateY } from './teeth-skin.js';
+import { HAZE, Sky } from './teeth-sky.js';
 import { Eye } from './teeth-camera.js';
+import { Bits } from './teeth-bits.js';
+import { Her, basis } from './teeth-head.js';
 import type { Rival } from './teeth-rivals.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
@@ -18,36 +21,6 @@ const { uniform, positionGeometry, vertexColor, vec3, float, mix, smoothstep, pa
   PI = Math.PI,
   ek = (k: number, dt: number) => 1 - Math.exp(-k * dt),
   R0 = Math.random;
-interface Bit {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  t: number;
-  life: number;
-  r: number;
-  g: number;
-  drag: number;
-  sx: number;
-  rx: number;
-  ry: number;
-}
-interface Pool {
-  m: THREE.InstancedMesh;
-  cap: number;
-  l: Bit[];
-  soft: boolean;
-}
-interface Ring {
-  o: THREE.Mesh;
-  u: { value: number };
-  t: number;
-  life: number;
-  size: number;
-  v: number[];
-}
 interface Snap {
   S: number;
   d: number;
@@ -71,22 +44,14 @@ export class TeethScene {
   private figs = new Map<Who, RivalFig>();
   private kit: { car: THREE.Material; soft: THREE.Material };
   private glow: THREE.Material;
-  private head = null as unknown as ReturnType<typeof headFig>;
-  private neck: THREE.InstancedMesh;
-  private trail: THREE.Matrix4[] = [];
-  private smoke: Pool;
-  private hot: Pool;
-  private chips: Pool;
-  private rings: Ring[] = [];
-  private ringI = 0;
+  private her: Her;
+  private bits: Bits;
   private fire = new THREE.PointLight('#ffb040', 0, 30, 1.25);
-  private mouthL = new THREE.PointLight('#ffb040', 0, 160, 1.2);
   private M = new THREE.Matrix4();
   private Q = new THREE.Quaternion();
   private A = new V3();
   private B = new V3();
   private C = new V3();
-  private E = new THREE.Euler();
   private F = spot();
   private F2 = spot();
   private P = spot();
@@ -109,11 +74,11 @@ export class TeethScene {
   private knockT = 0;
   private spatT = 0;
   private slingT = 0;
+  private springT = 0;
   private slingDir = 1;
   private deck = -200;
   private spinA = 0;
   private fanA = 0;
-  private mouthT = 0;
   ghostTrace: number[] | null = null;
   frames: number[] = [];
 
@@ -148,7 +113,7 @@ export class TeethScene {
     S.add(sun, sun.target, fill);
     this.skin = new Skin(S);
     this.sky = new Sky(S, this.skin.uLow, this.skin.uDay);
-    this.head = headFig(S);
+    this.her = new Her(S);
     const carM: N = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.42 }),
       soft: N = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
     for (const m of [carM, soft]) m.emissiveNode = vertexColor().rgb.mul(mix(0.13, 0.3, this.skin.uLow));
@@ -163,7 +128,6 @@ export class TeethScene {
     this.car = carFig(S, this.kit, flameM);
     this.car.root.add(this.fire);
     this.fire.position.set(0, 1.4, 3.4);
-    S.add(this.mouthL);
     {
       const gm: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.22, depthWrite: false, color: '#dfe8f6' });
       this.ghost = carFig(S, { car: gm, soft: gm }, gm);
@@ -172,48 +136,7 @@ export class TeethScene {
         o.castShadow = o.receiveShadow = false;
       });
     }
-    this.neck = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(17, 17, 13, 14).rotateX(PI / 2),
-      new THREE.MeshStandardNodeMaterial({ color: '#7d8490', roughness: 0.8, flatShading: true }),
-      46,
-    );
-    this.neck.frustumCulled = false;
-    this.neck.count = 0;
-    S.add(this.neck);
-    const pool = (geo: THREE.BufferGeometry, m: THREE.Material, cap: number, shadow = false, isSoft = false): Pool => {
-      const q = new THREE.InstancedMesh(geo, m, cap);
-      q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      q.frustumCulled = false;
-      q.castShadow = shadow;
-      q.count = 0;
-      S.add(q);
-      return { m: q, cap, l: [], soft: isSoft };
-    };
-    this.smoke = pool(
-      new THREE.IcosahedronGeometry(1, 2),
-      new THREE.MeshStandardNodeMaterial({ color: '#dfe3ea', roughness: 1, emissive: '#3a3f48' }),
-      380,
-      false,
-      true,
-    );
-    this.hot = pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.9) }), 420);
-    this.chips = pool(
-      new THREE.TetrahedronGeometry(1),
-      new THREE.MeshStandardNodeMaterial({ color: '#cfd4dc', flatShading: true }),
-      90,
-      true,
-    );
-    for (let i = 0; i < 6; i++) {
-      const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-        u = uniform(0);
-      m.colorNode = vec3(GOLD.r, GOLD.g, GOLD.b).mul(2);
-      m.opacityNode = u;
-      const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), m);
-      o.visible = false;
-      o.frustumCulled = false;
-      S.add(o);
-      this.rings.push({ o, u, t: 9, life: 1, size: 1, v: [0, 0, 0] });
-    }
+    this.bits = new Bits(S);
     this.pipe = new THREE.RenderPipeline(R);
     const sp = pass(S, this.eye.cam),
       col = sp.getTextureNode();
@@ -276,16 +199,12 @@ export class TeethScene {
     this.eye.reset(g.h);
     for (const [w, f] of this.figs) f.root.visible = g.race.foes.includes(w);
     for (const w of g.race.foes) this.fig(w);
-    for (const q of [this.smoke, this.hot, this.chips]) q.l = [];
-    this.trail = [];
-    this.neck.count = 0;
-    this.mouthT = 0;
+    this.bits.clear();
+    this.her.reset(g.race.serpent);
     this.low = 0;
     this.day = g.race.day ? 1 : 0;
     this.pose = { ...POSES.wait };
     this.spinA = 0;
-    this.head.head.scale.setScalar(look.girth);
-    this.head.lids.forEach((e) => e.scale.set(1, look.fin === 'rag' ? 0.72 : 1, 1));
     for (const [k, o] of Object.entries(this.car.parts)) {
       const n = g.fit[k as 'burner'] ?? 0;
       o.visible = n > 0;
@@ -295,21 +214,16 @@ export class TeethScene {
   /** draw everything once so that nothing has to be built in the middle of a race */
   async warm(g: Game) {
     this.setGame(g);
-    for (const p of [this.smoke, this.hot, this.chips]) {
-      p.m.count = 1;
-      p.m.setMatrixAt(0, this.M.makeScale(1e-4, 1e-4, 1e-4));
-    }
-    this.neck.count = 1;
-    this.neck.setMatrixAt(0, this.M.makeScale(1e-4, 1e-4, 1e-4));
-    for (const r of this.rings) r.o.visible = true;
+    this.bits.warm(true);
+    this.her.warm(true);
     this.ghost.root.visible = true;
     await this.R.compileAsync(this.S, this.eye.cam);
     for (let i = 0; i < 4; i++) {
       await new Promise(requestAnimationFrame);
       this.render(0.001, 1);
-      for (const r of this.rings) r.o.visible = i < 2;
+      this.bits.warm(i < 2);
     }
-    this.neck.count = 0;
+    this.her.warm(false);
     this.ghost.root.visible = false;
     this.was = this.now = null;
     this.tick = -1;
@@ -361,21 +275,15 @@ export class TeethScene {
     skin.uCold.value += ((g.boost > 0 ? 0 : 1) - skin.uCold.value) * ek(9, dt);
     this.drawCar(g, dt, now);
     g.rivals.forEach((r, i) => this.drawRival(g, r, i, dt, now));
-    this.drawHead(g, dt, now);
+    this.her.draw(g, dt, now, { S: I.S, F: this.F, k: eye.k, roar: skin.uRoar.value });
     this.drawGhost(g);
     const lift = plateY(t, I.S, I.d);
     if (flying) eye.leap(g, dt, now);
     else eye.follow(g, { S: I.S, d: I.d, psi: I.psi, h: I.h, b: I.b, u: I.u, lift: lift + lipY(I.d) * 0.6 }, dt, now);
     if (!flying) eye.walk(this.F, Math.min(dt || 0.016, 0.05), now);
-    this.pools(dt);
-    this.drawRings(dt);
+    this.bits.tick(dt, eye.cam.position);
     this.light(g, dt);
     this.pipe.render();
-  }
-  private basis(o: THREE.Object3D, f: Spot) {
-    this.M.makeBasis(this.A.set(f.bx, f.by, f.bz), this.B.set(f.nx, f.ny, f.nz), this.C.set(-f.tx, -f.ty, -f.tz));
-    o.position.set(f.x, f.y, f.z);
-    o.quaternion.setFromRotationMatrix(this.M);
   }
   private light(g: Game, dt: number) {
     const { sun, fill, skin, eye } = this,
@@ -418,7 +326,7 @@ export class TeethScene {
       lift = g.hop ? 0 : plateY(g.t, I.S, I.d);
     if (g.fly) Object.assign(F, g.fly);
     else carSpot(g, I.S, x, I.h + lp + lift, F, g.hop ? I.u : undefined);
-    this.basis(car.root, F);
+    basis(car.root, F);
     const tilt = abs(I.d) > HALF && !g.hop ? Math.sign(I.d) * -Math.atan((abs(I.d) - HALF) * 1.9) * 0.8 : 0,
       spinning = g.spin > 0;
     this.spinA = spinning ? g.spinDir * PI * 2 * smooth(0, 1, 1 - g.spin / 0.8) : 0;
@@ -496,7 +404,7 @@ export class TeethScene {
         k = 0.88,
         o = -g.drift * -(5 + R0() * 9) + (R0() - 0.5) * 3,
         up = 1 + R0() * 4 + (wet ? 3 : 0);
-      this.spawn(this.smoke, {
+      this.bits.spawn(this.bits.smoke, {
         ...p,
         vx: vx * k + F.nx * up + F.bx * o,
         vy: vy * k + F.ny * up + F.by * o,
@@ -515,7 +423,7 @@ export class TeethScene {
           p = world(w, 0.12, 1.3),
           u = 4 + R0() * 6 + g.tier * 2,
           o = (R0() - 0.5) * 9 + g.drift * 3;
-        this.spawn(this.hot, {
+        this.bits.spawn(this.bits.hot, {
           ...p,
           vx: vx * 0.72 + F.nx * u + F.bx * o,
           vy: vy * 0.72 + F.ny * u + F.by * o,
@@ -533,7 +441,7 @@ export class TeethScene {
         const p = world((R0() - 0.5) * 2, 0.15, 1.6),
           u = 3 + R0() * 5,
           o = (R0() - 0.5) * 7;
-        this.spawn(this.hot, {
+        this.bits.spawn(this.bits.hot, {
           ...p,
           vx: vx * 0.6 + F.nx * u + F.bx * o,
           vy: vy * 0.6 + F.ny * u + F.by * o,
@@ -547,7 +455,7 @@ export class TeethScene {
     if (abs(I.d) > HALF + 0.15 && I.h < 0.5 && !g.hop)
       for (let i = 0; i < 2; i++) {
         const p = world(-Math.sign(I.d) * 0.95, 0.2, (R0() - 0.5) * 2.6);
-        this.spawn(g.walled ? this.hot : this.chips, {
+        this.bits.spawn(g.walled ? this.bits.hot : this.bits.chips, {
           ...p,
           vx: vx * 0.7 + F.nx * 7 * R0() + (R0() - 0.5) * 6,
           vy: vy * 0.7 + F.ny * 7 * R0() + 2,
@@ -564,6 +472,7 @@ export class TeethScene {
     this.knockT = Math.max(0, this.knockT - dt);
     this.spatT = Math.max(0, this.spatT - dt);
     this.slingT = Math.max(0, this.slingT - dt);
+    this.springT = Math.max(0, this.springT - dt);
     let want: Pose = POSES.drive,
       dir = g.drift || 1;
     if (g.state === 'ready') want = POSES.wait;
@@ -576,6 +485,8 @@ export class TeethScene {
     else if (this.spatT > 0) want = POSES.spat;
     else if (this.knockT > 0) want = POSES.knock;
     else if (g.hop) want = POSES.hop;
+    else if (g.wind) want = POSES.wind;
+    else if (this.springT > 0) want = POSES.spring;
     else if (g.drift) want = g.over > 0 && !g.walled ? POSES.scream : POSES.slide;
     else if (g.h > 1.2) want = POSES.air;
     else if (this.slingT > 0) {
@@ -667,7 +578,7 @@ export class TeethScene {
       G.root.visible = false;
       return;
     }
-    this.basis(G.root, place(g.b, s, -d * SIDE, lipY(d) + 0.05, this.P));
+    basis(G.root, place(g.b, s, -d * SIDE, lipY(d) + 0.05, this.P));
     G.flames.forEach((o) => {
       o.visible = false;
     });
@@ -679,7 +590,7 @@ export class TeethScene {
       [s, d, h, psi, spin] = this.I.r[i],
       q = place(g.b, s, -d * SIDE, h, this.F2);
     f.root.visible = !(r.gone && !g.fly) && r.off < 1.6;
-    this.basis(f.root, q);
+    basis(f.root, q);
     if (r.done) {
       const u = r.off;
       f.root.position.addScaledVector(this.A.set(q.tx, q.ty, q.tz), u * 60);
@@ -700,7 +611,7 @@ export class TeethScene {
     f.hull.position.y = abs(Math.sin(now * 13 + i)) * 0.05;
     if (f.lamp) f.lamp.intensity = 6 + this.low * 60;
     if (h < 0.4 && !r.gone && (abs(psi) > 0.5 || r.boost > 0) && R0() < dt * 34 && g.state === 'play')
-      this.spawn(r.boost > 0 ? this.hot : this.smoke, {
+      this.bits.spawn(r.boost > 0 ? this.bits.hot : this.bits.smoke, {
         x: q.x - q.tx * 2,
         y: q.y - q.ty * 2 + 0.5,
         z: q.z - q.tz * 2,
@@ -712,245 +623,10 @@ export class TeethScene {
         drag: 2.4,
       });
   }
-  // ---------------------------------------------------------------- her head
-  private drawHead(g: Game, dt: number, now: number) {
-    const { head, jaw } = this.head,
-      t = g.t,
-      look = SERPENTS[g.race.serpent],
-      sc = look.girth,
-      P = this.P,
-      L = this.mouthL;
-    L.intensity = 0;
-    head.scale.setScalar(
-      g.race.chase || g.state === 'ready' || g.state === 'play' ? sc : sc + (1 - sc) * smooth(0, 0.5, g.state === 'over' ? 1 : g.stateT),
-    );
-    if (g.state === 'ready' && this.eye.k > 0.02) {
-      // behind the two of them, while they wait, she comes up out of the cloud. They have not noticed
-      const f = this.F,
-        an = 0.55,
-        vx = -(f.tx * Math.cos(an) + f.bx * Math.sin(an)),
-        vz = -(f.tz * Math.cos(an) + f.bz * Math.sin(an)),
-        l = Math.hypot(vx, vz) || 1,
-        x = vx / l,
-        z = vz / l,
-        far = 140 * sc,
-        side = 27 * sc,
-        up = -170 * (1 - smooth(0, 1, this.eye.k)) + 8 * sc + Math.sin(now * 0.7) * 3,
-        sway = Math.sin(now * 0.43) * 0.16,
-        q: Spot = {
-          x: f.x + x * far + z * side,
-          y: f.y + up,
-          z: f.z + z * far - x * side,
-          tx: -x * Math.cos(sway) - z * Math.sin(sway),
-          ty: 0,
-          tz: -z * Math.cos(sway) + x * Math.sin(sway),
-          nx: 0,
-          ny: 1,
-          nz: 0,
-          bx: 0,
-          by: 0,
-          bz: 0,
-        };
-      q.bx = -q.tz;
-      q.bz = q.tx;
-      head.visible = true;
-      this.basis(head, q);
-      jaw.rotation.x = -0.12 - 0.3 * smooth(-0.2, 1, Math.sin(now * 0.55));
-      const M = new THREE.Matrix4(),
-        Q = new THREE.Quaternion(),
-        ax = new V3(1, 0, 0);
-      for (let i = 0; i < 24; i++) {
-        const b = i * 9.5 * sc,
-          dn = Math.pow(i / 24, 2) * 190;
-        Q.copy(head.quaternion).multiply(
-          new THREE.Quaternion().setFromAxisAngle(ax, Math.atan2(Math.pow(i / 24, 1) * 2 * 190, 24 * 9.5 * sc)),
-        );
-        this.neck.setMatrixAt(
-          i,
-          M.compose(new V3(q.x - q.tx * (b + 8), q.y - 14 * sc - dn, q.z - q.tz * (b + 8)), Q, new V3(sc, sc, sc * 1.3)),
-        );
-      }
-      this.neck.count = 24;
-      this.neck.instanceMatrix.needsUpdate = true;
-      return;
-    }
-    if (g.race.chase) {
-      const q = g.chase;
-      head.visible = !!q || !!g.fly;
-      if (!head.visible) {
-        this.neck.count = 0;
-        return;
-      }
-      if (g.fly) {
-        const u = g.state === 'over' ? 1 : smooth(0.9, 2.2, g.stateT);
-        head.visible = u > 0.02;
-        place(g.b, t.len - 150, 0, 0, P);
-        this.basis(head, P);
-        head.position.y += -120 + 150 * u + Math.sin(now * 1.3) * 2;
-        jaw.rotation.x = -0.12;
-        this.neck.count = 0;
-        return;
-      } // she has had her fun, and watches you go
-      const end = t.tags.throat[0];
-      let s: number, up: number, open: number;
-      if (q!.on) {
-        s = this.I.S - 26 - q!.gap;
-        up = (21 + 12 * smooth(20, 95, q!.gap)) * sc + 2;
-        open = 0.5 + 0.35 * smooth(80, 20, q!.gap) + Math.sin(now * 5) * 0.06;
-        place(g.b, Math.max(2, s), 0, up, P);
-        this.basis(head, P);
-        this.mouthT = 0;
-        L.position.copy(head.position);
-        L.intensity = 60 * smooth(90, 20, q!.gap);
-      } else {
-        // over your head, down the road, and round with her mouth open
-        this.mouthT += dt;
-        const u = smooth(0, 1.9, this.mouthT),
-          s1 = end + 16;
-        s = this.I.S - 30 + (s1 - this.I.S + 30) * u;
-        up = 33 * sc + 2 + 34 * Math.sin(u * PI) - 5 * sc * u;
-        open = 0.5 + 0.3 * smooth(0.5, 1, u);
-        place(g.b, clamp(s, 2, t.len - 6), 0, up, P);
-        this.basis(head, P);
-        head.rotateY(PI * smooth(0.45, 0.8, u));
-        head.rotateX(0.34 * smooth(0.6, 1, u));
-        L.position.copy(head.position).addScaledVector(this.A.set(P.nx, P.ny, P.nz), -16);
-        L.intensity = 320 * smooth(0.5, 1, u);
-        if (this.I.S > end - 36 * sc) {
-          head.visible = false;
-          this.neck.count = 0;
-          this.trail = [];
-        }
-      }
-      jaw.rotation.x = -open;
-      if (!head.visible) {
-        this.neck.count = 0;
-        return;
-      }
-      const M = new THREE.Matrix4().compose(head.position.clone(), head.quaternion.clone(), new V3(sc, sc, sc));
-      this.trail.unshift(M);
-      if (this.trail.length > 230) this.trail.pop();
-      let c = 0;
-      for (let i = 6; i < this.trail.length && c < 46; i += 5) {
-        const m = this.trail[i].clone();
-        m.multiply(new THREE.Matrix4().makeTranslation(0, -14, 8));
-        this.neck.setMatrixAt(c++, m);
-      }
-      this.neck.count = q!.on ? 0 : c;
-      this.neck.instanceMatrix.needsUpdate = true;
-      return;
-    }
-    head.visible = true;
-    this.neck.count = 0;
-    const out = g.state === 'over' && g.fly ? 1 : g.state === 'leap' ? smooth(0.42, 1.05, g.stateT) : 0;
-    place(g.b, t.len - 66 + 59 * out, 0, 0, P);
-    this.basis(head, P);
-    head.position.addScaledVector(this.B.set(P.nx, P.ny, P.nz), -11 * (1 - out));
-    const near = g.fly ? 1 : this.skin.uRoar.value;
-    jaw.rotation.x =
-      g.state === 'leap'
-        ? -0.75 * smooth(0, 0.7, g.stateT) * (g.stateT > 1.1 ? Math.max(0, 1 - (g.stateT - 1.1) * 16) : 1) - 0.04
-        : -0.1 - near * 0.4;
-  }
-
-  // ---------------------------------------------------------------- loose things: smoke, sparks, chips, rings
-  private spawn(p: Pool, o: Partial<Bit> & { x: number; y: number; z: number; vx: number; vy: number; vz: number }) {
-    if (p.l.length >= p.cap) p.l.shift();
-    p.l.push({ t: 0, life: 0.6, r: 0.4, g: 0, drag: 1.5, sx: 0, rx: 12, ry: 9, ...o });
-  }
-  private pools(dt: number) {
-    const { M, Q, A, C, E } = this,
-      cam = this.eye.cam.position;
-    for (const p of [this.smoke, this.hot, this.chips]) {
-      let k = 0;
-      for (const o of p.l) {
-        o.t += dt;
-        const u = o.t / o.life;
-        if (u >= 1) continue;
-        const d = Math.exp(-o.drag * dt);
-        o.vx *= d;
-        o.vy = o.vy * d - o.g * dt;
-        o.vz *= d;
-        o.x += o.vx * dt;
-        o.y += o.vy * dt;
-        o.z += o.vz * dt;
-        const near = clamp((Math.hypot(o.x - cam.x, o.y - cam.y, o.z - cam.z) - 2.2) / 6, 0, 1),
-          sz = near * (p.soft ? o.r * Math.min(1, u * 7) * (1 + u * 1.5) * Math.pow(1 - u, 0.7) : o.r * (1 - u * u));
-        if (o.sx) {
-          A.set(o.vx, o.vy, o.vz);
-          const l = A.length() || 1;
-          Q.setFromUnitVectors(C.set(0, 0, 1), A.divideScalar(l));
-          M.compose(A.set(o.x, o.y, o.z), Q, C.set(sz * 0.6, sz * 0.6, sz + Math.min(1.1, l * o.sx * 0.55) * near));
-        } else
-          M.compose(
-            A.set(o.x, o.y, o.z),
-            Q.setFromEuler(E.set(p === this.chips ? o.t * o.rx : 0, p === this.chips ? o.t * o.ry : 0, 0)),
-            C.set(sz, sz, sz),
-          );
-        p.m.setMatrixAt(k++, M);
-      }
-      p.l = p.l.filter((o) => o.t < o.life);
-      p.m.count = k;
-      p.m.instanceMatrix.needsUpdate = true;
-    }
-  }
-  private ring(p: Spot, flat: boolean, size: number, life = 0.45, kv = 0) {
-    const r = this.rings[this.ringI++ % 6];
-    r.t = 0;
-    r.v = [p.tx * kv, p.ty * kv, p.tz * kv];
-    r.life = life;
-    r.size = size;
-    r.o.visible = true;
-    r.o.position.set(p.x, p.y, p.z);
-    if (flat) this.M.makeBasis(this.A.set(p.bx, p.by, p.bz), this.B.set(p.tx, p.ty, p.tz), this.C.set(p.nx, p.ny, p.nz));
-    else this.M.makeBasis(this.A.set(p.bx, p.by, p.bz), this.B.set(p.nx, p.ny, p.nz), this.C.set(-p.tx, -p.ty, -p.tz));
-    r.o.quaternion.setFromRotationMatrix(this.M);
-  }
-  private drawRings(dt: number) {
-    for (const q of this.rings) {
-      q.t += dt;
-      const u = q.t / q.life;
-      if (u >= 1) {
-        q.o.visible = false;
-        continue;
-      }
-      q.o.position.x += q.v[0] * dt;
-      q.o.position.y += q.v[1] * dt;
-      q.o.position.z += q.v[2] * dt;
-      q.o.scale.setScalar(q.size * (0.15 + 0.85 * (1 - (1 - u) ** 3)));
-      q.u.value = 1 - u * u;
-    }
-  }
-  private burst(
-    p: Spot,
-    n: number,
-    o: { pool?: Pool; v?: number; up?: number; kv?: number; r?: number; life?: number; sx?: number; drag?: number; g?: number } = {},
-  ) {
-    for (let i = 0; i < n; i++) {
-      const a = R0() * 6.283,
-        u = (o.v ?? 12) * (0.4 + R0() * 0.8),
-        b = Math.cos(a) * u,
-        t = Math.sin(a) * u + (o.kv ?? 0),
-        up = (o.up ?? 5) * R0();
-      this.spawn(o.pool ?? this.smoke, {
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        vx: p.bx * b + p.tx * t + p.nx * up,
-        vy: p.by * b + p.ty * t + p.ny * up,
-        vz: p.bz * b + p.tz * t + p.nz * up,
-        r: o.r ?? 0.7,
-        life: (o.life ?? 0.7) * (0.6 + R0() * 0.6),
-        sx: o.sx ?? 0,
-        drag: o.drag ?? 2,
-        g: o.g ?? 0,
-      });
-    }
-  }
-
   // ---------------------------------------------------------------- what just happened
   on(e: Ev, g: Game) {
-    const { eye, hot, chips } = this,
+    const { eye, bits } = this,
+      { hot, chips } = bits,
       here = (y = 0.3) => carSpot(g, g.S, -g.d * SIDE, g.h + y, spot(), g.hop ? g.hop.t / g.hop.T : undefined),
       there = (r: Rival, y = 1) => place(g.b, r.s, -r.d * SIDE, r.h + y),
       vd = g.vd;
@@ -963,7 +639,7 @@ export class TeethScene {
         this.sqV -= 2.6;
         break;
       case 'tier':
-        this.burst(here(0.4), 8 + e.tier * 5, {
+        bits.burst(here(0.4), 8 + e.tier * 5, {
           pool: hot,
           v: 9 + e.tier * 3,
           up: 9,
@@ -982,9 +658,9 @@ export class TeethScene {
         b.x -= b.tx * 2;
         b.y -= b.ty * 2;
         b.z -= b.tz * 2;
-        this.ring(b, false, 1.7 + e.tier, 0.34, vd * 0.93);
-        this.ring(here(0.1), true, 6 + e.tier * 4, 0.5, vd * 1.25);
-        this.burst(b, 14 * e.tier, { pool: hot, v: 8 + e.tier * 5, up: 6, r: 0.13, life: 0.45, sx: 0.025, kv: vd * 0.35, g: 8 });
+        bits.ring(b, false, 1.7 + e.tier, 0.34, vd * 0.93);
+        bits.ring(here(0.1), true, 6 + e.tier * 4, 0.5, vd * 1.25);
+        bits.burst(b, 14 * e.tier, { pool: hot, v: 8 + e.tier * 5, up: 6, r: 0.13, life: 0.45, sx: 0.025, kv: vd * 0.35, g: 8 });
         eye.jolt(0.1 + 0.07 * e.tier);
         eye.kick = 0.55 + 0.35 * e.tier;
         this.sqV -= 1.5 + e.tier;
@@ -996,41 +672,50 @@ export class TeethScene {
           this.slingDir = Math.sign(g.d - (g.rivals[g.towing]?.d ?? 0)) || 1;
         }
         const b = here(1);
-        this.ring(b, false, 3, 0.34, vd * 0.95);
-        this.burst(b, 18, { pool: hot, v: 14, up: 6, r: 0.13, life: 0.4, sx: 0.025, kv: vd * 0.4, g: 8 });
+        bits.ring(b, false, 3, 0.34, vd * 0.95);
+        bits.burst(b, 18, { pool: hot, v: 14, up: 6, r: 0.13, life: 0.4, sx: 0.025, kv: vd * 0.4, g: 8 });
         eye.kick = 0.8;
         eye.jolt(0.16);
         this.sqV -= 2.5;
         break;
       }
+      case 'spring': {
+        this.springT = 0.6;
+        bits.ring(here(0.1), true, e.clean ? 20 : 12, 0.55, vd * 0.9);
+        bits.burst(here(0.3), e.clean ? 30 : 14, { pool: hot, v: 13, up: 16, r: 0.14, life: 0.5, sx: 0.025, kv: vd * 0.7, g: 16 });
+        eye.jolt(e.clean ? 0.3 : 0.18);
+        eye.kick = e.clean ? 1 : 0.6;
+        this.sqV += 7;
+        break;
+      }
       case 'spin':
-        this.burst(here(0.2), 34, { v: 13, up: 5, r: 0.8, kv: vd * 0.5 });
+        bits.burst(here(0.2), 34, { v: 13, up: 5, r: 0.8, kv: vd * 0.5 });
         eye.jolt(0.45);
         this.sqV -= 4;
         break;
       case 'side':
-        this.burst(here(0.3), 20, { pool: hot, v: 12, up: 8, r: 0.14, life: 0.4, sx: 0.02, kv: vd * 0.7, g: 12 });
+        bits.burst(here(0.3), 20, { pool: hot, v: 12, up: 8, r: 0.14, life: 0.4, sx: 0.02, kv: vd * 0.7, g: 12 });
         break;
       case 'land': {
         const k = Math.min(1.4, e.v / 34);
         eye.jolt(0.32 * k);
         this.sqV -= 5.5 * k;
         const p = here(0.2);
-        this.burst(p, (8 + 18 * k) | 0, { v: 9 + 8 * k, up: 3, r: 0.5 + 0.3 * k, kv: vd * 0.55 });
+        bits.burst(p, (8 + 18 * k) | 0, { v: 9 + 8 * k, up: 3, r: 0.5 + 0.3 * k, kv: vd * 0.55 });
         if (e.big) {
-          this.ring(p, true, 24, 0.6, vd * 1.1);
-          this.burst(p, 26, { pool: chips, v: 18, up: 18, r: 0.35, life: 0.9, g: 26, kv: vd * 0.6 });
+          bits.ring(p, true, 24, 0.6, vd * 1.1);
+          bits.burst(p, 26, { pool: chips, v: 18, up: 18, r: 0.35, life: 0.9, g: 26, kv: vd * 0.6 });
           eye.jolt(0.6);
         }
         break;
       }
       case 'dot':
-        this.burst(place(g.b, e.q.s, -e.q.d * SIDE, 0.5), 3, { pool: hot, v: 5, up: 9, r: 0.1, life: 0.3, sx: 0.015, kv: vd * 0.75 });
+        bits.burst(place(g.b, e.q.s, -e.q.d * SIDE, 0.5), 3, { pool: hot, v: 5, up: 9, r: 0.1, life: 0.3, sx: 0.015, kv: vd * 0.75 });
         this.skin.mark(g.t);
         break;
       case 'ring':
-        this.ring(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), false, 9, 0.4, vd * 0.6);
-        this.burst(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), 16, {
+        bits.ring(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), false, 9, 0.4, vd * 0.6);
+        bits.burst(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), 16, {
           pool: hot,
           v: 16,
           up: 4,
@@ -1045,37 +730,37 @@ export class TeethScene {
         eye.jolt(0.16);
         break;
       case 'rland':
-        this.burst(there(e.r, 0.2), 8, { v: 8, up: 3, r: 0.6, kv: e.r.v * 0.5 });
+        bits.burst(there(e.r, 0.2), 8, { v: 8, up: 3, r: 0.6, kv: e.r.v * 0.5 });
         break;
       case 'toss':
-        this.burst(there(e.r, 0.2), 12, { v: 10, up: 8, r: 0.6, kv: e.r.v * 0.5 });
-        this.ring(there(e.r, 0.2), true, 12, 0.45);
+        bits.burst(there(e.r, 0.2), 12, { v: 10, up: 8, r: 0.6, kv: e.r.v * 0.5 });
+        bits.ring(there(e.r, 0.2), true, 12, 0.45);
         break;
       case 'knock': {
         const p = there(e.r, 0.9);
         eye.jolt(e.big ? 0.55 : 0.22);
         this.knockT = e.big ? 0.45 : 0.2;
-        this.burst(p, e.big ? 34 : 10, { pool: hot, v: 20, up: 14, r: 0.16, life: 0.5, sx: 0.03, kv: vd * 0.8, g: 14 });
+        bits.burst(p, e.big ? 34 : 10, { pool: hot, v: 20, up: 14, r: 0.16, life: 0.5, sx: 0.03, kv: vd * 0.8, g: 14 });
         if (e.big) {
-          this.ring(p, false, 9, 0.4);
-          this.burst(p, 16, { pool: chips, v: 14, up: 18, r: 0.3, life: 0.8, g: 26, kv: vd * 0.8 });
+          bits.ring(p, false, 9, 0.4);
+          bits.burst(p, 16, { pool: chips, v: 14, up: 18, r: 0.3, life: 0.8, g: 26, kv: vd * 0.8 });
         }
         break;
       }
       case 'fall':
-        this.burst(here(0), 20, { pool: chips, v: 10, up: 12, r: 0.4, life: 0.8, g: 26, kv: vd * 0.4 });
+        bits.burst(here(0), 20, { pool: chips, v: 10, up: 12, r: 0.4, life: 0.8, g: 26, kv: vd * 0.4 });
         eye.jolt(0.5);
         break;
       case 'back':
         this.sqV -= 5;
-        this.burst(here(0.2), 16, { v: 10, up: 3, r: 0.6, kv: vd * 0.5 });
+        bits.burst(here(0.2), 16, { v: 10, up: 3, r: 0.6, kv: vd * 0.5 });
         break;
       case 'rfall':
-        this.burst(there(e.r, 0), 14, { pool: chips, v: 9, up: 10, r: 0.35, life: 0.7, g: 26, kv: e.r.v * 0.4 });
+        bits.burst(there(e.r, 0), 14, { pool: chips, v: 9, up: 10, r: 0.35, life: 0.7, g: 26, kv: e.r.v * 0.4 });
         break;
       case 'hop':
-        this.burst(here(-1), 26, { pool: chips, v: 14, up: 12, r: 0.4, life: 0.9, g: 24, kv: vd * 0.4 });
-        this.ring(here(0), false, 12, 0.5, vd * 0.5);
+        bits.burst(here(-1), 26, { pool: chips, v: 14, up: 12, r: 0.4, life: 0.9, g: 24, kv: vd * 0.4 });
+        bits.ring(here(0), false, 12, 0.5, vd * 0.5);
         eye.jolt(0.25);
         this.sqV += 4;
         break;
@@ -1084,8 +769,8 @@ export class TeethScene {
         const f = g.fly!,
           l = Math.hypot(f.vx, f.vz),
           p: Spot = { ...f, x: f.x - (f.vx / l) * 11, y: f.y - 2, z: f.z - (f.vz / l) * 11, nx: 0, ny: 1, nz: 0 };
-        this.burst(p, 26, { v: 24, up: 14, r: 1.1, kv: 26 });
-        this.burst(p, 22, { pool: hot, v: 24, up: 16, r: 0.16, life: 0.6, sx: 0.03, kv: 26, g: 10 });
+        bits.burst(p, 26, { v: 24, up: 14, r: 1.1, kv: 26 });
+        bits.burst(p, 22, { pool: hot, v: 24, up: 16, r: 0.16, life: 0.6, sx: 0.03, kv: 26, g: 10 });
         break;
       }
       case 'roar':
@@ -1096,20 +781,20 @@ export class TeethScene {
           this.spatT = 1.5;
           eye.reset(12);
           this.skin.mark(g.t);
-          this.trail = [];
+          this.her.letGo();
         }
         break;
       case 'mouth':
         eye.jolt(0.4);
-        this.trail = [];
+        this.her.letGo();
         break;
       case 'pass':
         eye.jolt(0.1);
         break;
       case 'leap':
         eye.shake = 0;
-        this.burst(here(0.3), 30, { v: 20, up: 12, r: 1 });
-        this.ring(here(1), false, 14, 0.6);
+        bits.burst(here(0.3), 30, { v: 20, up: 12, r: 1 });
+        bits.ring(here(1), false, 14, 0.6);
         break;
     }
   }

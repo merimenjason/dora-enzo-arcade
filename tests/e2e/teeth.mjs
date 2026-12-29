@@ -245,6 +245,38 @@ try {
     await p.waitForTimeout(120);
     await shot('spin');
   }
+  // ---- the glowing crest, by hand, and the car stays on the picture all the way over it
+  {
+    await H((h) => h.race(2, 3, {}));
+    await until((h) => h.g.state === 'play' && h.g.time > 0.5);
+    const c = await H((h) => h.g.t.crests[0]);
+    await H((h) => {
+      window.__low = 0;
+      const f = () => {
+        if (h.g.index !== 2) return;
+        if (h.g.pit <= 0) window.__low = Math.max(window.__low, h.scene.carAt(0.6).y);
+        requestAnimationFrame(f);
+      };
+      f();
+    });
+    await put(c - 75);
+    await until((h) => /Space/.test(document.querySelector('.rt-cue').textContent) && +document.querySelector('.rt-cue').style.opacity === 1, null, 1500);
+    ok(true, 'the first crest says which key');
+    await until((h, c) => h.g.S > c - 26, c, 4000);
+    await p.keyboard.down('Space');
+    await until((h) => h.g.stats.springs === 1, null, 1500);
+    await p.keyboard.up('Space');
+    ok(await H((h) => h.g.stats.slides === 0), 'Space on the gold springs, and does not slide');
+    await until((h) => h.g.h > 6, null, 2000);
+    await shot('spring');
+    await until((h) => h.g.stats.rings > 0, null, 2000);
+    ok(true, 'and it goes through the rings');
+    await until((h, c) => h.g.S > c + 130 && h.g.h < 0.2, c, 6000);
+    const low = await p.evaluate(() => window.__low);
+    ok(low < 0.86, `the car never drops out of the picture: ${low.toFixed(2)}`);
+    await H((h) => h.race(0, 3, {}));
+    await until((h) => h.g.state === 'play' && h.g.time > 0.5);
+  }
   // ---- pause and everything on it ----
   await press('Escape');
   ok((await screen()) === 'pause', 'Esc pauses');

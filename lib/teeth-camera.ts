@@ -41,6 +41,8 @@ export class Eye {
   private C = new V3();
   private F = spot();
   private G = spot();
+  private H = spot();
+  private q = new THREE.Quaternion();
   private lc = new V3();
   private ll = new V3();
   private flew = false;
@@ -149,6 +151,13 @@ export class Eye {
     cam.up.copy(this.up);
     cam.lookAt(lv);
     this.roll += ((g.drift ? g.drift * 0.035 : 0) - this.roll) * ek(5, dt);
+    // the car never drops out of the bottom of the picture: past six tenths of the way down, the eye tips after it
+    if (this.dip < 0.98 && !g.hop) {
+      const c = place(g.b, I.S, -I.d * SIDE, I.h + I.lift, this.H);
+      A.set(c.x, c.y, c.z).sub(cam.position).applyQuaternion(this.q.copy(cam.quaternion).invert());
+      const low = Math.atan2(-A.y, -A.z) - Math.atan(0.6 * Math.tan((this.fov * Math.PI) / 360));
+      if (low > 0 && A.z < 0) cam.rotateX(-low * (1 - this.dip));
+    }
     cam.rotateZ(this.roll * (wild ? 1 : 0.6));
     const f = wild ? 62 + speedK * 13 + bo * (7 + g.boostN * 2.5) : 64 + speedK * 7 + bo * (2.5 + g.boostN);
     this.fov += (f - this.fov) * ek(f > this.fov ? (wild ? 8 : 4) : wild ? 2.8 : 2, dt);
@@ -158,7 +167,7 @@ export class Eye {
   walk(at: Spot, dt: number, now: number) {
     this.k += (this.show - this.k) * ek(this.show > this.k ? 20 : 3.4, dt);
     if (this.k < 0.004) return;
-    const { cam, A, B, C, lv } = this,
+    const { cam, A, B, C } = this,
       k = this.k,
       an = Math.PI + (0.62 + Math.sin(now * 0.23) * 0.3 - Math.PI) * smooth(0, 1, k),
       d = 7.4,
@@ -171,8 +180,7 @@ export class Eye {
       at.y + at.ty * ca + at.by * sa + at.ny * up,
       at.z + at.tz * ca + at.bz * sa + at.nz * up,
     );
-    C.copy(lv).sub(cam.position).normalize();
-    const f = C.clone();
+    const f = cam.getWorldDirection(C).clone();
     cam.position.lerp(A, w);
     B.set(at.x + at.nx * 1.5, at.y + at.ny * 1.5, at.z + at.nz * 1.5).sub(cam.position);
     const off = B.length() * 0.2 * k;

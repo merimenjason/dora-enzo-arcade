@@ -151,7 +151,7 @@ export function track(road: readonly Stretch[], flip = 1): Track {
     if (o.hole) holes.push({ s0: s + 8, s1: s + L - 8, side: flip * o.hole });
     if (abs(deg) >= 55 && !o.loop) {
       bends.push([s, s + L, sign(k), abs(k)]);
-      if (!o.hole) for (let q = 0.18; q < 0.92; q += 13 / L) dot(s + q * L, sign(k) * 2.1);
+      if (!o.hole) for (let q = 0.18; q < 0.92; q += 13 / L) dot(s + q * L, sign(k) * (o.wet ? 3.4 * smooth(0.95, 0.3, q) - 0.8 : 2.1)); // on wet scales they show the way: in close early, then let it run wide
     }
     if (o.hole)
       for (let q = 0.05; q < 0.95; q += 13 / L) dot(s + q * L, -flip * o.hole * 2.6); // the coins always lie on what is left of the road

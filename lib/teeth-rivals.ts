@@ -3,7 +3,7 @@
 // behind, so that there is company the whole way, but over the last stretch each drives his own race.
 import { CAST, type Driver, type Who } from './teeth-world.js';
 import { DS, PI, TICK, abs, clamp, cos, humpBend, kAt, lerpAt, max, min, nodeAt, sign, sin, smooth } from './teeth-road.js';
-import { CRUISE, push, type Ev, type Game } from './teeth-game.js';
+import { CRUISE, push, type Ev, type Game } from './teeth-state.js';
 
 export interface Rival {
   i: number;
