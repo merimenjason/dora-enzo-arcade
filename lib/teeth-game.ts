@@ -137,7 +137,7 @@ function drive(g: Game, inp: Input) {
   if (!inp.x && !g.drift && g.spin <= 0) g.psi -= clamp(g.psi, -0.5, 0.5) * DT * 0.25; // hands off: it settles along the road, so slowly that letting go never feels like being steered
   g.psi = clamp(g.psi, -1.25, 1.25); if (g.hop) { g.h = 0; g.vh = 0; return; }
   // ---- light over the crests, heavy in the hollows; a rolling road holds on to you
-  if (g.pit > 0) { g.pit -= DT; const u = 1 - g.pit / 0.95; g.h = u < 0.45 ? -9 * sin((u / 0.45) * PI * 0.5) : -9 + 12 * smooth(0.45, 0.85, u) - 3 * smooth(0.85, 1, u); g.d += (g.spinDir * 2.2 - g.d) * DT * 4; if (g.pit <= 0) { g.h = 0.01; g.vh = 0; ev(g, { type: 'back' }); } return; }
+  if (g.pit > 0) { g.pit -= DT; const u = 1 - g.pit / 0.95; g.h = u < 0.45 ? -6 * sin((u / 0.45) * PI * 0.5) : -6 + 9 * smooth(0.45, 0.85, u) - 3 * smooth(0.85, 1, u); if (u > 0.66) g.d += (g.spinDir * 2.2 - g.d) * DT * 16; /* down the hole, up out of it, and only then across to the road that is left */ if (g.pit <= 0) { g.h = 0.01; g.vh = 0; ev(g, { type: 'back' }); } return; }
   const glued = t.vein[i] || cos(t.bank[i]) < 0.7, kn = lerpAt(b.kn, g.S) * g.vd * g.vd + humpBend(b, g.S, g.vd), fan = level(g, 'fan') ? 0.66 : 1, acc = glued ? -60 : (-40 - max(0, g.h - 2.5) * 9) * (g.h > 0.4 ? fan : 1) - kn; g.press = clamp(kn / 60, -1, 2);
   if (g.h > 0 || g.vh > 0 || acc > 0) {
     g.vh += acc * DT; g.h += g.vh * DT; if (g.h > 0.25) { g.air += DT; g.stats.airT += DT; }
