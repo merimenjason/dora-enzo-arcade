@@ -17,6 +17,7 @@ const hyp = Math.hypot, r1 = (a = 1) => (Math.random() * 2 - 1) * a;
 export function spring(v: number, s: number, to: number, w: number, z: number, d: number): [number, number] { const n = Math.max(1, Math.ceil(d / 0.008)); d /= n; for (let i = 0; i < n; i++) { s += ((to - v) * w * w - 2 * z * w * s) * d; v += s * d; } return [v, s]; }
 export type View = 'title' | 'play' | 'replay' | 'card';
 
+const far0 = (v: T.Vector3, g: Game) => new T.Vector3((v.x + g.bx) / 2, Math.min(9, v.y * 0.8), Math.max(-14, (v.z + g.bz) / 2));
 export class HalleyScene {
   backend: 'webgpu' | 'webgl2'; shakeOn = true; flash = 0; view: View = 'title'; hints = false; readonly fx = new Fx(); readonly court = new Court(); readonly cast = new Actors(this.fx);
   private scene = new T.Scene(); private cam = new T.PerspectiveCamera(41, 1.6, 0.5, 420); private pipe: T.RenderPipeline; private moon = new T.DirectionalLight('#d6e2f6', 2.1); private fill = new T.HemisphereLight('#a5b6d2', '#3a404d', 1.35); private glow = new T.PointLight('#ff7a20', 60, 0, 1.7); private rimL = new T.DirectionalLight('#bcd0ff', 0.9);
@@ -107,13 +108,14 @@ export class HalleyScene {
   private camera(g: Game, dt: number, hot: number, alive: boolean) {
     const c = this.c, b = g.b, now = this.now, { A, P, cam } = this; [c.kx, c.kvx] = spring(c.kx, c.kvx, 0, 22, 0.5, dt); [c.ky, c.kvy] = spring(c.ky, c.kvy, 0, 22, 0.5, dt); [c.punch, c.pv] = spring(c.punch, c.pv, 0, 16, 0.55, dt); c.sh = Math.max(0, c.sh - dt * 2.1); const s = this.shakeOn ? c.sh * c.sh * 0.4 + (hot > 0.55 && b.f ? (hot - 0.55) * 0.045 : 0) : 0, k = (r: number) => 1 - Math.exp(-r * dt);
     c.x += (g.p.x * 0.24 + (b.vis ? this.comet.position.x * 0.07 : 0) - c.x) * k(4); c.h += (Math.min(1, hot) * (alive ? 1 : 0.3) - c.h) * k(2.4); const brace = b.hold?.who === 0 && b.hold.brace ? 1 : 0; c.brace += (brace - c.brace) * k(brace ? 9 : 4); const far = this.cast.far, end = g.state === 'boom' && ((g.last && g.loser === 1 && g.st > 0.35) || ((g.how === 'fence' || g.how === 'sky' || g.how === 'home') && g.loser === 1 && g.st > 0.12)); c.tilt += ((end ? (g.last || g.how === 'home' || g.how === 'sky' ? 1 : 0.45) : 0) - c.tilt) * k(end ? 3.4 : 4);
-    if (this.view === 'title') { this.eye.set(Math.sin(now * 0.12) * 1.6 + 2.4, 3.6, 15.4); this.look.set(-0.6, 2.7, -6); } else if (this.view === 'replay') { const side = g.loser ? 1 : -1; P.set(8.6 * (b.x > 0 ? -1 : 1) * side, 3.0, side > 0 ? 1.5 : 1.0); this.eye.lerp(P, k(3)); A.set(b.x * 0.7, Math.max(1.1, Math.min(6, b.y * 0.8)), b.z * 0.85); this.look.lerp(A, k(7)); }
+    if (this.view === 'title') { this.eye.set(Math.sin(now * 0.12) * 1.6 + 2.4, 3.6, 15.4); this.look.set(-0.6, 2.7, -6); } else if (this.view === 'replay') { P.set(9.6 * this.wing, 3.4, 2.6); this.eye.lerp(P, k(3)); if (g.state === 'boom') A.copy(far0(this.cast.far, g)); else A.set(b.x * 0.6, clamp(b.y * 0.7, 1.2, 4.5), b.z * 0.75 - 0.6); this.look.lerp(A, k(g.state === 'boom' ? 5 : 7)); }
     else { P.set(c.x, 8.8 - c.h * 0.9 - c.brace * 2.6, 18.9 - c.h * 0.7 + c.punch * 0.55 - c.brace * 1.2); A.set(c.x * 0.75, 1.55 + c.h * 0.35 - c.brace * 1.9 - (this.view === 'card' ? 3.2 : 0), -1); if (c.tilt > 0.001) A.lerp(this.P2.set(far.x, far.y, far.z), Math.min(0.85, c.tilt)); const q = k(this.view === 'card' ? 4 : 16); this.eye.lerp(P, q); this.look.lerp(A, q); }
     cam.position.copy(this.eye); cam.position.x += c.kx * 0.12 + Math.sin(now * 71) * s; cam.position.y += c.ky * 0.06 + Math.sin(now * 93 + 1) * s; A.copy(this.look); A.x += c.kx * 0.05; cam.lookAt(A); cam.rotateZ(c.kx * 0.004 + Math.sin(now * 57) * s * 0.03);
   }
   private P2 = new T.Vector3();
   cut() { this.eye.set(this.c.x, 8.8, 18.9); this.look.set(this.c.x * 0.75, 1.55, -1); }
-  side(g: Game) { this.eye.set(8.6 * (g.b.x > 0 ? -1 : 1), 3, 1.5); this.look.set(g.b.x, 1.4, g.b.z); }
+  side(g: Game) { this.wing = g.r.x > 0 ? -1 : 1; this.eye.set(9.6 * this.wing, 3.4, 2.6); this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6); }
+  private wing = 1;
   /** the seconds of a point's ending, for whoever has to wait for it */
   static endTime = endTime;
   async warm(g: Game) { const vis = [this.spot, this.mark, this.tip, this.trail, ...this.cast.all()]; this.trail.count = 1; for (let i = 0; i < 4; i++) { this.render(g, 0.001); this.fx.prime(true); for (const v of vis) v.visible = true; if (!i) await this.r.compileAsync(this.scene, this.cam); this.pipe.render(); await new Promise(requestAnimationFrame); } this.fx.prime(false); this.trail.count = 0; }
