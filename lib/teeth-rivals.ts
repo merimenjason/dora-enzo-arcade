@@ -16,7 +16,7 @@ const headStart = (g: Game, i: number) => { const n = g.race.foes.length; return
 const caughtBy = (g: Game, i: number) => { const n = g.race.foes.length; return n > 1 ? 0.8 - (i / (n - 1)) * 0.62 : 0.34; };
 
 export function makeRivals(g: Game): Rival[] {
-  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: (g.race.pace - i * (g.race.spread ?? 0)) * (1 - 0.01 * g.ease), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
+  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: (g.race.pace - i * (g.race.spread ?? 0)) * (1 - 0.012 * g.ease), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
     out: 0, spin: 0, tumble: 1, wob: 0, boost: 0, fan: 1, look: 0, cool: 0, talk: 0, pit: 0, purse: 0, seat: n > 1 ? (i % 2 ? 1 : -1) * (1 + (i % 3)) : 0, drafting: 0, phase: i * 2.1, done: 0, off: 0, gone: false }));
 }
 
@@ -31,6 +31,7 @@ export function rivals(g: Game, dt = TICK) {
     // ---- how fast: a pace of its own, less where it is weak
     let v = base; if (W.bends && bend) v *= 1 - W.bends; if (W.dark && t.wet[node]) v *= 1 - W.dark; if (W.watched && gap > 0 && gap < 24) v *= 1 - W.watched;
     const end = smooth(last - 200, last, g.S); const plan = headStart(g, r.i) * (1 - smooth(0.02, caughtBy(g, r.i), g.S / t.len)), off = gap - plan; if (gap > 0) v *= 1 - (0.14 - 0.095 * end) * smooth(10, 90, off) + 0.07 * (1 - end) * smooth(6, 50, -off); else v *= 1 + (0.19 - 0.15 * end) * smooth(6, 70, -gap);
+    if (g.race.tease) v *= 1 + 0.16 * smooth(0.22, 0.3, prog) * (1 - smooth(0.55, 0.62, prog)) * (1 - smooth(4, 22, gap)); // the first race: he comes back at you once, half way, and you catch him again
     if (g.time < 7) v *= 0.96; if (g.rivals.length > 1 && g.time < 14) v *= 0.985;
     if (r.boost > 0) { r.boost -= dt; v += 9; } if (bend && !r.seat) r.phase += dt * 0.2;
     // ---- where across the road
