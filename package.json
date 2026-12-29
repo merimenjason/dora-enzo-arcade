@@ -6,6 +6,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "test:halley": "tsc lib/halley-actors.ts lib/halley-bot.ts lib/halley-court.ts lib/halley-figures.ts lib/halley-fx.ts lib/halley-game.ts lib/halley-rivals.ts lib/halley-save.ts lib/halley-scene.ts lib/halley-sound.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck --strict && node tests/halley.mjs && node tests/halley-bot.mjs --assert --n=16",
+    "bot:halley": "tsc lib/halley-actors.ts lib/halley-bot.ts lib/halley-court.ts lib/halley-figures.ts lib/halley-fx.ts lib/halley-game.ts lib/halley-rivals.ts lib/halley-save.ts lib/halley-scene.ts lib/halley-sound.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck --strict && node tests/halley-bot.mjs --n=60 --who=0,1,2,3,4,5,6,7,8 --ends && node tests/halley-bot.mjs --road --bots=slow,casual,good",
+    "test:e2e:halley": "node tests/e2e/halley.mjs",
     "test:black-ice": "tsc lib/black-ice-bot.ts lib/black-ice-figures.ts lib/black-ice-game.ts lib/black-ice-grid.ts lib/black-ice-iron.ts lib/black-ice-scene.ts lib/black-ice-stages.ts lib/black-ice-view.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/black-ice-grid.mjs && node tests/black-ice.mjs --quick && node tests/black-ice-bot.mjs --n=2 && node tests/black-ice-view.mjs --n=2",
     "test:teeth": "sh scripts/teeth-compile.sh && node tests/teeth.mjs && node tests/teeth-steer.mjs",
     "bot:teeth": "sh scripts/teeth-compile.sh && node tests/teeth-bot.mjs",

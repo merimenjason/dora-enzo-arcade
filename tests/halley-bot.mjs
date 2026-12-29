@@ -8,7 +8,7 @@ const N = +arg('n', 60), who = arg('who', '0').split(',').map(Number), names = a
 export const skill = (n) => (n in SKILLS ? SKILLS[n] : n === 'away' ? AWAY : LAZY[n]);
 export function match(w, name, seed, k = {}, lost = 0) { const g = create(seed, w, k, lost), b = bot(seed, skill(name)); for (let i = 0; i < 60 * 900 && g.state !== 'over'; i++) { step(g, b(g)); g.ev.length = 0; } return g; }
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1], avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-if (import.meta.url.endsWith(process.argv[1].split('/').pop()) && !process.argv.includes('--road')) for (const w of who) {
+if (import.meta.url.endsWith(process.argv[1].split('/').pop()) && !process.argv.includes('--road') && !process.argv.includes('--assert')) for (const w of who) {
   console.log(`--- ${w + 1} ${RIVALS[w].name} ${Object.keys(kit).join(' ')}`);
   for (const n of names) {
     const G = Array.from({ length: N }, (_, i) => match(w, n, i + 1, kit)), wins = G.filter((g) => g.score[0] >= NEED).length, how = {}, third = [[], [], []]; let pts = 0; const st = {};
@@ -29,4 +29,11 @@ if (process.argv.includes('--road')) for (const n of names) {
   const A = Array.from({ length: N }, (_, i) => road(n, i + 1)), t = A.map((a) => a.time / 60).sort((a, b) => a - b), q = (x) => t[Math.floor(x * (t.length - 1))].toFixed(1); console.log(`road ${n.padEnd(7)} done ${A.filter((a) => a.who >= RIVALS.length).length}/${N} minutes ${q(0.1)} / ${q(0.5)} / ${q(0.9)} matches ${med(A.map((a) => a.tries.reduce((x, y) => x + y, 0)))} coins left ${med(A.map((a) => a.coins))}`);
   RIVALS.forEach((r, w) => { const B = A.filter((a) => a.tries[w]); if (B.length) console.log(`   ${String(w + 1)} ${r.name.padEnd(17)} tries ${avg(B.map((a) => a.tries[w])).toFixed(2)} first try ${Math.round((100 * B.filter((a) => a.tries[w] === 1 && a.who > w).length) / B.length)}% within two ${Math.round((100 * B.filter((a) => a.tries[w] <= 2 && a.who > w).length) / B.length)}%  ${Math.round(avg(B.map((a) => a.secs[w] / a.tries[w])))}s  kit ${avg(B.map((a) => a.had[w])).toFixed(1)}`); });
   console.log('   ' + A[0].spent.join(' '));
+}
+
+// the pass marks a change must not break, on few seeds and with room to spare
+if (process.argv.includes('--assert')) {
+  const HAVE = [0, 2, 2, 3, 4, 5, 6, 7, 7], kitFor = (w) => Object.fromEntries(SHOP.slice(0, HAVE[w]).map((i) => [i.id, true])), rate = (w, n, k = kitFor(w)) => Array.from({ length: N }, (_, i) => match(w, n, i * 7 + 1, k)).filter((g) => g.score[0] >= NEED).length / N, must = (ok, what) => { if (!ok) { console.error('FAILED ' + what); process.exitCode = 1; } else console.log('ok ' + what); };
+  for (const w of [0, 1, 2]) { const r = rate(w, 'slow'); must(1 - (1 - r) ** 2 >= 0.75, `a slow player gets past ${RIVALS[w].name} within two tries (${Math.round(r * 100)}% a try)`); } for (let w = 2; w < RIVALS.length; w++) for (const n of ['middle', 'left', 'right', 'short', 'deep']) { const r = rate(w, n); must(r <= 0.2, `${n} all day does not beat ${RIVALS[w].name} (${Math.round(r * 100)}%)`); }
+  for (let w = 3; w < RIVALS.length; w++) { const c = rate(w, 'casual'), g = rate(w, 'good'); must(c >= 0.2 && c <= 0.95 && g >= 0.7, `${RIVALS[w].name} is a match (casual ${Math.round(c * 100)}%, good ${Math.round(g * 100)}%)`); } const A = Array.from({ length: 8 }, (_, i) => road('casual', i + 1)), t = med(A.map((a) => a.time / 60)); must(A.every((a) => a.who >= RIVALS.length) && t > 18 && t < 45, `the road takes a casual player ${t.toFixed(0)} minutes`);
 }
