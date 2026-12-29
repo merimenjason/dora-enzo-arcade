@@ -29,7 +29,7 @@ sky) and the style sheet.
 
 - `npm run test:teeth`: compiles to `.checks`, the rules, and the steering against Kumori Pass's car on seven kinds of road.
 - `node tests/teeth-bot.mjs [--race=1,2] [--kinds=casual] [--n=8] [--fit=burner:1]`: bots over the road.
-- `node tests/teeth-campaign.mjs [--kind=casual] [--n=3]`: the whole road with one save, buying as it goes.
+- `node tests/teeth-campaign.mjs [--kind=casual] [--n=3] [--wear=new]`: the whole road with one save, buying as it goes.
 - `node tests/teeth-parts.mjs [--race=3] [--n=40]`: what the next part is worth.
 - `BASE_URL=http://localhost:3110 node tests/e2e/teeth.mjs`: real keys, every button, strange saves. Run it muted and alone.
 
@@ -39,6 +39,24 @@ sky) and the style sheet.
   bot's win rate. The bots steer better than most people do, so when in doubt go down, not up.
 - The best rival starts furthest ahead and is meant to be caught by a set share of the road (`headStart`, `caughtBy`). They
   wait a little when far ahead and hurry when behind, less and less over the last stretch.
-- Every loss in a row on the same race makes the others 1 percent slower, up to five. A win ends it.
+- Every loss in a row on the same race makes the others 1.2 percent slower, up to five times. A win ends it.
+- In the first race Slipper comes past once, half way (`tease`), so that there is somebody to catch.
+- `tip` in a race is the part the bots gained most from there. The shelf flags it "Good here". Playing the whole road without
+  ever changing parts takes a casual bot about 12 minutes longer.
 - The jaws in the last race are 3 percent slower after each time they catch you.
 
+
+## What is done
+
+- Twelve races on four serpents, the chase and the ending, four more by day with ghosts and Quicksilver.
+- Eight parts, each seen on the car, two at once, each with a bigger version. Save, settings, pause, cards, road map.
+- Eight rivals with a way of driving, a weakness and something to shout.
+- An animation for each thing the two of them do (`POSES` in `teeth-figures.ts`), blended.
+
+## What is next
+
+1. Let people play it. The bots cannot say whether race 7 to 9 is too hard for hands, or whether the sound is good: nobody has
+   listened to it yet, only checked that it plays.
+2. Paint: the two of them, eight rivals and their cars, four skins and fins, her head, the sky, the parts' pictures.
+3. Rivals only shout in text. Voices, if wanted, hang on the `say` event.
+4. Menu, icon, README, changelog and the arcade's own test lists are untouched on purpose.

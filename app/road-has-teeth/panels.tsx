@@ -23,13 +23,13 @@ export function RoadMap({ save, sel, pick, start }: { save: Save; sel: number; p
 }
 
 /** The shelf: click to buy, click again to put on or take off. Two fit at once. */
-export function Shelf({ save, act }: { save: Save; act: (id: PartId, what: 'main' | 'bigger') => void }) {
+export function Shelf({ save, act, race }: { save: Save; /** the race coming up */ race: number; act: (id: PartId, what: 'main' | 'bigger') => void }) {
   return <div className="rt-shelf">{PARTS.map((p) => {
     const n = save.own[p.id] ?? 0, on = save.fit.includes(p.id), cost = priceOf(save, p.id), won = !!p.from && !n, can = !won && !n && save.coins >= cost, near = !won && !n && !can && cost - save.coins <= 90, up = n === 1 && save.coins >= cost;
-    return <div key={p.id} className={`rt-part${on ? ' on' : ''}${can ? ' can' : ''}${won ? ' shut' : ''}`}>
+    const tip = RACES[race].tip === p.id && !won && !on; return <div key={p.id} className={`rt-part${on ? ' on' : ''}${can ? ' can' : ''}${won ? ' shut' : ''}`}>
       <button type="button" data-f data-part={p.id} aria-disabled={won || (!n && !can)} onClick={() => act(p.id, 'main')}><Glyph id={p.id} /><b>{p.name}{n > 1 ? ' II' : ''}</b><span className="rt-line">{n > 1 ? p.more : p.line}</span>
         <span className="rt-cost">{n ? (on ? 'On the car' : 'Put it on') : won ? `Win it from ${CAST[p.from!].name.replace('Old ', '')}` : can ? `Buy: ${cost}` : near ? `${cost - save.coins} coins to go` : `${cost}`}</span></button>
-      {n === 1 && <button type="button" data-f data-bigger={p.id} className={`rt-bigger${up ? ' can' : ''}`} aria-disabled={!up} title={p.more} onClick={() => act(p.id, 'bigger')}>Bigger: {cost}</button>}
+      {tip && <span className="rt-flag">Good here</span>}{n === 1 && <button type="button" data-f data-bigger={p.id} className={`rt-bigger${up ? ' can' : ''}`} aria-disabled={!up} title={p.more} onClick={() => act(p.id, 'bigger')}>Bigger: {cost}</button>}
     </div>; })}</div>;
 }
 export interface Outcome { index: number; won: boolean; place: number; time: number; coins: number; prize: number; part: PartId | null; record: boolean; best: number; caught: number; dist: number; ended: boolean; says: { who: string; text: string } | null; passed: number }
@@ -42,7 +42,7 @@ export function Result({ o, save, next, go, act, road }: { o: Outcome; save: Sav
       <div className="rt-purse"><b>+{o.coins}</b><span>{o.coins - o.prize} picked up, {o.prize} {o.won ? 'for the win' : 'for trying'}</span><i>{save.coins} coins</i></div></div>
     {won && <div className="rt-won"><Glyph id={won.id} /><span><b>{won.name}: yours.</b> {won.line}.</span></div>}
     {o.ended && <div className="rt-won"><span><b>Four roads by day are open.</b> Quicksilver has been watching you, and would like a word.</span></div>}
-    <Shelf save={save} act={act} />
+    <Shelf save={save} act={act} race={o.won ? next : o.index} />
     <div className="rt-row"><button type="button" data-f data-main className="rt-go" onClick={go}>{o.won ? `Next: ${nx.name}` : 'Again'} <kbd>Space</kbd></button><span className="rt-learn">{o.won ? nx.learn : r.learn}</span><button type="button" data-f className="rt-plain" onClick={road}>Road map</button></div>
   </div>;
 }

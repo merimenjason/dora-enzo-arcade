@@ -10,7 +10,7 @@ export { TICK } from './teeth-road.js';
 export const CRUISE = 27, SPEC: CarSpec = { ...BASE, ratios: BASE.ratios.slice(), drag: 3.6 };
 /** The slide: how fast it fills, the marks for a small, a middling and a full boost, and how long each lasts. Full, it screams for a moment and then the tail steps out. */
 export const SLIDE = { fill: 0.55, marks: [0.33, 0.67, 1], secs: [0, 0.5, 0.95, 1.75], mul: 3.3, scream: 0.62, spin: 0.8 };
-export const TOW = { near: 4.5, far: 27, side: 1.25, fill: 1.15, pull: 2.3 };
+export const TOW = { near: 4.5, far: 27, side: 1.25, fill: 1.15, pull: 3.4 };
 export type Input = { x: number; press: boolean; held: boolean };
 export type Fit = Partial<Record<PartId, number>>;
 export type Ev =
@@ -81,6 +81,7 @@ export function step(g: Game, inp: Input) {
   const i = nodeAt(t, g.S), wet = !!t.wet[i];
   // ---- the slide fills only off a straight. Two wheels up a high wall and it will never step out
   g.walled = !!g.drift && !!t.wall[i] && g.h < 0.3 && -g.d * g.drift > HALF - 0.55;
+  if (g.walled) c.u += (g.charge < 1 ? 5 : 8) * TICK; // the wall carries you: up there a held slide gathers speed
   if (g.drift) {
     const a = abs(slipAngle(c)), round = t.k[i] * g.drift > 0.0015, ty = level(g, 'tyres'), sp = level(g, 'spurs');
     if (g.charge < 1) g.charge = min(1, g.charge + (round && g.h < 1 ? TICK * SLIDE.fill * (1 + 0.45 * ty) * (wet ? 1.25 : 1) * clamp(a / 0.36, 0.25, 1.4) * (g.walled ? 1.35 + 0.8 * max(0, sp - 1) : abs(g.d) > HALF ? (sp ? 0.7 : 0.3) : 1) : 0));
@@ -90,7 +91,7 @@ export function step(g: Game, inp: Input) {
   }
   g.spin = max(0, g.spin - TICK); g.squash *= 0.86; g.boostT = g.boost > 0 ? g.boostT + TICK : 0; g.stats.top = max(g.stats.top, g.vd * 3.6); g.heat = max(g.heat, (0.3 * g.S) / t.len);
   // ---- the vein, down the lowest line of a rolling road
-  const vein = veinAt(b, g.S); g.vein = vein === vein && abs(g.d - vein) < 1.35 && g.h < 0.3 && !g.hop; if (g.vein) { c.u += 2.6 * TICK; g.stats.veinT += TICK; g.heat = min(1, g.heat + 0.012 * TICK); }
+  const vein = veinAt(b, g.S); g.vein = vein === vein && abs(g.d - vein) < 1.35 && g.h < 0.3 && !g.hop; if (g.vein) { c.u += 8 * TICK; g.stats.veinT += TICK; g.heat = min(1, g.heat + 0.012 * TICK); }
   tow(g); things(g);
   // ---- the neck rears: your boost wakes it, or your coming does
   if (t.tags.loop) {
@@ -109,7 +110,7 @@ function drive(g: Game, inp: Input) {
   const { t, c, b } = g, i = nodeAt(t, g.S), airborne = g.h > 0.25 || !!g.hop, spinning = g.spin > 0 || g.pit > 0;
   // ---- Space: one key, one slide
   if (inp.held && !g.drift && !spinning && g.rel > 0.12 && (inp.press || g.want)) {
-    let dir = sign(inp.x); if (!dir) { let a = 0; for (let q = 0; q < 60; q += 6) a += kAt(t, g.S + q + g.vh * 0); dir = abs(a) > 0.01 ? sign(a) : abs(c.r) > 0.05 ? sign(c.r) : g.lastDir; }
+    let dir = sign(inp.x); if (!dir) { let a = 0; for (let q = 0; q < (g.h > 1 ? 130 : 60); q += 6) a += kAt(t, g.S + q); dir = abs(a) > 0.01 ? sign(a) : abs(c.r) > 0.05 ? sign(c.r) : g.lastDir; }
     g.drift = dir; g.lastDir = dir; g.want = false; g.charge = 0; g.tier = 0; g.over = 0; g.hand = 0.16; g.driftT = 0; g.stats.slides++; kick(c, dir); if (g.h < 0.2 && !g.hop) g.vh = max(g.vh, 6.5); ev(g, { type: 'drift', dir });
   } else if (inp.press && !g.drift) g.want = true;
   if (!inp.held) g.want = false;
@@ -144,7 +145,7 @@ function drive(g: Game, inp: Input) {
   }
 }
 /** Space already held when the wheels touch down: the slide starts part full. */
-function landSide(g: Game, air: number) { if (g.drift && air > 0.3 && kAt(g.t, g.S + 24) * g.drift > 0.0015) { g.charge = max(g.charge, min(0.7, 0.36 + 0.25 * (air - 0.3))); g.stats.sideways++; ev(g, { type: 'side' }); } }
+function landSide(g: Game, air: number) { let near = false; for (let q = 8; q <= 64; q += 8) near ||= kAt(g.t, g.S + q) * g.drift > 0.0015; if (g.drift && air > 0.3 && near) { g.charge = max(g.charge, min(0.85, 0.45 + 0.4 * (air - 0.3))); push(g, 0.4, 1.6, 1); g.stats.sideways++; ev(g, { type: 'side' }); } }
 function spinOut(g: Game) { g.spin = SLIDE.spin; g.spinDir = g.drift; g.drift = 0; g.charge = 0; g.tier = 0; g.over = 0; g.rel = 9; g.boost = 0; g.c.u *= 0.66; g.c.v *= 0.3; g.c.r *= 0.2; g.heat = max(0, g.heat - 0.04); g.stats.spins++; ev(g, { type: 'spin' }); }
 function release(g: Game) {
   const tier = g.tier, long = g.over; g.drift = 0; g.rel = 0; g.relWet = !!g.t.wet[nodeAt(g.t, g.S)]; g.over = 0; const early = g.driftT < 0.12 || !tier; if (!early) {
