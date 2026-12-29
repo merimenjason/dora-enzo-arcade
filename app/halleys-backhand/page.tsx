@@ -3,7 +3,7 @@
 // match-point replay (the rules run again from a copy), the shelf after each match and the save. Rules in lib/halley-game.ts,
 // drawing in lib/halley-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BRACE, NEED, NONE, TICK, W, create, landing, reachOf, step, type Ev, type Game, type Input } from '@/lib/halley-game';
+import { BRACE, NONE, TICK, W, create, landing, reachOf, step, type Ev, type Game, type Input } from '@/lib/halley-game';
 import { LAST, RIVALS, SHOP } from '@/lib/halley-rivals';
 import { SAVE_KEY, freshSave, parseSave, type Save } from '@/lib/halley-save';
 import { AWAY, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
@@ -32,7 +32,7 @@ export default function Page() {
     const b = q.get('bot'); auto.current = b ? makeBot(seed, b in SKILLS ? SKILLS[b] : b === 'away' ? AWAY : LAZY[b]) : null; popList.current = []; setPops([]); setScore([0, 0]); setWho(n); setName((v) => v + 1); setCard(null); setTip(''); sound.current?.start(s.sound, s.music); go('play');
   }, [go]);
   const start = useCallback(() => { sound.current?.start(saveR.current.sound, saveR.current.music); sound.current?.ui('go'); begin(Math.min(LAST, saveR.current.beaten)); }, [begin]);
-  const finish = useCallback(() => { const g = game.current!, win = g.score[0] >= NEED; reel.current = null; if (win && g.who === LAST) scene.current?.halleySits(); setCard((c) => c); go(win && g.who === LAST ? 'ending' : 'card'); }, [go]);
+  const finish = useCallback(() => { const g = game.current!, win = g.score[0] >= g.need; reel.current = null; if (win && g.who === LAST) scene.current?.halleySits(); setCard((c) => c); go(win && g.who === LAST ? 'ending' : 'card'); }, [go]);
   const say = useCallback((text: string, x: number, y: number, z: number) => { const p: Pop = { id: ++popId.current, text, x, y, z }; popList.current = [...popList.current.slice(-1), p]; setPops(popList.current); window.setTimeout(() => { popList.current = popList.current.filter((q) => q.id !== p.id); popEls.current.delete(p.id); setPops(popList.current); }, 1150); }, []);
 
   /** what the page itself does about what happened */
@@ -52,7 +52,7 @@ export default function Page() {
     const tick = (inp: Input) => {
       const g = game.current!; if (g.state === 'rally' || g.state === 'serve') { if (g.tick % 12 === 0) { const { ev: _e, ...rest } = g; void _e; snaps.current.push({ g: { ...structuredClone(rest), ev: [] }, n: inputs.current.length }); if (snaps.current.length > 14) snaps.current.shift(); } } inputs.current.push(inp); if (inputs.current.length > 4000) { inputs.current.splice(0, 2000); for (const k of snaps.current) k.n -= 2000; }
       step(g, inp); const ev = g.ev; if (ev.length) { g.ev = []; for (const e of ev) { scene.current?.on(e, g); sound.current?.on(e); } hear(ev); }
-      if (g.state === 'over' && g.st > 0.5 && scr.current === 'play') { const win = g.score[0] >= NEED, k = snaps.current.length > 5 ? snaps.current[Math.max(0, snaps.current.length - 6)] : null, sc = scene.current; if (win && k && sc && floor.current && g.how !== 'home' && !manual.current) { reel.current = { g: structuredClone(k.g), n: k.n, acc: 0 }; sc.setFloor(floor.current); go('replay'); sc.side(k.g); } else finish(); }
+      if (g.state === 'over' && g.st > 0.5 && scr.current === 'play') { const win = g.score[0] >= g.need, k = snaps.current.length > 5 ? snaps.current[Math.max(0, snaps.current.length - 6)] : null, sc = scene.current; if (win && k && sc && floor.current && g.how !== 'home' && !manual.current) { reel.current = { g: structuredClone(k.g), n: k.n, acc: 0 }; sc.setFloor(floor.current); go('replay'); sc.side(k.g); } else finish(); }
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame); const raw = (now - last) / 1000 || 0.016, dt = Math.min(0.05, raw), g = game.current, sc = scene.current; last = now; if (!g || !sc) return; const s = scr.current; if (raw < 1) stats.current.frames.push(raw * 1000);
@@ -82,7 +82,7 @@ export default function Page() {
   const buy = (id: string, cost: number) => { if (saveR.current.coins < cost) { sound.current?.ui('no'); return; } write((s) => { s.coins -= cost; s.kit[id] = true; }); if (game.current) game.current.kit[id] = true; sound.current?.ui('buy'); scene.current?.cast.bought(); };
   const nearest = SHOP.filter((i) => !save.kit[i.id] && i.after < save.beaten).sort((a, b) => a.cost - b.cost)[0], R = RIVALS[who], openTo = Math.min(LAST, save.beaten), next = card ? (card.win ? Math.min(LAST, card.who + 1) : card.who) : openTo;
   const shelf = [...SHOP.filter((i) => !save.kit[i.id] && i.after < save.beaten), ...SHOP.filter((i) => !save.kit[i.id] && i.after >= save.beaten)].slice(0, 4), best = shelf.filter((i) => i.after < save.beaten && i.cost <= save.coins).at(-1), onOff = (v: boolean) => (v ? 'on' : 'off');
-  const pips = (n: number, cls: string) => <span className={`hb-pips ${cls}`} aria-label={`${n} of ${NEED}`}>{Array.from({ length: NEED }, (_, i) => <i key={i} className={`${i < n ? 'on' : ''} ${i === n - 1 ? 'new' : ''}`} />)}</span>;
+  const pips = (n: number, cls: string, need: number) => <span className={`hb-pips ${cls}`} aria-label={`${n} of ${need}`}>{Array.from({ length: need }, (_, i) => <i key={i} className={`${i < n ? 'on' : ''} ${i === n - 1 ? 'new' : ''}`} />)}</span>;
   return (
     <main className="hb" ref={main} data-ready={ready} data-screen={screen}>
       <canvas ref={canvas} tabIndex={-1} aria-label="The court on the moon" /><div className="hb-flash" ref={flash} />
