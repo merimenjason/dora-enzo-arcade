@@ -9,7 +9,7 @@ export { TICK } from './teeth-road.js';
 
 export const CRUISE = 27, SPEC: CarSpec = { ...BASE, ratios: BASE.ratios.slice(), drag: 3.6 };
 /** The slide: how fast it fills, the marks for a small, a middling and a full boost, and how long each lasts. Full, it screams for a moment and then the tail steps out. */
-export const SLIDE = { fill: 0.55, marks: [0.33, 0.67, 1], secs: [0, 0.5, 0.95, 1.75], mul: 2.7, scream: 0.62, spin: 0.8 };
+export const SLIDE = { fill: 0.55, marks: [0.33, 0.67, 1], secs: [0, 0.5, 0.95, 1.75], mul: 3.3, scream: 0.62, spin: 0.8 };
 export const TOW = { near: 4.5, far: 27, side: 1.25, fill: 1.15, pull: 2.3 };
 export type Input = { x: number; press: boolean; held: boolean };
 export type Fit = Partial<Record<PartId, number>>;
@@ -48,7 +48,7 @@ export function create(seed = 1, index = 0, fit: Fit = {}): Game {
 }
 /** Hang rings where a boosted car would fly. */
 function rings(b: Body) {
-  const { t } = b; t.crests.forEach((c, of) => { let h = 0, vh = 0, s = c - 60, up = 0, gap = 0; const v = 92; for (let i = 0; i < 400 && s < t.len - 80; i++) { const a = -40 - lerpAt(b.kn, s) * v * v - max(0, h - 2.5) * 9; if (h > 0 || a > 0) { vh += a * DT; h += vh * DT; if (h <= 0) { if (up > 40) break; h = 0; vh = 0; } } if (h > 1.4) { up += v * DT; gap += v * DT; if (gap > 24) { gap = 0; t.rings.push({ s, d: 0, h: h + 0.6, hit: 0, of }); } } s += v * DT; } });
+  const { t } = b; t.crests.forEach((c, of) => { let h = 0, vh = 0, s = c - 60, up = 0, gap = 0; const v = 77; for (let i = 0; i < 400 && s < t.len - 80; i++) { const a = -40 - lerpAt(b.kn, s) * v * v - max(0, h - 2.5) * 9; if (h > 0 || a > 0) { vh += a * DT; h += vh * DT; if (h <= 0) { if (up > 40) break; h = 0; vh = 0; } } if (h > 1.4) { up += v * DT; gap += v * DT; if (gap > 24) { gap = 0; t.rings.push({ s, d: 0, h: h + 0.6, hit: 0, of }); } } s += v * DT; } });
 }
 /** The part of her body the rules need: from the car to a little way ahead. Behind it nothing moves but the humps. */
 function near(g: Game) { const i = min(g.t.n - 2, ((g.S / DS) | 0) + 3), j = min(g.t.n - 1, i + ((NEAR / DS) | 0)); g.b.time = g.time; grow(g.b, g.S, i, j); hump(g.b, i - 30, j); }
