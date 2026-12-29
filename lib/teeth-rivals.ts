@@ -1,5 +1,6 @@
 // The Road Has Teeth: the rivals. Each has a pace of its own along the road, a habit you can use against them and something
-// to shout. They wait a little when they are far ahead and hurry a little when they are behind, never enough to hide a good drive.
+// to shout. They wait a little when they are far ahead and hurry when they are
+// behind, so that there is company the whole way, but over the last stretch each drives his own race.
 import { CAST, type Driver, type Who } from './teeth-world.js';
 import { DS, PI, TICK, abs, clamp, cos, humpBend, kAt, lerpAt, max, min, nodeAt, sign, sin, smooth } from './teeth-road.js';
 import { CRUISE, push, type Ev, type Game } from './teeth-game.js';
@@ -10,8 +11,12 @@ export interface Rival {
 }
 const say = (g: Game, r: Rival, list: string[], gap = 1.6) => { if (g.time < r.talk) return; r.talk = g.time + gap; g.ev.push({ type: 'say', r, text: list[(g.rand() * list.length) | 0] }); };
 
+/** how far up the road each one starts, and by when (as a share of the road) you should have reeled them in. The best is furthest off: there is always somebody to catch */
+const headStart = (g: Game, i: number) => { const n = g.race.foes.length; return n > 1 ? 40 + (n - 1 - i) * 52 : 62; };
+const caughtBy = (g: Game, i: number) => { const n = g.race.foes.length; return n > 1 ? 0.8 - (i / (n - 1)) * 0.62 : 0.34; };
+
 export function makeRivals(g: Game): Rival[] {
-  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: g.race.pace - i * (g.race.spread ?? 0), s: g.S + (n > 1 ? 40 + (n - 1 - i) * 24 : 62), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
+  const n = g.race.foes.length; return g.race.foes.map((who, i) => ({ i, who, k: CAST[who], pace: g.race.pace - i * (g.race.spread ?? 0), s: g.S + headStart(g, i), d: n > 1 ? (i % 2 ? 2 : -2) : 0, h: 0, vh: 0, v: 50, dv: 0, psi: PI, gap: 60, ahead: true,
     out: 0, spin: 0, tumble: 1, wob: 0, boost: 0, fan: 1, look: 0, cool: 0, talk: 0, pit: 0, purse: 0, seat: n > 1 ? (i % 2 ? 1 : -1) * (1 + (i % 3)) : 0, drafting: 0, phase: i * 2.1, done: 0, gone: false }));
 }
 
@@ -20,11 +25,11 @@ export function rivals(g: Game, dt = TICK) {
   for (const r of g.rivals) {
     if (r.gone) { if (g.chase?.on) r.s = g.S - g.chase.gap - 6; continue; }
     r.cool -= dt; const W = r.k; r.gap = r.s - g.S; const gap = r.gap;
-    if (g.state === 'ready') { r.v = 0; r.s += (g.S + (g.rivals.length > 1 ? 40 + (g.rivals.length - 1 - r.i) * 24 : 62) - r.s) * 0.1; r.psi = PI + sin(g.time * 2 + r.phase) * 0.25; continue; }
+    if (g.state === 'ready') { r.v = 0; r.s += (g.S + headStart(g, r.i) - r.s) * 0.1; r.psi = PI + sin(g.time * 2 + r.phase) * 0.25; continue; }
     const node = nodeAt(t, r.s), k = kAt(t, r.s), bend = abs(k) > 0.006 ? sign(k) : 0, prog = r.s / t.len, base = (1.95 + 0.6 * (0.08 + 0.5 * prog)) * CRUISE * r.pace;
     // ---- how fast: a pace of its own, less where it is weak
     let v = base; if (W.bends && bend) v *= 1 - W.bends; if (W.dark && t.wet[node]) v *= 1 - W.dark; if (W.watched && gap > 0 && gap < 24) v *= 1 - W.watched;
-    const end = smooth(last - 200, last, g.S); if (gap > 0) v *= 1 - (0.13 - 0.085 * end) * smooth(16, 80, gap); else v *= 1 + (0.1 - 0.05 * end) * smooth(4, 60, -gap);
+    const end = smooth(last - 200, last, g.S); const plan = headStart(g, r.i) * (1 - smooth(0.02, caughtBy(g, r.i), g.S / t.len)), off = gap - plan; if (gap > 0) v *= 1 - (0.14 - 0.095 * end) * smooth(10, 90, off) + 0.07 * (1 - end) * smooth(6, 50, -off); else v *= 1 + (0.19 - 0.15 * end) * smooth(6, 70, -gap);
     if (g.time < 7) v *= 0.96; if (g.rivals.length > 1 && g.time < 14) v *= 0.985;
     if (r.boost > 0) { r.boost -= dt; v += 9; } if (bend && !r.seat) r.phase += dt * 0.2;
     // ---- where across the road

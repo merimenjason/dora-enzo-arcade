@@ -33,7 +33,7 @@ export function bot(kind: Kind, seed = 1): (g: Game) => Input {
     const bend = s.k * 1.62 * s.u, want = clamp((to - s.d) * 0.1, -0.24, 0.24), turn = s.r - bend, err = want - s.psi - turn * 0.42 + (sp ? 0 : bend * 0.12); if (--rest <= 0) { const k = abs(err) > (sp ? 0.13 : key ? 0.05 : 0.1) ? sign(err) : 0; if (k !== key) { key = k; rest = 6; } }
     // ---- Space
     let dir = next ? next[2] : 0; spT += TICK; const id = next ? next[0] : -1; if (id !== bendSeen) { bendSeen = id; sloppy = rand() < S.slip ? (rand() < 0.5 ? 0.45 : -0.6) : 0; lateBy = (rand() * S.late) / 60 / 2; }
-    if (kind === 'arrows') sp = false; else if (kind === 'hold') { sp = g.spin <= 0; } else if (kind === 'mash') sp = (g.time * 2.2) % 1 < 0.6;
+    if (kind === 'arrows') sp = false; else if (kind === 'hold') { sp = g.time > 1.2 && g.spin <= 0; } else if (kind === 'mash') sp = (g.time * 2.2) % 1 < 0.6;
     else if (!sp) { if (spT > 0.2 && ((inT < 0.1 - lateBy && outT > 0.95) || (use && s.h > 2 && inT < 0.7 && !wasUp))) { sp = true; spT = 0; } }
     else { const full = s.tier > 2 && s.over > max(0, 0.02 + sloppy) && !(g.walled && use && outT > 0.3), slack = sloppy < 0 && spT > 1; if (full || outT < 0.2 || slack || spT > 4) { sp = false; spT = 0; } }
     wasUp = s.h > 2; const press = sp && !prev; prev = sp; if (kind === 'hold' || kind === 'mash') dir = 0; return { x: sp && spT < 0.23 ? dir || key : key, press, held: sp };
