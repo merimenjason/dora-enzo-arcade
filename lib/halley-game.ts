@@ -9,7 +9,7 @@ export const RING = 1.15, GOLD = 0.36, PLANT = 0.32, STRETCH = 0.32, LATCH = 0.3
 /** a dive: how fast, how far, how long she lies there with the bat up, how long to get up */
 export const DIVE = { v: 15, far: 2.6, lie: 0.42, up: 0.2 };
 /** the heat it bursts at, the heat for the shot to the sky, the last moment in which a brace counts, the hole in the middle */
-export const BURST = 18, SKY = 14, BRACE = 0.42, HARD = 7, HOLE = 1.55, DENT = 1.15, HEATS = [5, 9, 13];
+export const BURST = 18, SKY = 14, BRACE = 0.42, HARD = 7, HOLE = 1.55, DENT = 1.15, SPLIT = 0.8, HEATS = [5, 9, 13];
 
 export interface Input { l: boolean; r: boolean; u: boolean; d: boolean; hit: boolean }
 export const NONE: Input = { l: false, r: false, u: false, d: false, hit: false };
@@ -33,7 +33,7 @@ export interface Game {
   heat: number; pot: number; hits: number; won: number; pow: number; last: boolean; loser: 0 | 1; how: End; bx: number; bz: number; points: Point[]; craters: Hole[]; dents: Hole[];
   p: Dora; r: Foe; e: { x: number; z: number; t: number; saves: number; mode: 'bench' | 'saver' | 'mate' };
   b: { x: number; y: number; z: number; r: number; vis: boolean; f: Flight | null; hold: Hold | null };
-  xs: number[]; zs: number[]; was: Input; key: { l: number; r: number; u: number; d: number }; trick: Trick | null; stage: number; backs: number; wind: boolean; used: number; flops: number;
+  xs: number[]; zs: number[]; was: Input; key: { l: number; r: number; u: number; d: number }; trick: Trick | null; /** matches lost to him in a row: each one takes a little off the pace, up to six */ ease: number; stage: number; backs: number; wind: boolean; used: number; flops: number;
   stats: { hits: number; gold: number; smash: number; flub: number; high: number; dive: number; whiff: number; brace: number; saves: number; left: number; firstHigh: number; weak: number; lost: number };
 }
 
@@ -46,23 +46,24 @@ export function has(g: Game, t: Trick) {
   const R = rivalOf(g); if (t === g.trick) return true; if (R.tricks.includes('orbit')) return t === 'dark' ? g.stage === 2 : t === 'backhand' ? g.stage === 3 : t === 'heavy' ? g.stage < 3 : R.tricks.includes(t); return R.tricks.includes(t);
 }
 export const flightTime = (heat: number, pace = 1) => Math.max(0.62, 1.5 * Math.exp(-0.056 * heat)) * pace;
-export const reachOf = (g: Game) => RING * (g.kit.pan ? 1.13 : 1);
-export const goldOf = (g: Game) => GOLD * (g.kit.eye ? 1.3 : 1);
+export const reachOf = (g: Game) => RING * (g.kit.pan ? 1.1 : 1);
+export const goldOf = (g: Game) => GOLD * (g.kit.eye ? 1.25 : 1);
 export const speedOf = (_g: Game) => 7.2;
 export const holdTime = (heat: number) => 0.045 + 0.02 * Math.max(0, heat - 2);
 const radius = (heat: number) => 0.34 + 0.043 * Math.min(heat, 16);
-const paceOf = (g: Game) => rivalOf(g).pace * (g.kit.tea ? 1.05 : 1);
+/** how slowly it flies: his own pace towards us, never quicker than the plain one towards him */
+const paceOf = (g: Game) => rivalOf(g).pace * (g.kit.tea ? 1.05 : 1) * (1 + 0.055 * g.ease), ours = (g: Game) => Math.max(1, rivalOf(g).pace);
 /** how far into the match we are, 0 to 1: they warm up, and rallies grow */
 const deep = (g: Game) => Math.min(1, (g.score[0] + g.score[1]) / 7);
 
-export function create(seed = 7, who = 0, kit: Record<string, boolean> = {}): Game {
+export function create(seed = 7, who = 0, kit: Record<string, boolean> = {}, lost = 0): Game {
   const body = (z: number): Body => ({ x: 0, z, vx: 0, vz: 0, t: 0, fx: 0, fz: z, lx: 0, lz: z });
   const g: Game = {
     s: (seed * 2654435761) >>> 0, seed, who, kit: { ...kit }, ev: [], tick: 0, time: 0, real: 0, stop: 0, slow: 0, ts: 1, state: 'serve', st: 0, side: 0, score: [0, 0], heat: 0, pot: 0, hits: 0, won: 0, pow: 0, last: false, loser: 0, how: 'pass', bx: 0, bz: 0, points: [], craters: [], dents: [],
     p: { ...body(5.6), st: 'run', kz: 0, smash: false, brace: false, bt: 9, dx: 0, dz: 0, whiff: false, plant: false, serve: false, air: 0 },
     r: { ...body(-5.4), st: 'run', react: 0, plan: null, puff: 0, far: 0, lean: 0, guess: 0, wary: 0, split: 0, phase: 0, upAt: -9, trip: false },
     e: { x: 7.4, z: 4.2, t: 9, saves: kit.enzo ? 2 : 0, mode: 'bench' }, b: { x: 0, y: 2.1, z: 4.4, r: 0.36, vis: true, f: null, hold: null },
-    xs: [], zs: [], was: { ...NONE }, key: { l: -9, r: -9, u: -9, d: -9 }, trick: null, stage: 1, backs: 0, wind: false, used: 0, flops: 0,
+    xs: [], zs: [], was: { ...NONE }, key: { l: -9, r: -9, u: -9, d: -9 }, trick: null, ease: Math.min(6, lost), stage: 1, backs: 0, wind: false, used: 0, flops: 0,
     stats: { hits: 0, gold: 0, smash: 0, flub: 0, high: 0, dive: 0, whiff: 0, brace: 0, saves: 0, left: 0, firstHigh: -1, weak: 0, lost: 0 },
   };
   g.e.mode = RIVALS[who].mate ? 'mate' : kit.enzo ? 'saver' : 'bench'; if (g.e.mode === 'mate') Object.assign(g.e, { x: 1.6, z: 7.6 }); turnOf(g); return g;
@@ -85,7 +86,7 @@ export function weakAim(g: Game): Aim {
   if (has(g, 'flop')) return r.wary > 0 ? { x: away, z: -1 } : { x: 0, z: 1 };
   if (has(g, 'guess')) return { x: r.guess ? ((-r.guess) as Aim['x']) : away, z: 0 };
   if (has(g, 'dents')) { const q = g.dents.concat(g.craters.filter((c) => c.side === 1)).find((d) => hyp(d.x - r.x, d.z - r.z) > 1.9 && Math.abs(d.z + 5.2) < 1.4); return q ? { x: Math.abs(q.x) < 1.7 ? 0 : sgn(q.x), z: 0 } : { x: away, z: 0 }; }
-  if (has(g, 'gap')) return r.split >= 1 ? { x: 0, z: 0 } : { x: (-sgn(g.xs[g.xs.length - 1] ?? -1) || 1) as Aim['x'], z: 0 };
+  if (has(g, 'gap')) return r.split >= SPLIT ? { x: 0, z: 0 } : { x: (-sgn(g.xs[g.xs.length - 1] ?? -1) || 1) as Aim['x'], z: 0 };
   if (has(g, 'spin') && r.lean) return { x: (-r.lean) as Aim['x'], z: 0 };
   if (has(g, 'hole')) return { x: away, z: r.z > -4.6 ? -1 : 1 };
   if (has(g, 'orbit')) return { x: (-(sgn(Math.cos(r.phase)) || 1)) as Aim['x'], z: 0 };
@@ -110,7 +111,7 @@ function turnOf(g: Game) {
 function serve(g: Game, side: 0 | 1) {
   const r = g.r, b = g.b, match = Math.max(...g.score) === NEED - 1; g.state = 'serve'; g.st = 0; g.side = side; g.heat = 0; g.pot = match ? 10 : g.score[0] + g.score[1]; g.hits = 0; g.xs = []; g.zs = []; g.backs = 0; g.wind = false; b.f = b.hold = null; b.r = radius(0); b.vis = true; g.last = false;
   Object.assign(g.p, { smash: false, brace: false, serve: false, whiff: false }); if (g.p.st === 'out') { g.p.st = 'run'; g.p.x = g.p.lx; g.p.z = g.p.lz; } if (r.st === 'out') { r.st = 'dazed'; r.t = 0; r.x = r.lx; r.z = r.lz; }
-  Object.assign(r, { plan: null, puff: 0, guess: 0, wary: has(g, 'flop') && g.flops ? 2 : 0, split: 0, lean: 0 }); g.flops = 0; g.dents = []; if (r.st !== 'dazed') r.st = 'run'; turnOf(g); ev(g, 'ready', { side, match });
+  Object.assign(r, { plan: null, puff: 0, guess: 0, wary: has(g, 'flop') && g.flops ? 3 : 0, split: 0, lean: 0 }); g.flops = 0; g.dents = []; if (r.st !== 'dazed') r.st = 'run'; turnOf(g); ev(g, 'ready', { side, match });
 }
 
 // ---- what he does with it, decided early so that his body can show it ----
@@ -121,18 +122,20 @@ function plan(g: Game) {
   else if (has(g, 'heavy') && g.heat > 3 && k > 1 - (R.heavy ?? 0)) q = { kind: 'heavy', x: (rnd(g) - 0.5) * 4, z: 5 + rnd(g), bend: 0 };
   else q = { kind: 'plain', x: (rnd(g) < R.cross ? open : -open * 0.6) * w * (0.7 + 0.3 * rnd(g)), z: 4.0 + 2.4 * rnd(g), bend: 0 };
   if (R.mate && q.kind === 'plain' && rnd(g) < 0.4) q.z = 7.3; // over her head: Enzo's
-  if (has(g, 'spin') && q.kind === 'plain') { const out = rnd(g) < 0.24, l = (out ? sgn(q.x) || 1 : rnd(g) < 0.75 ? sgn(-q.x) || 1 : sgn(q.x) || 1) as -1 | 1; r.lean = l; if (out) { q.x = l * 3.5; q.bend = l * 2.5; } else { q.bend = l * (1.5 + 0.7 * rnd(g)); q.x = clamp(q.x, -W + 0.4 - Math.min(0, q.bend), W - 0.4 - Math.max(0, q.bend)); } } else if (has(g, 'spin')) r.lean = 0;
+  if (has(g, 'spin') && q.kind === 'plain') { const out = g.heat > 4 && rnd(g) < 0.13, l = (out ? sgn(q.x) || 1 : rnd(g) < 0.72 ? g.xs[g.xs.length - 1] || 1 : -(g.xs[g.xs.length - 1] || 1)) as -1 | 1; r.lean = l; if (out) { q.x = l * 3.5; q.bend = l * 2.5; } else { q.bend = l * (1.5 + 0.7 * rnd(g)); q.x = clamp(q.x, -W + 0.4 - Math.min(0, q.bend), W - 0.4 - Math.max(0, q.bend)); } } else if (has(g, 'spin')) r.lean = 0;
   r.plan = q;
 }
 /** the comet leaves our bat: he sees it, and his habit answers */
 function seen(g: Game) {
-  const r = g.r, R = rivalOf(g), f = g.b.f!, side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1); r.react = R.react * (f.kind === 'smash' ? 0.6 : 1); r.far = hyp(f.x1 - r.x, f.z1 - r.z);
+  const r = g.r, R = rivalOf(g), f = g.b.f!, side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1); r.react = R.react * (f.kind === 'smash' ? 0.6 : 1); r.far = hyp(f.x1 - r.x, f.z1 - r.z); const lean = r.lean;
   if (has(g, 'guess') && r.st === 'run' && r.guess && side === -r.guess && Math.abs(r.x) > 0.8) { r.react += R.turn ?? 0.5; r.st = 'tangle'; r.t = 0; ev(g, 'tangle'); }
   if (has(g, 'orbit') && r.st === 'run' && g.stage < 3) { const d = sgn(Math.cos(r.phase)); if (Math.abs(f.x1 - r.x) > 1.4 && sgn(f.x1 - r.x) === -d) { r.react += R.turn ?? 0.5; r.st = 'tangle'; r.t = 0; ev(g, 'tangle'); } }
   if (has(g, 'spin') && r.st === 'run' && r.lean && side === -r.lean) { r.st = 'topple'; r.t = 0; ev(g, 'topple'); }
   if (has(g, 'dark') && r.st === 'run' && f.gold && g.heat > 3.5 && f.kind !== 'serve') { r.st = 'dazzle'; r.t = 0; r.react += 0.6; ev(g, 'dazzle'); }
-  if (has(g, 'gap')) { const last = sgn(g.xs[g.xs.length - 1] ?? 0); if (side && last && side !== last) { r.split = Math.min(1, r.split + 0.5); if (r.split >= 1) ev(g, 'split'); } }
+  if (has(g, 'gap')) { const last = sgn(g.xs[g.xs.length - 1] ?? 0); if (side && last && side !== last) { r.split = Math.min(1, r.split + 0.5); if (r.split >= SPLIT) ev(g, 'split'); } }
   g.xs.push(side); g.zs.push(f.az); r.wary = Math.max(0, r.wary - 1); plan(g);
+  // he guessed right: he is there early, and he makes you pay for it
+  if (((has(g, 'guess') && r.guess && side === r.guess) || (has(g, 'spin') && lean && side === lean)) && r.st === 'run' && r.plan && !['heavy', 'backhand'].includes(r.plan.kind) && g.heat > 2) r.plan = { kind: 'puff', x: (sgn(-g.p.x) || 1) * W * 0.8, z: 6, bend: 0 };
 }
 
 // ---- hits ----
@@ -144,20 +147,20 @@ function playerHit(g: Game, q: number) {
 function playerLaunch(g: Game, inp: Input) {
   const p = g.p, b = g.b, h = b.hold!, back = h.from === 'heavy' || h.from === 'backhand', weak = h.q === 0 || (back && !h.brace), sm = h.sm && h.high && !weak, flub = h.sm && !h.high && !weak, gold = h.q === 2 && !weak, a: Aim = weak || flub ? { x: 0, z: 0 } : aim(g, inp), t = aimSpot(a, gold, sm), w = weakAim(g);
   if (!weak && !flub && a.x === w.x && (a.z === w.z || !w.z)) g.stats.weak++;
-  heatUp(g, 1 + (sm ? 1 : 0) + (gold ? 0.5 : 0) + (h.brace ? 1.5 : 0)); let T = flightTime(g.heat, paceOf(g)); p.smash = p.brace = false; p.st = weak && h.q === 0 && !g.kit.boots ? 'lie' : flub || weak ? 'stun' : 'run'; p.t = weak && h.q === 0 ? DIVE.lie : 0; p.air = sm ? 0.3 : 0; p.kz = 1.6 + g.heat * 0.35; b.y = Math.max(b.y, sm ? 2.6 : 0.7);
+  heatUp(g, 1 + (sm ? 1 : 0) + (gold ? 0.5 : 0) + (h.brace ? 1.5 : 0)); let T = flightTime(g.heat, ours(g)); p.smash = p.brace = false; p.st = weak && h.q === 0 ? 'lie' : flub || weak ? 'stun' : 'run'; p.t = weak && h.q === 0 ? DIVE.lie : 0; p.air = sm ? 0.3 : 0; p.kz = 1.6 + g.heat * 0.35; b.y = Math.max(b.y, sm ? 2.6 : 0.7);
   const jx = (rnd(g) - 0.5) * 0.4, jz = (rnd(g) - 0.5) * 0.4, sink = has(g, 'hole') && Math.abs(t.x) < 1.2 && (a.z > 0);
   if (weak || flub) fly(g, 0, flub ? 'flub' : 'dig', (rnd(g) - 0.5) * 3, -4.6 + jz, T * 1.3 + 0.1, 4.2, { high: true });
   else if (sm && gold && g.heat >= SKY) { fly(g, 0, 'smash', t.x, -30, 1.2, 9, { gold: true }); g.b.f!.y1 = 34; ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: 'smash' }); point(g, 1, g.r.x, g.r.z, 'sky'); return; }
-  else fly(g, 0, sm ? 'smash' : 'plain', t.x + jx, t.z + jz, T *= sm ? (g.kit.hammer ? 0.4 : 0.52) : h.brace ? 0.62 : 1, sm ? 0.25 : a.z > 0 ? 2.6 * T : arc(T), { gold, sink, ax: a.x, az: a.z });
+  else fly(g, 0, sm ? 'smash' : 'plain', t.x + jx, t.z + jz, T *= sm ? (g.kit.hammer ? 0.46 : 0.52) : h.brace ? 0.62 : 1, sm ? 0.25 : a.z > 0 ? 2.6 * T : arc(T), { gold, sink, ax: a.x, az: a.z });
   if (g.heat >= BURST) g.b.f!.burst = true; if (h.from === 'backhand') g.backs++;
   ev(g, 'hit', { who: 0, q: h.q, sm, a, hits: g.hits, kind: g.b.f!.kind, gold, how: h.brace ? 'brace' : '' }); seen(g);
 }
 /** Enzo's: over her head when they play together, or the one she could not get to when she has hired him */
 function enzoHit(g: Game, save: boolean) {
-  const e = g.e, f = g.b.f!; e.t = 0; e.x = f.x1; e.z = f.z1; g.hits++; if (save) { e.saves--; g.stats.saves++; } heatUp(g, 1); const s = save ? 0 : rnd(g) < 0.5 ? -1 : 1, T = flightTime(g.heat, paceOf(g)) * (save ? 1.25 : 1.05); fly(g, 0, 'mate', s * 3.1 + (rnd(g) - 0.5) * 0.4, save ? -6.4 : -5.4, T, save ? 4.4 : arc(T) + 0.4, { ax: s }); g.p.smash = g.p.brace = false; ev(g, 'enzo', { x: f.x1, z: f.z1, how: save ? 'save' : 'mate' }); ev(g, 'hit', { who: 0, q: 1, hits: g.hits, kind: 'mate' }); seen(g);
+  const e = g.e, f = g.b.f!; e.t = 0; e.x = f.x1; e.z = f.z1; g.hits++; if (save) { e.saves--; g.stats.saves++; } heatUp(g, 1); const s = save ? 0 : rnd(g) < 0.5 ? -1 : 1, T = flightTime(g.heat, ours(g)) * (save ? 1.25 : 1.05); fly(g, 0, 'mate', s * 3.1 + (rnd(g) - 0.5) * 0.4, save ? -6.4 : -5.4, T, save ? 4.4 : arc(T) + 0.4, { ax: s }); g.p.smash = g.p.brace = false; ev(g, 'enzo', { x: f.x1, z: f.z1, how: save ? 'save' : 'mate' }); ev(g, 'hit', { who: 0, q: 1, hits: g.hits, kind: 'mate' }); seen(g);
 }
 function rivalTouch(g: Game, how: Touch) {
-  const b = g.b, r = g.r, R = rivalOf(g), f = b.f!, grit = R.grit + 2.2 * deep(g) - (g.kit.furnace ? 1.6 : 0); g.hits++;
+  const b = g.b, r = g.r, R = rivalOf(g), f = b.f!, grit = R.grit + 2.2 * deep(g) - (g.kit.furnace ? 1.2 : 0); g.hits++;
   // too hot to hold: the hotter it is and the further he had to run, the likelier
   const over = how === 'mate' ? 0 : Math.max(0, g.heat - grit) * 0.17 * clamp(r.far / 3, 0.25, 1.3) + (f.kind === 'smash' && g.heat > grit - 2 ? 0.12 : 0), crush = g.stage < 3 && rnd(g) < over;
   if (how !== 'clean' && r.plan?.kind !== 'backhand') r.plan = null; b.hold = { who: 1, t: 0, d: crush ? 0.95 : holdTime(g.heat) * (how === 'flop' ? 0.6 : 1.15), q: 1, how, crush, sm: f.kind === 'smash', brace: f.kind === 'plain' && f.gold, high: f.high, from: f.kind }; b.f = null; r.st = how === 'clean' ? 'hit' : 'down'; r.t = how === 'clean' ? 0 : 9; ev(g, 'touch', { who: 1, how, hits: g.hits, kind: r.plan?.kind === 'puff' ? 'puff' : 'plain' }); if (crush) ev(g, 'strain', { d: 0.95 });
@@ -166,14 +169,14 @@ function rivalLaunch(g: Game) {
   const b = g.b, r = g.r, R = rivalOf(g), h = b.hold!, p = g.p; heatUp(g, 1); b.y = Math.max(b.y, 0.7);
   const high = (how: string) => { const x = (rnd(g) - 0.5) * 3.4, z = 4.3 + rnd(g) * 1.3; g.stats.high++; if (g.stats.firstHigh < 0) g.stats.firstHigh = g.real; fly(g, 1, 'lob', x, z, R.lob * (g.heat > 9 ? 0.9 : 1), 5.0, { high: true, dark: false }); ev(g, 'high', { how, x, z }); ev(g, 'hit', { who: 1, high: true, hits: g.hits, kind: 'lob' }); };
   if (h.how !== 'clean') { r.st = 'down'; r.t = R.down * (h.how === 'flop' ? 1 - 0.3 * deep(g) : 0.6); if (h.how === 'flop') { r.wary = 3; g.flops++; } high(h.how); return; }
-  r.st = 'run'; const P = r.plan ?? { kind: 'plain', x: 0, z: 5, bend: 0 }, loose = h.high && (h.from === 'dig' || h.from === 'flub');
+  r.st = 'run'; const P = r.plan ?? { kind: 'plain', x: 0, z: 5, bend: 0 }, dug = h.sm && P.kind !== 'heavy', loose = dug || (h.high && (h.from === 'dig' || h.from === 'flub')); // a smash he gets a clean paw to comes back flat
   if (P.kind === 'backhand') { g.heat = Math.max(g.heat, 12 + g.backs * 2); b.r = radius(g.heat); if (g.backs >= 3) { b.vis = true; point(g, 1, r.x, r.z, 'home'); return; } fly(g, 1, 'backhand', P.x, P.z, 1.25 - g.backs * 0.1, 0.7); ev(g, 'hit', { who: 1, hits: g.hits, kind: 'backhand' }); return; }
   // the first match gives one away if none has come yet: the big swell goes wrong, and up it goes
   if (g.who === 0 && g.stats.high === 0 && g.hits >= 6 && P.kind !== 'drop') { r.st = 'down'; r.t = 0.9; ev(g, 'oops'); high('oops'); return; }
-  let { x, z } = P, T = flightTime(g.heat, paceOf(g)) * (P.kind === 'puff' ? 0.84 : h.sm ? 0.8 : loose ? 0.62 : h.brace ? 1.06 : 1), kind: Kind = loose ? 'counter' : P.kind; if (loose) { x = (sgn(-p.x) || 1) * W * 0.82; z = 6.2; }
+  let { x, z } = P, T = flightTime(g.heat, paceOf(g)) * (P.kind === 'puff' ? 0.84 : dug ? 0.78 : loose ? 0.62 : h.brace ? 1.06 : 1), kind: Kind = loose ? 'counter' : P.kind; if (loose) { x = (sgn(-p.x) || 1) * W * 0.82; z = 6.2; }
   if (P.kind === 'puff') heatUp(g, 1); if (kind === 'heavy') T *= 1.12; const mate = !!R.mate && z > 6.7 && !loose;
   // every ball can be reached from where she stands by somebody who sees it late, until it gets really hot
-  if (!mate) { const wild = Math.abs(x + P.bend) > W + 0.2, tx = x + (loose ? 0 : P.bend), need = hyp(tx - p.x, z - p.z), can = Math.max(0.8, (T - (loose ? 0.2 : R.grace)) * 7.2) * R.fair * (1 + Math.max(0, g.heat - HARD) * 0.09) + RING * 0.8 + (kind === 'drop' ? 1.1 : 0); if (!wild && need > can) { const k = can / need; x = p.x + (tx - p.x) * k - (loose ? 0 : P.bend); z = p.z + (z - p.z) * k; } }
+  if (!mate) { const wild = Math.abs(x + P.bend) > W + 0.2, tx = x + (loose ? 0 : P.bend), need = hyp(tx - p.x, z - p.z), can = Math.max(0.8, (T - (loose ? 0.2 : R.grace + 0.03 * g.ease)) * 7.2) * R.fair * (1 + Math.max(0, g.heat - HARD) * 0.09) + RING * 0.8 + (kind === 'drop' ? 1.1 : 0); if (!wild && need > can) { const k = can / need; x = p.x + (tx - p.x) * k - (loose ? 0 : P.bend); z = p.z + (z - p.z) * k; } }
   const bend = loose || kind !== 'plain' ? 0 : P.bend, x1 = x + bend; if (kind === 'plain' && P.kind === 'drop') kind = 'drop';
   fly(g, 1, kind, x1, z, T, kind === 'puff' ? 0.5 : kind === 'drop' ? 2.6 * T : kind === 'counter' ? 0.2 : arc(T), { bend, mate, dark: has(g, 'dark') && kind !== 'counter', out: Math.abs(x1) > W + 0.25 }); if (g.heat >= BURST) b.f!.burst = true; p.smash = p.brace = false; ev(g, 'hit', { who: 1, hits: g.hits, kind, sm: loose });
 }
@@ -207,7 +210,7 @@ function press(g: Game, inp: Input) {
   const p = g.p, f = g.b.f; if (g.state === 'serve') { if (g.side === 0) p.serve = true; return; } if (g.state !== 'rally' || f?.by !== 1 || p.st !== 'run') return;
   if (f.high) { if (!p.smash) { p.smash = true; ev(g, 'call'); } return; } const q = landing(f), left = f.T - f.t, dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz);
   if (f.kind === 'heavy' || f.kind === 'backhand') { if (d <= reachOf(g) + 0.15) { if (left <= BRACE) { p.brace = true; p.bt = 0; ev(g, 'brace'); } else { p.st = 'stun'; p.t = 0.12; ev(g, 'early'); } return; } }
-  if (d > reachOf(g)) { if (f.mate) return; const ix = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), iz = (inp.d ? 1 : 0) - (inp.u ? 1 : 0), m = hyp(ix, iz), at = !m || (ix * dx + iz * dz) / (m * d) > 0.2; p.dx = at ? dx / d : ix / m; p.dz = at ? dz / d : iz / m; p.st = 'dive'; p.t = 0; p.bt = Math.min(DIVE.far * (g.kit.boots ? 1.25 : 1), at ? d : 9) / DIVE.v; p.whiff = true; g.stats.dive++; ev(g, 'dive'); return; }
+  if (d > reachOf(g)) { if (f.mate) return; const ix = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), iz = (inp.d ? 1 : 0) - (inp.u ? 1 : 0), m = hyp(ix, iz), at = !m || (ix * dx + iz * dz) / (m * d) > 0.2; p.dx = at ? dx / d : ix / m; p.dz = at ? dz / d : iz / m; p.st = 'dive'; p.t = 0; p.bt = Math.min(DIVE.far * (g.kit.boots ? 1.15 : 1), at ? d : 9) / DIVE.v; p.whiff = true; g.stats.dive++; ev(g, 'dive'); return; }
   if (!p.smash) { p.smash = true; ev(g, 'call', { how: 'low' }); }
 }
 function dora(g: Game, inp: Input, dt: number) {
@@ -241,7 +244,7 @@ function comet(g: Game, inp: Input, dt: number) {
   const p = g.p, r = g.r, b = g.b, R = rivalOf(g);
   if (g.state === 'serve') {
     const v = g.side ? r : p, s = g.side ? -1 : 1, drop = Math.max(0, 1 - g.st / 0.45), up = v === p ? p.st === 'run' : r.st === 'run'; b.x = v.x; b.z = v.z - s * 0.95; b.y = 1.75 + 13 * drop * drop + Math.sin(g.time * 3) * 0.08;
-    if (g.side === 0 && p.serve && g.st > 0.3 && up) { p.serve = false; g.state = 'rally'; g.hits = 1; g.stats.hits++; const a = aim(g, inp), t = aimSpot(a), T = flightTime(1, paceOf(g)) * 1.02; heatUp(g, 1); b.y = 1.75; if (a.z > 0) t.z = -3.4; fly(g, 0, 'serve', t.x * 0.75, t.z, T, arc(T), { ax: a.x, az: a.z }); ev(g, 'hit', { who: 0, q: 2, serve: true, hits: 1, a, kind: 'serve' }); seen(g); }
+    if (g.side === 0 && p.serve && g.st > 0.3 && up) { p.serve = false; g.state = 'rally'; g.hits = 1; g.stats.hits++; const a = aim(g, inp), t = aimSpot(a), T = flightTime(1, ours(g)) * 1.02; heatUp(g, 1); b.y = 1.75; if (a.z > 0) t.z = -3.4; fly(g, 0, 'serve', t.x * 0.75, t.z, T, arc(T), { ax: a.x, az: a.z }); ev(g, 'hit', { who: 0, q: 2, serve: true, hits: 1, a, kind: 'serve' }); seen(g); }
     else if (g.side === 1 && g.st > 0.95 && up && p.st === 'run') { g.state = 'rally'; g.hits = 1; heatUp(g, 1); b.y = 1.75; const x = (rnd(g) < 0.5 ? -1 : 1) * (0.9 + rnd(g) * 1.6), T = 1.5 * paceOf(g); fly(g, 1, 'serve', x, 4.4 + rnd(g) * 1.6, T, arc(T), { dark: has(g, 'dark') }); ev(g, 'hit', { who: 1, serve: true, hits: 1, kind: 'serve' }); }
     return;
   }
@@ -264,23 +267,26 @@ function lands(g: Game, f: Flight) {
   const p = g.p, d = hyp(p.x - f.x1, p.z - f.z1), low = p.st === 'dive' || p.st === 'lie', reach = reachOf(g) + (low ? 0.35 : 0);
   if (f.out && d > reachOf(g)) { g.stats.left++; point(g, 1, f.x1, f.z1, 'out'); return; }
   if (f.mate && !(d <= goldOf(g) && p.st === 'run')) { enzoHit(g, false); return; }
-  if (d <= reach) { p.whiff = false; playerHit(g, low && !g.kit.boots ? 0 : d <= goldOf(g) && !low ? 2 : 1); return; } if (d <= reach + STRETCH && p.st === 'run') { p.dx = f.x1 - p.x; p.dz = f.z1 - p.z; p.x += p.dx * 0.7; p.z += p.dz * 0.7; p.smash = false; ev(g, 'dive', { how: 'stretch' }); playerHit(g, 0); return; }
+  if (d <= reach) { p.whiff = false; playerHit(g, low ? 0 : d <= goldOf(g) && !low ? 2 : 1); return; } if (d <= reach + STRETCH && p.st === 'run') { p.dx = f.x1 - p.x; p.dz = f.z1 - p.z; p.x += p.dx * 0.7; p.z += p.dz * 0.7; p.smash = false; ev(g, 'dive', { how: 'stretch' }); playerHit(g, 0); return; }
   if (g.e.mode === 'saver' && g.e.saves > 0) { enzoHit(g, true); return; } point(g, 0, f.x1, f.z1, low && d < 2.2 ? 'bury' : d < 2.3 ? 'fence' : 'pass');
 }
+/** Beaten for place is not beaten yet: while it is cool enough to touch he throws himself at it and up it goes. Only a hot one,
+ *  a golden one or a smash gets clean past. So a point is read first, and won after */
+const scramble = (g: Game, f: Flight, d: number) => f.kind !== 'smash' && d < 7.4 - Math.max(0, g.heat - 7 - 1.5 * deep(g)) * 1.05 - (f.gold ? 0.8 : 0);
 /** it comes down on his */
 function meets(g: Game, f: Flight) {
-  const r = g.r, R = rivalOf(g), d = hyp(r.x - f.x1, r.z - f.z1), out = r.st === 'down' || r.st === 'topple', short = f.z1 > -3; const to = (k: number, dz = 0) => { r.x += (f.x1 - r.x) * k; r.z += (f.z1 + dz - r.z) * k; }, lose = (how?: End) => point(g, 1, f.x1, f.z1, how ?? (out && d < 3 ? 'bury' : f.kind === 'smash' && g.heat >= 7.5 && d < 5.2 ? 'fence' : 'pass'));
+  const r = g.r, R = rivalOf(g), d = hyp(r.x - f.x1, r.z - f.z1), out = r.st === 'down' || r.st === 'topple', short = f.z1 > -3; const to = (k: number, dz = 0) => { r.x += (f.x1 - r.x) * k; r.z += (f.z1 + dz - r.z) * k; }, lose = (how?: End) => { if (!out && scramble(g, f, d)) { to(0.75); rivalTouch(g, 'lunge'); return; } point(g, 1, f.x1, f.z1, how ?? (out && d < 2.6 ? 'bury' : f.kind !== 'smash' ? 'pass' : f.az > 0 ? 'skid' : g.heat < 6.5 ? 'pass' : f.az < 0 || f.gold ? 'fence' : d < 5 ? 'drag' : 'pass')); };
   if (f.kind === 'kick') { if (d <= 0.9) { rivalTouch(g, 'lunge'); return; } lose('skid'); return; }
-  if (out) { if (r.st === 'topple' && f.kind !== 'smash' && d < 3.4) { to(0.6); rivalTouch(g, 'flop'); r.lean = 0; } else lose(); return; }
-  if (has(g, 'gap')) { if (Math.abs(f.x1) < 1.2 && r.split >= 1) { ev(g, 'through'); lose('pass'); return; } if (Math.abs(f.x1) < 1.2) r.split = 0; }
+  if (out) { if (r.st === 'topple' && scramble(g, f, d)) { to(0.7); rivalTouch(g, 'flop'); r.lean = 0; } else lose(); return; }
+  if (has(g, 'gap')) { if (Math.abs(f.x1) < 1.2 && r.split >= SPLIT) { ev(g, 'through'); r.split = 0; if (scramble(g, f, 3)) { rivalTouch(g, 'flop'); return; } lose('pass'); return; } if (Math.abs(f.x1) < 1.2) r.split = 0; }
   // Quarry lets it bounce, and a bounce in a hole goes sideways
-  if (has(g, 'dents') && f.kind !== 'bounce' && f.kind !== 'smash' && d > 1.0) {
+  if (has(g, 'dents') && f.kind !== 'bounce' && f.kind !== 'smash' && d > 1.75) {
     const hole = g.dents.concat(g.craters.filter((c) => c.side === 1)).find((q) => q.t > 0.3 && hyp(q.x - f.x1, q.z - f.z1) < DENT); g.b.x = f.x1; g.b.z = f.z1; g.b.y = 0.5;
     if (hole) { const s = sgn(f.x1 - r.x) || 1; ev(g, 'kick', { x: f.x1, z: f.z1 }); fly(g, 0, 'kick', clamp(f.x1 + s * 1.9, -W - 1, W + 1), f.z1 - 0.6, 0.42, 1.2); return; }
     g.dents.push({ x: f.x1, z: f.z1, r: 0.75, side: 1, t: 0 }); if (g.dents.length > 3) g.dents.shift(); ev(g, 'dent', { x: f.x1, z: f.z1 }); fly(g, 0, 'bounce', f.x1 + (rnd(g) - 0.5) * 0.4, Math.max(-D, f.z1 - 0.9), 0.5, 1.1, { gold: f.gold, ax: f.ax, az: f.az }); return;
   }
-  if (has(g, 'dents')) g.dents = g.dents.filter((q) => hyp(q.x - r.x, q.z - r.z) > 0.9); // stood in, stamped flat
-  const reach = R.reach + (f.high ? 0.5 : 0) - (f.kind === 'smash' ? 0.15 : 0) - (has(g, 'hole') && Math.abs(f.z1 - r.z) > 1.7 ? 0.25 : 0);
+  if (has(g, 'dents')) g.dents = g.dents.filter((q) => hyp(q.x - r.x, q.z - r.z) > 1.5); // stood in, stamped flat
+  const reach = R.reach + (f.high ? 0.5 : 0) + (f.kind === 'smash' ? R.save * (0.6 + 0.4 * deep(g)) - 0.15 : 0) - (has(g, 'hole') && Math.abs(f.z1 - r.z) > 1.7 ? 0.25 : 0);
   if (has(g, 'flop') && short && r.z < f.z1 - R.reach * 0.7) { if (d <= 4) { to(0.8, -0.9); rivalTouch(g, 'flop'); } else lose(); return; }
   if (r.st === 'dazzle') { if (d <= 3.6 && f.kind !== 'smash') { to(0.5); rivalTouch(g, 'lunge'); } else lose(); return; }
   if (d <= reach) { rivalTouch(g, 'clean'); return; } if (d <= reach + R.lunge + (f.kind === 'smash' ? 0.3 + 1.5 * deep(g) : 0)) { to(0.6); rivalTouch(g, 'lunge'); return; } lose();

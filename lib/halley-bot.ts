@@ -36,6 +36,6 @@ export function bot(seed: number, P: Skill | null) {
     }
     const dx = tx - p.x, dz = tz - p.z; if (Math.abs(dx) > P.slack) o[dx > 0 ? 'r' : 'l'] = true; if (Math.abs(dz) > P.slack) o[dz > 0 ? 'd' : 'u'] = true; return o;
   };
-  function choose(g: Game): Aim { if (P!.fix) return P!.fix; const away: Aim = { x: (-Math.sign(g.r.x) || (rnd() < 0.5 ? -1 : 1)) as Aim['x'], z: 0 }; if (rnd() < P!.read) return weakAim(g); if (rnd() < P!.away) return away; if (rnd() < P!.short) return { x: 0, z: 1 }; return { x: P!.read ? ((Math.floor(rnd() * 3) - 1) as Aim['x']) : 0, z: 0 }; }
+  function choose(g: Game): Aim { if (P!.fix) return P!.fix; if (g.p.smash && g.b.f?.high && P!.read) return { x: (-Math.sign(g.r.x) || 1) as Aim['x'], z: (Math.floor(rnd() * 3) - 1) as Aim['z'] }; const away: Aim = { x: (-Math.sign(g.r.x) || (rnd() < 0.5 ? -1 : 1)) as Aim['x'], z: 0 }; if (rnd() < P!.read) return weakAim(g); if (rnd() < P!.away) return away; if (rnd() < P!.short) return { x: 0, z: 1 }; return { x: P!.read ? ((Math.floor(rnd() * 3) - 1) as Aim['x']) : 0, z: 0 }; }
 }
 const clampx = (x: number) => Math.max(-W, Math.min(W, x));
