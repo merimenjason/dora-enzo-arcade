@@ -27,11 +27,11 @@ export type PartId = 'burner' | 'nose' | 'tyres' | 'horns' | 'fan' | 'keel' | 's
 export interface Part { id: PartId; name: string; line: string; more: string; cost: number; /** price of the second, bigger one */ cost2: number; /** won from this driver, never sold */ from?: Who }
 export const PARTS: readonly Part[] = [
   { id: 'burner', name: 'Second burner', line: 'Boosts last nearly half as long again', more: 'Boosts last nearly twice as long', cost: 60, cost2: 420 },
-  { id: 'nose', name: 'Long nose', line: 'Tow from twice as far, sling harder', more: 'And the sling is a full boost', cost: 110, cost2: 420 },
-  { id: 'tyres', name: 'Fat tyres', line: 'Slides bite harder, charge faster', more: 'Faster still', cost: 190, cost2: 480 },
-  { id: 'horns', name: 'Ram horns', line: 'Touch a rival and they fly', more: 'And each one is a boost', cost: 260, cost2: 480 },
+  { id: 'nose', name: 'Long nose', line: 'Tow from twice as far, sling harder', more: 'Every sling is a full boost', cost: 110, cost2: 420 },
+  { id: 'tyres', name: 'Fat tyres', line: 'Slides bite harder, charge faster', more: 'Slides bite and charge faster still', cost: 190, cost2: 480 },
+  { id: 'horns', name: 'Ram horns', line: 'Touch a rival and they fly', more: 'Every rival you send flying is a boost', cost: 260, cost2: 480 },
   { id: 'fan', name: 'Fandango’s fan', line: 'Opens in the air: glide, and rings push you', more: 'Rings push twice as hard', cost: 0, cost2: 440, from: 'fandango' },
-  { id: 'keel', name: 'Ballast’s keel', line: 'The tail never steps out', more: 'And a long slide keeps filling', cost: 0, cost2: 440, from: 'ballast' },
+  { id: 'keel', name: 'Ballast’s keel', line: 'The tail never steps out', more: 'Hold on, and the boost keeps growing', cost: 0, cost2: 440, from: 'ballast' },
   { id: 'spurs', name: 'Nib’s spurs', line: 'Ride the walls: faster, not slower', more: 'Wall slides fill twice as fast', cost: 0, cost2: 440, from: 'nib' },
   { id: 'bell', name: 'Thunder’s bell', line: 'Every pass is a boost', more: 'Every pass is a big boost', cost: 0, cost2: 500, from: 'thunder' },
 ];
@@ -100,21 +100,21 @@ const GRAN_3: Stretch[] = [ // everything at once, and then she turns round
 export const RACES: readonly Race[] = [
   { serpent: 0, name: 'The tail end', learn: 'Slide the bends, let go for a boost', foes: ['slipper'], road: TATTERS_1, pace: 1.13 },
   { serpent: 0, name: 'Up the back', learn: 'Sit in a wake, then swing out', foes: ['fandango', 'clatter', 'nib', 'slipper'], road: TATTERS_2, flip: -1, pace: 1.21, spread: 0.02 },
-  { serpent: 0, name: 'Fandango’s leap', learn: 'Boost over a crest and fly', foes: ['fandango'], road: TATTERS_3, pace: 1.25 },
+  { serpent: 0, name: 'Fandango’s leap', learn: 'Boost over a crest and fly', foes: ['fandango'], road: TATTERS_3, pace: 1.23 },
   { serpent: 1, name: 'Lamp and wing', learn: 'Wet: slides run on. Follow the coins', foes: ['wick'], road: LOW_1, pace: 1.32 },
-  { serpent: 1, name: 'Shoulder to shoulder', learn: 'Boost or slide into them', foes: ['ballast', 'clatter', 'nib', 'wick'], road: LOW_2, flip: -1, pace: 1.35, spread: 0.018 },
+  { serpent: 1, name: 'Shoulder to shoulder', learn: 'Boost or slide into them', foes: ['ballast', 'clatter', 'nib', 'wick'], road: LOW_2, flip: -1, pace: 1.345, spread: 0.018 },
   { serpent: 1, name: 'Ballast won’t budge', learn: 'Show him one side, take the other', foes: ['ballast'], road: LOW_3, pace: 1.375 },
-  { serpent: 2, name: 'Turning in', learn: 'Stay on the glowing vein', foes: ['clatter'], road: CORK_1, pace: 1.29 },
-  { serpent: 2, name: 'Up the walls', learn: 'Slide with two wheels on the wall', foes: ['fandango', 'nib', 'wick', 'clatter'], road: CORK_2, flip: -1, pace: 1.5, spread: 0.018 },
-  { serpent: 2, name: 'Nib, never still', learn: 'Hold Space in the air: land sideways', foes: ['nib'], road: CORK_3, pace: 1.335 },
+  { serpent: 2, name: 'Turning in', learn: 'Stay on the glowing vein', foes: ['clatter'], road: CORK_1, pace: 1.28 },
+  { serpent: 2, name: 'Up the walls', learn: 'Slide with two wheels on the wall', foes: ['fandango', 'nib', 'wick', 'clatter'], road: CORK_2, flip: -1, pace: 1.51, spread: 0.018 },
+  { serpent: 2, name: 'Nib, never still', learn: 'Hold Space in the air: land sideways', foes: ['nib'], road: CORK_3, pace: 1.325 },
   { serpent: 3, name: 'Loose plates', learn: 'Up a lifted plate is a short cut', foes: ['slipper'], road: GRAN_1, pace: 1.53 },
-  { serpent: 3, name: 'Coming away', learn: 'Half the road is missing', foes: ['ballast', 'fandango', 'clatter', 'wick'], road: GRAN_2, flip: -1, pace: 1.325, spread: 0.018 },
-  { serpent: 3, name: 'Old Thunder', learn: 'Then she turns round', foes: ['thunder'], road: GRAN_3, pace: 1.37, chase: 1 },
+  { serpent: 3, name: 'Coming away', learn: 'Half the road is missing', foes: ['ballast', 'fandango', 'clatter', 'wick'], road: GRAN_2, flip: -1, pace: 1.315, spread: 0.018 },
+  { serpent: 3, name: 'Old Thunder', learn: 'Then she turns round', foes: ['thunder'], road: GRAN_3, pace: 1.375, chase: 1 },
   // by day, the other way round, against the one who is faster than all of them
-  { serpent: 0, name: 'Tatters by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: TATTERS_3, flip: -1, pace: 1.26, day: 1 },
-  { serpent: 1, name: 'Low Water by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: LOW_1, flip: -1, pace: 1.27, day: 1 },
-  { serpent: 2, name: 'Corkscrew by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: CORK_3, flip: -1, pace: 1.28, day: 1 },
-  { serpent: 3, name: 'Grandmother by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: GRAN_1, flip: -1, pace: 1.3, day: 1 },
+  { serpent: 0, name: 'Tatters by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: TATTERS_3, flip: -1, pace: 1.36, day: 1 },
+  { serpent: 1, name: 'Low Water by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: LOW_1, flip: -1, pace: 1.45, day: 1 },
+  { serpent: 2, name: 'Corkscrew by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: CORK_3, flip: -1, pace: 1.37, day: 1 },
+  { serpent: 3, name: 'Grandmother by day', learn: 'Quicksilver, and your own ghost', foes: ['quicksilver'], road: GRAN_1, flip: -1, pace: 1.51, day: 1 },
 ];
 /** the twelve that are the road; the rest open when it is done */
 export const MAIN = 12;

@@ -1,6 +1,6 @@
 // The Road Has Teeth: the rules, without a browser. sh scripts/teeth-compile.sh && node tests/teeth.mjs
 import assert from 'node:assert/strict';
-import { CAST, MAIN, PARTS, RACES, buy, create, fitOf, fitPart, freshSave, parseSave, priceOf, settle, step } from '../.checks/teeth-game.js';
+import { CAST, MAIN, PARTS, RACES, buy, create, fitOf, fitPart, freshSave, easeOf, parseSave, priceOf, settle, step } from '../.checks/teeth-game.js';
 import { bot } from '../.checks/teeth-bot.js';
 import { DS } from '../.checks/teeth-road.js';
 let n = 0; const ok = (v, m) => { assert.ok(v, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
@@ -15,6 +15,8 @@ for (const bad of [null, '', '{', 'null', '7', '"x"', '[]', '[1,2]', '{"coins":"
 { const s = freshSave(); s.coins = 60; ok(buy(s, 'burner') && s.coins === 0 && s.fit[0] === 'burner', 'a part is bought and goes on'); ok(!buy(s, 'burner'), 'not without the coins'); s.coins = 1e4; ok(!buy(s, 'fan') && !s.own.fan, 'a champion’s part is never sold'); ok(priceOf(s, 'burner') === 420 && buy(s, 'burner') && s.own.burner === 2 && !buy(s, 'burner'), 'twice, and no more'); buy(s, 'nose'); buy(s, 'tyres'); eq(s.fit, ['nose', 'tyres'], 'two fit at once, the oldest comes off'); fitPart(s, 'nose'); eq(s.fit, ['tyres']); fitPart(s, 'keel'); eq(s.fit, ['tyres'], 'what you do not own does not go on'); }
 
 // ---- what a race leaves behind
+{ const g = create(1, 11), s = freshSave(); s.open = 11; g.won = true; settle(s, g); ok(s.open === 15 && s.ended, 'the last race opens all four by day'); }
+{ const g = create(1, 0), s = freshSave(); for (let i = 0; i < 7; i++) settle(s, g); ok(easeOf(s, 0) === 7 && easeOf(s, 1) === 0 && create(1, 0, {}, 7).ease === 5 && create(1, 0, {}, 5).rivals[0].pace < create(1, 0).rivals[0].pace, 'losing in a row eases the others, up to a point'); g.won = true; settle(s, g); ok(easeOf(s, 0) === 0, 'and a win ends that'); }
 { const g = create(1, 2), s = freshSave(); s.open = 2; g.won = true; g.time = 90; g.coins = 100; g.trace = [1, 2]; const r = settle(s, g); ok(r.part === 'fan' && r.opened && s.open === 3 && s.coins === 100 && s.best[2] === 90 && s.fit.includes('fan'), 'a champion’s part, the next race, the coins, the time'); const r2 = settle(s, g); ok(!r2.part && !r2.opened && s.open === 3 && s.coins === 200, 'only once'); g.won = false; g.time = 50; settle(s, g); ok(s.coins === 300 && s.best[2] === 90 && s.open === 3, 'losing keeps the coins and nothing else'); }
 { const s = freshSave(); for (let i = 0; i < RACES.length; i++) { const g = create(1, i); g.won = true; g.time = 100; settle(s, g); } ok(s.ended && s.open === RACES.length && PARTS.filter((p) => p.from).every((p) => s.own[p.id] === 1), 'all four champions’ parts are won on the way'); }
 

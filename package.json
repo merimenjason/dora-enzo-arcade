@@ -7,6 +7,9 @@
   },
   "scripts": {
     "test:black-ice": "tsc lib/black-ice-bot.ts lib/black-ice-figures.ts lib/black-ice-game.ts lib/black-ice-grid.ts lib/black-ice-iron.ts lib/black-ice-scene.ts lib/black-ice-stages.ts lib/black-ice-view.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/black-ice-grid.mjs && node tests/black-ice.mjs --quick && node tests/black-ice-bot.mjs --n=2 && node tests/black-ice-view.mjs --n=2",
+    "test:teeth": "sh scripts/teeth-compile.sh && node tests/teeth.mjs && node tests/teeth-steer.mjs",
+    "bot:teeth": "sh scripts/teeth-compile.sh && node tests/teeth-bot.mjs",
+    "test:e2e:teeth": "node tests/e2e/teeth.mjs",
     "bot:black-ice": "tsc lib/black-ice-bot.ts lib/black-ice-figures.ts lib/black-ice-game.ts lib/black-ice-grid.ts lib/black-ice-iron.ts lib/black-ice-scene.ts lib/black-ice-stages.ts lib/black-ice-view.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/black-ice.mjs && node tests/black-ice-bot.mjs && node tests/black-ice-view.mjs",
     "test:e2e:black-ice": "node tests/e2e/black-ice.mjs",
     "test:merlion": "tsc lib/merlion-game.ts lib/merlion-boards.ts lib/merlion-lines.ts --target es2022 --module es2022 --moduleResolution bundler --outDir .checks --skipLibCheck && node tests/merlion.mjs --quick",
