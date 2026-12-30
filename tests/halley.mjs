@@ -1525,4 +1525,19 @@ test('the ring of a dark one is there for half a second, and from the first mome
       });
   assert.ok(n > 2000);
 });
+test('a clean match pays as much as a messy one, on the whole', () => {
+  for (let who = 3; who <= LAST; who++) {
+    const pay = [[], []];
+    for (let s = 1; s <= 40; s++) {
+      const g = play(
+        create(s * 7, who, { boots: true, pan: true }),
+        bot(s, SKILLS.good),
+      );
+      if (g.score[0] >= g.need) pay[+(g.score[1] > 1)].push(g.won);
+    }
+    const [a, b] = pay.map((v) => v.reduce((x, y) => x + y, 0) / v.length);
+    if (pay[0].length > 5 && pay[1].length > 5)
+      assert.ok(a >= b, `${who + 1}: ${a | 0} against ${b | 0}`);
+  }
+});
 console.log('halley: all passed');

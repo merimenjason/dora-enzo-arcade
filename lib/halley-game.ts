@@ -82,6 +82,9 @@ const PAYS = {
   keep: (who: number) => 110 + 14 * who,
   solace: (who: number) => 12 + 3 * who,
   prize: (who: number) => 50 + 14 * who,
+  /** what a match won without losing a point comes to at the least: as much as a long and close one brings on the way. Every point
+   *  lost takes its share of that off again */
+  clean: [260, 400, 560, 800, 420, 500, 580, 600, 640],
 };
 
 // ---- a point ends ----
@@ -506,10 +509,6 @@ export function press(g: Game, inp: Input) {
     };
   if (f.mate) {
     word('mate');
-    return;
-  }
-  if (f.out && d > reachOf(g)) {
-    word('out');
     return;
   }
   if (f.high) {
@@ -940,7 +939,13 @@ export function comet(g: Game, inp: Input, dt: number) {
       const win = g.score[0] >= g.need,
         lost = PAYS.keep(g.who) + PAYS.solace(g.who),
         prize = win
-          ? Math.max(g.due + PAYS.prize(g.who), Math.ceil(lost * 1.5) - g.won)
+          ? Math.max(
+              g.due + PAYS.prize(g.who),
+              Math.ceil(
+                lost * 1.5 +
+                  (PAYS.clean[g.who] - lost * 1.5) * (1 - g.score[1] / g.need),
+              ) - g.won,
+            )
           : PAYS.solace(g.who);
       g.won += prize;
       ev(g, 'over', { win, prize });

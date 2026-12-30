@@ -258,6 +258,8 @@ export function fly(
 /** a habit shows a little later in each point as the match goes on: rallies grow, and the tell is hidden until it is true */
 export const shows = (g: Game) =>
   g.called ||
+  g.call === 1 ||
+  g.call === 2 ||
   g.hits >=
     Math.floor(
       (rivalOf(g).wait ?? 0) +
@@ -507,15 +509,14 @@ function promise(g: Game): Aim {
   const here = sgn(f?.by === 0 ? f.x1 : r.x) || some();
   return { x: (has(g, 'orbit') ? here : -here) as Aim['x'], z: 0 };
 }
-/** SHOW ME! From here on he hides nothing, and with his next one he gives himself away for certain. What comes back is '' if he
- *  does, or else why there is nothing to be seen: then the call is not used up */
+/** SHOW ME! With his next one he gives himself away for certain: that one, and only that one. What comes back is '' if he does,
+ *  or else why there is nothing to be seen: then the call is not used up */
 export function reveal(g: Game): string {
   const r = g.r,
     f = g.b.f;
   if (has(g, 'backhand')) return 'never';
   if (r.out || (r.st !== 'run' && r.st !== 'hit') || f?.trick || f?.burst)
     return 'falls';
-  g.called = true;
   g.call = 1;
   g.stats.calls++;
   g.sign = promise(g);
@@ -530,7 +531,8 @@ export function seen(g: Game) {
     f = g.b.f!,
     side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1);
   // what the call has shown her she has had her go at. If he was on the floor in between he still owes it
-  if (g.call === 2) g.call = 3;
+  const asked = g.call === 2;
+  if (asked) g.call = 3;
   g.sign = null;
   // a dive in between does not make it a new idea
   if (f.kind === 'plain') {
@@ -578,7 +580,7 @@ export function seen(g: Game) {
   if (
     has(g, 'hole') &&
     up &&
-    shows(g) &&
+    (asked || shows(g)) &&
     // a short one draws her to the net, and the deep one after it is far behind her
     Math.abs(f.z1 - r.z) > FAR_BACK &&
     f.kind !== 'serve'
@@ -1039,7 +1041,8 @@ export function rivalLaunch(g: Game) {
                     ? 1.06
                     : 1) *
       (shows(g) && gated(g)
-        ? 1 + HELP.look * Math.min(2, g.show + (g.called ? 1 : 0))
+        ? 1 +
+          HELP.look * Math.min(2, g.show + (g.called || g.call === 1 ? 1 : 0))
         : 1),
     kind: Kind = loose ? 'counter' : P.kind;
   if (loose) {
