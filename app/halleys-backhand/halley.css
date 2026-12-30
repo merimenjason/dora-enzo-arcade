@@ -721,6 +721,10 @@
   place-items: center;
   background: #0d1118b8;
 }
+.hb-load.ghost {
+  opacity: 0.004;
+  pointer-events: none;
+}
 .hb-load .hb-box {
   justify-items: center;
 }

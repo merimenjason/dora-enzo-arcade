@@ -1171,6 +1171,20 @@ export default function Page() {
         </div>
       )}
       {screen === 'replay' && <div className="hb-again">SPACE to go on</div>}
+      {/* the browser makes a small shader for a card like this one the first time it paints it. Asked for only once Start is
+          pressed, that stands in line behind all of the game's own; so it is painted right away, too faint to see */}
+      {screen === 'title' && !ready && (
+        <div className="hb-load ghost" aria-hidden="true">
+          <div className="hb-box">
+            <Tile of="rivals" i={who} raw />
+            <h2>9</h2>
+            <p>9</p>
+            <span className="hb-bar">
+              <i style={{ width: '40%' }} />
+            </span>
+          </div>
+        </div>
+      )}
       {screen === 'wait' && (
         <div className="hb-load">
           <div className="hb-box">

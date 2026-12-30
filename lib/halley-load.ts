@@ -14,8 +14,8 @@ export class Loader {
   /** things drawn at least once */ drawn = 0;
   private spent = 0;
   private inner = 0;
-  /** WebGL only: how many shaders may show for the first time in this frame, and the mark behind the last one that did */
-  private fresh = 1;
+  /** WebGL only: whether a shader may show for the first time now, and the mark behind the last one that did */
+  private fresh = true;
   private gl: WebGL2RenderingContext | null = null;
   private mark: WebGLSync | null = null;
   private known = new WeakMap<object, Set<string>>();
@@ -49,11 +49,12 @@ export class Loader {
         if (!ready.call(p, o)) return false;
         const w = p.get(o).pipeline;
         if (shown.has(w)) return true;
-        if (this.fresh < 1 || this.done < this.made) {
+        if (!this.fresh || this.done < this.made) {
           this.waiting++;
           return false;
         }
-        this.fresh--;
+        this.fresh = false;
+        queueMicrotask(this.flag);
         shown.add(w);
         return true;
       };
@@ -96,21 +97,24 @@ export class Loader {
       }
     };
   }
+  /** after the frame that showed something new: a mark in the queue of the graphics chip */
+  private flag = () => {
+    const gl = this.gl!;
+    this.mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  };
   /** a new frame begins */
   frame() {
     this.spent = this.waiting = 0;
     const gl = this.gl;
     if (!gl) return;
-    if (this.fresh < 1 && !this.mark) {
-      this.mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-    } else if (
+    if (
       this.mark &&
       gl.getSyncParameter(this.mark, gl.SYNC_STATUS) === gl.SIGNALED
     ) {
       gl.deleteSync(this.mark);
       this.mark = null;
-      this.fresh = 1;
+      this.fresh = true;
     }
   }
   get ready() {
