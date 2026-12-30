@@ -102,10 +102,13 @@ export class Bench {
   private car: ReturnType<typeof carFig>;
   private heads: HeadFig[] = [];
   private hand: THREE.Group;
+  /** first, middle, ring and little finger, and the thumb: two joints each */
+  private fingers: (readonly [THREE.Group, THREE.Group])[] = [];
   private brush: THREE.Group;
   private dust: THREE.InstancedMesh;
   private uDim: N = uniform(1);
   private M = new THREE.Matrix4();
+  private A = new V3();
   static async make(R: THREE.WebGPURenderer, kit: Kit, flame: THREE.Material) {
     const load = async (f: string) => {
         const t = await new THREE.TextureLoader().loadAsync(ART + f);
@@ -439,29 +442,47 @@ export class Bench {
     return o;
   }
   /** never seen: only its shadow is */
+  /** A hand for the light only. It lies flat over the bench, so its shadow is its own outline: fingers to the left, the thumb
+   *  on the near side, and the point they close on at 0, 0. Long in z, because the eye sees the bench at a slant */
   private handFig() {
     const o = grp(this.S),
       m: N = new THREE.MeshBasicNodeMaterial(),
-      add = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+      flat = grp(o),
+      add = (to: THREE.Object3D, g: THREE.BufferGeometry, x = 0, z = 0) => {
         const q = new THREE.Mesh(g, m);
-        q.position.set(x, y, z);
-        q.rotation.set(rx, ry, rz);
+        q.position.set(x, 0, z);
         q.castShadow = true;
         q.frustumCulled = false;
-        o.add(q);
+        to.add(q);
+        return q;
       },
-      finger = (l: number, r: number) => new THREE.CapsuleGeometry(r, l, 6, 12);
+      // from 0, 0 to the left
+      bone = (l: number, r: number, r2: number) => new THREE.CylinderGeometry(r2, r, l, 14).rotateZ(PI / 2).translate(-l / 2, 0, 0),
+      knob = (r: number) => new THREE.SphereGeometry(r, 14, 10);
     // folded away to nothing in the picture, whole for the light
     m.positionNode = vec3(0, -9999, 0);
     m.castShadowPositionNode = positionLocal;
-    // a palm, a long sleeve, four fingers bent over and a thumb under: it holds something thin at 0, 0, 0
-    add(new THREE.SphereGeometry(1, 18, 12).scale(105, 60, 82), 150, 60, 0, 0, 0, 0.35);
-    add(new THREE.CylinderGeometry(62, 120, 900, 18), 610, 250, 0, 0, 0, -1.15);
-    for (let i = 0; i < 4; i++) {
-      add(finger(110, 21 - i), 60 + i * 6, 62 - i * 4, -54 + i * 36, 0, 0, 1.25);
-      add(finger(64, 18 - i), -12 + i * 6, 26 - i * 2, -44 + i * 30, 0, 0, 0.35);
-    }
-    add(finger(120, 23), 70, -6, -62, 0.3, 0.3, 1.5);
+    flat.scale.set(1, 0.3, 1.7);
+    const finger = (x: number, z: number, l1: number, l2: number, r: number) => {
+      const a = grp(flat, x, 0, z),
+        b = grp(a, -l1, 0, 0);
+      add(a, knob(r * 1.08));
+      add(a, bone(l1, r * 1.08, r));
+      add(b, knob(r));
+      add(b, bone(l2, r, r * 0.78));
+      add(b, knob(r * 0.78), -l2);
+      return [a, b] as const;
+    };
+    add(flat, knob(1).scale(98, 60, 72), 208, 8);
+    add(flat, bone(230, 56, 50).rotateY(-0.42).translate(455, 0, 118));
+    add(flat, bone(900, 190, 92).rotateY(-0.42).translate(1240, 0, 465));
+    this.fingers = [
+      finger(150, -6, 96, 78, 20),
+      finger(140, -36, 104, 84, 20),
+      finger(152, -62, 96, 78, 19),
+      finger(178, -80, 74, 62, 16),
+      finger(214, 58, 104, 84, 24),
+    ];
     return o;
   }
   /** t seconds into it. The camera draws back, and goes on drawing back */
@@ -499,22 +520,41 @@ export class Bench {
     cam.position.set(cen.x + Math.sin(an) * Math.cos(el) * far, cen.y + Math.sin(el) * far, cen.z + Math.cos(an) * Math.cos(el) * far);
     cam.up.set(0, 1, 0);
     cam.lookAt(cen);
-    // the shadow: it comes in from the right, waits, closes on the brush and lifts it away
-    const come = smooth(12.8, 16.6, t),
-      grip = smooth(16.8, 17.6, t),
-      lift = smooth(17.9, 22.5, t),
-      L = this.hand.position.copy(sun.position).sub(sun.target.position).normalize(),
-      // where on the bench the shadow of the fingers falls
-      gx = 1750 - 1090 * come + 40 * Math.sin(t * 0.8) * (1 - grip) - 360 * lift,
-      gz = 330 - 90 * come - 40 * grip - 260 * lift,
-      hy = 420 - 200 * grip + 380 * lift;
-    this.brush.position.set(655 - 380 * lift, 18 + 620 * lift * lift + 40 * lift, 205 - 60 * lift);
-    this.brush.scale.setScalar(0.72);
-    this.brush.rotation.set(PI / 2 - 0.1 - lift * 1.15, 0, 1.42 - lift * 0.95);
-    const k = hy / L.y;
-    this.hand.position.set(gx + L.x * k, hy, gz + L.z * k);
-    this.hand.scale.setScalar(1.9);
-    this.hand.rotation.set(0, 0.35 - 0.3 * lift, -0.12 * grip - 0.25 * lift);
+    // the shadow: it comes in from the right, open, goes over them once, closes on the brush, and lifts it over to where they lie
+    const come = smooth(12.4, 15.2, t),
+      over = smooth(13.2, 15.4, t) * (1 - smooth(15.9, 17.5, t)),
+      grip = smooth(17.1, 17.9, t),
+      lift = smooth(18.2, 22.6, t),
+      hang = Math.sin(t * 0.9) * lift,
+      L = this.A.copy(sun.position).sub(sun.target.position).normalize(),
+      { brush, hand } = this;
+    brush.position.set(655 - 330 * lift, 18 + 215 * lift + 5 * hang, 205 - 385 * lift);
+    brush.scale.setScalar(0.72);
+    brush.rotation.set(PI / 2 - 0.1 + lift * 0.95, 0, 1.42 - lift * 0.2 + 0.02 * hang);
+    brush.updateMatrix();
+    // held a good way up the same ray of light that goes through the brush, so that the two shadows meet
+    hand.position
+      .set(0, 24, 0)
+      .applyMatrix4(brush.matrix)
+      .addScaledVector(L, 330 / L.y);
+    hand.position.x += 1250 * (1 - come) - 470 * over + 90 * (1 - grip) + 22 * Math.sin(t * 0.9) * (1 - grip);
+    hand.position.z += 240 * (1 - come) - 215 * over + 26 * (1 - grip);
+    hand.scale.setScalar(1.15);
+    hand.rotation.set(0, 0.12 + 0.1 * (1 - come) - 0.16 * lift, 0);
+    // open: spread. Closed: first finger and thumb meet, the others fold in behind
+    const open = 1 - grip,
+      wave = (i: number) => Math.sin(t * 1.7 - i * 0.7) * 0.05 * open;
+    [
+      [-0.16, 0.1, 0.12, 0.24],
+      [-0.34, 0.08, -0.12, 0.62],
+      [-0.56, 0.06, -0.28, 0.95],
+      [-0.86, 0.05, -0.42, 1.2],
+      [0.72, -0.2, 0.02, -0.52],
+    ].forEach(([a0, b0, a1, b1], i) => {
+      const [f, g] = this.fingers[i];
+      f.rotation.y = a1 + (a0 - a1) * open + wave(i);
+      g.rotation.y = b1 + (b0 - b1) * open + wave(i + 1);
+    });
     // the light goes a little as it leans over them
     const dim = 1 - 0.32 * smooth(14.5, 17.5, t) + 0.12 * smooth(20, 23, t);
     this.uDim.value = dim;

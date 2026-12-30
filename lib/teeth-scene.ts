@@ -518,7 +518,10 @@ export class TeethScene {
     f.root.rotateX(clamp(r.vh * 0.012, -0.3, 0.3));
     f.root.scale.setScalar(r.k.size);
     // whoever comes past right where the eye is would fill the whole picture: for that moment he is not drawn
-    if (g.state === 'play' && this.A.set(q.x + q.nx * 1.4, q.y + q.ny * 1.4, q.z + q.nz * 1.4).distanceToSquared(this.eye.cam.position) < 15)
+    if (
+      g.state === 'play' &&
+      this.A.set(q.x + q.nx * 1.4, q.y + q.ny * 1.4, q.z + q.nz * 1.4).distanceToSquared(this.eye.cam.position) < 15
+    )
       f.root.visible = false;
     f.wheels.forEach((w, k) => {
       w.m.rotation.x = -s / 0.9;
