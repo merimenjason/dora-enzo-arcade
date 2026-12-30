@@ -37,6 +37,8 @@ shows it again.
 | `lib/teeth-scene.ts`, `-camera`, `-riders` | one frame of a race, the eye, and what Dora and Enzo do in it |
 | `lib/teeth-wood.ts`, `-figures`, `-cast*`, `-head` | carving; the hot rod and the two of them; the eight rivals; her four heads |
 | `lib/teeth-skin.ts`, `-sky` | the body, its coats and fins; the board, shavings, tools and stars |
+| `lib/teeth-throat.ts` | the way down her throat on race 12: walls, ribs of light, rings of teeth, the morning at the end |
+| `lib/teeth-warm.ts` | builds every shader side by side behind the title, so that no race ever stops for one |
 | `lib/teeth-bench.ts` | the ending |
 | `lib/teeth-sound.ts`, `-band` | engine, events and the ending's score; the wooden band, one tune for each serpent |
 | `app/road-has-teeth/` | page, cards and style |
@@ -46,8 +48,9 @@ Nothing in the drawing or the sound changes an answer: the rules never read them
 ## Checks
 
 - `npm run test:teeth`: compiles to `.checks`, the rules, and the steering against Kumori Pass's car on seven kinds of road.
-- `node tests/teeth-bot.mjs [--race=1,2] [--kinds=casual] [--n=8] [--fit=burner:1]`: bots over the road.
-- `node tests/teeth-campaign.mjs [--kind=casual] [--n=3] [--wear=new]`: the whole road with one save, buying as it goes.
+- `npm run bot:teeth`, or `node tests/teeth-bot.mjs [--race=1,2] [--kinds=casual] [--n=8] [--fit=burner:1]`: bots over the road.
+- `node tests/teeth-campaign.mjs [--kind=casual] [--n=3] [--all] [--wear=new]`: the whole road with one save, buying as it goes. `--all`
+  goes on through the four roads by day.
 - `node tests/teeth-parts.mjs [--race=3] [--n=40]`: what the next part is worth.
 - `BASE_URL=http://localhost:3110 node tests/e2e/teeth.mjs`: real keys, every button, strange saves. Run it muted and alone.
 
@@ -68,10 +71,14 @@ Nothing in the drawing or the sound changes an answer: the rules never read them
 
 - A single try, with parts likely by then: casual wins 57 to 100 percent of every race, slow 29 percent or more up to race 12.
   Lazy habits (arrows only, always holding, mashing) win no race.
-- The twelve races, 13 s counted between them: casual 22 to 27 min, slow 21 to 32. The four roads by day come after that.
+- The twelve races, 13 s counted between them: casual 22 to 27 min, slow 21 to 32. All sixteen: casual 28 to
+  38 min, 32 on average.
 - What a race's own trick is worth to the good bot: crests (race 3) 5 s, lamps (race 4) 2 s, landing sideways (race 9) 4 s.
 - The best part for a race adds 15 to 33 points to a casual bot's win rate. Races 1 and 2 have little left to win (5 or less),
   and race 8 only gains 9.
+- First visit, nothing cached: about 3 s to the title, 1.6 s from Space to moving (1.5 of it the race card), and no frame over
+  50 ms in the first ten seconds of races 1, 4 and 12. A new material must be drawn once in `warm()` in `teeth-scene.ts`, or it
+  will stop the picture the first time it is seen.
 - 60 frames a second at 1280x800, on WebGPU and on WebGL 2, with about one million triangles.
 
 ## Still open
