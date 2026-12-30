@@ -462,7 +462,7 @@ export class Bench {
     // folded away to nothing in the picture, whole for the light
     m.positionNode = vec3(0, -9999, 0);
     m.castShadowPositionNode = positionLocal;
-    flat.scale.set(1, 0.3, 1.7);
+    flat.scale.set(1, 0.3, 2.1);
     const finger = (x: number, z: number, l1: number, l2: number, r: number) => {
       const a = grp(flat, x, 0, z),
         b = grp(a, -l1, 0, 0);
@@ -528,13 +528,13 @@ export class Bench {
       hang = Math.sin(t * 0.9) * lift,
       L = this.A.copy(sun.position).sub(sun.target.position).normalize(),
       { brush, hand } = this;
-    brush.position.set(655 - 330 * lift, 18 + 215 * lift + 5 * hang, 205 - 385 * lift);
+    brush.position.set(655 - 400 * lift, 18 + 215 * lift + 5 * hang, 205 - 430 * lift);
     brush.scale.setScalar(0.72);
     brush.rotation.set(PI / 2 - 0.1 + lift * 0.95, 0, 1.42 - lift * 0.2 + 0.02 * hang);
     brush.updateMatrix();
     // held a good way up the same ray of light that goes through the brush, so that the two shadows meet
     hand.position
-      .set(0, 24, 0)
+      .set(0, -60, 0)
       .applyMatrix4(brush.matrix)
       .addScaledVector(L, 330 / L.y);
     hand.position.x += 1250 * (1 - come) - 470 * over + 90 * (1 - grip) + 22 * Math.sin(t * 0.9) * (1 - grip);
@@ -545,11 +545,11 @@ export class Bench {
     const open = 1 - grip,
       wave = (i: number) => Math.sin(t * 1.7 - i * 0.7) * 0.05 * open;
     [
-      [-0.16, 0.1, 0.12, 0.24],
-      [-0.34, 0.08, -0.12, 0.62],
-      [-0.56, 0.06, -0.28, 0.95],
-      [-0.86, 0.05, -0.42, 1.2],
-      [0.72, -0.2, 0.02, -0.52],
+      [-0.16, 0.1, -0.12, 0.42],
+      [-0.34, 0.08, -0.34, 1.0],
+      [-0.56, 0.06, -0.55, 1.45],
+      [-0.86, 0.05, -0.75, 1.7],
+      [0.72, -0.2, 0.22, -0.62],
     ].forEach(([a0, b0, a1, b1], i) => {
       const [f, g] = this.fingers[i];
       f.rotation.y = a1 + (a0 - a1) * open + wave(i);

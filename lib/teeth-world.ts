@@ -340,7 +340,7 @@ export const RACES: readonly Race[] = [
     learn: 'Up a lifted plate is a short cut',
     foes: ['slipper'],
     road: GRAN_1,
-    pace: 1.55,
+    pace: 1.535,
     tips: ['spurs', 'keel', 'burner'],
   },
   {
