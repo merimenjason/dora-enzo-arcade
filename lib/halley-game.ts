@@ -386,7 +386,8 @@ export function dora(g: Game, inp: Input, dt: number) {
     f = b.f,
     inc = f && f.by === 1 ? f : null,
     left = inc ? inc.T - inc.t : 9,
-    q = inc ? landing(inc) : null,
+    // once Space has thrown her at it, she goes where it will really come down, however it bends
+    q = inc ? (p.go ? { x: inc.x1, z: inc.z1 } : landing(inc)) : null,
     dx = q ? q.x - p.x : 0,
     dz = q ? q.z - p.z : 0,
     dist = hyp(dx, dz);
