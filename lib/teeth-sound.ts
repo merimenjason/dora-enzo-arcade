@@ -3,7 +3,7 @@
 // a few vowels at their own pitch, as long as the line. The music is in lib/teeth-band.ts.
 import type { Ev, Game } from './teeth-game.js';
 import type { Who } from './teeth-world.js';
-import { Band, type Hit } from './teeth-band.js';
+import { Band, hall, type Hit } from './teeth-band.js';
 
 const clamp = (a: number, l: number, h: number) => Math.max(l, Math.min(h, a)),
   SC = [0, 3, 5, 7, 10],
@@ -74,16 +74,23 @@ export class TeethSound {
     this.setOn(this.on_);
   }
   stop() {
-    void this.ac?.close();
+    void (this.ac ?? this.spare)?.close();
     this.ac = null;
+  }
+  private spare: AudioContext | null = null;
+  /** opening the loudspeakers takes a tenth of a second: done behind the title. Nothing is played until the first press */
+  prepare() {
+    if (!this.ac) this.spare ??= new AudioContext({ latencyHint: 'interactive' });
   }
   boot() {
     if (this.ac) {
       if (this.ac.state !== 'running') void this.ac.resume();
       return;
     }
-    const ac = (this.ac = new AudioContext({ latencyHint: 'interactive' })),
+    this.prepare();
+    const ac = (this.ac = this.spare!),
       lim = ac.createDynamicsCompressor();
+    if (ac.state !== 'running') void ac.resume();
     lim.threshold.value = -10;
     lim.ratio.value = 12;
     lim.attack.value = 0.002;
@@ -111,12 +118,11 @@ export class TeethSound {
     this.duck.connect(out);
     const noise = (this.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)),
       d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const ir = ac.createBuffer(2, ac.sampleRate * 2.2, ac.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const q = ir.getChannelData(c);
-      for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3);
-    }
+    // both were made behind the title: the first press must not stop the picture
+    const h = hall(),
+      ir = ac.createBuffer(2, h.air[0].length, ac.sampleRate);
+    for (let i = 0; i < d.length; i += h.noise.length) d.set(h.noise.subarray(0, Math.min(h.noise.length, d.length - i)), i);
+    for (let c = 0; c < 2; c++) ir.getChannelData(c).set(h.air[c]);
     const cv = ac.createConvolver();
     cv.buffer = ir;
     this.rev = ac.createGain();

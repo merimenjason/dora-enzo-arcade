@@ -122,6 +122,15 @@ export interface Now {
   /** the drums only play while there is a race */ full: boolean;
 }
 
+let room: { noise: Float32Array; air: Float32Array[] } | null = null;
+/** plain noise, and the echo of the valley */
+export function hall() {
+  if (room) return room;
+  const noise = new Float32Array(96000).map(() => Math.random() * 2 - 1),
+    air = [0, 1].map(() => new Float32Array(105600).map((_, i) => noise[(Math.random() * 96000) | 0] * (1 - i / 105600) ** 3));
+  return (room = { noise, air });
+}
+
 let made: { box: Record<Hit, AudioBuffer>; bows: AudioBuffer[] } | null = null;
 /** all the recordings, made once, while the serpent is still waking up */
 export function recordings() {

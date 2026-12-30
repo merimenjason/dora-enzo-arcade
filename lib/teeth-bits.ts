@@ -1,7 +1,7 @@
 // The Road Has Teeth: loose things: the shavings your wheels plane off her, sparks, chips and the rings that run out from a blow.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { clamp, type Spot } from './teeth-road.js';
+import { clamp, smooth, type Spot } from './teeth-road.js';
 import { EMBER } from './teeth-figures.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
@@ -121,8 +121,22 @@ export class Bits {
     if (p.l.length >= p.cap) p.l.shift();
     p.l.push({ t: 0, life: 0.6, r: 0.4, g: 0, drag: 1.5, sx: 0, rx: 12, ry: 9, ...o });
   }
-  tick(dt: number, cam: THREE.Vector3) {
-    const { M, Q, A, C, E } = this;
+  /** car: the middle of it. Nothing loose is ever drawn between your eye and the car, so its outline is never lost */
+  tick(dt: number, cam: THREE.Vector3, car: THREE.Vector3) {
+    const { M, Q, A, C, E } = this,
+      sx = car.x - cam.x,
+      sy = car.y - cam.y,
+      sz0 = car.z - cam.z,
+      far = Math.hypot(sx, sy, sz0) || 1,
+      clear = (x: number, y: number, z: number) => {
+        const px = x - cam.x,
+          py = y - cam.y,
+          pz = z - cam.z,
+          t = (px * sx + py * sy + pz * sz0) / far;
+        if (t < 0.3 || t > far + 1.2) return 1;
+        const off = (Math.sqrt(Math.max(0, px * px + py * py + pz * pz - t * t)) * far) / t;
+        return smooth(1.5, 2.7, off);
+      };
     for (const p of [this.smoke, this.hot, this.chips]) {
       let k = 0;
       for (const o of p.l) {
@@ -136,7 +150,7 @@ export class Bits {
         o.x += o.vx * dt;
         o.y += o.vy * dt;
         o.z += o.vz * dt;
-        const near = clamp((Math.hypot(o.x - cam.x, o.y - cam.y, o.z - cam.z) - 2.2) / 6, 0, 1),
+        const near = clamp((Math.hypot(o.x - cam.x, o.y - cam.y, o.z - cam.z) - 2.2) / 6, 0, 1) * clear(o.x, o.y, o.z),
           sz = near * (p.soft ? o.r * Math.min(1, u * 7) * (1 + u * 1.5) * Math.pow(1 - u, 0.7) : o.r * (1 - u * u));
         if (o.sx) {
           A.set(o.vx, o.vy, o.vz);

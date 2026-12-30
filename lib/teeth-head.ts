@@ -61,6 +61,7 @@ export class Her {
   }
   warm(on: boolean) {
     this.neck.count = on ? 1 : 0;
+    for (const q of this.figs.values()) q.head.visible = on || q === this.fig;
     if (on) this.neck.setMatrixAt(0, M4.makeScale(1e-4, 1e-4, 1e-4));
   }
   // ---------------------------------------------------------------- her head

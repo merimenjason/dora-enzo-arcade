@@ -10,6 +10,7 @@ import { grain } from './teeth-paint.js';
 import { finGeo } from './teeth-fins.js';
 import { section, seeded } from './teeth-skin.js';
 import { headFig, type HeadFig } from './teeth-heads.js';
+import { buildAll } from './teeth-warm.js';
 import { carFig, grp, mesh, type Kit } from './teeth-figures.js';
 import { at, ball, carve, cone, cyl, join, ringG, turned } from './teeth-wood.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,6 +20,7 @@ const {
     varying,
     vec2,
     vec3,
+    mix,
     normalize,
     cross,
     cameraViewMatrix,
@@ -118,7 +120,8 @@ export class Bench {
       },
       [win, wood] = await Promise.all([load('window.webp'), load('bench.webp')]),
       b = new Bench(R, kit, flame, win, wood);
-    await R.compileAsync(b.S, b.cam);
+    await buildAll(R, () => b.pipe.render());
+    b.pipe.render();
     return b;
   }
   private constructor(R: THREE.WebGPURenderer, kit: Kit, flame: THREE.Material, win: THREE.Texture, wood: THREE.Texture) {
@@ -298,7 +301,7 @@ export class Bench {
     this.heads.push(h);
   }
   private shavings(rnd: () => number) {
-    const g = new THREE.PlaneGeometry(1, 1, 40, 2),
+    const g = new THREE.PlaneGeometry(1, 1, 72, 4),
       p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) + 0.5,
@@ -307,8 +310,35 @@ export class Bench {
       p.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r * 0.85, p.getY(i) * 0.95 + (u - 0.5) * 0.7);
     }
     g.computeVertexNormals();
-    const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.7, color: '#ead0a4', emissive: '#3a2814' }),
-      n = 420,
+    // the plane has gone along each one: grain down its length, small ripples across it where the blade jumped, a torn edge so thin that
+    // the morning comes through, and the dark of the roll inside
+    const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.72, alphaTest: 0.5 }),
+      own = varying(fract(sin(float(instanceIndex).mul(12.9898)).mul(43758.5453))),
+      q = uv(),
+      f1 = grain(vec2(q.x.mul(1.7).add(own.mul(5)), q.y.mul(0.3).add(own.mul(3)))),
+      f2 = grain(vec2(q.x.mul(5).add(own.mul(2)), q.y.mul(0.9).add(own))),
+      tear = grain(vec2(q.x.mul(2.3).add(own), own.mul(7)))
+        .z.mul(0.09)
+        .add(f2.x.mul(0.035)),
+      rim = float(0.5).sub(q.y.sub(0.5).abs()).sub(tear.sub(0.03)),
+      end = q.x.oneMinus().sub(f1.z.mul(0.05)),
+      thin = rim.smoothstep(0.075, 0.004).max(end.smoothstep(0.03, 0.002)),
+      ripple = sin(q.x.mul(150).add(f1.y.mul(5)))
+        .mul(0.5)
+        .add(0.5),
+      inner = q.x.smoothstep(0.5, 0.05),
+      wood = mix(vec3(0.72, 0.47, 0.23), vec3(0.86, 0.63, 0.36), own)
+        .mul(f1.x.mul(0.85).add(0.5))
+        .mul(f2.x.mul(0.4).add(0.8))
+        .mul(ripple.mul(0.1).add(0.93))
+        .mul(inner.mul(0.5).oneMinus());
+    m.colorNode = mix(wood, vec3(0.97, 0.83, 0.6), thin.mul(0.8));
+    m.emissiveNode = vec3(0.085, 0.05, 0.02)
+      .mul(f1.x.add(0.4))
+      .add(vec3(0.34, 0.22, 0.1).mul(thin))
+      .mul(inner.mul(0.7).oneMinus());
+    m.opacityNode = rim.min(end).step(0);
+    const n = 420,
       o = new THREE.InstancedMesh(g, m, n),
       put = (i: number, x: number, z: number, r: number) =>
         o.setMatrixAt(

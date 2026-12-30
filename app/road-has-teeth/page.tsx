@@ -25,8 +25,9 @@ import {
 import { SERPENTS, type PartId } from '@/lib/teeth-world';
 import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
+import type { Rival } from '@/lib/teeth-rivals';
 import { TeethSound } from '@/lib/teeth-sound';
-import { recordings, rehearse } from '@/lib/teeth-band';
+import { hall, recordings, rehearse } from '@/lib/teeth-band';
 import { Face, Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
 import './road-has-teeth.css';
 
@@ -83,7 +84,7 @@ export default function Page() {
     cue = useRef<HTMLDivElement>(null),
     jaws = useRef<HTMLDivElement>(null),
     pips = useRef<(HTMLElement | null)[]>([]),
-    talk = useRef<{ i: number; t: number } | null>(null),
+    talk = useRef<{ i: number; t: number; side?: number; next?: { r: Rival; text: string; at: number } } | null>(null),
     popT = useRef(0),
     popEnds = useRef(0);
 
@@ -264,17 +265,22 @@ export default function Page() {
     else go('result');
   }, [dawn, go]);
 
+  const speak = useCallback((r: Rival, text: string) => {
+    talk.current = { i: r.i, t: 0 };
+    if (bubble.current) {
+      bubble.current.textContent = text;
+      bubble.current.dataset.who = r.k.name;
+    }
+  }, []);
   const hear = useCallback(
     (e: Ev, g: Game) => {
       scene.current?.on(e, g);
       sound.current?.on(e, g);
       if (e.type === 'say') {
-        talk.current = { i: e.r.i, t: 0 };
-        const b = bubble.current;
-        if (b) {
-          b.textContent = e.text;
-          b.dataset.who = e.r.k.name;
-        }
+        // nobody is talked over: a line stays up long enough to read, and only then the newest one waiting comes
+        const T = talk.current;
+        if (T && T.t < 1.8) T.next = { r: e.r, text: e.text, at: g.time };
+        else speak(e.r, e.text);
       } else if (e.type === 'pass') flash(e.first ? (g.rivals.length > 1 ? 'First!' : 'Past!') : nth(g.place), e.first);
       else if (e.type === 'boost' && e.why === 'sling') flash('Slingshot!', true, 0.7);
       else if (e.type === 'boost' && e.why === 'lamps') flash('Lamps lit!', true, 0.8);
@@ -288,7 +294,7 @@ export default function Page() {
       else if (e.type === 'snap') flash(g.won ? 'Snap!' : 'Snap', true, 0.8);
       if (e.type === 'leap' || e.type === 'over') finish(g);
     },
-    [finish, flash],
+    [finish, flash, speak],
   );
 
   // ---- what is written over the picture, straight onto the page: thirty of these a second through React would be a waste
@@ -338,7 +344,11 @@ export default function Page() {
       T = talk.current;
     if (T) {
       T.t += dt;
-      if (T.t > 2) talk.current = null;
+      const n = T.next;
+      if (n && T.t > 1.8) {
+        if (g.time - n.at < 2) speak(n.r, n.text);
+        else T.next = undefined;
+      } else if (T.t > 2.3) talk.current = null;
     }
     const tg = tag.current;
     if (near && tg && T?.i !== near.i) {
@@ -351,10 +361,27 @@ export default function Page() {
     if (T && b && scr.current === 'play') {
       const q = S.rivalAt(T.i),
         behind = !q.ok || g.rivals[T.i].gap < -4,
-        x = behind ? 0.5 + clamp((g.d - g.rivals[T.i].d) * 0.05, -0.3, 0.3) : clamp(q.x, 0.15, 0.85),
-        y = behind ? 0.95 : clamp(q.y, 0.18, 0.9);
-      vis(b, Math.min(1, T.t * 12) * (1 - clamp((T.t - 1.7) / 0.3, 0, 1)));
-      b.style.transform = `translate(${x * W}px,${y * H}px) translate(-50%,-100%) scale(${Math.min(1, 0.6 + T.t * 5)})`;
+        w = b.offsetWidth / 2 + 14,
+        h = b.offsetHeight + 14,
+        // the car, with whoever is hanging off the side of it: a bubble is never on top of that
+        lo = S.carAt(-0.4),
+        hi = S.carAt(3.6),
+        cx = ((lo.x + hi.x) / 2) * W,
+        tall = Math.max(150, Math.abs(lo.y - hi.y) * H),
+        side = (T.side ??= g.rivals[T.i].d > g.d ? 1 : -1),
+        left = cx - tall * 0.95 - w,
+        right = cx + tall * 0.95 + w;
+      let x = clamp(q.x, 0.15, 0.85) * W,
+        y = clamp(q.y, 0.18, 0.9) * H;
+      if (behind || (Math.abs(x - cx) < tall * 0.95 + w && y > hi.y * H - 20)) {
+        if (!behind && hi.y * H - 26 - h > 0.12 * H) y = hi.y * H - 26;
+        else {
+          x = (side > 0 && right < W - w) || left < w ? Math.min(W - w, right) : left;
+          y = Math.min(0.95 * H, Math.max(lo.y * H, 0.6 * H));
+        }
+      }
+      vis(b, Math.min(1, T.t * 12) * (1 - clamp((T.t - 2) / 0.3, 0, 1)));
+      b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${Math.min(1, 0.6 + T.t * 5)})`;
     } else vis(b, 0);
     popT.current += dt;
     if (pop.current) {
@@ -436,6 +463,8 @@ export default function Page() {
         const g = load(at);
         await s.warm(g);
         recordings();
+        hall();
+        snd.prepare();
         if (dead) return;
         setReady(true);
         const input = () => {
