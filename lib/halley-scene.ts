@@ -1243,7 +1243,8 @@ export class HalleyScene {
     // a beaten rival has his portrait taken, fresh from the kiln
     if (this.view === 'card')
       who =
-        g.loser === 1 && g.last
+        // she has gone up to her chair: then it is Dora's picture
+        g.loser === 1 && g.last && !this.cast.sits
           ? this.cast.home > 1.9
             ? 'foe'
             : null

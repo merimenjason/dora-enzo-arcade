@@ -417,7 +417,12 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
       .add(s.w.sub(0.5).mul(0.17))
       .add(slope.y.mul(0.08))
       .add(1);
-  m.colorNode = mix(o.raw.mul(dust), glaze, f);
+  // by daylight, at the very end, a white floor would burn out
+  m.colorNode = mix(
+    o.raw.mul(dust),
+    o.flat ? glaze.mul(float(1).sub(K.gold.mul(0.5))) : glaze,
+    f,
+  );
   const shine = o.gloss ?? 1;
   // on a floor the big light would burn a white hole into it: there the mirror below does the shining
   m.roughnessNode = mix(
