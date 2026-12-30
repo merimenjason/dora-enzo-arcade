@@ -144,13 +144,16 @@ const WORDS: Partial<Record<string, string>> = {
   hole: 'DOWN THE HOLE!',
   out: 'OUT!',
 };
+/** aimed twice, or gone on long enough without: then the next thing */
+const aims = (D: Record<string, number>) =>
+  (D.aimed ?? 0) >= 2 || (D.touch ?? 0) >= 9;
 /** the first match says one thing at a time, and only until it has been done */
 const teach = (g: Game, D: Record<string, number>) =>
   g.b.f?.high && (D.smash ?? 0) < 1
     ? 'He is down! Space: smash'
     : (D.touch ?? 0) < 2
       ? 'Run to the ring. Dora hits by herself'
-      : (D.aimed ?? 0) < 2
+      : !aims(D)
         ? 'Hold an arrow: it moves the mark on his side'
         : !(D.flop ?? 0)
           ? 'Hold Down for a short one: he belly-flops'
@@ -224,6 +227,8 @@ export default function Page() {
     cueEl = useRef<HTMLDivElement>(null),
     aimEl = useRef<HTMLDivElement>(null),
     callT = useRef(0),
+    chose = useRef(false),
+    held = useRef('0000'),
     /** the match asked for before its place was ready */ wanted = useRef<
       number | null
     >(null),
@@ -399,7 +404,12 @@ export default function Page() {
           inputs.current = [];
           if (e.match) shout('MATCH POINT');
           if (lost(g) && saveR.current.hints) setTip(tipOf(g));
-          else if (saveR.current.hints && g.score[0] && !did0('pay')) {
+          else if (
+            saveR.current.hints &&
+            g.score[0] &&
+            !did0('pay') &&
+            (g.who || !teach(g, done.current))
+          ) {
             did('pay');
             setTip(PAY);
           }
@@ -408,13 +418,10 @@ export default function Page() {
           const v = e.side ? r : p;
           if (WORDS[e.how!]) {
             const x = e.how === 'out' ? e.x! * 0.8 : v.fx * 0.7;
-            window.setTimeout(
-              () => {
-                if (game.current === g)
-                  say(WORDS[e.how!]!, x, 3.4, e.side ? -4 : 3.5);
-              },
-              e.how === 'burst' ? 650 : 250,
-            );
+            window.setTimeout(() => {
+              if (game.current === g)
+                say(WORDS[e.how!]!, x, 3.4, e.side ? -4 : 3.5);
+            }, 600);
           }
           setTip('');
           S.log.push([
@@ -464,7 +471,9 @@ export default function Page() {
           say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3);
         else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');
         else if (e.type === 'hit' && e.who === 0) {
-          if (e.a && (e.a.x || e.a.z)) did('aimed');
+          // and only once it has been asked for
+          if (did0('touch') > 2 && e.a && (e.a.x || e.a.z) && chose.current)
+            did('aimed');
         } else if (e.type === 'hit' && e.who === 1 && limit(g)) {
           // the last safe moment, in words
           shout(limit(g) === 2 ? 'ONE MORE HIT BURSTS IT!' : 'WIN IT NOW!');
@@ -572,6 +581,15 @@ export default function Page() {
       if (inputs.current.length > 4000) {
         inputs.current.splice(0, 2000);
         for (const k of snaps.current) k.n -= 2000;
+      }
+      // aiming is an arrow changed after she is planted: one still held from running teaches nothing
+      const arrows = `${+!!inp.l}${+!!inp.r}${+!!inp.u}${+!!inp.d}`;
+      if (!g.p.set && !g.b.hold) {
+        chose.current = false;
+        held.current = arrows;
+      } else if (arrows !== held.current) {
+        held.current = arrows;
+        if (arrows !== '0000') chose.current = true;
       }
       step(g, inp);
       scene.current?.tick(g);
@@ -794,9 +812,9 @@ export default function Page() {
         !f?.high &&
         (g.p.set || g.b.hold?.who === 0)
       ) {
-        if ((D.touch ?? 0) >= 2 && (D.aimed ?? 0) < 2) k = 'ARROWS';
+        if ((D.touch ?? 0) >= 2 && !aims(D)) k = 'ARROWS';
         else if (
-          (D.aimed ?? 0) >= 2 &&
+          aims(D) &&
           (D.flop ?? 0) < 3 &&
           g.r.wary <= 0 &&
           g.r.st === 'run'

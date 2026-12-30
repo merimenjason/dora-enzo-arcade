@@ -257,7 +257,7 @@ export function serve(g: Game, side: 0 | 1) {
     plan: null,
     puff: 0,
     guess: 0,
-    wary: has(g, 'flop') && g.flops ? 3 : 0,
+    wary: has(g, 'flop') && g.flops ? (g.who ? 3 : 2) : 0,
     split: 0,
     lean: 0,
     ghost: 0,

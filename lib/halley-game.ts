@@ -810,7 +810,13 @@ export function meets(g: Game, f: Flight) {
       ? R.save * (0.6 + 0.4 * deep(g)) * (1 - HELP.tired * caught(g)) - 0.15
       : 0) -
     (has(g, 'hole') && Math.abs(f.z1 - r.z) > 1.7 ? 0.25 : 0);
-  if (has(g, 'flop') && short && r.z < f.z1 - R.reach * 0.7) {
+  // where it is taught it works every time he is not up at the net on purpose
+  const sure = g.who === 0 && g.year < 2 && r.wary <= 0;
+  if (
+    has(g, 'flop') &&
+    short &&
+    (r.z < f.z1 - R.reach * 0.7 || (sure && r.z < f.z1 + 1.2))
+  ) {
     if (d <= 4) {
       to(0.8, -0.9);
       rivalTouch(g, 'flop');

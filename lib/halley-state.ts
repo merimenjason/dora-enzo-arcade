@@ -411,6 +411,8 @@ export const paceOf = (g: Game) =>
     rivalOf(g).pace *
     (g.kit.tea ? 1.08 : 1) *
     (1 + HELP.pace * g.ease) *
+    // the very first match: heat does not quicken it as much
+    (g.who === 0 && g.year < 2 ? 1 + 0.02 * g.heat : 1) *
     (1 - YEAR.pace * years(g)) *
     (easy(g) ? 1 - 0.05 * clamp(g.score[0] - g.score[1] - 1, 0, 3) : 1),
   ours = (g: Game) => Math.max(1, rivalOf(g).pace);

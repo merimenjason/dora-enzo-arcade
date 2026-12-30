@@ -591,6 +591,28 @@ test('in the first match a miss costs nothing until she has won a point', () => 
   assert.equal(g.score[1], 1);
   assert.ok(!lesson(create(5, 1)) && !lesson(create(5, 0, {}, 0, 2)));
 });
+test('where it is taught, a short one makes him flop every time he is not at the net on purpose', () => {
+  let n = 0;
+  for (let s = 1; s <= 20; s++) {
+    const g = create(s, 0),
+      b = bot(s, SKILLS.casual);
+    let ask = false;
+    for (let i = 0; i < 60 * 200 && g.state !== 'over'; i++) {
+      const wary = g.r.wary > 0 || g.r.st !== 'run';
+      step(g, b(g));
+      for (const e of g.ev)
+        if (e.type === 'hit' && e.who === 0)
+          ask = !wary && e.a?.z > 0 && g.b.f?.kind === 'plain';
+        else if (ask && e.type === 'touch' && e.who === 1) {
+          assert.equal(e.how, 'flop', `seed ${s}`);
+          ask = false;
+          n++;
+        }
+      g.ev.length = 0;
+    }
+  }
+  assert.ok(n > 40, String(n));
+});
 test('a flop leaves him open: the smash after it always wins', () => {
   let n = 0;
   for (let s = 1; s <= 30; s++) {

@@ -84,18 +84,18 @@ export const SKILLS: Record<string, Skill> = {
 };
 /** a first-timer: sees late, holds on to the arrow, does what the hints say about half the time */
 export const LATE: Skill = {
-  lag: 0.4,
+  lag: 0.5,
   err: 0.5,
-  slack: 0.34,
-  read: 0.5,
-  away: 0.3,
-  short: 0.2,
+  slack: 0.4,
+  read: 0.3,
+  away: 0.5,
+  short: 0.25,
   smash: 0.6,
   slip: 0.1,
   dive: 0.2,
   brace: 0.3,
   leave: 0.2,
-  late: 0.35,
+  late: 0.42,
 };
 const base: Skill = {
   lag: 0.25,
