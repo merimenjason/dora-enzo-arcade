@@ -1021,6 +1021,11 @@ export default function Page() {
         manual.current = v;
       },
       begin,
+      /** the checks jump about: this fetches the rival of any match first */
+      fetch: async (n: number) => {
+        const m = await import('@/lib/halley-model');
+        await m.fetchRival(RIVALS[n].id);
+      },
       step: (n = 1, inp?: Partial<Input>) => {
         for (let i = 0; i < n; i++) tick({ ...NONE, ...inp });
       },

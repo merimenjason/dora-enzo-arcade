@@ -180,8 +180,9 @@ try {
     );
   }
   // ---- smash, low smash, dive, brace: each with the real key ----
-  const feed = (o) =>
-    H((h, q) => {
+  const feed = async (o) => {
+    await H((h, w) => h.fetch(w), o.who ?? 0);
+    return H((h, q) => {
       h.manual = true;
       h.begin(q.who ?? 0);
       const g = h.g;
@@ -225,6 +226,7 @@ try {
       });
       h.manual = false;
     }, o);
+  };
   await feed({ high: true, kind: 'lob' });
   await key('Space', 300);
   ok(await H((h) => h.g.p.smash), 'Space under a high ball calls the smash');
@@ -305,6 +307,7 @@ try {
     `Down held all the way is a short one (${short[1]?.toFixed(1)})`,
   );
   // ---- match point is said at the top, away from his face ----
+  await H((h) => h.fetch(1));
   await H((h) => {
     h.manual = true;
     h.begin(1);
@@ -520,7 +523,15 @@ try {
   );
   await readable('title after her');
   await shot('title2');
-  await key('Enter', 400);
+  // (a press in the first third of a second of a screen does not count)
+  await p.waitForTimeout(400);
+  const from = Date.now();
+  await key('Enter', 0);
+  await until((h) => h.screen === 'play' && h.g.year === 2, 8000);
+  ok(
+    Date.now() - from < 4000,
+    `the second year is there soon (${Date.now() - from} ms)`,
+  );
   ok(
     await H((h) => h.g.year === 2 && h.g.who === 0 && h.g.pool.length === 2),
     'the second year begins with GULP, who has learnt something',
@@ -601,6 +612,7 @@ try {
     [6, 'a lean', (h) => !!h.g.r.lean],
     [9, 'which way she runs', (h) => !!h.g.r.sweep],
   ]) {
+    await H((h, w) => h.fetch(w - 1), w);
     await H((h, w) => {
       h.begin(w - 1);
       h.bot('good');
