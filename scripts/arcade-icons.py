@@ -141,6 +141,11 @@ HIGH_RES_SINGLES = {
  'claw-current': 'single-claw-current.png',
  'bao-belt': 'single-bao-belt.png',
  'copper-canyon': 'single-copper-canyon.png',
+ 'kelong': 'single-kelong.png',
+ 'borrowed-trouble': 'single-borrowed-trouble.png',
+ 'estate-sale': 'single-estate-sale.png',
+ 'last-jam': 'single-last-jam.png',
+ 'two-tonne': 'single-two-tonne.png',
  'road-has-teeth': 'single-road-has-teeth.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.

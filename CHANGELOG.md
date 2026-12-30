@@ -2,6 +2,16 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 31-12-2026
+
+### Added
+
+- **King of the Kelong** (`/kelong`, game 153). Sail out from a fishing village, hunt eight sea monsters and turn the catch into better gear.
+- **Borrowed Trouble** (`/borrowed-trouble`, game 154). Catch a ghost’s bullet in a red mitt. Stamp its power onto a receipt and send the new spell back.
+- **Estate Sale of the Century** (`/estate-sale`, game 155). Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.
+- **Last Jam at Kallang** (`/last-jam`, game 156). Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.
+- **Two Tonne Tango** (`/two-tonne`, game 157). Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.
+
 ## 30-12-2026
 
 ### Added

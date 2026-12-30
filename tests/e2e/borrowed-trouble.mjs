@@ -1,0 +1,67 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch();
+try {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  p.setDefaultTimeout(70000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const at = (name) => p.waitForSelector('main[data-page=' + name + '][data-ready=true]');
+  const click = (name) => p.getByRole('button', { name }).first().click();
+  const shot = (name) =>
+    process.env.SHOTS ? p.screenshot({ path: process.env.SHOTS + '/bt-' + name + '.jpg' }) : null;
+  await p.goto((process.env.BASE_URL || 'http://localhost:3000') + '/borrowed-trouble');
+  await at('title');
+  await shot('title');
+  await click(/Open agency/);
+  await at('office');
+  await shot('office');
+  await click(/How to play/);
+  await at('terms');
+  await click(/Understood/);
+  await click(/Take job/);
+  await at('play');
+  await p.keyboard.down('d');
+  await p.waitForTimeout(380);
+  await p.keyboard.up('d');
+  await p.waitForTimeout(1800);
+  await shot('play');
+  await p.keyboard.press('Space');
+  await p.keyboard.press('Shift');
+  await p.keyboard.press('e');
+  await at('edit');
+  await p.keyboard.press('1');
+  await p.keyboard.press('2');
+  assert.match(await p.locator('.bt-strip button').first().innerText(), /Seek/);
+  await shot('edit');
+  await p.keyboard.press('e');
+  await p.keyboard.press('Escape');
+  await at('pause');
+  await click(/Resume/);
+  await at('play');
+  // Play through an actual room. The low 32 bits of the date seed its waves.
+  await p.keyboard.press('Escape');
+  await at('pause');
+  await click(/Leave job/);
+  await at('office');
+  await p.clock.setFixedTime(new Date(414 * 2 ** 32 + 3));
+  await click(/Take job/);
+  await at('shop');
+  await click(/Add duel/);
+  await shot('shop');
+  await click(/Save & exit/);
+  await p.reload();
+  await at('title');
+  await click(/Resume job/);
+  await at('shop');
+  assert.equal(await p.locator('.bt-rival').getAttribute('aria-pressed'), 'true');
+  await click(/Carbon paper/);
+  await at('play');
+  await p.keyboard.press('e');
+  await at('edit');
+  assert.match(await p.locator('.bt-editor').innerText(), /Carbon paper/);
+  assert.deepEqual(errors, []);
+  console.log('PASS Borrowed Trouble • art loaded, guide, fight, receipt edits and pause');
+} finally {
+  await browser.close();
+}

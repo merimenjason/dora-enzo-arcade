@@ -1,14 +1,22 @@
-# Handoff · 07-12-2026
+# Handoff · 31-12-2026
 
 Where Dora & Enzo's Arcade stands, how the newest games fit together, how to check your work, and what is worth doing next. For the arcade as a whole, start with [`README.md`](README.md); for how the code is laid out and the traps to avoid, [`CLAUDE.md`](CLAUDE.md); for the documentation and changelog rules, [`AGENTS.md`](AGENTS.md).
 
 This file replaces the handover of 26-09-2026 (`HANDOVER.md`), whose notes are folded in below.
 
-## Current handover · 30-12-2026
+## Current handover · 31-12-2026
+
+The arcade has **157 games**. Games 153–157 are independent desktop solo campaigns, each with its own local save and original score. Use `npm run test:indie` for the engines, then `npm run test:e2e:indie` against a running arcade (set `BASE_URL` for a custom port). Two Tonne Tango loads its WebGL 2 scene at launch. See the individual guides for inputs, balance and progression.
+
+- [King of the Kelong](docs/kelong.md) · `/kelong`
+- [Borrowed Trouble](docs/borrowed-trouble.md) · `/borrowed-trouble`
+- [Estate Sale of the Century](docs/estate-sale.md) · `/estate-sale`
+- [Last Jam at Kallang](docs/last-jam.md) · `/last-jam`
+- [Two Tonne Tango](docs/two-tonne.md) · `/two-tonne`
 
 Platform Pals combines a seeded 15-year MRT campaign with a phone-sized station view. See [the game guide](docs/platform-pals.md) for saves, test commands and balancing.
 
-The arcade has **152 games**. Games 148–152 share the input, saves, and fixed-step loop in `components/cabinet.tsx`. Run `npm run test:cabinets` for all five campaign bots and `node tests/e2e/cabinets.mjs` for browser checks. The preceding releases include **Haw Par Afterhours** (`/haw-par`, 132), **Court Clerk** (`/court-clerk`, 133), **Lost and Found, Changi** (`/lost-and-found`, 134), **Otter Defence** (`/otter-defence`, 135), **Karung Guni** (`/karung-guni`, 136), **Shadow Parade** (`/shadow-parade`, 137), **The Battle Chins** (`/battle-chins`, 138), **Nine Lives High** (`/nine-lives-high`, 139), **Hawker Heights** (`/hawker-heights`, 140), **Platform Pals** (`/platform-pals`, 141), **Same Rain** (`/same-rain`, 142), **Matchbox** (`/matchbox`, 143), **Block 88** (`/block-88`, 144), **Merlion on Leave** (`/merlion`, 145), **Black Ice** (`/black-ice`, 146) and **The Road Has Teeth** (`/road-has-teeth`, 147). The Battle Chins is a nine-stage Battle Cats-style 2D lane defence game with painted 4-frame buddy animations, Singapore backdrops, Worker Chin wallet upgrades, Dust Bath Cannon, chapter treasures and Lv.10 evolutions (see [`docs/battle-chins.md`](docs/battle-chins.md)).
+Games 148–152 share the input, saves, and fixed-step loop in `components/cabinet.tsx`. Run `npm run test:cabinets` for all five campaign bots and `node tests/e2e/cabinets.mjs` for browser checks. The preceding releases include **Haw Par Afterhours** (`/haw-par`, 132), **Court Clerk** (`/court-clerk`, 133), **Lost and Found, Changi** (`/lost-and-found`, 134), **Otter Defence** (`/otter-defence`, 135), **Karung Guni** (`/karung-guni`, 136), **Shadow Parade** (`/shadow-parade`, 137), **The Battle Chins** (`/battle-chins`, 138), **Nine Lives High** (`/nine-lives-high`, 139), **Hawker Heights** (`/hawker-heights`, 140), **Platform Pals** (`/platform-pals`, 141), **Same Rain** (`/same-rain`, 142), **Matchbox** (`/matchbox`, 143), **Block 88** (`/block-88`, 144), **Merlion on Leave** (`/merlion`, 145), **Black Ice** (`/black-ice`, 146) and **The Road Has Teeth** (`/road-has-teeth`, 147). The Battle Chins is a nine-stage Battle Cats-style 2D lane defence game with painted 4-frame buddy animations, Singapore backdrops, Worker Chin wallet upgrades, Dust Bath Cannon, chapter treasures and Lv.10 evolutions (see [`docs/battle-chins.md`](docs/battle-chins.md)).
 
 Hawker Heights, added on 25-12-2026, is a hawker-centre management sim (see [`docs/hawker-heights.md`](docs/hawker-heights.md)): stalls sit in one row round two walls, so each has at most two neighbours, and 16 pairs make a set. Like Nine Lives High, its page is plain markup that `mount` in `app/hawker-heights/ui.ts` wires up. Its art is all drawn in code, and its menu icon is too, so a painted icon in the house style is still worth doing.
 

@@ -152,7 +152,12 @@ const GAMES=[
  {href:'/lotus-leap',title:'Lotus Leap',tag:'NEW · LILY PAD PUZZLE',blurb:'Cross a living pond with Dora. Sink every pad to reach Enzo. Some leaves can carry you twice.',color:'#aae98a',art:'🪷'},
  {href:'/claw-current',title:'Claw & Current',tag:'NEW · DEEP SEA SALVAGE',blurb:'Pilot a brass claw through a drifting minefield. Risk the deep pearls or string together a streak in the shallows.',color:'#6ae5f2',art:'🦀'},
  {href:'/bao-belt',title:'Bao Belt',tag:'NEW · KITCHEN RUSH',blurb:'Pack breakfast orders at a Singapore bao shop. Read each ticket from left to right before the baskets shift.',color:'#ffad82',art:'🥟'},
- {href:'/copper-canyon',title:'Copper Canyon',tag:'NEW · MINE CART RUNNER',blurb:'Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams.',color:'#ffce60',art:'🛤️'}
+ {href:'/copper-canyon',title:'Copper Canyon',tag:'NEW · MINE CART RUNNER',blurb:'Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams.',color:'#ffce60',art:'🛤️'},
+ {href:'/kelong',title:'King of the Kelong',tag:'NEW · COASTAL MONSTER HUNT',blurb:'Sail out from a fishing village, hunt eight sea monsters and turn the catch into better gear.',color:'#ffc263',art:'🥢'},
+ {href:'/borrowed-trouble',title:'Borrowed Trouble',tag:'NEW · BULLET CATCHING ROGUELITE',blurb:'Catch a ghost’s bullet in a red mitt. Stamp its power onto a receipt and send the new spell back.',color:'#ff7084',art:'🧾'},
+ {href:'/estate-sale',title:'Estate Sale of the Century',tag:'NEW · HAUNTED AUCTION STRATEGY',blurb:'Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.',color:'#f1bd75',art:'🕰️'},
+ {href:'/last-jam',title:'Last Jam at Kallang',tag:'NEW · ROLLER DERBY',blurb:'Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.',color:'#fa95ad',art:'🛼'},
+ {href:'/two-tonne',title:'Two Tonne Tango',tag:'NEW · 3D TUGBOAT WRESTLING',blurb:'Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.',color:'#64dbd2',art:'🦀'}
 ];
 export default function Arcade(){
  return <div className="arcade-shell">
