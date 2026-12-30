@@ -1,6 +1,6 @@
 # Halley's Backhand
 
-Route `/halleys-backhand`. Rules, paint and sound done; not in the arcade menu yet. Built on 30-12-2026.
+Route `/halleys-backhand`. Rules, bodies, paint and sound done; not in the arcade menu yet. Built on 30-12-2026.
 
 A sport played on the moon with a comet that somebody caught. Every hit makes it hotter, faster and worth more. Nine rivals, each with a habit that leaves one shot open; Halley, whose backhand nobody has returned, is the last.
 
@@ -12,9 +12,10 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - `lib/halley-save.ts`: the save (`halleys-backhand-1`).
 - `lib/halley-clay.ts`: what everything is made of (see below).
 - `lib/halley-kit.ts` (how a place is built), `halley-places.ts` (the nine: shapes, light, floor, seats).
-- `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` and `halley-bodies.ts` (the rivals' bodies), `halley-chin.ts` (Dora and Enzo: fur, kit, arms, tail, face), `halley-fire.ts` (which point fires which piece of a place), `halley-tail.ts` (the comet's tail), `halley-title.ts` (the loop behind the title), `halley-fx.ts` (sparks, dust, blast).
+- `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-chin.ts` (how Dora and Enzo are posed), `halley-fire.ts` (which point fires which piece of a place), `halley-tail.ts` (the comet's tail), `halley-title.ts` (the loop behind the title), `halley-fx.ts` (sparks, dust, blast).
+- The sculpted bodies (see "Bodies"): `lib/halley-model.ts` (fetches a skin, its bones and its picture; springs; feet), `halley-coat.ts` (what the skin looks like: raw, glaze, crackle, eyes, mouth), `halley-body.ts` (what the rivals share), one file a rival (`halley-toad.ts` Gulp and Gulp Again, `-heron`, `-armadillo`, `-mice`, `-moth`, `-tortoise`, `-crab`, `-fox`), `halley-bodies.ts` (which rival is made by which), `halley-plume.ts` (the chinchillas' tail), `halley-figures.ts` (`Pose`, and clay for small things such as a ladder). Files in `public/art/halley/`; how they were made in `art/halley/README.md`.
 - `lib/halley-load.ts`: gets the picture ready without ever holding up the page (see "Getting ready").
-- `lib/halley-sound.ts` (instruments and calls), `halley-tunes.ts` (nine tunes, data), `app/halleys-backhand/`, `public/halley/` (tiles and clay for the cards, 0.3 MB).
+- `lib/halley-sound.ts` (instruments and calls), `halley-tunes.ts` (nine tunes, data), `app/halleys-backhand/`, `public/halley/` (tiles and clay for the cards, 0.5 MB).
 
 ## Clay and glaze
 
@@ -31,7 +32,18 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 - The last point: `K.ring` runs out from the court and fires everything it passes in all nine colours.
 - **The gold line.** In the last match the court lines turn gold as Halley's floor is fired, so that the edge can be found at a glance: on white glaze a white line was lost, most of all in the second year. It goes out when the last ring starts to run (`K.ring`), and nothing of it is left in the ending.
 - **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw, and every point fires last year's colours over into those of another place.
-- The pictures on the cards were painted with the Codex image tool: `rivals.webp` (nine fired over nine raw), `shelf.webp`, `clay.webp`.
+- `shelf.webp` and `clay.webp` were painted with the Codex image tool. `rivals.webp` (nine fired over nine raw) and Enzo's tile on the shelf are the game's own bodies set into clay: make them again (`art/halley/tiles.mjs`, `tiles.py`) when a body changes.
+
+## Bodies
+
+- One skin, one picture and up to 32 bones each: about 12,000 to 15,000 corners, 0.2 to 0.3 MB. The Twins are one skin in two colourings; Gulp Again is Gulp, taller and thinner, in plum and gold.
+- **Nothing is a clip.** A rival is a table (`Poses`): how far each joint goes for each thing that can happen to him (`Pose`: swollen, flopped, hit, dazzled, thrown, glad, sad ...). `Body` adds the tables up, runs a blow from the hips through the spine to the hand (`blow`), and lets ears, tails, manes and antennae come after on springs. Those who hold a racket have a backhand of their own (`cockB`, `thruB`); the others mirror.
+- Feet are planted by stride, not by time: a foot that stands does not slide (`Feet`).
+- Turns: spine x+ bends forwards; the left arm's z+ lifts it out and up, x- brings it forwards. `.L` is his own left, +x.
+- **Raw and fired.** Raw, the picture is washed out to clay (`tone` evens out how light they are at match distance); fired, his own colours under crackle and gloss. `light` is a little light of his own, for the two who stand against the dark.
+- **Eyes.** Dora's, Enzo's and Gulp's eyeballs are cut into the picture's alpha; the others' are ovals that the coat draws, so lids can close and pupils can follow the comet. The mouth is drawn too: `mouth` in each rival's look.
+- **Loading.** Before Start: Dora, Enzo and the rival who comes next. Once the title is up and idle, and while a match is played: the one after him and the front row (`ahead`). Whoever comes late to the front row is drawn once out of sight and sits down between two points (`usher`).
+- `tests/halley-models.mjs`: every bone holds skin, every state moves the parts it should, no two states look alike, the bat is in a paw, standing feet stand.
 
 ## The rules in short
 
@@ -98,7 +110,7 @@ On a first visit the browser has to build every shader, and three.js does that i
 - `Loader` asks for every shader on the side, leaves out of the picture whatever has not got its own yet, and spends only a few milliseconds a frame on things never drawn before. `data-ready` on `main` means that the title is alive.
 - While the title or a card is up, the next match gets ready behind it (`prepare`, `rehearse`): everything it needs is drawn once, far below the floor. What can be seen already stays where it is.
 - Start pressed too early shows a card with who is next and how far it is, and the match begins by itself. A press on Start before the page's scripts have come is kept and acted on. With the graphics chip free that takes two to three seconds from opening the page. With another program keeping the chip at full load it took 15 to 25, and one frame stood for four to five.
-- Bodies share one shader, with their colours handed over; a new colour must not become a new shader.
+- Bodies share one shader, with their colours handed over; a new colour must not become a new shader. The same goes for the sculpted coats: numbers are `uniform`, not written in.
 
 ## Pass marks
 

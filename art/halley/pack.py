@@ -1,4 +1,4 @@
-# python3 pack.py <folder with rig/> [name...]     rig/<name>.glb -> public/art/halley/<name>.bin and <name>.webp
+# python3 pack.py <folder with rig/> <name...>     (python3 pack.py . dora): rig/<name>.glb -> public/art/halley/<name>.bin and <name>.webp
 # Adds small bones to the skin (brows, a jaw, the corners of the mouth), finds the eyeballs and puts their outline into the picture's alpha, and writes the
 # mesh in as few bytes as it will go (pack.mjs does the squeezing). Space: x to his own left, y up, z to the front, 1.8 across.
 import io, json, os, struct, subprocess, sys
