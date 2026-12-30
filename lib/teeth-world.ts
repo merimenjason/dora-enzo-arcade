@@ -28,7 +28,7 @@ export const CAST: Record<Who, Driver> = {
     weight: 1,
     bends: 0.09,
     says: {
-      pass: ['Mind the slime!', 'Slow and steady!'],
+      pass: ['Slow and steady!', 'So sorry, excuse me!'],
       passed: ['Oh, dear me.', 'Is it a bend?'],
       knock: ['My shell!'],
       win: 'Well! Nobody is more surprised than I am.',
@@ -148,24 +148,24 @@ export const PARTS: readonly Part[] = [
   {
     id: 'burner',
     name: 'Second burner',
-    line: 'Boosts last nearly half as long again',
-    more: 'Boosts last nearly twice as long',
+    line: 'Every boost lasts a third longer',
+    more: 'Every boost lasts more than half as long again',
     cost: 60,
     cost2: 420,
   },
   {
     id: 'nose',
     name: 'Long nose',
-    line: 'Tow from twice as far, sling harder',
-    more: 'Every sling is a full boost',
+    line: 'Wakes reach twice as far and throw you faster',
+    more: 'Swinging out of a wake gives a full boost',
     cost: 110,
     cost2: 420,
   },
   {
     id: 'tyres',
     name: 'Fat tyres',
-    line: 'Slides bite harder, charge faster',
-    more: 'Slides bite and charge faster still',
+    line: 'The slide gauge fills faster',
+    more: 'The slide gauge fills faster still',
     cost: 190,
     cost2: 480,
   },
@@ -180,7 +180,7 @@ export const PARTS: readonly Part[] = [
   {
     id: 'fan',
     name: 'Fandango’s fan',
-    line: 'Opens in the air: glide, and rings push you',
+    line: 'Glide when you fly, and rings push you',
     more: 'Rings push twice as hard',
     cost: 0,
     cost2: 440,
@@ -189,8 +189,8 @@ export const PARTS: readonly Part[] = [
   {
     id: 'keel',
     name: 'Ballast’s keel',
-    line: 'The tail never steps out',
-    more: 'Hold on, and the boost keeps growing',
+    line: 'Hold a slide as long as you like',
+    more: 'Hold a full slide, and the boost keeps growing',
     cost: 0,
     cost2: 440,
     from: 'ballast',
@@ -198,8 +198,8 @@ export const PARTS: readonly Part[] = [
   {
     id: 'spurs',
     name: 'Nib’s spurs',
-    line: 'Ride the walls: faster, not slower',
-    more: 'Wall slides fill twice as fast',
+    line: 'Walls no longer slow you down',
+    more: 'Slides along a wall fill twice as fast',
     cost: 0,
     cost2: 440,
     from: 'nib',
@@ -243,6 +243,7 @@ export interface Race {
   /** step down in pace from one rival to the next */ spread?: number;
   /** the last stretch is the chase */ chase?: 1;
   day?: 1;
+  /** who leads out of the last bend and drives cleanly cannot be passed on the last straight */ shut?: 1;
   /** comes past you once, half way, so that there is somebody to catch */ tease?: 1;
 }
 export const RACES: readonly Race[] = [
@@ -266,11 +267,12 @@ export const RACES: readonly Race[] = [
     pace: 1.26,
     tips: ['nose', 'burner'],
     spread: 0.02,
+    shut: 1,
   },
   {
     serpent: 0,
     name: 'Fandango’s leap',
-    learn: 'Space on the glowing crest: fly',
+    learn: 'Press Space on the gold: fly',
     foes: ['fandango'],
     road: TATTERS_3,
     pace: 1.3,

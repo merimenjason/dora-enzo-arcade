@@ -5,7 +5,7 @@ import * as TSL from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { DS, HALF, NEAR, SIDE, abs, clamp, grow, hump, lipY, place, smooth, spot, type Spot } from './teeth-road.js';
 import { slipAngle } from './teeth-car.js';
-import { carSpot, type Ev, type Game } from './teeth-game.js';
+import { CART, carSpot, type Ev, type Game } from './teeth-game.js';
 import { CAST, SERPENTS, type Who } from './teeth-world.js';
 import { EMBER, GOLD, POSES, carFig, gaze, kitOf, type Kit } from './teeth-figures.js';
 import { rivalFig, type RivalFig } from './teeth-cast.js';
@@ -17,12 +17,13 @@ import { buildAll, drawn } from './teeth-warm.js';
 import { Eye } from './teeth-camera.js';
 import { Bits } from './teeth-bits.js';
 import { Her, basis } from './teeth-head.js';
+import { Gate } from './teeth-gate.js';
 import { Riders } from './teeth-riders.js';
 import { Bench } from './teeth-bench.js';
 import type { Rival } from './teeth-rivals.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
-const { positionGeometry, vec3, float, mix, smoothstep, pass, max, dot, normalize, normalView } = TSL as N,
+const { positionGeometry, vec2, vec3, float, mix, smoothstep, pass, max, dot, normalize, normalView } = TSL as N,
   V3 = THREE.Vector3,
   PI = Math.PI,
   ek = (k: number, dt: number) => 1 - Math.exp(-k * dt),
@@ -56,11 +57,15 @@ export class TeethScene {
   /** Wick's lamp, off the car: a light that comes and goes makes every material in the scene be built again */
   private wick = new THREE.PointLight('#ffc256', 0, 60, 1.4);
   private kit: Kit;
+  /** the same, for the rivals: whoever comes between the eye and the car turns into a loose mesh of dots, and you see through him */ private foes: Kit;
+  private veils = new Map<Who, { v: number }>();
+  private gate: Gate;
   private glow: THREE.Material;
   private her: Her;
   private bits: Bits;
   private fire = new THREE.PointLight('#ff9040', 0, 30, 1.25);
   private A = new V3();
+  private B = new V3();
   private F = spot();
   private F2 = spot();
   private P = spot();
@@ -140,7 +145,21 @@ export class TeethScene {
         }).soft,
       };
     this.her = new Her(S, this.kit);
+    this.gate = new Gate(S, this.kit);
+    // how far each of them is thinned out just now, 0 to 1: the same all over him, and kept with him, so that nobody needs paint of his own
+    const T = TSL as N,
+      veil = T.uniform(0).onObjectUpdate(({ object }: N) => object.userData.veil?.v ?? 0),
+      dots = T.fract(T.fract(dot(T.floor(T.screenCoordinate.xy.div(2)), vec2(0.06711056, 0.00583715))).mul(52.9829189)),
+      thin = (m: N) => {
+        m.maskNode = dots.greaterThanEqual(veil);
+        m.maskShadowNode = T.bool(true);
+      };
+    this.foes = kitOf((m) => {
+      (m as N).emissiveNode = T.texture(sheetTexture()).rgb.mul(mix(0.2, 0.34, this.skin.uLow));
+      thin(m);
+    });
     this.glow = new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.7) });
+    thin(this.glow);
     const flameM: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
       y = positionGeometry.z;
     flameM.colorNode = mix(vec3(2.6, 1.7, 0.6), vec3(EMBER.r, EMBER.g, EMBER.b).mul(1.3), smoothstep(0.0, 0.6, y));
@@ -185,8 +204,13 @@ export class TeethScene {
   private fig(w: Who) {
     let f = this.figs.get(w);
     if (!f) {
-      f = rivalFig(this.S, w, this.kit, this.glow);
+      f = rivalFig(this.S, w, this.foes, this.glow);
       this.figs.set(w, f);
+      const veil = { v: 0 };
+      this.veils.set(w, veil);
+      f.root.traverse((o) => {
+        o.userData.veil = veil;
+      });
     }
     return f;
   }
@@ -228,6 +252,7 @@ export class TeethScene {
     this.wick.intensity = 0;
     this.bits.clear();
     this.her.reset(g.race.serpent);
+    this.gate.lay(g);
     this.low = this.dawn = 0;
     this.day = g.race.day ? 1 : 0;
     this.ride.pose = { ...POSES.wait };
@@ -257,6 +282,7 @@ export class TeethScene {
         this.her.warm(on);
         this.skin.warm(on, SERPENTS[g.race.serpent].fin);
         this.throat.show(on);
+        this.gate.warm(on);
         this.ghost.root.visible = on;
         for (const [w, f] of this.figs) f.root.visible = on || g.race.foes.includes(w);
       },
@@ -338,6 +364,7 @@ export class TeethScene {
     g.rivals.forEach((r, i) => this.drawRival(g, r, i, dt, now));
     this.her.draw(g, dt, now, { S: I.S, F: this.F, k: eye.k, roar: skin.uRoar.value });
     this.drawGhost(g);
+    this.gate.draw(g);
     const lift = plateY(t, I.S, I.d);
     if (flying) eye.leap(g, dt, now);
     else eye.follow(g, { S: I.S, d: I.d, psi: I.psi, h: I.h, b: I.b, u: I.u, lift: lift + lipY(I.d) * 0.6 }, dt, now);
@@ -572,12 +599,19 @@ export class TeethScene {
     f.root.rotateZ(Math.sin(now * 17) * 0.09 * r.wob);
     f.root.rotateX(clamp(r.vh * 0.012, -0.3, 0.3));
     f.root.scale.setScalar(r.k.size);
-    // whoever comes past right where the eye is would fill the whole picture: for that moment he is not drawn
-    if (
-      g.state === 'play' &&
-      this.A.set(q.x + q.nx * 1.4, q.y + q.ny * 1.4, q.z + q.nz * 1.4).distanceToSquared(this.eye.cam.position) < 36 * r.k.size
-    )
-      f.root.visible = false;
+    // whoever is between the eye and the car thins out, and so does whoever comes past right at the eye
+    const veil = this.veils.get(r.who)!,
+      eye = this.eye.cam.position,
+      to = this.A.set(q.x + q.nx * 1.3, q.y + q.ny * 1.3, q.z + q.nz * 1.3).sub(eye),
+      way = this.B.copy(this.car.root.position).sub(eye),
+      far = way.length() || 1,
+      dist = to.length(),
+      t = to.dot(way) / far,
+      off = (Math.sqrt(Math.max(0, dist * dist - t * t)) * far) / Math.max(t, 1) / r.k.size,
+      hides = t > 0 ? (1 - smooth(far - 1.5, far + 0.5, t)) * (1 - smooth(1.7, 3, off)) : 0,
+      want = g.state === 'play' ? 0.86 * Math.max(hides, 1 - smooth(4, 7.5, dist)) : 0;
+    veil.v += (want - veil.v) * ek(16, dt);
+    if (g.state === 'play' && dist < 2.4 * r.k.size) f.root.visible = false;
     f.wheels.forEach((w, k) => {
       w.m.rotation.x = -s / 0.9;
       w.s.rotation.y = k < 2 ? Math.sin(now * 11) * 0.4 * r.wob + r.dv * 0.06 : 0;
@@ -638,8 +672,6 @@ export class TeethScene {
         b.x -= b.tx * 2;
         b.y -= b.ty * 2;
         b.z -= b.tz * 2;
-        bits.ring(b, false, 1.7 + e.tier, 0.34, vd * 0.93);
-        bits.ring(here(0.1), true, 6 + e.tier * 4, 0.5, vd * 1.25);
         bits.burst(b, 14 * e.tier, { pool: hot, v: 8 + e.tier * 5, up: 6, r: 0.13, life: 0.45, sx: 0.025, kv: vd * 0.35, g: 8 });
         eye.jolt(0.1 + 0.07 * e.tier);
         eye.kick = 0.55 + 0.35 * e.tier;
@@ -652,7 +684,6 @@ export class TeethScene {
           this.ride.slingDir = Math.sign(g.d - (g.rivals[g.towing]?.d ?? 0)) || 1;
         }
         const b = here(1);
-        bits.ring(b, false, 3, 0.34, vd * 0.95);
         bits.burst(b, 18, { pool: hot, v: 14, up: 6, r: 0.13, life: 0.4, sx: 0.025, kv: vd * 0.4, g: 8 });
         eye.kick = 0.8;
         eye.jolt(0.16);
@@ -661,10 +692,9 @@ export class TeethScene {
       }
       case 'spring': {
         this.ride.springT = 0.6;
-        bits.ring(here(0.1), true, e.clean ? 20 : 12, 0.55, vd * 0.9);
-        bits.burst(here(0.3), e.clean ? 30 : 14, { pool: hot, v: 13, up: 16, r: 0.14, life: 0.5, sx: 0.025, kv: vd * 0.7, g: 16 });
-        eye.jolt(e.clean ? 0.3 : 0.18);
-        eye.kick = e.clean ? 1 : 0.6;
+        bits.burst(here(0.3), 30, { pool: hot, v: 13, up: 16, r: 0.14, life: 0.5, sx: 0.025, kv: vd * 0.7, g: 16 });
+        eye.jolt(0.3);
+        eye.kick = 1;
         this.sqV += 7;
         break;
       }
@@ -694,7 +724,7 @@ export class TeethScene {
         this.skin.mark(g.t);
         break;
       case 'ring':
-        bits.ring(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), false, 9, 0.4, vd * 0.6);
+        bits.ring(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), false, 6, 0.4, vd * 1.05);
         bits.burst(place(g.b, e.q.s, -e.q.d * SIDE, e.q.h + 1), 16, {
           pool: hot,
           v: 16,
@@ -714,7 +744,6 @@ export class TeethScene {
         break;
       case 'toss':
         bits.burst(there(e.r, 0.2), 12, { v: 10, up: 8, r: 0.6, kv: e.r.v * 0.5 });
-        bits.ring(there(e.r, 0.2), true, 12, 0.45);
         break;
       case 'knock': {
         const p = there(e.r, 0.9);
@@ -722,7 +751,7 @@ export class TeethScene {
         this.ride.knockT = e.big ? 0.45 : 0.2;
         bits.burst(p, e.big ? 34 : 10, { pool: hot, v: 20, up: 14, r: 0.16, life: 0.5, sx: 0.03, kv: vd * 0.8, g: 14 });
         if (e.big) {
-          bits.ring(p, false, 9, 0.4);
+          bits.ring(p, false, 4, 0.3, vd);
           bits.burst(p, 16, { pool: chips, v: 14, up: 18, r: 0.3, life: 0.8, g: 26, kv: vd * 0.8 });
         }
         break;
@@ -774,7 +803,17 @@ export class TeethScene {
       case 'leap':
         eye.shake = 0;
         bits.burst(here(0.3), 30, { v: 20, up: 12, r: 1 });
-        bits.ring(here(1), false, 14, 0.6);
+        bits.burst(here(3), 60, { pool: chips, v: 26, up: 26, r: 0.42, life: 1.4, g: 16, kv: vd * 0.6 });
+        break;
+      case 'steal': {
+        // up off the road and into his cart, and what does not fit falls off the back
+        const p = place(g.b, e.q.s, -e.q.d * SIDE, 0.6);
+        bits.toss(p, e.r.v, e.r.purse >= CART ? 9 : 14, 0.75);
+        break;
+      }
+      case 'loot':
+        for (let i = 0; i < e.n; i++)
+          bits.toss(there(e.r, 1.6), vd * (1.02 + R0() * 0.16), 8 + R0() * 8, 0.9, 5, (e.r.d - g.d) * SIDE * 0.9);
         break;
     }
   }

@@ -34,6 +34,7 @@ export class Eye {
   private up: THREE.Vector3 | null = null;
   private arc = 0;
   private dip = 0;
+  /** somebody drives right in front of you: look over them */ private over = 0;
   private pv = new V3();
   private lv = new V3();
   private A = new V3();
@@ -53,6 +54,7 @@ export class Eye {
     this.x = 0;
     this.arc = 0;
     this.dip = 0;
+    this.over = 0;
     this.flew = false;
     this.shake = 0;
     this.kick = 0;
@@ -77,11 +79,15 @@ export class Eye {
         speedK * 0.5 +
         bo * (0.8 + g.boostN * 0.22) * (wild ? 1 : 0.7) -
         (g.drift ? 0.25 : 0) -
-        g.tow * 0.5 +
         Math.max(0, this.pitch) * 9 -
         this.dist) *
       ek(bo ? 7 : 3.2, dt);
     this.kick *= Math.exp(-dt * 7);
+    let wall = 0;
+    for (const r of g.rivals)
+      if (!r.gone && r.gap > 1 && Math.abs(r.d - I.d) < 2.6)
+        wall = Math.max(wall, smooth(2.6, 1.2, Math.abs(r.d - I.d)) * smooth(30, 14, r.gap) * r.k.size);
+    this.over += (wall - this.over) * ek(3, dt);
     // the bend coming up, and whether the road ahead climbs or falls away
     let bend = 0,
       rise = 0;
@@ -94,7 +100,7 @@ export class Eye {
     const dist = this.dist + this.kick * (wild ? 1 : 0.6),
       ca = Math.cos(this.a),
       sa = Math.sin(this.a),
-      hgt = 3.0 - (g.drift ? 0.12 : 0) - speedK * 0.18 + clamp(I.h * 0.06, 0, 0.9) + this.dip * 4.4;
+      hgt = 3.0 - (g.drift ? 0.12 : 0) - speedK * 0.18 + clamp(I.h * 0.06, 0, 0.9) + this.dip * 4.4 + this.over * 1.1;
     const { F, G, pv, lv, A } = this;
     const side = (HALF - 0.55) * SIDE; // never out over the wall: the car may climb it, the eye stays on the road
     place(g.b, I.S - ca * dist, clamp(this.x + sa * dist, -side, side), this.h + hgt, F);
@@ -129,7 +135,7 @@ export class Eye {
       }
     }
     const la = this.a + this.look,
-      pit = -0.115 + this.pitch - this.dip * 0.62,
+      pit = -0.115 + this.pitch - this.dip * 0.62 - this.over * 0.095,
       cl = Math.cos(la) * Math.cos(pit),
       sl = -Math.sin(la) * Math.cos(pit),
       sp = Math.sin(pit);

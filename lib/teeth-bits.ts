@@ -2,10 +2,10 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { clamp, smooth, type Spot } from './teeth-road.js';
-import { EMBER } from './teeth-figures.js';
+import { EMBER, GOLD } from './teeth-figures.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
-const { uniform, vec3 } = TSL as N,
+const { uniform, vec3, varying, positionGeometry, length, smoothstep, abs, max } = TSL as N,
   V3 = THREE.Vector3,
   R0 = Math.random;
 interface Bit {
@@ -52,10 +52,23 @@ function curl() {
   g.computeVertexNormals();
   return g;
 }
+/** a brass button in the air, with a rim and four holes like the ones on the road */
+function button() {
+  const m: N = new THREE.MeshBasicNodeMaterial(),
+    q = varying(positionGeometry),
+    r = length(q.xz),
+    holes = smoothstep(0.16, 0.13, length(abs(q.xz).sub(0.24))),
+    dish = smoothstep(0.66, 0.7, r).mul(smoothstep(0.82, 0.78, r));
+  m.colorNode = vec3(GOLD.r, GOLD.g, GOLD.b)
+    .mul(max(holes.mul(0.75), dish.mul(0.45)).oneMinus())
+    .mul(1.25);
+  return m;
+}
 export class Bits {
   smoke: Pool;
   hot: Pool;
   chips: Pool;
+  /** the buttons Clatter takes, and gives back */ coins: Pool;
   private rings: Ring[] = [];
   private ringI = 0;
   private M = new THREE.Matrix4();
@@ -92,6 +105,7 @@ export class Bits {
       90,
       true,
     );
+    this.coins = pool(new THREE.CylinderGeometry(1, 1.15, 0.24, 14), button(), 60, true);
     for (let i = 0; i < 6; i++) {
       const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
         u = uniform(0);
@@ -105,12 +119,12 @@ export class Bits {
     }
   }
   clear() {
-    for (const q of [this.smoke, this.hot, this.chips]) q.l = [];
+    for (const q of [this.smoke, this.hot, this.chips, this.coins]) q.l = [];
   }
   /** one of each, too small to see, so that nothing has to be built in the middle of a race */
   warm(on: boolean) {
     if (on)
-      for (const p of [this.smoke, this.hot, this.chips]) {
+      for (const p of [this.smoke, this.hot, this.chips, this.coins]) {
         p.m.count = 1;
         p.m.setMatrixAt(0, this.M.makeScale(1e-4, 1e-4, 1e-4));
       }
@@ -137,7 +151,7 @@ export class Bits {
         const off = (Math.sqrt(Math.max(0, px * px + py * py + pz * pz - t * t)) * far) / t;
         return smooth(1.5, 2.7, off);
       };
-    for (const p of [this.smoke, this.hot, this.chips]) {
+    for (const p of [this.smoke, this.hot, this.chips, this.coins]) {
       let k = 0;
       for (const o of p.l) {
         o.t += dt;
@@ -165,6 +179,24 @@ export class Bits {
       p.m.instanceMatrix.needsUpdate = true;
     }
     this.drawRings(dt);
+  }
+  /** one button in the air: going along with somebody at v, up, and spread to the sides */
+  toss(p: Spot, v: number, up: number, life: number, wide = 1.5, to = 0) {
+    const b = (R0() - 0.5) * 2 * wide + to;
+    this.spawn(this.coins, {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      vx: p.tx * v + p.nx * up + p.bx * b,
+      vy: p.ty * v + p.ny * up + p.by * b,
+      vz: p.tz * v + p.nz * up + p.bz * b,
+      r: 0.5,
+      life,
+      drag: 0,
+      g: 30,
+      rx: 5,
+      ry: 3,
+    });
   }
   ring(p: Spot, flat: boolean, size: number, life = 0.45, kv = 0) {
     const r = this.rings[this.ringI++ % 6];
