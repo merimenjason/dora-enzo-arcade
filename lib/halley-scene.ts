@@ -2,7 +2,6 @@
 // lights and what it has burnt. Three.js on the WebGPU renderer, WebGL 2 by itself where there is none.
 import * as T from 'three/webgpu';
 import {
-  attribute,
   float,
   length,
   max,
@@ -48,6 +47,8 @@ import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
 import { clamp, uChar, uRim } from './halley-figures.js';
 import { K } from './halley-clay.js';
+import { Tail } from './halley-tail.js';
+import { Title } from './halley-title.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -123,11 +124,10 @@ export class HalleyScene {
   private core = new T.Group();
   private orb: T.Mesh;
   private halo: T.Mesh;
+  private shadeM: T.Mesh;
   private blob: T.Mesh;
   private uBlob = uniform(0.4);
-  private trail: T.InstancedMesh;
-  private trailA: T.InstancedBufferAttribute;
-  private tr: { x: number; y: number; z: number; r: number; t: number }[] = [];
+  readonly tail = new Tail();
   private trT = 0;
   /** seconds since the backhand came back */ private moonT = 0;
   private echoT = 0;
@@ -195,6 +195,7 @@ export class HalleyScene {
     h: 0,
     tilt: 0,
     brace: 0,
+    /** a step back */ wide: 0,
   };
 
   static async create(canvas: HTMLCanvasElement, gl = false) {
@@ -271,10 +272,14 @@ export class HalleyScene {
         2.2,
       ),
       cm = new T.MeshBasicNodeMaterial({ fog: false, transparent: true });
-    const crust: N = mix(uCol.mul(0.08), vec3(0.62, 0.13, 0.02), uH.mul(uH)),
+    const crust: N = mix(uCol.mul(0.035), vec3(0.62, 0.13, 0.02), uH.mul(uH)),
       hotC: N = mix(
         crust,
-        mix(uCol.mul(1.35), vec3(1.25, 0.92, 0.5), uH.mul(uH).mul(0.8)),
+        mix(
+          uCol.mul(1.35).add(vec3(0.12, 0.16, 0.03)),
+          vec3(1.25, 0.92, 0.5),
+          uH.mul(uH).mul(0.8),
+        ),
         crack,
       ).mul(float(1).sub(smoothstep(0.12, 0.62, edge).mul(0.85))),
       darkC: N = vec3(0.012, 0.014, 0.022).add(
@@ -311,6 +316,20 @@ export class HalleyScene {
     this.halo = new T.Mesh(new T.PlaneGeometry(2, 2), hm);
     this.halo.renderOrder = 6;
     S.add(this.halo);
+    // a dark breath round it: it has to stand out from pale clay and a bright sky as well
+    const rm = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    rm.colorNode = vec3(0.05, 0.012, 0.004);
+    rm.opacityNode = pow(max(float(1).sub(hd), 0), 1.5)
+      .mul(1.25)
+      .clamp(0, 0.62)
+      .mul(float(1).sub(uSee.mul(0.7)));
+    this.shadeM = new T.Mesh(new T.PlaneGeometry(2, 2), rm);
+    this.shadeM.renderOrder = 4;
+    S.add(this.shadeM);
     const bm = new T.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
@@ -324,27 +343,7 @@ export class HalleyScene {
     this.blob = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), bm);
     this.blob.renderOrder = 1;
     S.add(this.blob);
-    const tg = new T.IcosahedronGeometry(1, 2);
-    this.trailA = new T.InstancedBufferAttribute(new Float32Array(64), 1);
-    this.trailA.setUsage(T.DynamicDrawUsage);
-    tg.setAttribute('aA', this.trailA);
-    const tm = new T.MeshBasicNodeMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        fog: false,
-      }),
-      a: N = attribute('aA', 'float');
-    tm.colorNode = mix(
-      uCol.mul(0.5),
-      vec3(1.1, 0.8, 0.45),
-      a.mul(a).mul(uH.mul(0.6).add(0.15)),
-    ).mul(a.mul(0.2));
-    this.trail = new T.InstancedMesh(tg, tm, 64);
-    this.trail.frustumCulled = false;
-    this.trail.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    this.trail.count = 0;
-    S.add(this.trail);
+    S.add(this.tail.mesh);
     // ---- where to stand, and where it will go ----
     const u = this as Record<string, N>,
       d: N = length(positionLocal.xz),
@@ -574,6 +573,13 @@ export class HalleyScene {
   dispose() {
     this.r.dispose();
   }
+  /** would the number lie over HALLEY? */
+  private onName(p: T.Vector3, r: number) {
+    const n = this.court.name,
+      a = this.project(n.x, n.y, n.z),
+      b = this.project(p.x, p.y + r + 0.55, p.z);
+    return Math.abs(a.x - b.x) < 0.07 && Math.abs(a.y - b.y) < 0.055;
+  }
   project(x: number, y: number, z: number) {
     this.A.set(x, y, z).project(this.cam);
     return { x: (this.A.x + 1) / 2, y: (1 - this.A.y) / 2 };
@@ -583,13 +589,32 @@ export class HalleyScene {
   }
 
   /** a new match: who, how many are beaten, and a clean floor */
+  private show: Title | null = null;
+  /** the living picture behind the title, always in the first village */
+  title(g: Game, dt: number) {
+    if (!this.show) {
+      this.goTo(0, 1);
+      this.court.guestsAre(0, 0, false);
+      this.cast.setRival('gulp');
+      this.fx.clear();
+      this.tail.clear();
+      Object.assign(g.r, { x: 0, z: -5.4, vx: 0, vz: 0, st: 'run' });
+      g.state = 'serve';
+      g.b.f = g.b.hold = null;
+      this.show = new Title(this.court, this.fx, this.tail);
+      K.low.value.multiplyScalar(0.45);
+      this.cast.told = { dora: this.show.dora, enzo: this.show.enzo };
+    }
+    this.show.update(g, dt, this.now);
+  }
   setGame(g: Game, beaten: number) {
+    this.show = this.cast.told = null;
     this.goTo(g.who, g.year);
     this.court.reset(RIVALS[g.who].tricks.includes('hole'));
     this.court.guestsAre(beaten, g.who, false);
     this.cast.setRival(RIVALS[g.who].id);
     this.fx.clear();
-    this.tr = [];
+    this.tail.clear();
     this.lastHeat = 0;
     this.c.tilt = 0;
     uChar.value = 0;
@@ -600,18 +625,23 @@ export class HalleyScene {
     this.court.setPlace(n, year);
     const p = this.court.place,
       m = this.moon;
-    (this.scene.background as T.Color).set(p.sky);
+    (this.scene.background as T.Color).set(p.low0);
     const f = this.scene.fog as T.Fog;
-    f.color.set(p.sky);
+    f.color.set(p.low0);
     f.near = p.fog[0];
     f.far = p.fog[1];
     m.position.set(...p.sun);
     // the big light is a plain one: clay is bone in it, and blue only in the shade
-    m.color.set(p.tint).lerp(WHITE, 0.75);
+    m.color.set(p.tint).lerp(WHITE, 0.2);
+    this.fill.color.set(p.sky).lerp(WHITE, 0.62);
+    K.clay.value.set(p.clay);
+    K.ground.value.set(p.ground);
+    K.folk.value.set(p.folk);
+    K.body.value.set(p.body);
     this.fill.groundColor.set(p.low);
     this.rimL.position.set(...p.rim);
     this.rimL.intensity = p.edge;
-    K.low.value.set(p.sky).multiplyScalar(2.2);
+    K.low.value.set(p.low0).multiplyScalar(0.6);
     K.high.value.set(p.tint).multiplyScalar(0.34);
     K.sun.value.set(...p.sun).normalize();
   }
@@ -626,7 +656,7 @@ export class HalleyScene {
     this.court.restore(s);
     this.fx.clear();
     this.cast.settle();
-    this.tr = [];
+    this.tail.clear();
   }
   private shake(a: number) {
     if (this.shakeOn) this.c.sh = Math.min(1.5, Math.max(this.c.sh, a));
@@ -649,6 +679,7 @@ export class HalleyScene {
       b.y,
       b.z,
       b.vis && !!b.f && g.stop <= 0,
+      g.pot,
     );
   }
   on(e: Ev, g: Game) {
@@ -782,7 +813,9 @@ export class HalleyScene {
       C = this.court;
     if (e.side === 1)
       fx.pay(x, how === 'sky' ? 3 : 0.8, z, Math.min(46, 4 + e.pay!));
-    C.jump(x, z, p);
+    // on Halley's own ring nothing takes colour before the last point
+    if (e.side === 1 && g.who !== LAST) C.won(g.bx, g.bz, g.need, g.last);
+    else C.jump(x, z, p);
     this.cast.boomed(e, g);
     if (how === 'sky' || how === 'home') {
       this.flash = 0.7;
@@ -860,7 +893,8 @@ export class HalleyScene {
     this.last.copy(P);
     comet.position.copy(P);
     comet.visible = this.halo.visible = b.vis;
-    const spd = f ? this.vel.length() : 0;
+    const moving = !!f || !!this.show,
+      spd = moving ? this.vel.length() : 0;
     if (spd > 2) {
       this.Q.setFromUnitVectors(A.set(0, 0, 1), P.copy(this.vel).normalize());
       core.quaternion.slerp(this.Q, 0.6);
@@ -900,8 +934,17 @@ export class HalleyScene {
     uRim.value +=
       (0.14 + hot * 0.7 + this.uDark.value * 0.5 - uRim.value) *
       (1 - Math.exp(-6 * dt));
+    if (this.show) uRim.value = 0.1;
     this.halo.position.copy(comet.position);
     this.halo.quaternion.copy(this.cam.quaternion);
+    this.shadeM.visible = b.vis;
+    this.shadeM.position.copy(comet.position);
+    this.shadeM.position.addScaledVector(
+      this.A.copy(this.cam.position).sub(comet.position).normalize(),
+      -b.r * 0.6,
+    );
+    this.shadeM.quaternion.copy(this.cam.quaternion);
+    this.shadeM.scale.setScalar(b.r * 1.75);
     {
       const s = (3.0 + hot * 0.6) * (1 + 0.05 * Math.sin(now * 37));
       this.halo.scale.setScalar(b.r * s);
@@ -967,6 +1010,8 @@ export class HalleyScene {
         7 * Math.max(1, near),
       );
     }
+    // for the title she stands close by it
+    if (this.show) this.glow.intensity *= 0.16;
     // behind the ring it is day
     const dawn = smooth01((this.moonT - 0.8) / 2.6);
     this.court.day(dawn);
@@ -981,17 +1026,10 @@ export class HalleyScene {
       (1 + 0.9 * dawn) *
       (1 - 0.3 * Math.min(1, hot) * (b.vis ? lit : 0));
     this.trT += adt;
-    if (b.vis && f && this.trT > 0.012) {
+    if (b.vis && moving && this.trT > 0.012) {
       this.trT = 0;
-      this.tr.unshift({
-        x: comet.position.x + r1(b.r * 0.12),
-        y: comet.position.y + r1(b.r * 0.12),
-        z: comet.position.z,
-        r: b.r,
-        t: 0,
-      });
-      if (this.tr.length > 60) this.tr.pop();
-      if (Math.random() < (0.25 + hot) * lit)
+      this.tail.push(comet.position, b.r);
+      if (Math.random() < (0.25 + hot + Math.min(1, g.pot / 30)) * lit)
         this.fx.spark(
           comet.position.x,
           comet.position.y,
@@ -1007,29 +1045,21 @@ export class HalleyScene {
           },
         );
     }
-    {
-      let k = 0;
-      const life = 0.2 + hot * 0.4,
-        a = this.trailA.array as Float32Array;
-      for (const q of this.tr) {
-        q.t += adt;
-        const u = 1 - q.t / life;
-        if (u <= 0) continue;
-        const s = q.r * (0.25 + 0.7 * u);
-        this.M.makeScale(s, s, s).setPosition(q.x, q.y, q.z);
-        this.trail.setMatrixAt(k, this.M);
-        const d2 = Math.min(
-          hyp(q.x - g.r.x, q.z - g.r.z),
-          hyp(q.x - p.x, q.z - p.z),
-        );
-        a[k++] = u * lit * (d2 < 2.4 ? 1 - 0.85 * Math.min(1, hot) : 1);
-      }
-      this.tr = this.tr.filter((q) => q.t < life);
-      this.trail.count = k;
-      this.trail.visible = k > 0;
-      this.trail.instanceMatrix.needsUpdate = true;
-      this.trailA.needsUpdate = true;
-    }
+    this.tail.long = this.show ? 1.5 : 0;
+    this.tail.update(
+      adt,
+      g.pot,
+      comet.position,
+      b.r,
+      b.vis && moving,
+      this.cam.position,
+      (x, z) =>
+        lit *
+        Math.min(
+          0.3 + 0.7 * smooth01((hyp(x - g.r.x, z - g.r.z) - 0.9) / 2),
+          0.3 + 0.7 * smooth01((hyp(x - p.x, z - p.z) - 0.9) / 2),
+        ),
+    );
 
     // ---- the last point of all: the whole moon goes into the kiln ----
     this.moonT =
@@ -1221,7 +1251,11 @@ export class HalleyScene {
                 ? -1
                 : 1
               : -1
-            : 0;
+            : this.onName(comet.position, b.r)
+              ? comet.position.x < -0.3
+                ? -1
+                : 1
+              : 0;
       this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 26 : 9) * dt));
       const o = Math.abs(this.potS);
       this.pot.position.set(
@@ -1277,10 +1311,14 @@ export class HalleyScene {
       // tall ones and wide ones all fit the frame
       [tall, far] = foe
         ? SIT[RIVALS[g.who].id].map((v) => v * foe.k * 1.15)
-        : [1.12, 3.1],
+        : [1.95, 3.3],
       f = this.fcam,
       A = this.A,
-      side = this.face === 'dora' ? 0.42 : foe ? 0.3 : -0.42;
+      // from the side where the bat is not
+      from = foe
+        ? 0.3
+        : -0.42 * Math.sign((c as typeof this.cast.dora).m.grip.x || 1),
+      side = (this.wing2 += (from - this.wing2) * (1 - Math.exp(-7 * dt)));
     o.updateWorldMatrix(true, true);
     if (foe) {
       this.Q.identity();
@@ -1307,8 +1345,9 @@ export class HalleyScene {
     const hide: T.Object3D[] = [
         this.comet,
         this.halo,
+        this.shadeM,
         this.pot,
-        this.trail,
+        this.tail.mesh,
         this.spot,
         this.mark,
         this.tip,
@@ -1339,6 +1378,7 @@ export class HalleyScene {
       q.visible = was[i];
     });
   }
+  private wing2 = 0.4;
   private warming = false;
   private flat = new T.Color('#4b5464');
   /** fixed behind her. It breathes with the heat and jumps with the hits; only an ending may turn its head */
@@ -1363,17 +1403,18 @@ export class HalleyScene {
     const far = this.cast.far,
       end =
         g.state === 'boom' &&
-        ((g.last && g.loser === 1 && g.st > 0.35) ||
+        ((g.last && g.loser === 1 && g.st > 0.35 && g.st < 1.0) ||
           ((g.how === 'fence' || g.how === 'sky' || g.how === 'home') &&
             g.loser === 1 &&
+            !g.last &&
             g.st > 0.12));
     c.tilt +=
       ((end ? (g.last || g.how === 'home' || g.how === 'sky' ? 1 : 0.45) : 0) -
         c.tilt) *
       k(end ? 3.4 : 4);
     if (this.view === 'title') {
-      this.eye.set(Math.sin(now * 0.12) * 1.6 + 2.4, 3.6, 15.4);
-      this.look.set(-0.6, 2.7, -6);
+      this.eye.set(0.35 + Math.sin(now * 0.2) * 0.35, 1.75, 15);
+      this.look.set(0.25, 1.27, 7);
     } else if (this.view === 'replay') {
       P.set(9.6 * this.wing, 3.4, 2.6);
       this.eye.lerp(P, k(3));
@@ -1389,10 +1430,23 @@ export class HalleyScene {
       this.eye.lerp(P, k(5));
       this.look.lerp(A, k(5));
     } else {
+      // when she has won a point the place takes its colour: a step back, to see it; the match point, further
+      const mine = g.state === 'boom' && g.loser === 1,
+        done = g.last && g.loser === 1 && (mine ? g.st > 1.0 : true);
+      c.wide +=
+        ((this.view === 'play' && (mine || g.state === 'over')
+          ? done
+            ? 1
+            : g.last || g.st < 0.2
+              ? 0
+              : 0.45
+          : 0) -
+          c.wide) *
+        k(2.6);
       P.set(
         c.x,
-        8.8 - c.h * 0.9 - c.brace * 2.6,
-        18.9 - c.h * 0.7 + c.punch * 0.55 - c.brace * 1.2,
+        c.wide * 2.6 + 8.8 - c.h * 0.9 - c.brace * 2.6,
+        c.wide * 3.4 + 18.9 - c.h * 0.7 + c.punch * 0.55 - c.brace * 1.2,
       );
       A.set(
         c.x * 0.75,
@@ -1432,13 +1486,12 @@ export class HalleyScene {
       this.spot,
       this.mark,
       this.tip,
-      this.trail,
+      this.tail.mesh,
       this.wake,
       this.way,
       this.slab,
       ...this.cast.all(),
     ];
-    this.trail.count = 1;
     for (let i = 0; i < 4; i++) {
       this.render(g, 0.001);
       this.fx.prime(true);
@@ -1448,7 +1501,6 @@ export class HalleyScene {
       await new Promise(requestAnimationFrame);
     }
     this.fx.prime(false);
-    this.trail.count = 0;
     this.warming = false;
   }
 }

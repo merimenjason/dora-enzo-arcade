@@ -15,7 +15,7 @@ import {
   uniform,
 } from 'three/tsl';
 import * as T from 'three/webgpu';
-import { dress } from './halley-clay.js';
+import { K, dress } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type N = any; // a TSL node: the types of long node chains are not worth their weight here
@@ -64,7 +64,7 @@ export function skin(
       d: N = mix(washC as N, own, smoothstep(0, 0.05, fire as N));
     m.userData.glaze = g;
     dress(m, {
-      raw: materialColor,
+      raw: materialColor.mul(K.body).mul(1.9),
       fired: (fire as N).max(wash),
       thick: float(0.5),
       craze: fire,
@@ -200,126 +200,6 @@ export function eye(
     );
   lid.castShadow = false;
   return { e, q, lid, r };
-}
-
-// ---- Dora and Enzo ----
-export interface Chin {
-  root: T.Group;
-  body: T.Group;
-  ears: T.Group[];
-  feet: T.Group[];
-  hands: T.Group[];
-  tail: T.Group;
-  eyes: T.Mesh[];
-  lids: T.Mesh[];
-  bat: T.Group;
-  blade: T.Group;
-  springs: T.Object3D[];
-  glow: { value: number };
-  pan: T.Object3D[];
-}
-export function chin(
-  fur: string,
-  belly: string,
-  eyes: string,
-  burn: boolean,
-): Chin {
-  const root = new T.Group(),
-    body = joint(root, 0, 0, 0),
-    f = skin(fur, { char: burn }),
-    l = skin(belly, { char: burn }),
-    pink = skin('#d2aba6', { char: burn }),
-    dark = skin(new T.Color(fur).multiplyScalar(0.62), { char: burn }),
-    iris = skin(eyes, { rough: 0.1, plain: true }),
-    bright = skin('#ffffff', { plain: true });
-  root.rotation.order = 'YXZ';
-  part(sphere, f, body, 0, 1, 0, 1, 0.98, 1);
-  part(sphere, l, body, 0, 0.86, 0.32, 0.74, 0.7, 0.74);
-  part(sphere, f, body, 0, 1.38, 0.34, 0.78, 0.66, 0.72);
-  const ears = [-1, 1].map((s) => {
-      const e = joint(body, s * 0.52, 1.78, 0.05);
-      part(sphere, f, e, 0, 0.42, 0, 0.44, 0.58, 0.14);
-      part(sphere, pink, e, 0, 0.4, 0.08, 0.3, 0.42, 0.1);
-      e.rotation.z = -s * 0.32;
-      return e;
-    }),
-    eyeM: T.Mesh[] = [],
-    lids: T.Mesh[] = [];
-  for (const s of [-1, 1]) {
-    eyeM.push(part(sphere, iris, body, s * 0.36, 1.46, 0.95, 0.15, 0.18, 0.1));
-    part(sphere, bright, body, s * 0.36 - 0.04, 1.53, 1.04, 0.045);
-    lids.push(part(sphere, f, body, s * 0.36, 1.5, 0.94, 0.02));
-    part(sphere, l, body, s * 0.2, 1.2, 0.92, 0.2, 0.16, 0.16);
-  }
-  part(sphere, pink, body, 0, 1.31, 1.08, 0.09, 0.07, 0.06);
-  const feet = [-1, 1].map((s) => {
-      const j = joint(root, s * 0.42, 0.14, 0.15);
-      part(sphere, f, j, 0, 0, 0, 0.28, 0.17, 0.44);
-      return j;
-    }),
-    hands = [-1, 1].map((s) => {
-      const j = joint(body, s * 0.78, 0.98, 0.42);
-      part(sphere, f, j, 0, -0.08, 0.1, 0.2, 0.24, 0.24);
-      return j;
-    });
-  const tail = joint(body, 0, 0.62, -0.9);
-  part(sphere, dark, tail, 0, 0.3, -0.22, 0.3, 0.6, 0.3);
-  part(sphere, dark, tail, 0, 0.74, -0.34, 0.24, 0.4, 0.24);
-  const glow = uniform(0),
-    metal = skin('#dfe4ec', { rough: 0.35, plain: true });
-  metal.emissiveNode = vec3(1, 0.26, 0.03).mul(glow);
-  const bat = joint(body, 0, 0.95, 0),
-    blade = joint(bat, 0, 0, 1.75);
-  part(cyl(0.72, 0.72, 0.14, 28), metal, blade);
-  part(cyl(0.78, 0.78, 0.08, 28), skin('#555c69', { plain: true }), blade);
-  part(
-    cyl(0.09, 0.09, 1.0, 8).rotateX(Math.PI / 2),
-    skin('#3b3f49', { plain: true }),
-    bat,
-    0,
-    0,
-    0.8,
-  );
-  blade.rotation.x = Math.PI / 2;
-  const springs = feet.map((j) => {
-    const q = joint(j, 0, 0, 0);
-    part(
-      sphere,
-      skin('#e8edf6', { rough: 0.3, plain: true }),
-      q,
-      0,
-      0.06,
-      0,
-      0.4,
-      0.3,
-      0.56,
-    );
-    part(
-      new T.TorusGeometry(0.24, 0.07, 6, 14).rotateX(Math.PI / 2),
-      skin('#5a616e', { plain: true }),
-      q,
-      0,
-      -0.1,
-      -0.05,
-    );
-    q.visible = false;
-    return q;
-  });
-  return {
-    root,
-    body,
-    ears,
-    feet,
-    hands,
-    tail,
-    eyes: eyeM,
-    lids,
-    bat,
-    blade,
-    springs,
-    glow,
-    pan: [],
-  };
 }
 
 // ---- the other side of the net ----

@@ -176,6 +176,7 @@ export default function Page() {
     snaps = useRef<{ g: Game; n: number }[]>([]),
     inputs = useRef<Input[]>([]),
     floor = useRef<number[][] | null>(null),
+    after = useRef<number[][] | null>(null),
     reel = useRef<{ g: Game; n: number; acc: number } | null>(null),
     paid = useRef(false),
     stats = useRef({
@@ -191,7 +192,7 @@ export default function Page() {
     sound.current?.hush(s !== 'play' && s !== 'replay');
     if (scene.current)
       scene.current.view =
-        s === 'title'
+        s === 'title' || (s === 'settings' && back.current === 'title')
           ? 'title'
           : s === 'replay'
             ? 'replay'
@@ -265,6 +266,9 @@ export default function Page() {
     const g = game.current!,
       win = g.score[0] >= g.need;
     reel.current = null;
+    // however far the replay had got: the place as the match has left it
+    if (after.current) scene.current?.court.restore(after.current);
+    after.current = null;
     if (win && g.who === LAST) scene.current?.halleySits();
     setCard((c) => c);
     go(win && g.who === LAST ? 'ending' : 'card');
@@ -473,6 +477,7 @@ export default function Page() {
           !manual.current
         ) {
           reel.current = { g: structuredClone(k.g), n: k.n, acc: 0 };
+          after.current = sc.floor();
           sc.setFloor(floor.current);
           go('replay');
           sc.side(k.g);
@@ -498,13 +503,12 @@ export default function Page() {
           inp = read();
           tick(inp);
         }
-      } else if (s === 'title') {
+      } else if (
+        s === 'title' ||
+        (s === 'settings' && back.current === 'title')
+      ) {
         g.time += dt;
-        g.b.y = 2.5 + Math.sin(now / 500) * 0.16;
-        g.b.x = 0;
-        g.b.z = 3.4;
-        g.heat = 7;
-        g.b.r = 0.62;
+        sc.title(g, dt);
       } else if ((s === 'card' || s === 'ending') && !manual.current) {
         acc = Math.min(acc + dt, 0.07);
         while (acc >= TICK) {

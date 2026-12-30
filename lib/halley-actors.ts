@@ -18,17 +18,22 @@ import {
 import { REST, look, rig } from './halley-bodies.js';
 import {
   TAU,
-  chin,
   clamp,
   lerp,
   RAMPS,
   uChar,
   uLit,
-  type Chin,
   type Pose,
 } from './halley-figures.js';
 import { RIVALS, WHOSE } from './halley-rivals.js';
 import { bake, type Court } from './halley-court.js';
+import {
+  chin,
+  pose,
+  type Chin,
+  type HoldName,
+  type Moves,
+} from './halley-chin.js';
 import type { Fx } from './halley-fx.js';
 
 const hyp = Math.hypot,
@@ -73,6 +78,16 @@ interface Fall {
   gone: boolean;
 }
 
+export interface Told {
+  x: number;
+  y?: number;
+  z: number;
+  turn: number;
+  tip?: number;
+  twist?: number;
+  sq?: number;
+  moves: Partial<Moves>;
+}
 export class Actors {
   readonly root = new T.Group();
   readonly heart = new T.Vector3();
@@ -107,20 +122,53 @@ export class Actors {
     up: 9,
     cheer: 0,
     spr: 9,
+    /** how long the comet has been on the bat */ on: 0,
   };
+  private static still = (): Moves => ({
+    now: 0,
+    dt: 0,
+    run: 0,
+    foot: 0,
+    side: 1,
+    hold: 'carry',
+    quick: 14,
+    bat: true,
+    flail: 0,
+    cheer: 0,
+    sad: 0,
+    dive: 0,
+    stance: 0,
+    ear: 0,
+    yaw: 0,
+    pitch: 0,
+    mood: 'calm',
+  });
+  private M1 = Actors.still();
+  private M2 = Actors.still();
+  /** told where to stand and what to do, whatever the rules say: for the title, and for a look at every pose */
+  told: { dora?: Told; enzo?: Told } | null = null;
+  private stand(d: Chin, t: Told, dt: number, now: number, s: number) {
+    const q = t.sq ?? 1;
+    d.root.position.set(t.x, t.y ?? 0, t.z);
+    d.root.scale.set(s / Math.sqrt(q), s * q, s / Math.sqrt(q));
+    d.root.rotation.set(0, t.turn, 0);
+    d.body.rotation.set(t.tip ?? 0, t.twist ?? 0, 0);
+    pose(d, { ...Actors.still(), ...t.moves, now, dt });
+  }
   private N = {
     yaw: Math.PI,
     sq: 0,
     sqv: 0,
     sw: 9,
+    sd: 1,
     save: false,
     foot: 0,
     x: 7.4,
     z: 4.2,
   };
   constructor(private fx: Fx) {
-    this.dora = chin('#fff3df', '#ffffff', '#b3122c', true);
-    this.enzo = chin('#7f8691', '#ccd1d8', '#1b1d24', false);
+    this.dora = chin('#fff0da', '#ffffff', '#e3173c', true, 'apron');
+    this.enzo = chin('#7c8592', '#d3d8df', '#1b1d24', false, 'bib');
     this.dora.root.scale.setScalar(0.68);
     this.root.add(this.dora.root, this.enzo.root);
     this.setRival('gulp');
@@ -221,8 +269,6 @@ export class Actors {
           H.sw = 0;
           H.kind = 'hit';
         }
-        if (e.a?.x) H.sd = -e.a.x;
-        else H.sd = -H.sd;
       } else {
         F.sqv -= 8;
         if (e.serve) F.sw = 0;
@@ -446,8 +492,11 @@ export class Actors {
     alive: boolean,
     frozen: boolean,
   ) {
-    this.doraIs(g, dt, adt, now, hot, comet, court, alive, frozen);
-    this.enzoIs(g, dt, adt, now, comet, court);
+    const t = this.told;
+    if (t?.dora) this.stand(this.dora, t.dora, dt, now, 0.68);
+    else this.doraIs(g, dt, adt, now, hot, comet, court, alive, frozen);
+    if (t?.enzo) this.stand(this.enzo, t.enzo, dt, now, 0.62);
+    else this.enzoIs(g, dt, adt, now, comet, court);
     this.foeIs(g, dt, adt, now, hot, comet, court, frozen);
   }
 
@@ -485,7 +534,7 @@ export class Actors {
       15,
       0.26,
       dt,
-      run * 0.8 + (hold ? 0.6 + hot : 0) + (p.st === 'dive' ? 1.2 : 0),
+      run * 0.35 + (hold ? 0.5 + hot : 0) + (p.st === 'dive' ? 1.2 : 0),
     );
     H.sw += dt * (frozen ? 0.15 : 1);
     H.buy += dt;
@@ -508,7 +557,8 @@ export class Actors {
         run > 0.3 && !p.plant && !hold
           ? Math.atan2(p.vx, p.vz)
           : Math.atan2(comet.x - p.x, comet.z - p.z - (alive ? 0.6 : 6)),
-      hands = run * 0.3,
+      cheer = 0,
+      flat = 0,
       flail = 0,
       sad = 0;
     const prep = inc && inside ? clamp(1 - left / 0.28, 0, 1) : 0;
@@ -543,7 +593,7 @@ export class Actors {
         0.35 * Math.sin(clamp(p.t / Math.max(p.bt, 0.05), 0, 1) * Math.PI) +
         0.08;
       yaw = Math.atan2(p.dx, p.dz);
-      hands = 1;
+      flat = 1;
       if (Math.random() < 0.6) fx.puff(p.x, 0.05, p.z, 1, 0.25, 1.5);
     } else if (p.st === 'lie') {
       const up = p.soon
@@ -553,7 +603,7 @@ export class Actors {
           : soft((p.t - 0.42) / 0.2);
       rx = 1.38 * (1 - up);
       yaw = lerp(Math.atan2(p.dx, p.dz), yaw, up);
-      hands = 1 - up;
+      flat = 1 - up;
       sy *= 1 - 0.12 * (1 - up);
       if (p.t < 0.18) fx.puff(p.x, 0.05, p.z, 1, 0.22, 1.5);
     } else if (p.st === 'stun') {
@@ -562,14 +612,14 @@ export class Actors {
     } else if (p.st === 'hit' && hold?.q === 0) {
       rx = 1.2;
       rz = (p.dx > 0 ? -1 : 1) * 0.4;
-      hands = 1;
+      flat = 1;
     }
     H.spr += dt * (frozen ? 0.15 : 1);
     if (H.spr < 0.5 && p.st !== 'out') {
       const u = H.spr / 0.5;
       y = 1.5 * Math.sin(Math.min(1, u * 1.1) * Math.PI) + 0.1;
       rx = 1.3 - u * (TAU + 1.3);
-      hands = 1;
+      flat = 1;
     }
     if (p.st === 'out') {
       const o = this.fall(g, 0);
@@ -600,7 +650,7 @@ export class Actors {
       }
       if (t > 0 && t < 0.95) {
         y += Math.abs(Math.sin(t * 6.6)) * 0.7;
-        hands = 1;
+        cheer = 1;
         yaw = 0;
         rz = Math.sin(t * 13) * 0.14;
       }
@@ -608,7 +658,7 @@ export class Actors {
     if (win) {
       y += Math.abs(Math.sin(now * 6)) * 0.75;
       yaw = Math.sin(now * 1.5) * 0.6;
-      hands = 1;
+      cheer = 1;
       rz = Math.sin(now * 3) * 0.12;
     }
     if (lost) {
@@ -625,79 +675,99 @@ export class Actors {
     d.root.scale.set(w, S * sy, w);
     d.root.rotation.set(0, H.yaw + (H.buy < 0.5 ? H.buy * 2 * TAU : 0), 0);
     d.body.rotation.set(rx, 0, rz + Math.sin(H.foot) * 0.12 * run);
-    d.ears.forEach((e, i) => {
-      e.rotation.x = -H.ear * 1.15 - sad * 0.7;
-      e.rotation.z = (i ? -1 : 1) * (0.32 + Math.abs(H.ear) * 0.22 + sad * 0.7);
+    // ---- what she does with the bat, and with her face ----
+    // a stroke ends on her other side, and the next one starts from there: forehand, backhand, forehand
+    const swing = H.sw < 0.36 && !hold,
+      near = Math.hypot(comet.x - x, comet.z - z);
+    let grip: HoldName = 'carry',
+      quick = 13;
+    if (H.on && !hold) {
+      if (H.kind === 'hit' || H.kind === 'brace') H.sd = -H.sd;
+      H.on = 0;
+    }
+    if (hold) {
+      H.on = 1;
+      quick = 46;
+      grip = hold.crush
+        ? 'crush'
+        : hold.brace
+          ? 'shield'
+          : H.kind === 'smash'
+            ? 'slam'
+            : 'meet';
+    } else if (swing) {
+      quick = 24;
+      grip = H.kind === 'smash' || H.kind === 'flub' ? 'slam' : 'back';
+      // through: the side has changed over already, so on the new side it is up over the shoulder
+      if (grip === 'back') grip = 'follow';
+    } else if (p.st === 'dive' || p.st === 'lie') {
+      grip = 'reach';
+      quick = 26;
+    } else if (H.wind > 0.05) {
+      grip = 'cock';
+      quick = 22;
+    } else if (p.brace) {
+      grip = 'shield';
+      quick = 24;
+    } else if (g.state === 'serve' && g.side === 0) grip = 'back';
+    else if (inc && (inside || left < 0.5)) {
+      grip = 'back';
+      quick = 16;
+    }
+    if (win || cheer > 0.5) {
+      grip = 'cheer';
+      quick = 16;
+    } else if (sad && p.st !== 'out') grip = 'droop';
+    else if (sad) grip = 'droop';
+    if (H.spr < 0.5) grip = 'reach';
+    const M = this.M1,
+      face = Math.atan2(comet.x - x, comet.z - z),
+      off = Math.atan2(Math.sin(face - H.yaw), Math.cos(face - H.yaw));
+    Object.assign(M, {
+      now,
+      dt: dt * (frozen ? 0.25 : 1),
+      run,
+      foot: H.foot,
+      side: H.sd,
+      hold: grip,
+      quick,
+      flail,
+      cheer,
+      sad: sad * (p.st === 'out' ? 0.6 : 1),
+      dive: flat,
+      stance: hold?.brace || p.brace ? 1 : hold ? 0.5 : prep * 0.35,
+      ear: H.ear,
+      yaw: alive ? off : 0,
+      pitch: alive
+        ? -clamp((comet.y - 1.4) / Math.max(near, 1.5), -0.35, 0.6) - rx * 0.6
+        : 0,
+      mood:
+        win || cheer > 0.5
+          ? 'glad'
+          : lost
+            ? 'sad'
+            : flail > 0.4
+              ? 'shock'
+              : p.st === 'out' || p.st === 'stun'
+                ? 'dizzy'
+                : hold || p.brace || swing
+                  ? 'grit'
+                  : this.soot > 0.35
+                    ? 'dizzy'
+                    : inc && (inc.kind === 'heavy' || inc.kind === 'backhand')
+                      ? 'shock'
+                      : g.state === 'serve' &&
+                          Math.max(...g.score) === g.need - 1
+                        ? 'grit'
+                        : inc || run > 0.4
+                          ? 'keen'
+                          : 'calm',
+      boots: !!g.kit.boots,
     });
-    d.tail.rotation.x = -H.ear * 0.5 + (win ? Math.sin(now * 12) * 0.4 : 0);
-    d.tail.rotation.z =
-      Math.sin(now * 5) * 0.12 + Math.sin(H.foot) * 0.25 * run;
-    d.feet.forEach((e, i) => {
-      const c = H.foot + i * Math.PI,
-        s = i ? 1 : -1,
-        st = hold?.brace ? 1 : 0;
-      e.position.set(
-        s * (0.42 + st * 0.16),
-        0.14 +
-          Math.max(0, Math.sin(c)) * 0.3 * run +
-          flail * (0.2 + 0.2 * Math.sin(now * 19 + i * 2)),
-        0.15 +
-          Math.cos(c) * 0.42 * run +
-          st * (i ? 0.45 : -0.45) +
-          (p.st === 'dive' || p.st === 'lie' ? -0.6 : 0),
-      );
-      d.springs[i].visible = !!g.kit.boots;
-    });
-    d.hands.forEach((e, i) => {
-      const s = i ? 1 : -1;
-      e.position.set(
-        s * (0.78 - hands * 0.1),
-        0.98 + hands * 0.35 + flail * 0.4 * Math.sin(now * 21 + i),
-        0.42 + hands * 0.35,
-      );
-    });
-    const eyes = H.char > 0.2 || (hold && hot > 0.4) || flail > 0.5 ? 1.35 : 1;
-    d.eyes.forEach((e) => e.scale.set(0.15 * eyes, 0.18 * eyes, 0.1));
+    pose(d, M);
     if (g.kit.boots && run > 0.5 && !frozen && Math.random() < 0.4)
       fx.puff(p.x, 0.02, p.z, 1, 0.16, 0.8, { d: 0.4, o: 0.4 });
-    // the bat: back as the comet comes, through it, and round
-    const sd = H.sd;
-    let by = -1.9 * sd,
-      bx = 0.15;
-    if (H.sw < 0.34) {
-      const u = H.sw / 0.34;
-      if (H.kind === 'smash') {
-        bx = lerp(-0.2, 1.25, ease(u * 1.6));
-        by = 0;
-      } else if (H.kind === 'flub') {
-        bx = lerp(-1.2, 1.7, ease(u * 1.3));
-        by = 0;
-      } else by = lerp(hold ? 0 : 0.1, 1.9, ease(u)) * sd;
-      if (hold) {
-        by = 0;
-        bx = H.kind === 'smash' ? -0.3 : 0;
-      }
-    } else if (hold) {
-      by = 0;
-      bx = 0;
-    } else if (H.wind > 0.05) {
-      by = lerp(-1.9 * sd, 0, H.wind);
-      bx = lerp(0.15, -2.1, H.wind) + Math.sin(now * 40) * 0.05 * H.wind;
-    } else if (p.brace) {
-      by = 0;
-      bx = -0.2;
-    } else if (p.st === 'dive' || p.st === 'lie') {
-      by = 0.1;
-      bx = -0.25;
-    } else if (g.state === 'serve' && g.side === 0) by = -1.4 * sd;
-    else by = (-1.9 - prep * 0.75) * sd;
-    if (win) {
-      by = 0;
-      bx = -1.5;
-    }
-    d.bat.rotation.set(bx, by, 0, 'YXZ');
-    const pan = g.kit.pan ? 1.22 : 1;
-    d.blade.scale.setScalar((H.sw < 0.12 ? 1.25 : 1) * pan);
+    d.blade.scale.setScalar((H.sw < 0.12 ? 1.2 : 1) * (g.kit.pan ? 1.24 : 1));
     d.glow.value +=
       ((p.smash ? 1.5 : 0) +
         (p.brace ? 2 : 0) +
@@ -726,7 +796,7 @@ export class Actors {
       ez = 4.2,
       y = court.excite * Math.abs(Math.sin(now * 7)) * 0.35,
       rx = 0,
-      hands = court.excite * 0.6;
+      cheer = court.excite > 0.55 ? 1 : 0;
     [N.sq, N.sqv] = spring(N.sq, N.sqv, 27, 0.34, dt);
     N.sw += adt;
     const last = g.b.hold?.who === 0 && g.backs >= 2;
@@ -735,7 +805,7 @@ export class Actors {
       ez = g.p.z + 1.0;
       rx = 0.55;
       y = 0;
-      hands = 1;
+      cheer = 0;
     } // at the last he puts his shoulder to her back
     else if (e.mode === 'mate') {
       ex = 1.6 - g.p.x * 0.35;
@@ -745,7 +815,7 @@ export class Actors {
         ex = f.x1;
         ez = f.z1 + 0.35;
       }
-      hands = 0.1;
+      cheer = 0;
     } else if (e.mode === 'saver') {
       ex = g.p.x * 0.35 + 2.6;
       ez = 9.0;
@@ -759,7 +829,7 @@ export class Actors {
       N.z = e.z + 0.4 + u * 1.5;
       y = 1.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI);
       rx = -u * TAU;
-      hands = 1;
+      cheer = 1;
     } else {
       const s = last ? 14 : 8.2,
         dx = ex - N.x,
@@ -777,7 +847,7 @@ export class Actors {
     N.foot += hyp(vx, vz) * 2.8;
     if (g.state === 'over' && g.loser === 1) {
       y = Math.abs(Math.sin(now * 7 + 1)) * 0.8;
-      hands = 1;
+      cheer = 1;
     }
     const yaw =
         mv > 0.4 && !act
@@ -793,31 +863,55 @@ export class Actors {
     d.root.scale.set(0.62 / Math.sqrt(sy), 0.62 * sy, 0.62 / Math.sqrt(sy));
     d.root.rotation.set(0, N.yaw, 0);
     d.body.rotation.set(rx + mv * 0.16, 0, Math.sin(N.foot) * 0.1 * mv);
-    d.ears.forEach((k, i) => {
-      k.rotation.x = -mv * 0.8 - Math.sin(now * 7) * 0.15 * court.excite;
-      k.rotation.z = (i ? -1 : 1) * 0.32;
-    });
-    d.tail.rotation.z = Math.sin(now * 6) * 0.2;
-    d.feet.forEach((k, i) => {
-      const c = N.foot + i * Math.PI;
-      k.position.set(
-        (i ? 1 : -1) * 0.42,
-        0.14 + Math.max(0, Math.sin(c)) * 0.3 * mv,
-        0.15 + Math.cos(c) * 0.42 * mv,
-      );
-    });
-    d.hands.forEach((k, i) => {
-      k.position.set(
-        (i ? 1 : -1) * 0.74,
-        0.98 + hands * 0.5 + Math.sin(now * 9 + i * 2) * 0.1 * hands,
-        0.42 + hands * 0.2,
-      );
-    });
-    const plays = e.mode !== 'bench';
-    d.bat.visible = plays;
-    const u = N.sw / 0.34;
-    d.bat.rotation.set(0.15, u < 1 ? lerp(0, 1.9, ease(u)) : -1.9, 0, 'YXZ');
-    d.blade.scale.setScalar(u < 0.4 ? 1.2 : 1);
+    const plays = e.mode !== 'bench',
+      hit = N.sw < 0.34,
+      off = Math.atan2(comet.x - N.x, comet.z - N.z) - N.yaw;
+    if (N.sw < dt * 1.5) N.sd = -N.sd;
+    pose(
+      d,
+      Object.assign(this.M2, {
+        now: now + 1.7,
+        dt,
+        run: mv,
+        foot: N.foot,
+        side: N.sd,
+        hold:
+          act && N.save
+            ? 'cock'
+            : last
+              ? 'shield'
+              : hit
+                ? 'follow'
+                : g.state === 'over' && g.loser === 1
+                  ? 'cheer'
+                  : f?.mate
+                    ? 'back'
+                    : 'carry',
+        quick: hit ? 26 : 13,
+        // on the bench he has nothing in his paws
+        bat: plays,
+        cheer,
+        sad: g.state === 'over' && g.loser === 0 ? 1 : 0,
+        dive: last ? 0.35 : 0,
+        flail: act && N.save ? 0.3 : 0,
+        stance: last ? 1 : 0,
+        ear: mv * 0.8 + court.excite * 0.2,
+        yaw: Math.atan2(Math.sin(off), Math.cos(off)),
+        pitch: 0,
+        mood: cheer
+          ? 'glad'
+          : last
+            ? 'grit'
+            : g.state === 'boom' && g.loser === 0
+              ? 'shock'
+              : g.state === 'over' && g.loser === 0
+                ? 'sad'
+                : f?.doom
+                  ? 'shock'
+                  : 'calm',
+      }),
+    );
+    d.blade.scale.setScalar(N.sw < 0.14 ? 1.2 : 1);
   }
 
   private foeIs(

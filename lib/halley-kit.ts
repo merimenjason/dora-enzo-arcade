@@ -1,8 +1,9 @@
 // Halley's Backhand: how a place is built. A box of clay shapes that end up as one body, and rows of seats.
-import { attribute, vertexColor, dot, vec3, float } from 'three/tsl';
+import { attribute, vertexColor, dot, vec3, float, sqrt } from 'three/tsl';
 import { D, W } from './halley-game.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { K, dress } from './halley-clay.js';
+import { K, dress, waveOf } from './halley-clay.js';
+import type { Bit } from './halley-fire.js';
 import * as T from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,7 +17,19 @@ export interface Spot {
 export interface Place {
   id: string;
   name: string;
+  /** the sky along the hills (and the haze), halfway up, and overhead */ low0: string;
   sky: string;
+  top: string;
+  /** a light low in the sky: its colour, and where: aside, up, away */ glow: [
+    string,
+    number,
+    number,
+    number,
+  ];
+  /** raw clay: the houses, the slabs, the people, and whoever plays here */ clay: string;
+  ground: string;
+  folk: string;
+  body: string;
   fog: [number, number];
   /** the big light: where it comes from, its colour and strength; the soft light from everywhere; the edge light from behind */
   sun: V3;
@@ -52,6 +65,18 @@ export const hyp = Math.hypot,
 export class Kit {
   private solid: T.BufferGeometry[] = [];
   private light: T.BufferGeometry[] = [];
+  /** each piece that can be fired by itself: where, and how much of the picture */ readonly bits: Bit[] =
+    [];
+  private held = false;
+  /** what is built in here is fired as one */
+  one(f: () => void) {
+    this.held = true;
+    this.first = -1;
+    f();
+    this.held = false;
+    return this;
+  }
+  private first = -1;
   readonly drift: T.Group[] = [];
   private add(
     list: T.BufferGeometry[],
@@ -73,12 +98,25 @@ export class Kit {
     const n = q.attributes.position.count,
       c = new Float32Array(n * 3),
       k = new T.Color(col);
-    // bone, not slate
-    if (list === this.solid) k.setRGB(k.r * 1.42, k.g * 1.3, k.b * 1.1);
     for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
     q.setAttribute('color', new T.BufferAttribute(c, 3));
     // every piece knows which it is, for the day it gets a colour
-    if (list === this.solid)
+    if (list === this.solid) {
+      const [x, , z] = p;
+      if (!this.held || this.first < 0) {
+        this.first = this.bits.length;
+        this.bits.push({ x, z, big: 0 });
+      }
+      q.computeBoundingSphere();
+      this.bits[this.first].big = Math.min(
+        0.12,
+        this.bits[this.first].big +
+          (q.boundingSphere!.radius / Math.max(6, 20 - z)) ** 2,
+      );
+      q.setAttribute(
+        'aI',
+        new T.BufferAttribute(new Float32Array(n).fill(this.first), 1),
+      );
       q.setAttribute(
         'aP',
         new T.BufferAttribute(
@@ -86,6 +124,7 @@ export class Kit {
           1,
         ),
       );
+    }
     list.push(q);
   }
   box(
@@ -293,11 +332,17 @@ export const kitSkins = () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     v = vertexColor().rgb as any;
   dress(a, {
-    raw: v,
+    // every shade of one clay: the darkest still well above the night
+    raw: K.clay.mul(
+      sqrt(dot(v, vec3(0.333)))
+        .mul(0.95)
+        .add(0.5),
+    ),
+    wave: waveOf(attribute('aI', 'float')),
     fired: K.old,
     old: true,
     ninth: attribute('aP', 'float'),
-    thick: float(1).sub(dot(v, vec3(1.1, 1.1, 1.1))),
+    thick: float(1).sub(dot(v, vec3(1.45))),
     size: 0.12,
     dent: 0.4,
     ring: true,

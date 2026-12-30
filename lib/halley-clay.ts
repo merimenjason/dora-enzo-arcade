@@ -28,7 +28,9 @@ import {
   int,
   vec2,
   vec3,
+  varying,
 } from 'three/tsl';
+import { FIRE } from './halley-fire.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -99,10 +101,16 @@ export const K = {
   deep: [col(), col(), col()],
   thin: [col(), col(), col()],
   crack: [col(), col(), col()],
+  /** the same, for the slabs: only behind the title */ again: uniform(0),
   oDeep: col(),
   oThin: col(),
   vein: uniform(0),
   oil: uniform(0),
+  /** the raw clay of this place: its houses, its slabs, its people, and whoever plays there */
+  clay: col(),
+  ground: col(),
+  folk: col(),
+  body: col(),
   /** 0 all one, 1 by sides, 2 every slab its own */
   way: uniform(0),
 };
@@ -136,8 +144,22 @@ export function setGlaze(who: number, year: number) {
   K.oDeep.value.set(o.of[0][0]);
   K.oThin.value.set(o.of[0][1]);
   K.old.value = year > 1 ? 1 : 0;
+  K.again.value = 0;
   K.ring.value = -9;
   K.gold.value = 0;
+}
+
+/** for the title: one glaze over everything, and the one it covers; raw clay beneath if there is none */
+export function layGlaze(g: Glaze, over: Glaze | null) {
+  for (let i = 0; i < 3; i++) {
+    K.deep[i].value.set(g[0]);
+    K.thin[i].value.set(g[1]);
+    K.crack[i].value.set(g[2]);
+  }
+  K.way.value = K.vein.value = K.oil.value = 0;
+  K.oDeep.value.set((over ?? g)[0]);
+  K.oThin.value.set((over ?? g)[1]);
+  K.old.value = K.again.value = over ? 1 : 0;
 }
 
 /** one square of clay that repeats: the slope of the thumb marks (r, g), how far the next crack is (b), blotches and dust (a) */
@@ -246,7 +268,9 @@ export interface Clay {
   crack?: N;
   /** 0 to 1: which of a place's glazes a slab has */ pick?: N;
   /** a line of the court: much paler, so that it stays a line */ pale?: N;
-  /** takes the colours of an earlier year, while the last point has not come by */ old?: boolean;
+  /** takes the colours of an earlier year, while the last point has not come by */ old?:
+    | boolean
+    | N;
   /** at the last point it takes one of all nine colours: which, 0 to 1 */ ninth?: N;
   /** the parts that take a glaze at all */ only?: N;
   /** seen from very far: its cracks must not fade */ far?: boolean;
@@ -255,6 +279,7 @@ export interface Clay {
   size?: number;
   /** how deep the thumbs went */ dent?: number;
   /** the ring at the end reaches it */ ring?: boolean;
+  /** which of the rings of a match has fired it; below zero none */ wave?: N;
   /** how much of a mirror it is */ gloss?: number;
   /** light of its own, on top */ glow?: N;
 }
@@ -265,6 +290,19 @@ const picked = (list: N[], s: N): N =>
     mix(list[1], list[2], smoothstep(0.66, 0.67, s)),
     smoothstep(0.33, 0.34, s),
   );
+/** which ring has fired piece number so-and-so */
+export const waveOf = (id: N): N => {
+  const n: N = id.add(0.5).toInt(),
+    v: N = FIRE.of.element(n.div(int(4))),
+    c: N = n.mod(int(4));
+  return varying(
+    select(
+      c.equal(int(0)),
+      v.x,
+      select(c.equal(int(1)), v.y, select(c.equal(int(2)), v.z, v.w)),
+    ),
+  );
+};
 /** dresses a material in clay */
 export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
   const k = o.size ?? 0.4,
@@ -292,7 +330,19 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
       ? K.ring.sub(length(positionWorld.xz.sub(K.from.xz)))
       : float(-9),
     ringed: N = smoothstep(0.2, 2.4, run),
-    amount: N = max(o.fired, ringed).mul(o.only ?? 1),
+    // the rings of the match: the one that has fired this piece, and the newest, that only warms whatever it passes
+    wv: N = o.wave
+      ? (FIRE.ring.element(max(o.wave, 0).add(0.5).toInt()) as N).toVar()
+      : float(0),
+    gone: N = o.wave
+      ? select(
+          o.wave.lessThan(-0.5),
+          float(-9),
+          wv.z.sub(length(positionWorld.xz.sub(wv.xy))),
+        ).toVar()
+      : float(-9),
+    waved: N = o.wave ? smoothstep(0.2, 2.4, gone) : float(0),
+    amount: N = max(max(o.fired, waved), ringed).mul(o.only ?? 1),
     // a glaze does not stop at a ruler: it creeps in over the marks
     f: N = smoothstep(
       0.0,
@@ -317,7 +367,9 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
         o.pick ?? float(0),
       ),
     ),
-    was: N = o.old ? K.old.mul(float(1).sub(ringed)) : float(0),
+    was: N = o.old
+      ? (o.old === true ? K.old : o.old).mul(float(1).sub(max(ringed, waved)))
+      : float(0),
     white: N = vec3(0.86, 0.9, 0.96),
     pale: N = (o.pale ?? float(0)).mul(0.76),
     nine: N = o.ninth
@@ -355,7 +407,10 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
         ),
     ),
     // each patch of crackle comes in its own time, coarse first, then fine
-    craze: N = max(o.craze ?? float(1), smoothstep(4, 26, run)),
+    craze: N = max(
+      o.craze ?? float(1),
+      max(smoothstep(4, 26, run), smoothstep(4, 26, gone)),
+    ),
     near: N = o.far ? float(1) : smoothstep(46, 14, far),
     line: N = max(
       smoothstep(0.17, 0.03, s.z).mul(
@@ -453,6 +508,21 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
   if (o.ring) {
     const edge: N = smoothstep(-0.2, 0.5, run).mul(smoothstep(5.5, 0.6, run));
     glow = glow.add(vec3(1.5, 0.42, 0.06).mul(edge).mul(edge));
+  }
+  if (o.wave) {
+    const L: N = FIRE.last,
+      by: N = L.z.sub(length(positionWorld.xz.sub(L.xy))),
+      band = (d: N, r: N): N =>
+        smoothstep(-0.3, 0.5, d).mul(
+          smoothstep(float(4.5).add(r.mul(0.2)), 0.5, d),
+        ),
+      mine: N = band(gone, wv.z).mul(wv.w),
+      pass: N = band(by, L.z.mul(0.5)).mul(L.w).mul(0.3);
+    glow = glow.add(
+      mix(vec3(1.35, 0.3, 0.03), vec3(1.9, 1.05, 0.35), mine.mul(mine)).mul(
+        max(mine, pass),
+      ),
+    );
   }
   if (o.glow) glow = glow.add(o.glow);
   m.emissiveNode = glow;
