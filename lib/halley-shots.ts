@@ -946,6 +946,11 @@ export function rivalLaunch(g: Game) {
     x = (sgn(-p.x) || 1) * W * 0.82;
     z = 6.2;
   }
+  // the very first one of the match with Enzo is hers, and comes down well away from his corner
+  if (R.mate && !g.points.length && g.hits <= 2 && !loose) {
+    x = clamp(x, -1.8, 1.8);
+    z = Math.min(z, 5.4);
+  }
   if (P.kind === 'puff') heatUp(g, 1);
   // the first one she learns to hold hangs long enough to be read
   const learn =

@@ -584,6 +584,7 @@ export default function Page() {
         else if (e.type === 'far' && e.how === 'teach')
           setTip('Too far to run. Space: she dives');
         else if (e.type === 'spring') say('SPRING!', p.x, 2.6, p.z);
+        else if (e.type === 'rash') say('SOFT! RUN FOR THAT', p.x, 2.6, p.z);
         else if (e.type === 'crack') {
           setSaves([g.guts, g.guts0]);
           shout('BIG PAN! ONE SAVE LESS');

@@ -366,7 +366,7 @@ export const SHOP: Item[] = [
   {
     id: 'boots',
     name: 'SPRING BOOTS',
-    what: 'every dive comes back hard, where the arrow points',
+    what: 'dive when the ring is orange: it comes back hard, where the arrow points',
     cost: 80,
     after: -1,
   },

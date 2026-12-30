@@ -1120,6 +1120,36 @@ test('a save comes back as it was, and nonsense starts fresh', () => {
   assert.equal(w.beaten, LAST + 1);
   assert.deepEqual(w.kit, { pan: true });
 });
+test('the first ball of the match with Enzo is hers, and far from him', () => {
+  for (const n of ['person', 'casual', 'slow', 'good'])
+    for (let s = 1; s <= 40; s++) {
+      const g = create(s * 5 + 2, 3, { boots: true }),
+        b = bot(s, SKILLS[n]);
+      let f = null;
+      for (let i = 0; i < 60 * 30 && !f; i++) {
+        step(g, b(g));
+        if (g.points.length) break;
+        if (g.b.f?.by === 1) f = g.b.f;
+      }
+      if (!f) continue;
+      assert.ok(!f.mate && Math.abs(f.x1) < 2 && f.z1 < 5.6, `${f.x1} ${f.z1}`);
+    }
+});
+test('a dive nobody asked for says so when it goes soft', () => {
+  let soft = 0;
+  for (let s = 1; s <= 6; s++) {
+    const g = create(s, 4, { boots: true }),
+      b = bot(s, LAZY.mash);
+    for (let i = 0; i < 60 * 200 && g.state !== 'over'; i++) {
+      step(g, b(g));
+      for (const e of g.ev) if (e.type === 'rash') soft++;
+      if (g.ev.some((e) => e.type === 'rash'))
+        assert.ok(!g.ev.some((e) => e.type === 'spring'));
+      g.ev.length = 0;
+    }
+  }
+  assert.ok(soft > 0);
+});
 test('the first defeat by somebody new fills the purse up to the next thing on the shelf, once', () => {
   const s = { ...freshSave(), beaten: 3, coins: 40, kit: { boots: true } };
   const next = Math.min(

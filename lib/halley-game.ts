@@ -833,6 +833,8 @@ export function lands(g: Game, f: Flight) {
       p.z += (f.z1 - p.z) * k;
     }
     if (low && clean) ev(g, 'spring');
+    // one she could have run to: said, so that nobody thinks the boots are broken
+    else if (low && p.rash) ev(g, 'rash');
     // the first heavy one costs nothing, whether she has held it or not
     if (f.teach && !p.brace) f.kind = 'plain';
     playerHit(g, !clean ? 0 : d <= goldOf(g) && !low ? 2 : 1);
