@@ -45,33 +45,33 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 ## The nine
 
-| | Rival and place | New for the hand | How it is shown | A casual bot that ignores it, first try |
-|---|---|---|---|---|
-| 1 | Gulp, a village of round huts | a short one, then smash | he swells and belly-flops | still wins |
-| 2 | Stilts, a marsh of poles over black water | the side he has just left | he runs early | still wins: he can be seen running |
-| 3 | Quarry, a stepped quarry | aim short or deep at one slab; later the brace | a white slab comes up and rocks | 0% |
-| 4 | The Twins, two leaning towers | left, right, then the middle | the ladder between them pulls apart | 0% |
-| 5 | Madam Eclipse, under a covered sun | hit the light, not the dark one; run to a shadow | a bright double with no shadow | 0% |
-| 6 | The Old Champion, an old arena | against his lean, on a comet that bends | he leans right over | 0% |
-| 7 | Low Tide, a drained harbour | short, then deep, around a hole | she only runs sideways | 0% |
-| 8 | Gulp Again, the village on feast night | name whose habit it is | he says so, and does it | 0% |
-| 9 | Halley, loose floor in open space | where she has just come from, then three backhands | her tail lies there | 16 to 20% |
+|     | Rival and place                           | New for the hand                                   | How it is shown                     | A casual bot that ignores it, first try |
+| --- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------- | --------------------------------------- |
+| 1   | Gulp, a village of round huts             | a short one, then smash                            | he swells and belly-flops           | still wins                              |
+| 2   | Stilts, a marsh of poles over black water | the side he has just left                          | he runs early                       | still wins: he can be seen running      |
+| 3   | Quarry, a stepped quarry                  | aim short or deep at one slab; later the brace     | a white slab comes up and rocks     | 0%                                      |
+| 4   | The Twins, two leaning towers             | left, right, then the middle                       | the ladder between them pulls apart | 0%                                      |
+| 5   | Madam Eclipse, under a covered sun        | hit the light, not the dark one; run to a shadow   | a bright double with no shadow      | 0%                                      |
+| 6   | The Old Champion, an old arena            | against his lean, on a comet that bends            | he leans right over                 | 0%                                      |
+| 7   | Low Tide, a drained harbour               | short, then deep, around a hole                    | she only runs sideways              | 0%                                      |
+| 8   | Gulp Again, the village on feast night    | name whose habit it is                             | he says so, and does it             | 0%                                      |
+| 9   | Halley, loose floor in open space         | where she has just come from, then three backhands | her tail lies there                 | 16 to 20%                               |
 
 ## The road, by bots
 
 `npm run bot:halley`. Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s, with help after losing and with what the shelf has sold by then.
 
-| | Slow, tries | Slow, within three | Casual, first try | Good, first try | Casual match |
-|---|---|---|---|---|---|
-| Gulp | 1.4 | 100% | 100% | 100% | 114 s |
-| Stilts | 1.9 | 100% | 100% | 100% | 118 s |
-| Quarry | 1.9 | 100% | 100% | 100% | 117 s |
-| The Twins | 2.4 | 100% | 77% | 100% | 187 s |
-| Madam Eclipse | 2.5 | 97% | 90% | 100% | 136 s |
-| The Old Champion | 2.2 | 100% | 57% | 100% | 139 s |
-| Low Tide | 2.1 | 100% | 80% | 100% | 128 s |
-| Gulp Again | 2.1 | 100% | 63% | 100% | 143 s |
-| Halley | 3.1 | 73% | 37% | 100% | 203 s |
+|                  | Slow, tries | Slow, within three | Casual, first try | Good, first try | Casual match |
+| ---------------- | ----------- | ------------------ | ----------------- | --------------- | ------------ |
+| Gulp             | 1.4         | 100%               | 100%              | 100%            | 114 s        |
+| Stilts           | 1.9         | 100%               | 100%              | 100%            | 118 s        |
+| Quarry           | 1.9         | 100%               | 100%              | 100%            | 117 s        |
+| The Twins        | 2.4         | 100%               | 77%               | 100%            | 187 s        |
+| Madam Eclipse    | 2.5         | 97%                | 90%               | 100%            | 136 s        |
+| The Old Champion | 2.2         | 100%               | 57%               | 100%            | 139 s        |
+| Low Tide         | 2.1         | 100%               | 80%               | 100%            | 128 s        |
+| Gulp Again       | 2.1         | 100%               | 63%               | 100%            | 143 s        |
+| Halley           | 3.1         | 73%                | 37%               | 100%            | 203 s        |
 
 Whole road: slow 50 minutes, casual 27 (24 to 35), good 17. That counts twelve seconds a match for the replay and the shelf.
 
