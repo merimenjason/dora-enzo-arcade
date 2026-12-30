@@ -1,13 +1,27 @@
 # The Road Has Teeth
 
-Dora drives, Enzo hangs off the back. The road is a flying serpent, and at the end of it is her head. This is the grey stage:
-the whole road, plain shapes, strong light, one colour (gold), final motion. Nothing is painted yet, and the game is not in the
-menu, the README or the changelog.
+Dora drives, Enzo hangs off the back. The road is a flying serpent, and at the end of it is her head. The game is painted and
+has its sound. It is not in the menu, the README or the changelog yet, and it has no icon.
 
 ## Play it
 
 `npx vinext dev --port 3110`, then `/road-has-teeth`. Left and right steer (or A and D). Hold Space in a bend to slide, let go
 for a boost: the longer the better, until the tail steps out. The throttle is always down. Escape pauses, M is the sound.
+
+## The look
+
+The serpents are carved wooden toys, painted by hand with dots, and the whole road lies on the maker's bench. No text says so.
+The clouds are shavings, the dark towers are chisels, pencils and brushes, the stars are nail heads and flecks of paint. After
+race 12 the sun comes up in the workshop window, and the shadow of a hand picks up a brush. "That morning" on the road map
+shows it again.
+
+- Gold (`GOLD`) means "you can use this" and nothing else: coins, crests, rings, the vein, the key to press. Fire, sparks and
+  tyre marks are ember orange. Rings that only show an effect are pale cream.
+- Dora is cream-white with ruby eyes, Enzo is grey with dark ones.
+- Everything carved is made in code (`carve` in `teeth-wood.ts`). Pictures are only used for the window, the bench top, the
+  parts, the faces and the logo (`public/road-has-teeth/`, 0.7 MB in all).
+- The dots on the body fade to their mean colour as they get small, so that they do not swim at speed.
+- The hand in the ending is never drawn, only its shadow. It lies flat over the bench so that the shadow is its own outline.
 
 ## Where things are
 
@@ -15,15 +29,19 @@ for a boost: the longer the better, until the tail steps out. The throttle is al
 | --- | --- |
 | `lib/teeth-car.ts` | the car, in road coordinates, from Kumori Pass's own |
 | `lib/teeth-road.ts` | the road grown node by node: bends, pitch, rolls, crests, holes, plates, coins |
-| `lib/teeth-world.ts` | facts only: drivers, parts and prices, serpents, races and their roads and paces |
+| `lib/teeth-world.ts` | facts only: drivers, parts and prices, serpents, races and their roads, paces and tips |
 | `lib/teeth-rivals.ts` | how the others drive, their weaknesses, how they keep you company |
-| `lib/teeth-game.ts` | the rules (60 fixed ticks, seeded, no DOM) and the save |
-| `lib/teeth-bot.ts` | bots: good, casual (250 ms), slow (350 ms), and four with one habit |
-| `lib/teeth-scene.ts`, `-skin`, `-figures`, `-camera`, `-sound` | the picture and the sound; nothing here changes an answer |
+| `lib/teeth-game.ts`, `-state`, `-end` | the rules (60 fixed ticks, seeded, no DOM) |
+| `lib/teeth-save.ts` | the save, and what the shelf points at |
+| `lib/teeth-bot.ts` | bots: good, casual (250 ms), slow (350 ms), and some with one habit |
+| `lib/teeth-scene.ts`, `-camera`, `-riders` | one frame of a race, the eye, and what Dora and Enzo do in it |
+| `lib/teeth-wood.ts`, `-figures`, `-cast*`, `-head` | carving; the hot rod and the two of them; the eight rivals; her four heads |
+| `lib/teeth-skin.ts`, `-sky` | the body, its coats and fins; the board, shavings, tools and stars |
+| `lib/teeth-bench.ts` | the ending |
+| `lib/teeth-sound.ts`, `-band` | engine, events and the ending's score; the wooden band, one tune for each serpent |
 | `app/road-has-teeth/` | page, cards and style |
 
-The looks are apart from the rules: painting it means `teeth-figures.ts` (cars, drivers, her head), `teeth-skin.ts` (body, fins,
-sky) and the style sheet.
+Nothing in the drawing or the sound changes an answer: the rules never read them.
 
 ## Checks
 
@@ -41,36 +59,23 @@ sky) and the style sheet.
   wait a little when far ahead and hurry when behind, less and less over the last stretch.
 - Every loss in a row on the same race makes the others 1.2 percent slower, up to five times. A win ends it.
 - In the first race Slipper comes past once, half way (`tease`), so that there is somebody to catch.
-- `tip` in a race is the part the bots gained most from there. The shelf flags it "Good here". Playing the whole road without
-  ever changing parts takes a casual bot about 5 minutes longer (35 against 30, 8 and 16 seeds).
+- `tips` in a race are the parts the bots gained most from there, best first. The shelf flags the first one you can use "Good
+  here". If a race or a part changes, measure again with `teeth-parts.mjs`.
+- `LAMPS` in `teeth-state.ts` is what a whole row of coins gives you in the dark of race 4.
 - The jaws in the last race are 3 percent slower after each time they catch you.
 
+## Measured (bots, not people)
 
-## What is done
+- A single try, with parts likely by then: casual wins 57 to 100 percent of every race, slow 29 percent or more up to race 12.
+  Lazy habits (arrows only, always holding, mashing) win no race.
+- The twelve races, 13 s counted between them: casual 22 to 27 min, slow 21 to 32. The four roads by day come after that.
+- What a race's own trick is worth to the good bot: crests (race 3) 5 s, lamps (race 4) 2 s, landing sideways (race 9) 4 s.
+- The best part for a race adds 15 to 35 points to a casual bot's win rate. Races 1 and 2 have little left to win (5 or less),
+  and race 8 only gains 9.
+- 60 frames a second at 1280x800, on WebGPU and on WebGL 2, with about one million triangles.
 
-- Twelve races on four serpents, the chase and the ending, four more by day with ghosts and Quicksilver.
-- Eight parts, each seen on the car, two at once, each with a bigger version. Save, settings, pause, cards, road map.
-- Eight rivals with a way of driving, a weakness and something to shout.
-- An animation for each thing the two of them do (`POSES` in `teeth-figures.ts`), blended.
+## Still open
 
-## Measured on the last rules (bots, not people)
-
-- Whole road, 13 s counted between races: casual 30 min on average (22 to 39, 16 seeds, half of them under 30), slow 45 (36 to 51).
-- Slow bot through races 1 to 3 within two tries: 27 of 30 seeds. Lazy habits (arrows only, always holding, mashing) win no race.
-- Casual bot's win rate with one more part (n=100): races 3, 5, 6, 7, 11 and 12 gain 15 to 25 points. Race 4 gains 13, race 10
-  gains 32, race 8 only 4, and races 2 and 9 nothing. Those last three want a better answer than a bigger number.
-
-- What a race's own trick is worth to the good bot, in seconds, with parts likely by then (n=40): plates (race 10) 3.2, going
-  round the holes and landings (race 11) 2.2, walls with spurs (race 8) 2.1, vein (race 7) 0.9, wake (race 2) 0.8. Nothing that
-  can be told from chance: crest rings (race 3), following the coins in the dark (race 4), landing sideways with the fan on
-  (race 9). Without spurs the wall costs time.
-
-## What is next
-
-0. Make the tricks of races 3, 4 and 9 pay. They look and feel like something, but skipping them costs nothing.
-
-1. Let people play it. The bots cannot say whether race 7 to 9 is too hard for hands, or whether the sound is good: nobody has
-   listened to it yet, only checked that it plays.
-2. Paint: the two of them, eight rivals and their cars, four skins and fins, her head, the sky, the parts' pictures.
-3. Rivals only shout in text. Voices, if wanted, hang on the `say` event.
-4. Menu, icon, README, changelog and the arcade's own test lists are untouched on purpose.
+1. Nobody has played it with their hands yet, and nobody has listened to the sound; only its levels were measured.
+2. Rivals shout in text only. Voices, if wanted, hang on the `say` event.
+3. Menu, icon, README, changelog and the arcade's own test lists.
