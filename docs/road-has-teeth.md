@@ -84,7 +84,7 @@ Nothing in the drawing or the sound changes an answer: the rules never read them
 - What a race's own trick is worth to the good bot: crests (race 3) 5 s, lamps (race 4) 2 s, landing sideways (race 9) 4 s.
 - The best part for a race adds 15 to 33 points to a casual bot's win rate. Races 1 and 2 have little left to win (5 or less),
   and race 8 only gains 9.
-- First visit, nothing cached: about 3 s to the title, 1.6 s from Space to moving (1.5 of it the race card), and no frame over
+- First visit, nothing cached: 3.3 to 4.1 s to the title, 1.6 s from Space to moving (1.5 of it the race card), and no frame over
   50 ms in the first ten seconds of races 1, 4 and 12. A new material must be drawn once in `warm()` in `teeth-scene.ts`, or it
   will stop the picture the first time it is seen.
 - 60 frames a second at 1280x800, on WebGPU and on WebGL 2, with about one million triangles.

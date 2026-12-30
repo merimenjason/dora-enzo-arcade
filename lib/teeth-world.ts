@@ -180,7 +180,7 @@ export const PARTS: readonly Part[] = [
   {
     id: 'fan',
     name: 'Fandango’s fan',
-    line: 'Glide when you fly, and rings push you',
+    line: 'Glide in jumps, rings push you',
     more: 'Rings push twice as hard',
     cost: 0,
     cost2: 440,
