@@ -16,7 +16,8 @@ export interface RivalFig {
   wheels: { s: THREE.Group; m: THREE.Mesh }[];
   head: THREE.Group;
   tick: (o: { t: number; fan: number; knocked: number; near: number; mood: number }) => void;
-  lamp?: THREE.PointLight;
+  /** where the light of it is */
+  lamp?: THREE.Object3D;
 }
 export type Tick = RivalFig['tick'];
 /** two glass eyes: dark, with a brown ring and a spark in each */
@@ -40,7 +41,8 @@ export interface Made {
   head: THREE.Group;
   wheels: RivalFig['wheels'];
   tick: Tick;
-  lamp?: THREE.PointLight;
+  /** where the light of it is */
+  lamp?: THREE.Object3D;
 }
 export type Maker = (o: { root: THREE.Group; hull: THREE.Group; kit: Kit; glow: THREE.Material }) => Made;
 export const wheelsOf = (root: THREE.Group, kit: Kit, list: number[][], w: number, face?: Paint) =>

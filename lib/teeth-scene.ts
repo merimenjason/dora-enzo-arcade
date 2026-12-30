@@ -50,6 +50,8 @@ export class TeethScene {
   private car: ReturnType<typeof carFig>;
   private ghost: ReturnType<typeof carFig>;
   private figs = new Map<Who, RivalFig>();
+  /** Wick's lamp, off the car: a light that comes and goes makes every material in the scene be built again */
+  private wick = new THREE.PointLight('#ffc256', 0, 60, 1.4);
   private kit: Kit;
   private glow: THREE.Material;
   private her: Her;
@@ -125,6 +127,7 @@ export class TeethScene {
     this.flame = flameM;
     this.car = carFig(S, this.kit, flameM);
     this.car.root.add(this.fire);
+    S.add(this.wick);
     this.fire.position.set(0, 0.7, 3.9);
     {
       const gm: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.22, depthWrite: false, color: '#dfe8f6' });
@@ -198,6 +201,7 @@ export class TeethScene {
     this.eye.reset(g.h);
     for (const [w, f] of this.figs) f.root.visible = g.race.foes.includes(w);
     for (const w of g.race.foes) this.fig(w);
+    this.wick.intensity = 0;
     this.bits.clear();
     this.her.reset(g.race.serpent);
     this.low = 0;
@@ -531,7 +535,10 @@ export class TeethScene {
     f.head.rotation.y += (gaze((this.I.d - d) * SIDE, this.I.S - s, psi + spin) * (r.gap > 60 ? 0.3 : 1) - f.head.rotation.y) * ek(7, dt);
     f.tick({ t: now + i * 3.7, fan: r.fan, knocked: clamp(r.out, 0, 1), near, mood: r.look });
     f.hull.position.y = abs(Math.sin(now * 13 + i)) * 0.05;
-    if (f.lamp) f.lamp.intensity = 6 + this.low * 60;
+    if (f.lamp) {
+      f.lamp.getWorldPosition(this.wick.position);
+      this.wick.intensity = f.root.visible ? 6 + this.low * 60 : 0;
+    }
     if (h < 0.4 && !r.gone && (abs(psi) > 0.5 || r.boost > 0) && R0() < dt * 34 && g.state === 'play')
       this.bits.spawn(r.boost > 0 ? this.bits.hot : this.bits.smoke, {
         x: q.x - q.tx * 2,
