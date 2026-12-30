@@ -1,6 +1,6 @@
-import { C, tau, line, disk, chin, hud, label } from './cabinet-art';
+import { C, tau, line, disk, actor, type Cast, hud, label } from './cabinet-art';
 import { Pond, options, spot } from './lotus-leap-game';
-export function draw(c: C, s: Pond, t: number) {
+export function draw(c: C, s: Pond, t: number, cast: Cast) {
   const opts = options(s),
     exit = s.route[s.route.length - 1];
   for (let j = 0; j < 46; j++) {
@@ -41,21 +41,23 @@ export function draw(c: C, s: Pond, t: number) {
         disk(c, x + Math.cos(v) * 19, a + Math.sin(v) * 12, 12, '#ffb2ce', 10, '#fff4df', 2);
       }
       disk(c, x, a, 10, '#ffb838');
-      chin(c, x, a - 12, 57, t, true);
+      const cheering = s.route.length - s.trail.length < 4;
+      actor(c, cheering ? cast['enzo-action'] : cast.enzo, x, a - 8, 73, false, 0.055 * Math.sin(t * 0.06));
     }
     for (let j = 0; j < count; j++) disk(c, x + (j - (count - 1) / 2) * 17, a + 23, 6, '#ffffe2', 6, '#266344', 2);
   });
   const p = spot(s, s.pos),
     q = spot(s, s.last),
     f = s.jump / 12;
-  chin(
+  const inFlight = f > 0 && f < 1;
+  actor(
     c,
+    inFlight ? cast['dora-action'] : cast.dora,
     p.x + (q.x - p.x) * f,
-    p.y + 9 + (q.y - p.y) * f - 56 * Math.sin(Math.PI * f),
-    75,
-    t,
-    false,
-    p.x >= q.x ? 1 : -1,
+    p.y + 12 + (q.y - p.y) * f - 47 * Math.sin(Math.PI * f),
+    inFlight ? 72 : 88,
+    p.x < q.x,
+    inFlight ? (f - 0.5) * 0.35 : 0,
   );
   hud(c, s.route.length - s.trail.length + ' hops left', s.undos + ' undos  ·  ' + s.hints + ' hints');
   if (!opts.length && s.status === 'play') label(c, 'Dead end  ·  Undo a hop', 600, 76, 30, '#ffe59c', '#103831');

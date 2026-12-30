@@ -6,6 +6,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Dora and Enzo** wear new outfits and react during play in each of the five new games. Look for jetpacks, lotus leaves, diving helmets, chef hats and a miner’s headlamp.
 - **Daily challenges** in the five new games change at midnight UTC. Play for a personal best without affecting campaign progress.
 - **Sunspoke** joins as game 148. Turn two shields around a baby sun. Catch comets on either side and time a flare to cover a wider arc.
 - **Lotus Leap** joins as game 149. Cross a living pond with Dora. Sink every pad to reach Enzo. Some leaves can carry you twice.

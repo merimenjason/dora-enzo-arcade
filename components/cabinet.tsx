@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Input, Key, Run } from '@/lib/cabinet';
-import { label, disk, type C } from '@/lib/cabinet-art';
+import { label, disk, loadCast, portrait, type Cast, type C } from '@/lib/cabinet-art';
 import './cabinet.css';
 type Game<S extends Run> = {
   title: string;
@@ -14,7 +14,7 @@ type Game<S extends Run> = {
   levels: string[];
   create: (l: number, seed?: number) => S;
   step: (s: S, i: Input) => void;
-  draw: (c: C, s: S, t: number) => void;
+  draw: (c: C, s: S, t: number, cast: Cast) => void;
 };
 type Mode = 'title' | 'play' | 'pause' | 'won' | 'lost';
 type RecordBook = { score: number; stars: number }[];
@@ -37,6 +37,8 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     command = useRef((_key: string, _release = false) => {}),
     point = useRef((_x: number, _y: number) => {});
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const [view, set] = useState({
     mode: 'title' as Mode,
     level: 0,
@@ -49,6 +51,10 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
     best: 0,
   });
   useEffect(() => {
+    let active = true,
+      ready = false;
+    const cast = loadCast(g.slug);
+    setFailed(false);
     const el = canvas.current!,
       c = el.getContext('2d')!;
     let mode: Mode = 'title',
@@ -96,11 +102,21 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
         stars: state.stars,
         book: [...book],
         sound,
-        ready: true,
+        ready,
         daily,
         best,
       });
     sync();
+    Promise.all(Object.values(cast).map((sprite) => sprite.decode()))
+      .then(() => {
+        if (active) {
+          ready = true;
+          sync();
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     function beep(freq: number, end: number, duration = 0.14) {
       if (!sound || !window.AudioContext) return;
       try {
@@ -152,6 +168,7 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
         sync();
         return;
       }
+      if (!ready) return;
       if (mode === 'title' && (k === 'daily' || k === 'b')) {
         daily = true;
         start();
@@ -309,7 +326,7 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
         c.save();
         c.lineCap = 'round';
         c.lineJoin = 'round';
-        g.draw(c, state, state.t);
+        g.draw(c, state, state.t, cast);
         for (const e of fx) {
           c.globalAlpha = Math.min(1, e.life / 20);
           const d = 40 - e.life,
@@ -334,13 +351,14 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
     window.addEventListener('blur', blur);
     frame = requestAnimationFrame(loop);
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', keyboard);
       window.removeEventListener('keyup', keyboard);
       window.removeEventListener('blur', blur);
       void audio?.close();
     };
-  }, [g]);
+  }, [g, attempt]);
   const { mode, level, book, stars, score, daily, best } = view,
     record = book[level],
     title = mode === 'title',
@@ -399,7 +417,12 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
           />
           {!playing && (
             <div className={'cab-sheet ' + (title ? 'cab-start' : '')}>
-              {title && <img alt="" src={'/arcade/icons/' + g.slug + '.png'} />}
+              {title && (
+                <div className="cab-cast">
+                  <img alt="Dora" src={portrait(g.slug, 'dora')} />
+                  <img alt="Enzo" src={portrait(g.slug, 'enzo')} />
+                </div>
+              )}
               <div className="cab-copy">
                 <div className="cab-kicker">
                   {title
@@ -463,18 +486,24 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
                       : g.goal}
                 </div>
                 <div className="cab-actions">
-                  <button className="cab-primary" onClick={() => send('a')} disabled={!view.ready}>
-                    {title
-                      ? 'Play'
-                      : won
-                        ? last || daily
-                          ? 'Stages'
-                          : 'Next stage'
-                        : mode === 'pause'
-                          ? 'Resume'
-                          : 'Retry'}
-                    　▶
-                  </button>
+                  {failed ? (
+                    <button onClick={() => retry(attempt + 1)}>Reload artwork</button>
+                  ) : (
+                    <button className="cab-primary" onClick={() => send('a')} disabled={!view.ready}>
+                      {title
+                        ? view.ready
+                          ? 'Play'
+                          : 'Loading…'
+                        : won
+                          ? last || daily
+                            ? 'Stages'
+                            : 'Next stage'
+                          : mode === 'pause'
+                            ? 'Resume'
+                            : 'Retry'}
+                      　▶
+                    </button>
+                  )}
                   {!title && (
                     <>
                       {mode !== 'lost' && <button onClick={() => send('retry')}>Restart</button>}
@@ -484,6 +513,7 @@ export default function Cabinet<S extends Run>({ game: g }: { game: Game<S> }) {
                   {title && (
                     <button
                       className="cab-daily"
+                      disabled={!view.ready}
                       onClick={() => send('daily')}
                       title="Fresh every day at 00:00 UTC · X / B"
                     >

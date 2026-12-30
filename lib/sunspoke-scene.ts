@@ -1,6 +1,6 @@
-import { C, tau, line, disk, glow, chin, hud, label, poly } from './cabinet-art';
+import { C, tau, line, disk, glow, actor, type Cast, hud, label, poly } from './cabinet-art';
 import { Sun } from './sunspoke-game';
-export function draw(c: C, s: Sun, t: number) {
+export function draw(c: C, s: Sun, t: number, cast: Cast) {
   const { cos, sin } = Math;
   c.save();
   c.translate(600, 351);
@@ -48,7 +48,9 @@ export function draw(c: C, s: Sun, t: number) {
       c.stroke();
     }
     c.restore();
-    chin(c, 118 * cos(a), 118 * sin(a) + 23, 49, t, !!d);
+    const suit = d ? (s.flash ? cast['enzo-action'] : cast.enzo) : s.flash ? cast['dora-action'] : cast.dora;
+    const r = 117 + 2 * sin(t * 0.08);
+    actor(c, suit, r * cos(a), r * sin(a) + 33, 67, d ? cos(a) < 0 : cos(a) > 0, 0.09 * sin(a * 2));
   }
   for (const b of s.rocks) {
     const color = b.ice ? '#60efff' : '#ff5b43';

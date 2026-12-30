@@ -1,4 +1,4 @@
-import { C, line, disk, chin, hud, label, box } from './cabinet-art';
+import { C, line, disk, actor, type Cast, hud, label, box } from './cabinet-art';
 import { Bao, bun, flavours } from './bao-belt-game';
 function pastry(c: C, x: number, y: number, f: number, scale: number) {
   c.save();
@@ -17,10 +17,12 @@ function pastry(c: C, x: number, y: number, f: number, scale: number) {
   disk(c, -32, -11, 7, '#fff8', 5);
   c.restore();
 }
-export function draw(c: C, s: Bao, t: number) {
+export function draw(c: C, s: Bao, t: number, cast: Cast) {
   const order = s.orders[Math.min(s.index, s.orders.length - 1)];
-  chin(c, 232, 412, 174, t);
-  chin(c, 966, 412, 174, t, true);
+  const serving = s.servedAt > 0 && s.t - s.servedAt < 45;
+  const hop = serving ? 16 * Math.sin((Math.PI * (s.t - s.servedAt)) / 45) : 0;
+  actor(c, serving ? cast['dora-action'] : cast.dora, 202, 424 - hop, 220, false, 0.03 * Math.sin(t * 0.05));
+  actor(c, serving ? cast['enzo-action'] : cast.enzo, 999, 424 - hop, 220, false, -0.03 * Math.sin(t * 0.05));
   box(c, 344, 83, 512, 278, 34, '#5f2317', '#4b1c15', 6);
   box(c, 351, 88, 498, 259, 28, '#fff2cb', '#ffcc76', 5);
   label(c, 'ORDER  ' + Math.min(s.index + 1, s.orders.length) + ' / ' + s.orders.length, 600, 126, 24, '#9e3924');

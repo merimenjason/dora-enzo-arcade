@@ -10,6 +10,7 @@ export function create(l: number, seed = 0) {
   }));
   return {
     ...initial(l),
+    landedAt: 0,
     seed,
     loot,
     x: 600,
@@ -67,6 +68,7 @@ export function step(s: Dive, i: Input) {
         s.streak++;
         const points = s.haul + 50 * (s.streak - 1);
         s.score += points;
+        s.landedAt = s.t;
         signal(s, 600, 235, '+' + points);
       } else s.streak = 0;
       s.x = 600;

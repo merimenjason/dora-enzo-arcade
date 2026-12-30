@@ -18,6 +18,7 @@ export function create(l: number, seed = 0) {
   );
   return {
     ...initial(l),
+    servedAt: 0,
     orders,
     types,
     index: 0,
@@ -64,6 +65,7 @@ export function step(s: Bao, i: Input) {
         s.score += 100 * Math.min(5, s.streak);
         s.time += 90;
         s.index++;
+        s.servedAt = s.t;
         s.filled = 0;
         signal(s, x, 420, 'Served ×' + s.streak);
       } else signal(s, x, 420, '+25');

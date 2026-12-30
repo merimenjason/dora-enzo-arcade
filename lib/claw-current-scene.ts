@@ -1,6 +1,6 @@
-import { C, tau, line, disk, glow, chin, hud, label, box } from './cabinet-art';
+import { C, tau, line, disk, glow, actor, type Cast, hud, label, box } from './cabinet-art';
 import { Dive, angle, mines } from './claw-current-game';
-export function draw(c: C, s: Dive, t: number) {
+export function draw(c: C, s: Dive, t: number, cast: Cast) {
   for (let j = 0; j < 60; j++) {
     const r = 2 + (j % 7);
     disk(
@@ -30,8 +30,10 @@ export function draw(c: C, s: Dive, t: number) {
   line(c, '#ffda80', 3, 600, 136, s.x, s.y);
   box(c, 473, 56, 254, 87, 44, '#f6822b', '#452238', 6);
   box(c, 489, 63, 222, 64, 32, '#135478', '#ffc852', 6);
-  chin(c, 552, 126, 74, t);
-  chin(c, 646, 126, 74, t, true);
+  const caught = (s.haul > 0 && s.y < 350) || (s.landedAt > 0 && s.t - s.landedAt < 40);
+  const tilt = (s.x - 600) * 0.00013;
+  actor(c, caught ? cast['dora-action'] : cast.dora, 548, 131, 98, false, tilt);
+  actor(c, caught ? cast['enzo-action'] : cast.enzo, 652, 131, 98, false, tilt);
   for (const d of [-1, 1]) {
     disk(c, 600 + d * 113, 104, 11, '#ffeb8e');
     glow(c, 600 + d * 113, 104, 29, '#ffe899');

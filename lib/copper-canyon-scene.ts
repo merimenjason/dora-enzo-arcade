@@ -1,4 +1,4 @@
-import { C, line, disk, chin, hud, label, box, poly, glow } from './cabinet-art';
+import { C, line, disk, actor, type Cast, hud, label, box, poly, glow } from './cabinet-art';
 import { Cart, Obstacle } from './copper-canyon-game';
 function item(c: C, k: Obstacle) {
   if (k === 'gem') {
@@ -24,7 +24,7 @@ function item(c: C, k: Obstacle) {
     label(c, '↓', 0, -165, 75, '#fff', '#361825');
   }
 }
-export function draw(c: C, s: Cart, t: number) {
+export function draw(c: C, s: Cart, t: number, cast: Cast) {
   const duration = 155 + 6 * s.level;
   const project = (dt: number, lane: number) => {
     const k = 1 / (1 + Math.max(-0.32, dt / duration) * 2.7);
@@ -85,8 +85,9 @@ export function draw(c: C, s: Cart, t: number) {
     disk(c, 76 * d, 0, 24, '#261c32', 24, '#cf6b4a', 6);
     disk(c, 76 * d, 0, 9, '#ffd086');
   }
-  chin(c, -55, -61, s.duck ? 49 : 87, t);
-  chin(c, 55, -61, s.duck ? 49 : 87, t, true);
+  const base = s.duck ? -51 : -62;
+  actor(c, s.duck ? cast['dora-action'] : cast.dora, -57, base, s.duck ? 72 : 117, false, -0.04);
+  actor(c, s.duck ? cast['enzo-action'] : cast.enzo, 57, base, s.duck ? 72 : 117, false, 0.04);
   poly(c, '#481c2a', -116, -91, 116, -91, 96, -5, -96, -5);
   poly(c, '#d34a28', -109, -82, 109, -82, 87, -16, -87, -16);
   box(c, -117, -90, 234, 18, 8, '#ff9153', '#59202a', 4);

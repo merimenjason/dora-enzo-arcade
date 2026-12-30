@@ -1,4 +1,3 @@
-import { drawChinchilla } from './chinchilla-art';
 export type C = CanvasRenderingContext2D;
 export const tau = Math.PI * 2;
 export function disk(c: C, x: number, y: number, r: number, color: string, h = r, edge = '', w = 3) {
@@ -70,22 +69,38 @@ export function hud(c: C, left: string, right: string) {
     label(c, text, x, 49, 26);
   }
 }
-export function chin(
+export const portraits = ['dora', 'enzo', 'dora-action', 'enzo-action'] as const;
+export type Cast = Record<(typeof portraits)[number], HTMLImageElement>;
+export function portrait(slug: string, name: keyof Cast) {
+  return '/cabinets/' + slug + '/' + name + '.webp';
+}
+export function loadCast(slug: string) {
+  const cast = {} as Cast;
+  for (const name of portraits) {
+    const image = new Image();
+    image.src = portrait(slug, name);
+    cast[name] = image;
+  }
+  return cast;
+}
+
+// Keep a common foot line across poses. The painted silhouette determines the aspect ratio.
+export function actor(
   c: C,
+  image: HTMLImageElement,
   x: number,
   y: number,
-  h: number,
-  t: number,
-  grey = false,
-  face: 1 | -1 = grey ? -1 : 1,
+  height: number,
+  flip = false,
+  tilt = 0,
 ) {
-  drawChinchilla(c, grey ? 'enzo' : 'dora', x, y, {
-    face,
-    h,
-    time: t / 60,
-    blink: (Math.floor(t) + (grey ? 70 : 0)) % 240 < 7,
-    bib: { color: grey ? '#229992' : '#da5247', trim: '#ffdc88' },
-  });
+  const width = (height * image.naturalWidth) / image.naturalHeight;
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  if (flip) c.scale(-1, 1);
+  c.drawImage(image, -width / 2, -height, width, height);
+  c.restore();
 }
 export function glow(c: C, x: number, y: number, r: number, color: string) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);

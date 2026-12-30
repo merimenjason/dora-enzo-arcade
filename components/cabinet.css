@@ -98,13 +98,26 @@
   margin-left: 6%;
   width: 53%;
 }
-.cab-sheet img {
+.cab-cast {
+  display: flex;
+  width: 44%;
   position: absolute;
-  width: 43%;
-  right: 3%;
-  top: 12%;
+  right: 1%;
+  top: 24%;
+  height: 51%;
+  align-items: center;
+}
+.cab-cast img {
+  width: 54%;
+  max-height: 100%;
+  object-fit: contain;
+  flex-shrink: 0;
   filter: drop-shadow(0 1.5cqw 1cqw #14092580);
   animation: cabfloat 5s ease-in-out infinite;
+}
+.cab-cast img + img {
+  margin-left: -8%;
+  animation-delay: -2.2s;
 }
 @keyframes cabfloat {
   50% {
@@ -237,10 +250,11 @@
     align-items: end;
     background: linear-gradient(transparent, #101024f5 48%);
   }
-  .cab-sheet img {
-    width: 52%;
-    right: 24%;
-    top: 1%;
+  .cab-cast {
+    width: 84%;
+    right: 8%;
+    height: 39%;
+    top: 2%;
   }
   .cab-start .cab-copy {
     width: 92%;

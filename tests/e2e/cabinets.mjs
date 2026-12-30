@@ -5,6 +5,13 @@ const browser = await chromium.launch();
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
   await p.addInitScript(() => {
+    // Check the actual frames painted on the canvas, including transient action poses.
+    window.painted = new Set();
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (image instanceof HTMLImageElement) window.painted.add(new URL(image.src).pathname);
+      return drawImage.call(this, image, ...args);
+    };
     window.pad = { buttons: Array.from({ length: 16 }, () => ({ pressed: false })), axes: [0, 0] };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
   });
@@ -19,11 +26,36 @@ try {
     await p.goto(base + '/' + slug);
     await mode('title');
     await p.waitForLoadState('networkidle');
+    const portraits = await p
+      .locator('.cab-cast img')
+      .evaluateAll((images) => images.map((i) => new URL(i.src).pathname));
+    assert.deepEqual(
+      portraits,
+      ['dora', 'enzo'].map((who) => '/cabinets/' + slug + '/' + who + '.webp'),
+    );
     await shot(slug + '-title');
     await p.getByRole('button', { name: /Play/ }).tap();
     await mode('play');
     await p.waitForFunction(() => +document.querySelector('canvas').dataset.tick > 38);
     await shot(slug);
+    const painted = await p.evaluate(() => Array.from(window.painted));
+    for (const image of portraits) assert.ok(painted.includes(image), image + ' should appear during play');
+    if (slug !== 'lotus-leap') {
+      if (slug === 'sunspoke') await p.keyboard.press('Space');
+      if (slug === 'copper-canyon') await p.keyboard.down('ArrowDown');
+      if (slug === 'claw-current') await p.locator('canvas').tap({ position: { x: 580, y: 265 } });
+      if (slug === 'bao-belt') {
+        const box = await p.locator('canvas').boundingBox();
+        // The opening ticket is two pandan buns from the second basket.
+        for (let j = 0; j < 2; j++) {
+          await p.touchscreen.tap(box.x + (box.width * 330) / 1200, box.y + (box.height * 470) / 675);
+          await p.waitForTimeout(65);
+        }
+      }
+      await p.waitForFunction(() => window.painted.size >= 4, null, { timeout: 4000 });
+      await shot(slug + '-action');
+      if (slug === 'copper-canyon') await p.keyboard.up('ArrowDown');
+    }
     await p.keyboard.press('Escape');
     await mode('pause');
     await p.keyboard.press('Space');
@@ -33,6 +65,7 @@ try {
       for (const k of 'RRDRRU')
         await p.keyboard.press('Arrow' + { R: 'Right', D: 'Down', U: 'Up' }[k], { delay: 70 });
       await mode('won');
+      assert.equal(await p.evaluate(() => window.painted.size), 4);
       await p.reload();
       await mode('title');
       assert.match(await p.locator('.cab-level').innerText(), /Snail trail/);
