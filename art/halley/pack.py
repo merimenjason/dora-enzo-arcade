@@ -302,7 +302,23 @@ def clean(name, c, pos, hit, arm, nz, share):
         low = k & (y < -0.085) & (arm < 0.5)
         new[low] = red
         new[k & ~low & vivid] = fur
+        # and where the arm goes up, dress and fur part where the arm's own bone takes hold: that line is smooth
+        k = hit & (x > 0.2) & (y < 0.05) & (y > -0.2) & (arm > 0.06) & (arm < 0.94)
+        u = ease(0.44, 0.52, blur(arm, hit))[..., None]
+        shade = np.clip(lum / fl, 0.8, 1.04)[..., None]
+        new[k] = (red * (1 - u) + np.where(vivid[..., None], fur, fur * shade) * u)[k]
     return bleed(new, c, hit)
+
+
+def blur(v, hit, n=26):
+    """evened out over the neighbours that lie on the skin"""
+    v, w = v * hit, hit.astype(float)
+    for _ in range(n):
+        for ax in (0, 1):
+            v = v + np.roll(v, 1, ax) + np.roll(v, -1, ax)
+            w = w + np.roll(w, 1, ax) + np.roll(w, -1, ax)
+        v, w = v / 9, w / 9
+    return v / np.maximum(w, 1e-6)
 
 
 def grow(k, n):
