@@ -1,5 +1,5 @@
 // The Road Has Teeth: a bot plays it from the first race to the last with one save, buying as it goes, and going again when it
-// loses. It puts on what the shelf points at, then whatever else it owns. How long does the whole road take? node tests/teeth-campaign.mjs [--kind=casual] [--n=3] [--seed=1] [--wear=new: never thinks, leaves the newest two parts on]
+// loses. It puts on what the shelf points at, then whatever else it owns. How long does the whole road take? node tests/teeth-campaign.mjs [--kind=casual] [--n=3] [--seed=1] [--all: the four races after the last one too] [--wear=new: never thinks, leaves the newest two parts on]
 import { MAIN, PARTS, RACES, buy, create, easeOf, fitOf, fitPart, freshSave, settle } from '../.checks/teeth-game.js';
 import { step } from '../.checks/teeth-game.js';
 import { bot } from '../.checks/teeth-bot.js';
@@ -7,13 +7,14 @@ const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k
   kind = arg('kind', 'casual'),
   N = +arg('n', 3),
   s0 = +arg('seed', 1),
-  NEW = arg('wear', 'best') === 'new';
+  NEW = arg('wear', 'best') === 'new',
+  LAST = process.argv.includes('--all') ? RACES.length : MAIN;
 for (let k = s0; k < s0 + N; k++) {
   const s = freshSave(),
     tries = [];
   let time = 0,
     seed = k * 100;
-  for (let i = 0; i < MAIN; i++) {
+  for (let i = 0; i < LAST; i++) {
     let t = 0;
     for (;;) {
       for (const id of ['burner', 'nose', 'tyres', 'horns'])
