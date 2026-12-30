@@ -420,7 +420,7 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
   // by daylight, at the very end, a white floor would burn out
   m.colorNode = mix(
     o.raw.mul(dust),
-    o.flat ? glaze.mul(float(1).sub(K.gold.mul(0.5))) : glaze,
+    o.flat ? glaze.mul(float(1).sub(K.gold.mul(0.3))) : glaze,
     f,
   );
   const shine = o.gloss ?? 1;

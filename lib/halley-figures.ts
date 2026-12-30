@@ -6,6 +6,8 @@ import {
   positionViewDirection,
   normalView,
   float,
+  mx_noise_float,
+  positionLocal,
   vec3,
   materialColor,
   smoothstep,
@@ -79,7 +81,7 @@ export function skin(
   }
   // Dora and Enzo came out of the kiln long ago: porcelain and stoneware, thin at the edges, never cold
   e = e.add(base.mul(o.char ? 0.13 : 0.1));
-  const { blot } = dress(m, {
+  dress(m, {
     raw: base,
     fired: float(1),
     thick: float(0.5),
@@ -91,12 +93,20 @@ export function skin(
     gloss: 0.45,
     glow: e,
   });
-  if (o.char)
+  if (o.char) {
+    // blast soot is a smoky glaze: brown and blue-black, in patches that shrink, and it takes the light out of her
+    const smoke: N = mx_noise_float(positionLocal.mul(1.7).add(3.3))
+        .add(mx_noise_float(positionLocal.mul(4.1)).mul(0.35))
+        .mul(0.55)
+        .add(0.5),
+      soot: N = smoothstep(0, 0.34, (uChar as N).mul(0.78).sub(smoke)).toVar();
     m.colorNode = mix(
       m.colorNode as N,
-      mix(vec3(0.05, 0.035, 0.03), vec3(0.03, 0.05, 0.08), blot),
-      smoothstep(0, 0.3, (uChar as N).mul(1.3).sub(blot.mul(0.9))).mul(0.86),
+      mix(vec3(0.045, 0.03, 0.026), vec3(0.05, 0.075, 0.13), smoke),
+      soot.mul(0.9),
     );
+    m.emissiveNode = (m.emissiveNode as N).mul(float(1).sub(soot.mul(0.75)));
+  }
   return m;
 }
 /** what a rival is fired with */

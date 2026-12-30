@@ -182,6 +182,7 @@ export class Actors {
       act: 9,
     });
     this.H.spr = 9;
+    this.soot = 0;
     Object.assign(this.H, { char: 0, land: 9, up: 9, sw: 9 });
     this.pose = { ...REST };
     uChar.value = 0;
@@ -268,11 +269,12 @@ export class Actors {
       !e.side &&
       (how === 'fence' || how === 'burst' || how === 'drag' || how === 'bury')
     )
-      this.H.char = 1;
+      this.H.char = this.soot = 1;
     if (e.side === 1) this.H.cheer = 1;
     void g;
   }
   /** he has just come down; the page listens for it */ thud = false;
+  /** smoke that the blast has left on her: it wears off over the next rally */ private soot = 0;
   /** Halley has gone up to her chair */ sits = false;
   bought() {
     this.H.sqv -= 14;
@@ -492,7 +494,8 @@ export class Actors {
       0,
       H.char - (p.st === 'out' && g.state !== 'over' ? 0 : dt * 0.55),
     );
-    uChar.value = clamp(H.char * 1.6, 0, 0.8);
+    this.soot = Math.max(0, this.soot - dt * (p.st === 'out' ? 0 : 0.17));
+    uChar.value = this.soot;
     H.wind += ((p.smash ? 1 : 0) - H.wind) * (1 - Math.exp(-20 * dt));
     let x = p.x,
       y = Math.abs(Math.sin(H.foot)) * 0.16 * run,

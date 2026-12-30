@@ -460,10 +460,12 @@ export class HalleySound {
       case 'tell': {
         // every habit has its own two or three knocks, always the same, half a second and more before it counts
         const k = TELL[e.trick!] ?? [0, 0];
+        // the tune steps back for it
+        this.push(0.22, 0.3);
         k.forEach((n, i) => {
           const f = note(n);
-          T(f, f * 0.985, 0.2, 0.3, { t: t + i * 0.085, wet: 0.35 });
-          T(f * 2.7, f * 2.68, 0.06, 0.1, { t: t + i * 0.085 });
+          T(f, f * 0.985, 0.22, 0.46, { t: t + i * 0.085, wet: 0.35 });
+          T(f * 2.7, f * 2.68, 0.07, 0.16, { t: t + i * 0.085 });
         });
         break;
       }
@@ -550,17 +552,17 @@ export class HalleySound {
           );
         // the whole moon goes into the kiln: a bowl for each place, further and further out
         if (e.how === 'home') {
-          this.gong(52, 5.5, 0.5, { t: t + 0.3, wet: 0.7 });
+          this.gong(52, 5.5, 0.32, { t: t + 0.3, wet: 0.7 });
           [0, 2, 4, 5, 7, 9, 10, 12, 14].forEach((n, i) => {
             const at = t + 0.7 + i * 0.36;
-            this.bowl(note(5 + n), 2.6, 0.2, {
+            this.bowl(note(5 + n), 2.6, 0.13, {
               t: at,
               wet: 0.8,
               pan: i % 2 ? 0.45 : -0.45,
             });
-            this.bowl(note(n), 2.2, 0.14, { t: at, wet: 0.6 });
+            this.bowl(note(n), 2.2, 0.09, { t: at, wet: 0.6 });
           });
-          this.gong(65, 6, 0.42, { t: t + 4, wet: 0.8 });
+          this.gong(65, 6, 0.28, { t: t + 4, wet: 0.8 });
         }
         if (e.how === 'squash' || e.how === 'bury')
           T(260, 60, 0.3, 0.4, { type: 'square', t: t + 0.08 });
