@@ -238,7 +238,7 @@ export interface Race {
   foes: Who[];
   road: readonly Stretch[];
   flip?: 1 | -1;
-  /** the part that helps most here: it wears a flag on the shelf */ tip: PartId;
+  /** the parts that were measured to help here, best first: the first one within reach wears a flag on the shelf */ tips: readonly PartId[];
   /** how fast the best of them goes: 1 is a car on the throttle that never slides */ pace: number;
   /** step down in pace from one rival to the next */ spread?: number;
   /** the last stretch is the chase */ chase?: 1;
@@ -253,7 +253,7 @@ export const RACES: readonly Race[] = [
     foes: ['slipper'],
     road: TATTERS_1,
     pace: 1.2,
-    tip: 'burner',
+    tips: [],
     tease: 1,
   },
   {
@@ -264,7 +264,7 @@ export const RACES: readonly Race[] = [
     road: TATTERS_2,
     flip: -1,
     pace: 1.26,
-    tip: 'nose',
+    tips: ['nose', 'burner'],
     spread: 0.02,
   },
   {
@@ -274,7 +274,7 @@ export const RACES: readonly Race[] = [
     foes: ['fandango'],
     road: TATTERS_3,
     pace: 1.3,
-    tip: 'nose',
+    tips: ['fan', 'keel', 'horns'],
   },
   {
     serpent: 1,
@@ -283,7 +283,7 @@ export const RACES: readonly Race[] = [
     foes: ['wick'],
     road: LOW_1,
     pace: 1.33,
-    tip: 'burner',
+    tips: ['horns'],
   },
   {
     serpent: 1,
@@ -293,7 +293,7 @@ export const RACES: readonly Race[] = [
     road: LOW_2,
     flip: -1,
     pace: 1.385,
-    tip: 'horns',
+    tips: ['spurs', 'horns'],
     spread: 0.018,
   },
   {
@@ -303,9 +303,17 @@ export const RACES: readonly Race[] = [
     foes: ['ballast'],
     road: LOW_3,
     pace: 1.335,
-    tip: 'burner',
+    tips: ['horns'],
   },
-  { serpent: 2, name: 'Turning in', learn: 'Stay on the glowing vein', foes: ['clatter'], road: CORK_1, pace: 1.315, tip: 'keel' },
+  {
+    serpent: 2,
+    name: 'Turning in',
+    learn: 'Stay on the glowing vein',
+    foes: ['clatter'],
+    road: CORK_1,
+    pace: 1.315,
+    tips: ['spurs', 'horns'],
+  },
   {
     serpent: 2,
     name: 'Up the walls',
@@ -314,7 +322,7 @@ export const RACES: readonly Race[] = [
     road: CORK_2,
     flip: -1,
     pace: 1.54,
-    tip: 'burner',
+    tips: ['keel', 'tyres'],
     spread: 0.018,
   },
   {
@@ -324,7 +332,7 @@ export const RACES: readonly Race[] = [
     foes: ['nib'],
     road: CORK_3,
     pace: 1.27,
-    tip: 'tyres',
+    tips: ['horns', 'spurs', 'tyres'],
   },
   {
     serpent: 3,
@@ -333,7 +341,7 @@ export const RACES: readonly Race[] = [
     foes: ['slipper'],
     road: GRAN_1,
     pace: 1.55,
-    tip: 'burner',
+    tips: ['spurs', 'keel', 'burner'],
   },
   {
     serpent: 3,
@@ -343,10 +351,19 @@ export const RACES: readonly Race[] = [
     road: GRAN_2,
     flip: -1,
     pace: 1.265,
-    tip: 'horns',
+    tips: ['nose'],
     spread: 0.018,
   },
-  { serpent: 3, name: 'Old Thunder', learn: 'Then she turns round', foes: ['thunder'], road: GRAN_3, pace: 1.325, tip: 'spurs', chase: 1 },
+  {
+    serpent: 3,
+    name: 'Old Thunder',
+    learn: 'Then she turns round',
+    foes: ['thunder'],
+    road: GRAN_3,
+    pace: 1.325,
+    tips: ['horns'],
+    chase: 1,
+  },
   // by day, the other way round, against the one who is faster than all of them
   {
     serpent: 0,
@@ -356,7 +373,7 @@ export const RACES: readonly Race[] = [
     road: TATTERS_3,
     flip: -1,
     pace: 1.39,
-    tip: 'fan',
+    tips: ['keel', 'burner'],
     day: 1,
   },
   {
@@ -367,7 +384,7 @@ export const RACES: readonly Race[] = [
     road: LOW_1,
     flip: -1,
     pace: 1.49,
-    tip: 'tyres',
+    tips: ['horns', 'spurs'],
     day: 1,
   },
   {
@@ -378,7 +395,7 @@ export const RACES: readonly Race[] = [
     road: CORK_3,
     flip: -1,
     pace: 1.38,
-    tip: 'spurs',
+    tips: ['horns'],
     day: 1,
   },
   {
@@ -389,7 +406,7 @@ export const RACES: readonly Race[] = [
     road: GRAN_1,
     flip: -1,
     pace: 1.56,
-    tip: 'burner',
+    tips: ['spurs', 'keel', 'burner'],
     day: 1,
   },
 ];

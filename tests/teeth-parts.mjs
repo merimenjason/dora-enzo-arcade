@@ -4,26 +4,26 @@ import { run } from './teeth-bot.mjs';
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
   n = +arg('n', 30),
   kind = arg('kind', 'casual');
-/** race: what is likely to be on the car by then, and the next thing a player could put on */
-const STEP = {
-  2: [{}, { nose: 1 }],
-  3: [{}, { nose: 1 }],
-  4: [{ fan: 1 }, { fan: 1, burner: 1 }],
-  5: [{ burner: 1 }, { burner: 1, horns: 1 }],
-  6: [{ tyres: 1 }, { tyres: 1, burner: 1 }],
-  7: [{ tyres: 1 }, { tyres: 1, keel: 1 }],
-  8: [
-    { tyres: 1, burner: 1 },
-    { tyres: 2, burner: 1 },
-  ],
-  9: [{ tyres: 2 }, { tyres: 2, fan: 2 }],
-  10: [
-    { tyres: 2, burner: 1 },
-    { tyres: 2, burner: 2 },
-  ],
-  11: [{ tyres: 2 }, { tyres: 2, horns: 1 }],
-  12: [{ tyres: 2 }, { tyres: 2, burner: 1 }],
-};
+/** race: what is likely to be on the car by then, and the part the shelf points at (`tips` in lib/teeth-world.ts) */
+const T1 = { tyres: 1 },
+  T2 = { tyres: 2 },
+  STEP = {
+    2: [{}, { nose: 1 }],
+    3: [{}, { horns: 1 }],
+    4: [{ fan: 1 }, { fan: 1, horns: 1 }],
+    5: [{ burner: 1 }, { burner: 1, horns: 1 }],
+    6: [T1, { ...T1, horns: 1 }],
+    7: [T1, { ...T1, horns: 1 }],
+    8: [T1, { ...T1, keel: 1 }],
+    9: [T1, { ...T1, horns: 1 }],
+    10: [T1, { ...T1, spurs: 1 }],
+    11: [T1, { ...T1, nose: 1 }],
+    12: [T1, { ...T1, horns: 1 }],
+    13: [T2, { ...T2, keel: 1 }],
+    14: [T2, { ...T2, horns: 1 }],
+    15: [T2, { ...T2, horns: 1 }],
+    16: [T2, { ...T2, spurs: 1 }],
+  };
 const name = (f) =>
   Object.entries(f)
     .map(([k, v]) => k + (v > 1 ? ' II' : ''))

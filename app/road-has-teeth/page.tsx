@@ -27,7 +27,7 @@ import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
 import { TeethSound } from '@/lib/teeth-sound';
 import { recordings, rehearse } from '@/lib/teeth-band';
-import { Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
+import { Face, Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
 import './road-has-teeth.css';
 
 type Screen = 'title' | 'parts' | 'settings' | 'play' | 'pause' | 'result' | 'morning';
@@ -461,6 +461,7 @@ export default function Page() {
           }
           const live = scr.current === 'play',
             idle = scr.current === 'title' || scr.current === 'parts' || (scr.current === 'settings' && back.current === 'title');
+          s.frame(scr.current === 'title');
           const run = dt * (g.slow > 0 && g.state === 'play' ? 0.4 : 1);
           if (live || idle || scr.current === 'result') {
             acc += run;
@@ -669,7 +670,9 @@ export default function Page() {
               }}
               className={i ? '' : 'you'}
               hidden={i > R.foes.length}
-            />
+            >
+              {i > 0 && i <= R.foes.length && <Face who={R.foes[i - 1]} />}
+            </i>
           ))}
         </div>
         <svg className="rt-arc" ref={arc} viewBox="-100 -100 200 200" aria-hidden="true">
@@ -702,9 +705,8 @@ export default function Page() {
         <div className="rt-title">
           <div className="rt-head">
             <h1>
-              The Road
-              <br />
-              Has Teeth
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/road-has-teeth/logo.webp" alt="The Road Has Teeth" width={900} height={419} />
             </h1>
             <div className="rt-menu">
               <button type="button" data-f onClick={() => go('parts')}>
@@ -742,8 +744,9 @@ export default function Page() {
               <div className="rt-foes">
                 {r.foes.map((f) => (
                   <span key={f}>
+                    <Face who={f} />
                     <b>{CAST[f].name}</b>
-                    {CAST[f].line}
+                    <small>{CAST[f].line}</small>
                   </span>
                 ))}
               </div>
@@ -774,7 +777,9 @@ export default function Page() {
           <div className="rt-top">
             <h2>Parts</h2>
             <div className="rt-purse">
-              <i>{save.coins} coins</i>
+              <i>
+                {save.coins} <span className="rt-coin" />
+              </i>
               <span>Two fit at once</span>
             </div>
           </div>

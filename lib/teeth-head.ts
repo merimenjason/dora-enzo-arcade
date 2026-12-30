@@ -73,9 +73,9 @@ export class Her {
       L = this.light;
     L.intensity = 0;
     // she blinks, slowly, and is wide awake when she is after you
-    const wide = g.race.chase && g.chase?.on ? -1.25 : { rag: -0.32, lamp: -1.1, spiral: -0.95, plate: -0.55 }[look.fin],
+    const wide = g.race.chase && g.chase?.on ? 1.25 : { rag: 0.42, lamp: 1.1, spiral: 0.95, plate: 0.55 }[look.fin],
       blink = smooth(0.965, 0.985, Math.sin(now * 0.9 + 1)) * (g.state === 'leap' ? 0 : 1);
-    for (const l of this.fig.lids) l.rotation.x = wide + (0.75 - wide) * blink;
+    for (const l of this.fig.lids) l.rotation.x = wide + (-0.75 - wide) * blink;
     head.scale.setScalar(
       g.race.chase || g.state === 'ready' || g.state === 'play' ? sc : sc + (1 - sc) * smooth(0, 0.5, g.state === 'over' ? 1 : g.stateT),
     );
@@ -89,9 +89,9 @@ export class Her {
         x = vx / l,
         z = vz / l,
         far = 140 * sc,
-        side = 27 * sc,
-        up = -170 * (1 - smooth(0, 1, o.k)) + 8 * sc + Math.sin(now * 0.7) * 3,
-        sway = Math.sin(now * 0.43) * 0.16,
+        side = 23 * sc,
+        up = -170 * (1 - smooth(0, 1, o.k)) + 13 * sc + Math.sin(now * 0.7) * 3,
+        sway = 0.3 + Math.sin(now * 0.43) * 0.16,
         q: Spot = {
           x: f.x + x * far + z * side,
           y: f.y + up,
@@ -110,7 +110,8 @@ export class Her {
       q.bz = q.tx;
       head.visible = true;
       basis(head, q);
-      jaw.rotation.x = -0.12 - 0.3 * smooth(-0.2, 1, Math.sin(now * 0.55));
+      head.rotateX(-0.2);
+      jaw.rotation.x = -0.24 - 0.34 * smooth(-0.2, 1, Math.sin(now * 0.55));
       const M = new THREE.Matrix4(),
         Q = new THREE.Quaternion(),
         ax = new V3(1, 0, 0);
