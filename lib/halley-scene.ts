@@ -969,19 +969,35 @@ export class HalleyScene {
 
   /** the comet never goes through anybody: it goes round them, and what is meant for them stops in front of them. In the rules
    *  the two are points; here they are bodies */
-  private above = false;
+  /** how high it stands against her bat, so that she does not hide it from us */ private above = 0;
   private round(g: Game, P: T.Vector3) {
     const b = g.b,
       f = b.f;
-    if (b.hold?.who === 0 && this.above) P.y = Math.max(P.y, 3.35);
-    else if (!f?.high) this.above = false;
+    if (b.hold?.who === 0 && this.above) P.y = Math.max(P.y, this.above);
+    else if (!f || f.by === 0) this.above = 0;
+    // held, it is pushed against from in front, and never sits in whoever holds it
+    if (b.hold && b.vis && !this.show && !(b.hold.who === 0 && this.above > 3))
+      P.z = b.hold.who
+        ? Math.max(P.z, g.r.z + 0.75 + b.r * 0.8)
+        : Math.min(P.z, g.p.z - 0.5 - b.r * 0.8);
     if (!b.vis || !f || this.show || g.state === 'boom') return;
     const p = g.p,
       left = f.T - f.t;
     // she goes up for a high one, so that is where it comes to
     if (f.by === 1 && f.high && p.smash && p.set && left < 0.45) {
-      this.above = true;
+      this.above = 3.35;
       P.y = Math.max(P.y, 3.35 * smooth01(1.6 - (1.6 * left) / 0.45));
+    } else if (
+      // and any other comes to where the bat meets it, beside her ears
+      f.by === 1 &&
+      p.st === 'run' &&
+      f.kind !== 'heavy' &&
+      f.kind !== 'backhand' &&
+      left < 0.3 &&
+      hyp(f.x1 - p.x, f.z1 - p.z) < 1.8
+    ) {
+      this.above = 2.15;
+      P.y = Math.max(P.y, 2.15 * smooth01(1.3 - (1.3 * left) / 0.3));
     }
     for (const [v, s, w, tall] of [
       [g.r, 1, 0.75, 2.6],

@@ -84,25 +84,25 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 ## The road, by bots
 
-`npm run bot:halley`. Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s, with help after losing and with what the shelf has sold by then.
+`npm run bot:halley`. Slow is 0.35 s late and clumsy; sofa (`person`) is 0.35 s late, often sets off late and reads a habit two times in five; casual is 0.25 s late, good 0.2 s. All with help after losing and with what the shelf has sold by then.
 
-|                  | Slow, tries | Slow, within three | Casual, first try | Casual match |
-| ---------------- | ----------- | ------------------ | ----------------- | ------------ |
-| Gulp             | 1.0         | 100%               | 100%              | 94 s         |
-| Stilts           | 1.7         | 100%               | 98%               | 133 s        |
-| Quarry           | 1.6         | 100%               | 100%              | 121 s        |
-| The Twins        | 2.2         | 100%               | 82%               | 184 s        |
-| Madam Eclipse    | 2.3         | 100%               | 88%               | 122 s        |
-| The Old Champion | 2.1         | 100%               | 73%               | 129 s        |
-| Low Tide         | 2.3         | 100%               | 83%               | 131 s        |
-| Gulp Again       | 2.1         | 100%               | 68%               | 131 s        |
-| Halley           | 2.8         | 100%               | 38%               | 191 s        |
+|                  | Slow, tries | Slow, within three | Sofa, first try | Sofa, tries | Casual, first try | Casual match |
+| ---------------- | ----------- | ------------------ | --------------- | ----------- | ----------------- | ------------ |
+| Gulp             | 1.0         | 100%               | 100%            | 1.0         | 100%              | 92 s         |
+| Stilts           | 1.0         | 100%               | 100%            | 1.0         | 100%              | 95 s         |
+| Quarry           | 1.1         | 100%               | 97%             | 1.0         | 100%              | 106 s        |
+| The Twins        | 1.8         | 100%               | 25%             | 2.2         | 93%               | 194 s        |
+| Madam Eclipse    | 1.5         | 100%               | 30%             | 1.8         | 98%               | 109 s        |
+| The Old Champion | 1.1         | 100%               | 62%             | 1.4         | 100%              | 103 s        |
+| Low Tide         | 1.4         | 100%               | 75%             | 1.3         | 98%               | 101 s        |
+| Gulp Again       | 1.8         | 100%               | 52%             | 1.5         | 95%               | 118 s        |
+| Halley           | 2.6         | 71%                | 15%             | 2.5         | 75%               | 202 s        |
 
-Tries, first tries and times are from whole roads (slow 40, casual 60); "within three" is from the pass-mark run, with half its 30 seeds. The good player wins nearly everything at the first try.
+Tries, first tries and times are from 60 whole roads each; "within three" is from the pass-mark run, with half its 30 seeds. The good player wins everything at the first try.
 
-Whole road, with one in ten below and one in ten above: slow 46 minutes (41 to 51), casual 27 (24 to 30), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
+Whole road, with one in ten below and one in ten above: slow 41 minutes (34 to 47), sofa 44 (33 to 52), casual 21 (19 to 26), good 16 (15 to 17). That counts twelve seconds a match for the replay and the shelf.
 
-**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. The second and third match take it 2.7 tries each. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won four first matches out of four at full frame rate (6-4, 6-3, 6-2, 6-4).
+**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won four first matches out of four at full frame rate (6-4, 6-3, 6-2, 6-4).
 
 The first point is won after 11 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of 200 needed 35).
 
@@ -123,7 +123,7 @@ On a first visit the browser has to build every shader, and three.js does that i
 - The late player wins the first match within two tries at least 90% of the time.
 
 - Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses (1% against the Old Champion with five things from the shelf); in the second year 0% everywhere.
-- NOT MET: a casual player should need 30 to 40 minutes; the bots need 27. The test itself only asks for 25 to 40, on twelve roads.
+- NOT MET: a casual player should need 30 to 40 minutes; the casual bot needs 21, since a save no longer costs it the point. The sofa bot, which is nearer to the people who have tried the game, needs 44. The test asks for 20 to 40 and 30 to 50, on twelve roads.
 - Second year, full shelf, casual: 100, 100, 100, 93, 93, 93, 67, 40, 53%. Low Tide takes less than half of a later year's gain (`grows`); with all of it a casual bot won 20 to 35%.
 
 ## Next
