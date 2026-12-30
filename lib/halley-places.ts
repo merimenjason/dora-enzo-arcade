@@ -1,7 +1,7 @@
 // Halley's Backhand: the nine places on the moon. Each match has its own shapes against the sky, its own light, its own floor
 // and its own crowd. Halley's chair and her comet are in all of them. Looks only: the rules know nothing about any of this.
 import * as T from 'three/webgpu';
-import { dot, float, vec3, vertexColor } from 'three/tsl';
+import { attribute, dot, float, vec3, vertexColor } from 'three/tsl';
 import { K, dress } from './halley-clay.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -77,6 +77,15 @@ export class Kit {
     if (list === this.solid) k.setRGB(k.r * 1.42, k.g * 1.3, k.b * 1.1);
     for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
     q.setAttribute('color', new T.BufferAttribute(c, 3));
+    // every piece knows which it is, for the day it gets a colour
+    if (list === this.solid)
+      q.setAttribute(
+        'aP',
+        new T.BufferAttribute(
+          new Float32Array(n).fill(((list.length * 61) % 97) / 97),
+          1,
+        ),
+      );
     list.push(q);
   }
   box(
@@ -287,6 +296,7 @@ export const kitSkins = () => {
     raw: v,
     fired: K.old,
     old: true,
+    ninth: attribute('aP', 'float'),
     thick: float(1).sub(dot(v, vec3(1.1, 1.1, 1.1))),
     size: 0.12,
     dent: 0.4,

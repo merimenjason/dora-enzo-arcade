@@ -73,6 +73,23 @@ export function spring(
 export type View = 'title' | 'play' | 'replay' | 'card';
 
 const WHITE = new T.Color('#fff6ea');
+/** for the portrait: how high his face is, and how far off to stand */
+const SIT: Record<string, [number, number]> = {
+  gulp: [1.15, 5.4],
+  stilts: [2.45, 5.2],
+  quarry: [1.0, 5.8],
+  twins: [0.8, 9.6],
+  eclipse: [1.55, 6.4],
+  champion: [1.2, 5.8],
+  tide: [1.15, 6.6],
+  gulp2: [1.3, 5.8],
+  halley: [1.7, 5.6],
+};
+const NOON = new T.Vector3(-12, 21, 13);
+const smooth01 = (v: number) => {
+  const u = clamp(v, 0, 1);
+  return u * u * (3 - 2 * u);
+};
 const far0 = (v: T.Vector3, g: Game) =>
   new T.Vector3(
     (v.x + g.bx) / 2,
@@ -112,6 +129,7 @@ export class HalleyScene {
   private trailA: T.InstancedBufferAttribute;
   private tr: { x: number; y: number; z: number; r: number; t: number }[] = [];
   private trT = 0;
+  /** seconds since the backhand came back */ private moonT = 0;
   private echoT = 0;
   private uT = uniform(0);
   private uIn = uniform(0);
@@ -599,6 +617,7 @@ export class HalleyScene {
   }
   halleySits() {
     this.court.guestsAre(LAST, LAST, true);
+    this.cast.sits = true;
   }
   floor() {
     return this.court.state();
@@ -948,11 +967,19 @@ export class HalleyScene {
         7 * Math.max(1, near),
       );
     }
+    // behind the ring it is day
+    const dawn = smooth01((this.moonT - 0.8) / 2.6);
+    this.court.day(dawn);
+    K.gold.value = smooth01((this.moonT - 1.6) / 1.8);
+    if (dawn) this.moon.position.set(...this.court.place.sun).lerp(NOON, dawn);
     this.moon.intensity =
       this.court.place.power *
+      (1 + 0.45 * dawn) *
       (1 - 0.35 * Math.min(1, hot) * (b.vis ? lit : 0));
     this.fill.intensity =
-      this.court.place.fill * (1 - 0.3 * Math.min(1, hot) * (b.vis ? lit : 0));
+      this.court.place.fill *
+      (1 + 0.9 * dawn) *
+      (1 - 0.3 * Math.min(1, hot) * (b.vis ? lit : 0));
     this.trT += adt;
     if (b.vis && f && this.trT > 0.012) {
       this.trT = 0;
@@ -1004,6 +1031,16 @@ export class HalleyScene {
       this.trailA.needsUpdate = true;
     }
 
+    // ---- the last point of all: the whole moon goes into the kiln ----
+    this.moonT =
+      g.how === 'home' && (g.state === 'boom' || g.state === 'over')
+        ? this.moonT + dt
+        : 0;
+    if (this.moonT > 0.3) {
+      const t = this.moonT - 0.3;
+      if (K.ring.value < 0) K.from.value.set(b.x, 0, b.z);
+      K.ring.value = Math.min(260, 7 * t + 6.5 * t * t);
+    }
     // ---- what the glaze mirrors ----
     K.at.value.copy(comet.position);
     K.r.value = b.r;
@@ -1218,7 +1255,7 @@ export class HalleyScene {
         who = g.loser === 0 && g.points.length % 2 ? 'enzo' : 'dora';
       else if (g.state === 'serve') who = g.points.length % 2 ? 'dora' : 'enzo';
     }
-    if (!this.panel) who = null;
+    if (!this.panel || (this.moonT && this.view === 'play')) who = null;
     const at = this.view;
     if (
       who &&
@@ -1237,15 +1274,22 @@ export class HalleyScene {
       c = foe ?? (this.face === 'enzo' ? this.cast.enzo : this.cast.dora),
       o = c.root,
       // tall ones and wide ones all fit the frame
-      far = foe ? 1.55 + foe.tall * 0.95 : 3.1,
-      tall = foe ? foe.tall * (foe.mid ? 0.86 : 0.62) - foe.mid : 1.12,
+      [tall, far] = foe
+        ? SIT[RIVALS[g.who].id].map((v) => v * foe.k * 1.15)
+        : [1.12, 3.1],
       f = this.fcam,
       A = this.A,
       side = this.face === 'dora' ? 0.42 : foe ? 0.3 : -0.42;
     o.updateWorldMatrix(true, true);
-    c.body.getWorldQuaternion(this.Q);
-    A.set(0, tall, 0);
-    c.body.localToWorld(A);
+    if (foe) {
+      this.Q.identity();
+      A.copy(o.position);
+      A.y += tall;
+    } else {
+      c.body.getWorldQuaternion(this.Q);
+      A.set(0, tall, 0);
+      c.body.localToWorld(A);
+    }
     f.up.set(0, 1, 0).applyQuaternion(this.Q);
     this.P2.set(
       Math.sin(side) * far,
@@ -1335,6 +1379,14 @@ export class HalleyScene {
       if (g.state === 'boom') A.copy(far0(this.cast.far, g));
       else A.set(b.x * 0.6, clamp(b.y * 0.7, 1.2, 4.5), b.z * 0.75 - 0.6);
       this.look.lerp(A, k(g.state === 'boom' ? 5 : 7));
+    } else if (this.moonT > 0.3) {
+      // up and back, slowly, until all of it is in the picture
+      const u = clamp((this.moonT - 0.3) / 3.4, 0, 1),
+        e = u * u * (3 - 2 * u);
+      P.set(0, 8.8 + 4.2 * e, 18.9 + 4.6 * e);
+      A.set(0, 2.1 + 0.9 * e, -1 - 9 * e);
+      this.eye.lerp(P, k(5));
+      this.look.lerp(A, k(5));
     } else {
       P.set(
         c.x,

@@ -68,7 +68,8 @@ export function skin(
       craze: fire,
       deep: d,
       thin: d.mul(0.95).add(0.1),
-      crack: d.mul(0.3),
+      // Halley is mended with gold
+      crack: kiln.gold ? vec3(0.95, 0.55, 0.1) : d.mul(0.3),
       size: 0.33,
       dent: 0.4,
       gloss: 0.8,
@@ -104,6 +105,7 @@ interface Kiln {
   wash: { value: number };
   washC: { value: T.Color };
   ramp: [string, string, string];
+  gold: boolean;
 }
 let kiln: Kiln | null = null;
 /** each rival's own colours, from his darkest clay to his palest */
@@ -1060,6 +1062,7 @@ export function rig(id: string): Rig & { kiln: Kiln } {
     wash: uniform(0),
     washC: uniform(new T.Color('#fff')),
     ramp: RAMPS[id] ?? RAMPS.gulp,
+    gold: id === 'halley',
   };
   kiln = k;
   const r =

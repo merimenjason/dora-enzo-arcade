@@ -23,6 +23,7 @@ import {
   materialColor,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { D, HOLE, W } from './halley-game.js';
 import { Kit, PLACES, kitSkins, type Place } from './halley-places.js';
 import { clamp, rig, TAU, type Rig } from './halley-figures.js';
@@ -37,6 +38,7 @@ const hyp = Math.hypot,
   COUNT = NX * NZ,
   SEATS = 520,
   UP = new T.Vector3(0, 1, 0);
+const DAY = new T.Color('#12204a');
 const jag = (i: number, k: number) => ((i * k + 49297) % 233) / 233;
 interface Tile {
   x: number;
@@ -216,11 +218,18 @@ export class Court {
       pick: aJ.y,
       pale: aJ.w,
       flat: aJ.xy.mul(3.7),
-      dent: 0.6,
+      dent: 0.44,
       ring: true,
       glow: vec3(1, 0.24, 0.03)
         .mul(aT.z)
-        .mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top)),
+        .mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top))
+        // and at the very end gold runs into every joint
+        .add(
+          vec3(1.0, 0.56, 0.12)
+            .mul(smoothstep(0.325, 0.37, max(abs(pg.x), abs(pg.z))))
+            .mul(K.gold)
+            .mul(0.75),
+        ),
     });
     this.tiles = new T.InstancedMesh(g, m, COUNT);
     this.tiles.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -359,6 +368,7 @@ export class Court {
       thick: s.mul(1.6).fract(),
       pick: s.mul(7.3).fract(),
       old: true,
+      ninth: s.mul(37.7).fract(),
       size: 0.7,
       dent: 0.18,
       ring: true,
@@ -481,8 +491,19 @@ export class Court {
       k: N = mx_noise_float(positionLocal.mul(3))
         .mul(0.5)
         .add(mx_noise_float(positionLocal.mul(9)).mul(0.25));
-    e.colorNode = vec3(0.6, 0.64, 0.72).mul(k.mul(0.6).add(0.75));
-    e.emissiveNode = vec3(0.05, 0.06, 0.08).mul(k.add(1));
+    // the neighbour goes last: white, with gold in the cracks
+    dress(e, {
+      raw: vec3(0.62, 0.63, 0.68).mul(k.mul(0.6).add(0.75)),
+      fired: smoothstep(100, 150, K.ring),
+      thick: float(0.4),
+      deep: vec3(0.42, 0.52, 0.72),
+      thin: vec3(0.9, 0.95, 1.0),
+      crack: vec3(1.0, 0.6, 0.12),
+      size: 0.42,
+      dent: 0.5,
+      far: true,
+      glow: vec3(0.05, 0.06, 0.08).mul(k.add(1)),
+    });
     const big = new T.Mesh(new T.SphereGeometry(1, 48, 32), e);
     this.orb = big;
     this.root.add(big);
@@ -523,11 +544,26 @@ export class Court {
     return q;
   }
   private throne() {
-    const a = new T.MeshStandardNodeMaterial({
-        color: '#cfd6e2',
-        roughness: 0.5,
-      }),
-      b = new T.MeshStandardNodeMaterial({ color: '#666f7f', roughness: 0.8 }),
+    // raw like everything else, until the last point: then it is gold, and stays so
+    const gold = (col: string) => {
+        const m = new T.MeshStandardNodeMaterial({ color: col }),
+          c: N = vec3(1.0, 0.62, 0.16);
+        dress(m, {
+          raw: materialColor,
+          fired: K.old,
+          thick: float(0.5),
+          deep: c.mul(0.5),
+          thin: vec3(1.0, 0.8, 0.4),
+          crack: c.mul(0.25),
+          size: 0.5,
+          dent: 0.4,
+          ring: true,
+          gloss: 1,
+        });
+        return m;
+      },
+      a = gold('#cfd6e2'),
+      b = gold('#666f7f'),
       box = (
         w: number,
         h: number,
@@ -537,7 +573,10 @@ export class Court {
         z: number,
         m: T.Material = a,
       ) => {
-        const q = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+        const q = new T.Mesh(
+          new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4),
+          m,
+        );
         q.position.set(x, y, z);
         this.chair.add(q);
         return q;
@@ -582,6 +621,11 @@ export class Court {
     this.chair.position.set(0, 3.5, -19.6);
     this.chair.scale.setScalar(1.05);
     this.root.add(this.chair);
+  }
+  /** behind the ring of the last point the night goes */
+  day(u: number) {
+    this.uSky.value.set(this.place.sky);
+    if (u) this.uSky.value.lerp(DAY, u);
   }
   /** who sits where: those already beaten along the front row, the next one standing at the side with his arms folded */
   guestsAre(beaten: number, playing: number, halleyIn: boolean) {

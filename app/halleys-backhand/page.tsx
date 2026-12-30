@@ -76,6 +76,24 @@ const likeWhom = (g: Game) => {
 const tipOf = (g: Game) =>
   RIVALS.find((r) => g.trick && r.id === WHOSE[g.trick])?.tip ??
   RIVALS[g.who].tip;
+/** one picture out of a strip of tiles */
+const Tile = ({
+  i,
+  of,
+  raw,
+}: {
+  i: number;
+  of: 'rivals' | 'shelf';
+  raw?: boolean;
+}) => (
+  <span
+    className={`hb-tile ${of}`}
+    aria-hidden
+    style={{
+      backgroundPosition: `${(i / (of === 'rivals' ? 8 : 7)) * 100}% ${raw ? 100 : 0}%`,
+    }}
+  />
+);
 const YEARS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const learntFrom = (who: number) =>
   RIVALS.find((r) => r.id === WHOSE[LEARNT[RIVALS[who].id]])!;
@@ -434,7 +452,12 @@ export default function Page() {
         }
         hear(ev);
       }
-      if (g.state === 'over' && g.st > 0.5 && scr.current === 'play') {
+      if (
+        g.state === 'over' &&
+        // the last one of all is worth waiting for: the whole moon turns to colour
+        g.st > (g.how === 'home' ? 3.2 : 0.5) &&
+        scr.current === 'play'
+      ) {
         const win = g.score[0] >= g.need,
           k =
             snaps.current.length > 5
@@ -923,13 +946,13 @@ export default function Page() {
             {RIVALS.map((r, i) =>
               i < save.beaten ? (
                 <button key={r.id} onClick={() => begin(i)}>
-                  <b>✓</b>
-                  {r.name}
+                  <Tile of="rivals" i={i} />
+                  {r.short}
                 </button>
               ) : (
                 <div key={r.id} className={i === save.beaten ? 'now' : ''}>
-                  <b>{i + 1}</b>
-                  {r.name}
+                  <Tile of="rivals" i={i} raw />
+                  {r.short}
                 </div>
               ),
             )}
@@ -1067,14 +1090,14 @@ export default function Page() {
                   i < save.beaten ? 'done' : i === save.beaten ? 'now' : ''
                 }
               >
-                <b>{i < save.beaten ? '✓' : i + 1}</b>
+                <Tile of="rivals" i={i} raw={i >= save.beaten} />
                 {r.short}
               </li>
             ))}
           </ol>
           <div className="hb-shelf">
             <div className="hb-goods">
-              {SHOP.map((i) => {
+              {SHOP.map((i, at) => {
                 const mine = !!save.kit[i.id],
                   locked = i.after >= reached(save),
                   can = !mine && !locked && i.cost <= save.coins;
@@ -1088,6 +1111,7 @@ export default function Page() {
                       locked ? sound.current?.ui('no') : buy(i.id, i.cost)
                     }
                   >
+                    <Tile of="shelf" i={at} />
                     <span>
                       {i.name}
                       <s>{mine ? '✓' : i.cost}</s>

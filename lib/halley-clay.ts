@@ -21,6 +21,8 @@ import {
   smoothstep,
   texture,
   uniform,
+  uniformArray,
+  int,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -85,6 +87,8 @@ export const K = {
   /** the last point: a ring of heat that runs out over the whole moon. How far it has come; below zero there is none */
   ring: uniform(-9),
   from: uniform(new T.Vector3()),
+  /** gold in the joints of the floor */ gold: uniform(0),
+  /** 1: the ring brings all nine colours */ feast: uniform(1),
   /** the houses, the hills and the crowd were fired in an earlier year, in that year's colours */
   old: uniform(0),
   deep: [col(), col(), col()],
@@ -95,6 +99,21 @@ export const K = {
   /** 0 all one, 1 by sides, 2 every slab its own */
   way: uniform(0),
 };
+/** one from every place, for the moment when the whole moon is fired */
+const ALL: N = uniformArray(
+  [
+    '#1f7a68',
+    '#3f7d2b',
+    '#8a3b1d',
+    '#1c40b8',
+    '#5a4a9c',
+    '#b27c22',
+    '#1486a4',
+    '#b0346a',
+    '#cdd8ea',
+  ].map((c) => new T.Color(c)),
+  'color',
+);
 export function setGlaze(who: number, year: number) {
   const g = glazeOf(who, year),
     o = glazeOf(who, year - 1);
@@ -109,6 +128,7 @@ export function setGlaze(who: number, year: number) {
   K.oThin.value.set(o.of[0][1]);
   K.old.value = year > 1 ? 1 : 0;
   K.ring.value = -9;
+  K.gold.value = 0;
 }
 
 /** one square of clay that repeats: the slope of the thumb marks (r, g), how far the next crack is (b), blotches and dust (a) */
@@ -218,7 +238,9 @@ export interface Clay {
   /** 0 to 1: which of a place's glazes a slab has */ pick?: N;
   /** a line of the court: much paler, so that it stays a line */ pale?: N;
   /** takes the colours of an earlier year, while the last point has not come by */ old?: boolean;
+  /** at the last point it takes one of all nine colours: which, 0 to 1 */ ninth?: N;
   /** the parts that take a glaze at all */ only?: N;
+  /** seen from very far: its cracks must not fade */ far?: boolean;
   /** a floor: pools wander over many slabs */ broad?: boolean;
   /** lies flat: the marks go by where it is, moved by this; else they are wrapped round the shape */ flat?: N;
   size?: number;
@@ -289,13 +311,25 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
     was: N = o.old ? K.old.mul(float(1).sub(ringed)) : float(0),
     white: N = vec3(0.86, 0.9, 0.96),
     pale: N = (o.pale ?? float(0)).mul(0.76),
+    nine: N = o.ninth
+      ? ALL.element(int((o.ninth as N).mul(8.99))).toVar()
+      : float(0),
+    all: N = o.ninth ? ringed.mul(K.feast) : float(0),
     deep: N = mix(
-      mix(o.deep ?? picked(K.deep, pick), K.oDeep, was),
+      mix(
+        mix(o.deep ?? picked(K.deep, pick), K.oDeep, was),
+        nine.mul(0.8),
+        all,
+      ),
       white,
       pale,
     ),
     thin: N = mix(
-      mix(o.thin ?? picked(K.thin, pick), K.oThin, was),
+      mix(
+        mix(o.thin ?? picked(K.thin, pick), K.oThin, was),
+        nine.mul(0.8).add(0.24),
+        all,
+      ),
       white,
       pale,
     ),
@@ -312,8 +346,8 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
         ),
     ),
     // each patch of crackle comes in its own time, coarse first, then fine
-    craze: N = o.craze ?? float(1),
-    near: N = smoothstep(46, 14, far),
+    craze: N = max(o.craze ?? float(1), smoothstep(4, 26, run)),
+    near: N = o.far ? float(1) : smoothstep(46, 14, far),
     line: N = max(
       smoothstep(0.17, 0.03, s.z).mul(
         smoothstep(0, 0.18, craze.sub(fine.w.mul(0.6))),
@@ -327,7 +361,7 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
     dust: N = fine.w
       .sub(0.5)
       .mul(0.3)
-      .add(s.w.sub(0.5).mul(0.26))
+      .add(s.w.sub(0.5).mul(0.17))
       .add(slope.y.mul(0.08))
       .add(1);
   m.colorNode = mix(o.raw.mul(dust), glaze, f);

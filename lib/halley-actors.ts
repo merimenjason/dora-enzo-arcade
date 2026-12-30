@@ -141,6 +141,7 @@ export class Actors {
     this.foe = rig(id);
     this.root.add(this.foe.root);
     this.home = 0;
+    this.sits = false;
     this.settle();
     if (this.twin) {
       this.root.remove(this.twin);
@@ -275,6 +276,7 @@ export class Actors {
     void g;
   }
   /** he has just come down; the page listens for it */ thud = false;
+  /** Halley has gone up to her chair */ sits = false;
   bought() {
     this.H.sqv -= 14;
     this.H.earV += 14;
@@ -1074,6 +1076,7 @@ export class Actors {
     }
     void D;
     void W;
+    if (this.sits) R.root.visible = false;
     // the moth: her light goes one way and she goes the other, dark, with her shadow at her feet
     const gone2 = r.ghost && r.st === 'run' && !over ? 1 : 0;
     this.shade += (gone2 - this.shade) * k(gone2 ? 9 : 16);
