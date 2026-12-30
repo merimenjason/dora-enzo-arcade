@@ -14,6 +14,10 @@ export class Loader {
   /** things drawn at least once */ drawn = 0;
   private spent = 0;
   private inner = 0;
+  /** WebGL only: how many shaders may show for the first time in this frame, and the mark behind the last one that did */
+  private fresh = 1;
+  private gl: WebGL2RenderingContext | null = null;
+  private mark: WebGLSync | null = null;
   private known = new WeakMap<object, Set<string>>();
   constructor(r: T.WebGPURenderer) {
     const q = r as N,
@@ -34,6 +38,26 @@ export class Loader {
       }
       return got;
     };
+    // with WebGL a shader that calls itself ready is only finished by the driver at its first draw, and everything waits for
+    // that; while others are still being made it stands in line behind them, more than a second at worst. So nothing new is
+    // shown until all that were asked for are made, and then the next one when the graphics chip is through with the last
+    if (q.backend?.isWebGLBackend) {
+      this.gl = q.backend.gl;
+      const ready = p.isReady,
+        shown = new WeakSet<object>();
+      p.isReady = (o: N) => {
+        if (!ready.call(p, o)) return false;
+        const w = p.get(o).pipeline;
+        if (shown.has(w)) return true;
+        if (this.fresh < 1 || this.done < this.made) {
+          this.waiting++;
+          return false;
+        }
+        this.fresh--;
+        shown.add(w);
+        return true;
+      };
+    }
     // whatever cannot be seen through casts a plain shadow; left alone, three works out its whole glaze again for it
     const cast = q._getShadowNodes;
     if (cast)
@@ -75,6 +99,19 @@ export class Loader {
   /** a new frame begins */
   frame() {
     this.spent = this.waiting = 0;
+    const gl = this.gl;
+    if (!gl) return;
+    if (this.fresh < 1 && !this.mark) {
+      this.mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+    } else if (
+      this.mark &&
+      gl.getSyncParameter(this.mark, gl.SYNC_STATUS) === gl.SIGNALED
+    ) {
+      gl.deleteSync(this.mark);
+      this.mark = null;
+      this.fresh = 1;
+    }
   }
   get ready() {
     return !this.waiting && this.done >= this.made;
