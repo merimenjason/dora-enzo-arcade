@@ -823,7 +823,7 @@ export const PLACES: Place[] = [
     low0: '#0d1526',
     sky: '#060a16',
     top: '#02030a',
-    glow: ['#30508f', -0.5, 0.2, -1],
+    glow: ['#16233f', -0.5, 0.2, -1],
     clay: '#c9d2e2',
     ground: '#b8bccb',
     folk: '#d6dae6',
