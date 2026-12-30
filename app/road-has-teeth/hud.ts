@@ -38,8 +38,8 @@ export class Hud {
   private pips: (HTMLElement | null)[] = [];
   private steps: (SVGPathElement | null)[] = [];
   private talk: { i: number; t: number; shown: boolean; next?: { r: Rival; text: string; at: number } } | null = null;
-  /** the big word: `live` is your place, which may change while it stands there */
-  private word = { t: 9, ends: 0, rank: 0, live: false };
+  /** the big word: `live` is your place, which may change while it stands there; `wait` is gone as soon as the gold is there */
+  private word = { t: 9, ends: 0, rank: 0, live: false, wait: false };
   private gainT = 9;
   private flat = 0;
   private tow = 0;
@@ -57,7 +57,7 @@ export class Hud {
   };
   reset() {
     this.talk = null;
-    this.word = { t: 9, ends: 0, rank: 0, live: false };
+    this.word = { t: 9, ends: 0, rank: 0, live: false, wait: false };
     this.gainT = 9;
     this.robbed = false;
     for (const k of ['pop', 'bubble', 'tag', 'gain', 'arc', 'gauge', 'cue'] as const) this.vis(k, 0);
@@ -76,12 +76,12 @@ export class Hud {
   }
 
   /** a big word. A smaller matter never pushes a bigger one away, and there is never more than one */
-  say(text: string, o: { gold?: boolean; secs?: number; rank?: number; live?: boolean; huge?: boolean } = {}) {
+  say(text: string, o: { gold?: boolean; secs?: number; rank?: number; live?: boolean; huge?: boolean; wait?: boolean } = {}) {
     const w = this.word,
       e = this.el.pop,
       rank = o.rank ?? 0;
     if (!e || (w.t < w.ends && rank < w.rank)) return;
-    this.word = { t: 0, ends: o.secs ?? 0.9, rank, live: !!o.live };
+    this.word = { t: 0, ends: o.secs ?? 0.9, rank, live: !!o.live, wait: !!o.wait };
     e.textContent = text;
     e.setAttribute('class', `rt-pop${o.gold ? ' gold' : ''}${o.huge ? ' huge' : ''}`);
   }
@@ -108,7 +108,7 @@ export class Hud {
       case 'spring':
         return this.say('Fly!', { gold: true, secs: 0.6 });
       case 'early':
-        return this.say('Wait for the gold!', { secs: 0.8, rank: 1 });
+        return this.say('Wait for the gold!', { secs: 0.8, rank: 1, wait: true });
       case 'steal':
         if (this.robbed) return;
         this.robbed = true;
@@ -294,6 +294,7 @@ export class Hud {
       e = this.el.pop as HTMLElement | null | undefined;
     w.t += dt;
     if (!e) return;
+    if (w.wait && g.t.crests.some((q) => q > g.S && q - g.S < SPRING.from)) w.ends = Math.min(w.ends, w.t);
     if (w.live) {
       this.text('pop', `${nth(g.place)}!`);
       e.classList.toggle('gold', g.place === 1);

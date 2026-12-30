@@ -272,6 +272,8 @@ try {
     await until((h, c) => h.g.S > c - 44, c, 4000);
     await until(() => /Space/.test(document.querySelector('.rt-cue').textContent), null, 1000);
     ok(true, 'on the gold the first crest says which key');
+    await until(() => +getComputedStyle(document.querySelector('.rt-pop')).opacity < 0.1, null, 400);
+    ok(true, 'and nothing says wait any more');
     await p.keyboard.down('Space');
     await until((h) => h.g.stats.springs === 1, null, 1500);
     await p.keyboard.up('Space');
