@@ -72,8 +72,8 @@ const WHO: Record<
     },
   },
   enzo: {
-    fur: '#8f8587',
-    tip: '#4f4a50',
+    fur: '#8a8184',
+    tip: '#625c62',
     kit: '#f3a32a',
     rump: [-0.04, -0.42, -0.3],
     home: 0.225,

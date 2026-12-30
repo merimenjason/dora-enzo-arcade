@@ -11,7 +11,7 @@ export interface Plume {
 export function plume(fur: string, tip: string, burn: boolean): Plume {
   const m = model('plume')!,
     g = m.geo.clone(),
-    mat = skin('#ffffff', { char: burn }),
+    mat = skin(fur, { char: burn, rim: 0.25 }),
     a = new T.Color(fur),
     b = new T.Color(tip),
     uv = g.attributes.uv,
@@ -23,7 +23,8 @@ export function plume(fur: string, tip: string, burn: boolean): Plume {
       .lerp(b, s * s * (3 - 2 * s))
       // darker down between the locks
       .multiplyScalar(0.62 + 0.4 * Math.min(1, uv.getX(i) * 1.12));
-    c.set([q.r, q.g, q.b], i * 3);
+    // the material holds the fur's colour; a corner says how far it is from that
+    c.set([q.r / a.r, q.g / a.g, q.b / a.b], i * 3);
   }
   g.setAttribute('color', new T.BufferAttribute(c, 3));
   mat.vertexColors = true;

@@ -43,6 +43,7 @@ export function skin(
     char?: boolean;
     lit?: boolean;
     /** glass and metal, not clay */ plain?: boolean;
+    /** how much of the pale light round the edge it takes */ rim?: number;
   } = {},
 ) {
   const m = new T.MeshStandardNodeMaterial({
@@ -52,7 +53,10 @@ export function skin(
     c = m.color,
     // colours are handed over, never written into the shader: then every body can share one
     base: N = materialColor;
-  let e: N = vec3(0.85, 0.94, 1.1).mul(edge).mul(uRim);
+  let e: N = vec3(0.85, 0.94, 1.1)
+    .mul(edge)
+    .mul(uRim)
+    .mul(o.rim ?? 1);
   if (o.plain) {
     m.emissiveNode = e;
     return m;

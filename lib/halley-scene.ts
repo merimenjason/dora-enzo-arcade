@@ -79,7 +79,7 @@ export type View = 'title' | 'play' | 'replay' | 'card';
 const WHITE = new T.Color('#fff6ea');
 /** for the portrait: how high his face is, and how far off to stand */
 const SIT: Record<string, [number, number]> = {
-  gulp: [1.15, 5.4],
+  gulp: [1.5, 4.5],
   stilts: [2.45, 5.2],
   quarry: [1.0, 5.8],
   twins: [0.95, 5.0],
