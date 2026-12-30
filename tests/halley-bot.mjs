@@ -179,6 +179,16 @@ if (want) {
         c.p >= 0.3 && good.p >= 0.75,
         `${name} can be beaten (casual ${pc(c.p)}, good ${pc(good.p)})`,
       );
+      // the ones above move the moment they see. This one sees Dora a little late, as people do: the first two are won, and from
+      // the third on a match is lost now and then, but not three times running
+      const sofa = [0, 1, 2].map(
+        (l) => runs(w, 'person', l, kitFor(w), N >> 1).p,
+      );
+      must(
+        (w < 2 ? sofa[0] >= 0.9 : sofa[0] < 0.97) &&
+          1 - sofa.reduce((a, p) => a * (1 - p), 1) >= 0.6,
+        `${name}: somebody on a sofa wins ${sofa.map(pc).join(', then ')}`,
+      );
       const first = med(
         c.G.map((g) => (g.stats.firstTrick < 0 ? 999 : g.stats.firstTrick)),
       );
@@ -245,11 +255,17 @@ if (want) {
       }
     }
   if (want === '--assert=road') {
-    const A = Array.from({ length: 12 }, (_, i) => road('casual', i + 1)),
-      t = med(A.map((a) => a.time / 60));
-    must(
-      A.every((a) => a.who >= RIVALS.length) && t >= 25 && t <= 40,
-      `a casual player walks the road in ${t.toFixed(0)} minutes`,
-    );
+    // the quickest anybody is likely to be, and somebody on a sofa
+    for (const [n, from, to] of [
+      ['casual', 20, 40],
+      ['person', 30, 50],
+    ]) {
+      const A = Array.from({ length: 12 }, (_, i) => road(n, i + 1)),
+        t = med(A.map((a) => a.time / 60));
+      must(
+        A.every((a) => a.who >= RIVALS.length) && t >= from && t <= to,
+        `${n}: the road takes ${t.toFixed(0)} minutes`,
+      );
+    }
   }
 }

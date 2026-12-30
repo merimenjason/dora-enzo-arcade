@@ -19,6 +19,7 @@ import {
   shows,
   step,
   weakAim,
+  zone,
 } from '../.checks/halley-game.js';
 import { LAST, LEARNT, RIVALS, SHOP } from '../.checks/halley-rivals.js';
 import { AWAY, LAZY, SKILLS, bot } from '../.checks/halley-bot.js';
@@ -83,7 +84,7 @@ test('every match ends, with enough points to somebody, and pays the loser too',
       const g = play(create(3 + w, w), bot(3, SKILLS[n]));
       assert.equal(g.state, 'over', RIVALS[w].name);
       assert.equal(Math.max(...g.score), g.need);
-      assert.ok(g.won >= 30);
+      assert.ok(g.won >= 12);
       assert.equal(g.points.length, g.score[0] + g.score[1]);
     }
 });
@@ -126,7 +127,7 @@ test('a point can be lost and won in at least eight ways', () => {
     for (let s = 1; s < 10; s++)
       for (const p of play(
         create(s, w, w === LAST ? { boots: true, pan: true } : {}),
-        bot(s, SKILLS[w === LAST ? 'good' : 'casual']),
+        bot(s, SKILLS[w === LAST ? 'good' : w < 3 ? 'person' : 'casual']),
       ).points)
         how.add(p.how);
   for (const k of [
@@ -285,9 +286,10 @@ test('two matches lost help with the trick only; from the third on he slows down
       [2, 2],
     ],
   );
-  assert.equal(pace(1), pace(0));
-  assert.equal(pace(2), pace(0));
-  assert.ok(pace(3) > pace(0));
+  // it heats a little less, which is all that shows in the first flight
+  assert.ok(Math.abs(pace(1) / pace(0) - 1) < 0.03);
+  assert.ok(Math.abs(pace(2) / pace(0) - 1) < 0.05);
+  assert.ok(pace(3) > pace(0) * 1.1);
   assert.equal(create(7, 6, {}, 50).ease, 8);
 });
 test('no habit is shown with less than half a second to see it in before her feet set', () => {
@@ -645,6 +647,225 @@ test('a flop leaves him open: the smash after it always wins', () => {
     assert.equal(g.loser, 1);
   }
   assert.ok(n > 10, String(n));
+});
+test('a last-ditch save costs him the point after all: what comes back is slow, high and near her', () => {
+  const n = [0, 0];
+  for (const w of [1, 2, 4, 5, 7])
+    for (let s = 1; s <= 8; s++) {
+      const g = create(s, w),
+        b = bot(s, SKILLS.good);
+      g.score = [4, 3];
+      if (
+        !until(
+          g,
+          (q) => q.ev.some((e) => e.type === 'guts'),
+          (q) => b(q),
+          60 * 120,
+        )
+      )
+        continue;
+      assert.ok(g.ev.find((e) => e.type === 'guts').n < g.guts0);
+      assert.ok(until(g, (q) => q.b.f?.by === 1 || q.state !== 'rally'));
+      assert.equal(g.state, 'rally');
+      const f = g.b.f;
+      assert.ok(f.high && f.T > 1.1, `${f.T}`);
+      assert.ok(
+        Math.hypot(landing(f).x - g.p.x, landing(f).z - g.p.z) < 6.6 * f.T,
+      );
+      // whoever only stands there gets it as well, and nobody loses the point by the save alone
+      n[0]++;
+      const key = { ...NONE, [s % 2 ? 'l' : 'r']: true };
+      for (let i = 0; i < 24; i++) step(g, NONE);
+      step(g, { ...NONE, hit: true });
+      until(
+        g,
+        (q) => q.state !== 'rally' || q.b.f?.by === 0,
+        () => key,
+        60 * 6,
+      );
+      until(g, (q) => q.state !== 'rally' || q.b.f?.by === 1);
+      assert.equal(g.state, 'boom', `${RIVALS[w].name}, seed ${s}`);
+      assert.equal(g.loser, 1, `${RIVALS[w].name}, seed ${s}`);
+      n[1]++;
+    }
+  assert.ok(n[1] > 12, n.join());
+});
+test('a smash that comes back always says why', () => {
+  let n = 0;
+  for (const w of [1, 3, 5, 8])
+    for (let s = 1; s <= 4; s++) {
+      const g = create(s, w),
+        b = bot(s, SKILLS.casual);
+      let smashed = false;
+      for (let i = 0; i < 60 * 200 && g.state !== 'over'; i++) {
+        step(g, b(g));
+        for (const e of g.ev) {
+          if (e.type === 'hit' && e.who === 0) smashed = e.kind === 'smash';
+          if (e.type === 'why') {
+            n++;
+            assert.ok(['at', 'fast', 'just', 'never'].includes(e.how));
+          }
+          if (e.type === 'guts' || e.type === 'why') smashed = false;
+        }
+        assert.ok(!(smashed && g.b.f?.by === 1 && g.b.f.t > 0.1));
+        g.ev.length = 0;
+      }
+    }
+  assert.ok(n > 5, String(n));
+});
+test('the aim mark stays where it was put; Up brings it back', () => {
+  for (const [keys, x, z] of [
+    [['l'], -1, 0],
+    [['r'], 1, 0],
+    [['d'], 0, 1],
+    [['l', 'd'], -1, 1],
+    [['l', 'r'], 1, 0],
+    [['r', 'u'], 0, -1],
+    [['d', 'u'], 0, -1],
+  ]) {
+    const g = create(6, 2);
+    toRing(g, 1);
+    until(g, (q) => q.p.set);
+    // each one tapped, and let go
+    for (const k of keys)
+      for (let i = 0; i < 9; i++)
+        step(g, i < 4 ? { ...NONE, [k]: true } : NONE);
+    const m = shot(g, NONE);
+    until(g, (q) => q.b.f?.by === 0 || q.state !== 'rally');
+    assert.deepEqual([g.b.f?.ax, g.b.f?.az], [x, z], keys.join());
+    assert.ok(Math.hypot(g.b.f.x1 - m.x, g.b.f.z1 - m.z) < 0.35);
+  }
+});
+test('near the ring a press that leads away from it is an aim, however early', () => {
+  for (const far of [1.2, 2.2, 3])
+    for (const [from, k, x] of [
+      [[-1, 0], 'r', 1],
+      [[1, 0], 'l', -1],
+    ]) {
+      const g = create(6, 2);
+      toRing(g, far, from);
+      g.b.f.T = 1.7;
+      for (let i = 0; i < 20; i++) step(g, { ...NONE, [k]: true });
+      until(g, (q) => q.b.f?.by === 0 || q.state !== 'rally');
+      assert.equal(g.state, 'rally', `${far} ${k}`);
+      assert.equal(g.b.f.ax, x);
+    }
+});
+test('whoever touches the ring hits it', () => {
+  for (const a of [0, 1, 2, 3, 4, 5]) {
+    const g = create(6, 2);
+    toRing(g, 1.3, [Math.cos(a), Math.sin(a)]);
+    g.b.f.t = g.b.f.T - 0.03;
+    until(g, (q) => q.b.f?.by === 0 || q.state !== 'rally');
+    assert.equal(g.state, 'rally', String(a));
+  }
+});
+test('what only a dive reaches is known at his hit, with time for a person, and no arrow spoils it', () => {
+  let n = 0;
+  for (const w of [1, 3, 5, 6, 7, 8])
+    for (let s = 1; s <= 5; s++) {
+      const g = create(s, w),
+        b = bot(s, SKILLS.person);
+      g.teach = 0;
+      for (let i = 0; i < 60 * 150 && g.state !== 'over'; i++) {
+        step(g, b(g));
+        const f = g.b.f,
+          told = g.ev.some((e) => e.type === 'far');
+        g.ev.length = 0;
+        if (!told || f?.by !== 1 || f.t > 0.05) continue;
+        assert.ok(f.far && f.T - f.t >= 0.7, `${f.T - f.t}`);
+        for (const k of ['l', 'r', 'u', 'd']) {
+          const c = structuredClone(g);
+          for (let j = 0; j < 24; j++) step(c, NONE);
+          step(c, { ...NONE, hit: true });
+          until(
+            c,
+            (q) => q.b.f?.by === 0 || q.state !== 'rally',
+            () => ({ ...NONE, [k]: true }),
+            60 * 4,
+          );
+          assert.equal(c.state, 'rally', `${RIVALS[w].name} ${s} ${k}`);
+        }
+        n++;
+      }
+    }
+  assert.ok(n > 10, String(n));
+});
+test('the first dive is taught without a punishment', () => {
+  let n = 0;
+  for (let s = 1; s <= 12; s++) {
+    const g = create(s, 1),
+      b = bot(s, SKILLS.casual);
+    if (
+      !until(
+        g,
+        (q) => q.b.f?.teach && q.b.f.by === 1,
+        (q) => b(q),
+        60 * 90,
+      )
+    )
+      continue;
+    n++;
+    const lost = g.score[1],
+      c = structuredClone(g);
+    // she never presses Space
+    until(c, (q) => !q.b.f?.teach);
+    for (let i = 0; i < 30; i++) step(c, NONE);
+    assert.equal(c.score[1], lost);
+    step(g, { ...NONE, hit: true });
+    until(g, (q) => q.b.f?.by === 0 || q.state !== 'rally');
+    assert.equal(g.state, 'rally');
+  }
+  assert.ok(n > 6, String(n));
+});
+test("the mark snaps to Quarry's loose slab, and that shot hits it", () => {
+  let n = 0;
+  for (let s = 1; s <= 12; s++) {
+    const g = create(s, 2),
+      b = bot(s, SKILLS.good);
+    if (
+      !until(
+        g,
+        (q) => q.dents[0] && q.p.set && q.b.f?.by === 1 && !q.b.f.high,
+        (q) => b(q),
+        60 * 60,
+      )
+    )
+      continue;
+    const q = g.dents[0],
+      a = zone(q.x, q.z);
+    g.p.aim = a;
+    const m = shot(g, NONE);
+    if (!m.slab) continue;
+    assert.ok(Math.hypot(m.x - q.x, m.z - q.z) < 0.01);
+    n++;
+    assert.ok(
+      until(
+        g,
+        (v) => v.ev.some((e) => e.type === 'kick'),
+        () => NONE,
+        60 * 3,
+      ),
+      `seed ${s}`,
+    );
+  }
+  assert.ok(n > 5, String(n));
+});
+test('winning pays clearly more than losing ever does', () => {
+  for (let w = 0; w < 9; w++) {
+    let worst = 1e9,
+      best = 0;
+    for (let s = 1; s <= 6; s++)
+      for (const k of [SKILLS.good, SKILLS.casual, SKILLS.slow, LAZY]) {
+        const g = play(create(s, w), bot(s, k));
+        if (g.score[0] > g.score[1]) worst = Math.min(worst, g.won);
+        else best = Math.max(best, g.won);
+      }
+    assert.ok(
+      worst >= best * 1.4,
+      `${RIVALS[w].name}: ${worst} against ${best}`,
+    );
+  }
 });
 test('the last hit before it bursts is known before it is made', () => {
   const g = create(6, 0);

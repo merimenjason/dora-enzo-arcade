@@ -82,6 +82,16 @@ export const SKILLS: Record<string, Skill> = {
     leave: 0.9,
   },
 };
+/** Somebody at home on a sofa: knows what to do, but sees Dora a little late too. The ones above never do, so what they win says
+ *  less about people */
+SKILLS.person = {
+  ...SKILLS.casual,
+  lag: 0.35,
+  err: 0.45,
+  slack: 0.34,
+  read: 0.4,
+  late: 0.22,
+};
 /** a first-timer: sees late, holds on to the arrow, does what the hints say about half the time */
 export const LATE: Skill = {
   lag: 0.5,
@@ -148,6 +158,7 @@ export function bot(seed: number, P: Skill | null) {
     press = 9,
     dive = false,
     brace = 0,
+    far = 9e9,
     leave = false,
     chosen = false,
     knew = false,
@@ -208,6 +219,7 @@ export function bot(seed: number, P: Skill | null) {
         press =
           rnd() < (f.high ? P.smash : P.slip) ? f.T * (0.45 + 0.3 * rnd()) : 9;
         dive = rnd() < P.dive;
+        far = 9e9;
         brace =
           rnd() < P.brace
             ? 0.04 + rnd() * (BRACE - 0.12)
@@ -256,16 +268,12 @@ export function bot(seed: number, P: Skill | null) {
         tz = me.z;
       }
       if (
-        v &&
+        // the ring has turned into the other one, and the word is there: read, and pressed
         dive &&
-        !f.high &&
+        f.far &&
         !f.mate &&
-        p.st === 'run' &&
-        left < 0.3 &&
-        left > 0.12 &&
-        d > reachOf(g) + 0.1 &&
-        d - 7.2 * left > reachOf(g) &&
-        Math.abs(v.x) < W + 0.25
+        !p.go &&
+        g.real - (far = Math.min(far, g.real)) > P.lag + 0.12
       ) {
         dive = false;
         o.hit = true;
@@ -288,6 +296,17 @@ export function bot(seed: number, P: Skill | null) {
         if (!chosen) {
           chosen = true;
           pick = choose(g);
+          // the mark is off the middle and that is not where it should be: Up puts it back
+          if (
+            !pick.x &&
+            !pick.z &&
+            (p.aim?.x ||
+              p.aim?.z ||
+              o.l ||
+              o.r ||
+              (P.late && g.was.l !== g.was.r))
+          )
+            pick = { x: 0, z: -1 };
           if (
             g.kit.pan &&
             !g.drove &&

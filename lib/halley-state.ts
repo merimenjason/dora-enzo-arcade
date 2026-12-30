@@ -16,11 +16,18 @@ export const RING = 1.15,
  *  has to be met more closely; one that has been called for a smash is run down from further off */
 export const GRAB = 2.0,
   GRAB_DARK = 1.35,
+  NEAR = 3.4,
   GRAB_SMASH = 3.2;
 /** no habit is shown unless there is half a second to see it in before her feet set and the arrows count */
 export const SEE = 0.52 + PLANT;
-/** a dive: how fast, how far, how long she lies there with the bat up, how long to get up */
-export const DIVE = { v: 15, far: 2.6, lie: 0.42, up: 0.2 };
+/** a dive: how fast, how far, how long she lies there with the bat up, how long to get up. Space is the whole of it: she
+ *  runs at `rush` until she is near enough, and then throws herself */
+export const DIVE = { v: 15, far: 2.8, lie: 0.42, up: 0.2, rush: 10 };
+/** what a person needs before the legs move, and the least time a comet that takes a dive is in the air: so the prompt is there
+ *  for seven tenths of a second and more */
+export const START = 0.32,
+  /** and somebody who takes their time: what they cannot run to is shown as a dive from the first moment */ START_SLOW = 0.48,
+  DIVE_T = 0.82;
 /** the heat it bursts at, the heat for the shot to the sky, the last moment in which a brace counts, the hole in the middle */
 export const BURST = 18,
   SKY = 14,
@@ -87,6 +94,8 @@ export interface Flight {
   /** it plays on his own habit: this one opens him */ trick: boolean;
   /** hit flat and hard with the pan */ drive: boolean;
   /** braced too soon: no second go at this one */ spoilt: boolean;
+  /** too far to run to: only a dive gets there. The ring looks different, and Space never does harm */ far: boolean;
+  /** the one she learns it with: it waits for her */ teach: boolean;
   ax: number;
   az: number;
 }
@@ -118,7 +127,15 @@ export type End =
   | 'out'
   | 'home';
 export interface Plan {
-  kind: 'plain' | 'puff' | 'drop' | 'heavy' | 'backhand' | 'counter' | 'save';
+  kind:
+    | 'plain'
+    | 'puff'
+    | 'drop'
+    | 'heavy'
+    | 'backhand'
+    | 'counter'
+    | 'save'
+    | 'once';
   x: number;
   z: number;
   bend: number;
@@ -191,8 +208,10 @@ export interface Dora extends Body {
   dx: number;
   dz: number;
   whiff: boolean;
-  /** thrown long before it comes down: she lies there longer */ soon: boolean;
+  /** Space has been pressed for a dive: the rest is hers */ go: boolean;
   plant: boolean;
+  /** where the arrows have put the mark on his side. It stays there until the hit */ aim: Aim | null;
+  /** when she got to the ring: an arrow still down some time after that is an aim as well */ here: number;
   /** she has it: the last steps are hers, and the arrows aim */ set: boolean;
   /** arrows still held from aiming the last shot: they do not walk her off the middle until they are let go or a new comet comes */ mute: Record<
     'l' | 'r' | 'u' | 'd',
@@ -228,6 +247,7 @@ export interface Foe extends Body {
   phase: number;
   upAt: number;
   trip: boolean;
+  /** his last-ditch save has cost him his legs: what she does next to it wins, if she smashes it */ spent: boolean;
 }
 export interface Game {
   s: number;
@@ -250,6 +270,7 @@ export interface Game {
   pot: number;
   hits: number;
   won: number;
+  /** what the points won still pay, if the match is won */ rest: number;
   pow: number;
   last: boolean;
   loser: 0 | 1;
@@ -279,6 +300,7 @@ export interface Game {
   };
   xs: number[];
   zs: number[];
+  /** the last one she aimed: side and depth */ aimed: [number, number];
   was: Input;
   key: { l: number; r: number; u: number; d: number };
   trick: Trick | null;
@@ -299,7 +321,10 @@ export interface Game {
   /** the boots have thrown her up once in this point: that is all they do */ sprung: boolean;
   /** how often he has been undone in this point: nothing else lets the comet burst on him */ open: number;
   /** no lesson in this match: for the tests that measure the match itself */ practised: boolean;
-  /** times he will still throw himself at a lost one in this point: none early on, more as the match goes on */ guts: number;
+  /** times he will still throw himself at a lost one in this point: none early on, more as the match goes on. And how many it
+   *  was when the point began: both are on the board */ guts: number;
+  guts0: number;
+  /** how many more comets she may learn to dive with: only in the second match */ teach: number;
   stats: {
     hits: number;
     gold: number;
@@ -386,6 +411,10 @@ export function has(g: Game, t: Trick) {
 export const flightTime = (heat: number, pace = 1) =>
   Math.max(0.62, 1.5 * Math.exp(-0.056 * heat)) * pace;
 export const reachOf = (_g: Game) => RING;
+/** how far the ring is from her as the picture has it. She is drawn upwards from her feet, over a ring that lies behind her: what
+ *  she can be seen to touch, she touches */
+export const looks = (dx: number, dz: number) =>
+  hyp(dx, dz < 0 ? dz * 0.62 : dz);
 /** how late Space may come against a heavy one, in seconds before it lands: longer for somebody who keeps losing here */
 export const braceOf = (g: Game) => BRACE + 0.06 * Math.min(4, g.show + g.ease);
 export const goldOf = (_g: Game) => GOLD;
@@ -404,6 +433,7 @@ export const HELP = {
   grace: 0.06,
   slip: 0.25,
   grit: 0.8,
+  cool: 0.14,
 };
 /** the first three dig in when she is well ahead */
 /** how slowly it flies: his own pace towards us, never quicker than the plain one towards him */
@@ -459,6 +489,7 @@ export function create(
     pot: 0,
     hits: 0,
     won: 0,
+    rest: 0,
     pow: 0,
     last: false,
     loser: 0,
@@ -479,8 +510,10 @@ export function create(
       dx: 0,
       dz: 0,
       whiff: false,
-      soon: false,
+      go: false,
       plant: false,
+      aim: null,
+      here: 9e9,
       set: false,
       mute: { l: false, r: false, u: false, d: false },
       serve: false,
@@ -507,11 +540,13 @@ export function create(
       phase: 0,
       upAt: -9,
       trip: false,
+      spent: false,
     },
     e: { x: 7.4, z: 4.2, t: 9, saves: kit.enzo ? 2 : 0, mode: 'bench' },
     b: { x: 0, y: 2.1, z: 4.4, r: 0.36, vis: true, f: null, hold: null },
     xs: [],
     zs: [],
+    aimed: [9, 9],
     was: { ...NONE },
     key: { l: -9, r: -9, u: -9, d: -9 },
     trick: null,
@@ -533,6 +568,8 @@ export function create(
     open: 0,
     practised: false,
     guts: 0,
+    guts0: 0,
+    teach: who === 1 && year < 2 && !lost ? 3 : 0,
     stats: {
       hits: 0,
       gold: 0,
