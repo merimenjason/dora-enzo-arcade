@@ -634,7 +634,7 @@ try {
   await p.keyboard.press('Space');
   await until((h) => h.g.b.f?.by === 0 || h.g.state !== 'rally');
   ok(
-    await H((h) => h.g.sprung && h.g.b.f.ax === 1),
+    (await H((h) => h.g.b.f.ax === 1)) && (await p.isVisible('text=SPRING!')),
     'with the boots, a dive goes where the arrows say',
   );
   await p.keyboard.up('ArrowRight');
@@ -651,6 +651,37 @@ try {
     'the heron call, once the comet flies off',
   );
   await shot('heron');
+  // ---- a later start, with what a player has by then; and whose ball is whose ----
+  await p.evaluate(() => localStorage.clear());
+  await open('?match=4');
+  ok(
+    (await p.isVisible('text=Play THE TWINS')) &&
+      (await H((h) => h.save.beaten === 3 && h.save.kit.boots === true)),
+    'a later start has the road and the shelf of that match',
+  );
+  await key('Enter', 0);
+  await until((h) => h.g?.who === 3 && h.g.state === 'serve', 30000);
+  await until(() => /YOUR BALLS/.test(document.body.innerText));
+  await until(() => /ENZO’S BALLS/.test(document.body.innerText));
+  await shot('enzo');
+  await key('Space', 40);
+  ok(await H((h) => h.g.state === 'serve'), 'nothing flies before that');
+  // and a press that came too early is kept
+  await until((h) => h.g.state === 'rally');
+  // ---- his habit used: he is out of it, and the words say what to do ----
+  await H((h) => {
+    h.begin(3);
+    h.bot('good');
+  });
+  await until(
+    (h) =>
+      h.g.r.out &&
+      h.g.b.f?.kind === 'lob' &&
+      /THE LADDER IS BROKEN! SMASH!/.test(document.body.innerText),
+    60000,
+  );
+  ok(await H((h) => h.g.r.st === 'down'), 'his habit used: down, until then');
+  await shot('now');
   // ---- the later rivals show their habit before it can be used ----
   for (const [w, what, f] of [
     [3, 'a loose slab', (h) => h.g.dents.length > 0],

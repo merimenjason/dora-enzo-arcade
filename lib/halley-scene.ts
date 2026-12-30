@@ -161,6 +161,7 @@ export class HalleyScene {
   private uZone = uniform(0);
   private uZoneC = uniform(new T.Color('#ffd23f'));
   /** the place to hit, painted on his floor for somebody who has lost to him */ private goal: T.Mesh;
+  private goal2: T.Mesh;
   private uGoal = uniform(0);
   private mark: T.Mesh;
   private uMark = uniform(0);
@@ -570,6 +571,16 @@ export class HalleyScene {
       this.goal.renderOrder = 2;
       this.goal.visible = false;
       S.add(this.goal);
+      // close behind the net the posts stand before it: faintly over them
+      const t2 = t.clone();
+      t2.colorNode = t.colorNode;
+      t2.opacityNode = (t.opacityNode as N).mul(0.45);
+      t2.depthTest = false;
+      this.goal2 = new T.Mesh(this.goal.geometry, t2);
+      this.goal2.scale.copy(this.goal.scale);
+      this.goal2.renderOrder = 4;
+      this.goal2.visible = false;
+      S.add(this.goal2);
     }
     const am = new T.MeshBasicNodeMaterial({
       transparent: true,
@@ -1431,7 +1442,8 @@ export class HalleyScene {
       }
       this.uGoal.value +=
         (on - this.uGoal.value) * (1 - Math.exp(-(on ? 16 : 12) * dt));
-      this.goal.visible = this.uGoal.value > 0.02;
+      this.goal2.position.copy(this.goal.position);
+      this.goal.visible = this.goal2.visible = this.uGoal.value > 0.02;
     }
     const aiming =
         (inc &&
@@ -1715,6 +1727,7 @@ export class HalleyScene {
         this.his,
         this.zone,
         this.goal,
+        this.goal2,
         this.mark,
         this.wake,
         this.way,
@@ -1887,6 +1900,7 @@ export class HalleyScene {
         this.his,
         this.zone,
         this.goal,
+        this.goal2,
         this.mark,
         this.tail.mesh,
         this.wake,
@@ -1996,6 +2010,7 @@ export class HalleyScene {
         this.his,
         this.zone,
         this.goal,
+        this.goal2,
         this.mark,
         this.wake,
         this.way,

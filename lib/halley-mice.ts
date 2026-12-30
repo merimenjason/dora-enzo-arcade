@@ -287,10 +287,13 @@ export function mice(kiln: Kiln): Rig {
       half.forEach((j, i) => {
         const s = i ? 1 : -1;
         j.position.x = s * lerp(1.25 + gap * 0.75, 0.56, p.posed);
-        j.position.y = p.thrown * Math.sin(t * 9 + i * 2) * 0.4;
+        // fallen: the two ends stick up out of the floor, for everybody to see
+        j.position.y =
+          p.thrown * Math.sin(t * 9 + i * 2) * 0.4 + p.split * p.flop * 0.95;
         j.scale.x = lerp(1, 0.42, p.posed);
         j.rotation.z =
           s * (p.split * 0.42 + p.thrown * 0.7 + p.strain * 0.05) +
+          s * p.split * p.flop * 0.5 +
           Math.sin(t * 15 + i * 2) * 0.1 * p.split;
         j.rotation.y = -s * p.split * 0.3;
       });

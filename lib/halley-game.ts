@@ -382,8 +382,10 @@ export function press(g: Game, inp: Input) {
   ) {
     if (f.mate) return;
     // one that asked for no dive: swinging at everything is no way to play
-    p.rash = !f.far && !f.late;
-    if (p.rash) g.wild += 0.7;
+    // one that nobody asked for: with the boots the first in a point is as good as any. Hopping to every ball is not
+    const own = !f.far && !f.late;
+    p.rash = own && (!g.kit.boots || g.wild >= 0.5);
+    if (own) g.wild += 0.7;
     // from here on it is all hers: whatever the arrows do, she gets as near as she has to and throws herself
     p.go = true;
     f.far = true;

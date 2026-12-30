@@ -166,6 +166,7 @@ const Keys = ({ k }: { k: string }) => {
   const [key, word] = k.split(' ');
   if (!k) return null;
   if (key === 'SLAB') return <strong className="hb-slab">THE SLAB!</strong>;
+  if (word === 'BALLS') return <strong className="hb-slab">{k}</strong>;
   if (key === 'ARROWS')
     return (
       <div className="hb-arrows">
@@ -483,21 +484,11 @@ export default function Page() {
           inputs.current = [];
           setSaves([g.guts, g.guts0]);
           fell.current = '';
-          if (intro(g)) {
-            // whose ball is whose, before anything flies
-            const at = (t: number, text: string, z: number) =>
-              window.setTimeout(() => {
-                if (game.current === g && scr.current === 'play')
-                  say(text, 0, 0.4, z);
-              }, t);
-            at(60, 'YOUR BALLS', 4.2);
-            at(INTRO * 500 + 40, 'ENZO’S BALLS', 7.6);
-          }
           if (e.match) shout('MATCH POINT');
           else if (g.guts0 && !did0('guts') && saveR.current.hints) {
             did('guts');
             shout(
-              `${RIVALS[g.who].name}: ${g.guts0 > 1 ? 'TWO LAST-DITCH SAVES' : 'ONE LAST-DITCH SAVE'}`,
+              `${RIVALS[g.who].name}: ${g.guts0 > 1 ? 'TWO SAVES' : 'ONE SAVE'} A POINT`,
             );
           }
           if (lost(g) && saveR.current.hints) setTip(tipOf(g));
@@ -555,7 +546,7 @@ export default function Page() {
                 ? (['ONE!', 'TWO!', 'THREE!'][g.backs] ?? 'THREE!')
                 : 'HELD IT!',
               p.x + (p.x > 1 ? -3.6 : 3.6),
-              2.4,
+              1,
               p.z,
             );
           }
@@ -910,7 +901,10 @@ export default function Page() {
         D = done.current;
       let c = '';
       if (s === 'play') {
-        if (
+        // whose ball is whose, before anything flies
+        if (g.state === 'serve' && intro(g) && g.st < INTRO)
+          c = g.st < INTRO / 2 ? 'YOUR BALLS' : 'ENZO’S BALLS';
+        else if (
           g.state === 'serve' &&
           g.side === 0 &&
           g.st > 0.35 &&
@@ -1022,7 +1016,7 @@ export default function Page() {
           el.style.transform = `translate(${Math.max(130, Math.min(w - 130, k.x * w)).toFixed(1)}px,${Math.max(100, Math.min(h - 96, k.y * h)).toFixed(1)}px)`;
           el.style.visibility = 'visible';
         };
-      place(cueEl.current, g.p.x, 0, g.p.z + 0.9);
+      place(cueEl.current, g.p.x, 0, c === 'ENZO’S BALLS' ? 7.6 : g.p.z + 0.9);
       // beside the mark, on the side the number does not come from
       const off = sc.aimAt.x < g.b.x - 0.5 || sc.aimAt.x > 2.5 ? -1 : 1;
       if (k === 'SLAB') place(aimEl.current, sc.aimAt.x, 2.2, sc.aimAt.z);

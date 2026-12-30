@@ -203,7 +203,7 @@ export interface Dora extends Body {
   dz: number;
   whiff: boolean;
   /** Space has been pressed for a dive: the rest is hers */ go: boolean;
-  /** a dive nobody asked for: she could have run. It gets no more than a soft one back, boots or not */ rash: boolean;
+  /** a dive nobody asked for: she could have run. It gets no more than a soft one back */ rash: boolean;
   plant: boolean;
   /** where the arrows have put the mark on his side. It stays there until the hit */ aim: Aim | null;
   /** when she got to the ring: an arrow still down some time after that is an aim as well */ here: number;
