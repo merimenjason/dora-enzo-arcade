@@ -19,7 +19,7 @@ for (let k = s0; k < s0 + N; k++) {
     for (;;) {
       for (const id of ['burner', 'nose', 'tyres', 'horns'])
         if (!s.own[id]) {
-          if (buy(s, id) && NEW && !s.fit.includes(id)) fitPart(s, id);
+          if (buy(s, id) && NEW && !s.fit.includes(id)) fitPart(s, id, s.fit[0]);
           break;
         }
       if (PARTS.filter((p) => !p.from).every((p) => s.own[p.id])) for (const p of PARTS) if (s.own[p.id] === 1 && buy(s, p.id)) break;

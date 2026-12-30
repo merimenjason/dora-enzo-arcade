@@ -466,7 +466,7 @@ export class Skin {
     m.emissiveNode = gold.mul(arrow.mul(varying(open)).mul(0.8).add(rim.mul(1.3))).add(0.04);
     return m;
   }
-  /** a crest that will throw you: gold arrows running up to the lip, thin at first, solid where a press is a clean one */
+  /** a crest that will throw you: gold arrows running up to the lip. Where there is gold, a press works, and nowhere else */
   private lipMat() {
     const { uT } = this,
       m: N = new THREE.MeshBasicNodeMaterial({
@@ -481,12 +481,12 @@ export class Skin {
       p: N = positionGeometry;
     this.onRoad(m, vec3(i.add(p.x), p.y, 0.07));
     const c = varying(p),
-      clean = smoothstep(-SPRING.clean - 1, -SPRING.clean + 1, c.x),
       arrow = smoothstep(0.5, 0.56, fract(c.x.sub(abs(c.y).mul(0.55)).div(9).sub(uT.mul(2.2)))),
-      lip = smoothstep(-3.2, -2.6, c.x),
-      side = float(1).sub(smoothstep(7.4, 7.7, abs(c.y)));
-    m.colorNode = gold.mul(mix(1.1, 1.6, clean));
-    m.opacityNode = max(arrow.mul(mix(0.28, 0.95, clean)), lip).mul(side);
+      // a solid bar where the gold begins and another at the lip, so that both ends of it are plain
+      ends = max(smoothstep(-3.2, -2.6, c.x), float(1).sub(smoothstep(1.2 - SPRING.from, 1.8 - SPRING.from, c.x))),
+      side = float(1).sub(smoothstep(8.6, 8.9, abs(c.y)));
+    m.colorNode = gold.mul(1.5);
+    m.opacityNode = max(arrow.mul(0.65).add(0.3), ends).mul(side);
     return m;
   }
   private skids() {
@@ -668,7 +668,7 @@ export class Skin {
     }
     {
       const L = SPRING.from,
-        g = new THREE.PlaneGeometry(L, 16, 20, 4).translate(-L / 2, 0, 0),
+        g = new THREE.PlaneGeometry(L, 18, 20, 4).translate(-L / 2, 0, 0),
         a = t.crests.length ? t.crests : [-9999];
       swap(this.lips, inst(g, a.length, [['aI', new Float32Array(a), 1]]));
     }

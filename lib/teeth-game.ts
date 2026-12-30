@@ -41,6 +41,7 @@ import {
   RING,
   SPRING,
   LAMPS,
+  LINE,
   SIDEWAYS,
   SPEC,
   level,
@@ -48,6 +49,8 @@ import {
   push,
   ripple,
   near,
+  roomOf,
+  round,
   type Input,
   type Fit,
   type Game,
@@ -116,7 +119,7 @@ export function create(seed = 1, index = 0, fit: Fit = {}, ease = 0): Game {
     towing: -1,
     vein: false,
     walled: false,
-    wind: 0,
+    wind: false,
     sprung: -1,
     pit: 0,
     hop: null,
@@ -131,6 +134,7 @@ export function create(seed = 1, index = 0, fit: Fit = {}, ease = 0): Game {
     bonus: 0,
     place: race.foes.length + 1,
     won: false,
+    behind: 0,
     dist: 0,
     fly: null,
     lunge: 0,
@@ -267,19 +271,19 @@ function kick(c: Car, dir: number) {
   c.v -= dir * 1.2;
 }
 /** Off the lip. Still holding Space, the car goes sideways in the air as soon as there is a bend to land in. */
-function spring(g: Game, crest: number, clean: boolean) {
+function spring(g: Game, crest: number) {
   g.sprung = crest;
-  g.wind = 0;
+  g.wind = false;
   g.want = false;
   g.vh = max(g.vh, 0) + SPRING.up;
   g.h = max(g.h, 0.3);
   g.air = 0;
   g.squash = 0.8;
   g.stats.springs++;
-  push(g, clean ? SPRING.cleanSecs : SPRING.secs, clean ? SPRING.cleanKick : SPRING.kick, clean ? 3 : 2, true);
+  push(g, SPRING.secs, SPRING.kick, 3, true);
   g.heat = min(1, g.heat + 0.02);
   ripple(g, 3);
-  ev(g, { type: 'spring', clean });
+  ev(g, { type: 'spring' });
 }
 /** Space let go: the nose swings back to where the car is going, and the car a little to where the nose points. On wet scales it takes its time. Returns the turn of the nose. */
 function straighten(c: Car, dt: number, t: number, wet: boolean) {
@@ -323,7 +327,8 @@ export function step(g: Game, inp: Input) {
   g.time += TICK;
   g.slow = max(0, g.slow - TICK);
   if (g.tick % 8 === 0) g.trace.push(Math.round(g.S), Math.round(g.d * 20));
-  for (let sub = 0; sub < 2; sub++) drive(g, inp);
+  drive(g, inp);
+  drive(g, inp.press ? { ...inp, press: false } : inp);
   const i = nodeAt(t, g.S),
     wet = !!t.wet[i];
   // ---- the slide fills only off a straight. Two wheels up a high wall and it will never step out
@@ -331,14 +336,14 @@ export function step(g: Game, inp: Input) {
   if (g.walled) c.u += (g.charge < 1 ? 5 : 8) * TICK; // the wall carries you: up there a held slide gathers speed
   if (g.drift) {
     const a = abs(slipAngle(c)),
-      round = t.k[i] * g.drift > 0.0015,
+      bend = round(g) > 0,
       ty = level(g, 'tyres'),
       sp = level(g, 'spurs');
     if (g.charge < 1)
       g.charge = min(
         1,
         g.charge +
-          (round && g.h < 1
+          (bend && g.h < 1
             ? TICK *
               SLIDE.fill *
               (1 + 0.45 * ty) *
@@ -350,13 +355,13 @@ export function step(g: Game, inp: Input) {
     else if (!g.walled) {
       if (!g.over) ev(g, { type: 'scream' });
       g.over += TICK;
-      const room = (g.index === 0 ? 1.0 : SLIDE.scream) * (wet ? 1.35 : 1);
+      const room = roomOf(g);
       if (g.over > room) {
         if (level(g, 'keel')) g.over = room;
         else spinOut(g);
       }
     } else g.over = min(0.9, g.over + TICK * (level(g, 'spurs') > 1 ? 1.2 : 0.6));
-    if (!round && g.h < 0.3) c.u *= 1 - TICK * 0.12;
+    if (!bend && g.h < 0.3) c.u *= 1 - TICK * 0.12;
     else if (g.h < 0.3) c.u += 1.1 * ty * TICK; // fat tyres pull you through the bend
     const tier = SLIDE.marks.filter((x) => g.charge >= x).length;
     if (g.drift && tier > g.tier) {
@@ -418,7 +423,7 @@ export function step(g: Game, inp: Input) {
   near(g);
   rivals(g);
   if (g.race.chase) chase(g);
-  if (g.state === 'play' && g.S >= t.len - 5) finish(g);
+  if (g.state === 'play' && g.S >= t.len - LINE) finish(g);
 }
 
 /** One hundred-and-twentieth of a second at the wheel. */
@@ -427,14 +432,15 @@ function drive(g: Game, inp: Input) {
     i = nodeAt(t, g.S),
     airborne = g.h > 0.25 || !!g.hop,
     spinning = g.spin > 0 || g.pit > 0;
-  // ---- Space on a crest: she springs you off it. Pressed early it waits for the lip, as long as you hold on
-  const crest = t.crests.findIndex((q) => g.S > q - SPRING.from && g.S < q + SPRING.to);
+  // ---- Space on the gold of a crest: at the lip she springs you off it, whether you tap or hold. Before the gold it does nothing
+  const crest = t.crests.findIndex((q) => g.S > q - SPRING.wait && g.S < q + SPRING.to);
   if (crest >= 0 && !g.drift && !spinning && !g.hop && g.h < 2.2 && g.sprung !== crest) {
-    if (inp.press) g.wind = t.crests[crest] - g.S < SPRING.clean ? 2 : 1;
-    if (!inp.held) g.wind = 0;
-    if (g.wind && t.crests[crest] - g.S < 12) spring(g, crest, g.wind > 1);
-    else if (g.wind) inp = { ...inp, press: false, held: false };
-  } else g.wind = 0;
+    const gold = t.crests[crest] - g.S < SPRING.from;
+    if (inp.press && gold) g.wind = true;
+    else if (inp.press) ev(g, { type: 'early' });
+    if (g.wind && t.crests[crest] - g.S < 12) spring(g, crest);
+    inp = { ...inp, press: false, held: g.sprung === crest && inp.held };
+  } else g.wind = false;
   if (inp.held && g.air > 0.4 && g.sprung >= 0 && abs(t.crests[g.sprung] - g.S) < 160) g.want = true; // still holding, well up: go sideways
   // ---- Space: one key, one slide
   if (inp.held && !g.drift && !spinning && g.rel > 0.12 && (inp.press || g.want)) {

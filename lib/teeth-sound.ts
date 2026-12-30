@@ -1,7 +1,7 @@
 // The Road Has Teeth: sound, all made here, and nearly all of it wood. The rattle of the engine, the wind, the wheels planing her
 // back and the wakes run all the time and follow the car; everything else is a hit in two or three layers. Each driver has a voice:
 // a few vowels at their own pitch, as long as the line. The music is in lib/teeth-band.ts.
-import type { Ev, Game } from './teeth-game.js';
+import { roomOf, type Ev, type Game } from './teeth-game.js';
 import type { Who } from './teeth-world.js';
 import { Band, hall, type Hit } from './teeth-band.js';
 
@@ -367,6 +367,19 @@ export class TeethSound {
       o.stop(t + (i + 1) * gap + 0.1);
     }
   }
+  /** over the line: a crowd of small voices, and a tune that goes up for the first and only half way for the rest */
+  private cheer(won: boolean) {
+    this.arp(won ? [12, 14, 16, 19, 21, 24] : [12, 14, 12], won ? 0.09 : 0.14, 1.2, 0.2, 0.7);
+    const n = won ? 26 : 7,
+      t = this.ac!.currentTime;
+    for (let i = 0; i < n; i++) {
+      const f = 380 + Math.random() * 520,
+        at = t + 0.05 + Math.random() * (won ? 0.9 : 0.4);
+      this.tone(f, f * (won ? 1.5 : 0.8), 0.28 + Math.random() * 0.3, 0.05, { type: 'sawtooth', a: 0.05, t: at, wet: 0.5 });
+    }
+    this.hiss(1500, 0.4, won ? 1.8 : 0.6, won ? 0.35 : 0.12, { a: 0.15, f1: 2100, wet: 0.5 });
+    if (won) for (let i = 0; i < 16; i++) this.hit('clap', 0.3, undefined, 0.3, 0.2 + i * 0.085 + Math.random() * 0.03);
+  }
   tick() {
     if (this.ac) this.hit('block', 0.3, 700, 0.05);
   }
@@ -430,6 +443,16 @@ export class TeethSound {
         hiss(2400, 1.4, 0.7, 0.55, { f1: 500 });
         tone(120, 40, 0.4, 0.7);
         break;
+      case 'early':
+        this.hit('block', 0.5, 300, 0.05);
+        break;
+      case 'steal':
+        this.hit('bar', 0.2, note(15 - Math.min(8, e.r.purse)), 0.3);
+        this.hit('block', 0.3, 900, 0.1, 0.05);
+        break;
+      case 'loot':
+        for (let i = 0; i < e.n; i++) this.hit('bar', 0.3, note(Math.min(22, 10 + i)), 0.4, i * 0.04);
+        break;
       case 'side':
         this.arp([14, 17, 20], 0.03, 0.22, 0.16);
         hiss(1700, 0.8, 0.2, 0.4);
@@ -476,10 +499,10 @@ export class TeethSound {
       case 'spring':
         // a ruler, held over the edge of the table and let go
         this.push(0.3, 0.3);
-        this.hit('ruler', e.clean ? 0.9 : 0.55, e.clean ? 128 : 100, 0.35);
+        this.hit('ruler', 0.9, 128, 0.35);
         tone(150, 46, 0.3, 0.7, { drop: 0.1 });
         hiss(700, 0.5, 0.5, 0.45, { a: 0.03, f1: 3200, wet: 0.3 });
-        if (e.clean) this.arp([12, 15, 17], 0.05, 0.4, 0.13);
+        this.arp([12, 15, 17], 0.05, 0.4, 0.13);
         break;
       case 'lip':
         if (this.gate('l', 0.2)) {
@@ -563,14 +586,19 @@ export class TeethSound {
           hiss(900, 0.5, 2.2, 0.35, { f1: 180, a: 0.1, wet: 0.5 });
           tone(220, 38, 2.4, 0.4, { a: 0.05 });
         }
+        if (e.k === 'neck' && !g.race.chase) {
+          // a drum roll, and a bell for the last stretch
+          for (let i = 0; i < 12; i++) this.hit('block', 0.25 + i * 0.03, 420, 0.1, i * 0.055);
+          this.arp([17, 17, 21], 0.16, 0.5, 0.16, 0.5);
+        }
         if (e.k === 'burst' || e.k === 'throat') this.arp([10, 12, 14, 15], 0.06, 1.8, 0.09, 0.8);
         break;
       case 'leap':
         this.push(0.05, 1.4);
         tone(140, 30, 1.2, 0.9, { drop: 0.3 });
         hiss(300, 0.4, 2.2, 0.7, { f1: 1400, a: 0.05, wet: 0.7 });
-        this.growl(0.55, 1.5);
-        this.arp([10, 12, 14, 15, 17], 0.08, 2.2, 0.1, 0.8);
+        this.growl(0.4, 1.5);
+        this.cheer(e.won);
         break;
       case 'snap':
         this.push(0.1, 0.5);
@@ -604,7 +632,13 @@ export class TeethSound {
       dr = g.drift && !air ? 1 : 0,
       bo = g.boost > 0 ? 1 : 0,
       cry = g.over > 0 && dr ? 1 : 0,
+      // about to be held too long: knocks that come faster and higher
+      risk = cry && !g.walled && !g.fit.keel ? clamp(g.over / roomOf(g), 0, 1) : 0,
       wet = g.t.wet[(g.S / 4) | 0] ? 1 : 0;
+    if (risk && play && this.gate('risk', 0.13 - 0.075 * risk)) {
+      this.hit('block', 0.55 + 0.35 * risk, 700 + 900 * risk, 0.05);
+      this.tone(620 + 700 * risk, 560 + 700 * risk, 0.05, 0.22, { type: 'square' });
+    }
     const rev = 52 + (c.rpm / 7600) * 92 + g.heat * 26 + (air ? 34 : 0) + bo * 16;
     set(L.e1.o.frequency, rev);
     set(L.e2.o.frequency, rev * 1.503);

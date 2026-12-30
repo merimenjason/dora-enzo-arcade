@@ -2193,7 +2193,7 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 
 **Play:** Dora drives a small hot rod down the backs of four flying serpents, and Enzo hangs off the side in the bends. Each serpent is three races from tail to head, and each race adds one thing to do: slide and let go for a boost, sit in a rival's wake, spring off the gold crests, follow the coins in the dark, shove, drive upside down along the gold vein, ride the walls, land sideways, and at last outrun the Grandmother's own jaws. Coins buy four parts and beaten rivals give up four more; two fit on the car at once. After the twelfth race there is an ending, and then four roads by day against Quicksilver and your own ghost.
 
-**Controls:** Left and Right (or A and D) steer; the throttle is always down. Hold Space in a bend to slide and let go for a boost: longer is better, until the tail steps out. Esc pauses and M mutes. Settings has a calmer camera and sharper steering. Made for a desktop.
+**Controls:** Left and Right (or A and D) steer; the throttle is always down. Hold Space in a bend to slide and let go for a boost: longer is better, until the gauge burns red and the tail steps out. Between races Space always goes on; arrows and Enter, or the mouse, choose parts. Esc pauses and M mutes. Settings has a wilder camera and sharper steering. Made for a desktop.
 
 **Tests:** `npm run test:teeth` checks the rules and compares the steering with Kumori Pass on seven kinds of road. `npm run bot:teeth` races careful, casual and slow bots, and some with one lazy habit, over every road. `npm run test:e2e:teeth` presses real keys and every button in a muted browser.
 

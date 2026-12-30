@@ -80,7 +80,7 @@ export function tipOf(s: Save, race: number): PartId | null {
   const id = RACES[race].tips.find((t) => s.own[t] || !PARTS.find((p) => p.id === t)!.from);
   return id && !s.fit.includes(id) ? id : null;
 }
-/** Buy a part or its bigger version. It goes on the car if there is a free place, or takes the place of `out`. */
+/** Buy a part or its better version. It goes on the car if there is a free place, and otherwise waits on the shelf. */
 export function buy(s: Save, id: PartId): boolean {
   const p = PARTS.find((q) => q.id === id)!,
     n = s.own[id] ?? 0,
@@ -91,12 +91,18 @@ export function buy(s: Save, id: PartId): boolean {
   if (!s.fit.includes(id)) fitPart(s, id);
   return true;
 }
-/** Put a part on, or take it off. Two fit at once; a third pushes off the one that has been on longest. */
-export function fitPart(s: Save, id: PartId) {
-  if (!s.own[id]) return;
+/** Put a part on, or take it off. Two fit at once: a third goes on only in the place of `out`, which the player chose. Says whether anything changed. */
+export function fitPart(s: Save, id: PartId, out?: PartId): boolean {
+  if (!s.own[id]) return false;
   if (s.fit.includes(id)) s.fit = s.fit.filter((x) => x !== id);
-  else s.fit = [...s.fit, id].slice(-2);
+  else if (s.fit.length < 2) s.fit = [...s.fit, id];
+  else if (out && s.fit.includes(out)) s.fit = s.fit.map((x) => (x === out ? id : x));
+  else return false;
+  return true;
 }
+/** the race a part is won in, counted from 1 */
+export const raceOf = (id: PartId) =>
+  RACES.findIndex((r, i) => i % 3 === 2 && r.foes.length === 1 && r.foes[0] === PARTS.find((p) => p.id === id)!.from) + 1;
 /** Write a finished race into the save. Says what was won. */
 export function settle(s: Save, g: Game): { part: PartId | null; opened: boolean; record: boolean } {
   s.coins += g.coins;

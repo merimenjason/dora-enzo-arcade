@@ -1,0 +1,317 @@
+/* ---- while you race */
+.rt-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow:
+    0 2px 0 #0b1426,
+    0 0 4px #0b1426,
+    0 0 12px #0b1426cc;
+}
+.rt-hud[hidden] {
+  display: none;
+}
+.rt-place {
+  position: absolute;
+  left: 32px;
+  top: 20px;
+  font-family: var(--head);
+  font-size: 62px;
+  line-height: 1;
+}
+.rt-place small {
+  font-size: 24px;
+}
+.rt-coins {
+  position: absolute;
+  right: 32px;
+  top: 26px;
+  font-family: var(--head);
+  font-size: 34px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.rt-coins i,
+.rt-coin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+  box-sizing: border-box;
+  border: 2px solid #6d4300;
+  background:
+    radial-gradient(circle at 38% 38%, #6d4300 0 9%, #0000 11%), radial-gradient(circle at 62% 38%, #6d4300 0 9%, #0000 11%),
+    radial-gradient(circle at 38% 62%, #6d4300 0 9%, #0000 11%), radial-gradient(circle at 62% 62%, #6d4300 0 9%, #0000 11%),
+    radial-gradient(circle, #f2a30f 0 50%, #ffc84f 54%);
+}
+.rt-coin {
+  width: 22px;
+  height: 22px;
+  vertical-align: -3px;
+}
+.rt-track {
+  position: absolute;
+  left: 27%;
+  right: 27%;
+  top: 52px;
+  height: 10px;
+  border-radius: 5px;
+  background:
+    radial-gradient(circle, #fff7e6 0 2px, #0000 2.7px) 0 0 / 14px 10px repeat-x,
+    #9c4a2c;
+  box-shadow: 0 0 0 2px #0b1426;
+}
+.rt-track:after {
+  content: '';
+  position: absolute;
+  right: -10px;
+  top: -9px;
+  width: 6px;
+  height: 28px;
+  border-radius: 3px;
+  background: #fff7e6;
+  box-shadow: 0 0 0 2px #0b1426;
+}
+.rt-track > i {
+  position: absolute;
+  top: -41px;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  z-index: 1;
+  border-radius: 50%;
+  background: #fff7e6;
+  border: 2px solid #0b1426;
+  box-sizing: border-box;
+}
+/* a rival rides above the line, you on it, so that neither hides the other */
+.rt-track > i:not(.you):after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid #fff7e6;
+  border-bottom: 0;
+}
+.rt-track > i .rt-face {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+/* you: always on top, and the biggest */
+.rt-track > i.you {
+  top: -17px;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  background: #17728f;
+  border: 4px solid #fff7e6;
+  box-shadow: 0 0 0 2px #0b1426;
+  z-index: 3;
+  font:
+    900 16px/36px Nunito,
+    system-ui,
+    sans-serif;
+  text-align: center;
+  text-shadow: none;
+  color: #fff;
+}
+.rt-track > i[hidden] {
+  display: none;
+}
+.rt-arc {
+  position: absolute;
+  left: -125px;
+  top: -125px;
+  width: 250px;
+  height: 250px;
+  opacity: 0;
+  overflow: visible;
+}
+/* a slide has three steps, each thicker than the last. Cream while a step fills, gold once it is yours, red when it is about to go wrong */
+.rt-arc path {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: butt;
+}
+.rt-arc .s1 {
+  stroke-width: 13;
+}
+.rt-arc .s2 {
+  stroke-width: 17;
+}
+.rt-arc .bed {
+  stroke: #0b1426c8;
+}
+.rt-arc .fill,
+.rt-arc .burn,
+.rt-arc .draft {
+  stroke-dasharray: 100 200;
+  stroke-dashoffset: 100;
+}
+.rt-arc .fill,
+.rt-arc .draft {
+  stroke: #fff7e6;
+}
+.rt-arc .draft {
+  stroke-width: 9;
+}
+.rt-arc [data-got='1'] {
+  stroke: var(--gold);
+}
+.rt-arc .burn {
+  stroke: #e3260c;
+  stroke-width: 21;
+  opacity: 0;
+}
+.rt-arc[data-risk='1'] .burn {
+  opacity: 1;
+}
+.rt-arc[data-flat='1'] .bed {
+  stroke-dasharray: 5 5;
+}
+.rt-arc .slide,
+.rt-arc .tow {
+  display: none;
+}
+.rt-arc[data-kind='slide'] .slide,
+.rt-arc[data-kind='tow'] .tow {
+  display: block;
+}
+.rt-gauge {
+  left: 0;
+  top: 0;
+  font-size: 22px;
+  font-weight: 900;
+  padding: 1px 12px 2px;
+  border-radius: 4px;
+  background: #0b1426d9;
+  color: #fff7e6;
+  text-shadow: none;
+}
+.rt-gauge.gold {
+  background: var(--gold);
+  color: #2a1a02;
+}
+.rt-gauge.hot {
+  background: #c01c05;
+  color: #fff;
+  font-size: 30px;
+  padding: 2px 16px 4px;
+}
+.rt-tag,
+.rt-bubble,
+.rt-gauge,
+.rt-gain,
+.rt-pop,
+.rt-cue,
+.rt-jaws {
+  position: absolute;
+  opacity: 0;
+  white-space: nowrap;
+}
+.rt-tag,
+.rt-bubble {
+  left: 0;
+  top: 0;
+}
+.rt-tag,
+.rt-cue,
+.rt-jaws {
+  background: var(--tape);
+  color: var(--ink);
+  text-shadow: none;
+  box-shadow: 0 2px 5px #0006;
+}
+.rt-tag {
+  font-size: 20px;
+  font-weight: 900;
+  padding: 2px 12px;
+}
+.rt-gain {
+  right: 32px;
+  top: 66px;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--gold);
+}
+.rt-bubble {
+  background: #fffaf0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 900;
+  padding: 8px 16px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 3px var(--ink);
+  text-shadow: none;
+  transform-origin: 50% 100%;
+}
+.rt-pop {
+  left: 50%;
+  top: 88px;
+  font-family: var(--head);
+  font-size: 48px;
+  line-height: 1;
+}
+.rt-pop.huge {
+  font-size: 132px;
+}
+.rt-pop.gold {
+  color: var(--gold);
+}
+.rt-cue {
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  font-size: 26px;
+  font-weight: 900;
+  padding: 12px 24px;
+}
+.rt-cue kbd {
+  font-size: 22px;
+  padding: 9px 24px;
+  margin-right: 8px;
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--gold);
+}
+.rt-cue kbd.up {
+  animation: rt-up 0.18s steps(2) infinite;
+}
+@keyframes rt-up {
+  0% {
+    transform: translateY(3px);
+  }
+  100% {
+    transform: translateY(-5px);
+    box-shadow:
+      inset 0 0 0 2px var(--ink),
+      0 8px 0 var(--ink);
+  }
+}
+.rt-jaws {
+  right: 32px;
+  bottom: 28px;
+  font-size: 22px;
+  font-weight: 900;
+  padding: 8px 18px;
+}
+.rt-jaws b {
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 92px;
+  text-align: right;
+}
+.rt-jaws.hot {
+  background: #b3200a;
+  color: #fff;
+}

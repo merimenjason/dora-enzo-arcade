@@ -260,9 +260,18 @@ try {
       f();
     });
     await put(c - 75);
-    await until((h) => /Space/.test(document.querySelector('.rt-cue').textContent) && +document.querySelector('.rt-cue').style.opacity === 1, null, 1500);
-    ok(true, 'the first crest says which key');
-    await until((h, c) => h.g.S > c - 26, c, 4000);
+    await until(
+      (h) => /Wait/.test(document.querySelector('.rt-cue').textContent) && +document.querySelector('.rt-cue').style.opacity === 1,
+      null,
+      1500,
+    );
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(60);
+    ok(await H((h) => h.g.stats.slides === 0 && !h.g.wind), 'Space before the gold does nothing');
+    ok(/Wait for the gold/.test(await p.textContent('.rt-pop')), 'and it says to wait');
+    await until((h, c) => h.g.S > c - 44, c, 4000);
+    await until(() => /Space/.test(document.querySelector('.rt-cue').textContent), null, 1000);
+    ok(true, 'on the gold the first crest says which key');
     await p.keyboard.down('Space');
     await until((h) => h.g.stats.springs === 1, null, 1500);
     await p.keyboard.up('Space');
@@ -314,6 +323,7 @@ try {
   });
   await win(200);
   ok(/2nd/.test(await p.textContent('.rt-result h2')), 'a loss says so');
+  ok(/behind Slipper\. Only 1st place opens/.test((await p.textContent('.rt-why')).replace(/\s+/g, ' ')), 'by how much, and what it takes');
   await readable('a loss');
   await shot('loss');
   const c1 = await H((h) => h.save.coins);
@@ -340,14 +350,58 @@ try {
   ok(await H((h) => !h.save.fit.length), 'off again');
   await p.click('[data-part="burner"]');
   await readable('after buying');
-  await press('ArrowDown');
-  await press('ArrowDown');
-  await p.focus('[data-main]');
+  // the light is on the part that was clicked: Space is still the big button, and Enter is the part
+  ok(await p.evaluate(() => document.activeElement?.dataset.part === 'burner'), 'the light is on the part');
   await press('Enter');
+  ok(await H((h) => h.save.fit.length === 0), 'Enter takes it off');
+  await press('Enter');
+  ok(await H((h) => h.save.fit[0] === 'burner'), 'and puts it on again');
+  await press('Space');
   ok(
     (await screen()) === 'play' && (await H((h) => h.g.index === 1 && h.g.fit.burner === 1)),
-    'Enter goes on to the next race with the part on',
+    'Space goes on to the next race with the part on',
   );
+  // ---- everything written over the race keeps out of everything else's way
+  await H((h) => h.drive('good', 4));
+  await until((h) => h.g.state === 'play', null, 4000);
+  await H(() => {
+    window.__clash = {};
+    const box = (e) => (e && +getComputedStyle(e).opacity > 0.3 && e.textContent ? e.getBoundingClientRect() : null),
+      q = (s) => document.querySelector(s),
+      f = () => {
+        const h = window.__teeth();
+        if (h.screen !== 'play' || h.g.index !== 1) return;
+        const c = h.scene.carAt(1).y * innerHeight,
+          x = h.scene.carAt(1).x * innerWidth,
+          B = {
+            place: box(q('.rt-place')),
+            pop: box(q('.rt-pop')),
+            tag: box(q('.rt-tag')),
+            bubble: box(q('.rt-bubble')),
+            coins: box(q('.rt-coins')),
+            you: q('.rt-track .you').getBoundingClientRect(),
+          };
+        if (h.g.h < 2 && h.g.state === 'play') B.car = { left: x - 60, right: x + 60, top: c - 60, bottom: c + 40 };
+        const k = Object.keys(B).filter((n) => B[n]);
+        for (const a of k)
+          for (const b of k)
+            if (
+              a < b &&
+              B[a].left < B[b].right - 1 &&
+              B[a].right > B[b].left + 1 &&
+              B[a].top < B[b].bottom - 1 &&
+              B[a].bottom > B[b].top + 1
+            )
+              window.__clash[`${a} on ${b}`] = (window.__clash[`${a} on ${b}`] ?? 0) + 1;
+        window.__looks = (window.__looks ?? 0) + 1;
+        requestAnimationFrame(f);
+      };
+    f();
+  });
+  await until((h) => h.g.time > 24, null, 40000);
+  await H((h) => h.drive(''));
+  const clash = await p.evaluate(() => [window.__looks, window.__clash]);
+  ok(clash[0] > 400 && !Object.keys(clash[1]).length, `nothing written on top of anything else: ${JSON.stringify(clash)}`);
   await p.reload();
   await p.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
   ok(await H((h) => h.save.open === 1 && h.save.own.burner === 1 && h.save.fit[0] === 'burner'), 'a reload keeps it all');
@@ -362,8 +416,25 @@ try {
     fit: ['fan'],
   });
   await p.click('.rt-menu >> text=Parts');
-  for (const id of ['burner', 'nose', 'tyres', 'horns']) await p.click(`[data-part="${id}"]`);
-  ok(await H((h) => h.save.fit.length === 2 && h.save.fit.join() === 'tyres,horns'), 'two fit at once');
+  await p.click('[data-part="burner"]');
+  await p.click('[data-part="nose"]');
+  ok(await H((h) => h.save.own.nose === 1 && h.save.fit.join() === 'fan,burner'), 'two fit at once, and nothing comes off by itself');
+  ok(/Which one comes off/.test(await p.textContent('.rt-slots')), 'it asks');
+  await readable('asking which one comes off');
+  await shot('swap');
+  await p.click('[data-slot="0"]');
+  ok(await H((h) => h.save.fit.join() === 'nose,burner'), 'the one that was chosen is swapped');
+  await p.click('[data-part="tyres"]');
+  await press('Enter');
+  ok(await H((h) => h.save.fit.join() === 'tyres,burner'), 'with the keys too: the light goes to the first of the two');
+  await p.click('[data-part="horns"]');
+  await p.click('[data-part="horns"]');
+  ok(
+    (await H((h) => h.save.fit.join() === 'tyres,burner')) && !/Which one/.test(await p.textContent('.rt-slots')),
+    'pressing it again leaves things as they were',
+  );
+  await p.click('[data-slot="1"]');
+  ok(await H((h) => h.save.fit.join() === 'tyres'), 'a place is emptied by pressing it');
   for (const id of ['burner', 'nose', 'tyres', 'horns', 'fan', 'keel', 'spurs']) {
     await p.click(`[data-bigger="${id}"]`);
     ok(await H((h, id) => h.save.own[id] === 2, id), `a bigger ${id}`);

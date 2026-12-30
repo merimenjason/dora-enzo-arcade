@@ -8,7 +8,9 @@ import {
   buy,
   create,
   fitOf,
+  CART,
   fitPart,
+  raceOf,
   freshSave,
   easeOf,
   parseSave,
@@ -94,10 +96,15 @@ for (const bad of [
   ok(!buy(s, 'fan') && !s.own.fan, 'a champion’s part is never sold');
   ok(priceOf(s, 'burner') === 420 && buy(s, 'burner') && s.own.burner === 2 && !buy(s, 'burner'), 'twice, and no more');
   buy(s, 'nose');
-  buy(s, 'tyres');
-  eq(s.fit, ['nose', 'tyres'], 'two fit at once, the oldest comes off');
+  ok(buy(s, 'tyres') && s.own.tyres === 1, 'a third part is bought');
+  eq(s.fit, ['burner', 'nose'], 'but nothing comes off for it by itself');
+  ok(!fitPart(s, 'tyres'), 'nor when it is put on without saying where');
+  eq(s.fit, ['burner', 'nose']);
+  ok(fitPart(s, 'tyres', 'burner'), 'it goes in the place the player chose');
+  eq(s.fit, ['tyres', 'nose']);
   fitPart(s, 'nose');
   eq(s.fit, ['tyres']);
+  eq(['fan', 'keel', 'spurs', 'bell'].map(raceOf), [3, 6, 9, 12], 'the shelf names the race a part is won in');
   fitPart(s, 'keel');
   eq(s.fit, ['tyres'], 'what you do not own does not go on');
 }
@@ -218,7 +225,7 @@ const slide = (fit, stop) => {
 
 // ---- the glowing crest: Space throws you off it, best close to the lip, and never without a press
 {
-  const over = (from, press) => {
+  const over = (from, press, tap = false) => {
     const g = create(3, 2),
       c = g.t.crests[0];
     Object.assign(g, { state: 'play', S: c - 90, h: 0, vh: 0, time: 9, heat: 0.4, rearing: true });
@@ -227,29 +234,89 @@ const slide = (fit, stop) => {
     for (const r of g.rivals) r.gone = true;
     let was = false,
       top = 0,
-      sprung = null;
+      sprung = null,
+      warned = 0;
     for (let k = 0; k < 400 && g.S < c + 120; k++) {
-      const held = press && g.S > c - from && g.h < 1.5 && !sprung;
+      const held = press && g.S > c - from && g.h < 1.5 && !sprung && !(tap && g.S > c - from + 6);
       step(g, { x: 0, press: held && !was, held });
       was = held;
-      for (const e of g.ev) if (e.type === 'spring') sprung = e;
+      for (const e of g.ev) {
+        if (e.type === 'spring') sprung = e;
+        if (e.type === 'early') warned++;
+      }
       g.ev.length = 0;
       if (g.S > c) top = Math.max(top, g.h);
     }
-    return { sprung, top, rings: g.stats.rings, slides: g.stats.slides };
+    return { sprung, top, rings: g.stats.rings, slides: g.stats.slides, warned, boost: g.boostN };
   };
   const none = over(0, false),
     clean = over(25, true),
     early = over(70, true);
+  // the same all over the gold, tapped or held; before it nothing, and it says so
+  for (const at of [45, 30, 14, 3, -4]) {
+    ok(over(at, true).sprung && over(at, true, true).sprung, `on the gold, ${at} m before the lip`);
+    ok(over(at, true).slides === 0, 'and never a slide');
+  }
+  for (const at of [79, 60, 48]) {
+    const q = over(at, true);
+    ok(!q.sprung && !q.slides && q.warned === 1, `off the gold, ${at} m before the lip: nothing at all`);
+  }
   ok(!none.sprung, 'no press, no spring');
-  ok(clean.sprung?.clean === true && early.sprung?.clean === false, 'close to the lip is clean, early waits for it');
+  ok(clean.sprung && !early.sprung, 'the gold springs, the planks before it do not');
   ok(clean.top > none.top + 4 && clean.rings >= 2, `and it carries you up through the rings ${none.top} ${clean.top} ${clean.rings}`);
   ok(clean.slides === 0, 'without a slide');
   for (const i of [0, 1]) ok(create(1, i).t.crests.length === 0, 'none on the first two roads, where Space only slides');
   for (let i = 2; i < RACES.length; i++) {
     const { t } = create(1, i);
-    for (const c of t.crests) ok(!t.bends.some((e) => e[1] > c - 80 && e[0] < c + 40), 'no bend asks for a slide while a crest asks for a spring');
+    for (const c of t.crests)
+      ok(!t.bends.some((e) => e[1] > c - 80 && e[0] < c + 40), 'no bend asks for a slide while a crest asks for a spring');
   }
+}
+
+// ---- the thief: what he picks up is counted, his cart holds so much, and passing him gives it all back
+{
+  const g = create(4, 1),
+    r = g.rivals.find((q) => q.who === 'clatter');
+  Object.assign(g, { state: 'play', h: 0, time: 20 });
+  for (const q of g.rivals) if (q !== r) q.gone = true;
+  let stolen = 0,
+    loot = 0;
+  for (let k = 0; k < 3000 && !loot; k++) {
+    if (r.purse > 8) {
+      r.s = g.S - 6;
+      r.gap = -6;
+    }
+    const had = g.coins,
+      full = r.purse;
+    step(g, { x: 0, press: false, held: false });
+    for (const e of g.ev) {
+      if (e.type === 'steal') stolen++;
+      if (e.type === 'loot') {
+        loot = e.n;
+        ok(e.n === full && g.coins >= had + e.n + 5 && r.purse === 0, 'passing him pays out what he had');
+      }
+    }
+    g.ev.length = 0;
+  }
+  ok(stolen >= 9 && loot >= 9 && loot <= CART, `he takes buttons and gives them back ${stolen} ${loot}`);
+}
+// ---- the second race: whoever leads down the last straight and drives cleanly is not passed there; a crash still costs the place
+{
+  const end = (crash) => {
+    const g = create(4, 1);
+    Object.assign(g, { state: 'play', S: g.t.tags.neck[0] + 5, h: 0, vh: 0, time: 80, heat: 0.8, rearing: true });
+    g.c.u = 28;
+    g.rivals.forEach((r, i) => Object.assign(r, { s: g.S - 9 - i * 9, gap: -9 - i * 9, ahead: false, v: 80 }));
+    for (let k = 0; k < 900 && g.state === 'play'; k++) {
+      if (crash && k === 20) Object.assign(g, { spin: 0.8 }, void (g.c.u = 9));
+      step(g, { x: 0, press: false, held: false });
+      g.ev.length = 0;
+    }
+    return g;
+  };
+  ok(end(false).won, 'led out of the last bend, and won');
+  const lost = end(true);
+  ok(!lost.won && lost.behind > 0 && lost.behind < 9, `spun, and lost by ${lost.behind.toFixed(1)} s`);
 }
 
 // ---- same seed, same keys, same race; and every race can be run from end to end

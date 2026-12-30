@@ -25,11 +25,12 @@ import {
 import { SERPENTS, type PartId } from '@/lib/teeth-world';
 import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
-import type { Rival } from '@/lib/teeth-rivals';
 import { TeethSound } from '@/lib/teeth-sound';
 import { hall, recordings, rehearse } from '@/lib/teeth-band';
-import { Face, Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
+import { Hud, arcPath } from './hud';
+import { Face, Hint, Paused, Result, RoadMap, Settings, Shelf, clock, type Act, type Outcome } from './panels';
 import './road-has-teeth.css';
+import './hud.css';
 
 type Screen = 'title' | 'parts' | 'settings' | 'play' | 'pause' | 'result' | 'morning';
 const LEFT = new Set(['ArrowLeft', 'KeyA']),
@@ -44,6 +45,12 @@ const LEFT = new Set(['ArrowLeft', 'KeyA']),
     ArrowDown: [0, 1],
     KeyS: [0, 1],
   };
+/** the three steps of a slide, as shares of the arc, with a gap between them */
+const STEPS = [
+  [0, 0.315],
+  [0.345, 0.655],
+  [0.685, 1],
+];
 const clamp = (a: number, l: number, h: number) => Math.max(l, Math.min(h, a));
 
 export default function Page() {
@@ -73,20 +80,7 @@ export default function Page() {
     [intro, setIntro] = useState(false),
     [bright, setBright] = useState(false);
   const selR = useRef(0),
-    place = useRef<HTMLDivElement>(null),
-    coins = useRef<HTMLSpanElement>(null),
-    line = useRef<HTMLDivElement>(null),
-    arc = useRef<SVGSVGElement>(null),
-    fill = useRef<SVGPathElement>(null),
-    tag = useRef<HTMLDivElement>(null),
-    bubble = useRef<HTMLDivElement>(null),
-    pop = useRef<HTMLDivElement>(null),
-    cue = useRef<HTMLDivElement>(null),
-    jaws = useRef<HTMLDivElement>(null),
-    pips = useRef<(HTMLElement | null)[]>([]),
-    talk = useRef<{ i: number; t: number; side?: number; next?: { r: Rival; text: string; at: number } } | null>(null),
-    popT = useRef(0),
-    popEnds = useRef(0);
+    [hud] = useState(() => new Hud());
 
   const go = useCallback((s: Screen) => {
     scr.current = s;
@@ -124,17 +118,14 @@ export default function Page() {
       obey(g);
       setIndex(i);
       done.current = false;
-      talk.current = null;
-      popEnds.current = 0;
-      if (pop.current) pop.current.style.opacity = '0';
-      if (bubble.current) bubble.current.style.opacity = '0';
+      hud.reset();
       if (scene.current) {
         scene.current.setGame(g);
         scene.current.ghostTrace = saveR.current.ghost[i] ?? null;
       }
       return g;
     },
-    [obey],
+    [hud, obey],
   );
   /** into a race: the name of it for a moment, and down you go. Space drops you sooner */
   const race = useCallback(
@@ -172,21 +163,28 @@ export default function Page() {
     },
     [go, load],
   );
-  const act = useCallback(
-    (id: PartId, what: 'main' | 'bigger') => {
-      const s = saveR.current,
-        own = s.own[id] ?? 0;
+  /** buy it, put it on, take it off, or make it better. 'full': it is yours, but something has to come off for it first */
+  const act = useCallback<Act>(
+    (id, what, out) => {
+      const own = saveR.current.own[id] ?? 0,
+        was = saveR.current.fit.includes(id);
       let ok = false;
       if (own && what === 'main') {
-        write((q) => fitPart(q, id));
+        write((q) => {
+          ok = fitPart(q, id, out);
+        });
         sound.current?.tick();
-        return;
+        return !ok ? 'full' : was ? 'off' : 'on';
       }
       write((q) => {
         ok = buy(q, id);
       });
-      if (ok) sound.current?.buy();
-      else sound.current?.no();
+      if (!ok) {
+        sound.current?.no();
+        return 'no';
+      }
+      sound.current?.buy();
+      return saveR.current.fit.includes(id) ? 'on' : 'full';
     },
     [write],
   );
@@ -198,16 +196,6 @@ export default function Page() {
     },
     [obey, write],
   );
-  const flash = useCallback((text: string, gold = false, secs = 0.9) => {
-    const e = pop.current;
-    if (!e) return;
-    e.textContent = text;
-    e.className = `rt-pop${gold ? ' gold' : ''}`;
-    e.style.opacity = '1';
-    popT.current = 0;
-    popEnds.current = secs;
-  }, []);
-
   /** the race is run: into the save at once, so that nothing is lost if the window is closed */
   const finish = useCallback(
     (g: Game) => {
@@ -218,11 +206,15 @@ export default function Page() {
       write((s) => {
         r = settle(s, g);
       });
-      const foe = g.won ? g.rivals.slice().sort((a, b) => b.s - a.s)[0] : (g.rivals.filter((q) => q.done || q.gap > 0)[0] ?? g.rivals[0]);
+      const foe = g.won
+        ? g.rivals.slice().sort((a, b) => b.s - a.s)[0]
+        : (g.rivals.filter((q) => q.done).sort((a, b) => a.done - b.done)[0] ?? g.rivals.filter((q) => q.gap > 0)[0] ?? g.rivals[0]);
       outcome.current = {
         index: g.index,
         won: g.won,
         place: g.place,
+        behind: g.behind,
+        opens: !g.won && saveR.current.open <= g.index && g.index < RACES.length - 1,
         time: g.time,
         coins: g.coins,
         prize: g.bonus,
@@ -265,172 +257,15 @@ export default function Page() {
     else go('result');
   }, [dawn, go]);
 
-  const speak = useCallback((r: Rival, text: string) => {
-    talk.current = { i: r.i, t: 0 };
-    if (bubble.current) {
-      bubble.current.textContent = text;
-      bubble.current.dataset.who = r.k.name;
-    }
-  }, []);
   const hear = useCallback(
     (e: Ev, g: Game) => {
       scene.current?.on(e, g);
       sound.current?.on(e, g);
-      if (e.type === 'say') {
-        // nobody is talked over: a line stays up long enough to read, and only then the newest one waiting comes
-        const T = talk.current;
-        if (T && T.t < 1.8) T.next = { r: e.r, text: e.text, at: g.time };
-        else speak(e.r, e.text);
-      } else if (e.type === 'pass') flash(e.first ? (g.rivals.length > 1 ? 'First!' : 'Past!') : nth(g.place), e.first);
-      else if (e.type === 'boost' && e.why === 'sling') flash('Slingshot!', true, 0.7);
-      else if (e.type === 'boost' && e.why === 'lamps') flash('Lamps lit!', true, 0.8);
-      else if (e.type === 'spring' && e.clean) flash('Clean!', true, 0.6);
-      else if (e.type === 'loot') flash(`+${e.n} coins`, true, 1.1);
-      else if (e.type === 'spin') flash('Held too long', false, 1);
-      else if (e.type === 'ring' && e.n % 4 === 1) flash('Ring', true, 0.4);
-      else if (e.type === 'chase') flash('She has turned. Go!', true, 1.8);
-      else if (e.type === 'gulp') flash('Swallowed. Spat out.', false, 1.4);
-      else if (e.type === 'mouth') flash('Through the teeth!', true, 1.6);
-      else if (e.type === 'snap') flash(g.won ? 'Snap!' : 'Snap', true, 0.8);
+      hud.hear(e, g);
       if (e.type === 'leap' || e.type === 'over') finish(g);
     },
-    [finish, flash, speak],
+    [finish, hud],
   );
-
-  // ---- what is written over the picture, straight onto the page: thirty of these a second through React would be a waste
-  const paint = useCallback((g: Game, dt: number) => {
-    const S = scene.current!,
-      on = scr.current === 'play' && g.state === 'play',
-      W = canvas.current!.clientWidth,
-      H = canvas.current!.clientHeight,
-      vis = (e: HTMLElement | SVGElement | null, v: number) => {
-        if (e) e.style.opacity = String(v);
-      };
-    if (place.current) {
-      const n = g.rivals.length + 1,
-        t = `${nth(g.place)}`;
-      if (place.current.dataset.v !== t + n) {
-        place.current.dataset.v = t + n;
-        place.current.innerHTML = `${t}<small> of ${n}</small>`;
-      }
-    }
-    if (coins.current) {
-      const t = String(g.coins);
-      if (coins.current.textContent !== t) coins.current.textContent = t;
-    }
-    pips.current.forEach((e, i) => {
-      if (!e) return;
-      const s = i ? g.rivals[i - 1]?.s : g.S;
-      if (s === undefined) {
-        e.style.opacity = '0';
-        return;
-      }
-      e.style.left = `${clamp((s / g.t.len) * 100, 0, 100)}%`;
-      e.style.opacity = i && g.rivals[i - 1].gone ? '0' : '1';
-    });
-    // the slide: an arc round the back of the car, with its three marks
-    const c = S.carAt(0.9),
-      a = arc.current;
-    vis(a, on && g.drift ? 1 : 0);
-    if (a && g.drift) {
-      const j = g.over > 0 && !g.walled ? 4 : 0;
-      a.style.transform = `translate(${c.x * W + (Math.random() - 0.5) * j}px,${c.y * H + (Math.random() - 0.5) * j}px)`;
-      a.dataset.tier = String(g.tier);
-      a.dataset.over = g.over > 0 && !g.walled && !g.fit.keel ? '1' : '';
-      fill.current!.style.strokeDashoffset = String(100 - g.charge * 100);
-    }
-    // the next one ahead has a name over it; whoever speaks has a bubble
-    const near = on ? g.rivals.filter((r) => !r.gone && r.gap > 5 && r.gap < 95).sort((x, y) => x.gap - y.gap)[0] : undefined,
-      T = talk.current;
-    if (T) {
-      T.t += dt;
-      const n = T.next;
-      if (n && T.t > 1.8) {
-        if (g.time - n.at < 2) speak(n.r, n.text);
-        else T.next = undefined;
-      } else if (T.t > 2.3) talk.current = null;
-    }
-    const tg = tag.current;
-    if (near && tg && T?.i !== near.i) {
-      const q = S.rivalAt(near.i);
-      vis(tg, q.ok ? 1 : 0);
-      if (tg.textContent !== near.k.name) tg.textContent = near.k.name;
-      tg.style.transform = `translate(${clamp(q.x, 0.06, 0.94) * W}px,${clamp(q.y, 0.1, 0.9) * H}px) translate(-50%,-100%)`;
-    } else vis(tg, 0);
-    const b = bubble.current;
-    if (T && b && scr.current === 'play') {
-      const q = S.rivalAt(T.i),
-        behind = !q.ok || g.rivals[T.i].gap < -4,
-        w = b.offsetWidth / 2 + 14,
-        h = b.offsetHeight + 14,
-        // the car, with whoever is hanging off the side of it: a bubble is never on top of that
-        lo = S.carAt(-0.4),
-        hi = S.carAt(3.6),
-        cx = ((lo.x + hi.x) / 2) * W,
-        tall = Math.max(150, Math.abs(lo.y - hi.y) * H),
-        side = (T.side ??= g.rivals[T.i].d > g.d ? 1 : -1),
-        left = cx - tall * 0.95 - w,
-        right = cx + tall * 0.95 + w;
-      let x = clamp(q.x, 0.15, 0.85) * W,
-        y = clamp(q.y, 0.18, 0.9) * H;
-      if (behind || (Math.abs(x - cx) < tall * 0.95 + w && y > hi.y * H - 20)) {
-        if (!behind && hi.y * H - 26 - h > 0.12 * H) y = hi.y * H - 26;
-        else {
-          x = (side > 0 && right < W - w) || left < w ? Math.min(W - w, right) : left;
-          y = Math.min(0.95 * H, Math.max(lo.y * H, 0.6 * H));
-        }
-      }
-      vis(b, Math.min(1, T.t * 12) * (1 - clamp((T.t - 2) / 0.3, 0, 1)));
-      b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${Math.min(1, 0.6 + T.t * 5)})`;
-    } else vis(b, 0);
-    popT.current += dt;
-    if (pop.current) {
-      const u = popT.current;
-      pop.current.style.opacity = String(on || g.state === 'leap' ? 1 - clamp((u - popEnds.current) / 0.2, 0, 1) : 0);
-      pop.current.style.transform = `translate(-50%,0) scale(${1 + 0.35 * Math.max(0, 1 - u * 9)})`;
-    }
-    // one key to learn, shown on the first road only, where and when it is wanted
-    let w = '';
-    if (on && g.index === 0 && g.stats.tiers[2] + g.stats.tiers[3] < 2 && g.spin <= 0) {
-      const i = (g.S / 4) | 0,
-        bend = g.t.bends.find((q) => q[1] > g.S + 20 && q[0] < g.S + 45);
-      if (g.drift)
-        w =
-          g.over > 0 || g.tier > 2 || !(g.t.k[i] * g.drift > 0.0015 || g.t.k[i + 8] * g.drift > 0.0015)
-            ? 'let go!'
-            : g.tier
-              ? 'keep holding'
-              : 'hold';
-      else if (bend) w = `${bend[2] > 0 ? '←' : '→'} and hold`;
-    }
-    // the glowing crests: said on the two roads that teach them, until it has been done twice
-    const lip = on && !g.spin ? g.t.crests.find((q) => q > g.S - 2 && q < g.S + 90) : undefined;
-    if (g.index === 2 && g.stats.springs < 2 && lip && !g.drift && g.h < 0.5)
-      w = g.wind ? 'hold!' : lip - g.S < 44 ? 'now!' : 'on the gold';
-    if (g.index === 8 && g.stats.sideways < 2) {
-      if (lip && !g.drift && g.h < 0.5) w = 'on the gold, and hold';
-      else if (g.h > 1 && g.sprung >= 0 && g.time > 1) w = 'hold until you land';
-    }
-    if (cue.current) {
-      vis(cue.current, w ? 1 : 0);
-      if (w && cue.current.dataset.w !== w) {
-        cue.current.dataset.w = w;
-        cue.current.innerHTML = `<kbd class="${w === 'let go!' ? 'up' : ''}">Space</kbd> ${w}`;
-      }
-    }
-    const q = g.chase;
-    if (jaws.current) {
-      vis(jaws.current, on && q?.on ? 1 : 0);
-      if (q?.on) {
-        const m = `${Math.max(0, Math.round(q.gap / 2))} m`;
-        if (jaws.current.dataset.m !== m) {
-          jaws.current.dataset.m = m;
-          jaws.current.innerHTML = `Her jaws <b>${m}</b>`;
-        }
-        jaws.current.classList.toggle('hot', q.gap < 45);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     let dead = false,
@@ -515,7 +350,7 @@ export default function Page() {
           s.eye.show = idle && g.state === 'ready' ? 1 : 0;
           s.render(scr.current === 'pause' ? 0 : run, clamp(acc / TICK, 0, 1));
           snd.follow(g, s.info.low);
-          paint(g, run);
+          hud.paint(g, run, s, canvas.current!.clientWidth, canvas.current!.clientHeight, live);
         });
       } catch (e) {
         console.warn('The Road Has Teeth could not start', e);
@@ -531,9 +366,9 @@ export default function Page() {
       scene.current = null;
       snd.stop();
     };
-  }, [hear, load, paint, seen, show]);
+  }, [hear, hud, load, seen, show]);
 
-  // ---- keys. In a race: arrows and Space. On a card: arrows move the light, Space or Enter presses it
+  // ---- keys. In a race: arrows and Space. On a card: arrows move the light and Enter presses it. Where the big button says Space, Space is that button and nothing else
   useEffect(() => {
     const light = (d: [number, number]) => {
       const all = [...(root.current?.querySelectorAll<HTMLElement>('[data-f]:not(:disabled)') ?? [])],
@@ -617,8 +452,9 @@ export default function Page() {
         e.preventDefault();
         if (e.repeat || performance.now() - opened.current < 350) return;
         const a = document.activeElement as HTMLElement,
-          b = a?.matches?.('[data-f]') && root.current?.contains(a) ? a : root.current?.querySelector<HTMLElement>('[data-main]');
-        b?.click();
+          main = root.current?.querySelector<HTMLElement>('[data-main]'),
+          space = e.code === 'Space' && !!main?.querySelector('kbd');
+        (!space && a?.matches?.('[data-f]') && root.current?.contains(a) ? a : main)?.click();
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -685,40 +521,40 @@ export default function Page() {
     <main ref={root} className="rt" data-ready={ready} data-screen={screen}>
       <canvas ref={canvas} aria-label="A hot rod racing along the back of a flying serpent" />
       <div className="rt-hud" hidden={screen !== 'play' && screen !== 'pause'}>
-        <div className="rt-place" ref={place} />
+        <div className="rt-place" ref={hud.at('place')} />
         <div className="rt-coins">
           <i />
-          <span ref={coins}>0</span>
+          <span ref={hud.at('coins')}>0</span>
         </div>
-        <div className="rt-track" ref={line}>
+        <div className="rt-gain" ref={hud.at('gain')} />
+        <div className="rt-track">
           {[0, 1, 2, 3, 4].map((i) => (
-            <i
-              key={i}
-              ref={(e) => {
-                pips.current[i] = e;
-              }}
-              className={i ? '' : 'you'}
-              hidden={i > R.foes.length}
-            >
-              {i > 0 && i <= R.foes.length && <Face who={R.foes[i - 1]} />}
+            <i key={i} ref={hud.pip(i)} className={i ? '' : 'you'} hidden={i > R.foes.length}>
+              {i ? i <= R.foes.length && <Face who={R.foes[i - 1]} /> : 'You'}
             </i>
           ))}
         </div>
-        <svg className="rt-arc" ref={arc} viewBox="-100 -100 200 200" aria-hidden="true">
-          <path className="bed" d="M-78 -26A82 82 0 0 1 78 -26" pathLength={100} />
-          <path className="fill" ref={fill} d="M-78 -26A82 82 0 0 1 78 -26" pathLength={100} />
-          {[33, 67].map((m) => {
-            const a0 = Math.atan2(-26, -78),
-              a1 = Math.atan2(-26, 78),
-              a = a0 + ((a1 - a0) * m) / 100;
-            return <line key={m} x1={Math.cos(a) * 72} y1={Math.sin(a) * 72} x2={Math.cos(a) * 92} y2={Math.sin(a) * 92} />;
-          })}
+        <svg className="rt-arc" ref={hud.at('arc')} viewBox="-100 -100 200 200" aria-hidden="true">
+          <g className="slide">
+            {STEPS.map(([u, v], i) => (
+              <path key={i} className={`bed s${i}`} d={arcPath(u, v)} />
+            ))}
+            {STEPS.map(([u, v], i) => (
+              <path key={i} className={`fill s${i}`} ref={hud.step(i)} d={arcPath(u, v)} pathLength={100} />
+            ))}
+            <path className="burn" ref={hud.at('burn')} d={arcPath(0, 1)} pathLength={100} />
+          </g>
+          <g className="tow">
+            <path className="bed s0" d={arcPath(0, 1)} />
+            <path className="draft" ref={hud.at('draft')} d={arcPath(0, 1)} pathLength={100} />
+          </g>
         </svg>
-        <div className="rt-tag" ref={tag} />
-        <div className="rt-bubble" ref={bubble} />
-        <div className="rt-pop" ref={pop} />
-        <div className="rt-cue" ref={cue} />
-        <div className="rt-jaws" ref={jaws} />
+        <div className="rt-gauge" ref={hud.at('gauge')} />
+        <div className="rt-tag" ref={hud.at('tag')} />
+        <div className="rt-bubble" ref={hud.at('bubble')} />
+        <div className="rt-pop" ref={hud.at('pop')} />
+        <div className="rt-cue" ref={hud.at('cue')} />
+        <div className="rt-jaws" ref={hud.at('jaws')} />
         {intro && screen === 'play' && (
           <div className="rt-intro">
             <span>
@@ -739,8 +575,7 @@ export default function Page() {
             </h1>
             <div className="rt-menu">
               <button type="button" data-f onClick={() => go('parts')}>
-                Parts <b>{save.coins}</b>
-                <i className="rt-coin" />
+                Parts
               </button>
               <button
                 type="button"
@@ -760,6 +595,9 @@ export default function Page() {
               <a href="/" data-f>
                 Back to the arcade
               </a>
+              <span className="rt-have">
+                <i className="rt-coin" /> <b>{save.coins}</b> {save.coins === 1 ? 'coin' : 'coins'}
+              </span>
             </div>
           </div>
           <div className="rt-foot">
@@ -809,7 +647,7 @@ export default function Page() {
               <i>
                 {save.coins} <span className="rt-coin" />
               </i>
-              <span>Two fit at once</span>
+              <span>to spend</span>
             </div>
           </div>
           <Shelf save={save} act={act} race={sel} />
@@ -817,6 +655,7 @@ export default function Page() {
             <button type="button" data-f data-main className="rt-go" onClick={() => title(selR.current)}>
               Done <kbd>Space</kbd>
             </button>
+            <Hint />
           </div>
         </div>
       )}

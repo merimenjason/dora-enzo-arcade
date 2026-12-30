@@ -120,269 +120,13 @@
 .rt-learn {
   color: var(--ink);
 }
-/* ---- while you race */
-.rt-hud {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  text-shadow:
-    0 2px 0 #0b1426,
-    0 0 4px #0b1426,
-    0 0 12px #0b1426cc;
+.rt-hint {
+  display: block;
+  font-size: 17px;
 }
-.rt-hud[hidden] {
-  display: none;
-}
-.rt-place {
-  position: absolute;
-  left: 32px;
-  top: 20px;
-  font-family: var(--head);
-  font-size: 62px;
-  line-height: 1;
-}
-.rt-place small {
-  font-size: 24px;
-}
-.rt-coins {
-  position: absolute;
-  right: 32px;
-  top: 26px;
-  font-family: var(--head);
-  font-size: 34px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-variant-numeric: tabular-nums;
-}
-.rt-coins i,
-.rt-coin {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  flex: none;
-  display: inline-block;
-  box-sizing: border-box;
-  border: 2px solid #6d4300;
-  background:
-    radial-gradient(circle at 38% 38%, #6d4300 0 9%, #0000 11%), radial-gradient(circle at 62% 38%, #6d4300 0 9%, #0000 11%),
-    radial-gradient(circle at 38% 62%, #6d4300 0 9%, #0000 11%), radial-gradient(circle at 62% 62%, #6d4300 0 9%, #0000 11%),
-    radial-gradient(circle, #f2a30f 0 50%, #ffc84f 54%);
-}
-.rt-coin {
-  width: 22px;
-  height: 22px;
-  vertical-align: -3px;
-}
-.rt-track {
-  position: absolute;
-  left: 27%;
-  right: 27%;
-  top: 52px;
-  height: 10px;
-  border-radius: 5px;
-  background:
-    radial-gradient(circle, #fff7e6 0 2px, #0000 2.7px) 0 0 / 14px 10px repeat-x,
-    #9c4a2c;
-  box-shadow: 0 0 0 2px #0b1426;
-}
-.rt-track:after {
-  content: '';
-  position: absolute;
-  right: -10px;
-  top: -9px;
-  width: 6px;
-  height: 28px;
-  border-radius: 3px;
-  background: #fff7e6;
-  box-shadow: 0 0 0 2px #0b1426;
-}
-.rt-track > i {
-  position: absolute;
-  top: -42px;
-  width: 36px;
-  height: 36px;
-  margin-left: -18px;
-  border-radius: 50%;
-  background: #fff7e6;
-  border: 2px solid #0b1426;
-  box-sizing: border-box;
-}
-/* a rival rides above the line, you on it, so that neither hides the other */
-.rt-track > i:not(.you):after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  margin-left: -5px;
-  border: 5px solid transparent;
-  border-top: 7px solid #fff7e6;
-  border-bottom: 0;
-}
-.rt-track > i .rt-face {
-  width: 30px;
-  height: 30px;
-  margin: 1px;
-}
-.rt-track > i.you {
-  top: -8px;
-  width: 26px;
-  height: 26px;
-  margin-left: -13px;
-  background: #2f9dbd;
-  border: 4px solid #fff7e6;
-  box-shadow: 0 0 0 2px #0b1426;
-  z-index: 2;
-}
-.rt-track > i[hidden] {
-  display: none;
-}
-.rt-arc {
-  position: absolute;
-  left: -125px;
-  top: -125px;
-  width: 250px;
-  height: 250px;
-  opacity: 0;
-  overflow: visible;
-}
-.rt-arc path {
-  fill: none;
-  stroke-width: 10;
-  stroke-linecap: butt;
-}
-.rt-arc .bed {
-  stroke: #0b1426b8;
-  stroke-width: 14;
-}
-.rt-arc .fill {
-  stroke: #fff7e6;
-  stroke-dasharray: 100 200;
-  stroke-dashoffset: 100;
-}
-.rt-arc line {
-  stroke: #0b1426;
-  stroke-width: 4;
-}
-.rt-arc[data-tier='1'] .fill {
-  stroke: #ffd77a;
-}
-.rt-arc[data-tier='2'] .fill {
-  stroke: #ffc23d;
-}
-.rt-arc[data-tier='3'] .fill {
-  stroke: var(--gold);
-  stroke-width: 14;
-}
-.rt-arc[data-over='1'] .fill {
-  animation: rt-cry 0.09s steps(2) infinite;
-  stroke-width: 17;
-}
-@keyframes rt-cry {
-  0% {
-    stroke: #fff;
-  }
-  100% {
-    stroke: #ff4b2b;
-  }
-}
-.rt-tag,
-.rt-bubble,
-.rt-pop,
-.rt-cue,
-.rt-jaws {
-  position: absolute;
-  opacity: 0;
-  white-space: nowrap;
-}
-.rt-tag,
-.rt-bubble {
-  left: 0;
-  top: 0;
-}
-.rt-tag,
-.rt-cue,
-.rt-jaws {
-  background: var(--tape);
-  color: var(--ink);
-  text-shadow: none;
-  box-shadow: 0 2px 5px #0006;
-}
-.rt-tag {
-  font-size: 20px;
-  font-weight: 900;
-  padding: 2px 12px;
-}
-.rt-bubble {
-  background: #fffaf0;
-  color: var(--ink);
-  font-size: 22px;
-  font-weight: 900;
-  padding: 8px 16px;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 3px var(--ink);
-  text-shadow: none;
-  transform-origin: 50% 100%;
-}
-.rt-pop {
-  left: 50%;
-  top: 21%;
-  font-family: var(--head);
-  font-size: 48px;
-}
-.rt-pop.gold {
-  color: var(--gold);
-}
-.rt-cue {
-  left: 50%;
-  bottom: 5%;
-  transform: translateX(-50%);
-  font-size: 26px;
-  font-weight: 900;
-  padding: 12px 24px;
-}
-.rt-cue kbd {
-  font-size: 22px;
-  padding: 9px 24px;
-  margin-right: 8px;
-  transform: translateY(3px);
-  box-shadow: inset 0 0 0 2px var(--ink);
-  background: var(--gold);
-}
-.rt-cue kbd.up {
-  animation: rt-up 0.18s steps(2) infinite;
-}
-@keyframes rt-up {
-  0% {
-    transform: translateY(3px);
-  }
-  100% {
-    transform: translateY(-5px);
-    box-shadow:
-      inset 0 0 0 2px var(--ink),
-      0 8px 0 var(--ink);
-  }
-}
-.rt-jaws {
-  right: 32px;
-  bottom: 28px;
-  font-size: 22px;
-  font-weight: 900;
-  padding: 8px 18px;
-}
-.rt-jaws b {
-  font-family: var(--head);
-  font-weight: 400;
-  font-size: 36px;
-  font-variant-numeric: tabular-nums;
-  display: inline-block;
-  min-width: 92px;
-  text-align: right;
-}
-.rt-jaws.hot {
-  background: #b3200a;
-  color: #fff;
+.rt-hint kbd {
+  font-size: 16px;
+  padding: 3px 7px;
 }
 /* ---- paper */
 .rt-intro,
@@ -490,6 +234,17 @@
 }
 .rt .rt-menu > :is(button, a):hover {
   filter: brightness(1.08);
+}
+/* what you have to spend: not a button, so it does not look like one */
+.rt-have {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 20px;
+  text-shadow:
+    0 2px 0 #0b1426,
+    0 0 8px #0b1426;
 }
 .rt-foot {
   padding: 20px 40px 22px;
@@ -720,6 +475,11 @@
   color: var(--red);
   margin-right: 4px;
 }
+.rt-why {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.25;
+}
 .rt-facts {
   font-size: 18px;
 }
@@ -762,6 +522,80 @@
 .rt-won .rt-glyph {
   width: 62px;
   height: 62px;
+}
+/* the two places on the car */
+.rt-slots {
+  display: grid;
+  grid-template-columns: 1fr 260px 260px;
+  gap: 14px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 8px 10px 8px 16px;
+  border: 2px solid #17625a;
+  border-radius: 5px;
+  background: #cfe6da;
+}
+.rt-slots > span b {
+  display: block;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.15;
+}
+.rt .rt-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  height: 60px;
+  box-sizing: border-box;
+  padding: 4px 12px;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.rt-slot b {
+  display: block;
+  font-family: var(--head);
+  font-weight: 400;
+  font-size: 19px;
+}
+.rt-slot .rt-glyph {
+  width: 50px;
+  height: 50px;
+}
+.rt-slot.empty {
+  border: 2px dashed #17625a;
+  border-radius: 5px;
+  color: #17493f;
+  justify-content: center;
+}
+.rt-slot em {
+  position: absolute;
+  right: 8px;
+  top: -10px;
+  background: #17625a;
+  color: #fff;
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 3px;
+}
+/* a third part wants a place: gold is on the two answers */
+.rt-slots.ask {
+  background: #fff3cf;
+  border-color: #6d4300;
+}
+.rt .rt-slots.ask .rt-slot {
+  border-color: #6d4300;
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.rt .rt-part.waits > button:first-child {
+  background: #fff3cf;
+  border: 3px solid #6d4300;
+  padding: 11px 11px 9px;
 }
 .rt-shelf {
   display: grid;
@@ -843,7 +677,7 @@
   bottom: 9px;
   font-size: 17px;
   line-height: 1.2;
-  padding: 2px 9px;
+  padding: 2px 7px;
   min-height: 30px;
 }
 .rt .rt-bigger.can {
@@ -891,5 +725,78 @@
 @keyframes rt-white {
   from {
     opacity: 0;
+  }
+}
+/* ---- a low window: the same cards, closer together. The words stay the same size */
+@media (max-height: 800px) {
+  .rt-result,
+  .rt-card.wide {
+    padding: 20px 30px 18px;
+  }
+  .rt-top .rt-face {
+    width: 84px;
+    height: 84px;
+  }
+  .rt-shelf {
+    gap: 14px 14px;
+    margin-top: 22px;
+  }
+  .rt .rt-part > button:first-child {
+    min-height: 139px;
+  }
+  .rt-slots {
+    margin-top: 10px;
+    padding: 5px 8px 5px 14px;
+  }
+  .rt .rt-slot {
+    height: 52px;
+  }
+  .rt-row {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 700px) {
+  .rt-result,
+  .rt-card.wide {
+    padding: 12px 26px 12px;
+  }
+  .rt-result h2 {
+    font-size: 32px;
+  }
+  .rt-top .rt-face {
+    width: 68px;
+    height: 68px;
+  }
+  .rt-top > div {
+    gap: 2px;
+  }
+  .rt-won {
+    margin-top: 8px;
+    padding: 0 14px;
+  }
+  .rt-won .rt-glyph {
+    width: 44px;
+    height: 44px;
+  }
+  .rt-part .rt-glyph {
+    width: 60px;
+    height: 60px;
+  }
+  .rt .rt-part > button:first-child {
+    grid-template-columns: 60px 1fr;
+    gap: 0 10px;
+    min-height: 116px;
+    padding: 7px 9px;
+  }
+  .rt .rt-bigger {
+    bottom: 6px;
+  }
+}
+@media (max-height: 645px) {
+  .rt-result,
+  .rt-card {
+    max-height: 100vh;
+    overflow-y: auto;
+    scrollbar-width: none;
   }
 }

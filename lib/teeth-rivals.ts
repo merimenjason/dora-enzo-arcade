@@ -3,7 +3,7 @@
 // behind, so that there is company the whole way, but over the last stretch each drives his own race.
 import { CAST, type Driver, type Who } from './teeth-world.js';
 import { DS, PI, TICK, abs, clamp, cos, humpBend, kAt, lerpAt, max, min, nodeAt, sign, sin, smooth } from './teeth-road.js';
-import { CRUISE, push, type Ev, type Game } from './teeth-state.js';
+import { CART, CRUISE, push, type Ev, type Game } from './teeth-state.js';
 
 export interface Rival {
   i: number;
@@ -124,6 +124,8 @@ export function rivals(g: Game, dt = TICK) {
     if (gap > 0) v *= 1 - (0.14 - 0.095 * end) * smooth(10, 90, off) + 0.07 * (1 - end) * smooth(6, 50, -off);
     else v *= 1 + (0.19 - 0.15 * end) * smooth(6, 70, -gap);
     if (g.race.tease) v *= 1 + 0.16 * smooth(0.22, 0.3, prog) * (1 - smooth(0.55, 0.62, prog)) * (1 - smooth(4, 22, gap)); // the first race: he comes back at you once, half way, and you catch him again
+    // down a last straight with nothing on it to answer with, nobody comes past a car that is going well
+    if (g.race.shut && gap < 0 && g.S > t.tags.neck[0] - 60) v = min(v, max(62, g.vd - 1));
     if (g.time < 7) v *= 0.96;
     if (g.rivals.length > 1 && g.time < 14) v *= 0.985;
     if (r.boost > 0) {
@@ -148,7 +150,8 @@ export function rivals(g: Game, dt = TICK) {
       for (const e of t.dots)
         if (!e.hit && abs(e.s - r.s) < 2.5 && abs(e.d - r.d) < 1.2) {
           e.hit = g.time - 9;
-          r.purse++;
+          r.purse = min(CART, r.purse + 1); // what does not fit any more falls off the back
+          g.ev.push({ type: 'steal', r, q: e });
         }
     }
     if (W.watched) face = gap > 26 ? PI + sin(g.time * 5) * 0.22 : gap > 0 ? bend * 0.7 + sin(g.time * 13) * 0.2 : face;
@@ -207,6 +210,7 @@ export function rivals(g: Game, dt = TICK) {
       const first = g.rivals.every((q) => q.gone || q.gap < 0);
       if (first) g.slow = 0.45;
       g.ev.push({ type: 'pass', r, first });
+      spill(g, r);
       say(g, r, W.says.passed);
       const bell = g.fit.bell ?? 0;
       if (bell) {
@@ -269,6 +273,14 @@ const hist = (g: Game, late: number) => {
   return a[max(0, a.length - 1 - late)];
 };
 
+/** what he took from you bursts out of his cart, and it is yours again */
+function spill(g: Game, r: Rival) {
+  if (!r.purse) return;
+  g.coins += r.purse;
+  g.ev.push({ type: 'loot', n: r.purse, r });
+  r.purse = 0;
+}
+
 function touch(g: Game, r: Rival) {
   if (
     g.state !== 'play' ||
@@ -298,12 +310,8 @@ function touch(g: Game, r: Rival) {
     g.stop = H ? 6 : 4;
     g.heat = min(1, g.heat + 0.04);
     g.stats.knocks++;
-    const loot = 3 + min(40, r.purse);
-    g.coins += loot;
-    if (r.purse) {
-      r.purse = 0;
-      E({ type: 'loot', n: loot });
-    }
+    g.coins += 3;
+    spill(g, r);
     if (!H && W.weight < 0.6) g.c.u *= 0.9;
     if (H > 1) {
       push(g, 0.8, 1.5, 2);

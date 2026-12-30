@@ -1,6 +1,6 @@
 // The Road Has Teeth: how a race ends: the chase at the very last, the leap off her nose, and what it pays.
 import { rivals } from './teeth-rivals.js';
-import { CRUISE, ev, level, near, type Game, type Input } from './teeth-state.js';
+import { CRUISE, LINE, ev, level, near, type Game, type Input } from './teeth-state.js';
 import { SIDE, TICK, clamp, hypot, max, min, place, sin, smooth } from './teeth-road.js';
 
 /** The last serpent turns round. She is behind you, then over you, then in front of you with her mouth open. */
@@ -75,12 +75,14 @@ function bank(g: Game) {
   g.coins += g.bonus;
 }
 export function finish(g: Game) {
-  const p = place(g.b, g.t.len - 5, -g.d * SIDE, g.h + 0.4),
+  const p = place(g.b, g.t.len - LINE, -g.d * SIDE, g.h + 0.4),
     v = max(60, g.vd) * 1.05;
   g.state = 'leap';
   g.stateT = 0;
   g.place = 1 + g.rivals.filter((r) => r.done && !r.gone).length;
   g.won = g.place === 1;
+  const first = g.rivals.filter((r) => r.done).sort((a, b) => a.done - b.done)[0];
+  g.behind = g.won || !first ? 0 : max(0, g.time - first.done);
   bank(g);
   g.fly = { ...p, x0: p.x, y0: p.y, z0: p.z, vx: p.tx * v + p.nx * 9, vy: p.ty * v + p.ny * 9 + 7, vz: p.tz * v + p.nz * 9, side: 0 };
   g.drift = 0;
