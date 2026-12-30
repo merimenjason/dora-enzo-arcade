@@ -26,12 +26,13 @@ import {
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import {
   BRACE,
+  BURST,
   NONE,
   SPLIT,
   TICK,
   W,
-  aim,
-  aimSpot,
+  limit,
+  shot,
   endTime,
   goldOf,
   landing,
@@ -143,7 +144,6 @@ export class HalleyScene {
   private mark: T.Mesh;
   private uMark = uniform(0);
   private AM = { x: 0, z: -5, o: 0 };
-  private tip: T.Mesh;
   private uTip = uniform(0);
   private rt: T.RenderTarget;
   private fcam = new T.PerspectiveCamera(34, 4 / 3, 0.1, 200);
@@ -169,6 +169,12 @@ export class HalleyScene {
   private uWakeL = uniform(4);
   private wakeD = 1;
   private potN = -1;
+  /** 0 to 1 over the last ten before it bursts */ private edge = 0;
+  private beat = 0;
+  /** where the aim mark is, for what the page writes beside it */
+  get aimAt() {
+    return this.AM;
+  }
   private potPop = 0;
   /** the number steps aside in a long hold, where it sat on a face; not on an ordinary hit, where it would twitch */ private potS = 0;
   private now = 0;
@@ -430,29 +436,27 @@ export class HalleyScene {
       depthTest: false,
       fog: false,
     });
-    am.colorNode = vec3(1.0, 1.08, 1.2);
-    am.opacityNode = max(band(0.75, 0.12), smoothstep(0.24, 0.2, d)).mul(
-      this.uMark,
+    // where this shot will come down: a target that goes with the arrow, gold when that is where he is weak
+    am.colorNode = mix(
+      vec3(1.05, 1.12, 1.25),
+      vec3(1.35, 0.55, 0.03),
+      this.uTip,
+    ).mul(smoothstep(0.9, 0.84, d).mul(0.97).add(0.03));
+    am.opacityNode = max(
+      max(band(0.74, 0.14), smoothstep(0.3, 0.26, d)),
+      max(
+        smoothstep(0.98, 0.94, d)
+          .mul(smoothstep(0.6, 0.72, d))
+          .mul(0.75),
+        smoothstep(0.8, 0.78, d).mul(this.uTip).mul(0.5),
+      ),
+    ).mul(this.uMark);
+    this.mark = new T.Mesh(
+      new T.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2),
+      am,
     );
-    this.mark = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), am);
     this.mark.renderOrder = 3;
     S.add(this.mark);
-    const pm = new T.MeshBasicNodeMaterial({
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-      fog: false,
-    });
-    pm.colorNode = vec3(1.2, 0.75, 0.25);
-    pm.opacityNode = max(band(0.95, 0.07).mul(dash), band(0.6, 0.05)).mul(
-      this.uTip,
-    );
-    this.tip = new T.Mesh(
-      new T.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2),
-      pm,
-    );
-    this.tip.renderOrder = 3;
-    S.add(this.tip);
     // Halley's tail lies on the floor where she has just come from
     const wm = new T.MeshBasicNodeMaterial({
         side: T.DoubleSide,
@@ -609,6 +613,12 @@ export class HalleyScene {
       a = this.project(n.x, n.y, n.z),
       b = this.project(p.x, p.y + r + 0.55, p.z);
     return Math.abs(a.x - b.x) < 0.07 && Math.abs(a.y - b.y) < 0.055;
+  }
+  /** or over him, from in front? */
+  private onHim(p: T.Vector3, g: Game) {
+    const a = this.project(g.r.x, 1.4 * this.cast.foe.k, g.r.z),
+      b = this.project(p.x, p.y + g.b.r + 0.55, p.z);
+    return Math.abs(a.x - b.x) < 0.09 && Math.abs(a.y - b.y) < 0.11;
   }
   project(x: number, y: number, z: number) {
     this.A.set(x, y, z).project(this.cam);
@@ -942,6 +952,14 @@ export class HalleyScene {
     this.orb.rotation.x += dt * (4 + hot * 9);
     this.uH.value += (hot - this.uH.value) * (1 - Math.exp(-8 * dt));
     this.uFl.value *= Math.exp(-9 * dt);
+    // close to bursting it beats, faster and faster
+    if (this.edge > 0.3) {
+      this.beat += dt * (2 + 7 * this.edge);
+      if (this.beat > 1) {
+        this.beat = 0;
+        this.uFl.value = Math.max(this.uFl.value, 1.5 * this.edge);
+      }
+    }
     warm(this.lastHeat, 1, this.uCol.value);
     const dark = f?.dark && f.T - f.t > 0.12 ? 1 : 0;
     this.uDark.value +=
@@ -1135,7 +1153,7 @@ export class HalleyScene {
         d = hyp(p.x - q.x, p.z - q.z),
         left = inc.T - inc.t,
         heavy = inc.kind === 'heavy' || inc.kind === 'backhand';
-      inside = d <= reachOf(g);
+      inside = d <= reachOf(g) || p.set;
       this.spot.position.set(q.x, 0.1, q.z);
       this.uReach.value = reachOf(g);
       this.uGold.value = goldOf(g);
@@ -1152,11 +1170,11 @@ export class HalleyScene {
       this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1;
     }
     const aiming =
-        (inc && !inc.mate && inside && inc.T - inc.t < 0.6) ||
+        (inc && p.set && p.st === 'run') ||
         (b.hold?.who === 0 && !b.hold.crush) ||
         (g.state === 'serve' && g.side === 0 && this.view === 'play'),
-      a = aim(g, inp),
-      t = aimSpot(a, true, false),
+      t = shot(g, inp),
+      weak = weakAim(g),
       M = this.AM;
     if (aiming) {
       if (M.o < 0.05) {
@@ -1166,13 +1184,23 @@ export class HalleyScene {
       M.x += (t.x - M.x) * (1 - Math.exp(-28 * dt));
       M.z += (t.z - M.z) * (1 - Math.exp(-28 * dt));
     }
-    M.o +=
-      ((aiming ? (a.x || a.z ? 1 : 0.4) : 0) - M.o) *
-      (1 - Math.exp(-(aiming ? 22 : 10) * dt));
+    M.o += ((aiming ? 1 : 0) - M.o) * (1 - Math.exp(-(aiming ? 22 : 10) * dt));
+    this.uTip.value +=
+      ((aiming &&
+      this.hints &&
+      g.state === 'rally' &&
+      t.a.x === weak.x &&
+      t.a.z === weak.z
+        ? 1
+        : 0) -
+        this.uTip.value) *
+      (1 - Math.exp(-20 * dt));
     this.mark.visible = M.o > 0.02 && this.view === 'play';
     this.uMark.value = M.o;
     this.mark.position.set(M.x, 0.07, M.z);
-    this.mark.scale.setScalar(1 + 0.12 * Math.sin(now * 12));
+    this.mark.scale.setScalar(
+      1 + (0.05 + 0.08 * this.uTip.value) * Math.sin(now * 9),
+    );
     {
       const r = g.r,
         on =
@@ -1236,21 +1264,6 @@ export class HalleyScene {
       }
       if (q && this.slabT < 0.8) this.slabT = 9;
     }
-    // the way in, shown on the floor while somebody is still learning him
-    const show =
-        this.hints &&
-        this.view === 'play' &&
-        !!inc &&
-        !inc.mate &&
-        g.r.st !== 'out',
-      w = weakAim(g),
-      ws = aimSpot(w, true, false);
-    this.uTip.value +=
-      ((show ? 0.55 + 0.35 * Math.sin(now * 7) : 0) - this.uTip.value) *
-      (1 - Math.exp(-10 * dt));
-    this.tip.visible = this.uTip.value > 0.02;
-    if (show) this.tip.position.set(ws.x, 0.08, ws.z);
-
     this.cast.update(
       g,
       dt,
@@ -1263,8 +1276,13 @@ export class HalleyScene {
       frozen,
     );
     this.fx.update(now, dt, adt, this.cam, this.cast.heart, this.cast.far);
-    if (this.potN !== g.pot) {
-      this.potN = g.pot;
+    // over the last ten the number goes from white through yellow to red
+    const near = clamp((g.heat - (BURST - 10)) / 10, 0, 1),
+      say = limit(g) || (near > 0.9 && g.state === 'rally') ? 1 : 0,
+      look = g.pot * 100 + Math.round(near * 10) * 2 + say;
+    this.edge = alive ? near : 0;
+    if (this.potN !== look) {
+      this.potN = look;
       const x = this.potX;
       x.clearRect(0, 0, 256, 128);
       x.font = 'italic 900 92px "Arial Black",Arial';
@@ -1273,9 +1291,12 @@ export class HalleyScene {
       x.lineWidth = 22;
       x.lineJoin = 'round';
       x.strokeStyle = '#0b0d12';
-      x.strokeText(String(g.pot), 128, 66);
-      x.fillStyle = '#fff';
-      x.fillText(String(g.pot), 128, 66);
+      const text = say ? `${g.pot}!` : String(g.pot);
+      x.strokeText(text, 128, 66);
+      x.fillStyle = say
+        ? '#ff3b1f'
+        : `hsl(${Math.round(52 - 40 * near)} 100% ${Math.round(near ? 78 - 20 * near : 100)}%)`;
+      x.fillText(text, 128, 66);
       this.potT.needsUpdate = true;
     }
     this.potPop *= Math.exp(-7 * dt);
@@ -1283,23 +1304,34 @@ export class HalleyScene {
     this.pot.visible =
       b.vis && g.pot > 0 && this.view === 'play' && alive && this.named(g);
     {
-      const s = (0.8 + hot * 0.6) * (1 + this.potPop * 0.45),
-        to =
-          b.hold && (b.hold.brace || b.hold.crush || b.hold.d > 0.24)
+      const s =
+          (0.8 + hot * 0.6) *
+          (1 + this.potPop * 0.45) *
+          (1 + 0.16 * near * near * Math.sin(now * (9 + 12 * near))),
+        r = g.r,
+        // beside him, never over his face
+        his = comet.position.z < -2.6 && Math.abs(comet.position.x - r.x) < 1.7,
+        to = his
+          ? comet.position.x < r.x - 0.1 && comet.position.x > -3
+            ? -1
+            : comet.position.x > 3
+              ? -1
+              : 1
+          : b.hold && (b.hold.brace || b.hold.crush || b.hold.d > 0.24)
             ? b.hold.who
               ? comet.position.x < -0.3
                 ? -1
                 : 1
               : -1
-            : this.onName(comet.position, b.r)
+            : this.onName(comet.position, b.r) || this.onHim(comet.position, g)
               ? comet.position.x < -0.3
                 ? -1
                 : 1
               : 0;
-      this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 26 : 9) * dt));
+      this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 20 : 9) * dt));
       const o = Math.abs(this.potS);
       this.pot.position.set(
-        comet.position.x + this.potS * (b.r + 0.5 + s * 0.95),
+        comet.position.x + this.potS * (b.r + (his ? 1.3 : 0.5) + s * 0.95),
         comet.position.y + (b.r + 0.4 + s * 0.22) * (1 - o * 0.55),
         comet.position.z,
       );
@@ -1399,7 +1431,6 @@ export class HalleyScene {
         this.tail.mesh,
         this.spot,
         this.mark,
-        this.tip,
         this.wake,
         this.way,
         this.slab,
@@ -1557,7 +1588,6 @@ export class HalleyScene {
       this.parts.push(
         this.spot,
         this.mark,
-        this.tip,
         this.tail.mesh,
         this.wake,
         this.way,
@@ -1588,7 +1618,9 @@ export class HalleyScene {
         n: (o as T.InstancedMesh).count,
       })),
       wide: T.Object3D[] = [];
-    for (const { o, n } of l) {
+    for (const { o, v, n } of l) {
+      // what the title shows already stays where it is
+      if (v && n !== 0 && o.parent) continue;
       o.visible = true;
       o.position.y -= 3000;
       if (n === 0) (o as T.InstancedMesh).count = 1;
@@ -1624,7 +1656,6 @@ export class HalleyScene {
         this.tail.mesh,
         this.spot,
         this.mark,
-        this.tip,
         this.wake,
         this.way,
         this.slab,

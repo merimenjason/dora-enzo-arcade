@@ -2,7 +2,15 @@
 // with long feet that run, a tail like a brush, and two arms. The bat is always in a paw: every pose says where the grip is and
 // which way the bat points, and the nearer arm follows it (both arms, when it is in front of her).
 import * as T from 'three/webgpu';
-import { uniform, vec3 } from 'three/tsl';
+import {
+  length,
+  mix,
+  positionGeometry,
+  smoothstep,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type N, TAU, clamp, joint, skin, sphere } from './halley-figures.js';
 
@@ -131,6 +139,23 @@ export interface Chin {
     yaw: number;
   };
 }
+const EYE = [0.168, 0.205];
+/** Dora's eye: one deep ruby from edge to edge, that only darkens towards the middle, and a little warmer low down */
+const ruby = () => {
+  const m = new T.MeshStandardNodeMaterial({ roughness: 0.16 }),
+    p: N = positionGeometry,
+    r: N = length(vec2(p.x.div(EYE[0]), p.y.div(EYE[1])));
+  m.colorNode = mix(
+    vec3(0.022, 0.0015, 0.006),
+    mix(
+      vec3(0.2, 0.004, 0.024),
+      vec3(0.42, 0.012, 0.05),
+      smoothstep(0.1, -0.85, p.y.div(EYE[1])),
+    ),
+    smoothstep(0.16, 0.62, r),
+  );
+  return m;
+};
 /** the fur, the belly, the eyes; whether blast soot shows on her; and what she or he has put on for the match */
 export function chin(
   fur: string,
@@ -146,7 +171,7 @@ export function chin(
     l = skin(belly, o),
     pink = skin('#e2a39f', o),
     dark = skin(burn ? '#e9d6b6' : new T.Color(fur).multiplyScalar(0.42), o),
-    iris = skin(eyes, { rough: 0.1, plain: true }),
+    iris = burn ? ruby() : skin(eyes, { rough: 0.1, plain: true }),
     bright = skin('#ffffff', { plain: true }),
     black = skin('#14040a', { plain: true, rough: 0.4 }),
     kit = skin(wear === 'apron' ? '#d01245' : '#ffc414', o),
@@ -201,12 +226,18 @@ export function chin(
     eyeG = [-1, 1].map((s) => {
       const e = joint(head, s * 0.33, 0.36, 0.52);
       e.rotation.y = s * 0.38;
-      lump()
-        .add(sphere, iris, [0, 0, 0], [0.15, 0.18, 0.1])
-        .add(sphere, black, [0, 0, 0.05], [0.09, 0.12, 0.068])
-        .add(sphere, bright, [-0.045, 0.07, 0.085], 0.045)
-        .add(sphere, bright, [0.05, -0.06, 0.085], 0.02)
-        .to(e, false);
+      if (burn)
+        lump()
+          .add(sphere, iris, [0, 0, 0], [EYE[0], EYE[1], 0.115])
+          .add(sphere, bright, [-0.05, 0.08, 0.092], 0.042)
+          .to(e, false);
+      else
+        lump()
+          .add(sphere, iris, [0, 0, 0], [0.15, 0.18, 0.1])
+          .add(sphere, black, [0, 0, 0.05], [0.09, 0.12, 0.068])
+          .add(sphere, bright, [-0.045, 0.07, 0.085], 0.045)
+          .add(sphere, bright, [0.05, -0.06, 0.085], 0.02)
+          .to(e, false);
       return e;
     }),
     lids = [-1, 1].map((s) => {
@@ -218,7 +249,7 @@ export function chin(
           new T.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2),
           f,
           [0, 0, -0.005],
-          [0.17, 0.2, 0.125],
+          burn ? [0.19, 0.225, 0.14] : [0.17, 0.2, 0.125],
         )
         .to(q, false);
       return q;

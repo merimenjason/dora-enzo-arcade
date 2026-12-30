@@ -139,6 +139,10 @@
   border-bottom-width: 8px;
   animation: hb-key 0.7s infinite;
 }
+.hb-key big {
+  font-size: 26px;
+  line-height: 0.8;
+}
 .hb-key.wait {
   background: #c3cbd8;
   animation: none;
@@ -147,6 +151,17 @@
   background: #ffb25c;
   animation: none;
   transform: scale(1.2);
+}
+.hb-at b {
+  margin-left: 10px;
+  font-size: 24px;
+  font-style: italic;
+  white-space: nowrap;
+  -webkit-text-stroke: 7px #0d1118;
+  paint-order: stroke fill;
+}
+.hb-at > div {
+  white-space: nowrap;
 }
 @keyframes hb-key {
   0%,
@@ -263,21 +278,75 @@
     translate: 70px 0;
   }
 }
-.hb-tip {
+.hb-top {
   position: absolute;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  top: 66px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.hb-tip {
   background: var(--clay) #262527;
   box-shadow: var(--lip);
   border-radius: 14px;
-  padding: 10px 22px;
+  padding: 9px 22px;
   font:
     700 19px/1.3 'Avenir Next',
     Arial,
     sans-serif;
   color: #fff;
   white-space: nowrap;
+}
+.hb-call {
+  font-size: 38px;
+  font-style: italic;
+  line-height: 1.1;
+  color: #ffcf98;
+  -webkit-text-stroke: 10px #0d1118;
+  paint-order: stroke fill;
+  white-space: nowrap;
+  margin-top: 8px;
+  animation: hb-call 1.7s ease-out both;
+}
+@keyframes hb-call {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  10% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  20%,
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.hb-keys {
+  margin: 0 auto 4px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 14px;
+  text-align: left;
+  font:
+    700 17px/1.3 'Avenir Next',
+    Arial,
+    sans-serif;
+  color: #ece7de;
+}
+.hb-keys dt {
+  text-align: right;
+  color: #ffcf98;
+}
+.hb-keys dd {
+  margin: 0;
 }
 .hb-again {
   position: absolute;

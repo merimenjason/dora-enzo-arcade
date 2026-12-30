@@ -4,6 +4,7 @@
 // drawing in lib/halley-scene.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  limit,
   BRACE,
   NONE,
   TICK,
@@ -26,7 +27,7 @@ import {
   settle,
   type Save,
 } from '@/lib/halley-save';
-import { AWAY, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
+import { AWAY, LATE, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
 import { HalleySound } from '@/lib/halley-sound';
 import type { HalleyScene } from '@/lib/halley-scene';
 import './halley.css';
@@ -95,22 +96,68 @@ const Tile = ({
     }}
   />
 );
+/** keys drawn on the court, with a word for what they do */
+const Keys = ({ k }: { k: string }) => {
+  const [key, word] = k.split(' ');
+  if (!k) return null;
+  if (key === 'ARROWS')
+    return (
+      <div className="hb-arrows">
+        <i style={{ left: 41, top: 0 }}>↑</i>
+        <i style={{ left: 2, top: 40 }}>←</i>
+        <i style={{ left: 41, top: 40 }}>↓</i>
+        <i style={{ left: 80, top: 40 }}>→</i>
+      </div>
+    );
+  return (
+    <div>
+      <span
+        className={`hb-key${key === 'WAIT' ? ' wait' : key === 'SPACE!' ? ' now' : ''}`}
+      >
+        {key === 'DOWN' ? <big>↓</big> : key.replace('!', '')}
+      </span>
+      {(word || key === 'DOWN') && <b>{word ?? 'short'}</b>}
+    </div>
+  );
+};
+/** what the keys do: in Pause and in Settings */
+const Controls = () => (
+  <dl className="hb-keys">
+    <dt>Arrows</dt>
+    <dd>run. In the ring: aim</dd>
+    <dt>Space</dt>
+    <dd>serve, smash, dive, brace</dd>
+    <dt>Esc</dt>
+    <dd>pause</dd>
+    <dt>M</dt>
+    <dd>sound</dd>
+  </dl>
+);
 const YEARS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const learntFrom = (who: number) =>
   RIVALS.find((r) => r.id === WHOSE[LEARNT[RIVALS[who].id]])!;
 const yearName = (n: number) => `The ${YEARS[n] ?? `${n}th`} year`;
+/** only the endings that would puzzle somebody have a word. It comes when the flash has gone */
 const WORDS: Partial<Record<string, string>> = {
-  squash: 'SQUASHED!',
-  drag: 'CARRIED OFF!',
-  fence: 'OVER THE FENCE!',
-  bury: 'UP TO THE EARS!',
-  pass: 'CLEAN PAST!',
-  skid: 'BAD BOUNCE!',
-  burst: 'IT BURST!',
+  burst: 'TOO HOT! IT BURST!',
   sky: 'BACK TO THE SKY!',
   hole: 'DOWN THE HOLE!',
   out: 'OUT!',
 };
+/** the first match says one thing at a time, and only until it has been done */
+const teach = (g: Game, D: Record<string, number>) =>
+  g.b.f?.high && (D.smash ?? 0) < 1
+    ? 'He is down! Space: smash'
+    : (D.touch ?? 0) < 2
+      ? 'Run to the ring. Dora hits by herself'
+      : (D.aimed ?? 0) < 2
+        ? 'Hold an arrow: it moves the mark on his side'
+        : !(D.flop ?? 0)
+          ? 'Hold Down for a short one: he belly-flops'
+          : '';
+/** what is said about the number, once each */
+const PAY = 'The number is what this point pays. Every hit adds to it',
+  HOT = 'Too hot, and it bursts over whoever did not hit it last';
 
 /** time for a hint: a match lost to him, two points behind him, or a whole point without finding what beats him */
 const lost = (g: Game) =>
@@ -163,12 +210,16 @@ export default function Page() {
     [cue, setCue] = useState(''),
     [name, setName] = useState(0),
     [tip, setTip] = useState(''),
+    [call, setCall] = useState(''),
+    [aim, setAim] = useState(''),
     [card, setCard] = useState<Card | null>(null);
   const scr = useRef<Screen>('title'),
     back = useRef<Screen>('title'),
     saveR = useRef<Save>(freshSave()),
     at = useRef(0),
     cueEl = useRef<HTMLDivElement>(null),
+    aimEl = useRef<HTMLDivElement>(null),
+    callT = useRef(0),
     /** the match asked for before its place was ready */ wanted = useRef<
       number | null
     >(null),
@@ -244,7 +295,16 @@ export default function Page() {
       }
       const b = q.get('bot');
       auto.current = b
-        ? makeBot(seed, b in SKILLS ? SKILLS[b] : b === 'away' ? AWAY : LAZY[b])
+        ? makeBot(
+            seed,
+            b in SKILLS
+              ? SKILLS[b]
+              : b === 'late'
+                ? LATE
+                : b === 'away'
+                  ? AWAY
+                  : LAZY[b],
+          )
         : null;
       popList.current = [];
       setPops([]);
@@ -253,6 +313,7 @@ export default function Page() {
       setName((v) => v + 1);
       setCard(null);
       setTip('');
+      setCall('');
       setReady(true);
       wanted.current = null;
       sound.current?.start(s.sound, s.music);
@@ -309,6 +370,13 @@ export default function Page() {
     }, 1150);
   }, []);
 
+  /** one line, large, under the score: nothing on the court is behind it */
+  const shout = useCallback((text: string) => {
+    window.clearTimeout(callT.current);
+    setCall(text);
+    callT.current = window.setTimeout(() => setCall(''), 1700);
+  }, []);
+
   /** what the page itself does about what happened */
   const hear = useCallback(
     (evs: Ev[]) => {
@@ -316,6 +384,7 @@ export default function Page() {
         p = g.p,
         r = g.r,
         S = stats.current,
+        did0 = (k: string) => done.current[k] ?? 0,
         did = (k: string) => {
           done.current[k] = (done.current[k] ?? 0) + 1;
         };
@@ -324,19 +393,25 @@ export default function Page() {
           floor.current = scene.current?.floor() ?? null;
           snaps.current = [];
           inputs.current = [];
-          if (g.who === LAST && e.match) say('MATCH POINT', 0, 4, -2);
-          else if (e.match) say('MATCH POINT', 0, 3.6, 0);
+          if (e.match) shout('MATCH POINT');
           if (lost(g) && saveR.current.hints) setTip(tipOf(g));
+          else if (saveR.current.hints && g.score[0] && !did0('pay')) {
+            did('pay');
+            setTip(PAY);
+          }
         } else if (e.type === 'boom') {
           setScore([...g.score]);
           const v = e.side ? r : p;
-          if (e.how !== 'home')
-            say(
-              WORDS[e.how!] ?? '',
-              e.how === 'out' ? e.x! * 0.8 : v.fx * 0.7,
-              3.4,
-              e.side ? -4 : 3.5,
+          if (WORDS[e.how!]) {
+            const x = e.how === 'out' ? e.x! * 0.8 : v.fx * 0.7;
+            window.setTimeout(
+              () => {
+                if (game.current === g)
+                  say(WORDS[e.how!]!, x, 3.4, e.side ? -4 : 3.5);
+              },
+              e.how === 'burst' ? 650 : 250,
             );
+          }
           setTip('');
           S.log.push([
             'boom',
@@ -348,8 +423,12 @@ export default function Page() {
             performance.now() | 0,
           ]);
         } else if (e.type === 'touch' && e.who === 0) {
-          if (e.how === 'flub') say('TOO LOW TO SMASH', p.x, 3, p.z);
-          else if (e.how === 'brace') {
+          did('touch');
+          if (e.how === 'flub') {
+            // nothing is said about smashing to somebody who has never seen one
+            if (did0('smash') || g.who) say('TOO LOW TO SMASH', p.x, 3, p.z);
+          }
+          if (e.how === 'brace') {
             did('brace');
             say(
               g.b.hold?.from === 'backhand'
@@ -366,6 +445,8 @@ export default function Page() {
         else if (e.type === 'enzo' && e.how === 'save')
           say('ENZO!', e.x!, 2.8, e.z!);
         else if (e.type === 'high') did('high');
+        else if (e.type === 'again') shout('TRY AGAIN!');
+        else if (e.type === 'touch' && e.how === 'flop') did('flop');
         else if (e.type === 'guts') say('NOT YET!', r.x, 3.6, r.z);
         else if (e.type === 'once') say('ONCE! ONE MORE!', r.x, 3.8, r.z);
         else if (e.type === 'heron') say('SHOW ME!', p.x, 3, p.z);
@@ -378,7 +459,16 @@ export default function Page() {
         } else if (e.type === 'act')
           say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3);
         else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');
-        else if (e.type === 'over' && !paid.current) {
+        else if (e.type === 'hit' && e.who === 0) {
+          if (e.a && (e.a.x || e.a.z)) did('aimed');
+        } else if (e.type === 'hit' && e.who === 1 && limit(g)) {
+          // the last safe moment, in words
+          shout(limit(g) === 2 ? 'ONE MORE HIT BURSTS IT!' : 'WIN IT NOW!');
+          if (saveR.current.hints && !did0('hot')) {
+            did('hot');
+            setTip(HOT);
+          }
+        } else if (e.type === 'over' && !paid.current) {
           paid.current = true;
           const win = !!e.win,
             first = win && g.who >= saveR.current.beaten;
@@ -412,7 +502,7 @@ export default function Page() {
         }
       }
     },
-    [say, write],
+    [say, shout, write],
   );
 
   useEffect(() => {
@@ -424,7 +514,9 @@ export default function Page() {
       calm = 0,
       settling = 0,
       reachedTo = 0,
-      cueKey = '';
+      cueKey = '',
+      aimKey = '',
+      said = '';
     const q = query(),
       s0 = parseSave(
         (() => {
@@ -531,7 +623,7 @@ export default function Page() {
       if (!alive0) {
         // the first moment of the title, out of sight, until all of it is there
         sc.load.budget = 14;
-        if (sc.load.ready && ++calm > 2) {
+        if (sc.load.ready && settling >= 24 && ++calm > 2) {
           alive0 = true;
           setReady(true);
         }
@@ -560,7 +652,8 @@ export default function Page() {
           tick(inp);
         }
       } else if (idle || (s === 'wait' && !alive0)) {
-        const d = alive0 ? dt : 0;
+        // before it is shown the comet comes in with its tail, and there it holds still
+        const d = alive0 ? dt : settling < 24 ? 1 / 60 : 0;
         g.time += d;
         sc.title(g, d);
       } else if ((s === 'card' || s === 'ending') && !manual.current) {
@@ -606,8 +699,7 @@ export default function Page() {
           lost(g));
       sc.render(
         drawn,
-        // before it is shown it settles for a moment, and then holds still
-        (!alive0 && ++settling > 30) ||
+        (!alive0 && ++settling > 24) ||
           s === 'pause' ||
           (s === 'settings' && back.current === 'pause')
           ? 0
@@ -621,7 +713,11 @@ export default function Page() {
           Math.min(0.85, sc.flash) * (saveR.current.shake ? 1 : 0.4),
         );
       const want =
-          s === 'play' && !paid.current
+          (s === 'play' ||
+            s === 'replay' ||
+            s === 'pause' ||
+            (s === 'settings' && back.current === 'pause')) &&
+          !paid.current
             ? saveR.current.coins +
               (g.state === 'boom' && g.st < 0.7
                 ? g.won - (g.points.at(-1)?.pay ?? 0)
@@ -644,15 +740,15 @@ export default function Page() {
           g.st > 0.35 &&
           (D.serve ?? 0) < 4
         )
-          c = 'SPACE';
+          c = 'SPACE serve';
         else if (f?.by === 1 && g.state === 'rally') {
           const p = landing(f),
             left = f.T - f.t,
             d = Math.hypot(p.x - g.p.x, p.z - g.p.z),
             heavy = f.kind === 'heavy' || f.kind === 'backhand';
-          if (f.high && !g.p.smash && (D.smash ?? 0) < 4) c = 'SPACE';
+          if (f.high && !g.p.smash && (D.smash ?? 0) < 4) c = 'SPACE smash';
           else if (heavy && (D.brace ?? 0) < 5 && !g.p.brace)
-            c = left < BRACE ? 'NOW' : 'WAIT';
+            c = left < BRACE ? 'SPACE! brace' : 'WAIT';
           else if (
             !f.mate &&
             !heavy &&
@@ -664,12 +760,14 @@ export default function Page() {
             Math.abs(p.x) < W + 0.25 &&
             (D.dive ?? 0) < 4
           )
-            c = 'SPACE';
+            c = 'SPACE dive';
           else if (
             g.who === 0 &&
-            saveR.current.played === 0 &&
-            g.score[0] + g.score[1] === 0 &&
-            g.hits < 5
+            saveR.current.beaten === 0 &&
+            g.year < 2 &&
+            !g.p.set &&
+            !f.mate &&
+            (D.touch ?? 0) < 3
           )
             c = 'ARROWS';
         }
@@ -677,6 +775,41 @@ export default function Page() {
       if (c !== cueKey) {
         cueKey = c;
         setCue(c);
+      }
+      // ---- the first match: the next thing to do, and the keys for it where they count ----
+      const first =
+        s === 'play' &&
+        g.who === 0 &&
+        g.year < 2 &&
+        saveR.current.beaten === 0 &&
+        saveR.current.hints;
+      let k = '';
+      if (
+        first &&
+        g.state === 'rally' &&
+        !f?.high &&
+        (g.p.set || g.b.hold?.who === 0)
+      ) {
+        if ((D.touch ?? 0) >= 2 && (D.aimed ?? 0) < 2) k = 'ARROWS';
+        else if (
+          (D.aimed ?? 0) >= 2 &&
+          (D.flop ?? 0) < 3 &&
+          g.r.wary <= 0 &&
+          g.r.st === 'run'
+        )
+          k = 'DOWN';
+      }
+      if (k !== aimKey) {
+        aimKey = k;
+        setAim(k);
+      }
+      const line =
+        first && (D.serve ?? 0) > 0 && g.state !== 'boom' && g.state !== 'over'
+          ? teach(g, D)
+          : '';
+      if (line !== said) {
+        said = line;
+        setTip(line);
       }
       const w = canvas.current!.clientWidth,
         h = canvas.current!.clientHeight,
@@ -692,6 +825,12 @@ export default function Page() {
           el.style.visibility = 'visible';
         };
       place(cueEl.current, g.p.x, 0, g.p.z + 0.9);
+      place(
+        aimEl.current,
+        sc.aimAt.x + (k === 'DOWN' ? 1.9 : 0),
+        0,
+        sc.aimAt.z + (k === 'DOWN' ? 0 : 1.2),
+      );
       for (const p of popList.current)
         place(popEls.current.get(p.id), p.x, p.y, p.z);
     };
@@ -874,6 +1013,10 @@ export default function Page() {
     best = shelf
       .filter((i) => i.after < reached(save) && i.cost <= save.coins)
       .at(-1),
+    live =
+      screen === 'play' ||
+      screen === 'pause' ||
+      (screen === 'settings' && back.current === 'pause'),
     onOff = (v: boolean) => (v ? 'on' : 'off');
   const pips = (n: number, cls: string, need: number) => (
     <span className={`hb-pips ${cls}`} aria-label={`${n} of ${need}`}>
@@ -923,24 +1066,10 @@ export default function Page() {
           </div>
         )}
       <div className="hb-at" ref={cueEl}>
-        {cue === 'ARROWS' ? (
-          <div className="hb-arrows">
-            <i style={{ left: 41, top: 0 }}>↑</i>
-            <i style={{ left: 2, top: 40 }}>←</i>
-            <i style={{ left: 41, top: 40 }}>↓</i>
-            <i style={{ left: 80, top: 40 }}>→</i>
-          </div>
-        ) : (
-          cue && (
-            <div>
-              <span
-                className={`hb-key${cue === 'WAIT' ? ' wait' : cue === 'NOW' ? ' now' : ''}`}
-              >
-                {cue === 'NOW' ? 'SPACE' : cue}
-              </span>
-            </div>
-          )
-        )}
+        <Keys k={cue} />
+      </div>
+      <div className="hb-at" ref={aimEl}>
+        <Keys k={aim} />
       </div>
       {screen === 'play' &&
         pops.map((p) => (
@@ -954,7 +1083,8 @@ export default function Page() {
             <div>{p.text}</div>
           </div>
         ))}
-      {screen === 'play' && name > 0 && (
+      {/* it stays where it is behind the pause, or it would play again on the way back */}
+      {live && name > 0 && (
         <div className="hb-name" key={name}>
           {R.name}
           <small>
@@ -964,7 +1094,12 @@ export default function Page() {
           </small>
         </div>
       )}
-      {screen === 'play' && tip && <div className="hb-tip">{tip}</div>}
+      {screen === 'play' && (call || tip) && (
+        <div className="hb-top">
+          {call && <div className="hb-call">{call}</div>}
+          {tip && <div className="hb-tip">{tip}</div>}
+        </div>
+      )}
       {screen === 'replay' && <div className="hb-again">SPACE to go on</div>}
       {screen === 'wait' && (
         <div className="hb-load">
@@ -1052,6 +1187,7 @@ export default function Page() {
         <div className="hb-veil" data-menu>
           <div className="hb-box">
             <h2>Paused</h2>
+            <Controls />
             <button className="hb-btn" data-first onClick={() => go('play')}>
               Resume
             </button>
@@ -1088,6 +1224,7 @@ export default function Page() {
         <div className="hb-veil" data-menu>
           <div className="hb-box">
             <h2>Settings</h2>
+            <Controls />
             <button
               className="hb-btn alt"
               data-first

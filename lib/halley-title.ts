@@ -31,8 +31,7 @@ const COLOURS: Glaze[] = [
     return u * u * (3 - 2 * u);
   };
 export class Title {
-  /** seconds into the round; it opens with colour already on its way */ private t =
-    LAND + 0.55;
+  /** seconds into the round; it opens with the last colour lying there and the comet on its way in */ private t = 0.85;
   private n = 0;
   readonly dora: Told = { x: 1.35, z: 8.6, turn: -0.62, moves: {} };
   readonly enzo: Told = { x: 5.3, z: 5.4, turn: -0.5, moves: {} };
@@ -44,7 +43,7 @@ export class Title {
     layGlaze(COLOURS[0], null);
     court.reset(false);
     court.won(L.x, L.z, 1, true);
-    for (let i = 0; i < 33; i++) court.fire.tick(1 / 60);
+    for (let i = 0; i < 300; i++) court.fire.tick(1 / 60);
   }
   update(g: Game, dt: number, now: number) {
     const was = this.t,
