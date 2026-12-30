@@ -821,7 +821,7 @@ export default function Page() {
           after.current = sc.floor();
           sc.setFloor(floor.current);
           go('replay');
-          sc.side(k.g);
+          sc.side(k.g, g);
         } else finish();
       }
     };

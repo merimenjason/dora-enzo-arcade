@@ -1900,9 +1900,10 @@ export class HalleyScene {
     this.eye.set(this.c.x, 8.8, 18.9);
     this.look.set(this.c.x * 0.75, 2.1, -1);
   }
-  side(g: Game) {
-    // on the side she is not on
-    this.wing = g.p.x > 0 ? -1 : 1;
+  /** `end`: how the point ends */
+  side(g: Game, end: Game) {
+    // on the side she is not on; for a comet that comes down beside the court, on the other side from that
+    this.wing = (end.how === 'out' ? end.bx : g.p.x) > 0 ? -1 : 1;
     this.eye.set(EYE[0] * this.wing, EYE[1], EYE[2]);
     this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6);
   }
