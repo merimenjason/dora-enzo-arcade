@@ -33,8 +33,8 @@ const step = (a: number, b: number, v: number) => {
 };
 /** how long it stays lit, in seconds, by the number on the comet */
 export const tailLife = (pot: number) =>
-  0.24 +
-  0.2 * step(8, 11, pot) +
+  0.26 +
+  0.3 * step(8, 11, pot) +
   0.27 * step(18, 21, pot) +
   0.33 * step(28, 31, pot);
 
@@ -90,8 +90,8 @@ export class Tail {
       core: N = pow(max(float(1).sub(y.mul(1.5)), 0), 1.4).mul(w);
     m.colorNode = mix(
       mix(vec3(0.85, 0.13, 0.01), vec3(1.05, 0.2, 0.015), s.min(1)),
-      mix(vec3(1.25, 0.72, 0.2), vec3(1.5, 1.25, 0.9), s.sub(1).clamp(0, 1)),
-      core.mul(s.mul(0.22).add(0.35)).clamp(0, 1),
+      mix(vec3(1.35, 0.95, 0.42), vec3(1.5, 1.25, 0.9), s.sub(1).clamp(0, 1)),
+      core.mul(s.mul(0.16).add(0.7)).clamp(0, 1),
     ).add(
       // from thirty on its edge burns crimson
       vec3(0.28, 0.0, 0.22)
@@ -101,7 +101,7 @@ export class Tail {
     m.opacityNode = body
       .mul(L)
       .mul(pow(w, 1.2))
-      .mul(s.mul(0.3).add(0.75))
+      .mul(s.mul(0.35).add(0.8))
       .clamp(0, 0.92);
     this.mesh = new T.Mesh(g, m);
     this.mesh.frustumCulled = false;

@@ -164,8 +164,8 @@ export const PLACES: Place[] = [
     court: (x, _z, j) => 0.36 + (Math.round(x / 0.8) % 2 ? 0.17 : 0) + j * 0.05,
     off: (x, z, j) =>
       rim(x, z) < 1.4
-        ? [0.3, 0]
-        : [0.035 + (wob(x, z) > 0.55 ? 0.05 : 0) + j * 0.01, -0.75],
+        ? [0.34, 0]
+        : [0.13 + (wob(x, z) > 0.55 ? 0.08 : 0) + j * 0.02, -0.75],
     build(k) {
       for (let i = 0; i < 86; i++) {
         const s = i % 2 ? 1 : -1,

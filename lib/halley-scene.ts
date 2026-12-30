@@ -1056,8 +1056,8 @@ export class HalleyScene {
       (x, z) =>
         lit *
         Math.min(
-          0.3 + 0.7 * smooth01((hyp(x - g.r.x, z - g.r.z) - 0.9) / 2),
-          0.3 + 0.7 * smooth01((hyp(x - p.x, z - p.z) - 0.9) / 2),
+          0.4 + 0.6 * smooth01((hyp(x - g.r.x, z - g.r.z) - 0.9) / 2),
+          0.4 + 0.6 * smooth01((hyp(x - p.x, z - p.z) - 0.9) / 2),
         ),
     );
 

@@ -492,9 +492,9 @@ const HOLD: Record<string, Hold> = {
     [0, 0, 1],
   ],
   droop: [
-    [0.66, 0.6, 0.42],
-    [0.42, -0.5, 0.7],
-    [0, 0.7, 0.6],
+    [0.66, 0.62, 0.42],
+    [0.55, 0.02, 0.83],
+    [0, 1, 0.1],
   ],
   /** crushed: the bat across her chest, pushed back at her */
   crush: [
