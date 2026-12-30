@@ -152,7 +152,8 @@ const GAMES=[
  {href:'/lotus-leap',title:'Lotus Leap',tag:'NEW · LILY PAD PUZZLE',blurb:'Cross a living pond with Dora. Sink every pad to reach Enzo. Some leaves can carry you twice.',color:'#aae98a',art:'🪷'},
  {href:'/claw-current',title:'Claw & Current',tag:'NEW · DEEP SEA SALVAGE',blurb:'Pilot a brass claw through a drifting minefield. Risk the deep pearls or string together a streak in the shallows.',color:'#6ae5f2',art:'🦀'},
  {href:'/bao-belt',title:'Bao Belt',tag:'NEW · KITCHEN RUSH',blurb:'Pack breakfast orders at a Singapore bao shop. Read each ticket from left to right before the baskets shift.',color:'#ffad82',art:'🥟'},
- {href:'/copper-canyon',title:'Copper Canyon',tag:'NEW · MINE CART RUNNER',blurb:'Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams.',color:'#ffce60',art:'🛤️'}
+ {href:'/copper-canyon',title:'Copper Canyon',tag:'NEW · MINE CART RUNNER',blurb:'Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams.',color:'#ffce60',art:'🛤️'},
+ {href:'/halleys-backhand',title:'Halley’s Backhand',tag:'NEW · COMET TENNIS',blurb:'Somebody caught a comet, and on the moon they play tennis with it. Every hit makes it bigger, faster and worth more, until it bursts on whoever has to take it next. Dora holds the bat, nine odd champions stand across the net, and each has one habit that leaves a shot open. Find it, smash it, and watch a world of raw clay fire into colour. At the end of the road waits Halley, whose backhand nobody has ever returned.',color:'#c9742c',art:'☄️'}
 ];
 export default function Arcade(){
  return <div className="arcade-shell">

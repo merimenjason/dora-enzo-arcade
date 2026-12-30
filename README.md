@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fifty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fifty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -162,6 +162,7 @@ Listed in arcade-menu order.
 | 150 | Claw & Current | `/claw-current` | Deep sea salvage |
 | 151 | Bao Belt | `/bao-belt` | Kitchen rush |
 | 152 | Copper Canyon | `/copper-canyon` | Mine cart runner |
+| 153 | Halley's Backhand | `/halleys-backhand` | Racket sport |
 
 ## Run
 
@@ -2263,6 +2264,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:cabinets` includes the Copper Canyon campaign in `tests/copper-canyon.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
 
 **Docs:** [Guide](docs/copper-canyon.md), [engine](lib/copper-canyon-game.ts), [scene](lib/copper-canyon-scene.ts).
+
+### 153 · Halley's Backhand (`/halleys-backhand`)
+
+**Play:** A sport for one player on nine courts of unfired clay. Every hit heats the comet: it grows, speeds up and is worth more, and from 18 on it bursts on whoever misses it. First to six points wins a match, seven from the fifth on. Each rival has a habit that leaves one shot open, and from the third match on that is the only way to set up the smash that beats them. Every point you win fires a part of the place in its own glazes. Coins buy things from the shelf between matches. After Halley there is an ending, and then a second year in which every rival has learnt a second habit.
+
+**Controls:** The arrow keys or WASD run to the ring on the floor; at the ring they aim the shot instead: a tap puts the mark there and it stays, and Up brings it back to the middle. She hits by herself. Space smashes a high ball, dives for a far one and braces for a heavy one. Esc or P pauses and M mutes. Made for a desktop.
+
+**Tests:** `npm run test:halley` checks the rules, and that every sculpted body moves the way it should. `npm run bot:halley` plays whole roads with slow, casual, good and late players and holds them to the pass marks. `npm run test:e2e:halley` presses real keys and every button in a muted browser.
+
+**Docs:** [Guide](docs/halleys-backhand.md), [rules](lib/halley-game.ts), [rivals and shelf](lib/halley-rivals.ts), [shots and habits](lib/halley-shots.ts), [picture](lib/halley-scene.ts), [bodies](lib/halley-body.ts) and [page](app/halleys-backhand/page.tsx).
 
 ## Validation
 
