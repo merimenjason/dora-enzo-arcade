@@ -32,6 +32,13 @@ interface Loop {
   g: GainNode;
 }
 
+/** the first sound of a browser starts a whole service, and `new AudioContext` holds up the page until it runs: up to 400 ms.
+ *  Asked what there is to play on, it starts the same service on the side */
+const wakeAudio = () =>
+  Promise.race([
+    Promise.resolve(navigator.mediaDevices?.enumerateDevices()),
+    new Promise((ok) => setTimeout(ok, 1500)),
+  ]).catch(() => undefined);
 export class HalleySound {
   private ac: AudioContext | null = null;
   private out!: GainNode;
@@ -53,11 +60,22 @@ export class HalleySound {
   };
   private crowd!: { a: Loop; b: Loop };
   tap: MediaStreamAudioDestinationNode | null = null;
+  /** still being opened; and whether a key has asked for sound in the meantime */
+  private opening = false;
+  private asked = false;
+  private gone = false;
   /** everything built while the page loads, and silent: the first key only has to wake it */
   prepare(on: boolean, music: boolean) {
     this.vol = on ? 1 : 0;
     this.tunes = music;
-    if (!this.ac) this.build();
+    if (this.ac || this.opening) return;
+    this.opening = true;
+    void wakeAudio().then(() => {
+      this.opening = false;
+      if (this.gone || this.ac) return;
+      this.build();
+      if (this.asked) void this.ac!.resume();
+    });
   }
   start(on: boolean, music: boolean) {
     this.vol = on ? 1 : 0;
@@ -66,6 +84,10 @@ export class HalleySound {
       if (this.ac.state !== 'running') void this.ac.resume();
       this.setOn(on);
       this.setMusic(music);
+      return;
+    }
+    if (this.opening) {
+      this.asked = true;
       return;
     }
     this.build();
@@ -81,6 +103,7 @@ export class HalleySound {
       this.music.gain.setTargetAtTime(v ? 0.5 : 0, this.ac.currentTime, 0.05);
   }
   stop() {
+    this.gone = true;
     void this.ac?.close();
     this.ac = null;
   }
