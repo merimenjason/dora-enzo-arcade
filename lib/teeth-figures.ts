@@ -102,7 +102,7 @@ interface Coat {
 export const DORA: Coat = {
   fur: CREAM,
   dot: '#d98d86',
-  second: '#b9c8d8',
+  second: '#ecd3a6',
   belly: '#fffaf0',
   eye: RUBY,
   scarf: { c: '#4fa08c', d: '#f7edd3', k: 'line', s: 0.09 },
