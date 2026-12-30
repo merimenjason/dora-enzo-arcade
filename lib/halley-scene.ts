@@ -573,6 +573,10 @@ export class HalleyScene {
   dispose() {
     this.r.dispose();
   }
+  /** has a rival's name, which stands large at the start, gone again? */
+  private named(g: Game) {
+    return g.points.length > 0 || g.real > 1.9;
+  }
   /** would the number lie over HALLEY? */
   private onName(p: T.Vector3, r: number) {
     const n = this.court.name,
@@ -1046,8 +1050,7 @@ export class HalleyScene {
         );
     }
     // while a rival's name stands there large, and behind the title, hers would shine through
-    this.court.sign.visible =
-      !this.show && (g.points.length > 0 || g.real > 1.9);
+    this.court.sign.visible = !this.show && this.named(g);
     this.tail.long = this.show ? 1.5 : 0;
     this.tail.update(
       adt,
@@ -1059,8 +1062,8 @@ export class HalleyScene {
       (x, z) =>
         lit *
         Math.min(
-          0.4 + 0.6 * smooth01((hyp(x - g.r.x, z - g.r.z) - 0.9) / 2),
-          0.4 + 0.6 * smooth01((hyp(x - p.x, z - p.z) - 0.9) / 2),
+          0.5 + 0.5 * smooth01((hyp(x - g.r.x, z - g.r.z) - 0.9) / 2),
+          0.5 + 0.5 * smooth01((hyp(x - p.x, z - p.z) - 0.9) / 2),
         ),
     );
 
@@ -1244,7 +1247,9 @@ export class HalleyScene {
       this.potT.needsUpdate = true;
     }
     this.potPop *= Math.exp(-7 * dt);
-    this.pot.visible = b.vis && g.pot > 0 && this.view === 'play' && alive;
+    // not across a rival's name
+    this.pot.visible =
+      b.vis && g.pot > 0 && this.view === 'play' && alive && this.named(g);
     {
       const s = (0.8 + hot * 0.6) * (1 + this.potPop * 0.45),
         to =

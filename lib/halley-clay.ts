@@ -470,10 +470,16 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
       .add(s.w.sub(0.5).mul(0.17))
       .add(slope.y.mul(0.08))
       .add(1);
+  // on her white floor a white line would be lost: there it is filled with gold, like the cracks
+  const marked: N = mix(
+    glaze,
+    vec3(0.62, 0.27, 0.035),
+    smoothstep(0.5, 0.7, pale).mul(vein) as N,
+  );
   // by daylight, at the very end, a white floor would burn out
   m.colorNode = mix(
     o.raw.mul(dust),
-    o.flat ? glaze.mul(float(1).sub(K.gold.mul(0.3))) : glaze,
+    o.flat ? marked.mul(float(1).sub(K.gold.mul(0.3))) : glaze,
     f,
   );
   const shine = o.gloss ?? 1;

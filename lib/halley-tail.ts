@@ -89,9 +89,9 @@ export class Tail {
       ),
       core: N = pow(max(float(1).sub(y.mul(1.5)), 0), 1.4).mul(w);
     m.colorNode = mix(
-      mix(vec3(0.85, 0.13, 0.01), vec3(1.05, 0.2, 0.015), s.min(1)),
-      mix(vec3(1.35, 0.95, 0.42), vec3(1.5, 1.25, 0.9), s.sub(1).clamp(0, 1)),
-      core.mul(s.mul(0.16).add(0.7)).clamp(0, 1),
+      mix(vec3(1.0, 0.3, 0.03), vec3(1.4, 0.42, 0.04), s.min(1)),
+      mix(vec3(1.6, 1.25, 0.62), vec3(1.6, 1.35, 0.95), s.sub(1).clamp(0, 1)),
+      core.mul(s.mul(0.16).add(1.05)).clamp(0, 1),
     ).add(
       // from thirty on its edge burns crimson
       vec3(0.28, 0.0, 0.22)
@@ -100,8 +100,8 @@ export class Tail {
     );
     m.opacityNode = body
       .mul(L)
-      .mul(pow(w, 1.2))
-      .mul(s.mul(0.35).add(0.8))
+      .mul(pow(w, 0.8))
+      .mul(s.min(1).mul(0.7).add(s.mul(0.15)).add(0.8))
       .clamp(0, 0.92);
     this.mesh = new T.Mesh(g, m);
     this.mesh.frustumCulled = false;
@@ -165,7 +165,7 @@ export class Tail {
         // it leaves the comet as wide as that is, and draws out to a point
         wide =
           a.r *
-          (1.02 + this.uStage.value * 0.07) *
+          (1.05 + this.uStage.value * 0.09) *
           Math.pow(Math.max(0, 1 - age), 0.62);
       for (const s of [0, 1]) {
         const o = (i * 2 + s) * 3,
