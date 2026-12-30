@@ -130,6 +130,8 @@ export class TeethScene {
         ...this.kit,
         soft: kitOf((m) => {
           const c = (TSL as N).texture(sheetTexture()).rgb;
+          // the blue of the night turns white fur grey: a little warmer in what is pale, and only there
+          (m as N).colorNode = c.mul(mix(vec3(1, 1, 1), vec3(1.1, 1, 0.76), smoothstep(0.35, 0.7, c.g).mul(this.skin.uDay.oneMinus())));
           // more for what is pale than for what is grey, so that the two are never the same
           (m as N).emissiveNode = c
             .mul(c.g.mul(1.15).add(0.12))
