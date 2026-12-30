@@ -1,8 +1,10 @@
 // Halley's Backhand: the nine places on the moon. Each match has its own shapes against the sky, its own light, its own floor
 // and its own crowd. Halley's chair and her comet are in all of them. Looks only: the rules know nothing about any of this.
 import * as T from 'three/webgpu';
-import { vertexColor } from 'three/tsl';
+import { dot, float, vec3, vertexColor } from 'three/tsl';
+import { K, dress } from './halley-clay.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { D, W } from './halley-game.js';
 
 type V3 = [number, number, number];
@@ -68,10 +70,11 @@ export class Kit {
         new T.Vector3(...s),
       ),
     );
-    q.computeVertexNormals();
     const n = q.attributes.position.count,
       c = new Float32Array(n * 3),
       k = new T.Color(col);
+    // bone, not slate
+    if (list === this.solid) k.setRGB(k.r * 1.42, k.g * 1.3, k.b * 1.1);
     for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
     q.setAttribute('color', new T.BufferAttribute(c, 3));
     list.push(q);
@@ -88,10 +91,17 @@ export class Kit {
   ) {
     this.add(
       this.solid,
-      new T.BoxGeometry(1, 1, 1),
+      // a lump of clay has no sharp edge
+      new RoundedBoxGeometry(
+        w,
+        h,
+        d,
+        2,
+        Math.min(0.16, Math.min(w, h, d) * 0.3),
+      ),
       col,
       [x, y, z],
-      [w, h, d],
+      [1, 1, 1],
       r,
     );
     return this;
@@ -109,7 +119,7 @@ export class Kit {
   ) {
     this.add(
       this.solid,
-      new T.CylinderGeometry(a, b, h, n),
+      new T.CylinderGeometry(a, b, h, Math.max(n, 14), 3),
       col,
       [x, y, z],
       [1, 1, 1],
@@ -127,7 +137,7 @@ export class Kit {
   ) {
     this.add(
       this.solid,
-      new T.SphereGeometry(r, 18, 12),
+      new T.SphereGeometry(r, 36, 22),
       col,
       [x, y, z],
       s,
@@ -144,11 +154,21 @@ export class Kit {
     s: V3 = [1, 1, 1],
     t = 0,
   ) {
-    this.add(this.solid, new T.IcosahedronGeometry(r, 1), col, [x, y, z], s, [
-      t,
-      t * 1.7,
-      t * 0.6,
-    ]);
+    const g = new T.SphereGeometry(r, 26, 18),
+      p = g.attributes.position,
+      v = new T.Vector3();
+    // squeezed in a fist, not cut
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).divideScalar(r);
+      const a =
+        1 +
+        0.12 * Math.sin(v.x * 3.1 + t) * Math.cos(v.y * 2.7 - t) +
+        0.08 * Math.sin(v.z * 5.3 + v.x * 2 + t * 2);
+      v.multiplyScalar(r * a);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    this.add(this.solid, g, col, [x, y, z], s, [t, t * 1.7, t * 0.6]);
     return this;
   }
   hoop(
@@ -163,7 +183,7 @@ export class Kit {
   ) {
     this.add(
       this.solid,
-      new T.TorusGeometry(R, r, 7, 26, arc),
+      new T.TorusGeometry(R, r, 12, 48, arc),
       col,
       [x, y, z],
       [1, 1, 1],
@@ -200,10 +220,10 @@ export class Kit {
   ) {
     this.add(
       this.light,
-      new T.BoxGeometry(1, 1, 0.05),
+      new RoundedBoxGeometry(w, h, 0.12, 3, Math.min(w, h) * 0.42),
       col,
       [x, y, z],
-      [w, h, 1],
+      [1, 1, 1],
       r,
     );
     return this;
@@ -259,8 +279,19 @@ export class Kit {
   }
 }
 export const kitSkins = () => {
-  const a = new T.MeshStandardNodeMaterial({ roughness: 0.93 });
-  a.colorNode = vertexColor().rgb;
+  // houses, hills and poles: raw, until the last point of all or in a later year
+  const a = new T.MeshStandardNodeMaterial(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    v = vertexColor().rgb as any;
+  dress(a, {
+    raw: v,
+    fired: K.old,
+    old: true,
+    thick: float(1).sub(dot(v, vec3(1.1, 1.1, 1.1))),
+    size: 0.12,
+    dent: 0.4,
+    ring: true,
+  });
   const b = new T.MeshBasicNodeMaterial({ fog: false });
   b.colorNode = vertexColor().rgb;
   return [a, b] as const;
@@ -306,14 +337,22 @@ const village = (k: Kit, feast: boolean) => {
         z - r * 0.2,
         wall,
       );
-      k.pane(
-        r * 0.34,
-        r * 0.42,
+      // two holes poked with a finger, lit from inside
+      k.lamp(
+        r * 0.17,
         x - r * 0.32,
-        r * 0.34,
-        z + r * 0.9,
-        '#c9d3e6',
-      ).pane(r * 0.2, r * 0.2, x + r * 0.36, r * 0.5, z + r * 0.82, '#c9d3e6');
+        r * 0.36,
+        z + r * 0.86,
+        '#8fa3c4',
+        [1, 1.3, 0.5],
+      ).lamp(
+        r * 0.1,
+        x + r * 0.36,
+        r * 0.52,
+        z + r * 0.76,
+        '#8fa3c4',
+        [1, 1, 0.6],
+      );
     };
   hut(-9.5, -18.5, 3.4);
   hut(9.6, -18.8, 3.7);
@@ -339,8 +378,8 @@ export const PLACES: Place[] = [
     fog: [46, 120],
     sun: [-14, 22, 9],
     tint: '#dbe5f6',
-    power: 2.3,
-    fill: 1.45,
+    power: 2.9,
+    fill: 1.1,
     low: '#414856',
     rim: [8, 9, -18],
     edge: 0.8,
@@ -376,7 +415,7 @@ export const PLACES: Place[] = [
           Math.cos(a) * 46,
           1.5,
           -20 - Math.sin(a) * 30,
-          '#2a303c',
+          '#474c57',
           [1, 0.75 + jag(i, 19) * 0.6, 1],
           i,
         );

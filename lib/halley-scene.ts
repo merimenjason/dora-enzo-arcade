@@ -29,6 +29,7 @@ import {
   BRACE,
   NONE,
   SPLIT,
+  TICK,
   W,
   aim,
   aimSpot,
@@ -46,6 +47,7 @@ import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
 import { clamp, lerp, uChar, uRim } from './halley-figures.js';
+import { K } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -70,6 +72,7 @@ export function spring(
 }
 export type View = 'title' | 'play' | 'replay' | 'card';
 
+const WHITE = new T.Color('#fff6ea');
 const far0 = (v: T.Vector3, g: Game) =>
   new T.Vector3(
     (v.x + g.bx) / 2,
@@ -89,7 +92,7 @@ export class HalleyScene {
   private cam = new T.PerspectiveCamera(44, 1.6, 0.5, 420);
   private pipe: T.RenderPipeline;
   private moon = new T.DirectionalLight('#d6e2f6', 2.1);
-  private fill = new T.HemisphereLight('#a5b6d2', '#3a404d', 1.35);
+  private fill = new T.HemisphereLight('#b4bccd', '#3a404d', 1.35);
   private glow = new T.PointLight('#ff7a20', 60, 0, 1.7);
   private rimL = new T.DirectionalLight('#bcd0ff', 0.9);
   private uH = uniform(0);
@@ -134,7 +137,7 @@ export class HalleyScene {
   private uPY = uniform(0.6);
   private uPX = uniform(0.018);
   private corner: View = 'play';
-  private face: 'dora' | 'enzo' = 'dora';
+  private face: 'dora' | 'enzo' | 'foe' = 'dora';
   private faceT = 0;
   panel = true;
   private pot: T.Sprite;
@@ -357,17 +360,23 @@ export class HalleyScene {
         .mul(u.uHeavy)
         .mul(smoothstep(0.5, 1.0, u.uHeavy))
         .mul(0.6);
+    // a dark edge either side, so that it stands out on a white glaze as on a dark one
+    const under: N = max(
+        band(u.uReach, float(0.17).add(u.uHeavy.mul(0.1)), 0.09),
+        max(band(u.uT, 0.14, 0.08), smoothstep(u.uGold.add(0.1), u.uGold, d)),
+      ).mul(0.5),
+      lit: N = max(max(outer, mid), max(close, max(twin, call)));
     sm.colorNode = mix(
       mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), max(u.uMate, u.uOut)),
       gold,
       max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy)),
-    );
+    ).mul(smoothstep(0, 0.45, max(lit, disc)));
     sm.opacityNode = max(
       max(
         max(outer.mul(0.95), mid.mul(float(1).sub(max(u.uMate, u.uOut)))),
         max(disc, close),
       ),
-      max(twin, call),
+      max(max(twin, call), under),
     ).mul(u.uShow);
     this.spot = new T.Mesh(new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), sm);
     this.spot.renderOrder = 2;
@@ -557,7 +566,7 @@ export class HalleyScene {
 
   /** a new match: who, how many are beaten, and a clean floor */
   setGame(g: Game, beaten: number) {
-    this.goTo(g.who);
+    this.goTo(g.who, g.year);
     this.court.reset(RIVALS[g.who].tricks.includes('hole'));
     this.court.guestsAre(beaten, g.who, false);
     this.cast.setRival(RIVALS[g.who].id);
@@ -569,8 +578,8 @@ export class HalleyScene {
     this.last.set(g.b.x, g.b.y, g.b.z);
   }
   /** its own sky, light and floor for every match */
-  private goTo(n: number) {
-    this.court.setPlace(n);
+  private goTo(n: number, year: number) {
+    this.court.setPlace(n, year);
     const p = this.court.place,
       m = this.moon;
     (this.scene.background as T.Color).set(p.sky);
@@ -579,10 +588,14 @@ export class HalleyScene {
     f.near = p.fog[0];
     f.far = p.fog[1];
     m.position.set(...p.sun);
-    m.color.set(p.tint);
+    // the big light is a plain one: clay is bone in it, and blue only in the shade
+    m.color.set(p.tint).lerp(WHITE, 0.75);
     this.fill.groundColor.set(p.low);
     this.rimL.position.set(...p.rim);
     this.rimL.intensity = p.edge;
+    K.low.value.set(p.sky).multiplyScalar(2.2);
+    K.high.value.set(p.tint).multiplyScalar(0.34);
+    K.sun.value.set(...p.sun).normalize();
   }
   halleySits() {
     this.court.guestsAre(LAST, LAST, true);
@@ -607,6 +620,18 @@ export class HalleyScene {
     this.c.pv += a;
   }
 
+  /** one tick of the rules has gone by: the ground keeps what the heat has done to it */
+  tick(g: Game) {
+    const b = g.b;
+    this.court.tick(
+      TICK * g.ts,
+      clamp(g.heat / 14, 0, 1.15) * (b.f?.dark ? 0.6 : 1),
+      b.x,
+      b.y,
+      b.z,
+      b.vis && !!b.f && g.stop <= 0,
+    );
+  }
   on(e: Ev, g: Game) {
     const b = g.b,
       h = g.heat,
@@ -629,6 +654,7 @@ export class HalleyScene {
         C.wave(b.x, b.z, 0.35, 13, 1.6, 1.2);
       }
     } else if (e.type === 'hit') {
+      C.heat(b.x, b.z, 1.2 + u * 1.9, 0.12 + u * 0.75);
       const s = e.who ? 1 : -1,
         sm = !!e.sm || (!!e.serve && mine) || e.how === 'brace';
       this.lastHeat = h;
@@ -978,6 +1004,12 @@ export class HalleyScene {
       this.trailA.needsUpdate = true;
     }
 
+    // ---- what the glaze mirrors ----
+    K.at.value.copy(comet.position);
+    K.r.value = b.r;
+    warm(this.lastHeat, 1, K.light.value).multiplyScalar(
+      b.vis ? (0.7 + 0.8 * Math.min(1, hot)) * lit : 0,
+    );
     // ---- the floor and the crowd ----
     this.court.update(
       now,
@@ -1170,8 +1202,15 @@ export class HalleyScene {
   /** the panel: Dora or Enzo, large, when a point ends, before a serve, in the replay, and when Enzo saves one */
   private faces(g: Game, dt: number, now: number) {
     this.faceT = Math.max(0, this.faceT - dt);
-    let who: 'dora' | 'enzo' | null = null;
-    if (this.view === 'card') who = 'dora';
+    let who: 'dora' | 'enzo' | 'foe' | null = null;
+    // a beaten rival has his portrait taken, fresh from the kiln
+    if (this.view === 'card')
+      who =
+        g.loser === 1 && g.last
+          ? this.cast.home > 1.9
+            ? 'foe'
+            : null
+          : 'dora';
     else if (this.view === 'replay') who = 'dora';
     else if (this.view === 'play') {
       if (this.faceT > 0) who = 'enzo';
@@ -1194,20 +1233,24 @@ export class HalleyScene {
     this.uIn2.value +=
       ((on ? 1 : 0) - this.uIn2.value) * (1 - Math.exp(-(on ? 13 : 16) * dt));
     if (this.uIn2.value < 0.02 && !this.warming) return;
-    const c = this.face === 'dora' ? this.cast.dora : this.cast.enzo,
+    const foe = this.face === 'foe' ? this.cast.foe : null,
+      c = foe ?? (this.face === 'enzo' ? this.cast.enzo : this.cast.dora),
       o = c.root,
+      // tall ones and wide ones all fit the frame
+      far = foe ? 1.55 + foe.tall * 0.95 : 3.1,
+      tall = foe ? foe.tall * (foe.mid ? 0.86 : 0.62) - foe.mid : 1.12,
       f = this.fcam,
       A = this.A,
-      side = this.face === 'dora' ? 0.42 : -0.42;
+      side = this.face === 'dora' ? 0.42 : foe ? 0.3 : -0.42;
     o.updateWorldMatrix(true, true);
     c.body.getWorldQuaternion(this.Q);
-    A.set(0, 1.12, 0);
+    A.set(0, tall, 0);
     c.body.localToWorld(A);
     f.up.set(0, 1, 0).applyQuaternion(this.Q);
     this.P2.set(
-      Math.sin(side) * 3.1,
+      Math.sin(side) * far,
       0.42 + 0.05 * Math.sin(now * 2),
-      Math.cos(side) * 3.1,
+      Math.cos(side) * far,
     ).applyQuaternion(this.Q);
     f.position.copy(A).add(this.P2);
     A.addScaledVector(f.up, 0.2);
@@ -1230,14 +1273,17 @@ export class HalleyScene {
         this.blob,
         this.court.root,
         this.fx.root,
-        this.cast.foe.root,
-        (this.face === 'dora' ? this.cast.enzo : this.cast.dora).root,
+        ...[this.cast.foe, this.cast.enzo, this.cast.dora]
+          .filter((q) => q.root !== o)
+          .map((q) => q.root),
         ...(this.cast.light ? [this.cast.light] : []),
       ],
       was = hide.map((q) => q.visible);
     for (const q of hide) q.visible = false;
     const bg = this.scene.background;
-    this.scene.background = this.flat;
+    this.scene.background = this.flat
+      .set('#39414f')
+      .lerp(K.deep[0].value as T.Color, 0.35);
     this.r.setRenderTarget(this.rt);
     this.r.render(this.scene, f);
     this.r.setRenderTarget(null);

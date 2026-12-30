@@ -424,6 +424,7 @@ export default function Page() {
         for (const k of snaps.current) k.n -= 2000;
       }
       step(g, inp);
+      scene.current?.tick(g);
       const ev = g.ev;
       if (ev.length) {
         g.ev = [];
@@ -486,6 +487,7 @@ export default function Page() {
         while (acc >= TICK) {
           acc -= TICK;
           step(g, NONE);
+          sc.tick(g);
           g.ev = [];
         }
       }
@@ -497,6 +499,7 @@ export default function Page() {
           R.acc -= TICK;
           const i = inputs.current[R.n++] ?? NONE;
           step(R.g, i);
+          sc.tick(R.g);
           for (const e of R.g.ev) {
             sc.on(e, R.g);
             if (e.type === 'boom' || e.type === 'hit') sound.current?.on(e);

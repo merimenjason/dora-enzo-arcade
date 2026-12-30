@@ -10,7 +10,10 @@ import {
   uniform,
   vec3,
   mix,
+  materialColor,
+  smoothstep,
 } from 'three/tsl';
+import { dress } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a TSL node: the types of long node chains are not worth their weight here
@@ -32,7 +35,12 @@ const edge: N = pow(
 );
 export function skin(
   col: T.ColorRepresentation,
-  o: { rough?: number; char?: boolean; lit?: boolean } = {},
+  o: {
+    rough?: number;
+    char?: boolean;
+    lit?: boolean;
+    /** glass and metal, not clay */ plain?: boolean;
+  } = {},
 ) {
   const m = new T.MeshStandardNodeMaterial({
       color: col,
@@ -41,13 +49,81 @@ export function skin(
     c = m.color,
     base: N = vec3(c.r, c.g, c.b);
   let e: N = vec3(0.85, 0.94, 1.1).mul(edge).mul(uRim);
-  if (o.char) {
-    m.colorNode = mix(base, vec3(0.03, 0.03, 0.034), uChar);
-    e = e.add(base.mul(0.12).mul(float(1).sub(uChar)));
+  if (o.plain) {
+    m.emissiveNode = e;
+    return m;
   }
   if (o.lit) e = e.add(base.mul(uLit));
-  m.emissiveNode = e;
+  if (kiln) {
+    // raw until the last blow; a habit he has borrowed shows as a wash of its owner's glaze
+    const { fire, wash, washC } = kiln,
+      g = glazeFor(c, kiln.ramp),
+      own: N = vec3(g.r, g.g, g.b),
+      d: N = mix(washC as N, own, smoothstep(0, 0.05, fire as N));
+    m.userData.glaze = g;
+    dress(m, {
+      raw: materialColor,
+      fired: (fire as N).max(wash),
+      thick: float(0.5),
+      craze: fire,
+      deep: d,
+      thin: d.mul(0.95).add(0.1),
+      crack: d.mul(0.3),
+      size: 0.33,
+      dent: 0.4,
+      gloss: 0.8,
+      glow: e,
+    });
+    return m;
+  }
+  // Dora and Enzo came out of the kiln long ago: porcelain and stoneware, thin at the edges, never cold
+  e = e.add(base.mul(o.char ? 0.13 : 0.1));
+  const { blot } = dress(m, {
+    raw: base,
+    fired: float(1),
+    thick: float(0.5),
+    craze: float(0),
+    deep: base.mul(vec3(0.86, 0.86, 0.9)),
+    thin: base.mul(1.04),
+    size: 0.3,
+    dent: 0.3,
+    gloss: 0.45,
+    glow: e,
+  });
+  if (o.char)
+    m.colorNode = mix(
+      m.colorNode as N,
+      mix(vec3(0.05, 0.035, 0.03), vec3(0.03, 0.05, 0.08), blot),
+      smoothstep(0, 0.3, (uChar as N).mul(1.3).sub(blot.mul(0.9))).mul(0.86),
+    );
   return m;
+}
+/** what a rival is fired with */
+interface Kiln {
+  fire: { value: number };
+  wash: { value: number };
+  washC: { value: T.Color };
+  ramp: [string, string, string];
+}
+let kiln: Kiln | null = null;
+/** each rival's own colours, from his darkest clay to his palest */
+export const RAMPS: Record<string, [string, string, string]> = {
+  gulp: ['#0f3a2f', '#3a9a76', '#d3ecc6'],
+  stilts: ['#15361a', '#5b8f38', '#e3e8b6'],
+  quarry: ['#17161c', '#7c3319', '#d99c70'],
+  twins: ['#0d2678', '#3a63d6', '#eef3fb'],
+  eclipse: ['#0d0f1c', '#3a3a66', '#c6d0e8'],
+  champion: ['#452006', '#b06a18', '#f2d596'],
+  tide: ['#083a50', '#1b8fac', '#f2dccb'],
+  gulp2: ['#540e34', '#b0346a', '#f4d3a2'],
+  halley: ['#8b97b4', '#e6ecf8', '#ffffff'],
+};
+function glazeFor(c: T.Color, [a, b, d]: [string, string, string]) {
+  const g = c.clone().convertLinearToSRGB(),
+    l = g.r * 0.3 + g.g * 0.59 + g.b * 0.11,
+    q = new T.Color(l < 0.57 ? a : b),
+    u = l < 0.57 ? (l - 0.3) / 0.27 : (l - 0.57) / 0.27;
+  return q.lerp(new T.Color(l < 0.57 ? b : d), clamp(u, 0, 1));
 }
 function part(
   g: T.BufferGeometry,
@@ -73,8 +149,8 @@ const joint = (p: T.Object3D, x: number, y: number, z: number) => {
   p.add(g);
   return g;
 };
-const ink = () => skin('#08090c', { rough: 0.15 }),
-  white = () => skin('#e9edf4', { rough: 0.4 });
+const ink = () => skin('#08090c', { rough: 0.12, plain: true }),
+  white = () => skin('#e9edf4', { rough: 0.25, plain: true });
 
 export interface Eye {
   e: T.Group;
@@ -138,8 +214,8 @@ export function chin(
     l = skin(belly, { char: burn }),
     pink = skin('#d2aba6', { char: burn }),
     dark = skin(new T.Color(fur).multiplyScalar(0.62), { char: burn }),
-    iris = skin(eyes, { rough: 0.12 }),
-    bright = skin('#ffffff');
+    iris = skin(eyes, { rough: 0.1, plain: true }),
+    bright = skin('#ffffff', { plain: true });
   root.rotation.order = 'YXZ';
   part(sphere, f, body, 0, 1, 0, 1, 0.98, 1);
   part(sphere, l, body, 0, 0.86, 0.32, 0.74, 0.7, 0.74);
@@ -174,15 +250,15 @@ export function chin(
   part(sphere, dark, tail, 0, 0.3, -0.22, 0.3, 0.6, 0.3);
   part(sphere, dark, tail, 0, 0.74, -0.34, 0.24, 0.4, 0.24);
   const glow = uniform(0),
-    metal = skin('#dfe4ec', { rough: 0.35 });
+    metal = skin('#dfe4ec', { rough: 0.35, plain: true });
   metal.emissiveNode = vec3(1, 0.26, 0.03).mul(glow);
   const bat = joint(body, 0, 0.95, 0),
     blade = joint(bat, 0, 0, 1.75);
   part(cyl(0.72, 0.72, 0.14, 28), metal, blade);
-  part(cyl(0.78, 0.78, 0.08, 28), skin('#555c69'), blade);
+  part(cyl(0.78, 0.78, 0.08, 28), skin('#555c69', { plain: true }), blade);
   part(
     cyl(0.09, 0.09, 1.0, 8).rotateX(Math.PI / 2),
-    skin('#3b3f49'),
+    skin('#3b3f49', { plain: true }),
     bat,
     0,
     0,
@@ -193,7 +269,7 @@ export function chin(
     const q = joint(j, 0, 0, 0);
     part(
       sphere,
-      skin('#e8edf6', { rough: 0.3 }),
+      skin('#e8edf6', { rough: 0.3, plain: true }),
       q,
       0,
       0.06,
@@ -204,7 +280,7 @@ export function chin(
     );
     part(
       new T.TorusGeometry(0.24, 0.07, 6, 14).rotateX(Math.PI / 2),
-      skin('#5a616e'),
+      skin('#5a616e', { plain: true }),
       q,
       0,
       -0.1,
@@ -978,7 +1054,14 @@ function comet(): Rig {
     },
   };
 }
-export function rig(id: string): Rig {
+export function rig(id: string): Rig & { kiln: Kiln } {
+  const k: Kiln = {
+    fire: uniform(0),
+    wash: uniform(0),
+    washC: uniform(new T.Color('#fff')),
+    ramp: RAMPS[id] ?? RAMPS.gulp,
+  };
+  kiln = k;
   const r =
     id === 'gulp'
       ? toad()
@@ -997,8 +1080,9 @@ export function rig(id: string): Rig {
                   : id === 'gulp2'
                     ? toad(true)
                     : comet();
+  kiln = null;
   r.root.scale.setScalar(r.k);
-  return r;
+  return { ...r, kiln: k };
 }
 export const REST: Pose = {
   t: 0,

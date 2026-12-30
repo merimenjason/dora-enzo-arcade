@@ -22,6 +22,7 @@ import {
   clamp,
   lerp,
   look,
+  RAMPS,
   rig,
   uChar,
   uLit,
@@ -29,6 +30,7 @@ import {
   type Pose,
   type Rig,
 } from './halley-figures.js';
+import { RIVALS, WHOSE } from './halley-rivals.js';
 import { bake, type Court } from './halley-court.js';
 import type { Fx } from './halley-fx.js';
 
@@ -80,7 +82,8 @@ export class Actors {
   readonly far = new T.Vector3(0, 3, -5);
   dora: Chin;
   enzo: Chin;
-  foe!: Rig;
+  foe!: ReturnType<typeof rig>;
+  /** beaten: seconds since the last blow, for the falling back in */ home = 0;
   /** her light, where she is not */ private twin: T.Mesh | null = null;
   private skins: { m: T.MeshStandardNodeMaterial; c: T.Color }[] = [];
   private shade = 0;
@@ -137,6 +140,7 @@ export class Actors {
     if (this.foe) this.root.remove(this.foe.root);
     this.foe = rig(id);
     this.root.add(this.foe.root);
+    this.home = 0;
     this.settle();
     if (this.twin) {
       this.root.remove(this.twin);
@@ -270,6 +274,7 @@ export class Actors {
     if (e.side === 1) this.H.cheer = 1;
     void g;
   }
+  /** he has just come down; the page listens for it */ thud = false;
   bought() {
     this.H.sqv -= 14;
     this.H.earV += 14;
@@ -1023,8 +1028,50 @@ export class Actors {
     R.move(P);
     look(R, P);
     this.far.set(x, y + 1.4, z);
-    if (over && g.loser === 1 && (g.how === 'fence' || g.how === 'burst'))
-      R.root.visible = false;
+    // ---- the kiln ----
+    const beaten = g.last && g.loser === 1 && (over || g.state === 'boom'),
+      own = R.kiln,
+      whose = g.trick && WHOSE[g.trick];
+    own.fire.value +=
+      ((beaten && (over || g.st > 0.1) ? 1 : 0) - own.fire.value) *
+      (beaten ? k(3.2) : 1);
+    // somebody else's habit on him: a wash of that one's glaze, for as long as he wears it
+    if (whose && RAMPS[whose]) own.washC.value.set(RAMPS[whose][1]);
+    own.wash.value +=
+      ((whose && whose !== RIVALS[g.who].id && !beaten ? 0.52 : 0) -
+        own.wash.value) *
+      k(6);
+    this.home = over && beaten ? this.home + dt : 0;
+    if (over && beaten && (g.how === 'fence' || g.how === 'burst')) {
+      // blown out over the hills, and back again: hard, shining, and much surprised
+      const u = this.home - 0.5,
+        h = 15 - 17 * u * u;
+      R.root.visible = u > 0;
+      const land = u - Math.sqrt(15 / 17),
+        hop = land > 0 && land < 0.5 ? 2.2 * land * (0.5 - land) * 4 : 0,
+        q =
+          land > 0
+            ? 1 - 0.45 * Math.exp(-land * 9) * Math.cos(land * 22)
+            : 1.12;
+      if (land > 0 && land - dt <= 0) {
+        fx.puff(0, 0.1, -4, 16, 0.5, 5);
+        fx.ring(0, 0.1, -4, 0.5, 4.6, 0.4, 1, 0.12);
+        court.wave(0, -4, 0.5, 13, 1.8, 1.4);
+        this.thud = true;
+      }
+      R.root.position.set(0, Math.max(0, h) + hop, -4);
+      R.root.scale.set(big / Math.sqrt(q), big * q, big / Math.sqrt(q));
+      R.root.rotation.set(0, land > 0 ? 0 : u * 7, 0);
+      R.body.rotation.set(0, 0, land > 0 ? 0 : Math.sin(u * 9) * 0.4);
+      R.body.position.set(0, R.mid, 0);
+      P.thrown = land > 0 ? 0 : 1;
+      P.sad = 0;
+      P.scared = land < 2.2 ? 1 : 0;
+      P.daze = 0;
+      R.move(P);
+      look(R, P);
+      this.far.set(0, 1.6, -4);
+    }
     void D;
     void W;
     // the moth: her light goes one way and she goes the other, dark, with her shadow at her feet

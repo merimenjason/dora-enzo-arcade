@@ -19,11 +19,14 @@ import {
   pow,
   abs,
   time,
+  positionGeometry,
+  materialColor,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, HOLE, W } from './halley-game.js';
 import { Kit, PLACES, kitSkins, type Place } from './halley-places.js';
 import { clamp, rig, TAU, type Rig } from './halley-figures.js';
+import { K, dress, setGlaze } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -49,6 +52,8 @@ interface Tile {
   toz: number;
   ch: number;
   gl: number;
+  /** how far it has been fired, and how far its crackle has spread */ fi: number;
+  cz: number;
   j: number;
   hole: boolean;
   /** how it lies when nothing has happened to it; -99: not there */ h: number;
@@ -82,8 +87,8 @@ interface Guest {
   y: number;
   vy: number;
 }
-/** a whole rig as one still shape: for whoever only sits and watches */
-export function bake(r: Rig) {
+/** a whole rig as one still shape: for whoever only sits and watches. Fired in his own colours, if he has been beaten */
+export function bake(r: Rig, fired = false) {
   r.root.updateMatrixWorld(true);
   const geos: T.BufferGeometry[] = [];
   r.root.traverse((o) => {
@@ -97,13 +102,29 @@ export function bake(r: Rig) {
     g.applyMatrix4(m.matrixWorld);
     const n = g.attributes.position.count,
       c = new Float32Array(n * 3),
-      col = (m.material as T.MeshStandardNodeMaterial).color;
+      mt = m.material as T.MeshStandardNodeMaterial,
+      own = fired ? (mt.userData.glaze as T.Color | undefined) : undefined,
+      col = own ?? mt.color,
+      gl = new Float32Array(n).fill(own ? 1 : 0);
+    g.setAttribute('aG', new T.BufferAttribute(gl, 1));
     for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3);
     g.setAttribute('color', new T.BufferAttribute(c, 3));
     geos.push(g);
   });
-  const mat = new T.MeshStandardNodeMaterial({ roughness: 0.8 });
-  mat.colorNode = vertexColor().rgb;
+  const mat = new T.MeshStandardNodeMaterial({ roughness: 0.8 }),
+    v: N = vertexColor().rgb;
+  if (!fired) mat.colorNode = v;
+  else
+    dress(mat, {
+      raw: v,
+      fired: attribute('aG', 'float'),
+      thick: float(0.5),
+      deep: v,
+      thin: v.mul(0.95).add(0.1),
+      crack: v.mul(0.3),
+      size: 0.5,
+      gloss: 0.9,
+    });
   return new T.Mesh(mergeGeometries(geos), mat);
 }
 
@@ -111,6 +132,10 @@ export class Court {
   readonly root = new T.Group();
   private tiles: T.InstancedMesh;
   private at: T.InstancedBufferAttribute;
+  private own: T.InstancedBufferAttribute;
+  private netA!: T.InstancedBufferAttribute;
+  private netF = new Float32Array(25);
+  /** the finest crackle still spreading, for the ear */ ticking = 0;
   private list: Tile[];
   private waves: Wave[] = [];
   private stones: T.InstancedMesh;
@@ -121,16 +146,14 @@ export class Court {
   place: Place = PLACES[0];
   private set = new T.Group();
   private skins = kitSkins();
-  private netSkin = new T.MeshStandardNodeMaterial({
-    color: '#c3c9d4',
-    roughness: 0.8,
-  });
+  private netSkin = new T.MeshStandardNodeMaterial({ color: '#c3c9d4' });
   private tint!: T.InstancedBufferAttribute;
   private guests: Guest[] = [];
   private row = new T.Group();
   private chair = new T.Group();
   private beam: T.Mesh;
   private uBeam = uniform(0.5);
+  private uSky: N = uniform(new T.Color());
   private streak: T.Mesh;
   private uStreak = uniform(0.3);
   private pit: T.Mesh;
@@ -166,19 +189,39 @@ export class Court {
     this.at = new T.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4);
     this.at.setUsage(T.DynamicDrawUsage);
     g.setAttribute('aT', this.at);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.88 }),
+    this.own = new T.InstancedBufferAttribute(new Float32Array(COUNT * 4), 4);
+    g.setAttribute('aJ', this.own);
+    const m = new T.MeshStandardNodeMaterial(),
+      // aT: brightness, fired, glow, crackle. aJ: which slab, of which kiln, how high it lies, whether it is a line
       aT: N = attribute('aT', 'vec4'),
+      aJ: N = attribute('aJ', 'vec4'),
       top = smoothstep(0.4, 0.8, normalLocal.y),
-      grain: N = mx_noise_float(positionWorld.mul(2.1)).mul(0.05);
-    m.colorNode = vec3(0.93, 0.97, 1.04)
-      .mul(aT.x.add(grain))
-      .mul(mix(float(0.5), float(1), top))
-      .mul(float(1).sub(aT.y.mul(0.8)));
-    const em: N = mx_noise_float(positionWorld.mul(3.1)).mul(0.5).add(0.5);
-    m.emissiveNode = vec3(1, 0.24, 0.03)
-      .mul(aT.z)
-      .mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top))
-      .add(vec3(0.5, 0.62, 0.8).mul(aT.w));
+      pg: N = positionGeometry,
+      rimE: N = smoothstep(0.24, 0.385, max(abs(pg.x), abs(pg.z))),
+      sunk: N = positionWorld.y.sub(aJ.z),
+      em: N = mx_noise_float(positionWorld.mul(3.1)).mul(0.5).add(0.5);
+    dress(m, {
+      raw: mix(vec3(0.95, 0.96, 1.0), vec3(1.05, 1.0, 0.93), aJ.x)
+        .mul(aT.x)
+        .mul(mix(float(0.5), float(1).sub(rimE.mul(0.12)), top)),
+      // down the sides it runs, and stops
+      fired: aT.y.sub(pg.y.negate().max(0).mul(0.8).mul(aJ.y.add(0.5))),
+      // thin over an edge, thick where the ground has sunk
+      thick: float(0.62)
+        .sub(rimE.mul(0.45))
+        .sub(sunk.mul(0.9))
+        .add(aJ.y.sub(0.5).mul(0.3)),
+      broad: true,
+      craze: aT.w,
+      pick: aJ.y,
+      pale: aJ.w,
+      flat: aJ.xy.mul(3.7),
+      dent: 0.6,
+      ring: true,
+      glow: vec3(1, 0.24, 0.03)
+        .mul(aT.z)
+        .mul(mix(float(2.6), em.mul(em).mul(em).mul(3.2), top)),
+    });
     this.tiles = new T.InstancedMesh(g, m, COUNT);
     this.tiles.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.tiles.frustumCulled = false;
@@ -204,12 +247,29 @@ export class Court {
         toz: 0,
         ch: 0,
         gl: 0,
+        fi: 0,
+        cz: 0,
         j: jag(i, 9301),
         hole: hyp(x, z) < HOLE + 0.25,
       };
     });
     const sg = new T.CylinderGeometry(0.17, 0.22, 0.78, 7);
     sg.translate(0, 0.39, 0);
+    this.netA = new T.InstancedBufferAttribute(this.netF, 1);
+    this.netA.setUsage(T.DynamicDrawUsage);
+    sg.setAttribute('aF', this.netA);
+    dress(this.netSkin, {
+      raw: materialColor,
+      // it runs down from the top
+      fired: (attribute('aF', 'float') as N).mul(
+        positionGeometry.y.mul(0.9).add(0.45),
+      ),
+      thick: float(0.35),
+      pale: float(0.35),
+      size: 0.7,
+      dent: 0.25,
+      ring: true,
+    });
     this.stones = new T.InstancedMesh(sg, this.netSkin, 25);
     this.stones.castShadow = this.stones.receiveShadow = true;
     this.stones.frustumCulled = false;
@@ -290,8 +350,21 @@ export class Court {
       a = new T.InstancedBufferAttribute(new Float32Array(SEATS).fill(0.5), 1);
     a.setUsage(T.DynamicDrawUsage);
     geo.setAttribute('aS', a);
-    const m = new T.MeshStandardNodeMaterial({ roughness: 0.9 });
-    m.colorNode = vertexColor().rgb.mul(attribute('aS', 'float') as N);
+    const m = new T.MeshStandardNodeMaterial(),
+      v: N = vertexColor().rgb,
+      s: N = attribute('aS', 'float');
+    dress(m, {
+      raw: v.mul(s),
+      fired: K.old.mul(smoothstep(0.1, 0.3, v.r)),
+      thick: s.mul(1.6).fract(),
+      pick: s.mul(7.3).fract(),
+      old: true,
+      size: 0.7,
+      dent: 0.18,
+      ring: true,
+      only: smoothstep(0.1, 0.3, v.r),
+      gloss: 0.8,
+    });
     const q = new T.InstancedMesh(geo, m, SEATS);
     q.frustumCulled = false;
     q.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -299,8 +372,9 @@ export class Court {
     return q;
   }
   /** the match moves to another part of the moon */
-  setPlace(n: number) {
+  setPlace(n: number, year = 1) {
     const p = PLACES[n];
+    setGlaze(n, year);
     if (this.place === p && this.set.children.length) return;
     this.place = p;
     for (const q of [...this.set.children]) {
@@ -316,6 +390,7 @@ export class Court {
     this.chair.position.set(...p.chair);
     this.beam.position.set(0, p.chair[1] + 6.1, p.chair[2] - 0.6);
     this.netSkin.color.set(p.net[0]);
+    this.uSky.value.set(p.sky);
     this.orb.visible = !!p.orb;
     if (p.orb) {
       this.orb.position.set(p.orb[0], p.orb[1], -165);
@@ -326,7 +401,9 @@ export class Court {
         o = t.in ? [p.court(t.x, t.z, j), 0] : p.off(t.x, t.z, j);
       t.base = t.line ? 0.82 : o ? o[0] : 0;
       t.h = t.line ? 0 : o ? o[1] : -99;
+      this.own.array.set([t.j, jag(i, 4481), t.h, t.line ? 1 : 0], i * 4);
     });
+    this.own.needsUpdate = true;
     const [lo, hi, size, tall] = p.crowd;
     this.seats = p.seats().slice(0, SEATS) as Seat[];
     this.seats.forEach((t, i) => {
@@ -364,6 +441,35 @@ export class Court {
       );
       c.set([b * 0.85, b * 0.92, b], i * 3);
     }
+    // the sky is painted, darkest overhead, with dust in it and a pale edge along the hills
+    const dm = new T.MeshBasicNodeMaterial({
+        side: T.BackSide,
+        fog: false,
+        depthWrite: false,
+      }),
+      dir: N = positionGeometry.normalize(),
+      cloud: N = mx_noise_float(dir.mul(vec3(2.2, 4.5, 2.2)))
+        .mul(0.6)
+        .add(mx_noise_float(dir.mul(vec3(6, 11, 6)).add(4)).mul(0.4)),
+      band: N = smoothstep(
+        0.55,
+        0,
+        abs(dir.y.sub(0.3).sub(dir.x.mul(0.55)).add(cloud.mul(0.12))),
+      );
+    dm.colorNode = mix(
+      mix(this.uSky.mul(2.6).add(0.012), this.uSky, smoothstep(0, 0.34, dir.y)),
+      this.uSky.mul(0.45),
+      smoothstep(0.3, 1, dir.y),
+    ).add(
+      mix(this.uSky, vec3(0.2, 0.22, 0.3), 0.35)
+        .mul(band)
+        .mul(cloud.mul(0.9).add(0.55).max(0))
+        .mul(0.55),
+    );
+    const dome = new T.Mesh(new T.SphereGeometry(200, 40, 24), dm);
+    dome.renderOrder = -3;
+    dome.frustumCulled = false;
+    this.root.add(dome);
     g.setAttribute('position', new T.BufferAttribute(p, 3));
     g.setAttribute('color', new T.BufferAttribute(c, 3));
     const m = new T.PointsNodeMaterial({ fog: false });
@@ -501,7 +607,7 @@ export class Court {
     for (let i = 0; i < Math.min(beaten, 8); i++) {
       if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue;
       const g = new T.Group(),
-        m = bake(rig(ids[i])),
+        m = bake(rig(ids[i]), true),
         s = i === 3 ? 0.6 : 0.82;
       m.scale.setScalar(s);
       g.add(m);
@@ -516,7 +622,7 @@ export class Court {
     }
     if (halleyIn) {
       const g = new T.Group(),
-        m = bake(rig('halley'));
+        m = bake(rig('halley'), true);
       m.scale.setScalar(0.85);
       g.add(m);
       g.position.set(0, this.place.chair[1] + 1.1, this.place.chair[2] + 0.2);
@@ -558,6 +664,9 @@ export class Court {
   crater(x: number, z: number, r: number, p: number) {
     for (const t of this.list) {
       const d = hyp(t.x - x, t.z - z);
+      // what flies out of it lands further off, in drops
+      if (d < r * 3.4 && !t.hole && (t.j * 7.31) % 1 < 0.62 - d / (r * 6))
+        t.fi = Math.max(t.fi, 0.45 + 0.5 * ((t.j * 3.7) % 1));
       if (d >= r * 1.5 || t.hole) continue;
       const u = d / r;
       t.to =
@@ -569,8 +678,46 @@ export class Court {
       t.tox += ((t.z - z) / (d + 0.3)) * k;
       t.toz -= ((t.x - x) / (d + 0.3)) * k;
       t.ch = Math.max(t.ch, clamp(1.45 - u, 0, 1));
+      t.fi = Math.max(t.fi, clamp(1.6 - u, 0, 1));
+      t.cz = 0;
       t.gl = Math.max(t.gl, clamp(1.35 - u, 0, 1) * 1.4);
     }
+  }
+  /** heat that passes: slabs near it take a little glaze, and more the hotter and the lower it is */
+  heat(x: number, z: number, r: number, a: number) {
+    for (const t of this.list) {
+      const d = hyp(t.x - x, t.z - z) / r;
+      if (d < 1 && t.h > -9)
+        t.fi = Math.min(1, t.fi + a * (1 - d * d) * (0.6 + t.j * 0.8));
+    }
+    if (Math.abs(z) < r)
+      for (let i = 0; i < 25; i++) {
+        const d = hyp((i - 12) * 0.46 - x, z) / r;
+        if (d < 1)
+          this.netF[i] = Math.min(1, this.netF[i] + a * 1.6 * (1 - d * d));
+      }
+  }
+  /** one tick of the kiln: heat that passes, slabs that cool, crackle that spreads. By the clock of the rules, so a replay is exact */
+  tick(dt: number, hot: number, x: number, y: number, z: number, on: boolean) {
+    if (on) {
+      const w = Math.max(0, hot - 0.16) / (1 + Math.max(0, y - 1.2) * 0.35);
+      if (w > 0) this.heat(x, z, 0.9 + hot * 0.9, w * 3.4 * dt);
+    }
+    const cool = 1 - Math.exp(-0.62 * dt);
+    let n = 0;
+    for (const t of this.list) {
+      t.gl -= t.gl * cool;
+      if (t.gl < 0.3 && t.fi > 0.3 && t.cz < 1) {
+        t.cz = Math.min(1, t.cz + dt * (0.1 + 0.14 * t.j));
+        n++;
+      }
+    }
+    this.ticking = n;
+  }
+  /** how much of the court has colour, 0 to 1 */
+  share() {
+    const q = this.list.filter((t) => t.in && !(this.hole && t.hole));
+    return q.reduce((a, t) => a + (t.fi > 0.45 ? 1 : 0), 0) / q.length;
   }
   jump(x: number, z: number, p: number) {
     for (const s of this.seats) {
@@ -585,24 +732,30 @@ export class Court {
     this.hole = hole;
     this.waves = [];
     for (const t of this.list) {
-      Object.assign(t, { to: 0, tox: 0, toz: 0, ch: 0, gl: 0 });
+      Object.assign(t, { to: 0, tox: 0, toz: 0, ch: 0, gl: 0, fi: 0, cz: 0 });
       if (hole && t.hole) {
         t.to = -3.2 - t.j;
         t.tox = (t.j - 0.5) * 0.6;
       }
     }
     this.pit.visible = hole;
+    this.netF.fill(0);
+    this.ticking = 0;
   }
   state() {
-    return this.list.map((t) => [t.to, t.tox, t.toz, t.ch, t.gl]);
+    return [
+      ...this.list.map((t) => [t.to, t.tox, t.toz, t.ch, t.gl, t.fi, t.cz]),
+      [...this.netF],
+    ];
   }
   restore(s: number[][]) {
     this.list.forEach((t, i) => {
-      [t.to, t.tox, t.toz, t.ch, t.gl] = s[i];
+      [t.to, t.tox, t.toz, t.ch, t.gl, t.fi, t.cz] = s[i];
       t.y = t.to;
       t.tx = t.tox;
       t.tz = t.toz;
     });
+    this.netF.set(s[COUNT]);
     this.waves = [];
   }
   update(
@@ -620,15 +773,13 @@ export class Court {
     this.waves = this.waves.filter((w) => w.t < w.life);
     const rum = hot > 0.6 && flying ? (hot - 0.6) * 0.05 : 0,
       a = this.at.array as Float32Array,
-      k = 1 - Math.exp(-14 * adt),
-      cool = 1 - Math.exp(-0.55 * adt);
+      k = 1 - Math.exp(-14 * adt);
     S.set(1, 1, 1);
     for (let i = 0; i < COUNT; i++) {
       const t = this.list[i];
       t.y += (t.to - t.y) * k;
       t.tx += (t.tox - t.tx) * k;
       t.tz += (t.toz - t.tz) * k;
-      t.gl += (t.ch * 0.16 - t.gl) * cool;
       const y = this.lift(t.x, t.z),
         y2 = y ? this.lift(t.x + 0.4, t.z) - y : 0,
         y3 = y ? this.lift(t.x, t.z + 0.4) - y : 0;
@@ -649,12 +800,13 @@ export class Court {
       this.tiles.setMatrixAt(i, M);
       const o = i * 4;
       a[o] = t.base;
-      a[o + 1] = t.ch;
+      a[o + 1] = t.fi;
       a[o + 2] = t.gl;
-      a[o + 3] = 0;
+      a[o + 3] = t.cz;
     }
     this.tiles.instanceMatrix.needsUpdate = true;
     this.at.needsUpdate = true;
+    this.netA.needsUpdate = true;
     for (let i = 0; i < 25; i++) {
       const x = (i - 12) * 0.46,
         y = this.lift(x, 0),
