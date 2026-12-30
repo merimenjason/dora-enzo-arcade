@@ -6,12 +6,14 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { DS, HALF, NEAR, SIDE, abs, clamp, grow, hump, lipY, place, smooth, spot, type Spot } from './teeth-road.js';
 import { slipAngle } from './teeth-car.js';
 import { carSpot, type Ev, type Game } from './teeth-game.js';
-import { SERPENTS, type Who } from './teeth-world.js';
+import { CAST, SERPENTS, type Who } from './teeth-world.js';
 import { EMBER, GOLD, POSES, carFig, gaze, kitOf, type Kit } from './teeth-figures.js';
 import { rivalFig, type RivalFig } from './teeth-cast.js';
 import { sheetFull, sheetTexture } from './teeth-wood.js';
 import { Skin, plateY } from './teeth-skin.js';
 import { HAZE, Sky } from './teeth-sky.js';
+import { Throat } from './teeth-throat.js';
+import { buildAll, drawn } from './teeth-warm.js';
 import { Eye } from './teeth-camera.js';
 import { Bits } from './teeth-bits.js';
 import { Her, basis } from './teeth-head.js';
@@ -20,7 +22,7 @@ import { Bench } from './teeth-bench.js';
 import type { Rival } from './teeth-rivals.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
-const { positionGeometry, vec3, float, mix, smoothstep, pass } = TSL as N,
+const { positionGeometry, vec3, float, mix, smoothstep, pass, max, dot, normalize, normalView } = TSL as N,
   V3 = THREE.Vector3,
   PI = Math.PI,
   ek = (k: number, dt: number) => 1 - Math.exp(-k * dt),
@@ -43,6 +45,7 @@ export class TeethScene {
   eye = new Eye();
   private S = new THREE.Scene();
   private skin: Skin;
+  private throat: Throat;
   private sky: Sky;
   private sun = new THREE.DirectionalLight('#cfdcff', 3.2);
   private fill = new THREE.HemisphereLight('#8fb0ee', '#5a4a4c', 1.2);
@@ -70,6 +73,10 @@ export class TeethScene {
   private sq = 0;
   private sqV = 0;
   private low = 0;
+  /** what it is like outside: on the last road the morning has come by the time they are out of her throat */
+  private outLow: N = (TSL as N).uniform(0);
+  private outDay: N = (TSL as N).uniform(0);
+  private dawn = 0;
   private day = 0;
   private em = 0;
   private es = 0;
@@ -111,11 +118,25 @@ export class TeethScene {
     c.far = 420;
     S.add(sun, sun.target, fill);
     this.skin = new Skin(S);
-    this.sky = new Sky(S, this.skin.uLow, this.skin.uDay);
+    this.throat = new Throat(S, this.skin);
+    this.sky = new Sky(S, this.outLow, this.outDay);
     // a little of their own light, so that the two of them are never lost in the dark
     this.kit = kitOf((m) => {
       (m as N).emissiveNode = (TSL as N).texture(sheetTexture()).rgb.mul(mix(0.2, 0.34, this.skin.uLow));
     });
+    // Dora and Enzo carry a small warm lamp's worth of light on the side you see them from, so that white is white and grey is grey
+    const key = max(0, dot(normalView, normalize(vec3(-0.35, 0.62, 0.7)))),
+      duo: Kit = {
+        ...this.kit,
+        soft: kitOf((m) => {
+          const c = (TSL as N).texture(sheetTexture()).rgb;
+          // more for what is pale than for what is grey, so that the two are never the same
+          (m as N).emissiveNode = c
+            .mul(c.g.mul(1.15).add(0.12))
+            .mul(mix(float(0.2).add(key.mul(0.6)), float(0.12), this.skin.uDay))
+            .mul(vec3(1.12, 1, 0.84));
+        }).soft,
+      };
     this.her = new Her(S, this.kit);
     this.glow = new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.7) });
     const flameM: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
@@ -125,7 +146,7 @@ export class TeethScene {
       .sub(smoothstep(0.45, 1, y))
       .mul(0.95);
     this.flame = flameM;
-    this.car = carFig(S, this.kit, flameM);
+    this.car = carFig(S, duo, flameM);
     this.car.root.add(this.fire);
     S.add(this.wick);
     this.fire.position.set(0, 0.7, 3.9);
@@ -196,6 +217,7 @@ export class TeethScene {
       }
     }
     this.skin.lay(g.b, look);
+    this.throat.lay(t);
     this.sky.uDeck.value = this.deck;
     this.sky.plant(P, t.n, this.deck, g.index);
     this.eye.reset(g.h);
@@ -204,7 +226,7 @@ export class TeethScene {
     this.wick.intensity = 0;
     this.bits.clear();
     this.her.reset(g.race.serpent);
-    this.low = 0;
+    this.low = this.dawn = 0;
     this.day = g.race.day ? 1 : 0;
     this.ride.pose = { ...POSES.wait };
     this.spinA = 0;
@@ -216,18 +238,37 @@ export class TeethScene {
   }
   /** draw everything once so that nothing has to be built in the middle of a race */
   async warm(g: Game) {
+    const rest = () => new Promise((k) => setTimeout(k));
     this.setGame(g);
-    this.bits.warm(true);
-    this.her.warm(true);
-    this.ghost.root.visible = true;
-    await this.R.compileAsync(this.S, this.eye.cam);
-    for (let i = 0; i < 4; i++) {
-      await new Promise(requestAnimationFrame);
-      this.render(0.001, 1);
-      this.bits.warm(i < 2);
+    // everybody who can turn up later is made now, while there is only a word on the page
+    for (const w of Object.keys(CAST) as Who[]) {
+      this.fig(w);
+      await rest();
     }
-    this.her.warm(false);
-    this.ghost.root.visible = false;
+    for (let i = 0; i < SERPENTS.length; i++) {
+      this.her.reset(i);
+      await rest();
+    }
+    this.her.reset(g.race.serpent);
+    const all = (on: boolean) => {
+        this.bits.warm(on);
+        this.her.warm(on);
+        this.skin.warm(on, SERPENTS[g.race.serpent].fin);
+        this.throat.show(on);
+        this.ghost.root.visible = on;
+        for (const [w, f] of this.figs) f.root.visible = on || g.race.foes.includes(w);
+      },
+      draw = () => {
+        this.pipe.render();
+      };
+    this.render(0.001, 1, false);
+    all(true);
+    await buildAll(this.R, draw);
+    draw();
+    all(false);
+    // and the picture itself, really drawn, before anybody is told that it is ready
+    this.render(0.001, 1);
+    await drawn(this.R);
     this.was = this.now = null;
     this.tick = -1;
   }
@@ -246,7 +287,7 @@ export class TeethScene {
   }
 
   // ---------------------------------------------------------------- one frame. a is how far between the last tick and the next
-  render(dt: number, a = 1) {
+  render(dt: number, a = 1, show = true) {
     const g = this.game;
     if (!g) return;
     const { I, skin, eye } = this,
@@ -284,6 +325,8 @@ export class TeethScene {
     }
     skin.send(b);
     skin.uS.value = I.S;
+    skin.uD.value = -I.d * SIDE;
+    this.throat.show(!!t.tags.throat && !(g.fly && g.stateT > 0.35));
     skin.uT.value = g.time;
     skin.uRoar.value += ((g.rearing && b.amp < 1 ? 1 : 0) + (g.chase?.on ? 0.25 : 0) - skin.uRoar.value) * ek(3, dt);
     const wantStreak = flying ? 0 : (clamp((g.vd - 58) / 45, 0, 1) + (g.boost > 0 ? 0.35 : 0) + g.tow * 0.3) * (eye.wild ? 1 : 0.7);
@@ -297,9 +340,9 @@ export class TeethScene {
     if (flying) eye.leap(g, dt, now);
     else eye.follow(g, { S: I.S, d: I.d, psi: I.psi, h: I.h, b: I.b, u: I.u, lift: lift + lipY(I.d) * 0.6 }, dt, now);
     if (!flying) eye.walk(this.F, Math.min(dt || 0.016, 0.05), now);
-    this.bits.tick(dt, eye.cam.position);
+    this.bits.tick(dt, eye.cam.position, this.A.set(0, 0.9, 0).applyQuaternion(this.car.root.quaternion).add(this.car.root.position));
     this.light(g, dt);
-    this.pipe.render();
+    if (show) this.pipe.render();
   }
   private light(g: Game, dt: number) {
     const { sun, fill, skin, eye } = this,
@@ -312,16 +355,21 @@ export class TeethScene {
     this.day += ((g.race.day || (g.race.chase && g.fly) ? 1 : 0) - this.day) * ek(1.2, dt);
     skin.uLow.value = this.low * (g.race.day ? 0.8 : 1);
     skin.uDay.value = this.day;
+    this.dawn += ((throat && (g.fly || g.S > throat[0] + 14) ? 1 : 0) - this.dawn) * ek(1.6, dt);
+    const out = Math.max(this.day, this.dawn),
+      dark = this.low * (1 - this.dawn);
+    this.outLow.value = dark * (g.race.day ? 0.8 : 1);
+    this.outDay.value = out;
     // going through the clouds the air thickens but the road stays in sight, 140 m of it at the worst
     const thick = SERPENTS[g.race.serpent].deck === 'mid' ? clamp(1 - abs(dy) / 34, 0, 1) : 0,
       fog = this.S.fog as THREE.Fog;
     fog.color
       .copy(HAZE.night)
-      .lerp(HAZE.day, this.day)
-      .lerp(HAZE.low, this.low)
+      .lerp(HAZE.day, out)
+      .lerp(HAZE.low, dark)
       .lerp(HAZE.cloud, thick * 0.6);
     fog.near = 160 - 125 * thick;
-    fog.far = (1500 - this.low * 800) * (1 - thick) + 330 * thick;
+    fog.far = (1500 - dark * 800) * (1 - thick) + 330 * thick;
     sun.intensity = 4.1 - this.low * 2.9 + this.day * 0.9;
     sun.color.copy(MOON).lerp(SUN, this.day);
     fill.intensity = 1.5 - this.low * 0.7 + this.day * 0.5;
@@ -414,13 +462,14 @@ export class TeethScene {
         ss = I.S - Math.cos(I.psi) * 1.2 + Math.sin(I.psi) * lx;
       this.skin.skid(w, ss, sx, slide || (ground && g.boostT > 0 && g.boostT < 0.25), g.time);
     }
-    this.em += dt * (slide ? 130 + scream * 110 : wet && ground ? 26 : 0);
+    this.em += dt * (slide ? 84 + scream * 60 : wet && ground ? 26 : 0);
     while (this.em > 1) {
       this.em--;
       const w = R0() < 0.5 ? -1 : 1,
         p = world(w * 0.98, 0.25, 1.45),
-        k = 0.88,
-        o = -g.drift * -(5 + R0() * 9) + (R0() - 0.5) * 3,
+        // out to the side and left behind, never up between you and the car
+        k = 0.66 + R0() * 0.14,
+        o = g.drift * (8 + R0() * 13) + (R0() - 0.5) * 4,
         up = 1 + R0() * 4 + (wet ? 3 : 0);
       this.bits.spawn(this.bits.smoke, {
         ...p,
@@ -434,18 +483,18 @@ export class TeethScene {
       });
     }
     if (g.drift && ground && g.tier) {
-      this.es += dt * (30 + g.tier * 45 + scream * 90);
+      this.es += dt * (24 + g.tier * 26 + scream * 40);
       while (this.es > 1) {
         this.es--;
         const w = R0() < 0.5 ? -1 : 1,
           p = world(w, 0.12, 1.3),
           u = 4 + R0() * 6 + g.tier * 2,
-          o = (R0() - 0.5) * 9 + g.drift * 3;
+          o = (R0() - 0.5) * 6 + g.drift * (6 + R0() * 9);
         this.bits.spawn(this.bits.hot, {
           ...p,
-          vx: vx * 0.72 + F.nx * u + F.bx * o,
-          vy: vy * 0.72 + F.ny * u + F.by * o,
-          vz: vz * 0.72 + F.nz * u + F.bz * o,
+          vx: vx * 0.62 + F.nx * u + F.bx * o,
+          vy: vy * 0.62 + F.ny * u + F.by * o,
+          vz: vz * 0.62 + F.nz * u + F.bz * o,
           r: 0.07 + g.tier * 0.035,
           life: 0.25 + R0() * 0.25,
           sx: 0.022,
@@ -524,7 +573,7 @@ export class TeethScene {
     // whoever comes past right where the eye is would fill the whole picture: for that moment he is not drawn
     if (
       g.state === 'play' &&
-      this.A.set(q.x + q.nx * 1.4, q.y + q.ny * 1.4, q.z + q.nz * 1.4).distanceToSquared(this.eye.cam.position) < 15
+      this.A.set(q.x + q.nx * 1.4, q.y + q.ny * 1.4, q.z + q.nz * 1.4).distanceToSquared(this.eye.cam.position) < 36 * r.k.size
     )
       f.root.visible = false;
     f.wheels.forEach((w, k) => {

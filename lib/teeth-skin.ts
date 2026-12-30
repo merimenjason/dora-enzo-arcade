@@ -124,6 +124,8 @@ export class Skin {
   uCold: N = uniform(1);
   uStreak: N = uniform(0);
   uHead: N = uniform(1e6);
+  /** how far across the car is, in metres: its lamps shine down the road from there */
+  uD: N = uniform(0);
   private uN: N = uniform(100);
   private uRip: N = uniformArray(
     Array.from({ length: 6 }, () => new THREE.Vector4(-999, 1, 0, 0)),
@@ -192,7 +194,7 @@ export class Skin {
     return o;
   }
   /** give a material a place on the road: p = (along, across, above), nm = the normal in the same terms */
-  private onRoad(m: N, p: N, nm?: N, lean?: N) {
+  onRoad(m: N, p: N, nm?: N, lean?: N) {
     const n = this.frN(p.x),
       b = this.frB(p.x),
       t = cross(n, b);
@@ -273,9 +275,21 @@ export class Skin {
       lowEdge = edge.mul(uLow).mul(0.55),
       belly = smoothstep(-3, -8, q.z).mul(rim);
     mat.roughnessNode = C.rough;
-    // a little of its own light, so that no side of her is ever black
+    // a little of its own light, so that no side of her is ever black. The road has more of it, and the car's two lamps on top:
+    // whichever way she has rolled, the grain and the bands are there to steer by
+    const dx = q.x.sub(this.uS),
+      lamps = smoothstep(-2, 14, dx)
+        .mul(exp(max(0, dx.sub(10)).div(-46)))
+        .mul(exp(pow(q.y.sub(this.uD).div(max(0, dx).mul(0.13).add(4.5)), 2).negate())),
+      night = uDay.oneMinus(),
+      // what is pale already needs less of it: the dots stay dots and never burn out
+      pale = smoothstep(0.05, 0.6, base.g).mul(0.72).oneMinus();
     mat.emissiveNode = base
-      .mul(mix(vec3(0.05, 0.075, 0.13), vec3(0.05, 0.05, 0.05), uDay))
+      .mul(
+        mix(vec3(0.05, 0.075, 0.13), vec3(0.05, 0.05, 0.05), uDay)
+          .add(vec3(0.95, 1.08, 1.4).mul(road.mul(night)).mul(pale))
+          .add(vec3(2.5, 2.05, 1.35).mul(lamps.mul(night).mul(road.mul(0.75).add(0.25)).mul(pale))),
+      )
       .add(gold.mul(gl.mul(C.glow).add(lowEdge).add(vein.mul(1.5)).add(belly.mul(0.6))));
     return mat;
   }
@@ -362,10 +376,14 @@ export class Skin {
       vec3(normalGeometry.z, normalGeometry.x, normalGeometry.y),
     );
     m.colorNode = woodC(varying(vec3(positionGeometry.x.mul(0.4).add(positionGeometry.y.mul(0.6)), positionGeometry.z.mul(3), 0)).xy);
+    // down her throat the ribs catch the fire as you go by, the near ones most
+    const d = i.x.sub(this.uS),
+      lit = varying(exp(pow(d.sub(8).div(34), 2).negate()));
     m.emissiveNode = gold
       .mul(varying(this.glow(i.x)))
       .mul(0.9)
-      .add(0.03);
+      .add(0.03)
+      .add(m.colorNode.mul(this.uLow).mul(vec3(0.13, 0.1, 0.09).add(vec3(0.62, 0.38, 0.2).mul(lit))));
     return m;
   }
   private dotMat() {
@@ -408,7 +426,11 @@ export class Skin {
         max(0, float(1).sub(uT.sub(i.w).mul(3.4))).mul(2.2),
         hit,
       );
-    this.onRoad(m, vec3(i.x.add(p.z), i.y.add(p.x.mul(k)), i.z.add(1).add(p.y.mul(k))));
+    // once you are through, the wire thins away to nothing before the eye, which is a few metres behind, gets there
+    const wire = smoothstep(-4.5, -0.5, i.x.sub(this.uS)),
+      mid = p.xy.normalize().mul(5.6),
+      xy = mid.add(p.xy.sub(mid).mul(wire)).mul(k);
+    this.onRoad(m, vec3(i.x.add(p.z.mul(wire)), i.y.add(xy.x), i.z.add(1).add(xy.y)));
     m.colorNode = gold.mul(varying(hit).mul(1.4).add(1.3));
     return m;
   }
@@ -532,6 +554,21 @@ export class Skin {
     this.add(inst(new THREE.PlaneGeometry(1, 1), 190, [['aI', new Float32Array(a), 4]]), m, false, false);
   }
 
+  /** all four of her at once, so that the next one is ready before you are */
+  warm(on: boolean, kind: Kind) {
+    for (const k of Object.keys(this.skins) as Kind[]) {
+      const s = this.skins[k],
+        f = this.fins[k];
+      if (on && k !== kind) {
+        if (!s.geometry.attributes.aM) s.geometry = this.skins[kind].geometry.clone();
+        if (!f.geometry.attributes.aI) f.geometry = inst(finGeo(k), 1, [['aI', new Float32Array([-900, 1, 0.01, 0]), 4]]);
+      }
+      s.visible = f.visible = on || k === kind;
+    }
+    if (on && !this.lamps.geometry.attributes.aI)
+      this.lamps.geometry = inst(ball(1, 10), 1, [['aI', new Float32Array([-900, 1, 0, 0]), 4]]);
+    this.lamps.visible = on || kind === 'lamp';
+  }
   /** a new road: everything on it is laid out again; no shader changes, so nothing stutters */
   lay(b: Body, look: Serpent) {
     const { t } = b,
@@ -614,7 +651,7 @@ export class Skin {
               kind === 'spiral'
                 ? 0.42 + 0.34 * (0.5 + 0.5 * Math.sin(s * 0.055 + (k > 0 ? PI : 0))) + (t.wall[(s / DS) | 0] ? 0.2 : 0)
                 : (0.85 + rnd() * 0.45) * (kind === 'plate' ? 0.62 : 1) * (kind === 'rag' ? (i % 5 === 0 ? 1.12 : 0.72) : 1);
-          if (!near(s)) a.push(s + (k > 0 ? gap * 0.27 : 0), k, grow * size, rnd());
+          if (!near(s) && !(t.tags.throat && s > t.tags.throat[0])) a.push(s + (k > 0 ? gap * 0.27 : 0), k, grow * size, rnd());
         }
       swap(this.fins[kind], inst(geo, a.length / 4, [['aI', new Float32Array(a), 4]]));
       if (kind === 'lamp') swap(this.lamps, inst(ball(1, 10), a.length / 4, [['aI', new Float32Array(a), 4]]));
@@ -622,7 +659,10 @@ export class Skin {
     {
       const throat = t.tags.throat,
         a: number[] = [];
-      for (let i = 0; i < n - 1; i++) if (t.arch[i] && i % (throat && i * DS > throat[0] ? 3 : 6) === 0) a.push(i * DS, 0.9 + rnd() * 0.2);
+      for (let i = 0; i < n - 1; i++) {
+        const deep = throat && i * DS > throat[0];
+        if (deep ? i * DS < t.len - 14 && i % 3 === 0 : t.arch[i] && i % 6 === 0) a.push(i * DS, deep ? 1.06 : 0.9 + rnd() * 0.2);
+      }
       if (!a.length) a.push(-999, 0);
       swap(this.arches, inst(new THREE.TorusGeometry(1, 0.055, 6, 26, PI), a.length / 2, [['aI', new Float32Array(a), 2]]));
     }
