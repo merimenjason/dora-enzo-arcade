@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   BRACE,
+  BURST,
   NONE,
   PLANT,
   SPLIT,
@@ -12,6 +13,9 @@ import {
   gated,
   has,
   landing,
+  lesson,
+  limit,
+  shot,
   shows,
   step,
   weakAim,
@@ -170,7 +174,7 @@ test('a high ball smashed is quicker than one played, and a low one smashed goes
   }
   assert.equal(T.true.kind, 'smash');
   assert.ok(T.true.T < T.false.T * 0.7);
-  const l = create(4, 0);
+  const l = create(4, 1);
   assert.ok(
     until(
       l,
@@ -186,7 +190,7 @@ test('a high ball smashed is quicker than one played, and a low one smashed goes
   assert.ok(l.b.f.high);
 });
 test('a dive reaches what running cannot', () => {
-  const g = create(4, 0);
+  const g = create(4, 1);
   until(
     g,
     (q) => q.b.f?.by === 1,
@@ -442,6 +446,197 @@ test('the boots throw her up, the pan drives and the heron calls, each once a po
     springs > 3 && drives > 3 && calls > 3,
     `${springs} springs, ${drives} drives, ${calls} calls`,
   );
+});
+const toRing = (g, away = 1.7, dir = [1, 0]) => {
+  // a plain one on its way to her, and she is `away` from its ring
+  assert.ok(
+    until(
+      g,
+      (q) => q.b.f?.by === 1 && !q.b.f.high && !q.b.f.out,
+      (q) => ({ ...NONE, hit: q.state === 'serve' }),
+    ),
+  );
+  const f = g.b.f;
+  Object.assign(f, { x1: 0, z1: 5, bend: 0, T: 1.2, t: 0, kind: 'plain' });
+  g.p.x = f.x1 - dir[0] * away;
+  g.p.z = f.z1 - dir[1] * away;
+};
+test('near the ring she takes the last steps, and no arrow walks her out of it', () => {
+  for (const w of [0, 4, 8])
+    for (const [k, x, z] of [
+      ['l', -1, 0],
+      ['r', 1, 0],
+      ['u', 0, -1],
+      ['d', 0, 1],
+    ])
+      for (const from of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const g = create(6, w, {}, 0, 1),
+          key = { ...NONE, [k]: true };
+        toRing(g, 1.7, from);
+        g.b.f.dark = false;
+        const h = g.hits;
+        until(
+          g,
+          (q) => q.b.hold?.who === 0 || q.state !== 'rally',
+          () => key,
+          120,
+        );
+        assert.equal(
+          g.state,
+          'rally',
+          `${w} ${k}: a held arrow lost the point`,
+        );
+        assert.ok(g.b.hold?.who === 0 && g.hits === h + 1);
+        const m = shot(g, key);
+        until(
+          g,
+          (q) => q.b.f?.by === 0 || q.state !== 'rally',
+          () => key,
+          120,
+        );
+        const f = g.b.f;
+        assert.ok(f, 'it went over');
+        assert.deepEqual([f.ax, f.az], [x, z], 'and where the arrow says');
+        // the mark on his side told the truth, give or take a hand's breadth
+        assert.ok(
+          Math.hypot(f.x1 - m.x, f.z1 - m.z) < 0.35,
+          `mark ${m.x},${m.z} hit ${f.x1},${f.z1}`,
+        );
+      }
+});
+test('with nothing held the shot goes to the middle; a late arrival is a plain return', () => {
+  const g = create(6, 2);
+  toRing(g, 1.5);
+  until(g, (q) => q.b.f?.by === 0);
+  assert.deepEqual([g.b.f.ax, g.b.f.az], [0, 0]);
+  const l = create(6, 2);
+  toRing(l, 4.6);
+  Object.assign(l.b.f, { T: 0.56 });
+  until(
+    l,
+    (q) => q.b.f?.by === 0 || q.state !== 'rally',
+    () => ({ ...NONE, r: true }),
+  );
+  assert.equal(l.state, 'rally');
+});
+test('called for a smash, or thrown into a dive, she goes to the comet whatever is held', () => {
+  const g = create(6, 2);
+  toRing(g, 3);
+  g.b.f.high = true;
+  g.b.f.T = 1.8;
+  const key = { ...NONE, l: true };
+  step(g, { ...key, hit: true });
+  until(
+    g,
+    (q) => q.b.hold?.who === 0 || q.state !== 'rally',
+    () => key,
+  );
+  assert.ok(g.b.hold?.sm && g.b.hold.high);
+  const d = create(6, 2);
+  toRing(d, 3.1);
+  d.b.f.t = d.b.f.T - 0.2;
+  step(d, { ...key, hit: true });
+  assert.equal(d.p.st, 'dive');
+  assert.ok(d.p.dx > 0.99);
+});
+test('an arrow held through the hit does not walk her off the middle, until a new comet comes', () => {
+  const g = create(6, 2),
+    key = { ...NONE, d: true };
+  toRing(g, 1);
+  until(
+    g,
+    (q) => q.b.f?.by === 0,
+    () => key,
+  );
+  g.p.kz = 0;
+  const z = g.p.z;
+  for (let i = 0; i < 20; i++) step(g, key);
+  assert.ok(g.p.z - z < 0.3, `${g.p.z - z}`);
+  assert.ok(g.p.mute.d);
+  until(
+    g,
+    (q) => q.b.f?.by === 1 || q.state !== 'rally',
+    () => key,
+  );
+  assert.ok(!g.p.mute.d);
+});
+test('in the first match a miss costs nothing until she has won a point', () => {
+  const g = create(5, 0);
+  let again = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    // she serves, and then stands in the corner
+    step(g, { ...NONE, hit: g.state === 'serve', l: true, d: true });
+    for (const e of g.ev) if (e.type === 'again') again++;
+    g.ev.length = 0;
+  }
+  assert.deepEqual(g.score, [0, 0]);
+  assert.ok(again > 0);
+  g.score[0] = 1;
+  assert.ok(!lesson(g));
+  until(
+    g,
+    (q) => q.score[1] > 0,
+    (q) => ({
+      ...NONE,
+      hit: q.state === 'serve',
+      l: true,
+      d: true,
+    }),
+  );
+  assert.equal(g.score[1], 1);
+  assert.ok(!lesson(create(5, 1)) && !lesson(create(5, 0, {}, 0, 2)));
+});
+test('a flop leaves him open: the smash after it always wins', () => {
+  let n = 0;
+  for (let s = 1; s <= 30; s++) {
+    const g = create(s, 0);
+    // deep into the match, when he has saves to spend on anything else
+    g.score = [4, 4];
+    g.guts = 3;
+    const b = bot(s, SKILLS.good);
+    if (
+      !until(
+        g,
+        (q) => q.b.f?.by === 1 && q.b.f.high && q.flops > 0,
+        (q) => b(q),
+        60 * 20,
+      )
+    )
+      continue;
+    n++;
+    const key = { ...NONE, [s % 2 ? 'l' : 'r']: true };
+    g.p.x = g.b.f.x1 * 0.5;
+    g.p.z = g.b.f.z1;
+    step(g, { ...key, hit: true });
+    until(
+      g,
+      (q) => q.state !== 'rally',
+      () => key,
+      60 * 4,
+    );
+    assert.equal(g.state, 'boom', `seed ${s}`);
+    assert.equal(g.loser, 1);
+  }
+  assert.ok(n > 10, String(n));
+});
+test('the last hit before it bursts is known before it is made', () => {
+  const g = create(6, 0);
+  g.score = [1, 0];
+  toRing(g, 1);
+  g.heat = 10;
+  assert.equal(limit(g), 0);
+  g.heat = BURST - 1.5;
+  assert.equal(limit(g), 1);
+  g.heat = BURST - 0.5;
+  assert.equal(limit(g), 2);
+  until(g, (q) => q.state !== 'rally');
+  assert.equal(g.how, 'burst');
+  assert.equal(g.loser, 1);
 });
 test('a save comes back as it was, and nonsense starts fresh', () => {
   assert.equal(SAVE_KEY, 'halleys-backhand-1');

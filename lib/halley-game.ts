@@ -35,6 +35,11 @@ import {
   deep,
   beaten,
   clamp,
+  GRAB,
+  GRAB_DARK,
+  GRAB_SMASH,
+  lesson,
+  tired,
 } from './halley-state.js';
 import {
   seen,
@@ -54,6 +59,7 @@ import {
   rivalTouch,
   playerHit,
   fly,
+  hush,
 } from './halley-shots.js';
 export * from './halley-state.js';
 export * from './halley-shots.js';
@@ -233,18 +239,19 @@ export function press(g: Game, inp: Input) {
     return;
   }
   if (g.state !== 'rally' || f?.by !== 1 || p.st !== 'run') return;
-  if (f.high) {
-    if (!p.smash) {
-      p.smash = true;
-      ev(g, 'call');
-    }
-    return;
-  }
   const q = landing(f),
     left = f.T - f.t,
     dx = q.x - p.x,
     dz = q.z - p.z,
     d = hyp(dx, dz);
+  if (f.high) {
+    if (!p.smash) {
+      p.smash = true;
+      if (d <= GRAB_SMASH) take(g);
+      ev(g, 'call');
+    }
+    return;
+  }
   if (f.kind === 'heavy' || f.kind === 'backhand') {
     if (d <= reachOf(g) + 0.15) {
       if (left <= braceOf(g) && !f.spoilt) {
@@ -260,17 +267,16 @@ export function press(g: Game, inp: Input) {
       return;
     }
   }
-  if (d > reachOf(g) + (left <= PLANT + 0.04 ? STRETCH : 0)) {
+  // one she will reach on her feet needs no dive, whatever is pressed
+  const there = p.set && d - speedOf(g) * left <= reachOf(g);
+  if (!there && d > reachOf(g) + (left <= PLANT + 0.04 ? STRETCH : 0)) {
     if (f.mate) return;
-    const ix = (inp.r ? 1 : 0) - (inp.l ? 1 : 0),
-      iz = (inp.d ? 1 : 0) - (inp.u ? 1 : 0),
-      m = hyp(ix, iz),
-      at = !m || (ix * dx + iz * dz) / (m * d) > 0.2;
-    p.dx = at ? dx / d : ix / m;
-    p.dz = at ? dz / d : iz / m;
+    // always at the comet: the arrow of a moment ago does not send her the wrong way
+    p.dx = dx / d;
+    p.dz = dz / d;
     p.st = 'dive';
     p.t = 0;
-    p.bt = Math.min(DIVE.far * 1.1, at ? d : 9) / DIVE.v;
+    p.bt = Math.min(DIVE.far * 1.1, d) / DIVE.v;
     p.whiff = true;
     p.soon = left > 0.6;
     if (p.soon) ev(g, 'early');
@@ -278,12 +284,21 @@ export function press(g: Game, inp: Input) {
     ev(g, 'dive');
     return;
   }
+  // Space is not needed for these, and until she has smashed once it does no harm either
+  if (lesson(g) && !g.stats.smash) return;
   if (!p.smash) {
     p.smash = true;
     p.late = left <= PLANT + 0.04;
     ev(g, 'call', { how: 'low' });
   }
 }
+/** she has it: from here the arrows aim. What was pressed to get here was for running */
+const take = (g: Game) => {
+  if (g.p.set) return;
+  g.p.set = true;
+  g.key = { l: -9, r: -9, u: -9, d: -9 };
+  ev(g, 'set');
+};
 export function dora(g: Game, inp: Input, dt: number) {
   const p = g.p,
     b = g.b,
@@ -295,6 +310,18 @@ export function dora(g: Game, inp: Input, dt: number) {
     dz = q ? q.z - p.z : 0,
     dist = hyp(dx, dz);
   p.plant = false;
+  for (const k of ['l', 'r', 'u', 'd'] as const) if (!inp[k]) p.mute[k] = false;
+  if (
+    inc &&
+    p.st === 'run' &&
+    g.state === 'rally' &&
+    !inc.mate &&
+    !inc.out &&
+    // a spun one first has to show where it goes
+    !(inc.bend && bendAt(inc) < 1) &&
+    dist <= (inc.dark ? GRAB_DARK : p.smash && inc.high ? GRAB_SMASH : GRAB)
+  )
+    take(g);
   p.air = Math.max(0, p.air - dt);
   p.t += dt;
   if (p.st === 'out') return;
@@ -325,16 +352,21 @@ export function dora(g: Game, inp: Input, dt: number) {
     vx = 0;
     vz = back ? (b.hold.brace ? 1.7 : 5.5) : 1.2 + g.heat * 0.2;
   } else if (p.st === 'run') {
-    vx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
-    vz = (inp.d ? 1 : 0) - (inp.u ? 1 : 0);
+    // an arrow left over from aiming may bring her back to the middle, not away from it
+    const off = { l: p.x < 0.2, r: p.x > -0.2, u: p.z < 5.6, d: p.z > 5.2 },
+      on = (k: 'l' | 'r' | 'u' | 'd') =>
+        inp[k] && !(p.mute[k] && off[k]) ? 1 : 0;
+    vx = on('r') - on('l');
+    vz = on('d') - on('u');
     const m = hyp(vx, vz) || 1,
       sp = speedOf(g) * (p.air > 0 ? 0.4 : 1);
     vx *= sp / m;
     vz *= sp / m;
-    // once she is in the ring her feet set themselves for the last third of a second, so that the arrows can aim
-    if (inc && !inc.mate && !inc.out && dist <= reachOf(g) && left < PLANT) {
-      p.plant = true;
-      const k = Math.min(1, (1.3 * dt) / (dist || 1));
+    // the last steps are hers: straight there, and then she stands
+    if (inc && p.set) {
+      const full = speedOf(g) * (p.air > 0 ? 0.4 : 1) * dt,
+        k = Math.min(1, full / (dist || 1));
+      p.plant = dist < 0.12 || left < PLANT;
       vx = (dx * k) / dt;
       vz = (dz * k) / dt;
     }
@@ -371,7 +403,7 @@ export function foe(g: Game, dt: number) {
   }
   let gx = 0,
     gz = -5.4,
-    sp = R.speed * (1 - 0.035 * g.ease),
+    sp = R.speed * (1 - 0.035 * g.ease) * (1 - 0.45 * tired(g)),
     wait = false;
   if (mine) {
     gx = mine.x1;
@@ -490,6 +522,7 @@ export function comet(g: Game, inp: Input, dt: number) {
       if (a.z > 0) t.z = -3.4;
       fly(g, 0, 'serve', t.x * 0.75, t.z, T, arc(T), { ax: a.x, az: a.z });
       ev(g, 'hit', { who: 0, q: 2, serve: true, hits: 1, a, kind: 'serve' });
+      hush(g, inp);
       seen(g);
     } else if (g.side === 1 && g.st > 0.95 && up && p.st === 'run') {
       g.state = 'rally';
@@ -626,8 +659,21 @@ export function lands(g: Game, f: Flight) {
     enzoHit(g, true);
     return;
   }
+  if (lesson(g)) {
+    // it bounces on, slow and high, towards her: the rally is still hers
+    b2(g, f);
+    return;
+  }
   point(g, 0, f.x1, f.z1, low && d < 2.2 ? 'bury' : d < 2.3 ? 'fence' : 'pass');
 }
+const b2 = (g: Game, f: Flight) => {
+  const p = g.p,
+    x = f.x1 + (p.x - f.x1) * 0.6,
+    z = f.z1 + (p.z - f.z1) * 0.6;
+  g.b.y = 0.5;
+  fly(g, 1, 'bounce', clamp(x, -W + 1, W - 1), clamp(z, 3, D - 1.6), 1.6, 3.6);
+  ev(g, 'again', { x: f.x1, z: f.z1 });
+};
 /** Beaten for place is not beaten yet: while it is cool enough to touch he throws himself at it and up it goes. Only a hot one,
  *  a golden one or a smash gets clean past. So a point is read first, and won after */
 export const scramble = (g: Game, f: Flight, d: number) =>
@@ -635,6 +681,7 @@ export const scramble = (g: Game, f: Flight, d: number) =>
   d <
     7.4 -
       (f.drive ? 3.2 : 0) -
+      3 * tired(g) -
       Math.max(0, g.heat - 7 - 1.5 * deep(g)) * 1.05 -
       (f.gold ? 0.8 : 0);
 /** it comes down on his */
@@ -643,7 +690,8 @@ export function meets(g: Game, f: Flight) {
     R = rivalOf(g),
     d = hyp(r.x - f.x1, r.z - f.z1),
     out = r.st === 'down' || r.st === 'topple',
-    short = f.z1 > -3;
+    short = f.z1 > -3,
+    flat = r.st === 'down' && has(g, 'flop') && g.flops > 0;
   const to = (k: number, dz = 0) => {
       r.x += (f.x1 - r.x) * k;
       r.z += (f.z1 + dz - r.z) * k;
@@ -654,7 +702,8 @@ export function meets(g: Game, f: Flight) {
         rivalTouch(g, 'lunge');
         return;
       }
-      if (g.guts > 0 && !(f.drive && f.trick)) {
+      // flat on his belly he saves nothing
+      if (g.guts > 0 && !flat && !(f.drive && f.trick)) {
         g.guts--;
         g.stats.guts++;
         to(0.92);

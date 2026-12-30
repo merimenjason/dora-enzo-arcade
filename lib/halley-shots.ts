@@ -1,5 +1,8 @@
 // Halley's Backhand: every shot. Where one is aimed, how it flies, and what each habit makes of it.
 import {
+  lesson,
+  tired,
+  goldOf,
   sgn,
   years,
   SKY,
@@ -47,12 +50,34 @@ import { LAST } from './halley-rivals.js';
 // ---- aiming ----
 /** the arrow held as it leaves the bat, or tapped just before */
 export function aim(g: Game, inp: Input): Aim {
-  const on = (k: 'l' | 'r' | 'u' | 'd') =>
-    inp[k] || (g.time - g.key[k] < LATCH && g.key[k] > (g.b.f?.at ?? -9));
-  return {
-    x: ((on('r') ? 1 : 0) - (on('l') ? 1 : 0)) as Aim['x'],
-    z: on('d') ? 1 : on('u') ? -1 : 0,
-  };
+  type K = 'l' | 'r' | 'u' | 'd';
+  const tapped = (k: K) =>
+      g.time - g.key[k] < LATCH && g.key[k] > (g.b.f?.at ?? -9),
+    // what is held counts; only with nothing held does the last tap
+    axis = (a: K, b: K) =>
+      inp[a] || inp[b]
+        ? (inp[b] ? 1 : 0) - (inp[a] ? 1 : 0)
+        : (tapped(b) ? 1 : 0) - (tapped(a) ? 1 : 0);
+  return { x: axis('l', 'r') as Aim['x'], z: axis('u', 'd') as Aim['z'] };
+}
+/** where her shot will come down as things stand: the mark on his side and the hit itself both go by this */
+export function shot(g: Game, inp: Input) {
+  const p = g.p,
+    h = g.b.hold?.who === 0 ? g.b.hold : null,
+    f = g.b.f,
+    back = h && (h.from === 'heavy' || h.from === 'backhand'),
+    low = p.st === 'dive' || p.st === 'lie',
+    q = f ? landing(f) : null,
+    weak = h
+      ? h.q === 0 || (!!back && !h.brace)
+      : low && !(g.kit.boots && !p.soon && !g.sprung),
+    flub = h ? h.sm && !h.high && !h.drive : false,
+    sm = !weak && (h ? h.sm && h.high : p.smash && !!f?.high),
+    gold =
+      !weak &&
+      (h ? h.q === 2 : !low && !!q && hyp(q.x - p.x, q.z - p.z) <= goldOf(g)),
+    a: Aim = weak || flub ? { x: 0, z: 0 } : aim(g, inp);
+  return { a, weak, flub: flub && !weak, sm, gold, ...aimSpot(a, gold, sm) };
 }
 export function aimSpot(a: Aim, gold = false, smash = false) {
   return {
@@ -143,6 +168,8 @@ export function fly(
     ...o,
   };
   b.hold = null;
+  g.p.set = false;
+  if (by === 1) g.p.mute = { l: false, r: false, u: false, d: false };
 }
 /** a habit shows a little later in each point as the match goes on: rallies grow, and the tell is hidden until it is true */
 export const shows = (g: Game) =>
@@ -156,7 +183,7 @@ export const shows = (g: Game) =>
 export const arc = (T: number) => 1.9 * T * T + 0.3;
 export function heatUp(g: Game, n: number) {
   const a = g.heat;
-  g.heat = Math.min(20, g.heat + n * (1 - 0.18 * deep(g)));
+  g.heat = Math.min(lesson(g) ? 9 : 20, g.heat + n * (1 - 0.18 * deep(g)));
   g.pot += Math.round(n + Math.floor(g.heat / 3));
   g.b.r = radius(g.heat);
   HEATS.forEach((m, i) => {
@@ -306,7 +333,7 @@ export function seen(g: Game) {
     f = g.b.f!,
     side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1),
     up = r.st === 'run' && !f.high && !read(g);
-  r.react = R.react * (f.kind === 'smash' ? 0.6 : 1);
+  r.react = R.react * (f.kind === 'smash' ? 0.6 : 1) + 0.3 * tired(g);
   r.far = hyp(f.x1 - r.x, f.z1 - r.z);
   let covered = read(g);
   const undo = (type: string, st: Foe['st'], more = 0) => {
@@ -462,17 +489,16 @@ export function playerHit(g: Game, q: number) {
           : '',
   });
 }
+/** the arrow that aimed is still down: it has done its work, and does not walk her away as well */
+export const hush = (g: Game, inp: Input) => {
+  for (const k of ['l', 'r', 'u', 'd'] as const) g.p.mute[k] = inp[k];
+};
 export function playerLaunch(g: Game, inp: Input) {
   const p = g.p,
     b = g.b,
     h = b.hold!,
-    back = h.from === 'heavy' || h.from === 'backhand',
-    weak = h.q === 0 || (back && !h.brace),
-    sm = h.sm && h.high && !weak,
-    flub = h.sm && !h.high && !weak && !h.drive,
-    gold = h.q === 2 && !weak,
-    a: Aim = weak || flub ? { x: 0, z: 0 } : aim(g, inp),
-    t = aimSpot(a, gold, sm),
+    t = shot(g, inp),
+    { a, weak, flub, sm, gold } = t,
     w = weakAim(g);
   if (!weak && !flub && a.x === w.x && (a.z === w.z || !w.z)) g.stats.weak++;
   heatUp(g, 1 + (sm ? 1 : 0) + (gold ? 0.5 : 0) + (h.brace ? 1.5 : 0));
@@ -482,6 +508,8 @@ export function playerLaunch(g: Game, inp: Input) {
   p.t = weak && h.q === 0 ? DIVE.lie : 0;
   p.soon = false;
   p.air = sm ? 0.3 : 0;
+  p.set = false;
+  hush(g, inp);
   p.kz = 1.6 + g.heat * 0.35;
   b.y = Math.max(b.y, sm ? 2.6 : 0.7);
   const jx = (rnd(g) - 0.5) * 0.4,
@@ -543,6 +571,16 @@ export function playerLaunch(g: Game, inp: Input) {
     (beaten(g) || !gated(g))
   )
     g.b.f!.burst = true;
+}
+/** how near the comet is to bursting, as she is about to hit it. 2: this hit bursts it on his side. 1: his next one bursts it on
+ *  hers, so the point has to be won now. 0: neither */
+export function limit(g: Game): 0 | 1 | 2 {
+  if (g.state !== 'rally' || g.wind || g.stage > 2 || lesson(g)) return 0;
+  const by = 1 - 0.18 * deep(g),
+    hers = g.heat + by;
+  if (hers >= BURST && !read(g) && g.wild < 2 && (beaten(g) || !gated(g)))
+    return 2;
+  return hers + by >= BURST ? 1 : 0;
 }
 /** Enzo's: over her head when they play together, or the one she could not get to when she has hired him */
 export function enzoHit(g: Game, save: boolean) {
@@ -690,6 +728,8 @@ export function rivalLaunch(g: Game) {
     r.st = 'down';
     r.t = R.down * (h.how === 'flop' ? 1 - 0.3 * deep(g) : 0.6);
     if (h.how === 'flop') {
+      // flat on his belly until her answer is down
+      if (has(g, 'flop')) r.t = R.lob + 0.95;
       r.wary = 3;
       g.flops++;
     }
@@ -719,7 +759,7 @@ export function rivalLaunch(g: Game) {
     g.who === 0 &&
     g.year < 2 &&
     g.stats.high === 0 &&
-    g.hits >= 6 &&
+    g.hits >= 10 &&
     P.kind !== 'drop'
   ) {
     r.st = 'down';
@@ -735,18 +775,23 @@ export function rivalLaunch(g: Game) {
         ? 1.3
         : P.kind === 'puff'
           ? 0.84 - (read(g) ? 0.06 * Math.min(5, g.rep - 1) : 0)
-          : h.from === 'flub' && g.who > 0
-            ? 0.52 - 0.05 * Math.min(4, g.wild)
-            : dug
-              ? 0.78
-              : loose
-                ? (h.from === 'dig' ? 0.74 : 0.62) -
-                  (g.who > 0 ? 0.05 * clamp(g.wild - 1, 0, 4) : 0)
-                : h.drive
-                  ? 1.4
-                  : h.brace
-                    ? 1.06
-                    : 1) *
+          : loose && g.who < 2 && g.year < 2
+            ? // the first match: nothing comes back quicker than it went over. The second: hardly
+              g.who
+              ? 0.85
+              : 1.05
+            : h.from === 'flub' && g.who > 0
+              ? 0.52 - 0.05 * Math.min(4, g.wild)
+              : dug
+                ? 0.78
+                : loose
+                  ? (h.from === 'dig' ? 0.74 : 0.62) -
+                    (g.who > 0 ? 0.05 * clamp(g.wild - 1, 0, 4) : 0)
+                  : h.drive
+                    ? 1.4
+                    : h.brace
+                      ? 1.06
+                      : 1) *
       (shows(g) && gated(g)
         ? 1 + HELP.look * Math.min(2, g.show + (g.called ? 1 : 0))
         : 1),

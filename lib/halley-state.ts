@@ -12,6 +12,11 @@ export const RING = 1.15,
   PLANT = 0.32,
   STRETCH = 0.32,
   LATCH = 0.35;
+/** this near the ring she takes the last steps by herself and stays: from then on the arrows only aim. A comet without a ring
+ *  has to be met more closely; one that has been called for a smash is run down from further off */
+export const GRAB = 2.0,
+  GRAB_DARK = 1.35,
+  GRAB_SMASH = 3.2;
 /** no habit is shown unless there is half a second to see it in before her feet set and the arrows count */
 export const SEE = 0.52 + PLANT;
 /** a dive: how fast, how far, how long she lies there with the bat up, how long to get up */
@@ -188,6 +193,11 @@ export interface Dora extends Body {
   whiff: boolean;
   /** thrown long before it comes down: she lies there longer */ soon: boolean;
   plant: boolean;
+  /** she has it: the last steps are hers, and the arrows aim */ set: boolean;
+  /** arrows still held from aiming the last shot: they do not walk her off the middle until they are let go or a new comet comes */ mute: Record<
+    'l' | 'r' | 'u' | 'd',
+    boolean
+  >;
   serve: boolean;
   air: number;
 }
@@ -288,6 +298,7 @@ export interface Game {
   /** points to win this match */ need: number;
   /** the boots have thrown her up once in this point: that is all they do */ sprung: boolean;
   /** how often he has been undone in this point: nothing else lets the comet burst on him */ open: number;
+  /** no lesson in this match: for the tests that measure the match itself */ practised: boolean;
   /** times he will still throw himself at a lost one in this point: none early on, more as the match goes on */ guts: number;
   stats: {
     hits: number;
@@ -341,6 +352,12 @@ export const years = (g: Game) =>
     : (0.7 + 0.3 * Math.min(3, g.year - 1)) *
       (1.4 - 0.1 * g.who) *
       (rivalOf(g).grows ?? 1);
+/** the first match, until she has won a point: a miss costs nothing, the comet bounces on */
+export const lesson = (g: Game) =>
+  g.who === 0 && g.year < 2 && g.score[0] === 0 && !g.practised;
+/** and if that point is long in coming he tires, a little more every second, without a word about it */
+export const tired = (g: Game) =>
+  lesson(g) ? clamp((g.real - 20) / 15, 0, 1) : 0;
 export const easy = (g: Game) => g.year < 2 && g.who < 3;
 /** from the third match on: a rival whose habit has not been used against him gets to everything that is not smashed */
 export const gated = (g: Game) => g.who > 1 || g.year > 1;
@@ -462,6 +479,8 @@ export function create(
       whiff: false,
       soon: false,
       plant: false,
+      set: false,
+      mute: { l: false, r: false, u: false, d: false },
       serve: false,
       air: 0,
     },
@@ -510,6 +529,7 @@ export function create(
     sprung: false,
     need: RIVALS[who].need ?? 6,
     open: 0,
+    practised: false,
     guts: 0,
     stats: {
       hits: 0,

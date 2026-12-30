@@ -2,7 +2,7 @@
 // Compile first: npm run test:halley does it.
 import { create, step, NONE } from '../.checks/halley-game.js';
 import { RIVALS, SHOP } from '../.checks/halley-rivals.js';
-import { AT, AWAY, LAZY, SKILLS, bot } from '../.checks/halley-bot.js';
+import { AT, AWAY, LATE, LAZY, SKILLS, bot } from '../.checks/halley-bot.js';
 const arg = (k, d) =>
   process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const N = +arg('n', 60),
@@ -18,7 +18,15 @@ const N = +arg('n', 60),
       .map((k) => [k, true]),
   );
 export const skill = (n) =>
-  n in SKILLS ? SKILLS[n] : n === 'away' ? AWAY : n === 'at' ? AT : LAZY[n];
+  n in SKILLS
+    ? SKILLS[n]
+    : n === 'late'
+      ? LATE
+      : n === 'away'
+        ? AWAY
+        : n === 'at'
+          ? AT
+          : LAZY[n];
 export function match(w, name, seed, k = {}, lost = 0, year = 1) {
   const g = create(seed, w, k, lost, year),
     b = bot(seed, skill(name));

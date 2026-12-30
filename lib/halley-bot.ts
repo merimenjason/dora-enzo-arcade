@@ -32,6 +32,8 @@ export interface Skill {
   fix?: Aim;
   mash?: boolean;
   /** always at where he seems to be */ at?: boolean;
+  /** seconds before this player notices where Dora herself has got to: runs on with the arrow still down, and goes over to
+   *  aiming late, but then at once, as the hint says */ late?: number;
 }
 export const SKILLS: Record<string, Skill> = {
   slow: {
@@ -79,6 +81,21 @@ export const SKILLS: Record<string, Skill> = {
     brace: 0.9,
     leave: 0.9,
   },
+};
+/** a first-timer: sees late, holds on to the arrow, does what the hints say about half the time */
+export const LATE: Skill = {
+  lag: 0.4,
+  err: 0.5,
+  slack: 0.34,
+  read: 0.5,
+  away: 0.3,
+  short: 0.2,
+  smash: 0.6,
+  slip: 0.1,
+  dive: 0.2,
+  brace: 0.3,
+  leave: 0.2,
+  late: 0.35,
 };
 const base: Skill = {
   lag: 0.25,
@@ -135,8 +152,10 @@ export function bot(seed: number, P: Skill | null) {
     chosen = false,
     knew = false,
     cry = -1,
-    calls = 0;
-  const seen: { t: number; x: number; z: number }[] = [];
+    calls = 0,
+    had: number | null = null;
+  const seen: { t: number; x: number; z: number }[] = [],
+    self: { t: number; x: number; z: number }[] = [];
   return (g: Game): Input => {
     const o = { ...NONE },
       f = g.b.f,
@@ -155,6 +174,11 @@ export function bot(seed: number, P: Skill | null) {
     }
     wait = 0;
     if (!P) return o;
+    // where she is, as this player sees it
+    self.push({ t: g.time, x: p.x, z: p.z });
+    while (self.length > 1 && self[1].t <= g.time - (P.late ?? 0) / 2)
+      self.shift();
+    const me = P.late ? self[0] : p;
     const arrows = () => {
       if (pick.x < 0) o.l = true;
       if (pick.x > 0) o.r = true;
@@ -208,7 +232,7 @@ export function bot(seed: number, P: Skill | null) {
       while (seen.length > 1 && seen[1].t <= g.time - P.lag) seen.shift();
       const v = seen[0]?.t <= g.time - P.lag ? seen[0] : null,
         left = f.T - f.t,
-        d = v ? Math.hypot(v.x - p.x, v.z - p.z) : 9;
+        d = v ? Math.hypot(v.x - me.x, v.z - me.z) : 9;
       if (P.mash) {
         if (g.tick % 9 === 0) o.hit = true;
       }
@@ -228,8 +252,8 @@ export function bot(seed: number, P: Skill | null) {
           if (d < reachOf(g) + 0.4) tx = p.x - Math.sign(v.x);
         }
       } else {
-        tx = p.x;
-        tz = p.z;
+        tx = me.x;
+        tz = me.z;
       }
       if (
         v &&
@@ -255,7 +279,12 @@ export function bot(seed: number, P: Skill | null) {
         brace = 0;
         o.hit = true;
       }
-      if (v && left < PLANT - 0.03 && d < reachOf(g)) {
+      if (p.set) had ??= g.time;
+      else had = null;
+      // hands off the arrows once she has it, until it is time to aim; a first-timer notices late, and holds on
+      const mine = had !== null && g.time - had >= (P.late ?? 0);
+      if (mine && !P.late && left >= PLANT - 0.03) return o;
+      if (mine && (P.late || d < reachOf(g) + 0.3)) {
         if (!chosen) {
           chosen = true;
           pick = choose(g);
@@ -276,8 +305,8 @@ export function bot(seed: number, P: Skill | null) {
         return o;
       }
     }
-    const dx = tx - p.x,
-      dz = tz - p.z;
+    const dx = tx - me.x,
+      dz = tz - me.z;
     if (Math.abs(dx) > P.slack) o[dx > 0 ? 'r' : 'l'] = true;
     if (Math.abs(dz) > P.slack) o[dz > 0 ? 'd' : 'u'] = true;
     return o;
