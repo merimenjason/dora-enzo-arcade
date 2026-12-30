@@ -15,6 +15,7 @@ import {
   vec2,
   positionLocal,
   positionViewDirection,
+  positionWorld,
   dot,
   pow,
   abs,
@@ -143,6 +144,10 @@ export class HalleyScene {
   private uReach = uniform(1.15);
   private uGold = uniform(0.45);
   private uMate = uniform(0);
+  /** only a dive gets there */ private uFar = uniform(0);
+  /** the mark sits on the loose slab */ private uOn = uniform(0);
+  /** where the mark is: the arrows on the floor leave room for it */ private uAt =
+    uniform(new T.Vector2(99, 99));
   private spot: T.Mesh;
   private mark: T.Mesh;
   private uMark = uniform(0);
@@ -174,6 +179,7 @@ export class HalleyScene {
   private potN = -1;
   /** 0 to 1 over the last ten before it bursts */ private edge = 0;
   private beat = 0;
+  /** the aim mark is on the loose slab */ onSlab = false;
   /** where the aim mark is, for what the page writes beside it */
   get aimAt() {
     return this.AM;
@@ -404,8 +410,21 @@ export class HalleyScene {
         fog: false,
       }),
       gold: N = vec3(1.25, 0.72, 0.2);
-    const outer: N = band(u.uReach, float(0.09).add(u.uHeavy.mul(0.1))).mul(
-        mix(float(1), dash, max(u.uMate, u.uOut)),
+    // one that takes a dive: broad, orange, in strokes that run round it
+    const run: N = smoothstep(
+      0.3,
+      0.42,
+      ang.mul(5).add(time.mul(7)).sin().mul(0.5).add(0.5),
+    );
+    const outer: N = band(
+        u.uReach.add(u.uFar.mul(0.14)),
+        float(0.09).add(u.uHeavy.mul(0.1)).add(u.uFar.mul(0.2)),
+      ).mul(
+        mix(
+          mix(float(1), dash, max(u.uMate, u.uOut)),
+          run.mul(0.9).add(0.1),
+          u.uFar,
+        ),
       ),
       mid: N = smoothstep(u.uGold.add(0.02), u.uGold, d).mul(
         mix(float(0.3), float(0.9), u.uGo),
@@ -427,8 +446,11 @@ export class HalleyScene {
       lit: N = max(max(outer, mid), max(close, max(twin, call)));
     sm.colorNode = mix(
       mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), max(u.uMate, u.uOut)),
-      gold,
-      max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy)),
+      mix(gold, vec3(1.3, 0.36, 0.04), u.uFar),
+      max(
+        max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy)),
+        u.uFar,
+      ),
     ).mul(smoothstep(0, 0.45, max(lit, disc)));
     sm.opacityNode = max(
       max(
@@ -516,6 +538,7 @@ export class HalleyScene {
       m.opacityNode = max(bar, smoothstep(0.32, 0.42, k).mul(0.55))
         .mul(smoothstep(1, 0.93, s))
         .mul(smoothstep(0, 0.12, a).mul(smoothstep(1, 0.8, a)))
+        .mul(smoothstep(1.0, 1.25, length(positionWorld.xz.sub(this.uAt))))
         .mul(this.uWay);
       this.way = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m);
       this.way.renderOrder = 2;
@@ -528,9 +551,6 @@ export class HalleyScene {
         color: '#f2f5fa',
         roughness: 0.7,
       });
-      m.emissiveNode = vec3(0.5, 0.62, 0.85).mul(
-        time.mul(7).sin().mul(0.22).add(0.5),
-      );
       const d = new T.MeshStandardNodeMaterial({
         roughness: 0.95,
       });
@@ -540,7 +560,24 @@ export class HalleyScene {
       d.colorNode = color('#7d7466').mul(
         lump.mul(0.35).add(fine.mul(0.12)).add(0.95),
       );
-      m.colorNode = color('#f2f5fa').mul(lump.mul(0.07).add(0.97));
+      // a target, painted on it: this is what to hit
+      const rr: N = length(positionLocal.xz.div(vec2(1.2, 0.9))),
+        tgt: N = max(
+          smoothstep(0.52, 0.56, rr).mul(smoothstep(0.86, 0.82, rr)),
+          smoothstep(0.28, 0.24, rr),
+        ).mul(smoothstep(0.02, 0.06, positionLocal.y));
+      m.colorNode = mix(
+        color('#f2f5fa').mul(lump.mul(0.07).add(0.97)),
+        vec3(0.95, 0.22, 0.02),
+        tgt,
+      );
+      m.emissiveNode = mix(
+        vec3(0.5, 0.62, 0.85).mul(time.mul(7).sin().mul(0.22).add(0.5)),
+        vec3(1.0, 0.24, 0.02).mul(
+          time.mul(7).sin().mul(0.25).add(0.75).add(this.uOn),
+        ),
+        tgt,
+      );
       const q = new T.Mesh(new RoundedBoxGeometry(2.5, 0.2, 1.9, 3, 0.09), m),
         u = new T.Mesh(new RoundedBoxGeometry(2.36, 0.6, 1.76, 4, 0.22), d);
       q.position.y = 0.33;
@@ -611,7 +648,7 @@ export class HalleyScene {
   private frame() {
     const c = this.corner,
       w = c === 'card' ? 0.31 : 0.25;
-    this.uPX.value = c === 'replay' ? 0.725 : 0.018;
+    this.uPX.value = 0.018;
     this.uPW.value = w;
     this.uPH.value = (w * this.cam.aspect * 3) / 4;
     this.uPY.value = c !== 'play' ? 0.05 : 0.975 - this.uPH.value;
@@ -873,7 +910,7 @@ export class HalleyScene {
       fx = this.fx,
       C = this.court;
     if (e.side === 1)
-      fx.pay(x, how === 'sky' ? 3 : 0.8, z, Math.min(46, 4 + e.pay!));
+      fx.pay(x, how === 'sky' ? 3 : 0.8, z, Math.min(46, 4 + e.pot!));
     // on Halley's own ring nothing takes colour before the last point
     if (e.side === 1 && g.who !== LAST) C.won(g.bx, g.bz, g.need, g.last);
     else C.jump(x, z, p);
@@ -930,6 +967,39 @@ export class HalleyScene {
     }
   }
 
+  /** the comet never goes through anybody: it goes round them, and what is meant for them stops in front of them. In the rules
+   *  the two are points; here they are bodies */
+  private above = false;
+  private round(g: Game, P: T.Vector3) {
+    const b = g.b,
+      f = b.f;
+    if (b.hold?.who === 0 && this.above) P.y = Math.max(P.y, 3.35);
+    else if (!f?.high) this.above = false;
+    if (!b.vis || !f || this.show || g.state === 'boom') return;
+    const p = g.p,
+      left = f.T - f.t;
+    // she goes up for a high one, so that is where it comes to
+    if (f.by === 1 && f.high && p.smash && p.set && left < 0.45) {
+      this.above = true;
+      P.y = Math.max(P.y, 3.35 * smooth01(1.6 - (1.6 * left) / 0.45));
+    }
+    for (const [v, s, w, tall] of [
+      [g.r, 1, 0.75, 2.6],
+      [p, -1, 0.5, 1.7],
+    ] as const) {
+      if (P.y - b.r > tall || v.st === 'out' || v.st === 'down') continue;
+      if (v === p && (p.st === 'dive' || p.st === 'lie')) continue;
+      const R = w + b.r * 0.8,
+        dx = P.x - v.x,
+        dz = P.z - v.z,
+        d = hyp(dx, dz + s * 0.3);
+      if (hyp(dx, dz) >= R) continue;
+      const k = R / (d || 1);
+      P.x = v.x + dx * k;
+      P.z = v.z + (dz + s * 0.3) * k;
+    }
+  }
+
   render(g: Game, dt: number, inp: Input = NONE) {
     this.load.frame();
     this.now += dt;
@@ -945,6 +1015,7 @@ export class HalleyScene {
     // ---- the comet, its light, its tail ----
     const { P, A, comet, core } = this;
     P.set(b.x, b.y, b.z);
+    this.round(g, P);
     if (b.hold && !frozen) {
       const s = 0.03 + hot * 0.06;
       P.x += r1(s);
@@ -981,7 +1052,7 @@ export class HalleyScene {
     this.uDark.value +=
       (dark - this.uDark.value) * (1 - Math.exp(-(dark ? 14 : 30) * dt));
     const lit = 1 - this.uDark.value;
-    // the players are never lost behind it: it turns to glass in front of whoever it covers
+    // it is solid. Only a large one on its way to her turns half to glass while it hides which way he goes, or where she is
     const over = (x: number, y: number, z: number) => {
       if (!b.vis || z > comet.position.z) return 0;
       const q = this.project(x, y, z),
@@ -994,13 +1065,13 @@ export class HalleyScene {
         rr = Math.abs(e.y - k.y) + 0.035;
       return hyp((q.x - k.x) * this.cam.aspect, q.y - k.y) < rr * 1.25 ? 1 : 0;
     };
-    const see = Math.max(
-      over(g.r.x, 1.2, g.r.z),
-      over(g.r.x, 2.1, g.r.z),
-      over(p.x, 0.9, p.z),
-    );
-    this.uSee.value +=
-      (see * (b.hold ? 0.5 : 1) - this.uSee.value) * (1 - Math.exp(-14 * dt));
+    const see =
+      !f || b.r < 0.55
+        ? 0
+        : f.by === 1 && f.t > 0.22
+          ? 0.5 * Math.max(over(g.r.x, 1.2, g.r.z), over(g.r.x, 2.1, g.r.z))
+          : 0;
+    this.uSee.value += (see - this.uSee.value) * (1 - Math.exp(-14 * dt));
     uRim.value +=
       (0.14 + hot * 0.7 + this.uDark.value * 0.5 - uRim.value) *
       (1 - Math.exp(-6 * dt));
@@ -1179,6 +1250,7 @@ export class HalleyScene {
       this.uHigh.value = inc.high ? 0.6 + 0.4 * Math.sin(now * 14) : 0;
       this.uHeavy.value = heavy ? (left < BRACE ? 1.6 : 0.45) : 0;
       this.uMate.value = inc.mate ? 1 : 0;
+      this.uFar.value = inc.far && !inside ? 1 : 0;
       const out = Math.abs(q.x) > W + 0.25;
       this.uOut.value = out ? 1 : 0;
       this.uT.value =
@@ -1186,7 +1258,12 @@ export class HalleyScene {
       this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1;
     }
     const aiming =
-        (inc && p.set && p.st === 'run') ||
+        (inc &&
+          (p.st === 'run'
+            ? p.set
+            : !!g.kit.boots &&
+              !g.sprung &&
+              (p.st === 'dive' || p.st === 'lie'))) ||
         (b.hold?.who === 0 && !b.hold.crush) ||
         (g.state === 'serve' && g.side === 0 && this.view === 'play'),
       t = shot(g, inp),
@@ -1203,17 +1280,21 @@ export class HalleyScene {
     M.o += ((aiming ? 1 : 0) - M.o) * (1 - Math.exp(-(aiming ? 22 : 10) * dt));
     this.uTip.value +=
       ((aiming &&
-      this.hints &&
       g.state === 'rally' &&
-      t.a.x === weak.x &&
-      t.a.z === weak.z
+      (t.slab || (this.hints && t.a.x === weak.x && t.a.z === weak.z))
         ? 1
         : 0) -
         this.uTip.value) *
       (1 - Math.exp(-20 * dt));
     this.mark.visible = M.o > 0.02 && this.view === 'play';
     this.uMark.value = M.o;
-    this.mark.position.set(M.x, 0.07, M.z);
+    // on the slab it lies on top of it
+    this.onSlab = aiming && t.slab;
+    this.uOn.value +=
+      ((this.onSlab ? 0.8 : 0) - this.uOn.value) * (1 - Math.exp(-18 * dt));
+    this.mark.position.set(M.x, 0.07 + (this.uOn.value / 0.8) * 1.1, M.z);
+    if (aiming) this.uAt.value.set(M.x, M.z);
+    else this.uAt.value.set(99, 99);
     this.mark.scale.setScalar(
       1 + (0.05 + 0.08 * this.uTip.value) * Math.sin(now * 9),
     );

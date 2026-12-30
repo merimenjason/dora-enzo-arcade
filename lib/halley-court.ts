@@ -957,6 +957,8 @@ export class Court {
       const d = hyp(s.x - x, s.z - z);
       s.hop = d / 17;
       s.hv = (2.5 + 6 * p) * Math.max(0.2, 1.2 - d / 40) * s.k;
+      // the marsh folk have a roof over their heads
+      if (this.place.id === 'stilts') s.hv = Math.min(s.hv, 2.3);
     }
     for (const q of this.guests) q.vy = 3 + 4 * p;
     this.excite = 1;

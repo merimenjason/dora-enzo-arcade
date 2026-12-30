@@ -202,7 +202,8 @@ export function coat(
       ball: N = mix(
         lin(L.eye[1]) as N,
         lin(L.eye[0]) as N,
-        smoothstep(0.35, 1.05, r),
+        // wide pupils when she is sad: the red draws back into the dark, or the eyes look sore
+        max(smoothstep(0.35, 1.05, r), smoothstep(1.12, 1.4, g.wide).mul(0.86)),
       )
         // the lashes throw a shade over the top, and light gathers low down
         .mul(

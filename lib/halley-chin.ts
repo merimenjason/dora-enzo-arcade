@@ -96,6 +96,7 @@ export interface Chin {
   feet: Feet;
   bat: T.Group;
   blade: T.Group;
+  /** what carries the big pan */ neck: T.Group;
   springs: T.Object3D[];
   glow: { value: number };
   swing: Swing;
@@ -164,6 +165,21 @@ export function chin(name: 'dora' | 'enzo'): Chin {
     )
     .add(sphere, kit, [0, -0.3, 0], [0.12, 0.08, 0.12])
     .to(bat);
+  // the big pan's head is further out: a stouter neck and a steel collar carry it
+  const neck = joint(bat, 0, 0, 0);
+  lump()
+    .add(
+      new T.CylinderGeometry(0.1, 0.085, 0.5, 10),
+      skin('#4a3428', { plain: true }),
+      [0, 0.34, 0],
+    )
+    .add(
+      new T.CylinderGeometry(0.17, 0.125, 0.17, 12),
+      skin('#5a616e', { rough: 0.35, plain: true }),
+      [0, 0.54, 0],
+    )
+    .to(neck);
+  neck.visible = false;
   // spring boots: a shell round the sculpted foot, and three coils under it that she stands on
   const springs = ['footL', 'footR'].map((n, i) => {
     const q = joint(doll.hang(n), (i ? -1 : 1) * 0.29, -0.815, 0.05),
@@ -212,6 +228,7 @@ export function chin(name: 'dora' | 'enzo'): Chin {
     ),
     bat,
     blade,
+    neck,
     springs,
     glow,
     swing: new Swing(),
@@ -376,7 +393,7 @@ const MOOD: Record<
   glad: [0.95, 0.1, 0.5, -0.1, 1.05, 0.75, -0.2, 1],
   shock: [1, -0.1, 0, -0.1, 0.62, 1, -0.3, -0.8],
   grit: [0.32, 0.3, 0.16, 0.95, 0.95, -0.5, 0.75, -0.5],
-  sad: [0.34, 0.34, 0, -0.95, 1.15, 0.35, -0.85, -1],
+  sad: [0.34, 0.42, 0, -0.75, 1.42, 0.35, -0.85, -1],
   dizzy: [0.45, 0.06, 0, 0, 1, 0.3, -0.3, -0.7],
 };
 const A = new T.Vector3(),
@@ -687,7 +704,7 @@ export function pose(d: Chin, p: Moves) {
       i
         ? m.ty * (i > 4 ? -1.7 : 1) * 1.25 +
             p.flail * 0.2 * Math.sin(now * 15 - i)
-        : -1.05 - going * 0.25 + p.sad * -0.5,
+        : -1.05 - going * 0.25 + p.sad * -0.5 - p.dive * 0.75,
       0,
       (i ? 0.13 : 0.34) * -m.tx - m.txv * 0.007 * i + wave,
     );

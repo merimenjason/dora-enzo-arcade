@@ -123,6 +123,7 @@ export class Actors {
     up: 9,
     cheer: 0,
     spr: 9,
+    /** flat on the floor, 0 to 1 */ lay: 0,
     /** how long the comet has been on the bat */ on: 0,
   };
   private static still = (): Moves => ({
@@ -617,6 +618,7 @@ export class Actors {
           : Math.atan2(comet.x - p.x, comet.z - p.z - (alive ? 0.6 : 6)),
       cheer = 0,
       flat = 0,
+      roll = 0,
       flail = 0,
       sad = 0;
     const prep = inc && inside ? clamp(1 - left / 0.28, 0, 1) : 0;
@@ -652,24 +654,27 @@ export class Actors {
         0.08;
       yaw = Math.atan2(p.dx, p.dz);
       flat = 1;
+      // like a keeper: on her side, her face and the bat to whoever looks on
+      roll = (p.dx > 0 ? -1 : 1) * 0.95;
       if (Math.random() < 0.6) fx.puff(p.x, 0.05, p.z, 1, 0.25, 1.5);
     } else if (p.st === 'lie') {
-      const up = p.soon
-        ? soft((p.t - 0.72) / 0.22)
-        : g.kit.boots
-          ? soft((p.t - 0.1) / 0.18)
-          : soft((p.t - 0.42) / 0.2);
+      const up = g.kit.boots
+        ? soft((p.t - 0.1) / 0.18)
+        : soft((p.t - 0.42) / 0.2);
       rx = 1.38 * (1 - up);
       yaw = lerp(Math.atan2(p.dx, p.dz), yaw, up);
       flat = 1 - up;
+      roll = (p.dx > 0 ? -1 : 1) * 0.95 * (1 - up);
       sy *= 1 - 0.12 * (1 - up);
       if (p.t < 0.18) fx.puff(p.x, 0.05, p.z, 1, 0.22, 1.5);
     } else if (p.st === 'stun') {
       rz = Math.sin(now * 30) * 0.16;
       rx = 0.5 * (1 - p.t / 0.34);
     } else if (p.st === 'hit' && hold?.q === 0) {
+      // from the floor: she stays as she lies, and heaves
       rx = 1.2;
-      rz = (p.dx > 0 ? -1 : 1) * 0.4;
+      yaw = Math.atan2(p.dx, p.dz);
+      roll = (p.dx > 0 ? -1 : 1) * 1.05;
       flat = 1;
     }
     H.spr += dt * (frozen ? 0.15 : 1);
@@ -727,12 +732,19 @@ export class Actors {
     }
     const buy = H.buy < 0.5 ? Math.max(0, Math.sin(H.buy * TAU)) * 1.1 : 0;
     H.yaw = turn(H.yaw, yaw, 1 - Math.exp(-(p.st === 'out' ? 8 : 24) * dt));
+    // she turns over at her feet: flat out, it is the bat that is to be on the spot, and not her toes
+    H.lay +=
+      ((roll ? Math.min(1, flat) : 0) - H.lay) *
+      (1 - Math.exp(-(p.st === 'dive' ? 22 : 16) * dt));
+    const far = (H.lay * 1.05) / Math.max(1, Math.hypot(p.dx, p.dz));
+    x -= p.dx * far;
+    z -= p.dz * far;
     const S = 0.68,
       w = (S * wide) / Math.sqrt(sy);
     d.root.position.set(x, y + buy + court.lift(x, z), z);
     d.root.scale.set(w, S * sy, w);
     d.root.rotation.set(0, H.yaw + (H.buy < 0.5 ? H.buy * 2 * TAU : 0), 0);
-    d.body.rotation.set(rx, 0, rz);
+    d.body.rotation.set(rx, roll, rz);
     // ---- what she does with the bat, and with her face ----
     // a stroke ends on her other side, and the next one starts from there: forehand, backhand, forehand
     const swing = H.sw < 0.36 && !hold,
@@ -795,10 +807,15 @@ export class Actors {
       dive: flat,
       stance: hold?.brace || p.brace ? 1 : hold ? 0.5 : prep * 0.35,
       ear: H.ear,
-      yaw: alive ? off : 0,
-      pitch: alive
-        ? -clamp((comet.y - 1.4) / Math.max(near, 1.5), -0.35, 0.6) - rx * 0.6
-        : 0,
+      // flat out she looks along the bat, and nobody loses sight of her face
+      yaw: flat > 0.5 ? (p.dx > 0 ? -0.35 : 0.35) : alive ? off : 0,
+      pitch:
+        flat > 0.5
+          ? 0.25
+          : alive
+            ? -clamp((comet.y - 1.4) / Math.max(near, 1.5), -0.35, 0.6) -
+              rx * 0.6
+            : 0,
       mood:
         win || cheer > 0.5
           ? 'glad'
@@ -825,7 +842,11 @@ export class Actors {
     pose(d, M);
     if (g.kit.boots && run > 0.5 && !frozen && Math.random() < 0.4)
       fx.puff(p.x, 0.02, p.z, 1, 0.16, 0.8, { d: 0.4, o: 0.4 });
-    d.blade.scale.setScalar((H.sw < 0.12 ? 1.2 : 1) * (g.kit.pan ? 1.24 : 1));
+    const big = (H.sw < 0.12 ? 1.2 : 1) * (g.kit.pan ? 1.24 : 1);
+    d.blade.scale.setScalar(big);
+    // however large it is, its rim sits on the handle
+    d.blade.position.y = 0.275 + 0.775 * big + (g.kit.pan ? 0.2 : 0);
+    d.neck.visible = !!g.kit.pan;
     d.glow.value +=
       ((p.smash ? 1.5 : 0) +
         (p.brace ? 2 : 0) +
@@ -855,6 +876,23 @@ export class Actors {
       y = court.excite * Math.abs(Math.sin(now * 7)) * 0.35,
       rx = 0,
       cheer = court.excite > 0.55 ? 1 : 0;
+    // a point she has lost: a start, paws to his mouth, and his head goes down. Then he nods to her: on with it
+    const lostOne =
+        g.points.at(-1)?.w === 1 && (g.state === 'boom' || g.state === 'over'),
+      woe = lostOne ? clamp(g.st / 0.15, 0, 1) : 0,
+      nod =
+        g.points.at(-1)?.w === 1 && g.state === 'serve'
+          ? Math.max(0, 1 - g.st / 0.9)
+          : 0;
+    if (lostOne || g.state === 'serve') {
+      cheer = lostOne || nod ? 0 : cheer;
+      if (lostOne || nod) y = 0;
+    }
+    if (lostOne) rx = 0.2 * woe;
+    if (nod) {
+      rx = 0.12 + 0.16 * Math.sin(now * 13) * nod;
+      y = 0.18 * Math.abs(Math.sin(now * 9)) * nod;
+    }
     [N.sq, N.sqv] = spring(N.sq, N.sqv, 27, 0.34, dt);
     N.sw += adt;
     const last = g.b.hold?.who === 0 && g.backs >= 2;
@@ -944,7 +982,7 @@ export class Actors {
         // on the bench he has nothing in his paws
         bat: plays,
         cheer,
-        sad: g.state === 'over' && g.loser === 0 ? 1 : 0,
+        sad: lostOne ? woe : 0,
         dive: last ? 0.35 : 0,
         flail: act && N.save ? 0.3 : 0,
         stance: last ? 1 : 0,
@@ -955,10 +993,12 @@ export class Actors {
           ? 'glad'
           : last
             ? 'grit'
-            : g.state === 'boom' && g.loser === 0
-              ? 'shock'
-              : g.state === 'over' && g.loser === 0
-                ? 'sad'
+            : lostOne
+              ? g.state === 'boom' && g.st < 0.55
+                ? 'shock'
+                : 'sad'
+              : nod
+                ? 'keen'
                 : f?.doom
                   ? 'shock'
                   : 'calm',
