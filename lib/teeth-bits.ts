@@ -1,8 +1,8 @@
-// The Road Has Teeth: loose things: smoke, sparks, chips and the rings that run out from a blow.
+// The Road Has Teeth: loose things: the shavings your wheels plane off her, sparks, chips and the rings that run out from a blow.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { clamp, type Spot } from './teeth-road.js';
-import { GOLD } from './teeth-figures.js';
+import { EMBER } from './teeth-figures.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
 const { uniform, vec3 } = TSL as N,
@@ -39,6 +39,19 @@ interface Ring {
   v: number[];
 }
 
+/** a shaving: a strip of wood, rolled up */
+function curl() {
+  const g = new THREE.PlaneGeometry(1, 1, 15, 1),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) + 0.5,
+      a = u * 8.2,
+      r = 0.3 + u * 0.7;
+    p.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, p.getY(i) * 0.8 + (u - 0.5) * 0.5);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 export class Bits {
   smoke: Pool;
   hot: Pool;
@@ -62,23 +75,27 @@ export class Bits {
       return { m: q, cap, l: [], soft: isSoft };
     };
     this.smoke = pool(
-      new THREE.IcosahedronGeometry(1, 2),
-      new THREE.MeshStandardNodeMaterial({ color: '#dfe3ea', roughness: 1, emissive: '#3a3f48' }),
+      curl(),
+      new THREE.MeshStandardNodeMaterial({ color: '#ecd0a0', roughness: 0.8, emissive: '#4a3a26', side: THREE.DoubleSide }),
       380,
       false,
       true,
     );
-    this.hot = pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.9) }), 420);
+    this.hot = pool(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshBasicNodeMaterial({ color: EMBER.clone().multiplyScalar(1.25) }),
+      420,
+    );
     this.chips = pool(
       new THREE.TetrahedronGeometry(1),
-      new THREE.MeshStandardNodeMaterial({ color: '#cfd4dc', flatShading: true }),
+      new THREE.MeshStandardNodeMaterial({ color: '#dcb57c', flatShading: true }),
       90,
       true,
     );
     for (let i = 0; i < 6; i++) {
       const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
         u = uniform(0);
-      m.colorNode = vec3(GOLD.r, GOLD.g, GOLD.b).mul(2);
+      m.colorNode = vec3(1.15, 1.02, 0.78);
       m.opacityNode = u;
       const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), m);
       o.visible = false;
@@ -126,12 +143,7 @@ export class Bits {
           const l = A.length() || 1;
           Q.setFromUnitVectors(C.set(0, 0, 1), A.divideScalar(l));
           M.compose(A.set(o.x, o.y, o.z), Q, C.set(sz * 0.6, sz * 0.6, sz + Math.min(1.1, l * o.sx * 0.55) * near));
-        } else
-          M.compose(
-            A.set(o.x, o.y, o.z),
-            Q.setFromEuler(E.set(p === this.chips ? o.t * o.rx : 0, p === this.chips ? o.t * o.ry : 0, 0)),
-            C.set(sz, sz, sz),
-          );
+        } else M.compose(A.set(o.x, o.y, o.z), Q.setFromEuler(E.set(o.t * o.rx + o.r * 40, o.t * o.ry + o.r * 90, 0)), C.set(sz, sz, sz));
         p.m.setMatrixAt(k++, M);
       }
       p.l = p.l.filter((o) => o.t < o.life);

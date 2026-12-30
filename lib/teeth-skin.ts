@@ -1,11 +1,16 @@
 // The Road Has Teeth: her body, drawn. The whole serpent is still geometry in road coordinates (along, across, above); the
-// vertex shader bends it round the body the rules grew, which is handed over as a small picture of numbers each frame.
+// vertex shader bends it round the body the rules grew, which is handed over as a small picture of numbers each frame. The paint
+// itself is mixed in lib/teeth-coat.ts.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { DS, HALF, LIP, SIDE, lipY, type Body, type Track } from './teeth-road.js';
 import { SPRING } from './teeth-game.js';
 import type { Serpent } from './teeth-world.js';
-import { GOLD, ball, cyl } from './teeth-figures.js';
+import { EMBER, GOLD } from './teeth-figures.js';
+import { ball, cyl } from './teeth-wood.js';
+import { coat, finCoat, woodC, type Kind } from './teeth-coat.js';
+import { finGeo } from './teeth-fins.js';
+import { dotRow, pixel } from './teeth-paint.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node: the types of long node chains are not worth their weight here
 const {
@@ -14,6 +19,7 @@ const {
   uniformArray,
   positionGeometry,
   normalGeometry,
+  vec2,
   vec3,
   vec4,
   float,
@@ -33,6 +39,8 @@ const {
   cross,
   varying,
   textureLoad,
+  length,
+  fwidth,
   cameraViewMatrix,
   mod,
   Fn,
@@ -47,7 +55,8 @@ const PI = Math.PI,
   };
 /** the longest road there can be, in nodes */
 export const MAXN = 2600;
-const gold = vec3(GOLD.r, GOLD.g, GOLD.b);
+const gold = vec3(GOLD.r, GOLD.g, GOLD.b),
+  ember = vec3(EMBER.r, EMBER.g, EMBER.b).mul(1.1);
 export const seeded = (a: number) => () => (a = (a * 16807) % 2147483647) / 2147483647;
 export const inst = (geo: THREE.BufferGeometry, count: number, attrs: [string, Float32Array, number, boolean?][]) => {
   const q = new THREE.InstancedBufferGeometry();
@@ -81,8 +90,6 @@ export class Skin {
   uStreak: N = uniform(0);
   uHead: N = uniform(1e6);
   private uN: N = uniform(100);
-  private uLook: N = uniform(new THREE.Vector4());
-  private uShine: N = uniform(0);
   private uRip: N = uniformArray(
     Array.from({ length: 6 }, () => new THREE.Vector4(-999, 1, 0, 0)),
     'vec4',
@@ -96,8 +103,8 @@ export class Skin {
   private frame: N;
   private frN: N;
   private frB: N;
-  private skin: THREE.Mesh;
-  private fins: Record<string, THREE.Mesh>;
+  private skins: Record<Kind, THREE.Mesh>;
+  private fins: Record<Kind, THREE.Mesh>;
   private arches: THREE.Mesh;
   private dots: THREE.Mesh;
   private rings: THREE.Mesh;
@@ -128,13 +135,10 @@ export class Skin {
     this.frN = get(1, true);
     this.frB = get(2, true);
     const blank = new THREE.BufferGeometry();
-    this.skin = this.add(blank, this.skinMat());
-    this.fins = {
-      rag: this.add(blank, this.finMat('rag')),
-      spiral: this.add(blank, this.finMat('spiral')),
-      plate: this.add(blank, this.finMat('plate')),
-      lamp: this.add(blank, this.finMat('lamp')),
-    };
+    const four = (m: (k: Kind) => N) =>
+      Object.fromEntries((['rag', 'lamp', 'spiral', 'plate'] as const).map((k) => [k, this.add(blank, m(k))])) as Record<Kind, THREE.Mesh>;
+    this.skins = four((k) => this.skinMat(k));
+    this.fins = four((k) => this.finMat(k));
     this.lamps = this.add(blank, this.lampMat(), false, false);
     this.arches = this.add(blank, this.archMat());
     this.dots = this.add(blank, this.dotMat(), false, false);
@@ -153,14 +157,16 @@ export class Skin {
     return o;
   }
   /** give a material a place on the road: p = (along, across, above), nm = the normal in the same terms */
-  private onRoad(m: N, p: N, nm?: N) {
+  private onRoad(m: N, p: N, nm?: N, lean?: N) {
     const n = this.frN(p.x),
       b = this.frB(p.x),
       t = cross(n, b);
     m.positionNode = this.frame(p.x).add(b.mul(p.y)).add(n.mul(p.z));
     if (nm) {
       const w = varying(t.mul(nm.x).add(b.mul(nm.y)).add(n.mul(nm.z)));
-      m.normalNode = normalize(cameraViewMatrix.mul(vec4(w, 0)).xyz);
+      // `lean`: how the wood itself tilts here, along her and across her
+      const l = lean ? w.sub(varying(t).mul(lean.x)).sub(cross(w, varying(t)).mul(lean.y)) : w;
+      m.normalNode = normalize(cameraViewMatrix.mul(vec4(l, 0)).xyz);
     }
     return m;
   }
@@ -174,40 +180,23 @@ export class Skin {
     return a;
   }
 
-  private skinMat() {
+  private skinMat(kind: Kind) {
     const { uT, uLow, uDay } = this,
-      mat: N = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, side: THREE.DoubleSide }),
+      mat: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }),
       p: N = positionGeometry,
       breathe = sin(p.x.mul(0.017).sub(uT.mul(1.6)))
         .mul(0.05)
         .add(1),
       under = smoothstep(0.1, 3, p.z.negate());
-    this.onRoad(mat, vec3(p.x, mix(p.y, p.y.mul(breathe), under), mix(p.z, p.z.mul(breathe), under)), normalGeometry);
     const q = varying(p),
-      at = varying(attribute('aM', 'vec3')),
+      at = varying(attribute('aM', 'vec4')),
       ax = abs(q.y),
-      look = this.uLook,
-      road = float(1).sub(smoothstep(9.9, 10.3, ax)),
+      road = float(1).sub(smoothstep(9.86, 9.98, ax)),
       wet = at.x,
-      wall = at.y;
-    // plates across the road: the thing that streams past. Corkscrew's run slantwise, the Grandmother's are as long as a cart
-    const slant = q.x.add(q.y.mul(look.y)),
-      rib = smoothstep(0.42, 0.45, abs(fract(slant.div(look.x)).sub(0.5))),
-      chev = smoothstep(0.4, 0.42, fract(q.x.div(4.5).add(ax.div(9)))).mul(0.05);
-    const sc1 = fract(q.x.div(5)),
-      odd = mod(floor(q.x.div(5)), 2),
-      v = q.z.mul(0.24).add(ax.mul(0.08)).add(odd.mul(0.5)),
-      scal = smoothstep(0.1, 0.0, abs(fract(v).sub(0.5).abs().mul(1.6).add(sc1.mul(0.35)).sub(0.55)));
-    const edge = smoothstep(9.75, 9.95, ax).mul(float(1).sub(smoothstep(10.35, 10.55, ax))),
-      lipc = smoothstep(10.3, 12.5, ax);
-    const roadC = vec3(0.17, 0.18, 0.2)
-        .add(rib.mul(0.13))
-        .add(chev)
-        .mul(mix(1, 0.62, wet)),
-      flank = vec3(0.46, 0.48, 0.52)
-        .sub(scal.mul(0.2))
-        .add(lipc.mul(float(1).sub(smoothstep(13.2, 14, ax))).mul(0.16))
-        .add(wall.mul(lipc).mul(0.12));
+      wall = at.y,
+      C = coat(kind, q.x, q.y, at.w, wet, wall);
+    this.onRoad(mat, vec3(p.x, mix(p.y, p.y.mul(breathe), under), mix(p.z, p.z.mul(breathe), under)), normalGeometry, C.lean);
+    const edge = smoothstep(9.8, 9.98, ax).mul(float(1).sub(smoothstep(0.5, 0.8, at.w)));
     // the vein: a glowing line down the lowest side of a road that is rolling over
     const vx = varying(this.frB(p.x).y.mul(-3.4 * SIDE)),
       flow = sin(q.x.mul(0.22).sub(uT.mul(9)))
@@ -216,9 +205,15 @@ export class Skin {
       off = abs(q.y.sub(vx)),
       vein = at.z
         .mul(road)
-        .mul(smoothstep(2.3, 0.9, off))
+        // a bright thread down the middle, and a row of beads running along either side of it
+        .mul(
+          max(
+            smoothstep(0.95, 0.75, off),
+            dotRow(q.x.div(2.2).sub(uT.mul(5)), off.sub(1.75).div(1.5), 0.3, pixel(vec2(q.x, off)).div(1.6)),
+          ),
+        )
         .mul(flow);
-    // half the road gone: bitten edges, and her ribs glowing inside
+    // half the road gone: bitten edges, bare wood where it broke, and her ribs glowing inside
     let gone: N = float(0),
       rim: N = float(0);
     for (let i = 0; i < 8; i++) {
@@ -232,34 +227,24 @@ export class Skin {
           .sub(abs(fract(q.x.div(6.5)).sub(0.5)).mul(1.6));
       const k = min(inn, across);
       gone = max(gone, sstep(0, k));
-      rim = max(rim, smoothstep(-2.2, 0, k));
+      rim = max(rim, smoothstep(-1.7, -1.5, k));
     }
-    const base = mix(flank, roadC, road).add(edge.mul(0.5));
+    const base = mix(C.col, woodC(vec3(q.x.mul(0.05), q.y.mul(0.2), 0).xy), rim.mul(road));
     mat.colorNode = Fn(() => {
       Discard(gone.mul(sstep(-0.4, q.z)).mul(sstep(ax, 10.1)).greaterThan(0.5));
-      return base.add(rim.mul(road).mul(0.25));
+      return base;
     })();
     const gl = varying(this.glow(p.x)),
-      lowEdge = edge.mul(uLow).mul(0.9),
+      lowEdge = edge.mul(uLow).mul(0.55),
       belly = smoothstep(-3, -8, q.z).mul(rim);
-    mat.roughnessNode = mix(mix(0.82, 0.5, this.uShine), 0.2, wet.mul(road));
-    mat.emissiveNode = base.mul(mix(0.1, 0.05, uDay)).add(
-      gold.mul(
-        gl
-          .mul(
-            edge
-              .mul(2.2)
-              .add(rib.mul(road).mul(0.5))
-              .add(scal.mul(float(1).sub(road)).mul(0.6)),
-          )
-          .add(lowEdge)
-          .add(vein.mul(1.5))
-          .add(belly.mul(0.6)),
-      ),
-    );
+    mat.roughnessNode = C.rough;
+    // a little of its own light, so that no side of her is ever black
+    mat.emissiveNode = base
+      .mul(mix(vec3(0.05, 0.075, 0.13), vec3(0.05, 0.05, 0.05), uDay))
+      .add(gold.mul(gl.mul(C.glow).add(lowEdge).add(vein.mul(1.5)).add(belly.mul(0.6))));
     return mat;
   }
-  private finMat(kind: string) {
+  private finMat(kind: Kind) {
     const { uT, uS } = this,
       m: N = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, side: THREE.DoubleSide }),
       i = attribute('aI', 'vec4'),
@@ -288,9 +273,12 @@ export class Skin {
       vec3(normalGeometry.x, normalGeometry.y.mul(i.y), normalGeometry.z),
     );
     const gl = varying(this.glow(i.x)),
-      h = varying(up);
-    m.colorNode = mix(vec3(0.3, 0.32, 0.36), vec3(0.8, 0.82, 0.86), h);
-    m.emissiveNode = gold.mul(gl.mul(h).mul(1.6)).add(0.03);
+      h = varying(up),
+      f = varying(attribute('aF', 'vec4').mul(i.z)),
+      C = finCoat(kind, f.x, f.y, f.z, f.w, varying(i.w));
+    m.colorNode = C.col;
+    m.roughnessNode = C.rough;
+    m.emissiveNode = C.col.mul(vec3(0.06, 0.09, 0.15)).add(gold.mul(gl.mul(h).mul(1.1)));
     return m;
   }
   /** Low Water's lamps: what you see by when she is under */
@@ -338,7 +326,7 @@ export class Skin {
       ),
       vec3(normalGeometry.z, normalGeometry.x, normalGeometry.y),
     );
-    m.colorNode = vec3(0.7, 0.72, 0.76);
+    m.colorNode = woodC(varying(vec3(positionGeometry.x.mul(0.4).add(positionGeometry.y.mul(0.6)), positionGeometry.z.mul(3), 0)).xy);
     m.emissiveNode = gold
       .mul(varying(this.glow(i.x)))
       .mul(0.9)
@@ -360,7 +348,15 @@ export class Skin {
         hit,
       );
     this.onRoad(m, vec3(i.x.add(p.z.mul(k)), i.y.add(p.x.mul(k)), p.y.mul(k).add(0.12).add(hit.mul(age).mul(9))));
-    m.colorNode = gold.mul(varying(hit).mul(1.2).add(1.25));
+    // a brass button: a rim, a dished middle and four holes, plain gold from far off
+    const q = varying(p),
+      r = length(q.xz),
+      pw = max(length(fwidth(q.xz)), 1e-4),
+      holes = smoothstep(0.15, 0.11, length(abs(q.xz).sub(0.2))),
+      dish = smoothstep(0.66, 0.7, r).mul(smoothstep(0.8, 0.76, r)),
+      cut = max(holes.mul(0.75), dish.mul(0.42)).mul(smoothstep(0.16, 0.05, pw)),
+      lit = smoothstep(0.09, 0.1, q.y).mul(0.35).add(0.75);
+    m.colorNode = gold.mul(varying(hit).mul(1.2).add(1.35)).mul(lit).mul(cut.oneMinus());
     return m;
   }
   /** rings stand where a boosted car flies */
@@ -409,7 +405,7 @@ export class Skin {
         ),
       ),
       rim = smoothstep(0.93, 0.96, c.x);
-    m.colorNode = vec3(0.62, 0.64, 0.69).sub(arrow.mul(0.12));
+    m.colorNode = woodC(vec3(c.x.mul(1.6), c.y.mul(0.12), 0).xy).sub(arrow.mul(0.1));
     m.emissiveNode = gold.mul(arrow.mul(varying(open)).mul(0.8).add(rim.mul(1.3))).add(0.04);
     return m;
   }
@@ -450,8 +446,8 @@ export class Skin {
     });
     this.onRoad(m, positionGeometry);
     const age = varying(this.uT.sub(attribute('aT', 'float')));
-    m.colorNode = mix(gold.mul(1.7), vec3(0.02, 0.022, 0.03), max(this.uCold, smoothstep(0.02, 0.22, age)));
-    m.opacityNode = float(0.85).sub(smoothstep(1.5, 5, age).mul(0.85));
+    m.colorNode = mix(ember, vec3(0.03, 0.022, 0.018), max(this.uCold, smoothstep(0.02, 0.22, age)));
+    m.opacityNode = mix(float(0.8).sub(smoothstep(0.05, 0.5, age).mul(0.8)), float(0.6).sub(smoothstep(1.5, 5, age).mul(0.6)), this.uCold);
     this.add(g, m, false, false);
   }
   /** leave a mark under wheel w, or lift it */
@@ -513,8 +509,6 @@ export class Skin {
       };
     this.girth = look.girth;
     this.uN.value = n;
-    this.uShine.value = look.shine;
-    this.uLook.value.set(look.fin === 'plate' ? 26 : look.fin === 'lamp' ? 6 : 9, look.fin === 'spiral' ? 0.9 : 0, 0, 0);
     this.uHole.array.forEach((v: THREE.Vector4, i: number) => {
       const h = t.holes[i];
       v.set(h ? h.s0 : -999, h ? h.s1 : -998, h ? h.side : 0, 0);
@@ -541,7 +535,7 @@ export class Skin {
       const m = cols.length * 2 - 1,
         pos = new Float32Array(n * m * 3),
         nor = new Float32Array(n * m * 3),
-        mk = new Float32Array(n * m * 3),
+        mk = new Float32Array(n * m * 4),
         idx = new Uint32Array((n - 1) * (m - 1) * 6),
         soft = (a: Uint8Array, i: number) => {
           let q = 0;
@@ -562,6 +556,13 @@ export class Skin {
               .map(([x, y]) => [-x, y]),
             ...half,
           ];
+        // how far round her from the kerb, in metres: what the paint on her sides is measured by
+        const mid = (m - 1) / 2,
+          rim = mid + 3,
+          arc = new Float32Array(m);
+        for (let j = rim + 1; j < m; j++) arc[j] = arc[j - 1] + Math.hypot(full[j][0] - full[j - 1][0], full[j][1] - full[j - 1][1]);
+        for (let j = mid; j < rim; j++) arc[j] = (full[j][0] - full[rim][0]) * 0.5;
+        for (let j = 0; j < mid; j++) arc[j] = arc[m - 1 - j];
         full.forEach(([x, y], j) => {
           const under = y < 0 || Math.abs(x) > 13.5 + w * 2,
             o = (i * m + j) * 3;
@@ -575,9 +576,7 @@ export class Skin {
             l = Math.hypot(dx, dy) || 1;
           nor[o + 1] = -dy / l;
           nor[o + 2] = dx / l;
-          mk[o] = wet;
-          mk[o + 1] = w;
-          mk[o + 2] = vein;
+          mk.set([wet, w, vein, arc[j]], (i * m + j) * 4);
         });
         if (i)
           for (let j = 0; j < m - 1; j++) {
@@ -589,59 +588,18 @@ export class Skin {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('aM', new THREE.BufferAttribute(mk, 3));
+      g.setAttribute('aM', new THREE.BufferAttribute(mk, 4));
       g.setIndex(new THREE.BufferAttribute(idx, 1));
-      swap(this.skin, g);
+      for (const k in this.skins) this.skins[k as Kind].visible = false;
+      swap(this.skins[look.fin], g);
     }
-    for (const k in this.fins) this.fins[k].visible = false;
+    for (const k in this.fins) this.fins[k as Kind].visible = false;
     this.lamps.visible = false;
     {
       // fins along both edges: rags that breathe, stalks with lamps, a tight spiral of spines, or plates standing off her like roof tiles
-      const p: number[] = [],
-        tri = (...v: number[][]) => v.forEach((q) => p.push(q[1], q[0], q[2])),
-        kind = look.fin,
-        gap = { rag: 11, lamp: 24, spiral: 5.5, plate: 19 }[kind];
-      if (kind === 'plate') {
-        const q = [
-            [-1.5, -5, -0.5],
-            [-1.5, 5, -0.5],
-            [2.6, 4.2, 4.6],
-            [1.8, 0.6, 7.2],
-            [2.6, -4, 4.8],
-          ],
-          b2 = q.map(([a, c, d]) => [a - 0.8, c, d]);
-        for (const s of [q, b2]) {
-          tri(s[0], s[1], s[2]);
-          tri(s[0], s[2], s[3]);
-          tri(s[0], s[3], s[4]);
-        }
-        tri(q[2], b2[2], q[3]);
-        tri(b2[2], b2[3], q[3]);
-        tri(q[3], b2[3], q[4]);
-        tri(b2[3], b2[4], q[4]);
-      } else {
-        const w = kind === 'lamp' ? 0.42 : kind === 'spiral' ? 0.7 : 1,
-          A = [0, -1.5 * w, 0],
-          B = [0, 1.5 * w, 0],
-          C = [1.1 * w, 0.1, 0],
-          D = [-0.5 * w, 0.1, 0],
-          mid = kind === 'lamp' ? [0.4, -0.3, 3.4] : [0.7 * w, -1.4, 3.4],
-          tip = kind === 'lamp' ? [-1.7, 0.4, 6] : [0.5, -2.6, 6];
-        tri(A, C, mid);
-        tri(C, B, mid);
-        tri(B, D, mid);
-        tri(D, A, mid);
-        tri(A, mid, tip);
-        tri(C, tip, mid);
-        if (kind === 'rag') {
-          tri([0.5, 0.2, 2.6], tip, mid);
-          tri(B, mid, [0.6, -0.4, 3.6]);
-          tri(D, tip, [0.4, 0, 2.2]);
-        } else tri(B, tip, mid);
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-      geo.computeVertexNormals();
+      const kind = look.fin,
+        gap = { rag: 7.4, lamp: 24, spiral: 5.5, plate: 19 }[kind],
+        geo = finGeo(kind);
       const a: number[] = [],
         near = (s: number) => t.plates.some((q) => s > q.s0 - PLATE_LONG - 4 && s < q.s0 + 30);
       let i = 0;
@@ -651,7 +609,7 @@ export class Skin {
             size =
               kind === 'spiral'
                 ? 0.42 + 0.34 * (0.5 + 0.5 * Math.sin(s * 0.055 + (k > 0 ? PI : 0))) + (t.wall[(s / DS) | 0] ? 0.2 : 0)
-                : (0.85 + rnd() * 0.45) * (kind === 'rag' && i % 4 === 0 ? 1.55 : 1) * (kind === 'plate' ? 0.62 : 1);
+                : (0.85 + rnd() * 0.45) * (kind === 'plate' ? 0.62 : 1) * (kind === 'rag' ? (i % 5 === 0 ? 1.12 : 0.72) : 1);
           if (!near(s)) a.push(s + (k > 0 ? gap * 0.27 : 0), k, grow * size, rnd());
         }
       swap(this.fins[kind], inst(geo, a.length / 4, [['aI', new Float32Array(a), 4]]));

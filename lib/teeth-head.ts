@@ -3,7 +3,8 @@ import * as THREE from 'three/webgpu';
 import { clamp, place, smooth, spot, type Spot } from './teeth-road.js';
 import type { Game } from './teeth-game.js';
 import { SERPENTS } from './teeth-world.js';
-import { headFig } from './teeth-figures.js';
+import type { Kit } from './teeth-figures.js';
+import { headFig, type HeadFig } from './teeth-heads.js';
 
 const V3 = THREE.Vector3,
   PI = Math.PI,
@@ -24,33 +25,36 @@ interface Seen {
   roar: number;
 }
 export class Her {
-  fig: ReturnType<typeof headFig>;
+  fig!: HeadFig;
   neck: THREE.InstancedMesh;
-  light = new THREE.PointLight('#ffb040', 0, 160, 1.2);
+  private figs = new Map<string, HeadFig>();
+  light = new THREE.PointLight('#ff9a52', 0, 160, 1.2);
   private trail: THREE.Matrix4[] = [];
   private mouthT = 0;
   private A = new V3();
   private B = new V3();
   private P = spot();
-  constructor(S: THREE.Scene) {
-    this.fig = headFig(S);
+  constructor(
+    private S: THREE.Scene,
+    private kit: Kit,
+  ) {
     S.add(this.light);
-    this.neck = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(17, 17, 13, 14).rotateX(PI / 2),
-      new THREE.MeshStandardNodeMaterial({ color: '#7d8490', roughness: 0.8, flatShading: true }),
-      46,
-    );
+    this.neck = new THREE.InstancedMesh(new THREE.BufferGeometry(), kit.soft, 46);
+    this.reset(0);
     this.neck.frustumCulled = false;
-    this.neck.count = 0;
     S.add(this.neck);
   }
   reset(index: number) {
     const look = SERPENTS[index];
+    let f = this.figs.get(look.fin);
+    if (!f) this.figs.set(look.fin, (f = headFig(this.S, look.fin, this.kit)));
+    for (const q of this.figs.values()) q.head.visible = q === f;
+    this.fig = f;
+    this.neck.geometry = f.neck;
     this.trail = [];
     this.neck.count = 0;
     this.mouthT = 0;
-    this.fig.head.scale.setScalar(look.girth);
-    this.fig.lids.forEach((e) => e.scale.set(1, look.fin === 'rag' ? 0.72 : 1, 1));
+    f.head.scale.setScalar(look.girth);
   }
   letGo() {
     this.trail = [];
@@ -68,6 +72,10 @@ export class Her {
       P = this.P,
       L = this.light;
     L.intensity = 0;
+    // she blinks, slowly, and is wide awake when she is after you
+    const wide = g.race.chase && g.chase?.on ? -1.25 : { rag: -0.32, lamp: -1.1, spiral: -0.95, plate: -0.55 }[look.fin],
+      blink = smooth(0.965, 0.985, Math.sin(now * 0.9 + 1)) * (g.state === 'leap' ? 0 : 1);
+    for (const l of this.fig.lids) l.rotation.x = wide + (0.75 - wide) * blink;
     head.scale.setScalar(
       g.race.chase || g.state === 'ready' || g.state === 'play' ? sc : sc + (1 - sc) * smooth(0, 0.5, g.state === 'over' ? 1 : g.stateT),
     );
