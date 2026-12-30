@@ -1,18 +1,31 @@
 # Halley's Backhand
 
-Route `/halleys-backhand`. Grey stage: final motion and rules, grey shapes, no painting yet, not in the arcade menu. Built from 30-12-2026.
+Route `/halleys-backhand`. Rules, paint and sound done; not in the arcade menu yet. Built on 30-12-2026.
 
 A sport played on the moon with a comet that somebody caught. Every hit makes it hotter, faster and worth more. Nine rivals, each with a habit that leaves one shot open; Halley, whose backhand nobody has returned, is the last.
 
 ## Files
 
-- `lib/halley-rivals.ts`: the nine rivals and the shelf, data only.
-- `lib/halley-game.ts`: the rules. 60 ticks a second, seeded, plain-data state (a copy plays on by itself, which is how the replay works).
+- `lib/halley-rivals.ts`: the nine rivals, what each has learnt a year later, and the shelf. Data only.
+- `lib/halley-state.ts` (numbers, state, help and habits in force), `halley-shots.ts` (aim, flight, what each habit makes of a shot), `halley-game.ts` (one tick, points, and the door to the other two). 60 ticks a second, seeded, plain-data state: a copy plays on by itself, which is how the replay works.
 - `lib/halley-bot.ts`: players made of code. They act on what is drawn, late; they never read where the comet will really land.
 - `lib/halley-save.ts`: the save (`halleys-backhand-1`).
-- `lib/halley-places.ts`: the nine places: shapes, light, floor, seats.
-- `lib/halley-scene.ts` (comet, light, camera, the face panel), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` (the bodies), `halley-fx.ts` (sparks, dust, blast).
-- `lib/halley-sound.ts`, `app/halleys-backhand/`.
+- `lib/halley-clay.ts`: what everything is made of (see below).
+- `lib/halley-kit.ts` (how a place is built), `halley-places.ts` (the nine: shapes, light, floor, seats).
+- `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` and `halley-bodies.ts` (the bodies), `halley-fx.ts` (sparks, dust, blast).
+- `lib/halley-sound.ts` (instruments and calls), `halley-tunes.ts` (nine tunes, data), `app/halleys-backhand/`, `public/halley/` (tiles and clay for the cards, 0.3 MB).
+
+## Clay and glaze
+
+Everything is unfired clay until the comet's heat passes. Heat is kept for each slab in `halley-court.ts` (`fi` fired, `cz` how far the crackle has spread), driven by rule ticks and never by frames, so the replay and slow machines show the same floor. It changes no rule.
+
+- `dress(material, …)` in `halley-clay.ts` turns any material into clay: thumb marks, dust, then glaze that is thin on edges and thick in hollows, crackle, and a mirror of the comet and the sky worked out in the shader.
+- `NINE` holds a place's glazes. `vein` fills the cracks (Halley's gold), `oil` adds silver beads (the covered sun).
+- Heat is the only warm glow. A cooled pool is never lighter or warmer than a hot one.
+- A beaten rival is fired in his own colours and sits in the front row from then on.
+- The last point: `K.ring` runs out from the court and fires everything it passes in all nine colours.
+- **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw and takes the glaze of another place.
+- The pictures on the cards were painted with the Codex image tool: `rivals.webp` (nine fired over nine raw), `shelf.webp`, `clay.webp`.
 
 ## The rules in short
 
@@ -23,7 +36,10 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - Guessing his covered side is punished with a big fast one. No side is the right answer three times running (`swap`).
 - **Not yet.** As the match goes on he gets a last-ditch save or two a point (`guts` in the rivals table): he leaps at a lost one, the comet cools a little and the rally goes on. Early points have none, so rallies grow.
 - The same shot three times running is read and comes back harder (from match two). Wild smashes and digs cost more each time in a point.
-- **Help after losing** (`HELP`): each match lost in a row to the same rival takes 12% off his pace, gives more time, makes him slip now and then, shows the habit sooner, takes away last-ditch saves, and widens the moment for Space against a heavy one. One lost match counts for one and a half at Eclipse and the Champion, one and a quarter at Low Tide (`help`). Against Halley two returned backhands are enough after two losses.
+- **Help after losing.** Losing is no way round the trick. The first two matches lost in a row make the habit easier to see and to use (`show`); only from the third on does the rival slow down as well (`ease`).
+- **Heron call.** Once a point, Space as the comet flies off: he shows his habit at once. **Big pan.** Once a point, Space as it lands: a drive he cannot save.
+- No habit is shown with less than half a second to see it in before her feet set (`SEE`). Each has a pose, a sound and a mark on the floor.
+- **The second year.** After Halley the road starts again. Everybody is faster and has two habits, his own and one learnt from somebody else; caught at one, he goes over to the other. The count of matches won in a row is kept.
 - Hints: the way in is marked on the floor when she is two points behind, or after a whole point in which his habit was not found.
 - Halley at match point: nothing goes past her. Three returned backhands end it, and they are kept between tries.
 
@@ -43,35 +59,31 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 
 ## The road, by bots
 
-`npm run bot:halley` (60 roads). Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s. Tries are with help after losing and with what the shelf has sold by then. Hits a point are thirds of a casual match.
+`npm run bot:halley`. Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s, with help after losing and with what the shelf has sold by then.
 
-| | Slow, tries | Casual, tries | Good, tries | Casual match | Hits a point |
+| | Slow, tries | Slow, within three | Casual, first try | Good, first try | Casual match |
 |---|---|---|---|---|---|
-| Gulp | 1.4 | 1.0 | 1.0 | 117 s | 9.4, 10.7, 13.7 |
-| Stilts | 1.8 | 1.0 | 1.0 | 127 s | 8.5, 12.2, 14.5 |
-| Quarry | 2.0 | 1.0 | 1.0 | 122 s | 7.9, 12.7, 15.7 |
-| The Twins | 2.1 | 1.3 | 1.0 | 179 s | 14.1, 15.7, 17.1 |
-| Madam Eclipse | 2.5 | 1.3 | 1.0 | 164 s | 10.2, 13.5, 15.4 |
-| The Old Champion | 2.4 | 1.5 | 1.0 | 139 s | 9.7, 11.5, 12.3 |
-| Low Tide | 2.8 | 1.3 | 1.0 | 134 s | 8.3, 13.3, 14.6 |
-| Gulp Again | 2.6 | 1.5 | 1.0 | 145 s | 9.9, 11.5, 13.0 |
-| Halley | 2.6 | 1.6 | 1.0 | 182 s | 9.7, 12.9, 13.9 |
+| Gulp | 1.4 | 100% | 100% | 100% | 114 s |
+| Stilts | 1.9 | 100% | 100% | 100% | 118 s |
+| Quarry | 1.9 | 100% | 100% | 100% | 117 s |
+| The Twins | 2.4 | 100% | 77% | 100% | 187 s |
+| Madam Eclipse | 2.5 | 97% | 90% | 100% | 136 s |
+| The Old Champion | 2.2 | 100% | 57% | 100% | 139 s |
+| Low Tide | 2.1 | 100% | 80% | 100% | 128 s |
+| Gulp Again | 2.1 | 100% | 63% | 100% | 143 s |
+| Halley | 3.1 | 73% | 37% | 100% | 203 s |
 
-Whole road: slow 54 min, casual 30 (one in ten under 25, one in ten over 35), good 16. That counts twelve seconds a match for the replay (six, measured) and the shelf (six, a guess).
+Whole road: slow 50 minutes, casual 27 (24 to 35), good 17. That counts twelve seconds a match for the replay and the shelf.
 
 ## Pass marks
 
-`npm run test:halley` checks these on 30 seeds a rival, with some room; `--assert --n=100` was run on all nine.
+`npm run test:halley` checks these on 30 seeds a rival.
 
-- Hitting away and smashing, without the trick, wins nothing at the first go at matches 3 to 8 and 16 to 20% at Halley, against 51 to 100% for casual.
-- NOT MET after a loss: the help opens the same door. After one lost match that bot wins 100% at Quarry, 93% at the Twins, 3% at Eclipse, 55% at the Champion, 85% at Low Tide, 28% at Gulp Again and 98% at Halley; after two, 75% or more everywhere. Taking his own slips out of the help did not close it and cost the slow player the third try.
-- One habit all day (one side, middle, only short, only deep, Space hammered) wins nothing from the third match on. Always hitting at the light beats Eclipse 88% of the time, because that is her trick; aiming at Halley herself wins 23%.
-- Slow gets through any match within three tries at least 94% of the time, and through the first three within two tries 87 to 100%.
-- His trick first pays within 3 to 14 seconds (casual, median). At the Twins 56% of casual matches and 40% of slow ones see it within 20 seconds.
-- The shelf. Boots are worth 26 to 43 points of winning to a casual player. On the match after they are bought: furnace 18, hammer 12 and 21, Enzo 13 and 28, tea 9, 11 and 27, second wind 2 and 7, heron eye 0. The pan does not move the odds (minus 4 to 9); it is a different swing, used four to seven times a match, and ends about one point in a match at Stilts, Eclipse and Halley and one in five matches at Quarry and the Twins.
+- Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses; in the second year 0% everywhere.
+- NOT MET: a casual player should need 30 to 40 minutes; the bots need 27.
+- Second year, full shelf, casual: 100, 100, 87, 100, 93, 87, 20 to 35, 60, 47%. Low Tide is the hardest place in it.
 
 ## Next
 
 - No person has played it. Bots see tells after a fixed delay; they cannot say whether a tell is noticed.
-- A good player walks the road in 16 minutes and never loses: there is nothing harder for them afterwards.
-- Then the paint, the voices, and the menu entry, icon, README and changelog at release.
+- The menu entry, icon, README and changelog come at release.
