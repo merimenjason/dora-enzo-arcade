@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fifty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -157,6 +157,11 @@ Listed in arcade-menu order.
 | 145 | Merlion on Leave | `/merlion` | Splashy sandbox |
 | 146 | Black Ice | `/black-ice` | Ice-cutting action |
 | 147 | The Road Has Teeth | `/road-has-teeth` | Sky serpent racing |
+| 148 | Sunspoke | `/sunspoke` | Orbital defense |
+| 149 | Lotus Leap | `/lotus-leap` | Lily pad puzzle |
+| 150 | Claw & Current | `/claw-current` | Deep sea salvage |
+| 151 | Bao Belt | `/bao-belt` | Kitchen rush |
+| 152 | Copper Canyon | `/copper-canyon` | Mine cart runner |
 
 ## Run
 
@@ -2198,6 +2203,66 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:teeth` checks the rules and compares the steering with Kumori Pass on seven kinds of road. `npm run bot:teeth` races careful, casual and slow bots, and some with one lazy habit, over every road. `npm run test:e2e:teeth` presses real keys and every button in a muted browser.
 
 **Docs:** [Guide](docs/road-has-teeth.md), [rules](lib/teeth-game.ts), [races, parts and rivals](lib/teeth-world.ts), [the road](lib/teeth-road.ts), [picture](lib/teeth-scene.ts) and [page](app/road-has-teeth/page.tsx).
+
+### 148 · Sunspoke (`/sunspoke`)
+
+**Play:** Turn two shields around a baby sun. Catch comets on either side and time a flare to cover a wider arc. Turn either shield into the dotted impact marker. Blue comets repair the sun. Keep all four hearts for three stars.
+
+**Controls:** Left / Right rotate · Space flares. Use the corresponding touch buttons or D-pad and A/B. Escape pauses and R retries.
+
+Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge at midnight UTC. Daily scores are separate from the campaign.
+
+**Tests:** `npm run test:cabinets` includes the Sunspoke campaign in `tests/sunspoke.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
+
+**Docs:** [Guide](docs/sunspoke.md), [engine](lib/sunspoke-game.ts), [scene](lib/sunspoke-scene.ts).
+
+### 149 · Lotus Leap (`/lotus-leap`)
+
+**Play:** Cross a living pond with Dora. Sink every pad to reach Enzo. Some leaves can carry you twice. Hop one pad at a time. Dots show visits left. Reach the flower last. Solve without hints or undo for three stars.
+
+**Controls:** Arrows hop · Space hints · X undoes. Use the corresponding touch buttons or D-pad and A/B. Escape pauses and R retries.
+
+Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge at midnight UTC. Daily scores are separate from the campaign.
+
+**Tests:** `npm run test:cabinets` includes the Lotus Leap campaign in `tests/lotus-leap.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
+
+**Docs:** [Guide](docs/lotus-leap.md), [engine](lib/lotus-leap-game.ts), [scene](lib/lotus-leap-scene.ts).
+
+### 150 · Claw & Current (`/claw-current`)
+
+**Play:** Pilot a brass claw through a drifting minefield. Risk the deep pearls or string together a streak in the shallows. Tap a target or time the swing. Steer the catch past red mines on the way up. Beat the quota with four drops left for three stars.
+
+**Controls:** Space drops or recalls · Left / Right steer · X swings. Use the corresponding touch buttons or D-pad and A/B. Escape pauses and R retries.
+
+Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge at midnight UTC. Daily scores are separate from the campaign.
+
+**Tests:** `npm run test:cabinets` includes the Claw & Current campaign in `tests/claw-current.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
+
+**Docs:** [Guide](docs/claw-current.md), [engine](lib/claw-current-game.ts), [scene](lib/claw-current-scene.ts).
+
+### 151 · Bao Belt (`/bao-belt`)
+
+**Play:** Pack breakfast orders at a Singapore bao shop. Read each ticket from left to right before the baskets shift. Match the highlighted bao. Each order adds time. A wrong bun costs two seconds. Serve every ticket without a mistake for three stars.
+
+**Controls:** Left / Right choose · Space packs · X brakes for four seconds after three orders. Use the corresponding touch buttons or D-pad and A/B. Escape pauses and R retries.
+
+Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge at midnight UTC. Daily scores are separate from the campaign.
+
+**Tests:** `npm run test:cabinets` includes the Bao Belt campaign in `tests/bao-belt.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
+
+**Docs:** [Guide](docs/bao-belt.md), [engine](lib/bao-belt-game.ts), [scene](lib/bao-belt-scene.ts).
+
+### 152 · Copper Canyon (`/copper-canyon`)
+
+**Play:** Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams. Switch away from red gates. Jump over rocks. Duck under striped beams. Keep all hearts and collect 90% of the ore for three stars.
+
+**Controls:** Left / Right switch · Space jumps · Hold Down to duck. Use the corresponding touch buttons or D-pad and A/B. Escape pauses and R retries.
+
+Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge at midnight UTC. Daily scores are separate from the campaign.
+
+**Tests:** `npm run test:cabinets` includes the Copper Canyon campaign in `tests/copper-canyon.mjs`. Browser checks live in `tests/e2e/cabinets.mjs`.
+
+**Docs:** [Guide](docs/copper-canyon.md), [engine](lib/copper-canyon-game.ts), [scene](lib/copper-canyon-scene.ts).
 
 ## Validation
 

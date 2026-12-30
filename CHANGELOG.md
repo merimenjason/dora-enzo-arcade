@@ -6,6 +6,13 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Added
 
+- **Daily challenges** in the five new games change at midnight UTC. Play for a personal best without affecting campaign progress.
+- **Sunspoke** joins as game 148. Turn two shields around a baby sun. Catch comets on either side and time a flare to cover a wider arc.
+- **Lotus Leap** joins as game 149. Cross a living pond with Dora. Sink every pad to reach Enzo. Some leaves can carry you twice.
+- **Claw & Current** joins as game 150. Pilot a brass claw through a drifting minefield. Risk the deep pearls or string together a streak in the shallows.
+- **Bao Belt** joins as game 151. Pack breakfast orders at a Singapore bao shop. Read each ticket from left to right before the baskets shift.
+- **Copper Canyon** joins as game 152. Race a runaway ore cart across six desert trestles. Follow the turquoise ore, jump boulders and duck under beams.
+
 - **The Road Has Teeth** joins the arcade as game 147. The roads in the night sky are carved wooden serpents, and they bite. Race a hot rod from tail to head with Enzo hanging off the back: slide the bends, let go for a boost, win parts from the rivals you beat, and get past four heads. Twelve races, an ending, and four roads by day after it.
 
 ## 29-12-2026

@@ -160,5 +160,10 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/block-88': ['puzzle', 'cozy'],
  '/merlion': ['adventure', 'cozy'],
  '/black-ice': ['action', 'puzzle'],
+ '/sunspoke': ['action', 'arcade'],
+ '/lotus-leap': ['puzzle', 'cozy'],
+ '/claw-current': ['arcade', 'strategy'],
+ '/bao-belt': ['arcade', 'cozy'],
+ '/copper-canyon': ['action', 'sports'],
  '/road-has-teeth': ['sports', 'action'],
 };

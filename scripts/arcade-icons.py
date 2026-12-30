@@ -136,6 +136,11 @@ HIGH_RES_SINGLES = {
  'block-88': 'single-block-88.png',
  'merlion': 'single-merlion.png',
  'black-ice': 'single-black-ice.png',
+ 'sunspoke': 'single-sunspoke.png',
+ 'lotus-leap': 'single-lotus-leap.png',
+ 'claw-current': 'single-claw-current.png',
+ 'bao-belt': 'single-bao-belt.png',
+ 'copper-canyon': 'single-copper-canyon.png',
  'road-has-teeth': 'single-road-has-teeth.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
