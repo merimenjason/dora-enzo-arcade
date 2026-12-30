@@ -8,6 +8,8 @@ import {
   cameraViewMatrix,
   dot,
   float,
+  floor,
+  fract,
   length,
   max,
   mix,
@@ -18,6 +20,7 @@ import {
   pow,
   reflect,
   select,
+  sin,
   smoothstep,
   texture,
   uniform,
@@ -36,6 +39,8 @@ export type Glaze = [string, string, string];
 export interface Glazes {
   way: 'one' | 'sides' | 'many';
   of: Glaze[];
+  /** how strongly the cracks show, for cracks that are filled with something */ vein?: number;
+  /** spots of oil */ oil?: number;
 }
 export const NINE: Glazes[] = [
   // Gulp's village: celadon
@@ -53,7 +58,7 @@ export const NINE: Glazes[] = [
     ],
   },
   // under the covered sun: near black, with silver spots of oil
-  { way: 'one', of: [['#090b14', '#49536c', '#b9c8e6']] },
+  { way: 'one', oil: 1, of: [['#05060d', '#1c2438', '#7d8db0']] },
   // the Old Champion: honey, worn
   { way: 'one', of: [['#4a2a0c', '#a8803a', '#241103']] },
   // Low Tide: sea blue
@@ -68,7 +73,7 @@ export const NINE: Glazes[] = [
     ],
   },
   // Halley: white, with gold in the cracks
-  { way: 'one', of: [['#8492ae', '#ccd6e6', '#b98a2a']] },
+  { way: 'one', vein: 1, of: [['#b4c2dc', '#eef3fb', '#b87a12']] },
 ];
 /** a later year lays them out anew: nobody has the colour he had before */
 export const glazeOf = (who: number, year: number) =>
@@ -96,6 +101,8 @@ export const K = {
   crack: [col(), col(), col()],
   oDeep: col(),
   oThin: col(),
+  vein: uniform(0),
+  oil: uniform(0),
   /** 0 all one, 1 by sides, 2 every slab its own */
   way: uniform(0),
 };
@@ -124,6 +131,8 @@ export function setGlaze(who: number, year: number) {
     K.crack[i].value.set(q[2]);
   }
   K.way.value = g.way === 'one' ? 0 : g.way === 'sides' ? 1 : 2;
+  K.vein.value = g.vein ?? 0;
+  K.oil.value = g.oil ?? 0;
   K.oDeep.value.set(o.of[0][0]);
   K.oThin.value.set(o.of[0][1]);
   K.old.value = year > 1 ? 1 : 0;
@@ -356,7 +365,51 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
         .mul(0.55)
         .mul(smoothstep(0, 0.2, craze.sub(s.w.mul(0.5)).sub(0.45))),
     ).mul(near),
-    glaze: N = mix(mix(thin, deep, pool), crack, line.mul(0.72)),
+    // filled cracks are few and wide, and run on from slab to slab
+    vein: N = o.flat ? K.vein.mul(float(1).sub(all)).mul(up) : float(0),
+    filled: N = o.flat
+      ? smoothstep(0.26, 0.1, at(positionWorld.xz.mul(0.105)).z)
+          .mul(smoothstep(0.02, 0.3, craze.sub(s.w.mul(0.5))))
+          .mul(vein)
+      : float(0),
+    // oil: round silver beads, big and small, here and there
+    cell: N = positionWorld.xz.mul(2.1),
+    co: N = floor(cell),
+    toss: N = fract(
+      sin(
+        vec3(
+          co.x.mul(127.1).add(co.y.mul(311.7)),
+          co.x.mul(269.5).add(co.y.mul(183.3)),
+          co.x.mul(419.2).add(co.y.mul(371.9)),
+        ),
+      ).mul(43758.5),
+    ),
+    // many specks and a few big drops
+    bead: N = length(fract(cell).sub(toss.xy.mul(0.36).add(0.32))).div(
+      toss.z.mul(toss.z).mul(0.25).add(0.05),
+    ),
+    oil: N = o.flat
+      ? smoothstep(1, 0.8, bead)
+          .mul(smoothstep(1.1, 0.2, bead).mul(0.5).add(0.5))
+          .mul(K.oil)
+          .mul(float(1).sub(all))
+          .mul(float(1).sub(pale))
+          .mul(smoothstep(0.1, 0.5, craze))
+          .mul(up)
+      : float(0),
+    glaze: N = mix(
+      mix(
+        mix(
+          mix(thin, deep, pool),
+          crack,
+          line.mul(0.72).mul(float(1).sub(vein)),
+        ),
+        crack,
+        filled,
+      ),
+      vec3(0.62, 0.7, 0.88),
+      oil.mul(0.85),
+    ),
     // dust lies in the raw clay's marks, and a thumb leaves it a little darker
     dust: N = fine.w
       .sub(0.5)

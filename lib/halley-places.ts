@@ -1093,7 +1093,7 @@ export const PLACES: Place[] = [
     crowd: [0.4, 0.9, 0.9, 1],
     chair: [0, 4.3, -19.6],
     court: (x, z, j) =>
-      0.62 + (j > 0.7 ? 0.12 : 0) - (j < 0.16 ? 0.3 : 0) + j * 0.04,
+      0.5 + (j > 0.7 ? 0.09 : 0) - (j < 0.16 ? 0.24 : 0) + j * 0.04,
     off: (x, z, j) => {
       const r = rim(x, z);
       return r < 1.2
