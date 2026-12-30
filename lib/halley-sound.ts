@@ -552,17 +552,17 @@ export class HalleySound {
           );
         // the whole moon goes into the kiln: a bowl for each place, further and further out
         if (e.how === 'home') {
-          this.gong(52, 5.5, 0.32, { t: t + 0.3, wet: 0.7 });
+          this.gong(52, 5.5, 0.62, { t: t + 0.3, wet: 0.7 });
           [0, 2, 4, 5, 7, 9, 10, 12, 14].forEach((n, i) => {
             const at = t + 0.7 + i * 0.36;
-            this.bowl(note(5 + n), 2.6, 0.13, {
+            this.bowl(note(5 + n), 2.8, 0.26 + i * 0.022, {
               t: at,
               wet: 0.8,
               pan: i % 2 ? 0.45 : -0.45,
             });
-            this.bowl(note(n), 2.2, 0.09, { t: at, wet: 0.6 });
+            this.bowl(note(n), 2.4, 0.2 + i * 0.018, { t: at, wet: 0.6 });
           });
-          this.gong(65, 6, 0.28, { t: t + 4, wet: 0.8 });
+          this.gong(65, 7, 0.6, { t: t + 4, wet: 0.8 });
         }
         if (e.how === 'squash' || e.how === 'bury')
           T(260, 60, 0.3, 0.4, { type: 'square', t: t + 0.08 });
