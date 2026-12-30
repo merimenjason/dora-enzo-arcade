@@ -429,3 +429,11 @@ Source: [single-road-has-teeth.png](single-road-has-teeth.png). Output: [road-ha
 ```text
 Game: The Road Has Teeth, a toy car race along the back of a carved wooden serpent. Prop: one short, chunky, bright blue wooden toy racing car with round red wheels, seen from the front three-quarter. Dora on the left and Enzo on the right sit squeezed side by side in it, cheeks almost touching, VERY big and close: their round heads and ears are the largest thing in the picture. Behind and beside them curls one plump, friendly carved wooden serpent, its big round head on the right leaning in next to the car and smiling with a few small blunt teeth, painted soft brick red and mint green with simple rows of round cream dots. Dora wears only a small green neck scarf; Enzo wears only small round brass goggles pushed up on his forehead. Nothing else on their heads. No road, no sky, no flames.
 ```
+
+### halleys-backhand (house style)
+
+Source: [single-halleys-backhand.png](single-halleys-backhand.png). Output: [halleys-backhand.png](../../public/arcade/icons/halleys-backhand.png). Painted on 30-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Halley's Backhand, tennis with a comet on a clay moon. Prop: one big round comet like a chunky glowing ember ball, warm orange with a few cream and brown patches and one short, thick, soft orange tail curling up behind it, no bigger than one of their heads. Dora on the left and Enzo on the right stand side by side, cheeks almost touching, VERY big and close, the comet resting between and just above their two round bats as if they have caught it together. Each holds one chunky round bat like a drum: Dora's with a thick red rim, Enzo's with a thick yellow rim. Dora wears only a small red bib apron; Enzo wears only a small mustard-yellow waistcoat. Nothing on their heads. Under them only a small, low, flat patch of soft mint-green glazed tiles, no wider than the two of them. No sky, no stars, no sparks.
+```

@@ -142,6 +142,7 @@ HIGH_RES_SINGLES = {
  'bao-belt': 'single-bao-belt.png',
  'copper-canyon': 'single-copper-canyon.png',
  'road-has-teeth': 'single-road-has-teeth.png',
+ 'halleys-backhand': 'single-halleys-backhand.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 31-12-2026
+
+### Added
+
+- **Halley's Backhand** joins the arcade as game 153. Tennis on the moon, with a comet for a ball. Every hit makes it hotter, faster and worth more, and it bursts on whoever takes it last. Beat nine rivals by finding the one habit that leaves each of them open, fire a world of raw clay into colour point by point, and return the backhand that nobody has returned. Nine matches, an ending, and a harder second year.
+
 ## 30-12-2026
 
 ### Added

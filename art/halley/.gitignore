@@ -1,0 +1,7 @@
+mesh/
+colour/
+__pycache__/
+rig/*-p?.png
+rig/*-poses.json
+rig/*-sheet.jpg
+rig/*.blend*
