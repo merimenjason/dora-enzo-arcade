@@ -28,7 +28,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { D, HOLE, W } from './halley-game.js';
 import { Kit, kitSkins, type Place } from './halley-kit.js';
 import { PLACES } from './halley-places.js';
-import { rig } from './halley-bodies.js';
+import { REST, rig } from './halley-bodies.js';
 import { clamp, TAU, type Rig } from './halley-figures.js';
 import { K, dress, setGlaze } from './halley-clay.js';
 import { rest } from './halley-load.js';
@@ -473,16 +473,27 @@ export class Court {
     return [k.g];
   }
   private sat = new Map<number, T.BufferGeometry>();
+  private sculpted = new Map<number, T.Object3D>();
   private glazed: T.Material | null = null;
   /** one of the beaten, fired and sitting still: made once. True if he had to be made */
   private sitter(i: number) {
-    if (this.sat.has(i)) return false;
-    const q = bake(rig(SITTERS[i]), true);
+    if (this.sat.has(i) || this.sculpted.has(i)) return false;
+    const r = rig(SITTERS[i]);
+    if (r.mat) {
+      // a sculpted one sits there himself, fired
+      r.kiln.fire.value = 1;
+      r.move({ ...REST, dt: 0.016, posed: 1 });
+      this.sculpted.set(i, r.root);
+      return true;
+    }
+    const q = bake(r, true);
     this.glazed ??= q.material as T.Material;
     this.sat.set(i, q.geometry);
     return true;
   }
-  private seat(i: number) {
+  private seat(i: number): T.Object3D {
+    const s = this.sculpted.get(i);
+    if (s) return s;
     this.sitter(i);
     return new T.Mesh(this.sat.get(i), this.glazed!);
   }

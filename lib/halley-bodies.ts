@@ -18,6 +18,7 @@ import {
   G,
   cyl,
 } from './halley-figures.js';
+import { gulp } from './halley-toad.js';
 import { uniform, vec3 } from 'three/tsl';
 import * as T from 'three/webgpu';
 
@@ -731,7 +732,7 @@ export function rig(id: string): Rig & { kiln: Kiln } {
   fireIn(k);
   const r =
     id === 'gulp'
-      ? toad()
+      ? gulp(k)
       : id === 'stilts'
         ? heron()
         : id === 'quarry'
@@ -782,6 +783,8 @@ export const REST: Pose = {
   orbit: 0,
   bat: 0,
   posed: 0,
+  up: 0,
+  away: 0,
 };
 /** eyes: where they look, how wide, and round and round when dizzy */
 export function look(r: Rig, p: Pose) {

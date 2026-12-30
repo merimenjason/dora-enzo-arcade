@@ -128,7 +128,7 @@ export class Actors {
     now: 0,
     dt: 0,
     run: 0,
-    foot: 0,
+    up: 0,
     side: 1,
     hold: 'carry',
     quick: 14,
@@ -153,7 +153,7 @@ export class Actors {
     d.root.scale.set(s / Math.sqrt(q), s * q, s / Math.sqrt(q));
     d.root.rotation.set(0, t.turn, 0);
     d.body.rotation.set(t.tip ?? 0, t.twist ?? 0, 0);
-    pose(d, { ...Actors.still(), ...t.moves, now, dt });
+    pose(d, { ...Actors.still(), up: t.y ?? 0, ...t.moves, now, dt });
   }
   private N = {
     yaw: Math.PI,
@@ -167,8 +167,8 @@ export class Actors {
     z: 4.2,
   };
   constructor(private fx: Fx) {
-    this.dora = chin('#fff0da', '#ffffff', '#e3173c', true, 'apron');
-    this.enzo = chin('#7c8592', '#d3d8df', '#1b1d24', false, 'bib');
+    this.dora = chin('dora');
+    this.enzo = chin('enzo');
     this.dora.root.scale.setScalar(0.68);
     this.root.add(this.dora.root, this.enzo.root);
     this.setRival('gulp');
@@ -567,7 +567,6 @@ export class Actors {
       run = hold ? 0 : clamp(mv / 5, 0, 1),
       win = g.state === 'over' && g.last && g.loser === 1,
       lost = g.state === 'over' && g.loser === 0;
-    H.foot += mv * dt * g.ts * 2.6;
     [H.sq, H.sqv] = spring(H.sq, H.sqv, 27, 0.34, dt);
     [H.ear, H.earV] = spring(
       H.ear,
@@ -588,7 +587,7 @@ export class Actors {
     uChar.value = this.soot;
     H.wind += ((p.smash ? 1 : 0) - H.wind) * (1 - Math.exp(-20 * dt));
     let x = p.x,
-      y = Math.abs(Math.sin(H.foot)) * 0.16 * run,
+      y = d.feet.bob * 0.2,
       z = p.z,
       rx = run * 0.16,
       rz = 0,
@@ -715,7 +714,7 @@ export class Actors {
     d.root.position.set(x, y + buy + court.lift(x, z), z);
     d.root.scale.set(w, S * sy, w);
     d.root.rotation.set(0, H.yaw + (H.buy < 0.5 ? H.buy * 2 * TAU : 0), 0);
-    d.body.rotation.set(rx, 0, rz + Math.sin(H.foot) * 0.12 * run);
+    d.body.rotation.set(rx, 0, rz);
     // ---- what she does with the bat, and with her face ----
     // a stroke ends on her other side, and the next one starts from there: forehand, backhand, forehand
     const swing = H.sw < 0.36 && !hold,
@@ -768,7 +767,7 @@ export class Actors {
       now,
       dt: dt * (frozen ? 0.25 : 1),
       run,
-      foot: H.foot,
+      up: p.st === 'out' && g.how === 'bury' ? 0 : Math.max(0, y + buy),
       side: H.sd,
       hold: grip,
       quick,
@@ -885,7 +884,6 @@ export class Actors {
       }
     }
     const mv = clamp(hyp(vx, vz) / Math.max(dt, 0.001) / 5, 0, 1);
-    N.foot += hyp(vx, vz) * 2.8;
     if (g.state === 'over' && g.loser === 1) {
       y = Math.abs(Math.sin(now * 7 + 1)) * 0.8;
       cheer = 1;
@@ -896,14 +894,10 @@ export class Actors {
           : Math.atan2(comet.x - N.x, comet.z - N.z),
       sy = clamp(1 - N.sq * 0.32, 0.6, 1.5);
     N.yaw = turn(N.yaw, yaw, 1 - Math.exp(-18 * dt));
-    d.root.position.set(
-      N.x,
-      y + Math.abs(Math.sin(N.foot)) * 0.14 * mv + court.lift(N.x, N.z),
-      N.z,
-    );
+    d.root.position.set(N.x, y + d.feet.bob * 0.18 + court.lift(N.x, N.z), N.z);
     d.root.scale.set(0.62 / Math.sqrt(sy), 0.62 * sy, 0.62 / Math.sqrt(sy));
     d.root.rotation.set(0, N.yaw, 0);
-    d.body.rotation.set(rx + mv * 0.16, 0, Math.sin(N.foot) * 0.1 * mv);
+    d.body.rotation.set(rx + mv * 0.16, 0, 0);
     const plays = e.mode !== 'bench',
       hit = N.sw < 0.34,
       off = Math.atan2(comet.x - N.x, comet.z - N.z) - N.yaw;
@@ -914,7 +908,7 @@ export class Actors {
         now: now + 1.7,
         dt,
         run: mv,
-        foot: N.foot,
+        up: Math.max(0, y + d.feet.bob * 0.18),
         side: N.sd,
         hold:
           act && N.save
@@ -1032,7 +1026,9 @@ export class Actors {
     to('sad', over && g.loser === 1 ? 1 : 0, 6);
     P.posed = ease(clamp((this.home - 1.3) / 0.6, 0, 1));
     let x = r.x,
-      y = Math.abs(Math.sin(P.foot)) * R.hop * P.run,
+      y = R.feet
+        ? R.feet.bob * R.hop
+        : Math.abs(Math.sin(P.foot)) * R.hop * P.run,
       z = r.z,
       rx = P.flop * (R.mid ? 1.3 : 1.2),
       ry = 0,
@@ -1162,6 +1158,8 @@ export class Actors {
       R.body.position.y += mid * (1 - c);
       R.body.position.z += -mid * n;
     }
+    P.up = Math.max(0, y);
+    P.away = free;
     R.move(P);
     look(R, P);
     this.far.set(x, y + 1.4, z);
@@ -1205,6 +1203,8 @@ export class Actors {
       P.sad = 0;
       P.scared = land < 2.2 ? 1 : 0;
       P.daze = 0;
+      P.up = Math.max(0, h) + hop;
+      P.away = land > 0 ? 0 : 1;
       R.move(P);
       look(R, P);
       this.far.set(0, 1.6, -4);

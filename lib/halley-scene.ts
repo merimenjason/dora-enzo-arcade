@@ -46,6 +46,7 @@ import { LAST, RIVALS } from './halley-rivals.js';
 import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
+import { fetchModel } from './halley-model.js';
 import { clamp, uChar, uRim } from './halley-figures.js';
 import { K, marks } from './halley-clay.js';
 import { Loader, rest } from './halley-load.js';
@@ -213,6 +214,11 @@ export class HalleyScene {
       powerPreference: 'high-performance',
       forceWebGL: gl,
     });
+    // whoever is on the title, fetched while the card is woken
+    const cast0 = Promise.all(
+      ['dora', 'enzo', 'plume', 'gulp'].map(fetchModel),
+    );
+    cast0.catch(() => {});
     await r.init();
     at(0.12);
     // in pieces, so that the page before it stays alive
@@ -227,7 +233,7 @@ export class HalleyScene {
     await rest();
     const court = new Court();
     at(0.3);
-    await rest();
+    await cast0;
     const cast = new Actors(fx);
     at(0.36);
     await rest();

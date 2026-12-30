@@ -16,6 +16,7 @@ import {
 } from 'three/tsl';
 import * as T from 'three/webgpu';
 import { K, dress } from './halley-clay.js';
+import type { Feet } from './halley-model.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type N = any; // a TSL node: the types of long node chains are not worth their weight here
@@ -239,6 +240,8 @@ export interface Pose {
   orbit: number;
   bat: number;
   /** beaten, back again, and sitting for the portrait */ posed: number;
+  /** how high his feet are off the floor; and whether he is nowhere near it */ up: number;
+  away: number;
 }
 export interface Rig {
   root: T.Group;
@@ -248,6 +251,8 @@ export interface Rig {
   tall: number;
   mid: number;
   hop: number;
+  /** a sculpted body: its skin, and its feet */ mat?: T.MeshStandardNodeMaterial;
+  feet?: Feet;
   move(p: Pose): void;
 }
 export const G = { skin: '#8a93a1', pale: '#ccd3dd', dark: '#4b525e' };
