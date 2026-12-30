@@ -23,7 +23,12 @@ const POSES: Poses = {
     upper: [0.1, 0, -0.18],
     fore: [-0.25, 0, -0.1],
   },
-  breath: { spine: [0.02], neck1: [0.03, 0, 0.02], neck2: [-0.05], upper: [0, 0, 0.03] },
+  breath: {
+    spine: [0.02],
+    neck1: [0.03, 0, 0.02],
+    neck2: [-0.05],
+    upper: [0, 0, 0.03],
+  },
   run: {
     hips: [0.16],
     neck1: [0.34],
@@ -245,7 +250,11 @@ const POSES: Poses = {
       head: [0, 0, -0.45],
       upperL: [0, 0, 0.8],
     },
-    face: { neck1: [0, -0.2, 0.3], neck2: [0, -0.1, -0.1], head: [0, -0.3, -0.2] },
+    face: {
+      neck1: [0, -0.2, 0.3],
+      neck2: [0, -0.1, -0.1],
+      head: [0, -0.3, -0.2],
+    },
     posed: {
       hips: [0, 0.2],
       spine: [-0.05, 0.1],
@@ -261,15 +270,62 @@ const POSES: Poses = {
     ['strain', 27, { neck2: [0, 0.05, 0.14], upper: [0.1, 0, 0.08] }],
     ['scared', 31, { neck1: [0, 0, 0.05], head: [0, 0.12], fore: [0.12] }],
     ['daze', 5, { neck1: [0.25, 0, 0], head: [0.25] }],
-    ['daze', 5, { neck1: [0, 0, 0.3], neck2: [0, 0, 0.2], head: [0, 0, 0.3] }, 1.57],
-    ['tangle', 15, { spine: [0, 0.1, 0.2], neck1: [0, 0, 0.45], neck2: [0, 0, -0.4], head: [0, 0, -0.4] }],
+    [
+      'daze',
+      5,
+      { neck1: [0, 0, 0.3], neck2: [0, 0, 0.2], head: [0, 0, 0.3] },
+      1.57,
+    ],
+    [
+      'tangle',
+      15,
+      {
+        spine: [0, 0.1, 0.2],
+        neck1: [0, 0, 0.45],
+        neck2: [0, 0, -0.4],
+        head: [0, 0, -0.4],
+      },
+    ],
     ['tangle', 23, { upperL: [0.5, 0, 0.45], upperR: [-0.5, 0, 0.45] }],
-    ['flop', 10, { upperL: [0.3, 0, 0.2], upperR: [-0.3, 0, 0.2], head: [0, 0.2] }],
-    ['topple', 13, { upperL: [0.5, 0, 0.3], upperR: [-0.5, 0, 0.3], neck1: [0.3], neck2: [-0.3] }],
+    [
+      'flop',
+      10,
+      { upperL: [0.3, 0, 0.2], upperR: [-0.3, 0, 0.2], head: [0, 0.2] },
+    ],
+    [
+      'topple',
+      13,
+      {
+        upperL: [0.5, 0, 0.3],
+        upperR: [-0.5, 0, 0.3],
+        neck1: [0.3],
+        neck2: [-0.3],
+      },
+    ],
     ['dazzle', 14, { neck1: [0, 0.1, 0.12], fore: [0.12] }],
-    ['happy', 9, { hips: [0, 0, 0.1], spine: [0, 0, 0.12], neck1: [0, 0, 0.4], neck2: [0, 0, -0.55], head: [0, 0, -0.2], upper: [0.1, 0, 0.3] }],
+    [
+      'happy',
+      9,
+      {
+        hips: [0, 0, 0.1],
+        spine: [0, 0, 0.12],
+        neck1: [0, 0, 0.4],
+        neck2: [0, 0, -0.55],
+        head: [0, 0, -0.2],
+        upper: [0.1, 0, 0.3],
+      },
+    ],
     ['happy', 18, { hand: [0, 0, 0.35], '+hips': [0, 0.03] }],
-    ['thrown', 18, { neck1: [0.35, 0, 0.3], neck2: [-0.4, 0, -0.3], upperL: [0.7, 0, 0.5], upperR: [-0.7, 0, 0.5] }],
+    [
+      'thrown',
+      18,
+      {
+        neck1: [0.35, 0, 0.3],
+        neck2: [-0.4, 0, -0.3],
+        upperL: [0.7, 0, 0.5],
+        upperR: [-0.7, 0, 0.5],
+      },
+    ],
     ['sad', 1.6, { neck1: [0, 0, 0.05], head: [0, 0.12] }],
     ['split', 14, { upper: [0, 0, 0.4] }],
   ],
@@ -285,23 +341,56 @@ export function heron(kiln: Kiln): Rig {
       grow: k * 1.15,
       mind: { lid: 0.12, slant: -0.25, brow: [0.009, 0.24], fear: 1 },
       poses: POSES,
-      step: { home: [[0.17, 0.02], [-0.17, 0.02]], far: 3.7, down: 0.4, lift: 0.85 },
+      step: {
+        home: [
+          [0.17, 0.02],
+          [-0.17, 0.02],
+        ],
+        far: 3.7,
+        down: 0.4,
+        lift: 0.85,
+      },
     });
   return rigOf(b, {
     k,
     tall: 3.3,
     hop: 0.2,
-    legs: { ankle: 0.082, out: 0.25, most: 1.25, knee: [0.15, 0.1, -1], kick: 2, prone: 0.12, supine: 0.3 },
+    legs: {
+      ankle: 0.082,
+      out: 0.25,
+      most: 1.25,
+      knee: [0.15, 0.1, -1],
+      kick: 2,
+      prone: 0.12,
+      supine: 0.3,
+    },
     lie: [0.42, -1.1],
     lieBack: [0.1, 0.9],
     extra(p) {
       // the head looks where the ball is, and is the last to know that he has turned
-      const x = clamp(p.lx * 1.3, -0.7, 0.7) * (1 - p.daze) * (1 - p.flop * 0.7);
-      b.turn('neck2', 0, x * 0.35).turn('head', clamp(-p.ly * 0.5, -0.25, 0.25), x * 0.65);
+      const x =
+        clamp(p.lx * 1.3, -0.7, 0.7) * (1 - p.daze) * (1 - p.flop * 0.7);
+      b.turn('neck2', 0, x * 0.35).turn(
+        'head',
+        clamp(-p.ly * 0.5, -0.25, 0.25),
+        x * 0.65,
+      );
       const S = b.S,
         sway = S.to('sway', p.vx * 0.035, 9, 0.35, p.dt);
-      b.turn('neck1', 0, 0, sway * 0.5).turn('neck2', 0, 0, sway * 0.3).turn('head', 0, 0, -sway * 0.6);
-      b.lay(FEATHERS, S.to('tuft', b.back * 0.9 - b.blow[1] * 0.3 + Math.abs(p.vx) * -0.02, 13, 0.18, p.dt) - b.back * 0.9);
+      b.turn('neck1', 0, 0, sway * 0.5)
+        .turn('neck2', 0, 0, sway * 0.3)
+        .turn('head', 0, 0, -sway * 0.6);
+      b.lay(
+        FEATHERS,
+        S.to(
+          'tuft',
+          b.back * 0.9 - b.blow[1] * 0.3 + Math.abs(p.vx) * -0.02,
+          13,
+          0.18,
+          p.dt,
+        ) -
+          b.back * 0.9,
+      );
     },
   });
 }

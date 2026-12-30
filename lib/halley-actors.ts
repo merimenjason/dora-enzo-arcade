@@ -186,8 +186,11 @@ export class Actors {
     ];
   }
   /** the next rival, made while nobody is waiting for him */
-  private next: { id: string; foe: Actors['foe']; twin: T.Group | null } | null =
-    null;
+  private next: {
+    id: string;
+    foe: Actors['foe'];
+    twin: T.Group | null;
+  } | null = null;
   prepare(id: string): T.Object3D[] {
     this.drop();
     const foe = rig(id),
@@ -1018,7 +1021,9 @@ export class Actors {
     // he sees it coming and winds up; he strikes; and it runs out
     const left = mine && r.st === 'run' && !f!.doom ? f!.T - f!.t : 9,
       serves =
-        g.state === 'serve' && g.side === 1 ? clamp((g.st - 0.35) * 3, 0, 1) : 0,
+        g.state === 'serve' && g.side === 1
+          ? clamp((g.st - 0.35) * 3, 0, 1)
+          : 0,
       dxb = b.x - r.x;
     to(
       'cock',

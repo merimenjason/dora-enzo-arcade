@@ -13,12 +13,7 @@ import {
 } from './halley-figures.js';
 import type { Look } from './halley-coat.js';
 
-const look = (
-  tone: number,
-  iris: string,
-  lid: string,
-  line: string,
-): Look => ({
+const look = (tone: number, iris: string, lid: string, line: string): Look => ({
   tone,
   eye: ['#cfd6e4', '#ffffff', '#0a0f1e'],
   ball: 1,
@@ -50,7 +45,12 @@ const POSES: Poses = {
     ear: [-0.7],
   },
   at: {
-    hit: { '+hips': [0, -0.04, 0.06], spine: [0.18], head: [0.08], ear: [-0.35] },
+    hit: {
+      '+hips': [0, -0.04, 0.06],
+      spine: [0.18],
+      head: [0.08],
+      ear: [-0.35],
+    },
     strain: {
       '+hips': [0, -0.1, -0.02],
       hips: [0.22],
@@ -58,7 +58,12 @@ const POSES: Poses = {
       head: [-0.1],
       ear: [-0.7, 0, -0.2],
     },
-    puff: { '+hips': [0, 0.02], spine: [-0.25], head: [0.2], ear: [0.1, 0, 0.2] },
+    puff: {
+      '+hips': [0, 0.02],
+      spine: [-0.25],
+      head: [0.2],
+      ear: [0.1, 0, 0.2],
+    },
     flop: { spine: [-0.15], head: [-0.75], ear: [0.6] },
     scared: {
       '+hips': [0, -0.08, -0.04],
@@ -81,8 +86,18 @@ const POSES: Poses = {
       head: [-0.05, -1.15, 0.2],
       ear: [0.1, 0, 0.2],
     },
-    lifted: { '+hips': [0, 0.03], spine: [-0.05], head: [0.25, 0, 0.14], ear: [0.2] },
-    happy: { '+hips': [0, 0.02], spine: [-0.16], head: [-0.1], ear: [0.1, 0, 0.2] },
+    lifted: {
+      '+hips': [0, 0.03],
+      spine: [-0.05],
+      head: [0.25, 0, 0.14],
+      ear: [0.2],
+    },
+    happy: {
+      '+hips': [0, 0.02],
+      spine: [-0.16],
+      head: [-0.1],
+      ear: [0.1, 0, 0.2],
+    },
     // back to back
     sad: {
       '+hips': [0, -0.05],
@@ -109,7 +124,11 @@ const POSES: Poses = {
     ['flop', 13, { head: [0, 0.2], spine: [0, 0.06] }],
     ['topple', 14, { head: [0, 0.2], hips: [0, 0, 0.1] }],
     ['split', 15, { spine: [0.08], hips: [0, 0, 0.05] }],
-    ['happy', 9, { spine: [0, 0, 0.12], hips: [0, 0, 0.06], head: [0, 0, -0.16] }],
+    [
+      'happy',
+      9,
+      { spine: [0, 0, 0.12], hips: [0, 0, 0.06], head: [0, 0, -0.16] },
+    ],
     ['thrown', 17, { spine: [0, 0.2], head: [0.15] }],
     ['sad', 1.8, { head: [0.04, 0.08] }],
   ],
@@ -117,7 +136,10 @@ const POSES: Poses = {
 /** what the paws do when they let go of the ladder */
 const FREE: [keyof Pose, Lay][] = [
     ['happy', { upperL: [-0.2, 0, 2.3], foreL: [0, 0, 0.35] }],
-    ['thrown', { upperL: [-0.3, 0, 1.5], foreL: [0, 0, 0.4], upperR: [0.4, 0, 1.3] }],
+    [
+      'thrown',
+      { upperL: [-0.3, 0, 1.5], foreL: [0, 0, 0.4], upperR: [0.4, 0, 1.3] },
+    ],
     ['flop', { upperL: [-2.0, 0, 0.6], upperR: [-1.8, 0, 0.6] }],
     ['topple', { upperL: [-0.9, 0, 1.0], upperR: [-0.9, 0, 1.0] }],
     ['daze', { upperL: [0.1, 0, 0.3], upperR: [0.1, 0, 0.3] }],
@@ -211,7 +233,16 @@ export function mice(kiln: Kiln): Rig {
     move(p) {
       const { dt, t } = p,
         gap = p.split * 0.95,
-        let0 = Math.max(p.thrown, p.flop, p.topple, p.happy * 0.95, p.daze, p.dazzle, p.sad * 0.95, p.posed);
+        let0 = Math.max(
+          p.thrown,
+          p.flop,
+          p.topple,
+          p.happy * 0.95,
+          p.daze,
+          p.dazzle,
+          p.sad * 0.95,
+          p.posed,
+        );
       hold += (1 - Math.min(1, let0) - hold) * (1 - Math.exp(-14 * dt));
       body.position.y += p.flop * 0.42 + p.topple * 0.25;
       body.position.z += p.flop * -0.7 + p.topple * 0.7;
@@ -241,9 +272,17 @@ export function mice(kiln: Kiln): Rig {
           p.posed * 0.1,
       );
       bar.rotation.set(
-        -out * 0.9 + back * 0.7 - p.strain * 0.35 - p.puff * 0.4 + p.lifted * 0.7 + down * 0.35,
+        -out * 0.9 +
+          back * 0.7 -
+          p.strain * 0.35 -
+          p.puff * 0.4 +
+          p.lifted * 0.7 +
+          down * 0.35,
         turn,
-        p.lean * -0.12 + p.guess * -0.08 + Math.sin(t * 27) * 0.03 * p.strain + Math.sin(t * 16) * 0.12 * p.tangle,
+        p.lean * -0.12 +
+          p.guess * -0.08 +
+          Math.sin(t * 27) * 0.03 * p.strain +
+          Math.sin(t * 16) * 0.12 * p.tangle,
       );
       half.forEach((j, i) => {
         const s = i ? 1 : -1;
@@ -286,15 +325,33 @@ export function mice(kiln: Kiln): Rig {
             const v = POSES.at[key]!;
             b.lay(v, -q[key]).lay(v, q[key], -1);
           }
-        for (const [key, v] of FREE) b.lay(v, (q[key] as number) * (1 - hold), s);
+        for (const [key, v] of FREE)
+          b.lay(v, (q[key] as number) * (1 - hold), s);
         const x0 = clamp(q.lx * 1.3, -0.6, 0.6) * (1 - p.daze) * (1 - p.split);
         b.turn('head', clamp(-p.ly * 0.45, -0.22, 0.22), x0);
-        const E = b.S.to('ears', b.back * 0.5 - b.fly * b.run * 0.35 - Math.abs(p.vx) * 0.015, 15, 0.2, dt);
+        const E = b.S.to(
+          'ears',
+          b.back * 0.5 - b.fly * b.run * 0.35 - Math.abs(p.vx) * 0.015,
+          15,
+          0.2,
+          dt,
+        );
         b.turn('earL', E, 0, 0).turn('earR', E * 0.9, 0, 0);
         let y = -p.vx * 0.04 + Math.sin(b.t * 2.3) * 0.12 + b.blow[0] * 0.3,
-          z = p.scared * 0.5 - p.happy * 0.2 + p.sad * 0.5 + b.back * 0.5 - p.thrown * 0.4;
+          z =
+            p.scared * 0.5 -
+            p.happy * 0.2 +
+            p.sad * 0.5 +
+            b.back * 0.5 -
+            p.thrown * 0.4;
         TAIL.forEach((n, f) => {
-          y = b.S.to('ty' + f, y + Math.sin(b.t * 2.3 - f) * 0.05, 11 - f, 0.25, dt);
+          y = b.S.to(
+            'ty' + f,
+            y + Math.sin(b.t * 2.3 - f) * 0.05,
+            11 - f,
+            0.25,
+            dt,
+          );
           z = b.S.to('tz' + f, z, 11 - f, 0.25, dt);
           b.turn(n, 0, y * 0.7, -z * 0.45 * (f ? 1 : 0.6));
         });

@@ -179,7 +179,12 @@ export function gulp(kiln: Kiln, later = false): Rig {
       const b = 1 + puff * 0.17 + breath * 0.012 + knee * 0.07 - hit * 0.05;
       // the bone of the belly points forwards: across, out, up
       const thin = later ? 0.86 : 1;
-      d.size('belly', b * thin, thin * (later ? 0.8 : 1) + puff * 0.3 - hit * 0.34 + knee * 0.12, b);
+      d.size(
+        'belly',
+        b * thin,
+        thin * (later ? 0.8 : 1) + puff * 0.3 - hit * 0.34 + knee * 0.12,
+        b,
+      );
       d.move('belly', wob * 0.12, -knee * 0.05 - Math.abs(wob) * 0.02, 0);
       const th =
         1 +

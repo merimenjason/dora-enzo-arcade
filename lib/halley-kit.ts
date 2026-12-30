@@ -381,7 +381,15 @@ export const terrace = (
   for (let i = 0; i < n; i++)
     for (const s of [-1, 1]) {
       const h = y + i * 0.95 + 0.5;
-      k.box(w, h, 1.36, s * (skip - 0.8 + w / 2), h / 2 - 0.5, z - i * 1.3, col);
+      k.box(
+        w,
+        h,
+        1.36,
+        s * (skip - 0.8 + w / 2),
+        h / 2 - 0.5,
+        z - i * 1.3,
+        col,
+      );
     }
 };
 export const on = (

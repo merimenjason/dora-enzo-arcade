@@ -16,9 +16,27 @@ const LOOK: Look = {
   mouth: [0, 0.27, -0.13, -0.07, 0.06, 0.11],
 };
 const POSES: Poses = {
-  stand: { body: [0.03], arm1: [0, 0, 0.05], claw1: [0.05], eye1: [0, 0, -0.05], eye2: [0, 0, 0.05] },
-  breath: { '+body': [0, 0.012], arm1: [0, 0, -0.04], arm2: [0, 0, 0.05], pinch1: [0, 0, 0.05] },
-  land: { '+body': [0, -0.1], body: [0.1], arm1: [0, 0, 0.3], arm2: [0, 0, -0.3], eye1: [0.6], eye2: [0.6] },
+  stand: {
+    body: [0.03],
+    arm1: [0, 0, 0.05],
+    claw1: [0.05],
+    eye1: [0, 0, -0.05],
+    eye2: [0, 0, 0.05],
+  },
+  breath: {
+    '+body': [0, 0.012],
+    arm1: [0, 0, -0.04],
+    arm2: [0, 0, 0.05],
+    pinch1: [0, 0, 0.05],
+  },
+  land: {
+    '+body': [0, -0.1],
+    body: [0.1],
+    arm1: [0, 0, 0.3],
+    arm2: [0, 0, -0.3],
+    eye1: [0.6],
+    eye2: [0.6],
+  },
   // on her own left: the small one, quick as a slap
   cock: {
     '+body': [0.05, 0, -0.06],
@@ -112,9 +130,27 @@ const POSES: Poses = {
       '*eye1': [-0.1, -0.45, -0.1],
       '*eye2': [-0.1, -0.45, -0.1],
     },
-    daze: { arm1: [0, 0, 0.35], claw1: [0.2, 0, 0.2], pinch1: [0, 0, 0.2], arm2: [0, 0, -0.3], body: [0.05] },
-    tangle: { '+body': [0, -0.05], body: [0.05], arm1: [0, 0.2, -0.45], arm2: [0, 0, 0.6] },
-    topple: { arm1: [-0.2, 0.3, -0.3], claw1: [0.3], pinch1: [0, 0, -0.4], arm2: [-0.2, -0.3, 0.6], eye1: [-0.6], eye2: [-0.6] },
+    daze: {
+      arm1: [0, 0, 0.35],
+      claw1: [0.2, 0, 0.2],
+      pinch1: [0, 0, 0.2],
+      arm2: [0, 0, -0.3],
+      body: [0.05],
+    },
+    tangle: {
+      '+body': [0, -0.05],
+      body: [0.05],
+      arm1: [0, 0.2, -0.45],
+      arm2: [0, 0, 0.6],
+    },
+    topple: {
+      arm1: [-0.2, 0.3, -0.3],
+      claw1: [0.3],
+      pinch1: [0, 0, -0.4],
+      arm2: [-0.2, -0.3, 0.6],
+      eye1: [-0.6],
+      eye2: [-0.6],
+    },
     dazzle: {
       body: [-0.12, 0.3],
       '+body': [0, -0.03, -0.04],
@@ -124,8 +160,20 @@ const POSES: Poses = {
       eye1: [-0.5, 0, -0.3],
       eye2: [-0.5, 0, -0.3],
     },
-    wrap: { body: [0.1], arm1: [0, 0.9], claw1: [0.2, 0.6], arm2: [0, -1.0], claw2: [0, -0.8] },
-    wind: { body: [0, -0.5], arm1: [0.2, -0.5, -0.4], claw1: [0.3, -0.2, -0.2], eye1: [0, 0.5], eye2: [0, 0.5] },
+    wrap: {
+      body: [0.1],
+      arm1: [0, 0.9],
+      claw1: [0.2, 0.6],
+      arm2: [0, -1.0],
+      claw2: [0, -0.8],
+    },
+    wind: {
+      body: [0, -0.5],
+      arm1: [0.2, -0.5, -0.4],
+      claw1: [0.3, -0.2, -0.2],
+      eye1: [0, 0.5],
+      eye2: [0, 0.5],
+    },
     split: { arm1: [0, 0, -0.25], arm2: [0, 0, 0.6] },
     // with the tip of the small one
     lifted: {
@@ -170,22 +218,91 @@ const POSES: Poses = {
       eye1: [-0.7, 0, -0.3],
       eye2: [-0.7, 0, 0.3],
     },
-    guess: { body: [0, -0.15, 0.2], arm2: [0, 0, 0.6], arm1: [0, 0, 0.2], eye1: [0, 0, 0.5], eye2: [0, 0, 0.5] },
-    lean: { body: [0, 0, 0.22], arm2: [0, 0, 0.5], eye1: [0, 0, -0.35], eye2: [0, 0, -0.35] },
-    posed: { body: [0, 0.15], arm1: [0, 0.35, -0.12], claw1: [0.15, 0.2], arm2: [0, -0.5, 0.2], claw2: [0, -0.4, 0.3] },
+    guess: {
+      body: [0, -0.15, 0.2],
+      arm2: [0, 0, 0.6],
+      arm1: [0, 0, 0.2],
+      eye1: [0, 0, 0.5],
+      eye2: [0, 0, 0.5],
+    },
+    lean: {
+      body: [0, 0, 0.22],
+      arm2: [0, 0, 0.5],
+      eye1: [0, 0, -0.35],
+      eye2: [0, 0, -0.35],
+    },
+    posed: {
+      body: [0, 0.15],
+      arm1: [0, 0.35, -0.12],
+      claw1: [0.15, 0.2],
+      arm2: [0, -0.5, 0.2],
+      claw2: [0, -0.4, 0.3],
+    },
   },
   shake: [
-    ['strain', 28, { body: [0, 0.04, 0.04], claw1: [0.05], claw2: [0.08], eye1: [0.1], eye2: [-0.1] }],
+    [
+      'strain',
+      28,
+      {
+        body: [0, 0.04, 0.04],
+        claw1: [0.05],
+        claw2: [0.08],
+        eye1: [0.1],
+        eye2: [-0.1],
+      },
+    ],
     ['scared', 31, { claw1: [0, 0.05], claw2: [0, 0.07], body: [0, 0, 0.02] }],
     ['daze', 5, { body: [0, 0, 0.1], eye1: [0, 0, 0.6], eye2: [0, 0, -0.6] }],
     ['daze', 5, { body: [0.06], eye1: [0.6], eye2: [0.6] }, 1.57],
-    ['tangle', 16, { body: [0, 0.2, 0.12], arm1: [0, 0, 0.3], arm2: [0, 0, 0.4], eye1: [0, 0, -0.4], eye2: [0, 0, -0.4] }],
-    ['flop', 9, { arm2: [0, 0, 0.3], eye1: [0, 0.3], eye2: [0, 0.3], pinch1: [0, 0, 0.2] }],
-    ['topple', 10, { arm1: [0.25, 0, 0.2], arm2: [-0.25, 0, 0.3], body: [0, 0, 0.12], eye1: [0.3], eye2: [-0.3] }],
+    [
+      'tangle',
+      16,
+      {
+        body: [0, 0.2, 0.12],
+        arm1: [0, 0, 0.3],
+        arm2: [0, 0, 0.4],
+        eye1: [0, 0, -0.4],
+        eye2: [0, 0, -0.4],
+      },
+    ],
+    [
+      'flop',
+      9,
+      {
+        arm2: [0, 0, 0.3],
+        eye1: [0, 0.3],
+        eye2: [0, 0.3],
+        pinch1: [0, 0, 0.2],
+      },
+    ],
+    [
+      'topple',
+      10,
+      {
+        arm1: [0.25, 0, 0.2],
+        arm2: [-0.25, 0, 0.3],
+        body: [0, 0, 0.12],
+        eye1: [0.3],
+        eye2: [-0.3],
+      },
+    ],
     ['dazzle', 14, { body: [0, 0.06], claw1: [0.05, 0.06] }],
-    ['happy', 8, { body: [0, 0, 0.12], eye1: [0, 0, -0.25], eye2: [0, 0, -0.25], arm1: [0, 0, 0.1] }],
+    [
+      'happy',
+      8,
+      {
+        body: [0, 0, 0.12],
+        eye1: [0, 0, -0.25],
+        eye2: [0, 0, -0.25],
+        arm1: [0, 0, 0.1],
+      },
+    ],
     ['happy', 16, { pinch1: [0, 0, 0.35], claw2: [0, 0, 0.2] }],
-    ['thrown', 17, { arm1: [0.4, 0, 0.3], arm2: [-0.5, 0, 0.4], eye1: [0.5], eye2: [-0.5] }],
+    [
+      'thrown',
+      17,
+      { arm1: [0.4, 0, 0.3], arm2: [-0.5, 0, 0.4], eye1: [0.5], eye2: [-0.5] },
+    ],
     ['sad', 1.5, { eye1: [0, 0, 0.12], eye2: [0, 0, 0.12] }],
     ['split', 13, { arm2: [0, 0, 0.2], arm1: [0, 0, 0.2] }],
   ],
@@ -206,7 +323,14 @@ export function crab(kiln: Kiln): Rig {
       kiln,
       big: BIG,
       grow: k * 1.15,
-      mind: { lid: 0.3, slant: 0.35, jaw: 0.06, glum: 0.03, glad: 0.045, fear: 0.9 },
+      mind: {
+        lid: 0.3,
+        slant: 0.35,
+        jaw: 0.06,
+        glum: 0.03,
+        glad: 0.045,
+        fear: 0.9,
+      },
       poses: POSES,
       step: {
         home: [
@@ -234,17 +358,30 @@ export function crab(kiln: Kiln): Rig {
       const { S } = b,
         { dt } = p,
         x = clamp(p.lx * 1.3, -0.6, 0.6) * (1 - p.daze);
-      b.turn('body', clamp(-p.ly * 0.15, -0.1, 0.1), x * 0.25, Math.sin((b.feet?.phase ?? 0) * Math.PI * 4) * 0.06 * b.run);
+      b.turn(
+        'body',
+        clamp(-p.ly * 0.15, -0.1, 0.1),
+        x * 0.25,
+        Math.sin((b.feet?.phase ?? 0) * Math.PI * 4) * 0.06 * b.run,
+      );
       // the eyes come after
       const lag = S.to('eyes', p.vx * 0.075, 10, 0.2, dt),
         nod = S.to('stalk', b.back * 0.9 - b.blow[1] * 0.25, 13, 0.18, dt),
-        big = S.to('claw', p.vx * 0.03 + Math.sin(b.t * 1.5) * 0.03, 7, 0.3, dt);
+        big = S.to(
+          'claw',
+          p.vx * 0.03 + Math.sin(b.t * 1.5) * 0.03,
+          7,
+          0.3,
+          dt,
+        );
       for (const [n, e] of [
         ['eye1', 1],
         ['eye2', 0.85],
       ] as const)
         b.turn(n, clamp(-p.ly * 0.4, -0.2, 0.2) + nod * e, x * 0.6, lag * e);
-      b.turn('arm1', 0, 0, big).turn('claw1', 0, 0, big * 1.4).turn('arm2', 0, 0, big * 0.7);
+      b.turn('arm1', 0, 0, big)
+        .turn('claw1', 0, 0, big * 1.4)
+        .turn('arm2', 0, 0, big * 0.7);
       b.move('body', 0, b.run * -0.03, 0);
     },
     after(p) {
@@ -256,7 +393,9 @@ export function crab(kiln: Kiln): Rig {
         const e = i % 2 ? -1 : 1,
           c = t * 13 + i * 1.9,
           J = d.j[LEGS[i][2]];
-        A.set(f.x, 0.02 * BIG + f.y * Math.max(0.6, b.run), f.z).applyMatrix4(M);
+        A.set(f.x, 0.02 * BIG + f.y * Math.max(0.6, b.run), f.z).applyMatrix4(
+          M,
+        );
         // off the floor: every leg looks for it, each at its own time
         B.copy(J.at0);
         B.x += e * kick * (-0.12 + 0.1 * Math.cos(c));

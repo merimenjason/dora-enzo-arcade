@@ -16,9 +16,27 @@ const LOOK: Look = {
   mouth: [0.03, 0.12, 0.655, 0.022, 0.012, 0.055],
 };
 const POSES: Poses = {
-  stand: { spine: [0.04], neck: [0.04], upper: [-0.1, 0, -0.12], fore: [-0.35, 0, 0], foreL: [-0.55] },
-  breath: { spine: [0.012], neck: [0.03], head: [-0.03], '+neck': [0, 0.008], upper: [0, 0, 0.02] },
-  run: { hips: [0.08], spine: [0.1], neck: [0.32], head: [-0.36], '+neck': [0, 0.01, 0.06] },
+  stand: {
+    spine: [0.04],
+    neck: [0.04],
+    upper: [-0.1, 0, -0.12],
+    fore: [-0.35, 0, 0],
+    foreL: [-0.55],
+  },
+  breath: {
+    spine: [0.012],
+    neck: [0.03],
+    head: [-0.03],
+    '+neck': [0, 0.008],
+    upper: [0, 0, 0.02],
+  },
+  run: {
+    hips: [0.08],
+    spine: [0.1],
+    neck: [0.32],
+    head: [-0.36],
+    '+neck': [0, 0.01, 0.06],
+  },
   stride: {
     hips: [0, -0.14, 0.09],
     spine: [0, 0.22, -0.13],
@@ -135,8 +153,20 @@ const POSES: Poses = {
       fore: [-1.3, -0.3],
     },
     daze: { neck: [0.08], upper: [0.1, 0, 0.2] },
-    tangle: { '+hips': [0, -0.04], spine: [0.06], neck: [-0.1], upper: [-0.4, 0, 0.75], fore: [-0.2] },
-    topple: { '+neck': [0, 0.04], neck: [0.35], head: [0.45], upper: [-0.6, 0, 1.05], fore: [-0.2, 0, 0.2] },
+    tangle: {
+      '+hips': [0, -0.04],
+      spine: [0.06],
+      neck: [-0.1],
+      upper: [-0.4, 0, 0.75],
+      fore: [-0.2],
+    },
+    topple: {
+      '+neck': [0, 0.04],
+      neck: [0.35],
+      head: [0.45],
+      upper: [-0.6, 0, 1.05],
+      fore: [-0.2, 0, 0.2],
+    },
     dazzle: {
       spine: [-0.08, -0.25],
       neck: [0.1, -0.3],
@@ -146,7 +176,12 @@ const POSES: Poses = {
       foreR: [-0.7, 0.9],
       upperL: [-0.3, 0, 0.5],
     },
-    wrap: { spine: [0.2], '+neck': [0, -0.12], upper: [-0.9, -0.6], fore: [-0.7, -0.5] },
+    wrap: {
+      spine: [0.2],
+      '+neck': [0, -0.12],
+      upper: [-0.9, -0.6],
+      fore: [-0.7, -0.5],
+    },
     wind: {
       hips: [0, -0.4],
       spine: [0, -0.6],
@@ -211,18 +246,57 @@ const POSES: Poses = {
       upperL: [-0.2, 0, 0.85],
       upperR: [0.2, 0, 0.1],
     },
-    posed: { spine: [0, 0.12], neck: [0.02, -0.12], head: [0, -0.15, 0.06], upperL: [-0.55, -0.15, 0.1], foreL: [-1.0, -0.25], upperR: [-0.45, -0.5, 0.2], foreR: [-1.1, -0.5] },
+    posed: {
+      spine: [0, 0.12],
+      neck: [0.02, -0.12],
+      head: [0, -0.15, 0.06],
+      upperL: [-0.55, -0.15, 0.1],
+      foreL: [-1.0, -0.25],
+      upperR: [-0.45, -0.5, 0.2],
+      foreR: [-1.1, -0.5],
+    },
   },
   shake: [
     ['strain', 29, { spine: [0, 0.04, 0.04], neck: [0, 0.08], fore: [0.07] }],
     ['scared', 31, { neck: [0, 0.05], fore: [0.08] }],
     ['daze', 4.5, { neck: [0, 0, 0.3], head: [0, 0, 0.2] }],
     ['daze', 4.5, { neck: [0.28], head: [0.1] }, 1.57],
-    ['tangle', 15, { spine: [0, 0.1, 0.16], neck: [0, 0, -0.3], upperL: [0.5], upperR: [-0.5] }],
-    ['flop', 9, { upperL: [0.3, 0, 0.2], upperR: [-0.3, 0, 0.2], neck: [0, 0.12] }],
-    ['topple', 9, { upperL: [0.4, 0, 0.35], upperR: [-0.4, 0, 0.35], neck: [0.1, 0.3], hips: [0, 0, 0.16] }],
+    [
+      'tangle',
+      15,
+      {
+        spine: [0, 0.1, 0.16],
+        neck: [0, 0, -0.3],
+        upperL: [0.5],
+        upperR: [-0.5],
+      },
+    ],
+    [
+      'flop',
+      9,
+      { upperL: [0.3, 0, 0.2], upperR: [-0.3, 0, 0.2], neck: [0, 0.12] },
+    ],
+    [
+      'topple',
+      9,
+      {
+        upperL: [0.4, 0, 0.35],
+        upperR: [-0.4, 0, 0.35],
+        neck: [0.1, 0.3],
+        hips: [0, 0, 0.16],
+      },
+    ],
     ['dazzle', 13, { neck: [0, 0.12], foreR: [0.1] }],
-    ['happy', 7, { spine: [0, 0, 0.07], neck: [0, 0, -0.14], head: [0, 0, 0.12], upperL: [0, 0, 0.18] }],
+    [
+      'happy',
+      7,
+      {
+        spine: [0, 0, 0.07],
+        neck: [0, 0, -0.14],
+        head: [0, 0, 0.12],
+        upperL: [0, 0, 0.18],
+      },
+    ],
     ['thrown', 16, { upperL: [0.5, 0, 0.35], upperR: [-0.5, 0, 0.35] }],
     ['sad', 1.4, { head: [0.03, 0.12] }],
     ['split', 13, { upper: [0, 0, 0.3] }],
@@ -236,9 +310,23 @@ export function tortoise(kiln: Kiln): Rig {
       kiln,
       big: 1.68,
       grow: k * 1.15,
-      mind: { lid: 0.42, slant: -0.2, brow: [0.024, 0.2], jaw: 0.03, fear: 0.9 },
+      mind: {
+        lid: 0.42,
+        slant: -0.2,
+        brow: [0.024, 0.2],
+        jaw: 0.03,
+        fear: 0.9,
+      },
       poses: POSES,
-      step: { home: [[0.31, 0.02], [-0.31, 0.02]], far: 2.0, down: 0.56, lift: 0.4 },
+      step: {
+        home: [
+          [0.31, 0.02],
+          [-0.31, 0.02],
+        ],
+        far: 2.0,
+        down: 0.56,
+        lift: 0.4,
+      },
     }),
     r = racket('#a5643a', '#e2cfa4', '#6b3a20', 0.17);
   // through the fist, up and forward
@@ -249,12 +337,24 @@ export function tortoise(kiln: Kiln): Rig {
     k,
     tall: 3,
     hop: 0.05,
-    legs: { ankle: 0.15, out: 0.25, most: 1.5, knee: [0.4, 0.1, 1], kick: 0.8, prone: 0.06, supine: 0.12 },
+    legs: {
+      ankle: 0.15,
+      out: 0.25,
+      most: 1.5,
+      knee: [0.4, 0.1, 1],
+      kick: 0.8,
+      prone: 0.06,
+      supine: 0.12,
+    },
     lie: [0.62, -0.95],
     lieBack: [0.55, 0.75],
     extra(p) {
       const x = clamp(p.lx * 1.4, -0.7, 0.7) * (1 - p.daze);
-      b.turn('neck', 0, x * 0.4).turn('head', clamp(-p.ly * 0.45, -0.22, 0.22), x * 0.6);
+      b.turn('neck', 0, x * 0.4).turn(
+        'head',
+        clamp(-p.ly * 0.45, -0.22, 0.22),
+        x * 0.6,
+      );
       const w = b.S.to('neck', p.vx * 0.03, 8, 0.4, p.dt);
       b.turn('neck', 0, 0, w).turn('head', 0, 0, -w * 0.7);
     },

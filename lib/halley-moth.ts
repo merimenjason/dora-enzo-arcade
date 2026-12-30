@@ -105,9 +105,28 @@ const POSES: Poses = {
       wingB: [0, 0.8, 0.1],
       ant: [-0.5, 0, 0.3],
     },
-    daze: { spine: [0.05], upper: [0, 0, 0.3], wingA: [0, 0.2, -0.3], wingB: [0, 0.1, -0.2], ant: [0.4, 0, -0.4] },
-    tangle: { spine: [0.08], upper: [-0.3, 0, 1.1], wingA: [0, 0.4], wingB: [0, -0.3], ant: [0.2] },
-    topple: { head: [0.4], upper: [-0.9, 0, 0.9], fore: [-0.3], wingA: [0, 0.15, 0.1], wingB: [0, 0.1], ant: [-0.4] },
+    daze: {
+      spine: [0.05],
+      upper: [0, 0, 0.3],
+      wingA: [0, 0.2, -0.3],
+      wingB: [0, 0.1, -0.2],
+      ant: [0.4, 0, -0.4],
+    },
+    tangle: {
+      spine: [0.08],
+      upper: [-0.3, 0, 1.1],
+      wingA: [0, 0.4],
+      wingB: [0, -0.3],
+      ant: [0.2],
+    },
+    topple: {
+      head: [0.4],
+      upper: [-0.9, 0, 0.9],
+      fore: [-0.3],
+      wingA: [0, 0.15, 0.1],
+      wingB: [0, 0.1],
+      ant: [-0.4],
+    },
     // her own trick, turned on her
     dazzle: {
       '+hips': [0, 0, -0.04],
@@ -174,7 +193,15 @@ const POSES: Poses = {
       wingB: [0, 0.75, -0.2],
       ant: [0.7, 0, -0.3],
     },
-    thrown: { spine: [0.2], head: [-0.4], upper: [-0.4, 0, 1.3], fore: [0, 0, 0.3], wingA: [0, 0.7, 0.2], wingB: [0, 0.6], ant: [0.7] },
+    thrown: {
+      spine: [0.2],
+      head: [-0.4],
+      upper: [-0.4, 0, 1.3],
+      fore: [0, 0, 0.3],
+      wingA: [0, 0.7, 0.2],
+      wingB: [0, 0.6],
+      ant: [0.7],
+    },
     guess: {
       hips: [0.08, -0.2, 0.18],
       spine: [0.05, -0.2, 0.16],
@@ -182,7 +209,12 @@ const POSES: Poses = {
       upperL: [0, 0, 0.7],
       upperR: [0.3, 0, 0.1],
     },
-    lean: { hips: [0, 0, 0.14], spine: [0, 0, 0.18], head: [0, 0, -0.28], upperL: [0, 0, 0.7] },
+    lean: {
+      hips: [0, 0, 0.14],
+      spine: [0, 0, 0.18],
+      head: [0, 0, -0.28],
+      upperL: [0, 0, 0.7],
+    },
     posed: {
       spine: [0, 0.12],
       head: [0.02, -0.25, 0.08],
@@ -198,17 +230,68 @@ const POSES: Poses = {
     ['scared', 32, { fore: [0.06], wingA: [0, 0.14], wingB: [0, -0.12] }],
     ['daze', 5, { spine: [0, 0, 0.12], head: [0, 0, 0.26] }],
     ['daze', 5, { spine: [0.07], head: [0.2] }, 1.57],
-    ['tangle', 17, { spine: [0, 0.15, 0.16], upperL: [0.5], upperR: [-0.5], wingAL: [0, 0.4], wingAR: [0, 0.4], head: [0, -0.15] }],
-    ['flop', 14, { wingA: [0, 0.35], wingB: [0, -0.3], upperL: [0.15], upperR: [-0.15], head: [0, 0.15] }],
-    ['topple', 19, { wingA: [0, 0.5], wingB: [0, 0.4], upperL: [0.4], upperR: [-0.4], head: [0, 0.2] }],
+    [
+      'tangle',
+      17,
+      {
+        spine: [0, 0.15, 0.16],
+        upperL: [0.5],
+        upperR: [-0.5],
+        wingAL: [0, 0.4],
+        wingAR: [0, 0.4],
+        head: [0, -0.15],
+      },
+    ],
+    [
+      'flop',
+      14,
+      {
+        wingA: [0, 0.35],
+        wingB: [0, -0.3],
+        upperL: [0.15],
+        upperR: [-0.15],
+        head: [0, 0.15],
+      },
+    ],
+    [
+      'topple',
+      19,
+      {
+        wingA: [0, 0.5],
+        wingB: [0, 0.4],
+        upperL: [0.4],
+        upperR: [-0.4],
+        head: [0, 0.2],
+      },
+    ],
     ['dazzle', 23, { wingA: [0, 0.25], wingB: [0, -0.2], fore: [0.08] }],
-    ['happy', 6, { spine: [0, 0, 0.08], head: [0, 0, -0.1], upperL: [0, 0, 0.2] }],
-    ['thrown', 15, { upperL: [0.5, 0, 0.4], upperR: [-0.5, 0, 0.4], wingAL: [0, 0.5, 0.2], wingAR: [0, -0.5, -0.2] }],
+    [
+      'happy',
+      6,
+      { spine: [0, 0, 0.08], head: [0, 0, -0.1], upperL: [0, 0, 0.2] },
+    ],
+    [
+      'thrown',
+      15,
+      {
+        upperL: [0.5, 0, 0.4],
+        upperR: [-0.5, 0, 0.4],
+        wingAL: [0, 0.5, 0.2],
+        wingAR: [0, -0.5, -0.2],
+      },
+    ],
     ['sad', 1.4, { head: [0.03, 0.08] }],
     ['wrap', 2.4, { wingA: [0, 0.06] }],
   ],
 };
-const HURRY: Lay = { hips: [0.26], spine: [0.08], head: [-0.24], upper: [0.55, 0, 0.35], hand: [0.2], ant: [-0.45] };
+const HURRY: Lay = {
+  hips: [0.26],
+  spine: [0.08],
+  head: [-0.24],
+  upper: [0.55, 0, 0.35],
+  hand: [0.2],
+  ant: [-0.45],
+};
 export function moth(kiln: Kiln): Rig {
   const k = 1.05,
     b = new Body({
@@ -218,7 +301,13 @@ export function moth(kiln: Kiln): Rig {
       big: 1.85,
       grow: k * 1.15,
       show: 0.55,
-      mind: { lid: 0.5, slant: 0.1, brow: [0.014, 0.25], jaw: 0.012, fear: 0.8 },
+      mind: {
+        lid: 0.5,
+        slant: 0.1,
+        brow: [0.014, 0.25],
+        jaw: 0.012,
+        fear: 0.8,
+      },
       poses: POSES,
     });
   let beat = 0;
@@ -231,9 +320,27 @@ export function moth(kiln: Kiln): Rig {
     extra(p) {
       const { S } = b,
         { dt } = p,
-        fast = S.to('fast', clamp(Math.hypot(p.vx, p.vz) / 4, 0, 1) * (1 - b.loose), 9, 0.6, dt),
-        busy = Math.max(fast, p.thrown, p.happy * 0.6, p.puff * 0.5, p.flop * 0.3),
-        shut = Math.max(p.wrap, p.flop * 0.7, p.topple * 0.7, p.sad * 0.7, Math.min(1, Math.abs(b.blow[1])) * 0.8);
+        fast = S.to(
+          'fast',
+          clamp(Math.hypot(p.vx, p.vz) / 4, 0, 1) * (1 - b.loose),
+          9,
+          0.6,
+          dt,
+        ),
+        busy = Math.max(
+          fast,
+          p.thrown,
+          p.happy * 0.6,
+          p.puff * 0.5,
+          p.flop * 0.3,
+        ),
+        shut = Math.max(
+          p.wrap,
+          p.flop * 0.7,
+          p.topple * 0.7,
+          p.sad * 0.7,
+          Math.min(1, Math.abs(b.blow[1])) * 0.8,
+        );
       beat += dt * (3.2 + busy * 13);
       const hang = Math.sin(beat) * (0.02 + fast * 0.012);
       // down with the wings, up with her
@@ -253,8 +360,19 @@ export function moth(kiln: Kiln): Rig {
       b.turn('head', clamp(-p.ly * 0.45, -0.2, 0.2), x);
       // the gown comes after
       b.turn('hips', 0, 0, -sway).turn('spine', 0, 0, sway * 0.6);
-      const an = S.to('ant', -b.blow[1] * 0.3 + b.back * 0.6 - fast * 0.2, 12, 0.16, dt);
-      b.turn('antL', an, 0, Math.sin(b.t * 1.6) * 0.05).turn('antR', an, 0, -Math.sin(b.t * 1.6 + 0.6) * 0.05);
+      const an = S.to(
+        'ant',
+        -b.blow[1] * 0.3 + b.back * 0.6 - fast * 0.2,
+        12,
+        0.16,
+        dt,
+      );
+      b.turn('antL', an, 0, Math.sin(b.t * 1.6) * 0.05).turn(
+        'antR',
+        an,
+        0,
+        -Math.sin(b.t * 1.6 + 0.6) * 0.05,
+      );
     },
     mind: (p) => ({ shut: p.wrap }),
   });

@@ -694,8 +694,7 @@ export default function Page() {
         void sc.prepare(n, far);
         // the picture is up and nobody has pressed anything: those in the front row may come
         if (sc.prepared(n, far)) void sc.ahead(n, far);
-      }
-      else if (s === 'card' && cardR.current?.win && now - at.current > 900)
+      } else if (s === 'card' && cardR.current?.win && now - at.current > 900)
         void sc.prepare(Math.min(LAST, cardR.current.who + 1), far);
       else if (s === 'play' && now - at.current > 9000)
         void sc.ahead(Math.min(LAST, g.who + 1), far);
@@ -895,10 +894,15 @@ export default function Page() {
     void import('@/lib/halley-scene')
       .then((m) => {
         sound.current?.prepare(saveR.current.sound, saveR.current.music);
-        return m.HalleyScene.create(canvas.current!, q.has('gl'), first, (u) => {
-          reachedTo = u;
-          if (bar.current) bar.current.style.width = `${u * 100}%`;
-        });
+        return m.HalleyScene.create(
+          canvas.current!,
+          q.has('gl'),
+          first,
+          (u) => {
+            reachedTo = u;
+            if (bar.current) bar.current.style.width = `${u * 100}%`;
+          },
+        );
       })
       .then((sc) => {
         if (!alive) {

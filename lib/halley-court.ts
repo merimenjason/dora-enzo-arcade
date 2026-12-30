@@ -370,10 +370,17 @@ export class Court {
       soft = (d: N) => smoothstep(1.08, 0.94, d),
       // the hollows of his face
       eye: N = soft(
-        length(vec2(p.x.abs().sub(0.231).div(0.078), p.y.sub(0.362).div(0.094))),
+        length(
+          vec2(p.x.abs().sub(0.231).div(0.078), p.y.sub(0.362).div(0.094)),
+        ),
       ),
       glint: N = soft(
-        length(vec2(p.x.abs().sub(0.231).add(p.x.sign().mul(0.024)), p.y.sub(0.398)).div(0.026)),
+        length(
+          vec2(
+            p.x.abs().sub(0.231).add(p.x.sign().mul(0.024)),
+            p.y.sub(0.398),
+          ).div(0.026),
+        ),
       ),
       mouth: N = soft(
         length(vec2(p.x.add(0.008).div(0.118), p.y.sub(0.165).div(0.215))),
@@ -383,7 +390,11 @@ export class Court {
       clay: N = float(1).sub(hole),
       paint = (c: N): N =>
         mix(
-          mix(c, mix(vec3(0.012, 0.011, 0.014), vec3(0.16, 0.03, 0.03), mouth), hole),
+          mix(
+            c,
+            mix(vec3(0.012, 0.011, 0.014), vec3(0.16, 0.03, 0.03), mouth),
+            hole,
+          ),
           vec3(0.9),
           glint.mul(front),
         );
@@ -407,7 +418,14 @@ export class Court {
         0,
         (uv() as N).x
           .mul(this.uCheer)
-          .mul(this.uBeat.mul(s.mul(5.1).fract().mul(0.6).add(0.7)).add(s.mul(97)).sin().mul(0.5).add(0.5)),
+          .mul(
+            this.uBeat
+              .mul(s.mul(5.1).fract().mul(0.6).add(0.7))
+              .add(s.mul(97))
+              .sin()
+              .mul(0.5)
+              .add(0.5),
+          ),
         0,
       ),
     );

@@ -97,7 +97,8 @@ const got = new Map<string, Model>(),
 /** everything one rival is made of */
 export const fetchRival = (id: string) =>
   Promise.all((NEEDS[id] ?? [id]).map(fetchModel));
-export const ready = (id: string) => (NEEDS[id] ?? [id]).every((n) => got.has(n));
+export const ready = (id: string) =>
+  (NEEDS[id] ?? [id]).every((n) => got.has(n));
 const file = (f: string) =>
     fetch(`/art/halley/${f}`).then((r) => {
       if (!r.ok) throw new Error(`${f}: ${r.status}`);
@@ -463,7 +464,8 @@ export class Feet {
         return;
       }
       if (go) {
-        const p = (this.phase + (this.beat?.[i] ?? (this.hop ? i * 0.03 : i / n))) % 1;
+        const p =
+          (this.phase + (this.beat?.[i] ?? (this.hop ? i * 0.03 : i / n))) % 1;
         if (p < this.down) {
           if (!f.on) f.land = 1;
           f.on = true;

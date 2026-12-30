@@ -172,7 +172,11 @@ export class Body {
         }
       } else if (this.d.j[n]) {
         put(n, 1, 1);
-        put(n.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L')), -1, -1);
+        put(
+          n.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L')),
+          -1,
+          -1,
+        );
       } else throw new Error(`${this.o.name} has no ${n}`);
     }
     return l;
@@ -190,7 +194,8 @@ export class Body {
   }
   /** a pose, by so much; m < 0: the other way round */
   lay(q: Lay | undefined, w: number, m = 1) {
-    if (q && Math.abs(w) > 0.0005) for (const b of this.bits(q, m)) this.add(b, w);
+    if (q && Math.abs(w) > 0.0005)
+      for (const b of this.bits(q, m)) this.add(b, w);
     return this;
   }
   turn(n: string, x: number, y = 0, z = 0) {
@@ -226,7 +231,14 @@ export class Body {
     this.t = t;
     this.dt = dt;
     this.loose += ((air ? 1 : 0) - this.loose) * (1 - Math.exp(-22 * dt));
-    this.feet?.update(dt, at.x, at.z, yaw, air, 1 + p.strain * 0.3 + p.puff * 0.15);
+    this.feet?.update(
+      dt,
+      at.x,
+      at.z,
+      yaw,
+      air,
+      1 + p.strain * 0.3 + p.puff * 0.15,
+    );
     const run = (this.run = (this.feet?.run ?? p.run) * (1 - this.loose)),
       fly = (this.fly = this.feet?.bob ?? 0),
       slow = (this.slow = 1 - Math.min(1, run + p.flop + p.thrown + p.topple));
@@ -238,7 +250,8 @@ export class Body {
     this.knee = clamp(S.to('knee', 0, 19, 0.36, dt), -0.4, 1);
     this.back = clamp(S.to('back', this.knee, 21, 0.4, dt), -0.5, 1);
     this.nod = clamp(S.to('nod', this.back, 19, 0.35, dt), -0.6, 1);
-    this.side += (Math.sign(p.side || 1) - this.side) * (1 - Math.exp(-20 * dt));
+    this.side +=
+      (Math.sign(p.side || 1) - this.side) * (1 - Math.exp(-20 * dt));
     const b = this.blow,
       w = p.thru - p.cock;
     b[0] = S.to('b0', w, 34, 0.75, dt);
@@ -268,7 +281,11 @@ export class Body {
     for (const [k, f, q, ph] of Q.shake ?? [])
       this.lay(q, p[k] * Math.sin(t * f + (ph ?? 0)));
     const off = this.side < 0;
-    this.strike(off && Q.cockB ? Q.cockB : Q.cock, -1, off && !Q.cockB ? -1 : 1);
+    this.strike(
+      off && Q.cockB ? Q.cockB : Q.cock,
+      -1,
+      off && !Q.cockB ? -1 : 1,
+    );
     this.strike(off && Q.thruB ? Q.thruB : Q.thru, 1, off && !Q.thruB ? -1 : 1);
     return this;
   }
@@ -305,7 +322,11 @@ export class Body {
         extra.shut ?? 0,
         (t * 0.21) % 1 < 0.022 && this.slow > 0.6 ? 1 : 0,
         // surprise opens the sleepiest eye
-        lerp(m.lid, -0.25, Math.max(fear, p.guess * p.guess, p.thrown, p.tangle)),
+        lerp(
+          m.lid,
+          -0.25,
+          Math.max(fear, p.guess * p.guess, p.thrown, p.tangle),
+        ),
       ),
       L = face.lids;
     face.dizzy.value += ((p.daze > 0.3 ? 1 : 0) - face.dizzy.value) * k(12);
@@ -408,10 +429,13 @@ export class Body {
         0.04 +
         kick * leg * (0.6 + 0.9 * Math.sin(c)) +
         p.topple * ((o.supine ?? 0.2) + 0.13 * Math.sin(t * 12 + i * 2.6)) +
-        p.flop * (0.05 + (o.prone ?? 0.1) * Math.max(0, Math.sin(t * 11 + i * 3)));
+        p.flop *
+          (0.05 + (o.prone ?? 0.1) * Math.max(0, Math.sin(t * 11 + i * 3)));
       B.z +=
         kick * leg * 1.5 * Math.cos(c) -
-        p.flop * (o.prone ?? 0.1) * (0.6 + 0.8 * Math.max(0, Math.sin(t * 11 + i * 3))) +
+        p.flop *
+          (o.prone ?? 0.1) *
+          (0.6 + 0.8 * Math.max(0, Math.sin(t * 11 + i * 3))) +
         p.topple * (0.22 + 0.14 * Math.cos(t * 12 + i * 2.6));
       A.lerp(B, this.loose);
       // the toes leave last and come down flat
@@ -509,7 +533,12 @@ export function racket(
   for (let i = -3; i <= 3; i++) {
     const x = (i / 3.7) * r,
       h = Math.sqrt(r * r - x * x);
-    put(new T.CylinderGeometry(r * 0.028, r * 0.028, h * 2, 4), b, mid, 1.2).position.x = x;
+    put(
+      new T.CylinderGeometry(r * 0.028, r * 0.028, h * 2, 4),
+      b,
+      mid,
+      1.2,
+    ).position.x = x;
     const q = put(
       new T.CylinderGeometry(r * 0.028, r * 0.028, h * 2, 4),
       b,

@@ -179,9 +179,7 @@ export function coat(
       uniform(new T.Vector4(e[0], e[1], e[2], e[3])) as N,
     E = m.eyes.map((e) => four(e)),
     // how deep it lies, the way it is turned (cos, sin), how far its outer corner goes up
-    F = m.eyes.map((e) =>
-      four([e[4], Math.cos(e[5]), Math.sin(e[5]), e[6]]),
-    );
+    F = m.eyes.map((e) => four([e[4], Math.cos(e[5]), Math.sin(e[5]), e[6]]));
   if (E.length > 1) {
     const mid = (m.eyes[0][0] + m.eyes[1][0]) / 2,
       left: N = p.x.greaterThan(uniform(mid)),
