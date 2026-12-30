@@ -21,7 +21,7 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 - `dress(material, …)` in `halley-clay.ts` turns any material into clay: thumb marks, dust, then glaze that is thin on edges and thick in hollows, crackle, and a mirror of the comet and the sky worked out in the shader.
 - `NINE` holds a place's glazes. `vein` fills the cracks (Halley's gold), `oil` adds silver beads (the covered sun).
-- Heat is the only warm glow. A cooled pool is never lighter or warmer than a hot one.
+- Heat is the only thing that gives off warm light. Cooled honey and rust are dark; only a hot crater glows. Blast soot on Dora is a smoky glaze that wears off over the next rally.
 - A beaten rival is fired in his own colours and sits in the front row from then on.
 - The last point: `K.ring` runs out from the court and fires everything it passes in all nine colours.
 - **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw and takes the glaze of another place.
@@ -61,26 +61,28 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 `npm run bot:halley`. Slow is 0.35 s late and clumsy, casual 0.25 s, good 0.2 s, with help after losing and with what the shelf has sold by then.
 
-|                  | Slow, tries | Slow, within three | Casual, first try | Good, first try | Casual match |
-| ---------------- | ----------- | ------------------ | ----------------- | --------------- | ------------ |
-| Gulp             | 1.4         | 100%               | 100%              | 100%            | 114 s        |
-| Stilts           | 1.9         | 100%               | 100%              | 100%            | 118 s        |
-| Quarry           | 1.9         | 100%               | 100%              | 100%            | 117 s        |
-| The Twins        | 2.4         | 100%               | 77%               | 100%            | 187 s        |
-| Madam Eclipse    | 2.5         | 97%                | 90%               | 100%            | 136 s        |
-| The Old Champion | 2.2         | 100%               | 57%               | 100%            | 139 s        |
-| Low Tide         | 2.1         | 100%               | 80%               | 100%            | 128 s        |
-| Gulp Again       | 2.1         | 100%               | 63%               | 100%            | 143 s        |
-| Halley           | 3.1         | 73%                | 37%               | 100%            | 203 s        |
+|                  | Slow, tries | Slow, within three | Casual, first try | Casual match |
+| ---------------- | ----------- | ------------------ | ----------------- | ------------ |
+| Gulp             | 1.4         | 100%               | 100%              | 117 s        |
+| Stilts           | 1.8         | 100%               | 100%              | 118 s        |
+| Quarry           | 1.5         | 100%               | 100%              | 123 s        |
+| The Twins        | 2.1         | 100%               | 80%               | 184 s        |
+| Madam Eclipse    | 2.4         | 97%                | 88%               | 131 s        |
+| The Old Champion | 2.1         | 100%               | 60%               | 138 s        |
+| Low Tide         | 2.2         | 100%               | 87%               | 129 s        |
+| Gulp Again       | 2.2         | 100%               | 68%               | 138 s        |
+| Halley           | 3.1         | 73%                | 43%               | 207 s        |
 
-Whole road: slow 50 minutes, casual 27 (24 to 35), good 17. That counts twelve seconds a match for the replay and the shelf.
+Tries, first tries and times are from whole roads (slow 40, casual 60); "within three" is from the pass-mark run, 30 seeds a rival. The good player wins everything at the first try.
+
+Whole road, with one in ten below and one in ten above: slow 50 minutes (44 to 56), casual 28 (24 to 34), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
 
 ## Pass marks
 
 `npm run test:halley` checks these on 30 seeds a rival.
 
 - Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses; in the second year 0% everywhere.
-- NOT MET: a casual player should need 30 to 40 minutes; the bots need 27.
+- NOT MET: a casual player should need 30 to 40 minutes; the bots need 28. The test itself only asks for 25 to 40, on twelve roads.
 - Second year, full shelf, casual: 100, 100, 87, 100, 93, 87, 20 to 35, 60, 47%. Low Tide is the hardest place in it.
 
 ## Next
