@@ -29,6 +29,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import {
   opening,
+  ringOf,
   intro,
   INTRO,
   HIS,
@@ -163,6 +164,10 @@ export class HalleyScene {
   /** the place to hit, painted on his floor for somebody who has lost to him */ private goal: T.Mesh;
   private goal2: T.Mesh;
   private uGoal = uniform(0);
+  /** it is the heron who has asked for it */ private uCall = uniform(0);
+  /** the shot she is aiming would go down the hole */ private uSink =
+    uniform(0);
+  onHole = false;
   private mark: T.Mesh;
   private uMark = uniform(0);
   private AM = { x: 0, z: -5, o: 0 };
@@ -553,8 +558,8 @@ export class HalleyScene {
         polygonOffsetUnits: -7,
       });
       t.colorNode = mix(
-        vec3(0.95, 0.98, 1.05),
-        vec3(1.1, 0.24, 0.03),
+        mix(vec3(0.95, 0.98, 1.05), vec3(0.85, 1.25, 0.6), this.uCall),
+        mix(vec3(1.1, 0.24, 0.03), vec3(0.03, 0.62, 0.12), this.uCall),
         max(
           smoothstep(0.5, 0.54, r).mul(smoothstep(0.84, 0.8, r)),
           smoothstep(0.28, 0.24, r),
@@ -590,9 +595,9 @@ export class HalleyScene {
     });
     // where this shot will come down: a target that goes with the arrow, gold when that is where he is weak
     am.colorNode = mix(
-      vec3(1.05, 1.12, 1.25),
-      vec3(1.35, 0.55, 0.03),
-      this.uTip,
+      mix(vec3(1.05, 1.12, 1.25), vec3(1.35, 0.55, 0.03), this.uTip),
+      vec3(1.5, 0.06, 0.02),
+      this.uSink,
     ).mul(smoothstep(0.9, 0.84, d).mul(0.97).add(0.03));
     am.opacityNode = max(
       max(band(0.74, 0.14), smoothstep(0.3, 0.26, d)),
@@ -989,7 +994,25 @@ export class HalleyScene {
       fx.ring(e.x!, 0.1, g.r.z, 0.5, 2.6, 0.4, 0.9, 0.12, '#e6f0ff');
     else if (e.type === 'trick' || e.type === 'heron')
       fx.ring(g.r.x, 0.1, g.r.z, 0.5, 5, 0.55, 1, 0.14, '#e6f0ff');
-    else if (e.type === 'crack' || e.type === 'thrown' || e.type === 'burn') {
+    else if (e.type === 'gone') {
+      // every shield that was left flies off him
+      this.flash = Math.max(this.flash, 0.2);
+      for (let i = 0; i < Math.min(3, e.n!); i++)
+        fx.ring(
+          e.x!,
+          1.3,
+          e.z!,
+          0.6 + i * 0.7,
+          6 + i * 1.5,
+          0.5 + i * 0.12,
+          1,
+          0.26,
+          '#a9d4ff',
+          1.5,
+          'camera',
+        );
+      fx.chip(e.x!, e.z!, 14 * e.n!, 0.2, 6, 8);
+    } else if (e.type === 'crack' || e.type === 'thrown' || e.type === 'burn') {
       // what she has bought is felt: a ring from the bat that did it, and he is in the middle of it
       const hue = e.type === 'burn' ? '#ff7a2a' : '#a9d4ff';
       this.shake(1);
@@ -1399,7 +1422,7 @@ export class HalleyScene {
       this.uOut.value = out ? 1 : 0;
       this.uT.value =
         left < 0.75 && !inc.mate && !out ? reachOf(g) + left * 2.6 : 0;
-      this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1;
+      this.uShow.value = ringOf(inc);
       this.spot2.position.copy(this.spot.position);
       this.his.position.set(q.x, 0.55, q.z);
       this.his.quaternion.copy(this.cam.quaternion);
@@ -1435,10 +1458,16 @@ export class HalleyScene {
     {
       // the place to hit, for as long as his habit leaves it open
       const w = opening(g),
-        on = w && g.show && alive && this.view === 'play' ? 1 : 0;
+        call = !!g.sign,
+        on = w && (g.show || call) && alive && this.view === 'play' ? 1 : 0;
       if (w && on) {
-        const t = aimSpot(w);
+        const t = aimSpot(w),
+          // the heron's lies there large, and it beats
+          s = call ? 1.55 + 0.1 * Math.sin(now * 9) : 1;
         this.goal.position.set(t.x, 0.08, t.z);
+        this.goal.scale.set(2.7 * s, 1, 2.1 * s);
+        this.goal2.scale.copy(this.goal.scale);
+        this.uCall.value = call ? 1 : 0;
       }
       this.uGoal.value +=
         (on - this.uGoal.value) * (1 - Math.exp(-(on ? 16 : 12) * dt));
@@ -1475,6 +1504,10 @@ export class HalleyScene {
         : 0) -
         this.uTip.value) *
       (1 - Math.exp(-20 * dt));
+    // down the hole in the net it would go: red, before it is too late to aim elsewhere
+    this.onHole = aiming && alive && t.sink;
+    this.uSink.value +=
+      ((this.onHole ? 1 : 0) - this.uSink.value) * (1 - Math.exp(-24 * dt));
     this.mark.visible = M.o > 0.02 && this.view === 'play';
     this.uMark.value = M.o;
     // on the slab it lies on top of it
@@ -1495,8 +1528,9 @@ export class HalleyScene {
       this.uWake.value +=
         (on - this.uWake.value) * (1 - Math.exp(-(on ? 16 : 7) * dt));
       this.wake.visible = this.uWake.value > 0.02;
-      const from = -this.wakeD * 4.3,
-        len = Math.max(2.9, Math.abs(r.x - from));
+      // her side of it and no more: whatever comes down on it opens her
+      const from = -this.wakeD * 4.35,
+        len = clamp(Math.abs(r.x - from), 2.9, 3.2);
       if (on || !this.wake.visible)
         this.wake.scale.set(this.wakeD * len, 1, 3.3);
       this.uWakeL.value = Math.abs(this.wake.scale.x);
@@ -1511,7 +1545,12 @@ export class HalleyScene {
         gap = r.split >= SPLIT,
         d = Math.sign(r.lean || r.guess),
         on =
-          (gap || d) && alive && r.st === 'run' && this.view !== 'title'
+          (gap || d) &&
+          alive &&
+          r.st === 'run' &&
+          this.view !== 'title' &&
+          // nothing by itself on the one that has been asked for
+          !g.sign
             ? 1
             : 0;
       this.uWay.value +=
@@ -1564,7 +1603,8 @@ export class HalleyScene {
     this.fx.update(now, dt, adt, this.cam, this.cast.heart, this.cast.far);
     // over the last ten the number goes from white through yellow to red
     const near = clamp((g.heat - (BURST - 10)) / 10, 0, 1),
-      say = limit(g) || (near > 0.9 && g.state === 'rally') ? 1 : 0,
+      // red is for one thing only: it bursts
+      say = limit(g) ? 1 : 0,
       look = g.pot * 100 + Math.round(near * 10) * 2 + say;
     this.edge = alive && !this.show ? near : 0;
     if (this.potN !== look) {
@@ -1581,7 +1621,7 @@ export class HalleyScene {
       x.strokeText(text, 128, 66);
       x.fillStyle = say
         ? '#ff3b1f'
-        : `hsl(${Math.round(52 - 40 * near)} 100% ${Math.round(near ? 78 - 20 * near : 100)}%)`;
+        : `hsl(${Math.round(52 - 14 * near)} 100% ${Math.round(near ? 78 - 20 * near : 100)}%)`;
       x.fillText(text, 128, 66);
       this.potT.needsUpdate = true;
     }
@@ -1617,7 +1657,7 @@ export class HalleyScene {
       this.potS += (to - this.potS) * (1 - Math.exp(-(to ? 20 : 9) * dt));
       const o = Math.abs(this.potS);
       this.pot.position.set(
-        comet.position.x + this.potS * (b.r + (his ? 1.3 : 0.5) + s * 0.95),
+        comet.position.x + this.potS * (b.r + (his ? 0.75 : 0.3) + s * 0.8),
         comet.position.y + (b.r + 0.4 + s * 0.22) * (1 - o * 0.55),
         comet.position.z,
       );
@@ -1627,7 +1667,7 @@ export class HalleyScene {
           this.project(this.pot.position.x, y, this.pot.position.z).y,
         y = this.pot.position.y,
         k = at(y);
-      if (k < 0.2) this.pot.position.y -= (0.2 - k) / (at(y - 1) - k);
+      if (k < 0.24) this.pot.position.y -= (0.24 - k) / (at(y - 1) - k);
     }
     this.camera(g, dt, hot, alive);
     this.usher(g);
@@ -1664,7 +1704,8 @@ export class HalleyScene {
         who = g.loser === 0 && g.points.length % 2 ? 'enzo' : 'dora';
       else if (g.state === 'serve') who = g.points.length % 2 ? 'dora' : 'enzo';
     }
-    if (!this.panel || (this.moonT && this.view === 'play')) who = null;
+    // once the moon has turned nobody stands before it
+    if (!this.panel || (this.moonT && this.view !== 'replay')) who = null;
     const at = this.view;
     if (
       who &&
@@ -1862,6 +1903,21 @@ export class HalleyScene {
     this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6);
   }
   private wing = 1;
+  /** for the checks: what of the place stands nearer than `at`, seen from `eye`: how far away, or 0 if nothing does */
+  covered(eye: [number, number, number], at: [number, number, number]) {
+    const o = new T.Vector3(...eye),
+      v = new T.Vector3(...at).sub(o),
+      l = v.length(),
+      ray = new T.Raycaster(o, v.normalize(), 0.05, l - 0.9);
+    this.scene.updateMatrixWorld();
+    const hit = ray.intersectObject(this.court.root, true).find((h) => {
+      for (let q: T.Object3D | null = h.object; q; q = q.parent)
+        if (!q.visible) return false;
+      const m = (h.object as T.Mesh).material as T.Material;
+      return !m?.transparent;
+    });
+    return hit ? hit.distance : 0;
+  }
   /** the seconds of a point's ending, for whoever has to wait for it */
   static endTime = endTime;
   /** the next match (who is met, how many have been beaten), made and drawn once out of sight while a picture is up */

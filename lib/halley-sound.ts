@@ -513,6 +513,16 @@ export class HalleySound {
             T(n, n * 0.7, 0.07, 0.16, { t: t + 0.05 + i * 0.05 }),
           );
         break;
+      case 'gone':
+        for (let i = 0; i < 3 * (e.n ?? 1); i++) {
+          const f = 2500 * 0.86 ** i;
+          T(f, f * 0.7, 0.08, 0.17, { t: t + 0.04 + i * 0.06, wet: 0.3 });
+        }
+        break;
+      case 'word':
+        // nothing came of it: a soft knock, no more
+        T(240, 170, 0.07, 0.14, { type: 'triangle' });
+        break;
       case 'burn':
         S(700, 0.5, 0.7, 0.8, { f1: 5200, a: 0.02, wet: 0.4 });
         T(120, 420, 0.5, 0.4, { type: 'sawtooth', wet: 0.4 });

@@ -62,6 +62,23 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+.hb-score.long {
+  gap: 11px;
+  padding: 9px 16px;
+  font-size: 18px;
+}
+.hb-score.long .hb-pips {
+  gap: 4px;
+}
+.hb-score.long .hb-pips i {
+  width: 16px;
+  height: 16px;
+}
+/* once the whole moon has turned to colour there is nothing before it */
+.hb[data-moon='true'] :is(.hb-score, .hb-purse) {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
 .hb-pips {
   display: flex;
   gap: 6px;
@@ -109,8 +126,24 @@
   clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
 }
 .hb-saves i.gone {
-  opacity: 0.28;
-  animation: hb-pip 0.5s ease-out;
+  opacity: 0.2;
+  animation: hb-out 0.7s ease-out;
+}
+@keyframes hb-out {
+  0% {
+    opacity: 1;
+    background: #fff;
+    transform: scale(1);
+  }
+  35% {
+    opacity: 1;
+    background: #fff;
+    transform: scale(2.7);
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
 }
 .hb-slab {
   font-size: 26px;
@@ -119,6 +152,44 @@
   color: #ffb25c;
   -webkit-text-stroke: 8px #0d1118;
   paint-order: stroke fill;
+}
+.hb-slab.hot {
+  color: #ff5a3c;
+}
+/* Halley's backhand is being held: how often, and how often it takes */
+.hb-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 27%;
+  text-align: center;
+  pointer-events: none;
+  font-size: 118px;
+  line-height: 1;
+  font-style: italic;
+  color: #ffcf98;
+  -webkit-text-stroke: 20px #0d1118;
+  paint-order: stroke fill;
+  animation: hb-pop 1.5s ease-out both;
+}
+.hb-count span {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+.hb-count i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 5px solid #0d1118;
+  background: #7f8aa0;
+}
+.hb-count i.on {
+  background: #ffb25c;
+}
+.hb-talk b {
+  color: #ffcf98;
 }
 .hb-purse {
   position: absolute;

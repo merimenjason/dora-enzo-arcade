@@ -279,6 +279,7 @@ export class Actors {
     return g;
   }
   private uTwin = uniform(0);
+  private solid = 0;
   get light() {
     return this.twin;
   }
@@ -898,7 +899,10 @@ export class Actors {
     }
     [N.sq, N.sqv] = spring(N.sq, N.sqv, 27, 0.34, dt);
     N.sw += adt;
-    const last = g.b.hold?.who === 0 && g.backs >= 2;
+    const last = g.b.hold?.who === 0 && g.backs >= 2,
+      // at the point that decides everything he comes and winds up beside her, more with every one she holds
+      winds =
+        g.stage === 3 && (g.state === 'serve' || g.state === 'rally') && !last;
     if (last) {
       ex = g.p.x;
       ez = g.p.z + 1.0;
@@ -906,12 +910,18 @@ export class Actors {
       y = 0;
       cheer = 0;
     } // at the last he puts his shoulder to her back
-    else if (e.mode === 'mate') {
-      // in a corner of his own part of the floor, the one that is not hers just now: never on her ring, never before her
-      const ring = f?.by === 1 && !f.mate ? f.x1 : g.p.x;
-      if (Math.abs(ring) > 0.7) N.corner = ring > 0 ? -1 : 1;
-      ex = N.corner * 3.9;
-      ez = 7.9;
+    else if (winds) {
+      const ring = f?.by === 1 ? f.x1 : g.p.x;
+      if (Math.abs(ring) > 1) N.corner = ring > 0 ? -1 : 1;
+      ex = (f?.by === 1 ? f.x1 : g.p.x) + N.corner * (3 - 0.3 * g.backs);
+      ez = 5.9;
+      y = Math.abs(Math.sin(now * (5 + 3 * g.backs))) * (0.16 + 0.14 * g.backs);
+      cheer = 0;
+    } else if (e.mode === 'mate') {
+      // beside the floor, where he is in front of nothing: not on her ring, not before her. And he stays on the side he is on
+      if (Math.abs(N.x) > 0.5) N.corner = N.x > 0 ? 1 : -1;
+      ex = N.corner * 5.9;
+      ez = 7.0;
       y = 0;
       if (f?.mate && g.state === 'rally') {
         ex = f.x1;
@@ -919,24 +929,30 @@ export class Actors {
       }
       cheer = 0;
     } else if (e.mode === 'saver') {
-      ex = g.p.x * 0.35 + 2.6;
-      ez = 9.0;
+      ex = 6.4;
+      ez = 5.4;
       y = e.saves ? Math.abs(Math.sin(now * 5)) * 0.12 : 0;
     }
     let vx = 0,
       vz = 0;
     if (act && N.save) {
-      const u = e.t / 0.9;
-      N.x = e.x;
-      N.z = e.z + 0.4 + u * 1.5;
+      const u = e.t / 0.9,
+        in0 = 1 - Math.exp(-32 * dt);
+      N.x += (e.x - N.x) * in0;
+      N.z += (e.z + 0.4 + u * 1.5 - N.z) * in0;
       y = 1.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI);
       rx = -u * TAU;
       cheer = 1;
     } else {
-      const s = last ? 14 : 8.2,
-        dx = ex - N.x,
+      const dx = ex - N.x,
         dz = ez - N.z,
         l = hyp(dx, dz),
+        s = last
+          ? 14
+          : f?.mate
+            ? // he is there when it comes down, however far it was
+              Math.max(8.2, l / Math.max(0.05, f.T - f.t - 0.12))
+            : 8.2,
         m = Math.min(1, (s * dt) / (l || 1));
       if (l > 0.05) {
         vx = dx * m;
@@ -960,7 +976,7 @@ export class Actors {
     d.root.scale.set(0.62 / Math.sqrt(sy), 0.62 * sy, 0.62 / Math.sqrt(sy));
     d.root.rotation.set(0, N.yaw, 0);
     d.body.rotation.set(rx + mv * 0.16, 0, 0);
-    const plays = e.mode !== 'bench',
+    const plays = e.mode !== 'bench' || winds || last,
       hit = N.sw < 0.34,
       off = Math.atan2(comet.x - N.x, comet.z - N.z) - N.yaw;
     if (N.sw < dt * 1.5) N.sd = -N.sd;
@@ -977,13 +993,15 @@ export class Actors {
             ? 'cock'
             : last
               ? 'shield'
-              : hit
-                ? 'follow'
-                : g.state === 'over' && g.loser === 1
-                  ? 'cheer'
-                  : f?.mate
-                    ? 'back'
-                    : 'carry',
+              : winds && g.state === 'rally'
+                ? 'cock'
+                : hit
+                  ? 'follow'
+                  : g.state === 'over' && g.loser === 1
+                    ? 'cheer'
+                    : f?.mate
+                      ? 'back'
+                      : 'carry',
         quick: hit ? 26 : 13,
         // on the bench he has nothing in his paws
         bat: plays,
@@ -1310,12 +1328,20 @@ export class Actors {
     this.shade += (gone2 - this.shade) * k(gone2 ? 9 : 16);
     if (this.twin) {
       for (const q of this.skins)
-        q.m.color.copy(q.c).multiplyScalar(1 - 0.86 * this.shade);
+        q.m.color
+          .copy(q.c)
+          .multiplyScalar(1 - 0.86 * this.shade * (1 - this.solid));
       this.tw +=
         (-(r.ghost || Math.sign(this.tw) * -1) * GHOST - this.tw) * k(9);
       const t = this.twin;
       t.visible = this.shade > 0.05;
-      this.uTwin.value = this.shade * (0.86 + 0.14 * Math.sin(now * 23));
+      // asked to show himself he is as solid as ever, and the double is thin air
+      const now1 = g.sign ? 1 : 0;
+      this.solid += (now1 - this.solid) * k(12);
+      this.uTwin.value =
+        this.shade *
+        (0.86 + 0.14 * Math.sin(now * 23)) *
+        (1 - 0.62 * this.solid);
       t.position.set(
         lerp(x, this.tw, this.shade),
         0.25 + Math.abs(Math.sin(now * 5)) * 0.25,

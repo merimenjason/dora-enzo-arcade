@@ -114,9 +114,13 @@ export function shot(g: Game, inp: Input) {
     sm,
     gold,
     slab,
+    sink: !sm && !weak && !flub && !slab && sinks(g, a, t.x),
     ...(slab ? { x: q0.x, z: q0.z } : t),
   };
 }
+/** Low Tide: a short one down the middle falls through the hole in the net. A smash is over before the hole has seen it */
+const sinks = (g: Game, a: Aim, x: number) =>
+  rivalOf(g).tricks.includes('hole') && Math.abs(x) < 1.2 && a.z > 0;
 /** would a loose slab kick if she played this one? Not for the very same shot a third time running */
 export const kicks = (g: Game, a: Aim) =>
   has(g, 'dents') &&
@@ -729,12 +733,7 @@ export function playerLaunch(g: Game, inp: Input) {
   b.y = Math.max(b.y, sm ? 2.6 : 0.7);
   const jx = (rnd(g) - 0.5) * 0.4,
     jz = (rnd(g) - 0.5) * 0.4,
-    // a smash is over before the hole has seen it
-    sink =
-      !sm &&
-      rivalOf(g).tricks.includes('hole') &&
-      Math.abs(t.x) < 1.2 &&
-      a.z > 0;
+    sink = !sm && sinks(g, a, t.x);
   if (weak || flub)
     fly(
       g,

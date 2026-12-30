@@ -915,7 +915,7 @@ test('from the third match on: whoever has used his habit wins with the next sma
     let won = 0,
       saved = 0;
     for (const n of ['person', 'slow', 'good'])
-      for (let s = 1; s <= 6; s++) {
+      for (let s = 1; s <= 9; s++) {
         const g = create(s * 7 + 1, w, { boots: true, pan: true }),
           b = bot(s, SKILLS[n]);
         let smash = false,
