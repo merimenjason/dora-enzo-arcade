@@ -336,7 +336,11 @@ export const poolOf = (who: number, year: number): Trick[] => {
 /** each year after the first they hit quicker and wider, up to the fourth: the early ones have the most to catch up */
 export const YEAR = { pace: 0.2, wide: 0.13, guts: 1 };
 export const years = (g: Game) =>
-  g.year < 2 ? 0 : (0.7 + 0.3 * Math.min(3, g.year - 1)) * (1.4 - 0.1 * g.who);
+  g.year < 2
+    ? 0
+    : (0.7 + 0.3 * Math.min(3, g.year - 1)) *
+      (1.4 - 0.1 * g.who) *
+      (rivalOf(g).grows ?? 1);
 export const easy = (g: Game) => g.year < 2 && g.who < 3;
 /** from the third match on: a rival whose habit has not been used against him gets to everything that is not smashed */
 export const gated = (g: Game) => g.who > 1 || g.year > 1;

@@ -19,6 +19,7 @@ export interface Rival {
   id: string;
   name: string;
   /** for the row of nine on the card */ short: string;
+  /** how much of a later year's gain is his: 1 if nothing is said */ grows?: number;
   tricks: Trick[];
   /** m/s, seconds before a move, metres of clean reach and of the lunge past it */
   speed: number;
@@ -221,6 +222,7 @@ export const RIVALS: Rival[] = [
     name: 'LOW TIDE',
     short: 'Low Tide',
     wait: 3,
+    grows: 0.45,
     tricks: ['hole', 'heavy'],
     guts: 4,
     speed: 8.6,
