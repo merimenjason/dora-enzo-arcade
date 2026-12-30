@@ -2,6 +2,7 @@
 // lights and what it has burnt. Three.js on the WebGPU renderer, WebGL 2 by itself where there is none.
 import * as T from 'three/webgpu';
 import {
+  color,
   float,
   length,
   max,
@@ -23,6 +24,7 @@ import {
   uv,
   vec3,
 } from 'three/tsl';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import {
   BRACE,
@@ -530,11 +532,17 @@ export class HalleyScene {
         time.mul(7).sin().mul(0.22).add(0.5),
       );
       const d = new T.MeshStandardNodeMaterial({
-          color: '#59606d',
-          roughness: 0.95,
-        }),
-        q = new T.Mesh(new T.BoxGeometry(2.5, 0.16, 1.9), m),
-        u = new T.Mesh(new T.BoxGeometry(2.3, 0.5, 1.7), d);
+        roughness: 0.95,
+      });
+      // thumbed like the other stones: broad dents, darker where it was under the floor
+      const lump = mx_noise_float(positionLocal.mul(3.1)),
+        fine = mx_noise_float(positionLocal.mul(9));
+      d.colorNode = color('#7d7466').mul(
+        lump.mul(0.35).add(fine.mul(0.12)).add(0.95),
+      );
+      m.colorNode = color('#f2f5fa').mul(lump.mul(0.07).add(0.97));
+      const q = new T.Mesh(new RoundedBoxGeometry(2.5, 0.2, 1.9, 3, 0.09), m),
+        u = new T.Mesh(new RoundedBoxGeometry(2.36, 0.6, 1.76, 4, 0.22), d);
       q.position.y = 0.33;
       q.castShadow = u.castShadow = true;
       this.slab.add(q, u);
