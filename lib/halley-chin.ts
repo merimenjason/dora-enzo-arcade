@@ -415,7 +415,8 @@ export function pose(d: Chin, p: Moves) {
   // ---- where the feet are ----
   const root = d.root,
     yaw = root.rotation.y,
-    air = p.up > 0.16 || p.dive > 0.35 || p.flail > 0.35;
+    // the bounce of a run is not a jump: her feet still take the floor
+    air = p.up - d.feet.bob * 0.2 > 0.16 || p.dive > 0.35 || p.flail > 0.35;
   m.loose += ((air ? 1 : 0) - m.loose) * k(air ? 26 : 22);
   d.feet.update(
     dt,
@@ -662,7 +663,7 @@ export function pose(d: Chin, p: Moves) {
       ),
     );
     Q1.slerp(Q2, m.loose);
-    D.limb(LEG[i], A, C.set(0, 0, 1), 1.45, Q1);
+    D.limb(LEG[i], A, C.set(0, 0, 1), 1.7, Q1);
     d.springs[i].visible = !!p.boots;
   });
   // ---- the tail follows whatever she does, a little late ----
