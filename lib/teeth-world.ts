@@ -373,7 +373,7 @@ export const RACES: readonly Race[] = [
     road: TATTERS_3,
     flip: -1,
     pace: 1.39,
-    tips: ['keel', 'burner'],
+    tips: ['keel', 'fan', 'horns'],
     day: 1,
   },
   {

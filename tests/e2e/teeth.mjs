@@ -372,6 +372,11 @@ try {
   await shot('parts');
   await p.click('[data-part="bell"]', { force: true });
   ok(await H((h) => !h.save.own.bell), 'the bell has to be won');
+  await H((h) => {
+    h.save.fit = [];
+  });
+  await p.click('[data-part="burner"]');
+  ok(/Good here/.test(await p.textContent('.rt-shelf')), 'the shelf points at a part that helps on this road');
   await p.click('text=Done');
   for (let i = 0; i < 12; i++) {
     await p.hover(`[data-node="${i}"]`);
@@ -427,7 +432,16 @@ try {
   await until((h) => h.g.chase.done, null, 8000);
   await p.waitForTimeout(1200);
   await shot('mouth');
-  await until((h) => h.screen === 'result', null, 30000);
+  await until((h) => h.screen === 'morning', null, 20000);
+  ok(true, 'and then it is morning');
+  await until((h) => h.scene.morningAt > 1, null, 10000);
+  await p.keyboard.press('Space');
+  await p.waitForTimeout(100);
+  ok((await screen()) === 'morning', 'a key held over from the race does not skip it');
+  await until((h) => h.scene.morningAt > 3.2, null, 10000);
+  await shot('morning');
+  await p.keyboard.press('Space');
+  await until((h) => h.screen === 'result', null, 4000);
   await H((h) => h.drive(''));
   ok(/lets you go/.test(await p.textContent('.rt-result h2')), 'the ending');
   await p.waitForTimeout(400);
@@ -438,6 +452,14 @@ try {
   ok((await p.$$('[data-node]')).length === 16, 'sixteen races on the map');
   await readable('the long map');
   await shot('map16');
+  await p.click('text=That morning');
+  await until((h) => h.screen === 'morning' && h.scene.morningAt > 24, null, 60000);
+  await until((h) => h.screen === 'title', null, 6000);
+  ok(true, 'that morning can be seen again, to its end, and leads back to the map');
+  await p.click('text=That morning');
+  await until((h) => h.screen === 'morning' && h.scene.morningAt > 0.5, null, 20000);
+  await press('Escape');
+  ok((await screen()) === 'title', 'Esc leaves it');
   await p.click('[data-node="12"]');
   ok((await screen()) === 'play' && (await H((h) => h.g.index === 12)), 'a click on a race starts it');
   await until((h) => h.g.state === 'play', null, 4000);
