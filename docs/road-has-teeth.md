@@ -70,7 +70,7 @@ Nothing in the drawing or the sound changes an answer: the rules never read them
   Lazy habits (arrows only, always holding, mashing) win no race.
 - The twelve races, 13 s counted between them: casual 22 to 27 min, slow 21 to 32. The four roads by day come after that.
 - What a race's own trick is worth to the good bot: crests (race 3) 5 s, lamps (race 4) 2 s, landing sideways (race 9) 4 s.
-- The best part for a race adds 15 to 35 points to a casual bot's win rate. Races 1 and 2 have little left to win (5 or less),
+- The best part for a race adds 15 to 33 points to a casual bot's win rate. Races 1 and 2 have little left to win (5 or less),
   and race 8 only gains 9.
 - 60 frames a second at 1280x800, on WebGPU and on WebGL 2, with about one million triangles.
 
