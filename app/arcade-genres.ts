@@ -166,4 +166,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/bao-belt': ['arcade', 'cozy'],
  '/copper-canyon': ['action', 'sports'],
  '/road-has-teeth': ['sports', 'action'],
+ '/halleys-backhand': ['sports', 'action'],
 };

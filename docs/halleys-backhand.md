@@ -1,6 +1,6 @@
 # Halley's Backhand
 
-Route `/halleys-backhand`. Rules, bodies, paint and sound done; not in the arcade menu yet. Built on 30-12-2026.
+Route `/halleys-backhand`. Game 148 in the arcade menu, added on 30-12-2026.
 
 A sport played on the moon with a comet that somebody caught. Every hit makes it hotter, faster and worth more. Nine rivals, each with a habit that leaves one shot open; Halley, whose backhand nobody has returned, is the last.
 
@@ -126,4 +126,3 @@ On a first visit the browser has to build every shader, and three.js does that i
 ## Next
 
 - One newcomer has played it, before the first match was made over. Bots see tells after a fixed delay; they cannot say whether a tell is noticed.
-- The menu entry, icon, README and changelog come at release.
