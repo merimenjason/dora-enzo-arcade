@@ -49,18 +49,19 @@ export function skin(
       roughness: o.rough ?? 0.75,
     }),
     c = m.color,
-    base: N = vec3(c.r, c.g, c.b);
+    // colours are handed over, never written into the shader: then every body can share one
+    base: N = materialColor;
   let e: N = vec3(0.85, 0.94, 1.1).mul(edge).mul(uRim);
   if (o.plain) {
     m.emissiveNode = e;
     return m;
   }
-  if (o.lit) e = e.add(base.mul(uLit));
+  if (kiln) e = e.add(base.mul(uLit).mul(uniform(o.lit ? 1 : 0)));
   if (kiln) {
     // raw until the last blow; a habit he has borrowed shows as a wash of its owner's glaze
     const { fire, wash, washC } = kiln,
       g = glazeFor(c, kiln.ramp),
-      own: N = vec3(g.r, g.g, g.b),
+      own: N = uniform(g),
       d: N = mix(washC as N, own, smoothstep(0, 0.05, fire as N));
     m.userData.glaze = g;
     dress(m, {
@@ -71,7 +72,11 @@ export function skin(
       deep: d,
       thin: d.mul(0.95).add(0.1),
       // Halley is mended with gold
-      crack: kiln.gold ? vec3(0.95, 0.55, 0.1) : d.mul(0.3),
+      crack: mix(
+        d.mul(0.3),
+        vec3(0.95, 0.55, 0.1),
+        uniform(kiln.gold ? 1 : 0) as N,
+      ),
       size: 0.33,
       dent: 0.4,
       gloss: 0.8,
@@ -80,7 +85,7 @@ export function skin(
     return m;
   }
   // Dora and Enzo came out of the kiln long ago: porcelain and stoneware, thin at the edges, never cold
-  e = e.add(base.mul(o.char ? 0.13 : 0.1));
+  e = e.add(base.mul(uniform(o.char ? 0.13 : 0.1)));
   dress(m, {
     raw: base,
     fired: float(1),
