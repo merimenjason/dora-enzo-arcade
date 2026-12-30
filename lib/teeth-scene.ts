@@ -7,7 +7,9 @@ import { DS, HALF, NEAR, SIDE, abs, clamp, grow, hump, lipY, place, smooth, spot
 import { slipAngle } from './teeth-car.js';
 import { carSpot, type Ev, type Game } from './teeth-game.js';
 import { SERPENTS, type Who } from './teeth-world.js';
-import { GOLD, POSES, carFig, gaze, headFig, rivalFig, type Pose, type RivalFig } from './teeth-figures.js';
+import { EMBER, GOLD, POSES, carFig, gaze, kitOf, type Kit, type Pose } from './teeth-figures.js';
+import { rivalFig, type RivalFig } from './teeth-cast.js';
+import { sheetFull, sheetTexture } from './teeth-wood.js';
 import { Skin, plateY } from './teeth-skin.js';
 import { HAZE, Sky } from './teeth-sky.js';
 import { Eye } from './teeth-camera.js';
@@ -16,11 +18,15 @@ import { Her, basis } from './teeth-head.js';
 import type { Rival } from './teeth-rivals.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
-const { uniform, positionGeometry, vertexColor, vec3, float, mix, smoothstep, pass } = TSL as N,
+const { positionGeometry, vec3, float, mix, smoothstep, pass } = TSL as N,
   V3 = THREE.Vector3,
   PI = Math.PI,
   ek = (k: number, dt: number) => 1 - Math.exp(-k * dt),
-  R0 = Math.random;
+  R0 = Math.random,
+  MOON = new THREE.Color('#f3efe4'),
+  SUN = new THREE.Color('#ffe3b8'),
+  SKY = new THREE.Color('#b4c4dc'),
+  NOON = new THREE.Color('#cfe0f2');
 interface Snap {
   S: number;
   d: number;
@@ -36,17 +42,17 @@ export class TeethScene {
   private S = new THREE.Scene();
   private skin: Skin;
   private sky: Sky;
-  private sun = new THREE.DirectionalLight('#fff3e0', 3.2);
-  private fill = new THREE.HemisphereLight('#a9bfe8', '#6a7080', 1.2);
+  private sun = new THREE.DirectionalLight('#cfdcff', 3.2);
+  private fill = new THREE.HemisphereLight('#8fb0ee', '#5a4a4c', 1.2);
   private pipe: THREE.RenderPipeline;
   private car: ReturnType<typeof carFig>;
   private ghost: ReturnType<typeof carFig>;
   private figs = new Map<Who, RivalFig>();
-  private kit: { car: THREE.Material; soft: THREE.Material };
+  private kit: Kit;
   private glow: THREE.Material;
   private her: Her;
   private bits: Bits;
-  private fire = new THREE.PointLight('#ffb040', 0, 30, 1.25);
+  private fire = new THREE.PointLight('#ff9040', 0, 30, 1.25);
   private M = new THREE.Matrix4();
   private Q = new THREE.Quaternion();
   private A = new V3();
@@ -113,24 +119,24 @@ export class TeethScene {
     S.add(sun, sun.target, fill);
     this.skin = new Skin(S);
     this.sky = new Sky(S, this.skin.uLow, this.skin.uDay);
-    this.her = new Her(S);
-    const carM: N = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.42 }),
-      soft: N = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
-    for (const m of [carM, soft]) m.emissiveNode = vertexColor().rgb.mul(mix(0.13, 0.3, this.skin.uLow));
-    this.kit = { car: carM, soft };
+    // a little of their own light, so that the two of them are never lost in the dark
+    this.kit = kitOf((m) => {
+      (m as N).emissiveNode = (TSL as N).texture(sheetTexture()).rgb.mul(mix(0.2, 0.34, this.skin.uLow));
+    });
+    this.her = new Her(S, this.kit);
     this.glow = new THREE.MeshBasicNodeMaterial({ color: GOLD.clone().multiplyScalar(1.7) });
     const flameM: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
       y = positionGeometry.z;
-    flameM.colorNode = mix(vec3(3.4, 2.7, 1.3), vec3(GOLD.r, GOLD.g * 0.7, 0.01).mul(2.2), smoothstep(0.0, 0.8, y));
+    flameM.colorNode = mix(vec3(2.6, 1.7, 0.6), vec3(EMBER.r, EMBER.g, EMBER.b).mul(1.3), smoothstep(0.0, 0.6, y));
     flameM.opacityNode = float(1)
       .sub(smoothstep(0.45, 1, y))
       .mul(0.95);
     this.car = carFig(S, this.kit, flameM);
     this.car.root.add(this.fire);
-    this.fire.position.set(0, 1.4, 3.4);
+    this.fire.position.set(0, 0.7, 3.9);
     {
       const gm: N = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.22, depthWrite: false, color: '#dfe8f6' });
-      this.ghost = carFig(S, { car: gm, soft: gm }, gm);
+      this.ghost = carFig(S, { car: gm, soft: gm, tin: gm }, gm);
       this.ghost.root.visible = false;
       this.ghost.root.traverse((o) => {
         o.castShadow = o.receiveShadow = false;
@@ -306,8 +312,10 @@ export class TeethScene {
       .lerp(HAZE.cloud, thick * 0.6);
     fog.near = 160 - 125 * thick;
     fog.far = (1500 - this.low * 800) * (1 - thick) + 330 * thick;
-    sun.intensity = 3.7 - this.low * 2.5 + this.day * 0.5;
-    fill.intensity = 1.2 - this.low * 0.45 + this.day * 0.7;
+    sun.intensity = 4.1 - this.low * 2.9 + this.day * 0.9;
+    sun.color.copy(MOON).lerp(SUN, this.day);
+    fill.intensity = 1.5 - this.low * 0.7 + this.day * 0.5;
+    fill.color.copy(SKY).lerp(NOON, this.day);
     sun.target.position.copy(this.car.root.position);
     sun.position.copy(this.car.root.position).addScaledVector(this.sky.sunDir, 210);
     sun.target.updateMatrixWorld();
@@ -373,7 +381,7 @@ export class TeethScene {
         f.scale.set(q * (0.85 + 0.15 * n), q * (0.85 + 0.15 * n), f.scale.z * (0.75 + 0.1 * n));
       }
     });
-    this.fire.intensity = 2 + g.heat * 2.5 + bst * 2.6;
+    this.fire.intensity = 1 + g.heat + bst * 0.6;
     if (g.state !== 'play') {
       this.skin.skid(0, 0, 0, false, 0);
       this.skin.skid(1, 0, 0, false, 0);
@@ -556,7 +564,7 @@ export class TeethScene {
     // Enzo hangs out into the bend while the slide lasts, floats off the plate in the air, kicks at rivals
     const R = car.enzoRoot;
     R.position.set(
-      -pose.lean * 0.95,
+      0.34 * (1 - abs(pose.lean)) - pose.lean * 0.95,
       0.98 - abs(pose.lean) * 0.28 + pose.float * 0.34 + hop * 1.4 - pose.crouch * 0.1,
       1.12 + pose.back * 0.2,
     );
@@ -821,6 +829,12 @@ export class TeethScene {
     return f.bx * e[0] + f.by * e[1] + f.bz * e[2];
   }
   get info() {
-    return { triangles: this.R.info.render.triangles, calls: this.R.info.render.drawCalls, low: this.low, deck: this.deck };
+    return {
+      triangles: this.R.info.render.triangles,
+      calls: this.R.info.render.drawCalls,
+      low: this.low,
+      deck: this.deck,
+      sheet: sheetFull(),
+    };
   }
 }
