@@ -42,7 +42,6 @@ const {
   length,
   fwidth,
   cameraViewMatrix,
-  mod,
   Fn,
   Discard,
   step: sstep,

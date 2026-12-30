@@ -1,39 +1,43 @@
 // The Road Has Teeth: what lies over the picture between races. The road map, the shelf of parts, and the card at the end of a race.
-import { CAST, MAIN, PARTS, RACES, priceOf, type Fit, type Save } from '@/lib/teeth-game';
-import { SERPENTS, type PartId } from '@/lib/teeth-world';
+import { CAST, MAIN, PARTS, RACES, priceOf, tipOf, type Fit, type Save } from '@/lib/teeth-game';
+import { SERPENTS, type PartId, type Who } from '@/lib/teeth-world';
 
 export const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 export const nth = (n: number) => ['', '1st', '2nd', '3rd', '4th', '5th'][n] ?? `${n}th`;
-/** the parts, drawn as plain outlines until they are painted */
-const ICON: Record<PartId, string> = {
-  burner: 'M4 13h12v14H4zM18 11h8v18h-8zM28 14l9 6-9 6z',
-  nose: 'M4 13h10v14H4zM14 14l23 6-23 6z',
-  tyres: 'M12 6a14 14 0 1 0 .1 0zM12 14a6 6 0 1 0 .1 0zM30 8a12 12 0 0 1 0 24',
-  horns: 'M18 30C4 30 2 10 14 8c8-1 9 9 2 9M22 30c14 0 16-20 4-22-8-1-9 9-2 9',
-  fan: 'M20 34L4 16M20 34L9 8M20 34L20 4M20 34L31 8M20 34L36 16M4 16Q20 -6 36 16',
-  keel: 'M6 30h28M10 30L26 6l4 24',
-  spurs: 'M20 4l4 10 11-4-6 10 7 9-11-2-5 10-5-10-11 2 7-9-6-10 11 4z',
-  bell: 'M8 28c5-4 3-20 12-20s7 16 12 20zM17 32a3 3 0 0 0 6 0M20 8V4',
-};
-export const Glyph = ({ id }: { id: PartId }) => (
-  <svg className="rt-glyph" viewBox="0 0 40 40" aria-hidden="true">
-    <path d={ICON[id]} />
-  </svg>
-);
+const FACES: Who[] = ['slipper', 'fandango', 'nib', 'clatter', 'wick', 'ballast', 'thunder', 'quicksilver'],
+  PICS: PartId[] = ['burner', 'nose', 'tyres', 'horns', 'fan', 'keel', 'spurs', 'bell'],
+  cell = (i: number) => ({ backgroundPosition: `${((i % 4) / 3) * 100}% ${i < 4 ? 0 : 100}%` });
+/** a painted part, cut out of public/road-has-teeth/parts.webp */
+export const Glyph = ({ id }: { id: PartId }) => <i className="rt-glyph" style={cell(PICS.indexOf(id))} aria-hidden="true" />;
+/** a rival's portrait, cut out of public/road-has-teeth/faces.webp */
+export const Face = ({ who }: { who: Who }) => <i className="rt-face" style={cell(FACES.indexOf(who))} aria-hidden="true" />;
 
 /** Twelve races down four serpents, and four more by day once she has let you go. */
 export function RoadMap({ save, sel, pick, start }: { save: Save; sel: number; pick: (i: number) => void; start: (i: number) => void }) {
   const y = (i: number) => 46 + Math.sin(i * 1.15) * 20,
     n = save.ended ? RACES.length : MAIN,
     X = (i: number) => ((i + 0.5) / n) * 100;
-  const pts = Array.from({ length: 121 }, (_, k) => {
-    const i = (k / 120) * n - 0.5;
-    return `${((i + 0.5) / n) * 1000},${y(i)}`;
-  }).join(' ');
+  const line = (a: number, b: number) =>
+    Array.from({ length: 41 }, (_, k) => {
+      const i = a + ((b - a) * k) / 40;
+      return `${((i + 0.5) / n) * 1000},${y(i)}`;
+    }).join(' ');
   return (
     <div className="rt-map">
       <svg viewBox="0 0 1000 92" preserveAspectRatio="none" aria-hidden="true">
-        <polyline points={pts} />
+        <polyline className="pencil" points={line(-0.5, n - 0.5)} />
+        {SERPENTS.map((q, k) => {
+          if (save.open < k * 3) return null;
+          const at = line(k * 3 - 0.42, k * 3 + 2.1);
+          return (
+            <g key={q.name} className={`her her-${k}`}>
+              <polyline className="edge" points={at} />
+              <polyline className="coat" points={at} />
+              <polyline className="dots" points={at} />
+            </g>
+          );
+        })}
+        {save.ended && <polyline className="dawn" points={line(11.6, n - 0.6)} />}
       </svg>
       {RACES.slice(0, n).map((r, i) => {
         const shut = i > save.open,
@@ -54,7 +58,7 @@ export function RoadMap({ save, sel, pick, start }: { save: Save; sel: number; p
             onClick={() => start(i)}
             aria-label={shut ? `Race ${i + 1}, locked` : `Race ${i + 1}: ${r.name}`}
           >
-            {shut ? '·' : i + 1}
+            <span>{shut ? '' : i + 1}</span>
           </button>
         );
       })}
@@ -92,7 +96,7 @@ export function Shelf({
           can = !won && !n && save.coins >= cost,
           near = !won && !n && !can && cost - save.coins <= 90,
           up = n === 1 && save.coins >= cost;
-        const tip = RACES[race].tip === p.id && !won && !on;
+        const tip = !on && tipOf(save, race) === p.id;
         return (
           <div key={p.id} className={`rt-part${on ? ' on' : ''}${can ? ' can' : ''}${won ? ' shut' : ''}`}>
             <button type="button" data-f data-part={p.id} aria-disabled={won || (!n && !can)} onClick={() => act(p.id, 'main')}>
@@ -173,6 +177,7 @@ export function Result({
   return (
     <div className="rt-result">
       <div className="rt-top">
+        {o.says && <Face who={FACES.find((f) => CAST[f].name === o.says!.who) ?? r.foes[0]} />}
         <div>
           <h2>
             {o.ended
@@ -200,7 +205,9 @@ export function Result({
           <span>
             {o.coins - o.prize} picked up, {o.prize} {o.won ? 'for the win' : 'for trying'}
           </span>
-          <i>{save.coins} coins</i>
+          <i>
+            {save.coins} <span className="rt-coin" />
+          </i>
         </div>
       </div>
       {won && (

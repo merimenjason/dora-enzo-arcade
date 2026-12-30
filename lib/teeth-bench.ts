@@ -11,7 +11,7 @@ import { finGeo } from './teeth-fins.js';
 import { section, seeded } from './teeth-skin.js';
 import { headFig, type HeadFig } from './teeth-heads.js';
 import { carFig, grp, mesh, type Kit } from './teeth-figures.js';
-import { at, ball, box, carve, cone, cyl, join, ringG, turned } from './teeth-wood.js';
+import { at, ball, carve, cone, cyl, join, ringG, turned } from './teeth-wood.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
 const {
@@ -522,7 +522,7 @@ export class Bench {
     // wooden things do not blink. Mostly
     this.heads.forEach((h, i) => {
       const wink = i === 0 ? smooth(21.2, 21.45, t) * (1 - smooth(21.75, 22, t)) : 0;
-      h.lids.forEach((l, j) => (l.rotation.x = [-0.3, -0.75, -0.7, -0.5][i] * (1 - (j ? wink : 0)) + 0.75 * (j ? wink : 0)));
+      h.lids.forEach((l, j) => (l.rotation.x = [0.42, 1.0, 0.95, 0.55][i] * (1 - (j ? wink : 0)) - 0.75 * (j ? wink : 0)));
     });
     for (let i = 0; i < 260; i++) {
       const u = i * 0.618,

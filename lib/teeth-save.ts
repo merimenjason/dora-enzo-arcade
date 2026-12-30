@@ -75,6 +75,11 @@ export const priceOf = (s: Save, id: PartId) => {
     n = s.own[id] ?? 0;
   return n >= 2 ? 0 : n === 1 ? p.cost2 : p.cost;
 };
+/** The part to point at on the shelf before a race: the best one that is not still locked, unless it is on the car already. */
+export function tipOf(s: Save, race: number): PartId | null {
+  const id = RACES[race].tips.find((t) => s.own[t] || !PARTS.find((p) => p.id === t)!.from);
+  return id && !s.fit.includes(id) ? id : null;
+}
 /** Buy a part or its bigger version. It goes on the car if there is a free place, or takes the place of `out`. */
 export function buy(s: Save, id: PartId): boolean {
   const p = PARTS.find((q) => q.id === id)!,
