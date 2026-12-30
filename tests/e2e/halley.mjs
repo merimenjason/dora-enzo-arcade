@@ -107,7 +107,7 @@ try {
       (await p.isVisible('.hb-load .hb-bar')),
     'Start pressed at once shows who is next and how far it is',
   );
-  await until((h) => h.screen === 'play');
+  await until((h) => h.screen === 'play', 30000);
   ok(
     (await H((h) => h.g.who)) === 0 && (await H((h) => h.g.state)) === 'serve',
     'and the match begins by itself',
@@ -123,7 +123,8 @@ try {
     'the way back is a plain link',
   );
   await key('Space');
-  ok((await screen()) === 'play', 'one key starts a match');
+  await until((h) => h.screen === 'play', 30000);
+  ok(true, 'one key starts a match');
   await until((h) => h.g.state === 'serve');
   await p.waitForTimeout(700);
   ok(await p.isVisible('.hb-key'), 'the serve says SPACE');
@@ -377,6 +378,7 @@ try {
   await p.evaluate(() => localStorage.clear());
   await open('?seed=3');
   await key('Enter');
+  await until((h) => h.screen === 'play', 30000);
   await H((h) => {
     h.manual = true;
     h.run('good');
@@ -418,6 +420,7 @@ try {
   for (let i = 0; i < 8 && !(await focus()).startsWith('NEXT'); i++)
     await key('ArrowRight', 40);
   await key('Enter', 100);
+  await until((h) => h.screen === 'play', 30000);
   ok(
     (await screen()) === 'play' && (await H((h) => h.g.who)) === 1,
     'NEXT is Stilts',
@@ -451,7 +454,7 @@ try {
   ok(await p.isVisible('text=Play STILTS'), 'the title knows where he was');
   await shot('title2');
   await p.click('.hb-road button >> nth=0');
-  await until((h) => h.screen === 'play');
+  await until((h) => h.screen === 'play', 30000);
   ok(
     (await H((h) => h.g.who)) === 0 && (await screen()) === 'play',
     'a beaten rival can be played again',
@@ -468,6 +471,7 @@ try {
   await open('?beaten=8&kit=boots,pan,furnace,eye,hammer,enzo,tea,wind&seed=2');
   ok(await p.isVisible('text=Play HALLEY'), 'HALLEY is next');
   await key('Enter');
+  await until((h) => h.screen === 'play', 30000);
   await H((h) => {
     h.manual = true;
     h.run('good');

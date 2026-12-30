@@ -40,7 +40,7 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 - Hitting is by itself when she stands in the ring; the middle of the ring is gold. Somebody who only just gets there still sends back a plain one. Space smashes a high ball, dives for a far one and braces for a heavy one. Escape pauses.
 - Every hit heats the comet: bigger, faster, worth more. At 18 it bursts on whoever has to take it next, but on a rival only in a point where he has been undone. Over the last ten the number goes from white through yellow to red and the comet beats faster; `limit()` knows one hit ahead whose side it will be, and the page says so.
 - First to six points; seven against Halley.
-- **The first match teaches**, one thing at a time, by doing: run to the ring, aim, a short one, smash. The page counts what has been done (`teach`), and draws the keys where they count. Until her first point a miss costs nothing: the comet bounces on and the point goes on (`lesson`, `b2`). After 20 seconds without a point Gulp slows down little by little (`tired`), and nothing says so. A flop leaves him no last-ditch save (`flat`).
+- **The first match teaches**, one thing at a time, by doing: run to the ring, aim, a short one, smash. The page counts what has been done (`teach`), and draws the keys where they count. Until her first point a miss costs nothing: the comet bounces on and the point goes on (`lesson`, `b2`). After 20 seconds without a point Gulp slows down little by little (`tired`), and nothing says so. A flop leaves him no last-ditch save (`flat`). In this match alone a short one makes him flop every time, unless he has just been caught and stands at the net on purpose; he places less wide, and heat quickens the comet less (`paceOf`).
 - **The gate.** From the third match on a rival gets to everything that is not smashed, unless his own habit has just been used against him (`gated`, `undo` in `seen`). Then he throws himself, sends it up high, and the smash wins it.
 - Guessing his covered side is punished with a big fast one. No side is the right answer three times running (`swap`).
 - **Not yet.** As the match goes on he gets a last-ditch save or two a point (`guts` in the rivals table): he leaps at a lost one, the comet cools a little and the rally goes on. Early points have none, so rallies grow.
@@ -72,23 +72,23 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 |                  | Slow, tries | Slow, within three | Casual, first try | Casual match |
 | ---------------- | ----------- | ------------------ | ----------------- | ------------ |
-| Gulp             | 1.0         | 100%               | 100%              | 99 s         |
-| Stilts           | 1.7         | 100%               | 100%              | 131 s        |
+| Gulp             | 1.0         | 100%               | 100%              | 94 s         |
+| Stilts           | 1.7         | 100%               | 98%               | 133 s        |
 | Quarry           | 1.6         | 100%               | 100%              | 121 s        |
-| The Twins        | 2.2         | 100%               | 83%               | 183 s        |
-| Madam Eclipse    | 2.2         | 100%               | 90%               | 122 s        |
-| The Old Champion | 2.0         | 100%               | 72%               | 131 s        |
-| Low Tide         | 2.3         | 100%               | 78%               | 129 s        |
-| Gulp Again       | 2.1         | 100%               | 67%               | 131 s        |
-| Halley           | 2.9         | 100%               | 42%               | 191 s        |
+| The Twins        | 2.2         | 100%               | 82%               | 184 s        |
+| Madam Eclipse    | 2.3         | 100%               | 88%               | 122 s        |
+| The Old Champion | 2.1         | 100%               | 73%               | 129 s        |
+| Low Tide         | 2.3         | 100%               | 83%               | 131 s        |
+| Gulp Again       | 2.1         | 100%               | 68%               | 131 s        |
+| Halley           | 2.8         | 100%               | 38%               | 191 s        |
 
 Tries, first tries and times are from whole roads (slow 40, casual 60); "within three" is from the pass-mark run, with half its 30 seeds. The good player wins nearly everything at the first try.
 
-Whole road, with one in ten below and one in ten above: slow 47 minutes (43 to 51), casual 27 (23 to 30), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
+Whole road, with one in ten below and one in ten above: slow 46 minutes (41 to 51), casual 27 (24 to 30), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
 
-**The late player** (`LATE`) sees everything 0.4 s late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it does so at once in 89% of roads and within two tries in all 120. It takes two tries for the second match in 70%.
+**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. The second and third match take it 2.7 tries each. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won two first matches out of three (6-2, 6-2, 5-6).
 
-The first point is won after 12 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of all 32).
+The first point is won after 11 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of 200 needed 35).
 
 ## Getting ready
 
@@ -97,7 +97,7 @@ On a first visit the browser has to build every shader, and three.js does that i
 - The title words, Start and a still of the title (`public/halley/title.webp`) are there at once. The still is the first moment of the living title: take it again when anything in that picture changes.
 - `Loader` asks for every shader on the side, leaves out of the picture whatever has not got its own yet, and spends only a few milliseconds a frame on things never drawn before. `data-ready` on `main` means that the title is alive.
 - While the title or a card is up, the next match gets ready behind it (`prepare`, `rehearse`): everything it needs is drawn once, far below the floor. What can be seen already stays where it is.
-- Start pressed too early shows a card with who is next and how far it is, and the match begins by itself.
+- Start pressed too early shows a card with who is next and how far it is, and the match begins by itself. That took 2.3 seconds from opening the page on a normal day, and up to 15 with the same Mac saving power and its graphics chip busy.
 - Bodies share one shader, with their colours handed over; a new colour must not become a new shader.
 
 ## Pass marks
