@@ -12,7 +12,7 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - `lib/halley-save.ts`: the save (`halleys-backhand-1`).
 - `lib/halley-clay.ts`: what everything is made of (see below).
 - `lib/halley-kit.ts` (how a place is built), `halley-places.ts` (the nine: shapes, light, floor, seats).
-- `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` and `halley-bodies.ts` (the bodies), `halley-fx.ts` (sparks, dust, blast).
+- `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` and `halley-bodies.ts` (the rivals' bodies), `halley-chin.ts` (Dora and Enzo: fur, kit, arms, tail, face), `halley-fire.ts` (which point fires which piece of a place), `halley-tail.ts` (the comet's tail), `halley-title.ts` (the loop behind the title), `halley-fx.ts` (sparks, dust, blast).
 - `lib/halley-sound.ts` (instruments and calls), `halley-tunes.ts` (nine tunes, data), `app/halleys-backhand/`, `public/halley/` (tiles and clay for the cards, 0.3 MB).
 
 ## Clay and glaze
@@ -20,11 +20,15 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 Everything is unfired clay until the comet's heat passes. Heat is kept for each slab in `halley-court.ts` (`fi` fired, `cz` how far the crackle has spread), driven by rule ticks and never by frames, so the replay and slow machines show the same floor. It changes no rule.
 
 - `dress(material, …)` in `halley-clay.ts` turns any material into clay: thumb marks, dust, then glaze that is thin on edges and thick in hollows, crackle, and a mirror of the comet and the sky worked out in the shader.
+- **Every point she wins fires a slice of the place** (`halley-fire.ts`): a ring of heat runs out from where the comet came down, and about a sixth of the houses, hills, slabs beside the court, crowd and net keep their colour, nearest to the landing first, as the camera sees it. The match point takes the rest. A lost point fires nothing. Each piece built with `Kit` is fired by itself; `k.one(…)` makes several count as one. Halley's place stays raw until the last point.
+- **Raw clay is not one grey.** Each place names its own clay, slabs, people and rival (`clay`, `ground`, `folk`, `body`) and its own sky (`low0`, `sky`, `top`, `glow`).
 - `NINE` holds a place's glazes. `vein` fills the cracks (Halley's gold), `oil` adds silver beads (the covered sun).
 - Heat is the only thing that gives off warm light. Cooled honey and rust are dark; only a hot crater glows. Blast soot on Dora is a smoky glaze that wears off over the next rally.
 - A beaten rival is fired in his own colours and sits in the front row from then on.
+- **Dora and Enzo** are posed, not played from clips: `pose(d, moves)` takes a way of holding the bat (`HOLD`) and says where every joint goes. The bat is the leading part and the nearer paw follows it, so it can never float.
+- The comet's tail grows with the number on it, in steps at 10, 20 and 30. It thins out beside whoever is playing and lies under the marks on the floor.
 - The last point: `K.ring` runs out from the court and fires everything it passes in all nine colours.
-- **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw and takes the glaze of another place.
+- **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw, and every point fires last year's colours over into those of another place.
 - The pictures on the cards were painted with the Codex image tool: `rivals.webp` (nine fired over nine raw), `shelf.webp`, `clay.webp`.
 
 ## The rules in short
@@ -83,7 +87,7 @@ Whole road, with one in ten below and one in ten above: slow 50 minutes (44 to 5
 
 - Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses; in the second year 0% everywhere.
 - NOT MET: a casual player should need 30 to 40 minutes; the bots need 28. The test itself only asks for 25 to 40, on twelve roads.
-- Second year, full shelf, casual: 100, 100, 87, 100, 93, 87, 20 to 35, 60, 47%. Low Tide is the hardest place in it.
+- Second year, full shelf, casual: 100, 100, 87, 100, 93, 87, 46, 60, 47%. Low Tide takes less than half of a later year's gain (`grows`); with all of it a casual bot won 20 to 35%.
 
 ## Next
 

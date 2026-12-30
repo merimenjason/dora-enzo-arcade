@@ -268,9 +268,7 @@ export interface Clay {
   crack?: N;
   /** 0 to 1: which of a place's glazes a slab has */ pick?: N;
   /** a line of the court: much paler, so that it stays a line */ pale?: N;
-  /** takes the colours of an earlier year, while the last point has not come by */ old?:
-    | boolean
-    | N;
+  /** takes the colours of an earlier year, while the last point has not come by: true, or how far */ old?: N;
   /** at the last point it takes one of all nine colours: which, 0 to 1 */ ninth?: N;
   /** the parts that take a glaze at all */ only?: N;
   /** seen from very far: its cracks must not fade */ far?: boolean;
