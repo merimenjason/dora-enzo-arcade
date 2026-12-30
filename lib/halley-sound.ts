@@ -1,6 +1,7 @@
 // Halley's Backhand: all sound is made here. A return is a thump, a crack and one note of a climbing tune; the comet itself
 // roars, louder and higher as it heats, and the drum hurries with it.
 import type { Ev, Game } from './halley-game.js';
+import { TUNES, pitch } from './halley-tunes.js';
 
 const SCALE = [0, 2, 4, 7, 9],
   ROOT = 130.81,
@@ -24,6 +25,7 @@ interface Opt {
   wet?: number;
   f1?: number;
   filter?: BiquadFilterType;
+  /** -1 left to 1 right */ pan?: number;
 }
 interface Loop {
   b: BiquadFilterNode;
@@ -169,7 +171,12 @@ export class HalleySound {
     return g;
   }
   private send(g: GainNode, o: Opt) {
-    g.connect(o.to ?? this.out);
+    if (o.pan) {
+      const p = this.ac!.createStereoPanner();
+      p.pan.value = o.pan;
+      g.connect(p);
+      p.connect(o.to ?? this.out);
+    } else g.connect(o.to ?? this.out);
     if (o.wet) {
       const w = this.ac!.createGain();
       w.gain.value = o.wet;
@@ -177,12 +184,104 @@ export class HalleySound {
       w.connect(this.rev);
     }
   }
+  /** something struck: the partials of its shape, the high ones gone first, and the knock of the stick */
+  private struck(
+    f0: number,
+    f1: number,
+    d: number,
+    v: number,
+    o: Opt,
+    parts: [number, number, number][],
+    knock: number,
+  ) {
+    const ac = this.ac!,
+      t = o.t ?? ac.currentTime;
+    for (const [k, a, l] of parts) {
+      if (f0 * k > 7500) continue;
+      const q = ac.createOscillator(),
+        g = this.env(t, o.a ?? 0.002, v * a, d * l);
+      // clay sags a little as it rings
+      q.frequency.setValueAtTime(f0 * k * 1.012, t);
+      q.frequency.exponentialRampToValueAtTime(
+        f1 * k,
+        t + Math.max(0.03, f1 === f0 ? 0.05 : (o.drop ?? d)),
+      );
+      q.connect(g);
+      this.send(g, o);
+      q.start(t);
+      q.stop(t + d * l + 0.05);
+    }
+    if (knock)
+      this.hiss(Math.min(2600, f0 * 3.2), 1.1, 0.03, v * knock, { ...o, a: 0 });
+  }
+  /** a flowerpot, hollow and short */
+  private pot(f0: number, f1: number, d: number, v: number, o: Opt = {}) {
+    this.struck(
+      f0,
+      f1,
+      Math.min(0.5, d * 1.5),
+      v * 1.25,
+      { ...o, a: 0.002 },
+      [
+        [1, 1, 1],
+        [2.32, 0.34, 0.55],
+        [3.9, 0.14, 0.3],
+      ],
+      0.9,
+    );
+  }
+  /** a bowl: two notes that beat against each other, and a long tail */
+  private bowl(f: number, d: number, v: number, o: Opt = {}) {
+    this.struck(
+      f,
+      f,
+      d,
+      v,
+      o,
+      [
+        [1, 0.8, 1],
+        [1.004, 0.45, 1.1],
+        [2.72, 0.3, 0.6],
+        [5.1, 0.1, 0.25],
+      ],
+      0.18,
+    );
+  }
+  /** the big one: it blooms after it is hit */
+  private gong(f: number, d: number, v: number, o: Opt = {}) {
+    this.struck(
+      f,
+      f * 0.985,
+      d,
+      v,
+      { ...o, drop: d },
+      [
+        [1, 0.9, 1],
+        [1.483, 0.55, 0.9],
+        [1.932, 0.42, 0.8],
+        [2.546, 0.34, 0.65],
+        [3.31, 0.24, 0.5],
+        [4.17, 0.16, 0.4],
+      ],
+      0,
+    );
+    this.hiss(f * 6, 0.8, d * 0.5, v * 0.22, { ...o, a: 0.14, f1: f * 3 });
+  }
   private tone(f0: number, f1: number, d: number, v: number, o: Opt = {}) {
+    // everything here is a vessel: short calls are pots, held ones are bowls
+    if (o.type === 'square') {
+      this.pot(f0, f1, d, v, o);
+      return;
+    }
+    if (o.type === 'sawtooth' && f0 === f1) {
+      this.bowl(f0, Math.max(0.6, d * 1.8), v * 1.1, o);
+      return;
+    }
     const ac = this.ac!,
       t = o.t ?? ac.currentTime,
       q = ac.createOscillator(),
       g = this.env(t, o.a ?? 0.002, v, d);
-    q.type = o.type ?? 'sine';
+    q.type = o.type && o.type !== 'sawtooth' ? o.type : 'sine';
     q.frequency.setValueAtTime(f0, t);
     if (f1 !== f0)
       q.frequency.exponentialRampToValueAtTime(f1, t + (o.drop ?? d));
@@ -326,8 +425,9 @@ export class HalleySound {
           S(260, 0.6, 0.25 + 0.4 * u, 0.5 * (u + 0.3), { wet: 0.4 });
         const i = Math.min(26, 4 + hits),
           f = note(i);
-        T(f, f, 0.34, 0.24, { type: e.who ? 'square' : 'triangle', wet: 0.5 });
-        T(f * 2.01, f * 2, 0.12, 0.1, { wet: 0.3 });
+        // one note up with every hit: his are pots, hers are bowls
+        if (e.who) this.pot(f, f, 0.3, 0.26, { wet: 0.5 });
+        else this.bowl(f, 0.55 + u * 0.5, 0.26, { wet: 0.5 });
         if (e.gold && !e.who) {
           T(note(i + 5), note(i + 5), 0.4, 0.14, { wet: 0.6, t: t + 0.03 });
           T(note(i + 7), note(i + 7), 0.4, 0.1, { wet: 0.6, t: t + 0.07 });
@@ -438,6 +538,29 @@ export class HalleySound {
           S(150, 0.4, 0.8 + p, 1, { wet: 0.8 });
           S(5200, 0.4, 0.16, 0.8);
           S(900, 0.5, 0.5 + 0.6 * p, 0.6, { f1: 160, wet: 0.5 });
+          this.gong(78 - 20 * p, 2 + 1.6 * p, 0.3 + 0.16 * p, { wet: 0.4 });
+        }
+        // the last blow, and he comes out of it ringing
+        if (w && e.last && e.how !== 'home')
+          [0, 2, 4, 5, 7, 9].forEach((n, i) =>
+            this.bowl(note(9 + n), 1.4, 0.12, {
+              t: t + 0.5 + i * 0.08,
+              wet: 0.7,
+            }),
+          );
+        // the whole moon goes into the kiln: a bowl for each place, further and further out
+        if (e.how === 'home') {
+          this.gong(52, 5.5, 0.5, { t: t + 0.3, wet: 0.7 });
+          [0, 2, 4, 5, 7, 9, 10, 12, 14].forEach((n, i) => {
+            const at = t + 0.7 + i * 0.36;
+            this.bowl(note(5 + n), 2.6, 0.2, {
+              t: at,
+              wet: 0.8,
+              pan: i % 2 ? 0.45 : -0.45,
+            });
+            this.bowl(note(n), 2.2, 0.14, { t: at, wet: 0.6 });
+          });
+          this.gong(65, 6, 0.42, { t: t + 4, wet: 0.8 });
         }
         if (e.how === 'squash' || e.how === 'bury')
           T(260, 60, 0.3, 0.4, { type: 'square', t: t + 0.08 });
@@ -502,6 +625,36 @@ export class HalleySound {
         break;
     }
   }
+  /** a beaten rival comes down on the court, hard and shining */
+  thud() {
+    if (!this.ac || !this.vol) return;
+    const t = this.ac.currentTime;
+    this.tone(120, 44, 0.3, 0.8, { drop: 0.1 });
+    this.pot(196, 196, 0.4, 0.5, { wet: 0.5 });
+    [0, 1, 2, 3].forEach((i) =>
+      this.pot(392 + i * 60, 392 + i * 60, 0.1, 0.22 / (i + 1), {
+        t: t + 0.12 + i * 0.075,
+        wet: 0.5,
+      }),
+    );
+    this.bowl(588, 1.8, 0.14, { t: t + 0.05, wet: 0.7 });
+  }
+  private tickAt = 0;
+  /** glaze that cools ticks: `n` slabs are at it. Loudest in the quiet after a blast */
+  ticks(n: number, quiet: boolean) {
+    const ac = this.ac;
+    if (!ac || !this.vol || ac.state !== 'running' || !n) return;
+    const t = ac.currentTime;
+    if (t < this.tickAt) return;
+    this.tickAt = t + (0.5 + Math.random() * 1.6) / Math.min(22, 2 + n * 0.12);
+    const f = 1500 + Math.random() * 1900,
+      v = (quiet ? 0.075 : 0.026) * (0.4 + Math.random());
+    this.tone(f, f * 0.97, 0.035, v, {
+      wet: 0.5,
+      pan: Math.random() * 1.4 - 0.7,
+    });
+    this.hiss(f * 1.2, 5, 0.012, v * 1.6, {});
+  }
   /** once a frame: the comet's own voice, the crowd under it, and a drum that hurries as it heats */
   frame(g: Game) {
     const ac = this.ac;
@@ -542,55 +695,45 @@ export class HalleySound {
                   ? 3
                   : 4,
         to = this.music,
-        root =
-          [0, 0, -4, -2][(this.n >> 4) % 4] +
-          [0, 2, -3, 5, -2, 3, 0, 2, 7][g.who];
+        T = TUNES[g.who],
+        s32 = this.n % 32,
+        up = (v: number | null, base: number) =>
+          v === null ? 0 : pitch(T, v, base);
       if (this.tunes) {
-        if (s % 8 === 0 || (L > 1 && s % 4 === 0))
-          this.tone(120, 42, 0.18, L ? 0.75 : 0.4, { t, to, drop: 0.07 });
-        if (L > 0 && s % 8 === 4) this.hiss(1700, 0.7, 0.1, 0.34, { t, to });
-        if ((L > 0 && s % 2 === 0) || L > 2)
-          this.hiss(8200, 1.5, 0.03, 0.12, { t, to });
-        const bs = [
-          0,
-          null,
-          null,
-          0,
-          null,
-          null,
-          7,
-          null,
-          0,
-          null,
-          12,
-          null,
-          7,
-          null,
-          10,
-          null,
-        ][s];
-        if (bs !== null && L > 0)
-          this.tone(
-            65.4 * 2 ** ((root + bs) / 12),
-            65.4 * 2 ** ((root + bs) / 12),
-            0.15,
-            0.3,
-            { t, to, type: 'sawtooth' },
-          );
-        if (L > 2 && [0, 3, 6, 11, 14].includes(s))
-          for (const n of [0, 4, 7])
-            this.tone(
-              261.6 * 2 ** ((root + n) / 12),
-              261.6 * 2 ** ((root + n) / 12),
-              0.08,
-              0.075,
-              { t, to, type: 'square' },
-            );
-        if (L > 3) this.hiss(3200, 3, 0.03, 0.2, { t, to });
+        // feet: from the first moment, and all of them when it is hot
+        const x = T.feet[s];
+        if (x === 'x')
+          this.tone(104, 40, 0.24, L ? 0.72 : 0.36, { t, to, drop: 0.09 });
+        else if (x === 'o' && L > 1)
+          this.tone(92, 46, 0.16, 0.42, { t, to, drop: 0.07 });
+        if (x === 'x' && L > 2)
+          this.hiss(240, 0.8, 0.12, 0.4, { t, to, wet: 0.2 });
+        const b = up(T.bass[s], 65.4);
+        if (b && L) {
+          this.pot(b * 2, b * 2, 0.3, 0.3, { t, to });
+          this.tone(b, b, 0.3, 0.3, { t, to });
+        }
+        const m = up(T.lead[s32], 261.6);
+        if (m && (L || this.n % 64 < 32))
+          this.bowl(m, T.ring, L ? 0.17 : 0.11, {
+            t,
+            to,
+            wet: 0.35,
+            pan: T.sides ? (s % 16 < 8 ? -0.5 : 0.5) : 0,
+          });
+        // a second line of bowls below the first, then small pots, as it heats
+        if (m && L > 2)
+          this.bowl(up(T.lead[s32]! - 2, 261.6), T.ring * 0.7, 0.09, { t, to });
+        if (T.taps[s] === 'x' && L > 1)
+          this.pot(s % 4 ? 640 : 520, s % 4 ? 640 : 520, 0.07, 0.085, {
+            t,
+            to,
+          });
+        if (L > 3 && s % 2) this.hiss(2300, 1.6, 0.03, 0.1, { t, to });
       }
       this.n++;
       this.next +=
-        60 / (112 + Math.min(14, g.state === 'rally' ? g.heat : 0) * 4.2) / 4;
+        60 / (T.bpm + Math.min(14, g.state === 'rally' ? g.heat : 0) * 3.6) / 4;
     }
   }
 }

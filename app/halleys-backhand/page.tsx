@@ -533,6 +533,12 @@ export default function Page() {
         if (R.g.state === 'over' || (boom && R.g.st > 1.25)) finish();
       }
       if (scr.current === 'play') sound.current?.frame(g);
+      if (s !== 'pause' && s !== 'settings')
+        sound.current?.ticks(sc.court.ticking, g.state !== 'rally');
+      if (sc.cast.thud) {
+        sc.cast.thud = false;
+        sound.current?.thud();
+      }
       sc.hints =
         saveR.current.hints &&
         ((g.who === 0 &&
