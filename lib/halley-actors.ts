@@ -884,10 +884,12 @@ export class Actors {
         g.points.at(-1)?.w === 1 && g.state === 'serve'
           ? Math.max(0, 1 - g.st / 0.9)
           : 0;
-    if (lostOne || g.state === 'serve') {
-      cheer = lostOne || nod ? 0 : cheer;
-      if (lostOne || nod) y = 0;
-    }
+    // and his arms stay down until the next one has gone to and fro
+    if (
+      lostOne ||
+      (g.points.at(-1)?.w === 1 && (g.state === 'serve' || g.hits < 3))
+    )
+      cheer = y = 0;
     if (lostOne) rx = 0.2 * woe;
     if (nod) {
       rx = 0.12 + 0.16 * Math.sin(now * 13) * nod;

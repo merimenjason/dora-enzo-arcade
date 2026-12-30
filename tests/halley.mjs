@@ -650,15 +650,20 @@ test('a flop leaves him open: the smash after it always wins', () => {
 });
 test('a last-ditch save costs him the point after all: what comes back is slow, high and near her', () => {
   const n = [0, 0];
-  for (const w of [1, 2, 4, 5, 7])
+  for (const w of [1, 2, 3, 4, 5, 6, 7, 8])
     for (let s = 1; s <= 8; s++) {
-      const g = create(s, w),
+      const g = create(s, w, s % 3 ? {} : { wind: true, furnace: true }),
         b = bot(s, SKILLS.good);
       g.score = [4, 3];
       if (
         !until(
           g,
-          (q) => q.ev.some((e) => e.type === 'guts'),
+          (q) => {
+            // half of them close to bursting
+            if (s % 2 && q.b.f?.kind === 'smash' && q.b.f.by === 0)
+              q.heat = Math.max(q.heat, BURST - 0.6);
+            return q.ev.some((e) => e.type === 'guts');
+          },
           (q) => b(q),
           60 * 120,
         )

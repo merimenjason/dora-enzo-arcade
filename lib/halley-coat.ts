@@ -206,6 +206,7 @@ export function coat(
         max(smoothstep(0.35, 1.05, r), smoothstep(1.12, 1.4, g.wide).mul(0.86)),
       )
         // the lashes throw a shade over the top, and light gathers low down
+        .mul(float(1).sub(smoothstep(1.12, 1.4, g.wide).mul(0.62)))
         .mul(
           smoothstep(1.15, -0.2, q.y.add(r.mul(0.1)))
             .mul(0.75)

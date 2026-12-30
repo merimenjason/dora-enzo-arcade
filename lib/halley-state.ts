@@ -95,6 +95,7 @@ export interface Flight {
   /** hit flat and hard with the pan */ drive: boolean;
   /** braced too soon: no second go at this one */ spoilt: boolean;
   /** too far to run to: only a dive gets there. The ring looks different, and Space never does harm */ far: boolean;
+  /** it became one on the way, because she did not run: too late to ask for a key, the ring alone says it */ late?: boolean;
   /** the one she learns it with: it waits for her */ teach: boolean;
   ax: number;
   az: number;

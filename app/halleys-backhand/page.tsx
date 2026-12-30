@@ -887,6 +887,7 @@ export default function Page() {
           else if (
             // as long as a dive is what it takes: that is worth saying every time
             f.far &&
+            !f.late &&
             !g.p.go &&
             !g.p.set &&
             (g.p.st === 'run' || g.p.st === 'lie' || g.p.st === 'stun') &&

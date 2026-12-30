@@ -423,6 +423,7 @@ export function dora(g: Game, inp: Input, dt: number) {
     looks(dx, dz) > reachOf(g) + STRETCH
   ) {
     inc.far = true;
+    inc.late = left < 0.7;
     ev(g, 'far');
   } else if (
     // on her way and in time after all: no dive is asked for
