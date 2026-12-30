@@ -680,6 +680,10 @@ export default function Page() {
           setReady(true);
         }
       } else sc.load.budget = s === 'wait' ? 14 : 5;
+      // all at once while somebody waits, but only when the card that says so has been painted; else a few at a time, so that
+      // a press of Start is answered at once
+      sc.load.lane =
+        !alive0 || (s === 'wait' && now - at.current > 250) ? 99 : 3;
       if (s === 'wait') {
         const n = wanted.current ?? 0;
         void sc.prepare(n, far);

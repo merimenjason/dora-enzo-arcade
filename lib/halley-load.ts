@@ -10,6 +10,8 @@ export class Loader {
   /** shaders asked for, and ready */ made = 0;
   done = 0;
   /** milliseconds a frame may spend on what it has never drawn */ budget = 12;
+  /** how many shaders may be under way at once. Whatever the browser itself has to draw anew stands in line behind them */
+  lane = 99;
   /** things that had to wait for the next frame */ waiting = 0;
   /** things drawn at least once */ drawn = 0;
   private spent = 0;
@@ -77,7 +79,7 @@ export class Loader {
         k = `${m.id}/${q._currentRenderContext?.id}/${pass ?? ''}`;
       let s = this.known.get(o);
       if (s?.has(k)) return draw.apply(q, a);
-      if (this.spent > this.budget) {
+      if (this.spent > this.budget || this.made - this.done >= this.lane) {
         this.waiting++;
         return;
       }
