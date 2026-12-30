@@ -1,7 +1,7 @@
 # The Road Has Teeth
 
-Dora drives, Enzo hangs off the back. The road is a flying serpent, and at the end of it is her head. The game is painted and
-has its sound. It is not in the menu, the README or the changelog yet, and it has no icon.
+Dora drives, Enzo hangs off the back. The road is a flying serpent, and at the end of it is her head. Game 147
+of the arcade.
 
 ## Play it
 
@@ -85,4 +85,3 @@ Nothing in the drawing or the sound changes an answer: the rules never read them
 
 1. Nobody has played it with their hands yet, and nobody has listened to the sound; only its levels were measured.
 2. Rivals shout in text only. Voices, if wanted, hang on the `say` event.
-3. Menu, icon, README, changelog and the arcade's own test lists.

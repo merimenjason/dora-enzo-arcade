@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and forty-six original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and forty-seven original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -156,6 +156,7 @@ Listed in arcade-menu order.
 | 144 | Block 88 | `/block-88` | Musical neighbour puzzle |
 | 145 | Merlion on Leave | `/merlion` | Splashy sandbox |
 | 146 | Black Ice | `/black-ice` | Ice-cutting action |
+| 147 | The Road Has Teeth | `/road-has-teeth` | Sky serpent racing |
 
 ## Run
 
@@ -2187,6 +2188,16 @@ Seven campaign meadows open in turn, from **Clover Landing** (60 chinchillas and
 **Tests:** `npm run test:black-ice` checks the cutting on random paths, the rules, and a casual and a practised bot on every stage. `npm run bot:black-ice` runs more random play and more games of each. `npm run test:e2e:black-ice` plays with real keys in a muted browser.
 
 **Docs:** [Guide](docs/black-ice.md), [rules](lib/black-ice-game.ts), [the ice](lib/black-ice-grid.ts), [stages](lib/black-ice-stages.ts) and [page](app/black-ice/page.tsx).
+
+### 147 · The Road Has Teeth (`/road-has-teeth`)
+
+**Play:** Dora drives a small hot rod down the backs of four flying serpents, and Enzo hangs off the side in the bends. Each serpent is three races from tail to head, and each race adds one thing to do: slide and let go for a boost, sit in a rival's wake, spring off the gold crests, follow the coins in the dark, shove, drive upside down along the gold vein, ride the walls, land sideways, and at last outrun the Grandmother's own jaws. Coins buy four parts and beaten rivals give up four more; two fit on the car at once. After the twelfth race there is an ending, and then four roads by day against Quicksilver and your own ghost.
+
+**Controls:** Left and Right (or A and D) steer; the throttle is always down. Hold Space in a bend to slide and let go for a boost: longer is better, until the tail steps out. Esc pauses and M mutes. Settings has a calmer camera and sharper steering. Made for a desktop.
+
+**Tests:** `npm run test:teeth` checks the rules and compares the steering with Kumori Pass on seven kinds of road. `npm run bot:teeth` races careful, casual and slow bots, and some with one lazy habit, over every road. `npm run test:e2e:teeth` presses real keys and every button in a muted browser.
+
+**Docs:** [Guide](docs/road-has-teeth.md), [rules](lib/teeth-game.ts), [races, parts and rivals](lib/teeth-world.ts), [the road](lib/teeth-road.ts), [picture](lib/teeth-scene.ts) and [page](app/road-has-teeth/page.tsx).
 
 ## Validation
 

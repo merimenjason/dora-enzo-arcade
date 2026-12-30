@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 30-12-2026
+
+### Added
+
+- **The Road Has Teeth** joins the arcade as game 147. The roads in the night sky are carved wooden serpents, and they bite. Race a hot rod from tail to head with Enzo hanging off the back: slide the bends, let go for a boost, win parts from the rivals you beat, and get past four heads. Twelve races, an ending, and four roads by day after it.
+
 ## 29-12-2026
 
 ### Added

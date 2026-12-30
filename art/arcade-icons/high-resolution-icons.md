@@ -421,3 +421,11 @@ Source: [single-black-ice.png](single-black-ice.png). Output: [black-ice.png](..
 ```text
 Game: Black Ice, skating on a frozen lake. Prop: one low, chunky wooden sled. Dora and Enzo are VERY big and close, side by side with cheeks almost touching, filling the picture. Dora on the left glides on small brown ice skates, one paw on the sled, smiling. Enzo on the right sits in the short wooden sled with both paws on its front edge, smiling. At their feet in front one tiny, round, harmless brass clockwork drill toy with a wind-up key and a blunt cone nose. Only a small flat patch of pale blue ice with a thick outline under them, no wider than the two of them. Dora wears only a small red winter coat with a cream collar; Enzo wears only a small mustard-yellow coat. Nothing on their heads, no goggles.
 ```
+
+### road-has-teeth (house style)
+
+Source: [single-road-has-teeth.png](single-road-has-teeth.png). Output: [road-has-teeth.png](../../public/arcade/icons/road-has-teeth.png). Painted on 30-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: The Road Has Teeth, a toy car race along the back of a carved wooden serpent. Prop: one short, chunky, bright blue wooden toy racing car with round red wheels, seen from the front three-quarter. Dora on the left and Enzo on the right sit squeezed side by side in it, cheeks almost touching, VERY big and close: their round heads and ears are the largest thing in the picture. Behind and beside them curls one plump, friendly carved wooden serpent, its big round head on the right leaning in next to the car and smiling with a few small blunt teeth, painted soft brick red and mint green with simple rows of round cream dots. Dora wears only a small green neck scarf; Enzo wears only small round brass goggles pushed up on his forehead. Nothing else on their heads. No road, no sky, no flames.
+```

@@ -160,4 +160,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/block-88': ['puzzle', 'cozy'],
  '/merlion': ['adventure', 'cozy'],
  '/black-ice': ['action', 'puzzle'],
+ '/road-has-teeth': ['sports', 'action'],
 };
