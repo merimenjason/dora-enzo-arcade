@@ -920,7 +920,7 @@ export class Actors {
     } else if (e.mode === 'mate') {
       // beside the floor, where he is in front of nothing: not on her ring, not before her. And he stays on the side he is on
       if (Math.abs(N.x) > 0.5) N.corner = N.x > 0 ? 1 : -1;
-      ex = N.corner * 5.9;
+      ex = N.corner * 6.5;
       ez = 7.0;
       y = 0;
       if (f?.mate && g.state === 'rally') {

@@ -104,6 +104,9 @@ const smooth01 = (v: number) => {
   const u = clamp(v, 0, 1);
   return u * u * (3 - 2 * u);
 };
+/** where the last point is seen from again: over the edge of the floor, before every pillar and post of all nine places. The
+ *  browser check looks along it to every place a point can end */
+export const EYE = [5.6, 5.2, 5] as const;
 const far0 = (v: T.Vector3, g: Game) =>
   new T.Vector3(
     (v.x + g.bx) / 2,
@@ -1841,7 +1844,7 @@ export class HalleyScene {
       this.eye.set(0.35 + Math.sin(now * 0.2) * 0.35, 1.75, 15);
       this.look.set(0.25, 1.27, 7);
     } else if (this.view === 'replay') {
-      P.set(9.6 * this.wing, 3.4, 2.6);
+      P.set(EYE[0] * this.wing, EYE[1], EYE[2]);
       this.eye.lerp(P, k(3));
       if (g.state === 'boom') A.copy(far0(this.cast.far, g));
       else A.set(b.x * 0.6, clamp(b.y * 0.7, 1.2, 4.5), b.z * 0.75 - 0.6);
@@ -1898,11 +1901,13 @@ export class HalleyScene {
     this.look.set(this.c.x * 0.75, 2.1, -1);
   }
   side(g: Game) {
-    this.wing = g.r.x > 0 ? -1 : 1;
-    this.eye.set(9.6 * this.wing, 3.4, 2.6);
+    // on the side she is not on
+    this.wing = g.p.x > 0 ? -1 : 1;
+    this.eye.set(EYE[0] * this.wing, EYE[1], EYE[2]);
     this.look.set(g.b.x * 0.6, 1.6, g.b.z * 0.75 - 0.6);
   }
   private wing = 1;
+  eye0 = EYE;
   /** for the checks: what of the place stands nearer than `at`, seen from `eye`: how far away, or 0 if nothing does */
   covered(eye: [number, number, number], at: [number, number, number]) {
     const o = new T.Vector3(...eye),

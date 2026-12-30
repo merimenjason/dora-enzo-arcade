@@ -554,7 +554,17 @@ try {
     (await H((h) => h.g.how)) === 'home',
     'it ends with the backhand returned',
   );
-  await until((h) => h.screen === 'ending', 9000);
+  await until((h) => h.g.state === 'over' && h.g.st > 3, 12000);
+  ok(
+    (await screen()) === 'play' &&
+      (await p.evaluate(
+        () => getComputedStyle(document.querySelector('.hb-score')).opacity,
+      )) < 0.5,
+    'the coloured moon is there by itself, with nothing before it',
+  );
+  await shot('moon');
+  await key('Space', 100);
+  await until((h) => h.screen === 'ending', 3000);
   await p.waitForTimeout(1200);
   await readable('ending');
   await shot('ending');
@@ -716,6 +726,23 @@ try {
   );
   await shot('webgl2');
   ok(!errs.length, 'no errors: ' + errs.slice(0, 4).join(' | '));
+  // ---- the replay: nothing of the place before the ball, wherever a point ends ----
+  for (let m = 1; m <= 9; m++) {
+    await open(`?who=${m}&match=${m}`);
+    await until((h) => h.screen === 'play', 90000);
+    const bad = await H((h) => {
+      const S = h.scene,
+        [X, Y, Z] = S.eye0,
+        no = [];
+      for (const s of [-1, 1])
+        for (const x of [-4.5, -2, 0, 2, 4.5])
+          for (const z of [-10, -7, -4, -1])
+            for (const y of [0.6, 2.5, 4.5])
+              if (S.covered([X * s, Y, Z], [x, y, z])) no.push([s, x, y, z]);
+      return no;
+    });
+    ok(!bad.length, `place ${m}: the replay sees everything (${bad[0]})`);
+  }
   console.log(`halley e2e: ${n} checks passed`);
 } catch (e) {
   await shot('failed');

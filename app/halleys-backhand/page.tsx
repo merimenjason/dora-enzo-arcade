@@ -605,10 +605,11 @@ export default function Page() {
           did('saved');
         } else if (e.type === 'gone') {
           setSaves([0, g.guts0]);
-          if (e.how !== 'home')
-            shout(
-              `${evs.some((q) => q.type === 'crack') ? 'BIG PAN! ' : ''}${e.n! > 1 ? 'SAVES' : 'SAVE'} GONE!`,
-            );
+          // the pan has just broken one of them itself
+          const pan = evs.some((q) => q.type === 'crack');
+          shout(
+            `${pan ? 'BIG PAN! ' : ''}${pan || e.n! > 1 ? 'SAVES' : 'SAVE'} GONE!`,
+          );
         } else if (e.type === 'why')
           say(
             e.how === 'at' ? WHY.at.replace('HIM', HIM[g.who]) : WHY[e.how!],
@@ -633,7 +634,7 @@ export default function Page() {
         else if (e.type === 'heron') {
           const w = g.sign && aimSpot(g.sign);
           say('SHOW ME!', p.x, 3, p.z);
-          if (w) say('HERE!', w.x, 0.6, w.z);
+          if (w) say('HERE!', w.x * 1.15, 1.9, w.z);
         } else if (e.type === 'sweep') {
           // on her first two, and again after every point she has won
           const n = g.points.length;
@@ -645,7 +646,7 @@ export default function Page() {
           ) {
             told.current = n;
             did('sweep');
-            say('SHE LEFT THIS SIDE!', -e.x! * 2.9, 0.4, -4.6);
+            say('SHE LEFT THIS SIDE!', -e.x! * 3.4, 2.5, -5.4);
           }
         } else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
         else if (e.type === 'trick') {
