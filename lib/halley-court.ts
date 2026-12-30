@@ -749,7 +749,7 @@ export class Court {
       const w = Math.max(0, hot - 0.16) / (1 + Math.max(0, y - 1.2) * 0.35);
       if (w > 0) this.heat(x, z, 0.9 + hot * 0.9, w * 3.4 * dt);
     }
-    const cool = 1 - Math.exp(-0.62 * dt);
+    const cool = 1 - Math.exp(-0.55 * dt);
     let n = 0;
     for (const t of this.list) {
       t.gl -= t.gl * cool;
