@@ -4,10 +4,13 @@ import {
   BRACE,
   NONE,
   PLANT,
+  SPLIT,
   TICK,
   W,
   create,
   endTime,
+  gated,
+  has,
   landing,
   shows,
   step,
@@ -283,20 +286,53 @@ test('two matches lost help with the trick only; from the third on he slows down
   assert.ok(pace(3) > pace(0));
   assert.equal(create(7, 6, {}, 50).ease, 8);
 });
-test('no habit is shown with less than half a second to see it in', () => {
+test('no habit is shown with less than half a second to see it in before her feet set', () => {
+  const showing = (g) => {
+    const r = g.r;
+    if (has(g, 'gap')) return r.split >= SPLIT;
+    if (has(g, 'dents')) return !!g.dents[0];
+    if (has(g, 'spin')) return !!r.lean;
+    if (has(g, 'orbit')) return !!r.sweep;
+    if (has(g, 'dark')) return !!r.ghost;
+    return has(g, 'guess') && !!r.guess;
+  };
+  const told = new Set();
   for (const year of [1, 2])
-    for (const w of [2, 4, 5, 7, 8]) {
-      const g = create(4, w, {}, 0, year),
-        b = bot(4, SKILLS.good);
-      play(g, b, (q) => {
-        for (const e of q.ev)
-          if (e.type === 'tell' && ['dark', 'orbit', 'dents'].includes(e.trick))
-            assert.ok(
-              q.b.f.T - q.b.f.t - PLANT >= 0.5,
-              `${w + 1}, year ${year}: ${e.trick}`,
-            );
+    for (const w of [1, 2, 3, 4, 5, 7, 8]) {
+      const g = create(4, w, {}, 0, year);
+      let since = null,
+        done = -1,
+        n = 0;
+      play(g, bot(4, SKILLS.good), (q) => {
+        for (const e of q.ev) if (e.type === 'tell') told.add(e.trick);
+        since = showing(q) ? (since ?? q.real) : null;
+        const f = q.b.f;
+        if (
+          f?.by === 1 &&
+          !f.high &&
+          f.T - f.t < PLANT &&
+          f.at !== done &&
+          q.state === 'rally'
+        ) {
+          done = f.at;
+          if (since === null || !gated(q)) return;
+          n++;
+          assert.ok(
+            q.real - since >= 0.5,
+            `${w + 1}, year ${year}: ${(q.real - since).toFixed(2)} s`,
+          );
+        }
       });
+      if (gated(g)) assert.ok(n > 4, `${w + 1}, year ${year}: ${n} shown`);
     }
+  assert.deepEqual([...told].sort(), [
+    'dark',
+    'dents',
+    'gap',
+    'guess',
+    'orbit',
+    'spin',
+  ]);
 });
 test('in the second year everybody has two habits, and caught at one he goes over to the other', () => {
   for (let w = 0; w <= LAST; w++) {

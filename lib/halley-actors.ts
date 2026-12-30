@@ -86,7 +86,8 @@ export class Actors {
   private shade = 0;
   private tw = 0;
   private pose: Pose = { ...REST };
-  private F = { sq: 0, sqv: 0, yaw: 0, sw: 9, land: 9, guts: 9 };
+  /** act: seconds since he put on another habit */
+  private F = { sq: 0, sqv: 0, yaw: 0, sw: 9, land: 9, guts: 9, act: 9 };
   private spinDir = 1;
   private won = 0;
   private H = {
@@ -170,7 +171,14 @@ export class Actors {
     return this.twin;
   }
   settle() {
-    Object.assign(this.F, { sq: 0, sqv: 0, land: 9, sw: 9, guts: 9 });
+    Object.assign(this.F, {
+      sq: 0,
+      sqv: 0,
+      land: 9,
+      sw: 9,
+      guts: 9,
+      act: 9,
+    });
     this.H.spr = 9;
     Object.assign(this.H, { char: 0, land: 9, up: 9, sw: 9 });
     this.pose = { ...REST };
@@ -216,7 +224,16 @@ export class Actors {
         F.sqv -= 8;
         if (e.serve) F.sw = 0;
       }
-    } else if (e.type === 'enzo') this.N.save = e.how === 'save';
+    } else if (e.type === 'trick') {
+      F.act = 0;
+      F.sqv += 12;
+    } else if (e.type === 'tell') F.sqv += 7;
+    else if (e.type === 'heron') {
+      H.sqv -= 9;
+      H.earV += 14;
+      F.sqv += 9;
+    } else if (e.type === 'once') F.act = 0.15;
+    else if (e.type === 'enzo') this.N.save = e.how === 'save';
     else if (e.type === 'tangle' || e.type === 'topple') F.sqv += 8;
     else if (e.type === 'dive') {
       H.sqv += 7;
@@ -911,6 +928,13 @@ export class Actors {
       rz += u * TAU * (r.x > 0 ? 1 : -1);
       wide *= 1.1;
       if (Math.random() < 0.7) fx.puff(x, y + 0.6, z, 1, 0.3, 1.5);
+    }
+    F.act += dt * (frozen ? 0.15 : 1);
+    if (F.act < 0.6 && r.st !== 'out') {
+      // a twirl, and he is somebody else
+      const u = F.act / 0.6;
+      y += 0.9 * Math.sin(u * Math.PI);
+      ry += ease(u) * TAU;
     }
     if (r.st === 'tangle') {
       rz = Math.sin(now * 22) * 0.3;

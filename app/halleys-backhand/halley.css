@@ -446,6 +446,16 @@
 .hb-end .say b {
   color: #ffcf98;
 }
+.hb-end h2 small {
+  display: block;
+  margin-top: 8px;
+  font-size: 22px;
+  line-height: 1.2;
+  font-style: normal;
+  letter-spacing: 0;
+  -webkit-text-stroke: 7px #0d1118;
+  color: #cfe0ff;
+}
 .hb-line {
   list-style: none;
   margin: 0 auto 10px;
@@ -582,6 +592,18 @@
   color: #2b3446;
   flex: none;
   font-size: 18px;
+}
+.hb-shelf.two .go {
+  width: 330px;
+}
+.hb-shelf .go.alt {
+  width: 200px;
+  background: #1c2431;
+  border-color: #dfe6f1;
+  color: #fff;
+}
+.hb-shelf .go.alt p {
+  color: #dfe6f1;
 }
 .hb-shelf .go:focus {
   border-color: #ffb25c;

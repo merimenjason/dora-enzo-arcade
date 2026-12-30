@@ -28,6 +28,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import {
   BRACE,
   NONE,
+  SPLIT,
   W,
   aim,
   aimSpot,
@@ -143,6 +144,8 @@ export class HalleyScene {
   private slabT = 9;
   private slabU = 0;
   private wake!: T.Mesh;
+  private way!: T.Mesh;
+  private uWay = uniform(0);
   private uWake = uniform(0);
   private uWakeL = uniform(4);
   private wakeD = 1;
@@ -429,6 +432,30 @@ export class HalleyScene {
     this.wake = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm);
     this.wake.renderOrder = 2;
     S.add(this.wake);
+    // what he has given away, on the floor: arrows the way he leans or runs, or down the gap that has opened between two
+    {
+      const m = new T.MeshBasicNodeMaterial({
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -7,
+          polygonOffsetUnits: -7,
+        }),
+        a: N = uv().x,
+        s: N = abs(uv().y.sub(0.5)).mul(2),
+        k: N = a.mul(3).add(s.mul(0.55)).sub(time.mul(1.6)).fract(),
+        bar: N = smoothstep(0.42, 0.48, k).mul(smoothstep(0.92, 0.86, k));
+      m.colorNode = mix(vec3(0.02, 0.03, 0.05), vec3(0.95, 1.05, 1.2), bar);
+      m.opacityNode = max(bar, smoothstep(0.32, 0.42, k).mul(0.55))
+        .mul(smoothstep(1, 0.93, s))
+        .mul(smoothstep(0, 0.12, a).mul(smoothstep(1, 0.8, a)))
+        .mul(this.uWay);
+      this.way = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m);
+      this.way.renderOrder = 2;
+      this.way.visible = false;
+      S.add(this.way);
+    }
     // Quarry's loose slab: it has come up out of the floor and it rocks
     {
       const m = new T.MeshStandardNodeMaterial({
@@ -664,7 +691,14 @@ export class HalleyScene {
       fx.ring(p.x, p.y, p.z, 0.5, 5, 0.4, 1, 0.12, '#ffb060', 1.6, 'camera');
       fx.spark(p.x, p.y, p.z, 40, 13, { d: 0.8 });
     } else if (e.type === 'doom') this.zoom(-0.9);
-    else if (e.type === 'strain') this.shake(0.4);
+    else if (e.type === 'tell' && e.trick !== 'dents')
+      fx.ring(e.x!, 0.1, g.r.z, 0.5, 2.6, 0.4, 0.9, 0.12, '#e6f0ff');
+    else if (e.type === 'trick' || e.type === 'heron')
+      fx.ring(g.r.x, 0.1, g.r.z, 0.5, 5, 0.55, 1, 0.14, '#e6f0ff');
+    else if (e.type === 'once') {
+      this.shake(0.4);
+      fx.ring(b.x, b.y, b.z, 0.5, 5, 0.4, 1, 0.12, '#cfe0ff', 1.3, 'camera');
+    } else if (e.type === 'strain') this.shake(0.4);
     else if (e.type === 'dent') {
       C.wave(e.x!, e.z!, 0.16 + u * 0.2, 12, 1.2, 0.9);
       this.shake(0.3 + u * 0.3);
@@ -1022,6 +1056,27 @@ export class HalleyScene {
       );
     }
     {
+      const r = g.r,
+        gap = r.split >= SPLIT,
+        d = Math.sign(r.lean || r.guess),
+        on =
+          (gap || d) && alive && r.st === 'run' && this.view !== 'title'
+            ? 1
+            : 0;
+      this.uWay.value +=
+        (on - this.uWay.value) * (1 - Math.exp(-(on ? 18 : 12) * dt));
+      this.way.visible = this.uWay.value > 0.02;
+      if (on) {
+        this.way.rotation.y = gap ? Math.PI / 2 : d > 0 ? 0 : Math.PI;
+        this.way.scale.set(gap ? 5.6 : 2.7, 1, gap ? 1.7 : 1.5);
+        this.way.position.set(
+          gap ? 0 : r.x + d * 2.3,
+          0.09,
+          gap ? -4.2 : r.z + 0.25,
+        );
+      }
+    }
+    {
       const q = g.dents[0],
         s = this.slab;
       this.slabT += adt;
@@ -1170,6 +1225,7 @@ export class HalleyScene {
         this.mark,
         this.tip,
         this.wake,
+        this.way,
         this.slab,
         this.blob,
         this.court.root,
@@ -1279,6 +1335,7 @@ export class HalleyScene {
       this.tip,
       this.trail,
       this.wake,
+      this.way,
       this.slab,
       ...this.cast.all(),
     ];

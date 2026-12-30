@@ -378,12 +378,56 @@ try {
   await readable('ending');
   await shot('ending');
   ok((await keep()).done, 'and is kept');
+  // ---- the second year ----
+  ok((await focus()).includes('THE SECOND YEAR'), 'and what comes after her');
+  await key('ArrowRight');
   await key('Enter', 400);
   ok(
     (await screen()) === 'title' &&
-      (await p.isVisible('text=She will be back')),
+      (await p.isVisible('text=they have all learnt something')),
     'back to the title, changed',
   );
+  await readable('title after her');
+  await shot('title2');
+  await key('Enter', 400);
+  ok(
+    await H((h) => h.g.year === 2 && h.g.who === 0 && h.g.pool.length === 2),
+    'the second year begins with GULP, who has learnt something',
+  );
+  const y2 = await keep();
+  ok(y2.year === 2 && y2.beaten === 0 && y2.kit.wind, 'the shelf is kept');
+  await H((h) => {
+    h.manual = true;
+    h.run('good');
+    h.manual = false;
+  });
+  await until((h) => h.screen === 'replay' || h.screen === 'card', 9000);
+  if ((await screen()) === 'replay') await key('Space', 900);
+  await until((h) => h.screen === 'card', 9000);
+  await p.waitForTimeout(500);
+  await readable('second year card');
+  await shot('card2');
+  ok(
+    (await keep()).streak === 1 && (await p.isVisible('text=1 in a row')),
+    'one in a row, on the card and in the save',
+  );
+  await open();
+  ok(
+    (await p.isVisible('text=1 in a row')) &&
+      (await p.isVisible('text=Play STILTS')),
+    'the streak is there after a reload',
+  );
+  await key('Enter', 400);
+  await until((h) => h.g.state === 'rally' || h.g.state === 'serve', 9000);
+  await shot('year2');
+  await H((h) => {
+    h.manual = true;
+    for (let i = 0; i < 90000 && h.g.state !== 'over'; i++)
+      h.step(1, { l: 0, r: 0, u: 0, d: 0, hit: h.g.state === 'serve' });
+    h.manual = false;
+  });
+  await until((h) => h.screen === 'card', 9000);
+  ok((await keep()).streak === 0, 'a match lost and the streak begins again');
   // ---- what the first two things on the shelf add to the hands ----
   await open('?kit=boots,pan&who=5');
   await feed({ who: 4 });
@@ -406,9 +450,22 @@ try {
   );
   await p.keyboard.up('ArrowRight');
   await shot('spring');
+  await open('?kit=eye&who=6');
+  await until((h) => h.g.state === 'serve' && h.g.side === 0, 30000);
+  await p.waitForTimeout(400);
+  await key('Space');
+  await until((h) => h.g.b.f?.by === 0 && h.g.b.f.t > 0.12);
+  await key('Space', 60);
+  ok(
+    (await H((h) => h.g.called && h.g.stats.calls === 1)) &&
+      (await p.isVisible('text=SHOW ME!')),
+    'the heron call, once the comet flies off',
+  );
+  await shot('heron');
   // ---- the later rivals show their habit before it can be used ----
   for (const [w, what, f] of [
     [3, 'a loose slab', (h) => h.g.dents.length > 0],
+    [4, 'a gap between them', (h) => h.g.r.split >= 1],
     [5, 'a light where she is not', (h) => !!h.g.r.ghost],
     [6, 'a lean', (h) => !!h.g.r.lean],
     [9, 'which way she runs', (h) => !!h.g.r.sweep],

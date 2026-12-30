@@ -69,7 +69,7 @@ const likeWhom = (g: Game) => {
   const id = g.trick && WHOSE[g.trick];
   if (!id) return '';
   return id === RIVALS[g.who].id
-    ? 'HIS OWN AGAIN!'
+    ? 'OWN TRICK AGAIN!'
     : `LIKE ${RIVALS.find((r) => r.id === id)!.short.toUpperCase()}!`;
 };
 /** what to do about the habit he is showing now */
@@ -320,10 +320,14 @@ export default function Page() {
           say('ENZO!', e.x!, 2.8, e.z!);
         else if (e.type === 'high') did('high');
         else if (e.type === 'guts') say('NOT YET!', r.x, 3.6, r.z);
+        else if (e.type === 'once') say('ONCE! ONE MORE!', r.x, 3.8, r.z);
+        else if (e.type === 'heron') say('SHOW ME!', p.x, 3, p.z);
         else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
         else if (e.type === 'trick') {
           const t = likeWhom(g);
-          if (t && (g.year > 1 || g.who === 7)) say(t, 0, 4.4, -4);
+          // his name is still up at the first serve
+          if (t && (g.who === 7 || (g.year > 1 && g.points.length)))
+            say(t, 0, g.points.length ? 4.4 : 2.6, -4);
         } else if (e.type === 'act')
           say(e.n === 2 ? 'LIGHTS OUT' : 'THE BACKHAND', 0, 4.4, -3);
         else if (e.type === 'hit' && e.who === 0 && e.serve) did('serve');

@@ -4,6 +4,15 @@ import type { Ev, Game } from './halley-game.js';
 
 const SCALE = [0, 2, 4, 7, 9],
   ROOT = 130.81,
+  /** what a habit sounds like, in steps of the tune */
+  TELL: Partial<Record<string, number[]>> = {
+    guess: [5, 9],
+    dents: [2, 2, 2],
+    gap: [7, 4, 9],
+    dark: [14, 11],
+    spin: [9, 5],
+    orbit: [12, 14, 16],
+  },
   note = (i: number) =>
     ROOT * Math.pow(2, Math.floor(i / 5) + SCALE[((i % 5) + 5) % 5] / 12);
 interface Opt {
@@ -348,9 +357,23 @@ export class HalleySound {
         );
         this.cheer(0.15, 0.4);
         break;
-      case 'split':
-        [500, 610, 480, 640].forEach((n, i) =>
-          T(n, n * 1.2, 0.06, 0.14, { t: t + i * 0.06, type: 'square' }),
+      case 'tell': {
+        // every habit has its own two or three knocks, always the same, half a second and more before it counts
+        const k = TELL[e.trick!] ?? [0, 0];
+        k.forEach((n, i) => {
+          const f = note(n);
+          T(f, f * 0.985, 0.2, 0.3, { t: t + i * 0.085, wet: 0.35 });
+          T(f * 2.7, f * 2.68, 0.06, 0.1, { t: t + i * 0.085 });
+        });
+        break;
+      }
+      case 'heron':
+        T(620, 1500, 0.1, 0.16, { a: 0.01, wet: 0.5 });
+        T(1500, 900, 0.22, 0.16, { t: t + 0.1, wet: 0.6 });
+        break;
+      case 'once':
+        [19, 17, 19, 22].forEach((n, i) =>
+          T(note(n), note(n), 0.16, 0.14, { t: t + i * 0.07, wet: 0.6 }),
         );
         break;
       case 'dazzle':
