@@ -30,7 +30,7 @@ import { D, HOLE, W } from './halley-game.js';
 import { Kit, kitSkins, type Place } from './halley-kit.js';
 import { PLACES } from './halley-places.js';
 import { REST, rig } from './halley-bodies.js';
-import { clamp, TAU, type Rig } from './halley-figures.js';
+import { clamp, TAU } from './halley-figures.js';
 import { K, dress, setGlaze } from './halley-clay.js';
 import { rest } from './halley-load.js';
 import { Fire, type Bit } from './halley-fire.js';
@@ -97,47 +97,6 @@ interface Guest {
   y: number;
   vy: number;
 }
-/** a whole rig as one still shape: for whoever only sits and watches. Fired in his own colours, if he has been beaten */
-export function bake(r: Rig, fired = false) {
-  r.root.updateMatrixWorld(true);
-  const geos: T.BufferGeometry[] = [];
-  r.root.traverse((o) => {
-    const m = o as T.Mesh;
-    if (!m.isMesh || !m.visible) return;
-    const g = (
-      m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
-    ) as T.BufferGeometry;
-    for (const k of Object.keys(g.attributes))
-      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-    g.applyMatrix4(m.matrixWorld);
-    const n = g.attributes.position.count,
-      c = new Float32Array(n * 3),
-      mt = m.material as T.MeshStandardNodeMaterial,
-      own = fired ? (mt.userData.glaze as T.Color | undefined) : undefined,
-      col = own ?? mt.color,
-      gl = new Float32Array(n).fill(own ? 1 : 0);
-    g.setAttribute('aG', new T.BufferAttribute(gl, 1));
-    for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3);
-    g.setAttribute('color', new T.BufferAttribute(c, 3));
-    geos.push(g);
-  });
-  const mat = new T.MeshStandardNodeMaterial({ roughness: 0.8 }),
-    v: N = vertexColor().rgb;
-  if (!fired) mat.colorNode = v;
-  else
-    dress(mat, {
-      raw: v,
-      fired: attribute('aG', 'float'),
-      thick: float(0.5),
-      deep: v,
-      thin: v.mul(0.95).add(0.1),
-      crack: v.mul(0.3),
-      size: 0.5,
-      gloss: 0.9,
-    });
-  return new T.Mesh(mergeGeometries(geos), mat);
-}
-
 const SITTERS = [
   'gulp',
   'stilts',
@@ -473,30 +432,19 @@ export class Court {
     this.root.add(k.g);
     return [k.g];
   }
-  private sat = new Map<number, T.BufferGeometry>();
   private sculpted = new Map<number, T.Object3D>();
-  private glazed: T.Material | null = null;
   /** one of the beaten, fired and sitting still: made once. True if he had to be made */
   private sitter(i: number) {
-    if (this.sat.has(i) || this.sculpted.has(i)) return false;
+    if (this.sculpted.has(i)) return false;
     const r = rig(SITTERS[i]);
-    if (r.mat) {
-      // a sculpted one sits there himself, fired
-      r.kiln.fire.value = 1;
-      r.move({ ...REST, dt: 0.016, posed: 1 });
-      this.sculpted.set(i, r.root);
-      return true;
-    }
-    const q = bake(r, true);
-    this.glazed ??= q.material as T.Material;
-    this.sat.set(i, q.geometry);
+    r.kiln.fire.value = 1;
+    r.move({ ...REST, dt: 0.016, posed: 1 });
+    this.sculpted.set(i, r.root);
     return true;
   }
   private seat(i: number): T.Object3D {
-    const s = this.sculpted.get(i);
-    if (s) return s;
     this.sitter(i);
-    return new T.Mesh(this.sat.get(i), this.glazed!);
+    return this.sculpted.get(i)!;
   }
   /** the match moves to another part of the moon */
   setPlace(n: number, year = 1) {

@@ -463,7 +463,6 @@ export function rigOf(
   return {
     root,
     body,
-    eyes: [],
     mat: b.face.mat,
     feet: b.feet,
     k: o.k,

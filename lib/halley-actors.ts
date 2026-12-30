@@ -106,7 +106,6 @@ export class Actors {
   /** act: seconds since he put on another habit */
   private F = { sq: 0, sqv: 0, yaw: 0, sw: 9, land: 9, guts: 9, act: 9 };
   private spinDir = 1;
-  private won = 0;
   private H = {
     yaw: Math.PI,
     foot: 0,
@@ -368,7 +367,6 @@ export class Actors {
   boomed(e: Ev, g: Game) {
     const how = e.how;
     this.spinDir = Math.random() > 0.5 ? 1 : -1;
-    this.won = e.side ? 1 : 0;
     if (
       !e.side &&
       (how === 'fence' || how === 'burst' || how === 'drag' || how === 'bury')

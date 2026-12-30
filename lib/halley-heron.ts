@@ -209,9 +209,9 @@ const POSES: Poses = {
     sad: {
       '+hips': [0, -0.05],
       spine: [0.22],
-      neck1: [0.5],
-      neck2: [0.55],
-      head: [0.1],
+      neck1: [0.55],
+      neck2: [0.3],
+      head: [-0.6],
       upper: [-0.2, 0, -0.14],
       fore: [-0.1, 0, 0.05],
       crest: [0.9],

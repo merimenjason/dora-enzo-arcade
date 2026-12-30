@@ -81,7 +81,6 @@ export function gulp(kiln: Kiln, later = false): Rig {
   return {
     root,
     body,
-    eyes: [],
     mat: face.mat,
     feet,
     k: 1.05,

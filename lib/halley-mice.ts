@@ -203,7 +203,6 @@ export function mice(kiln: Kiln): Rig {
   return {
     root,
     body,
-    eyes: [],
     mat: l[0].b.face.mat,
     k,
     tall: 2.3,

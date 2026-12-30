@@ -1,5 +1,5 @@
-// Halley's Backhand: the bodies, in grey shapes. Each is a small rig: a root, a body that squashes and tips, and joints that
-// its own `move` turns. A rig is told what is going on (Pose) and never touches the rules, so painting one later changes nothing.
+// Halley's Backhand: what every body is made with: the clay for the small things that are not sculpted (a ladder, a racket, the bat),
+// the kiln that a rival is fired in, and Pose: a rig is told what is going on and never touches the rules.
 import {
   mix,
   pow,
@@ -24,9 +24,7 @@ export const clamp = (a: number, l: number, h: number) =>
     Math.max(l, Math.min(h, a)),
   lerp = (a: number, b: number, u: number) => a + (b - a) * u,
   TAU = Math.PI * 2;
-export const sphere = new T.SphereGeometry(1, 28, 20),
-  cyl = (a: number, b: number, h: number, n = 12) =>
-    new T.CylinderGeometry(a, b, h, n);
+export const sphere = new T.SphereGeometry(1, 28, 20);
 
 /** light along the edge of every body, brighter as the comet heats: whoever stands behind the glare still has an outline */
 export const uRim = uniform(0.12),
@@ -175,43 +173,6 @@ export const joint = (p: T.Object3D, x: number, y: number, z: number) => {
   p.add(g);
   return g;
 };
-export const ink = () => skin('#08090c', { rough: 0.12, plain: true }),
-  white = () => skin('#e9edf4', { rough: 0.25, plain: true });
-
-export interface Eye {
-  e: T.Group;
-  q: T.Mesh;
-  lid: T.Mesh;
-  r: number;
-}
-export function eye(
-  p: T.Object3D,
-  m: T.Material,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  turn = 0,
-): Eye {
-  const e = joint(p, x, y, z);
-  e.rotation.y = turn;
-  part(sphere, white(), e, 0, 0, 0, r);
-  const q = part(sphere, ink(), e, 0, 0, r * 0.62, r * 0.55, r * 0.55, r * 0.5),
-    lid = part(
-      sphere,
-      m,
-      e,
-      0,
-      r * 0.12,
-      -r * 0.06,
-      r * 1.08,
-      r * 1.02,
-      r * 1.04,
-    );
-  lid.castShadow = false;
-  return { e, q, lid, r };
-}
-
 // ---- the other side of the net ----
 export interface Pose {
   t: number;
@@ -253,7 +214,6 @@ export interface Pose {
 export interface Rig {
   root: T.Group;
   body: T.Group;
-  eyes: Eye[];
   /** size, height of the top of the head, where the body's own zero sits */ k: number;
   tall: number;
   mid: number;
@@ -262,12 +222,9 @@ export interface Rig {
   feet?: Feet;
   move(p: Pose): void;
 }
-export const G = { skin: '#8a93a1', pale: '#ccd3dd', dark: '#4b525e' };
 export function base(mid = 0) {
   const root = new T.Group(),
     body = joint(root, 0, mid, 0);
   root.rotation.order = 'YXZ';
   return { root, body };
 }
-/** arms thrown up, legs kicking: what every body does when it is in trouble */
-export const flail = (p: Pose) => Math.max(p.thrown, p.flop * 0.8, p.strain);

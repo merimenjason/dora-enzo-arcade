@@ -80,14 +80,14 @@ const WHITE = new T.Color('#fff6ea');
 /** for the portrait: how high his face is, and how far off to stand */
 const SIT: Record<string, [number, number]> = {
   gulp: [1.5, 4.5],
-  stilts: [2.45, 5.2],
-  quarry: [1.0, 5.8],
-  twins: [0.95, 5.0],
-  eclipse: [1.55, 6.4],
-  champion: [1.2, 5.8],
-  tide: [1.15, 6.6],
-  gulp2: [1.3, 5.8],
-  halley: [1.7, 5.6],
+  stilts: [1.95, 3.5],
+  quarry: [1.3, 3.9],
+  twins: [1.05, 4.3],
+  eclipse: [2.0, 4.4],
+  champion: [1.5, 3.9],
+  tide: [0.85, 4.9],
+  gulp2: [1.3, 4.6],
+  halley: [2.25, 3.9],
 };
 const NOON = new T.Vector3(-12, 21, 13);
 const smooth01 = (v: number) => {
@@ -185,7 +185,6 @@ export class HalleyScene {
   private A = new T.Vector3();
   private P = new T.Vector3();
   private Q = new T.Quaternion();
-  private M = new T.Matrix4();
   private look = new T.Vector3(0, 1.6, -1);
   private eye = new T.Vector3(0, 8.8, 18.9);
   private c = {
