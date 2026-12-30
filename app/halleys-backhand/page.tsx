@@ -66,6 +66,35 @@ const KEY: Record<string, 'l' | 'r' | 'u' | 'd'> = {
   KeyW: 'u',
   KeyS: 'd',
 };
+/** Start can be seen before the page's scripts have come. A press until then is kept here (and Start throbs to
+ *  say it was felt), and the page acts on it as soon as it runs. */
+const EARLY = `(() => {
+  const q = () => document.querySelector('[data-first]');
+  const felt = () => {
+    if (window.__hbEarly) return;
+    window.__hbEarly = 1;
+    q().animate([{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { duration: 900, iterations: Infinity });
+  };
+  const key = (e) => {
+    const a = document.activeElement;
+    if ((e.code === 'Enter' || e.code === 'Space') && q() && (a === document.body || a === q())) {
+      e.preventDefault();
+      felt();
+    }
+  };
+  const click = (e) => {
+    if (q() && q().contains(e.target)) felt();
+  };
+  addEventListener('keydown', key, true);
+  addEventListener('click', click, true);
+  window.__hbLate = () => {
+    removeEventListener('keydown', key, true);
+    removeEventListener('click', click, true);
+    const was = window.__hbEarly;
+    window.__hbEarly = 0;
+    return !!was;
+  };
+})()`;
 /** whose habit he has just put on */
 const likeWhom = (g: Game) => {
   const id = g.trick && WHOSE[g.trick];
@@ -223,7 +252,8 @@ export default function Page() {
   const scr = useRef<Screen>('title'),
     back = useRef<Screen>('title'),
     saveR = useRef<Save>(freshSave()),
-    at = useRef(0),
+    // the title may be pressed from the first moment on, so it does not count as just opened
+    at = useRef(-1000),
     cueEl = useRef<HTMLDivElement>(null),
     aimEl = useRef<HTMLDivElement>(null),
     callT = useRef(0),
@@ -993,6 +1023,9 @@ export default function Page() {
           tick(b(game.current!));
       },
     };
+    // a press from before any of this ran
+    if ((window as unknown as { __hbLate?: () => boolean }).__hbLate?.())
+      start();
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
@@ -1004,7 +1037,7 @@ export default function Page() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [begin, finish, go, hear, play, write]);
+  }, [begin, finish, go, hear, play, start, write]);
 
   // the button that matters is lit when a menu opens
   useEffect(() => {
@@ -1149,6 +1182,7 @@ export default function Page() {
         </div>
       )}
 
+      <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       {screen === 'title' && (
         <>
           <div className="hb-title" data-menu>

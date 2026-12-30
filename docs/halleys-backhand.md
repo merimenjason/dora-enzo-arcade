@@ -86,7 +86,7 @@ Tries, first tries and times are from whole roads (slow 40, casual 60); "within 
 
 Whole road, with one in ten below and one in ten above: slow 46 minutes (41 to 51), casual 27 (24 to 30), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
 
-**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. The second and third match take it 2.7 tries each. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won two first matches out of three (6-2, 6-2, 5-6).
+**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. The second and third match take it 2.7 tries each. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won four first matches out of four at full frame rate (6-4, 6-3, 6-2, 6-4).
 
 The first point is won after 11 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of 200 needed 35).
 
@@ -97,7 +97,7 @@ On a first visit the browser has to build every shader, and three.js does that i
 - The title words, Start and a still of the title (`public/halley/title.webp`) are there at once. The still is the first moment of the living title: take it again when anything in that picture changes.
 - `Loader` asks for every shader on the side, leaves out of the picture whatever has not got its own yet, and spends only a few milliseconds a frame on things never drawn before. `data-ready` on `main` means that the title is alive.
 - While the title or a card is up, the next match gets ready behind it (`prepare`, `rehearse`): everything it needs is drawn once, far below the floor. What can be seen already stays where it is.
-- Start pressed too early shows a card with who is next and how far it is, and the match begins by itself. That took 2.3 seconds from opening the page on a normal day, and up to 15 with the same Mac saving power and its graphics chip busy.
+- Start pressed too early shows a card with who is next and how far it is, and the match begins by itself. A press on Start before the page's scripts have come is kept and acted on. With the graphics chip free that takes two to three seconds from opening the page. With another program keeping the chip at full load it took 15 to 25, and one frame stood for four to five.
 - Bodies share one shader, with their colours handed over; a new colour must not become a new shader.
 
 ## Pass marks

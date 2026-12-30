@@ -112,6 +112,22 @@ try {
     (await H((h) => h.g.who)) === 0 && (await H((h) => h.g.state)) === 'serve',
     'and the match begins by itself',
   );
+  // ---- Start is seen before the scripts have come: a press then, by key or by mouse, still counts ----
+  for (const how of ['key', 'click']) {
+    await p.route('**/*.{js,ts,tsx}*', async (r) => {
+      await new Promise((k) => setTimeout(k, 1500));
+      await r.continue().catch(() => {});
+    });
+    await p.goto(`${BASE}/halleys-backhand`, { waitUntil: 'commit' });
+    await p.waitForSelector('[data-first]');
+    const before = await p.evaluate(() => !window.__halley);
+    if (how === 'key') await p.keyboard.press('Enter');
+    else await p.click('[data-first]', { noWaitAfter: true });
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+    await p.waitForFunction(() => window.__halley, null, { timeout: 60000 });
+    await until((h) => h.screen === 'play', 40000);
+    ok(before, `a ${how} before the scripts are there starts the match`);
+  }
   // ---- the title: Start is lit, one key begins ----
   await open();
   ok((await screen()) === 'title', 'opens on the title');
