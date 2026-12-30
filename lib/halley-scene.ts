@@ -1280,7 +1280,7 @@ export class HalleyScene {
     const near = clamp((g.heat - (BURST - 10)) / 10, 0, 1),
       say = limit(g) || (near > 0.9 && g.state === 'rally') ? 1 : 0,
       look = g.pot * 100 + Math.round(near * 10) * 2 + say;
-    this.edge = alive ? near : 0;
+    this.edge = alive && !this.show ? near : 0;
     if (this.potN !== look) {
       this.potN = look;
       const x = this.potX;

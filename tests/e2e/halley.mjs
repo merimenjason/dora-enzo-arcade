@@ -342,24 +342,8 @@ try {
   }
   await p.click('text=Done');
   ok((await screen()) === 'pause', 'Done goes back to the pause');
-  const name0 = await p.evaluate(() => {
-    const n = document.querySelector('.hb-name');
-    window.__name = n;
-    return !!n;
-  });
   await key('Escape', 100);
   ok((await screen()) === 'play', 'Esc goes on');
-  ok(
-    await p.evaluate(
-      (was) =>
-        was
-          ? document.querySelector('.hb-name') === window.__name ||
-            !document.querySelector('.hb-name')
-          : !document.querySelector('.hb-name'),
-      name0,
-    ),
-    'and his name does not come up again',
-  );
   await key('p', 100);
   ok((await screen()) === 'pause', 'P pauses');
   await key('ArrowDown', 100);
@@ -374,6 +358,29 @@ try {
   await key('m', 50);
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
   ok((await screen()) === 'pause', 'leaving the window pauses');
+  // ---- his name stands there for the first two seconds: a pause then must not make it start again ----
+  await H((h) => {
+    h.begin(0);
+  });
+  await p.waitForTimeout(500);
+  ok(
+    await p.evaluate(() => {
+      window.__name = document.querySelector('.hb-name');
+      return !!window.__name;
+    }),
+    'his name is up at the start',
+  );
+  await key('Escape', 0);
+  await p.waitForTimeout(300);
+  await key('Escape', 0);
+  ok(
+    (await screen()) === 'play' &&
+      (await p.evaluate(() => {
+        const n = document.querySelector('.hb-name');
+        return !n || n === window.__name;
+      })),
+    'and Resume does not start it again',
+  );
   // ---- a match won, seen again, paid, spent ----
   await p.evaluate(() => localStorage.clear());
   await open('?seed=3');
