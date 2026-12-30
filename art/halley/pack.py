@@ -30,16 +30,73 @@ FACE = {
         'lipL': ('head', (0.36, 0.66, 0.24), (0.2, 0.14, 0.24), 0.8),
         'lipR': ('head', (-0.36, 0.66, 0.24), (0.2, 0.14, 0.24), 0.8),
     },
+    'stilts': {
+        'browL': ('head', (0.062, 0.748, 0.12), (0.06, 0.042, 0.1), 1),
+        'browR': ('head', (-0.062, 0.748, 0.12), (0.06, 0.042, 0.1), 1),
+    },
+    'quarry': {
+        'brow': ('head', (0, 0.58, 0.62), (0.17, 0.07, 0.16), 1),
+        'jaw': ('head', (0, 0.37, 0.62), (0.13, 0.05, 0.2), 1),
+    },
+    'twin': {
+        'browL': ('head', (0.13, 0.735, 0.24), (0.08, 0.04, 0.1), 1),
+        'browR': ('head', (-0.09, 0.73, 0.24), (0.08, 0.04, 0.1), 1),
+        'jaw': ('head', (0.02, 0.47, 0.32), (0.12, 0.05, 0.12), 1),
+        'lipL': ('head', (0.15, 0.575, 0.28), (0.06, 0.05, 0.12), 0.9),
+        'lipR': ('head', (-0.11, 0.575, 0.28), (0.06, 0.05, 0.12), 0.9),
+    },
+    'eclipse': {
+        'browL': ('head', (0.09, 0.715, 0.28), (0.06, 0.03, 0.08), 1),
+        'browR': ('head', (-0.09, 0.715, 0.28), (0.06, 0.03, 0.08), 1),
+        'jaw': ('head', (0, 0.57, 0.33), (0.06, 0.03, 0.08), 1),
+    },
+    'champion': {
+        'browL': ('head', (0.12, 0.822, 0.42), (0.1, 0.032, 0.1), 1),
+        'browR': ('head', (-0.1, 0.822, 0.42), (0.1, 0.032, 0.1), 1),
+        'jaw': ('head', (0.03, 0.61, 0.44), (0.12, 0.05, 0.14), 1),
+    },
+    'lowtide': {
+        'jaw': ('body', (0, -0.2, 0.42), (0.26, 0.08, 0.2), 1),
+        'lipL': ('body', (0.24, -0.1, 0.36), (0.1, 0.07, 0.16), 0.9),
+        'lipR': ('body', (-0.24, -0.1, 0.36), (0.1, 0.07, 0.16), 0.9),
+    },
+    'halley': {
+        'browL': ('head', (0.08, 0.725, 0.42), (0.05, 0.025, 0.08), 1),
+        'browR': ('head', (-0.08, 0.725, 0.42), (0.05, 0.025, 0.08), 1),
+        'jaw': ('head', (0.005, 0.572, 0.46), (0.05, 0.022, 0.08), 1),
+    },
 }
-# the eyeballs: colour test and the box they are in, for each side
+# where the last bone of a leg ends: a joint that holds no skin, so that the leg can be asked to put it somewhere
+TIPS = {
+    'lowtide': {
+        'tip1L': ('leg1L', (0.51, -0.68, 0.47)),
+        'tip1R': ('leg1R', (-0.51, -0.68, 0.47)),
+        'tip2L': ('leg2L', (0.77, -0.68, 0.14)),
+        'tip2R': ('leg2R', (-0.77, -0.68, 0.14)),
+        'tip3L': ('leg3L', (0.32, -0.7, -0.32)),
+        'tip3R': ('leg3R', (-0.32, -0.7, -0.32)),
+    },
+}
+# the eyeballs. The first three have theirs found by colour, inside an oval on each side, and cut into the picture's alpha. The others get an
+# oval that the coat draws: x, y, half as wide, half as high, how far it is turned outwards, how far its outer corner goes up
 red = lambda c: (c[..., 0] - c[..., 1] > 0.3) & (c[..., 0] > 0.35)
 dark = lambda c: c.max(-1) < 0.4
 amber = lambda c: ((c[..., 0] - c[..., 2] > 0.32) & (c[..., 0] - c[..., 1] > 0.05)) | (c.max(-1) < 0.3)
 EYES = {
     'dora': (red, [(0.18, 0.445, 0.11, 0.09), (-0.168, 0.438, 0.11, 0.09)]),
-    'enzo': (dark, [(0.12, 0.403, 0.09, 0.092), (-0.2, 0.405, 0.095, 0.092)]),
+    'enzo': (dark, [(0.12, 0.401, 0.09, 0.08), (-0.2, 0.403, 0.095, 0.08)]),
     'gulp': (amber, [(0.19, 0.703, 0.098, 0.036), (-0.187, 0.703, 0.098, 0.036)]),
 }
+OVALS = {
+    'stilts': [(0.058, 0.686, 0.047, 0.0375, 0.95, 0), (-0.058, 0.686, 0.047, 0.0375, 0.95, 0)],
+    'quarry': [(0.072, 0.522, 0.034, 0.02, 0.15, 0.35), (-0.078, 0.522, 0.034, 0.02, 0.15, 0.35)],
+    'twin': [(0.115, 0.66, 0.06, 0.07, 0.3, 0.25), (-0.084, 0.652, 0.066, 0.065, 0.3, 0)],
+    'eclipse': [(0.09, 0.662, 0.046, 0.028, 0.2, 0.12), (-0.09, 0.662, 0.046, 0.028, 0.2, 0.12)],
+    'champion': [(0.105, 0.772, 0.036, 0.02, 0.1, 0), (-0.083, 0.772, 0.036, 0.02, 0.1, 0)],
+    'lowtide': [(0.148, 0.472, 0.07, 0.046, 0.35, -0.1), (-0.012, 0.485, 0.062, 0.046, 0.35, 0)],
+    'halley': [(0.078, 0.676, 0.036, 0.021, 0.2, 0.42), (-0.078, 0.676, 0.036, 0.021, 0.2, 0.42)],
+}
+SAME = {'gulp2': 'gulp', 'twin2': 'twin'}
 
 
 def load(f):
@@ -150,6 +207,12 @@ def mend(name, A, D, names):
 
 def clean(name, c, pos, hit, arm):
     """paint that ran over: cloth colour on the paws, a dark shadow under the arms, pale scratches on the skirt"""
+    if name == 'lowtide':
+        # white was left between the stalks of the eyes
+        k = hit & (c.min(-1) > 0.7) & (np.abs(pos[..., 0] - 0.06) < 0.16) & (pos[..., 1] > 0.33) & (pos[..., 1] < 0.6)
+        c = c.copy()
+        c[grow(k, 5) & (c.min(-1) > 0.4)] = (0.13, 0.33, 0.31)
+        return c
     if name not in ('dora', 'enzo'):
         return c
     lum = (c * (0.3, 0.59, 0.11)).sum(-1)
@@ -192,7 +255,45 @@ def clean(name, c, pos, hit, arm):
     return new
 
 
+def grow(k, n):
+    return np.asarray(Image.fromarray((k * 255).astype('uint8')).filter(ImageFilter.MaxFilter(n))) > 0
+
+
+def ball(pos, k, far):
+    """the sphere that the middle of an eye lies on, and which corners of the picture lie on it too"""
+    q = pos[k & (far < 0.45)]
+    for _ in range(5):
+        M = np.c_[2 * q, np.ones(len(q))]
+        x = np.linalg.lstsq(M, (q**2).sum(1), rcond=None)[0]
+        R = np.sqrt(max(1e-9, x[3] + (x[:3] ** 2).sum()))
+        e = np.abs(np.linalg.norm(q - x[:3], axis=1) - R)
+        q = q[e <= max(np.percentile(e, 85), 1e-4)]
+    off = np.linalg.norm(pos - x[:3], axis=2) - R
+    return x[:3], R, off
+
+
+def other(name, c):
+    """the same body in other colours"""
+    lum = (c * (0.3, 0.59, 0.11)).sum(-1)
+    if name == 'twin2':
+        # what is blue is white, what is white is blue
+        blue = ease(0.1, 0.3, c[..., 2] - c[..., 0])[..., None]
+        pale = (ease(0.5, 0.68, c.min(-1)) * (1 - ease(0.08, 0.16, c.max(-1) - c.min(-1))))[..., None]
+        shade = np.clip(lum / 0.36, 0.45, 1.12)[..., None]
+        deep = np.clip(lum / 0.88, 0.4, 1.05)[..., None]
+        c = c * (1 - blue) + np.array([0.94, 0.95, 0.97]) * np.minimum(1, shade) * blue
+        return c * (1 - pale) + np.array([0.16, 0.31, 0.76]) * deep * pale
+    if name == 'gulp2':
+        # a year later: plum and gold
+        green = ease(-0.02, 0.09, c[..., 1] - c[..., 0])[..., None]
+        gold = (1 - green) * ease(0.1, 0.25, c[..., 0] - c[..., 2])[..., None] * ease(0.35, 0.5, lum)[..., None]
+        c = c * (1 - green) + np.array([0.66, 0.17, 0.4]) * (lum[..., None] * 2.1) * green
+        return np.clip(c * (1 + gold * (0.1, 0.0, -0.18)), 0, 1)
+    return c
+
+
 def do(folder, name):
+    who, name = name, SAME.get(name, name)
     f = f'{folder}/rig/{name}-c.glb'
     A = load(f if os.path.exists(f) else f'{folder}/rig/{name}.glb')
     P = A['POSITION'].astype(float)
@@ -240,29 +341,52 @@ def do(folder, name):
         W[i] *= ((1 - h[i]) / np.maximum(W[i].sum(1), 1e-6))[:, None]
         W[i, low[i]] = h[i]
         J[i, low[i]] = k
+    for b, (parent, at) in TIPS.get(name, {}).items():
+        M = np.eye(4)
+        M[:3, 3] = at
+        rest.append(M)
+        bones.append([b, [x[0] for x in bones].index(parent)])
     # ---- the picture, and where its eyeballs are ----
     R = 1024
     im = A['img'].resize((R, R), Image.LANCZOS)
     c = np.asarray(im).astype(float) / 255
     eyes = []
     a = np.ones((R, R))
+    pos, nz, hit, held = places(A, R, arm)
     if name in EYES:
-        pos, nz, hit, held = places(A, R, arm)
         test, boxes = EYES[name]
         for x, y, w, h in boxes:
             far = ((pos[..., 0] - x) / w) ** 2 + ((pos[..., 1] - y) / h) ** 2
             # a painted glint does not make a hole
-            k = hit & (nz > 0) & (pos[..., 2] > 0.05) & (far < 1.7) & (test(c) | (far < 0.42))
+            k = hit & (nz > 0) & (pos[..., 2] > 0.03) & (far < 1.4) & (test(c) | (far < 0.42))
             k &= (np.abs(pos[..., 0] - x) < w) & (np.abs(pos[..., 1] - y) < h)
+            k &= pos[..., 2] > np.median(pos[k][:, 2]) - 0.12
+            if name == 'dora':
+                m, rad, off = ball(pos, k, far)
+                on = k & (np.abs(off) < rad * 0.09)
+                # what ran over on to the lids takes the colour of the skin there
+                spill = hit & (far < 2.6) & test(c) & ~on & (pos[..., 2] > 0.03)
+                ring = hit & (far > 1.2) & (far < 3) & ~test(c) & (c.min(-1) > 0.6) & (pos[..., 2] > 0.1)
+                c[grow(spill, 3) & ~on] = np.median(c[ring], 0)
+                k = on
+            q = pos[k]
+            # the gutters between the pieces of the picture belong to whatever lies beside them
+            k = k | (grow(k, 5) & ~hit)
             m = Image.fromarray((k * 255).astype('uint8')).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
             m = np.asarray(m.filter(ImageFilter.GaussianBlur(0.8))).astype(float) / 255
             a = np.minimum(a, 1 - m)
-            q = pos[k]
             lo, hi = np.percentile(q, 1, 0), np.percentile(q, 99, 0)
-            eyes.append([round(float(v), 4) for v in ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2)])
-        c = clean(name, c, pos, hit, held)
+            eyes.append([round(float(v), 4) for v in (*((lo + hi) / 2)[:2], *((hi - lo) / 2)[:2], 0, 0, 0, 0)])
+    for i, (x, y, w, h, out, up) in enumerate(OVALS.get(name, [])):
+        q = P[(np.abs(P[:, 0] - x) < w * 0.7) & (np.abs(P[:, 1] - y) < h) & (A['NORMAL'][:, 2] > 0.2)]
+        q = q[q[:, 2] > q[:, 2].max() - 0.08]
+        eyes.append([x, y, w, h, round(float(np.median(q[:, 2])), 4), out * (1 - 2 * i), up, 1])
+    c = clean(name, c, pos, hit, held)
+    c = other(who, c)
     rgba = np.dstack([(np.clip(c, 0, 1) * 255).round().astype('uint8'), (a * 255).round().astype('uint8')])
-    Image.fromarray(rgba).save(f'{OUT}/{name}.webp', quality=84, method=6, exact=True, alpha_quality=90)
+    Image.fromarray(rgba).save(f'{OUT}/{who}.webp', quality=84, method=6, exact=True, alpha_quality=90)
+    if who != name:
+        return
     # ---- the bytes ----
     n = len(P)
     lo, hi = P.min(0), P.max(0)

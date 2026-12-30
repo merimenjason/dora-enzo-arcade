@@ -1,7 +1,7 @@
 // Halley's Backhand: how everybody moves. Dora, Enzo and the one across the net, posed every frame from the rules. Every way a
 // point can end has its own little scene here, for whichever side it happens to.
 import * as T from 'three/webgpu';
-import { uniform, vec3, vertexColor } from 'three/tsl';
+import { sRGBTransferEOTF, texture, uniform, vec3 } from 'three/tsl';
 import {
   D,
   DRAG,
@@ -23,10 +23,12 @@ import {
   RAMPS,
   uChar,
   uLit,
+  type N,
   type Pose,
 } from './halley-figures.js';
 import { RIVALS, WHOSE } from './halley-rivals.js';
-import { bake, type Court } from './halley-court.js';
+import type { Court } from './halley-court.js';
+import { model } from './halley-model.js';
 import {
   chin,
   pose,
@@ -96,7 +98,7 @@ export class Actors {
   enzo: Chin;
   foe!: ReturnType<typeof rig>;
   /** beaten: seconds since the last blow, for the falling back in */ home = 0;
-  /** her light, where she is not */ private twin: T.Mesh | null = null;
+  /** her light, where she is not */ private twin: T.Group | null = null;
   private skins: { m: T.MeshStandardNodeMaterial; c: T.Color }[] = [];
   private shade = 0;
   private tw = 0;
@@ -166,12 +168,15 @@ export class Actors {
     x: 7.4,
     z: 4.2,
   };
-  constructor(private fx: Fx) {
+  constructor(
+    private fx: Fx,
+    id: string,
+  ) {
     this.dora = chin('dora');
     this.enzo = chin('enzo');
     this.dora.root.scale.setScalar(0.68);
     this.root.add(this.dora.root, this.enzo.root);
-    this.setRival('gulp');
+    this.setRival(id);
   }
   all() {
     return [
@@ -182,12 +187,12 @@ export class Actors {
     ];
   }
   /** the next rival, made while nobody is waiting for him */
-  private next: { id: string; foe: Actors['foe']; twin: T.Mesh | null } | null =
+  private next: { id: string; foe: Actors['foe']; twin: T.Group | null } | null =
     null;
   prepare(id: string): T.Object3D[] {
     this.drop();
     const foe = rig(id),
-      twin = this.light2(id);
+      twin = this.light2(id, foe);
     this.next = { id, foe, twin };
     const l = twin ? [foe.root, twin] : [foe.root];
     for (const q of l) q.visible = false;
@@ -200,7 +205,7 @@ export class Actors {
     if (this.next.twin) this.root.remove(this.next.twin);
     this.next = null;
   }
-  private who = '';
+  who = '';
   setRival(id: string) {
     if (id === this.who && this.next?.id !== id) {
       // the same one again: put back as he came
@@ -226,7 +231,6 @@ export class Actors {
     this.settle();
     if (this.twin) {
       this.root.remove(this.twin);
-      this.twin.geometry.dispose();
       this.twin = null;
     }
     this.skins = [];
@@ -240,22 +244,35 @@ export class Actors {
         this.skins.push({ m, c: m.color.clone() });
       }
     });
-    this.twin = got?.twin ?? this.light2(id);
+    this.twin = got?.twin ?? this.light2(id, this.foe);
     if (this.twin) this.root.add(this.twin);
   }
-  /** a pale double, for the two who have one */
-  private light2(id: string) {
+  /** a pale double, for the two who have one: the same skin on the same bones, standing somewhere else */
+  private light2(id: string, of: ReturnType<typeof rig>) {
     if (id !== 'eclipse' && id !== 'gulp2') return null;
-    const q: T.Mesh = bake(rig(id)) as T.Mesh,
-      g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: true });
-    g.colorNode = vertexColor()
-      .rgb.mul(0.75)
+    const own = of.root.getObjectByProperty(
+        'isSkinnedMesh',
+        true,
+      ) as T.SkinnedMesh,
+      m = new T.MeshBasicNodeMaterial({ transparent: true }),
+      q = new T.SkinnedMesh(own.geometry, m),
+      g = new T.Group();
+    m.colorNode = (
+      sRGBTransferEOTF(texture(model(id)!.skin!).rgb) as unknown as N
+    )
+      .mul(0.75)
       .add(vec3(0.42, 0.5, 0.66));
-    g.opacityNode = this.uTwin;
-    (q as T.Mesh).material = g;
-    q.castShadow = false;
-    q.visible = false;
-    return q;
+    m.opacityNode = this.uTwin;
+    q.bind(own.skeleton, new T.Matrix4());
+    q.frustumCulled = false;
+    // the bones say where the skin is on the court; from there it goes back to his own root, and out from this one
+    q.updateMatrixWorld = function (force?: boolean) {
+      T.Mesh.prototype.updateMatrixWorld.call(this, force);
+      this.bindMatrixInverse.copy(of.root.matrixWorld).invert();
+    };
+    g.add(q);
+    g.visible = false;
+    return g;
   }
   private uTwin = uniform(0);
   get light() {
@@ -1000,6 +1017,18 @@ export class Actors {
     );
     P.strain = strain;
     P.hit = F.sw < 0.3 ? Math.sin((F.sw / 0.3) * Math.PI) : hold ? 0.6 : 0;
+    // he sees it coming and winds up; he strikes; and it runs out
+    const left = mine && r.st === 'run' && !f!.doom ? f!.T - f!.t : 9,
+      serves =
+        g.state === 'serve' && g.side === 1 ? clamp((g.st - 0.35) * 3, 0, 1) : 0,
+      dxb = b.x - r.x;
+    to(
+      'cock',
+      F.sw < 0.4 || hold ? 0 : Math.max(serves, left < 0.46 ? 1 : 0),
+      F.sw < 0.1 ? 60 : 13,
+    );
+    P.thru = F.sw < 0.17 ? 1 : ease(1 - (F.sw - 0.17) / 0.34);
+    if (P.cock > 0.1 && Math.abs(dxb) > 0.15) P.side = Math.sign(dxb);
     to('tangle', r.st === 'tangle' ? 1 : 0, 20);
     to('topple', r.st === 'topple' ? 1 : 0, 14);
     to('dazzle', r.st === 'dazzle' ? 1 : 0, 20);
@@ -1228,7 +1257,7 @@ export class Actors {
         0.25 + Math.abs(Math.sin(now * 5)) * 0.25,
         z,
       );
-      t.scale.setScalar(1.12);
+      t.scale.copy(R.root.scale);
       t.rotation.y = -this.tw * 0.05;
       if (t.visible && Math.random() < 0.5)
         fx.spark(t.position.x, 1.4, z, 1, 3, { d: 0.6, g: -1, r: 0.06, h: 1 });

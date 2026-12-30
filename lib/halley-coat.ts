@@ -54,6 +54,11 @@ export interface Look {
     number,
   ];
   /** two front teeth: how large */ teeth?: number;
+  /** the pupils of eyes that sit at the sides of the head: how far to the front, and up */ gaze?: [
+    number,
+    number,
+  ];
+  /** shut, the eye is as it was painted */ own?: boolean;
 }
 /** what the face does now */
 export interface Face {
@@ -161,15 +166,29 @@ export function coat(
     own = own.mul(float(1).sub(soot.mul(0.75)));
   }
   // ---- the eyes ----
-  const E = m.eyes.map((e) => uniform(new T.Vector4(...e)) as N);
+  const four = (e: number[]) =>
+      uniform(new T.Vector4(e[0], e[1], e[2], e[3])) as N,
+    E = m.eyes.map((e) => four(e)),
+    // how deep it lies, the way it is turned (cos, sin), how far its outer corner goes up
+    F = m.eyes.map((e) =>
+      four([e[4], Math.cos(e[5]), Math.sin(e[5]), e[6]]),
+    );
   if (E.length > 1) {
     const mid = (m.eyes[0][0] + m.eyes[1][0]) / 2,
       left: N = p.x.greaterThan(uniform(mid)),
       e: N = select(left, E[0], E[1]),
       s: N = select(left, float(1), float(-1)),
+      f: N = select(left, F[0], F[1]),
       R: N = e.z.mul(uniform(L.ball)),
-      q: N = p.xy.sub(e.xy).div(R),
-      to: N = q.sub(g.look.mul(vec2(0.34, 0.26))),
+      // across the eye, on its own plane
+      wide: N = p.x.sub(e.x).mul(f.y).sub(p.z.sub(f.x).mul(f.z)),
+      high: N = p.y.sub(e.y).sub(wide.mul(s).mul(f.w)),
+      deep: N = p.x.sub(e.x).mul(f.z).add(p.z.sub(f.x).mul(f.y)),
+      q: N = vec2(wide, high).div(R).toVar(),
+      gaze: N = uniform(new T.Vector2(...(L.gaze ?? [0, 0]))),
+      to: N = q
+        .sub(vec2(gaze.x.mul(s).negate(), gaze.y))
+        .sub(g.look.mul(vec2(0.34, 0.26))),
       r: N = length(to),
       hole: N = uniform(new T.Vector2(...L.pupil)),
       pup: N = length(to.div(hole.mul(g.wide))),
@@ -200,8 +219,8 @@ export function coat(
       ).mul(float(1).sub(g.dizzy)),
       eye: N = mix(seen, swirl, g.dizzy).add(spark),
       // the lids: across from the nose outwards, and up
-      a: N = p.x.sub(e.x).div(e.z).mul(s),
-      b: N = p.y.sub(e.y).div(e.w),
+      a: N = wide.div(e.z).mul(s),
+      b: N = high.div(e.w),
       shut: N = select(left, g.lids.x, g.lids.y),
       top: N = float(1.3)
         .sub(shut.mul(2.35))
@@ -223,14 +242,24 @@ export function coat(
         ),
       ),
       over: N = mix(
-        (lin(L.lid[0]) as N).mul(b.mul(0.1).add(0.92)),
-        lin(L.lid[1]) as N,
-        line,
+        mix(
+          (lin(L.lid[0]) as N).mul(b.mul(0.1).add(0.92)),
+          lin(L.lid[1]) as N,
+          line,
+        ),
+        col,
+        uniform(L.own ? 1 : 0),
       ),
       face: N = mix(eye, over, lid),
       on: N = float(1)
         .sub(skinned)
         .mul(smoothstep(0, 0.02, p.z))
+        // an oval that is drawn, not cut out
+        .max(
+          smoothstep(1.04, 0.96, length(vec2(a, b)))
+            .mul(smoothstep(0.075, 0.06, abs(deep)))
+            .mul(uniform(m.eyes[0][7])),
+        )
         .toVar();
     col = mix(col, face, on);
     rough = mix(rough, mix(float(0.12), float(0.6), lid), on);

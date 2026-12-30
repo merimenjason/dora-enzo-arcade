@@ -46,7 +46,7 @@ import { LAST, RIVALS } from './halley-rivals.js';
 import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
-import { fetchModel } from './halley-model.js';
+import { fetchModel, fetchRival } from './halley-model.js';
 import { clamp, uChar, uRim } from './halley-figures.js';
 import { K, marks } from './halley-clay.js';
 import { Loader, rest } from './halley-load.js';
@@ -206,6 +206,7 @@ export class HalleyScene {
   static async create(
     canvas: HTMLCanvasElement,
     gl = false,
+    /** who comes next */ first = 0,
     /** how far it has got, 0 to 1 */ at: (u: number) => void = () => {},
   ) {
     const r = new T.WebGPURenderer({
@@ -214,10 +215,12 @@ export class HalleyScene {
       powerPreference: 'high-performance',
       forceWebGL: gl,
     });
-    // whoever is on the title, fetched while the card is woken
-    const cast0 = Promise.all(
-      ['dora', 'enzo', 'plume', 'gulp'].map(fetchModel),
-    );
+    // whoever is on the title and across the net, fetched while the card is woken. The rest come later
+    const id = RIVALS[first].id,
+      cast0 = Promise.all([
+        ...['dora', 'enzo', 'plume'].map(fetchModel),
+        fetchRival(id),
+      ]);
     cast0.catch(() => {});
     await r.init();
     at(0.12);
@@ -234,7 +237,7 @@ export class HalleyScene {
     const court = new Court();
     at(0.3);
     await cast0;
-    const cast = new Actors(fx);
+    const cast = new Actors(fx, id);
     at(0.36);
     await rest();
     const q = new HalleyScene(r, canvas, fx, court, cast);
@@ -641,7 +644,7 @@ export class HalleyScene {
     if (!this.show) {
       this.goTo(0, 1);
       this.court.guestsAre(0, 0, false);
-      this.cast.setRival('gulp');
+      this.cast.setRival(this.cast.who);
       this.fx.clear();
       this.tail.clear();
       Object.assign(g.r, { x: 0, z: -5.4, vx: 0, vz: 0, st: 'run' });
@@ -1584,6 +1587,16 @@ export class HalleyScene {
     this.want = key;
     this.got = false;
     this.parts = [];
+    try {
+      await fetchRival(RIVALS[n].id);
+    } catch (e) {
+      // the line was cut: it is asked for again
+      console.warn(e);
+      await new Promise((ok) => setTimeout(ok, 1500));
+      if (this.want === key) this.want = '';
+      return;
+    }
+    if (this.want !== key) return;
     const a = await this.court.prepare(n, beaten);
     await rest();
     if (this.want !== key) return;
@@ -1607,6 +1620,19 @@ export class HalleyScene {
         ...this.fx.parts(),
       );
   }
+  /** while a match is played: the one after him, and whoever ought to sit in the front row */
+  async ahead(n: number, beaten: number) {
+    if (this.ahead0 >= n) return;
+    this.ahead0 = n;
+    try {
+      await fetchRival(RIVALS[n].id);
+      for (let i = 0; i < Math.min(beaten, 8); i++)
+        await fetchRival(RIVALS[i].id);
+    } catch {
+      /* it is asked for again when he is wanted */
+    }
+  }
+  private ahead0 = -1;
   /** the match that is up already: played again, there is nothing to make */ private now0 =
     '';
   stands(n: number, beaten: number) {

@@ -19,6 +19,7 @@ import {
   cyl,
 } from './halley-figures.js';
 import { gulp } from './halley-toad.js';
+import { heron as stilts } from './halley-heron.js';
 import { uniform, vec3 } from 'three/tsl';
 import * as T from 'three/webgpu';
 
@@ -734,7 +735,7 @@ export function rig(id: string): Rig & { kiln: Kiln } {
     id === 'gulp'
       ? gulp(k)
       : id === 'stilts'
-        ? heron()
+        ? stilts(k)
         : id === 'quarry'
           ? armadillo()
           : id === 'twins'
@@ -782,6 +783,9 @@ export const REST: Pose = {
   face: 0,
   orbit: 0,
   bat: 0,
+  cock: 0,
+  thru: 0,
+  side: 1,
   posed: 0,
   up: 0,
   away: 0,

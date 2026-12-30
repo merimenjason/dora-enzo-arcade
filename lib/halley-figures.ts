@@ -243,6 +243,9 @@ export interface Pose {
   face: number;
   orbit: number;
   bat: number;
+  /** a blow: he sees it coming, he has struck; and on which side of him, + his own left */ cock: number;
+  thru: number;
+  side: number;
   /** beaten, back again, and sitting for the portrait */ posed: number;
   /** how high his feet are off the floor; and whether he is nowhere near it */ up: number;
   away: number;

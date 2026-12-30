@@ -693,6 +693,8 @@ export default function Page() {
         void sc.prepare(Math.min(LAST, saveR.current.beaten % 9), far);
       else if (s === 'card' && cardR.current?.win && now - at.current > 900)
         void sc.prepare(Math.min(LAST, cardR.current.who + 1), far);
+      else if (s === 'play' && now - at.current > 9000)
+        void sc.ahead(Math.min(LAST, g.who + 1), far);
       if (raw < 1) stats.current.frames.push(raw * 1000);
       let drawn = g,
         inp: Input = NONE;
@@ -889,7 +891,7 @@ export default function Page() {
     void import('@/lib/halley-scene')
       .then((m) => {
         sound.current?.prepare(saveR.current.sound, saveR.current.music);
-        return m.HalleyScene.create(canvas.current!, q.has('gl'), (u) => {
+        return m.HalleyScene.create(canvas.current!, q.has('gl'), first, (u) => {
           reachedTo = u;
           if (bar.current) bar.current.style.width = `${u * 100}%`;
         });

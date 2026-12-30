@@ -1,6 +1,7 @@
 // Halley's Backhand: the place. A bowl on the moon: loose slabs that ride every shock, a low row of stones for a net, the crowd,
 // the front row where beaten rivals sit, Halley's empty chair above it all, and her comet in the sky, nearer with every match.
 import * as T from 'three/webgpu';
+import { ready } from './halley-model.js';
 import {
   attribute,
   float,
@@ -460,7 +461,7 @@ export class Court {
   /** the next place and whoever will watch there, made in pieces while nobody is waiting for them */
   async prepare(n: number, beaten: number): Promise<T.Object3D[]> {
     for (let i = 0; i < Math.min(beaten, 8); i++)
-      if (this.sitter(i)) await rest();
+      if (ready(SITTERS[i]) && this.sitter(i)) await rest();
     const p = PLACES[n];
     if (this.next && this.next.p !== p) {
       free(this.root, this.next.g);
@@ -779,6 +780,8 @@ export class Court {
     this.guests = [];
     for (let i = 0; i < Math.min(beaten, 8); i++) {
       if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue;
+      // not fetched yet: he comes to the next match
+      if (!ready(SITTERS[i])) continue;
       const g = new T.Group(),
         m = this.seat(i),
         s = i === 3 ? 0.6 : 0.82;

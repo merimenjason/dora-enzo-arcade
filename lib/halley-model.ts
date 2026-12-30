@@ -85,24 +85,45 @@ export async function unpack(b: ArrayBuffer): Promise<Model> {
   };
 }
 const got = new Map<string, Model>(),
-  asked = new Map<string, Promise<Model>>();
+  asked = new Map<string, Promise<Model>>(),
+  meshes = new Map<string, Promise<Model>>(),
+  /** the same body in other colours */
+  SAME: Record<string, string> = { gulp2: 'gulp', twin2: 'twin' },
+  /** whose files each rival needs, where they are not simply called after him */
+  NEEDS: Record<string, string[]> = {
+    twins: ['twin', 'twin2'],
+    tide: ['lowtide'],
+  };
+/** everything one rival is made of */
+export const fetchRival = (id: string) =>
+  Promise.all((NEEDS[id] ?? [id]).map(fetchModel));
+export const ready = (id: string) => (NEEDS[id] ?? [id]).every((n) => got.has(n));
+const file = (f: string) =>
+    fetch(`/art/halley/${f}`).then((r) => {
+      if (!r.ok) throw new Error(`${f}: ${r.status}`);
+      return r;
+    }),
+  mesh = (n: string) => {
+    let p = meshes.get(n);
+    if (!p) {
+      p = file(`${n}.bin`)
+        .then((r) => r.arrayBuffer())
+        .then(unpack);
+      p.catch(() => meshes.delete(n));
+      meshes.set(n, p);
+    }
+    return p;
+  };
 /** fetched once; whoever asks again gets the same */
 export function fetchModel(name: string): Promise<Model> {
   let p = asked.get(name);
   if (!p) {
-    const file = (e: string) =>
-      fetch(`/art/halley/${name}.${e}`).then((r) => {
-        if (!r.ok) throw new Error(`${name}.${e}: ${r.status}`);
-        return r;
-      });
     p = Promise.all([
-      file('bin')
-        .then((r) => r.arrayBuffer())
-        .then(unpack),
+      mesh(SAME[name] ?? name),
       // the plume has no picture
       name === 'plume'
         ? null
-        : file('webp')
+        : file(`${name}.webp`)
             .then((r) => r.blob())
             .then((b) =>
               createImageBitmap(b, {
@@ -110,7 +131,8 @@ export function fetchModel(name: string): Promise<Model> {
                 colorSpaceConversion: 'none',
               }),
             ),
-    ]).then(([m, i]) => {
+    ]).then(([q, i]) => {
+      const m = { ...q, name };
       if (i) {
         const t = new T.Texture(i);
         t.flipY = false;
