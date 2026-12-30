@@ -92,6 +92,34 @@
     transform: scale(1);
   }
 }
+/* what he has left for this point: a shield each, and one goes with every save */
+.hb-saves {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  color: #a9d4ff;
+  border-left: 2px solid #4a4a50;
+  padding-left: 14px;
+}
+.hb-saves i {
+  width: 18px;
+  height: 21px;
+  background: #a9d4ff;
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+.hb-saves i.gone {
+  opacity: 0.28;
+  animation: hb-pip 0.5s ease-out;
+}
+.hb-slab {
+  font-size: 26px;
+  font-style: italic;
+  white-space: nowrap;
+  color: #ffb25c;
+  -webkit-text-stroke: 8px #0d1118;
+  paint-order: stroke fill;
+}
 .hb-purse {
   position: absolute;
   right: 16px;
@@ -151,6 +179,9 @@
   background: #ffb25c;
   animation: none;
   transform: scale(1.2);
+}
+.hb-key.now + b {
+  margin-left: 24px;
 }
 .hb-at b {
   margin-left: 10px;
@@ -243,9 +274,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 19%;
+  top: 15%;
   text-align: center;
-  font-size: 76px;
+  line-height: 1.05;
+  font-size: 60px;
   font-style: italic;
   letter-spacing: -0.03em;
   -webkit-text-stroke: 14px #0d1118;

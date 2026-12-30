@@ -220,6 +220,7 @@ try {
           burst: false,
           doom: false,
           spoilt: false,
+          far: !!q.far,
           ax: 0,
           az: 0,
         },
@@ -251,7 +252,7 @@ try {
     'smashing a low one goes wrong',
   );
   ok(await p.isVisible('text=TOO LOW TO SMASH'), 'and says so');
-  await feed({ x: 3.2, T: 0.9 });
+  await feed({ px: -1.2, x: 3.4, T: 1.1 });
   await p.keyboard.down('ArrowRight');
   await p.waitForTimeout(100);
   await p.keyboard.press('Space');
@@ -278,24 +279,45 @@ try {
         z: h.scene.aimAt.z,
         o: h.scene.aimAt.o,
       })),
-    home = { x: 0, T: 2.4 };
+    home = { x: 0, T: 3.4 };
   await feed(home);
   await until((h) => h.g.p.set);
   await p.waitForTimeout(200);
   const m0 = await mark();
   ok(m0.o > 0.8 && Math.abs(m0.x) < 0.5, 'the mark lies in the middle');
   await p.keyboard.down('ArrowRight');
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(600);
   const m1 = await mark(),
     a1 = await H((h) => h.g.p.x);
   await p.keyboard.up('ArrowRight');
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(600);
   const m2 = await mark();
   ok(
     m1.x > m0.x + 1 && Math.abs(a1) < 0.6,
     `Right moves the mark, not her (${m1.x.toFixed(1)}, ${a1.toFixed(1)})`,
   );
-  ok(Math.abs(m2.x - m0.x) < 0.3, 'and let go it is back in the middle');
+  ok(Math.abs(m2.x - m1.x) < 0.3, 'and let go it stays where she put it');
+  await key('ArrowUp', 600);
+  const m3 = await mark();
+  ok(
+    Math.abs(m3.x) < 0.5 && m3.z < m0.z + 0.2,
+    `Up brings it back to the middle, deep (${JSON.stringify([m0, m2, m3])})`,
+  );
+  // ---- one that only a dive reaches says so at once ----
+  await feed({ who: 1, x: 3.6, px: -2, T: 1.4, far: true });
+  await p.waitForTimeout(120);
+  ok(
+    /space\s*dive/i.test((await p.textContent('.hb-at')) ?? ''),
+    'too far for legs: SPACE DIVE is there from his hit on',
+  );
+  await p.keyboard.press('Space');
+  await p.keyboard.down('ArrowLeft');
+  await until((h) => h.g.b.f?.by === 0 || h.g.state !== 'rally');
+  await p.keyboard.up('ArrowLeft');
+  ok(
+    (await H((h) => h.g.state)) === 'rally',
+    'and an arrow after Space does not spoil it',
+  );
   await feed(home);
   await until((h) => h.g.p.set);
   await p.keyboard.down('ArrowDown');
@@ -306,6 +328,31 @@ try {
     short[0] === 'rally' && short[1] > -4,
     `Down held all the way is a short one (${short[1]?.toFixed(1)})`,
   );
+  // ---- his last saves are there to see, and one goes out with each ----
+  await H((h) => h.fetch(1));
+  await H((h) => {
+    h.manual = true;
+    h.begin(1);
+    h.g.guts = h.g.guts0 = 2;
+    h.g.score[1] = 3;
+    h.bot('good');
+    h.manual = false;
+  });
+  await p.waitForTimeout(250);
+  ok(
+    (await p.locator('.hb-saves i.on').count()) === 2,
+    'two saves stand beside his name',
+  );
+  await p.waitForSelector('.hb-call >> text=LAST-DITCH SAVE', {
+    timeout: 40000,
+  });
+  ok(
+    (await p.locator('.hb-saves i.on').count()) ===
+      (await H((h) => h.g.guts)) &&
+      (await p.locator('.hb-saves i.gone').count()) > 0,
+    'a save is called one, and its shield goes out',
+  );
+  await shot('save');
   // ---- match point is said at the top, away from his face ----
   await H((h) => h.fetch(1));
   await H((h) => {
@@ -321,7 +368,7 @@ try {
   const call = p.locator('.hb-call >> text=MATCH POINT');
   await call.waitFor({ timeout: 3000 }).catch(() => {});
   const box = await call.boundingBox().catch(() => null);
-  ok(box && box.y + box.height < 130, 'MATCH POINT stands under the score');
+  ok(box && box.y + box.height < 180, 'MATCH POINT stands under the score');
   // ---- pause and everything on it ----
   await p.waitForTimeout(500);
   const before = await H((h) => h.save.coins + h.g.won);
@@ -619,6 +666,13 @@ try {
     }, w);
     await until(f, 30000);
     ok(true, `match ${w} shows ${what}`);
+    if (w === 3) {
+      await p.waitForTimeout(80);
+      ok(
+        /loose slab/.test((await p.textContent('.hb-top')) ?? ''),
+        'and the keys for it are named',
+      );
+    }
     await p.waitForTimeout(250);
     await shot('tell' + w);
   }
@@ -634,7 +688,7 @@ try {
   console.log(`halley e2e: ${n} checks passed`);
 } catch (e) {
   await shot('failed');
-  console.error(e.message, errs.slice(0, 4));
+  console.error(e.stack, errs.slice(0, 4));
   process.exitCode = 1;
 } finally {
   await b.close();
