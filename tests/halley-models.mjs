@@ -54,13 +54,13 @@ for (const who of ['dora', 'enzo']) {
 // ---- a foot that stands stays where it stands ----
 let worst = 0, steps = 0;
 for (const v of [2.5, 5, 7]) {
-  const d = chin('dora'), was = [null, null], P = new T.Vector3(); let now = 0;
+  const d = chin('dora'); d.root.scale.setScalar(0.68); const was = [null, null], P = new T.Vector3(); let now = 0; // was: where each came down
   for (let i = 0; i < 150; i++) {
-    now += DT; d.root.position.x += v * DT * 0.6; d.root.position.z += v * DT * 0.8; d.root.rotation.y = Math.atan2(0.6, 0.8); d.body.position.y = d.feet.bob * 0.1;
-    pose(d, { ...still, now, run: 1 }); d.root.updateMatrixWorld(true);
-    d.feet.l.forEach((f, q) => { d.doll.j[q ? 'footR' : 'footL'].bone.getWorldPosition(P); if (i > 40 && f.on && was[q]) { const s = Math.hypot(P.x - was[q].x, P.z - was[q].z); worst = Math.max(worst, s); } if (i > 40 && f.on && !was[q]) steps++; was[q] = f.on ? P.clone() : null; });
+    now += DT; d.root.position.x += v * DT * 0.6; d.root.position.z += v * DT * 0.8; d.root.rotation.y = Math.atan2(0.6, 0.8); d.root.position.y = d.feet.bob * 0.2;
+    pose(d, { ...still, now, run: 1, up: d.root.position.y }); d.root.updateMatrixWorld(true);
+    d.feet.l.forEach((f, q) => { d.doll.j[q ? 'footR' : 'footL'].bone.getWorldPosition(P); if (i > 40 && f.on && was[q]) { const s = Math.hypot(P.x - was[q].x, P.z - was[q].z); worst = Math.max(worst, s); } if (i > 40 && f.on && !was[q]) steps++; was[q] = f.on ? was[q] ?? P.clone() : null; });
   }
 }
 assert.ok(steps > 12, `only ${steps} steps`);
-assert.ok(worst < 0.03, `a standing foot slides ${worst.toFixed(3)} in one frame`);
+assert.ok(worst < 0.03, `a standing foot slides ${worst.toFixed(3)} before it is lifted`);
 console.log(`halley models: ${ALL.length} skins, ${RIVALS.length * Object.keys(STATES).length} states, ${HOLDS.length * 4} holds, ${steps} steps, worst slip ${worst.toFixed(3)}`);

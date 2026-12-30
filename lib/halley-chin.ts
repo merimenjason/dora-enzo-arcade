@@ -164,22 +164,34 @@ export function chin(name: 'dora' | 'enzo'): Chin {
     )
     .add(sphere, kit, [0, -0.3, 0], [0.12, 0.08, 0.12])
     .to(bat);
+  // spring boots: a shell round the sculpted foot, and three coils under it that she stands on
   const springs = ['footL', 'footR'].map((n, i) => {
-    const q = joint(doll.hang(n), (i ? -1 : 1) * 0.22, -0.8, 0.06);
+    const q = joint(doll.hang(n), (i ? -1 : 1) * 0.29, -0.815, 0.05),
+      steel = skin('#5a616e', { rough: 0.35, plain: true }),
+      coil = lump();
     q.scale.setScalar(1 / BIG);
+    q.rotation.y = (i ? -1 : 1) * 0.16;
     lump()
       .add(
         sphere,
         skin('#e8edf6', { rough: 0.3, plain: true }),
-        [0, 0.05, 0.02],
-        [0.33, 0.24, 0.5],
+        [0, 0.02, 0],
+        [0.385, 0.245, 0.5],
       )
       .add(
-        new T.TorusGeometry(0.22, 0.06, 6, 14).rotateX(Math.PI / 2),
-        skin('#5a616e', { plain: true }),
-        [0, -0.13, -0.05],
+        new T.CylinderGeometry(0.3, 0.3, 0.05, 20),
+        kit,
+        [0, -0.17, 0],
+        [1, 1, 1.3],
       )
       .to(q);
+    for (let k = 0; k < 3; k++)
+      coil.add(
+        new T.TorusGeometry(0.2, 0.034, 6, 16).rotateX(Math.PI / 2 + 0.12),
+        steel,
+        [0, -0.21 - k * 0.075, 0],
+      );
+    coil.to(q);
     q.visible = false;
     return q;
   });
@@ -617,11 +629,13 @@ export function pose(d: Chin, p: Moves) {
     }
   }
   // ---- legs: each foot where it stands, or loose in the air ----
+  const boot = p.boots ? 0.23 : 0;
+  d.body.position.y = boot;
   D.frame.updateWorldMatrix(true, false);
   M4.copy(D.frame.matrixWorld).invert();
   D.frame.getWorldQuaternion(QF).invert();
   const floor = root.position.y - p.up,
-    ankle = 0.16 * BIG * root.scale.x;
+    ankle = (0.16 * BIG + boot) * root.scale.x;
   d.feet.l.forEach((f, i) => {
     const e = i ? -1 : 1,
       J = D.j[LEG[i][1]],
