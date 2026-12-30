@@ -14,7 +14,7 @@ export const RING = { wide: 2.6, secs: 0.4, kick: 1.4 };
 /** Space on a glowing crest springs you off it: from this many metres before the lip to this many after. Pressed close to the lip it is a clean one. */
 export const SPRING = { from: 80, clean: 34, to: 6, up: 9, secs: 0.5, kick: 2, cleanSecs: 0.8, cleanKick: 4 };
 /** So many coins in a row in the dark make a boost. */
-export const LAMPS = { run: 6, secs: 2.2, kick: 13 };
+export const LAMPS = { run: 6, secs: 3.4, kick: 17 };
 /** Landing with Space held, before a bend. */
 export const SIDEWAYS = { secs: 1, kick: 6 };
 export type Input = { x: number; press: boolean; held: boolean };
