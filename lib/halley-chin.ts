@@ -525,6 +525,10 @@ export function pose(d: Chin, p: Moves) {
   D.turn('browL', 0, 0, m.browZ * 0.42);
   D.turn('browR', 0, 0, -m.browZ * 0.42);
   D.move('jaw', 0, -open * 0.03, -open * 0.006);
+  // the sculpted smile: its corners go down with the mood
+  const glum = Math.max(0, -m.smile) * 0.034 - Math.max(0, m.smile) * 0.006;
+  D.move('lipL', 0, -glum, 0);
+  D.move('lipR', 0, -glum, 0);
   for (const [n, e] of [
     ['upperL', 1],
     ['upperR', -1],

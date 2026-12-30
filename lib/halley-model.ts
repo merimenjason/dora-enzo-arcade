@@ -115,7 +115,8 @@ export function fetchModel(name: string): Promise<Model> {
         const t = new T.Texture(i);
         t.flipY = false;
         t.premultiplyAlpha = false;
-        t.colorSpace = T.SRGBColorSpace;
+        // turned into light by the coat: smaller copies in sRGB would need a step that blocks the page while it is built
+        t.colorSpace = T.NoColorSpace;
         t.anisotropy = 4;
         t.needsUpdate = true;
         m.skin = t;

@@ -18,6 +18,7 @@ import {
   select,
   sin,
   smoothstep,
+  sRGBTransferEOTF,
   texture,
   uniform,
   vec2,
@@ -80,7 +81,7 @@ export function coat(
     mat = new T.MeshStandardNodeMaterial({ roughness: 0.7 }),
     pic: N = texture(m.skin!),
     // whoever stands in the dark is darkened by this
-    paint: N = pic.rgb.mul(materialColor),
+    paint: N = (sRGBTransferEOTF(pic.rgb) as N).mul(materialColor),
     skinned: N = pic.a,
     p: N = positionGeometry,
     u = {

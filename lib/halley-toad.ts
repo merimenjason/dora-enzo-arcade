@@ -247,7 +247,7 @@ export function gulp(kiln: Kiln): Rig {
         ['browL', 1],
         ['browR', -1],
       ] as const) {
-        d.move(n, 0, up * 0.045, 0);
+        d.move(n, 0, up * 0.022, 0);
         d.turn(n, 0, 0, e * frown * 0.22);
       }
       const gape = clamp(
@@ -269,6 +269,10 @@ export function gulp(kiln: Kiln): Rig {
       face.smile.value +=
         ((p.sad || fear ? -1.6 : p.happy ? 0.8 : 0) - face.smile.value) * k(10);
       d.move('jaw', 0, -face.open.value * 0.07, 0);
+      // the grin is sculpted: to be glum or afraid its corners have to come down
+      const glum = clamp(-face.smile.value, 0, 1.6) * 0.062;
+      d.move('lipL', -glum * 0.1, -glum, 0);
+      d.move('lipR', glum * 0.1, -glum, 0);
       d.apply();
       // ---- legs ----
       // lying down he lies on his belly, not in the floor

@@ -1,5 +1,5 @@
 # python3 pack.py <folder with rig/> [name...]     rig/<name>.glb -> public/art/halley/<name>.bin and <name>.webp
-# Adds small bones to the skin (brows, a jaw), finds the eyeballs and puts their outline into the picture's alpha, and writes the
+# Adds small bones to the skin (brows, a jaw, the corners of the mouth), finds the eyeballs and puts their outline into the picture's alpha, and writes the
 # mesh in as few bytes as it will go (pack.mjs does the squeezing). Space: x to his own left, y up, z to the front, 1.8 across.
 import io, json, os, struct, subprocess, sys
 import numpy as np
@@ -13,16 +13,22 @@ FACE = {
         'browL': ('head', (0.17, 0.585, 0.17), (0.11, 0.05, 0.09), 1),
         'browR': ('head', (-0.17, 0.58, 0.17), (0.11, 0.05, 0.09), 1),
         'jaw': ('head', (0.012, 0.262, 0.29), (0.13, 0.06, 0.1), 1),
+        'lipL': ('head', (0.115, 0.335, 0.26), (0.06, 0.055, 0.12), 0.95),
+        'lipR': ('head', (-0.091, 0.335, 0.26), (0.06, 0.055, 0.12), 0.95),
     },
     'enzo': {
         'browL': ('head', (0.115, 0.54, 0.16), (0.09, 0.05, 0.09), 1),
         'browR': ('head', (-0.215, 0.54, 0.16), (0.09, 0.05, 0.09), 1),
         'jaw': ('head', (-0.03, 0.212, 0.31), (0.13, 0.06, 0.1), 1),
+        'lipL': ('head', (0.068, 0.285, 0.27), (0.06, 0.055, 0.12), 0.95),
+        'lipR': ('head', (-0.128, 0.285, 0.27), (0.06, 0.055, 0.12), 0.95),
     },
     'gulp': {
         'browL': ('head', (0.19, 0.785, 0.3), (0.13, 0.055, 0.14), 1),
         'browR': ('head', (-0.19, 0.785, 0.3), (0.13, 0.055, 0.14), 1),
         'jaw': ('head', (0, 0.49, 0.4), (0.42, 0.1, 0.24), 0.9),
+        'lipL': ('head', (0.36, 0.66, 0.24), (0.2, 0.14, 0.24), 0.8),
+        'lipR': ('head', (-0.36, 0.66, 0.24), (0.2, 0.14, 0.24), 0.8),
     },
 }
 # the eyeballs: colour test and the box they are in, for each side
