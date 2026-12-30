@@ -233,6 +233,7 @@ export interface Pose {
   face: number;
   orbit: number;
   bat: number;
+  /** beaten, back again, and sitting for the portrait */ posed: number;
 }
 export interface Rig {
   root: T.Group;

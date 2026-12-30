@@ -989,6 +989,7 @@ export class Actors {
       12,
     );
     to('sad', over && g.loser === 1 ? 1 : 0, 6);
+    P.posed = ease(clamp((this.home - 1.3) / 0.6, 0, 1));
     let x = r.x,
       y = Math.abs(Math.sin(P.foot)) * R.hop * P.run,
       z = r.z,

@@ -50,7 +50,7 @@ export const NINE: Glazes[] = [
   // the marsh: reed green
   { way: 'one', of: [['#0d4a24', '#7fae4e', '#052010']] },
   // the quarry: iron black that breaks to rust
-  { way: 'one', of: [['#101116', '#5c2614', '#8a3b1d']] },
+  { way: 'one', of: [['#17131a', '#a5401a', '#d0602c']] },
   // the Twins: half cobalt, half white
   {
     way: 'sides',
@@ -60,9 +60,9 @@ export const NINE: Glazes[] = [
     ],
   },
   // under the covered sun: near black, with silver spots of oil
-  { way: 'one', oil: 1, of: [['#05060d', '#1c2438', '#7d8db0']] },
+  { way: 'one', oil: 1, of: [['#090c1c', '#2d3c6a', '#b4c4ea']] },
   // the Old Champion: honey, worn
-  { way: 'one', of: [['#4a2a0c', '#a8803a', '#241103']] },
+  { way: 'one', of: [['#8f530f', '#e9bb5c', '#43220a']] },
   // Low Tide: sea blue
   { way: 'one', of: [['#08506e', '#6cc3cf', '#03222f']] },
   // the feast: everybody's at once

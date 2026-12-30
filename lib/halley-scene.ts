@@ -79,7 +79,7 @@ const SIT: Record<string, [number, number]> = {
   gulp: [1.15, 5.4],
   stilts: [2.45, 5.2],
   quarry: [1.0, 5.8],
-  twins: [0.8, 9.6],
+  twins: [0.95, 5.0],
   eclipse: [1.55, 6.4],
   champion: [1.2, 5.8],
   tide: [1.15, 6.6],
@@ -1365,9 +1365,16 @@ export class HalleyScene {
       was = hide.map((q) => q.visible);
     for (const q of hide) q.visible = false;
     const bg = this.scene.background;
-    this.scene.background = this.flat
-      .set('#39414f')
-      .lerp(K.deep[0].value as T.Color, 0.35);
+    // a rival stands before the clay he came out of; the pale one before the night
+    if (foe && this.court.place.id !== 'halley')
+      this.flat
+        .copy(
+          (this.court.place.id === 'gulp2' ? K.folk : K.clay).value as T.Color,
+        )
+        .multiplyScalar(0.62);
+    else
+      this.flat.set('#39414f').lerp(K.deep[0].value as T.Color, foe ? 0 : 0.35);
+    this.scene.background = this.flat;
     this.r.setRenderTarget(this.rt);
     this.r.render(this.scene, f);
     this.r.setRenderTarget(null);

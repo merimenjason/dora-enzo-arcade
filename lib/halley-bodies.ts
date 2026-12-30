@@ -343,7 +343,8 @@ export function twins(): Rig {
         gap = p.split * 0.95;
       mice.forEach(({ j, m, tail, feet, s }, i) => {
         const pull = gap * s * 0.5;
-        j.position.x = s * 2.5 + pull;
+        // for the portrait they come close together
+        j.position.x = lerp(s * 2.5 + pull, s * 0.92, p.posed);
         m.rotation.z =
           -s * p.split * 0.4 -
           p.vx * 0.03 +
@@ -362,11 +363,12 @@ export function twins(): Rig {
       });
       half.forEach((j, i) => {
         const s = i ? 1 : -1;
-        j.position.x = s * (1.25 + gap * 0.5);
+        j.position.x = s * lerp(1.25 + gap * 0.5, 0.46, p.posed);
+        j.scale.x = lerp(1, 0.4, p.posed);
         j.rotation.z = s * (p.split * 0.3 + f * 0.5);
         j.rotation.y = -s * p.split * 0.35;
       });
-      bar.position.y = 1.1 + p.strain * 0.6 + p.hit * 0.15;
+      bar.position.y = 1.1 + p.strain * 0.6 + p.hit * 0.15 - p.posed * 0.55;
       bar.position.z = 0.75 + p.hit * 0.45;
       bar.rotation.x = -p.hit * 0.5;
     },
@@ -468,7 +470,7 @@ export function tortoise(): Rig {
       part(sphere, a, j, s * 0.2, -0.25, 0.1, 0.2, 0.42, 0.22);
       return j;
     }),
-    rk = joint(arms[1], 0.35, -0.5, 0.35);
+    rk = joint(arms[1], 0.24, -0.6, 0.27);
   part(cyl(0.06, 0.07, 0.8, 8), d, rk, 0, 0.3, 0);
   part(new T.TorusGeometry(0.42, 0.07, 8, 22), skin('#aeb4bd'), rk, 0, 1.05, 0);
   part(sphere, b, rk, 0, 1.05, 0, 0.4, 0.4, 0.02);
@@ -665,8 +667,9 @@ export function comet(): Rig {
         -0.2 - f * 1.6 - p.happy * 1.8,
       );
       arms[1].rotation.set(
-        -0.5 - p.hit * 1.2 + p.wind * 0.2,
-        lerp(-0.2, -2.6, p.wind) + p.hit * 2.4,
+        // for the portrait the bat hangs at her side
+        -0.5 - p.hit * 1.2 + p.wind * 0.2 + p.posed * 1.35,
+        lerp(-0.2, -2.6, p.wind) + p.hit * 2.4 + p.posed * 0.7,
         0.25 + f * 1.4 + p.happy * 1.8,
       );
       body.rotation.y += p.wind * -1.1 + p.hit * 0.7;
@@ -778,6 +781,7 @@ export const REST: Pose = {
   face: 0,
   orbit: 0,
   bat: 0,
+  posed: 0,
 };
 /** eyes: where they look, how wide, and round and round when dizzy */
 export function look(r: Rig, p: Pose) {

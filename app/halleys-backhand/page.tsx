@@ -228,6 +228,7 @@ export default function Page() {
       inputs.current = [];
       paid.current = false;
       reel.current = null;
+      after.current = null;
       const sc = scene.current;
       if (sc) {
         sc.shakeOn = s.shake;
