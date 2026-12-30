@@ -644,3 +644,19 @@
 .rt-wait a {
   margin-left: 10px;
 }
+.rt-morning {
+  position: absolute;
+  inset: 0;
+  background: #fff3da;
+  animation: rt-white 0.6s ease-out;
+  pointer-events: none;
+}
+.rt-morning.on {
+  opacity: 0;
+  transition: opacity 1.6s ease-out;
+}
+@keyframes rt-white {
+  from {
+    opacity: 0;
+  }
+}

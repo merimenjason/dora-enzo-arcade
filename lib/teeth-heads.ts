@@ -133,9 +133,9 @@ export function headFig(scene: THREE.Object3D, kind: Kind, kit: Kit): HeadFig {
       e,
       join([
         carve(ball(7.2, 20), { c: '#f6ecd2', px: PX, old: 0 }, undefined, true),
-        carve(ball(5.2, 18), { c: IRIS, d: '#fff3d6', k: 'dots', s: 1.3, px: PX, old: 0 }, at(0, 0, -2.6, 1, 1, 1, PI / 2), true),
-        carve(ball(2.9, 14), { c: '#120f16', px: PX, old: 0 }, at(0, 0, -5.8, kind === 'lamp' ? 1 : 0.62, 1.25, 1), true),
-        carve(ball(0.95, 8), { c: '#ffffff', px: PX, old: 0 }, at(1.6, 2.6, -7.4), true),
+        carve(ball(5.1, 18), { c: IRIS, d: '#fff3d6', k: 'dots', s: 1.3, px: PX, old: 0 }, at(0, 0, -2.25, 1, 1, 1, PI / 2), true),
+        carve(ball(2.6, 14), { c: '#120f16', px: PX, old: 0 }, at(0, 0, -4.95, kind === 'lamp' ? 1 : 0.62, 1.25, 1), true),
+        carve(ball(0.95, 8), { c: '#ffffff', px: PX, old: 0 }, at(1.5, 2.4, -6.75), true),
       ]),
       kit.car,
     ).castShadow = false;
