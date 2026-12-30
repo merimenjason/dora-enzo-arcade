@@ -1,7 +1,7 @@
 // Halley's Backhand: the place. A bowl on the moon: loose slabs that ride every shock, a low row of stones for a net, the crowd,
 // the front row where beaten rivals sit, Halley's empty chair above it all, and her comet in the sky, nearer with every match.
 import * as T from 'three/webgpu';
-import { ready } from './halley-model.js';
+import { model, ready } from './halley-model.js';
 import {
   attribute,
   float,
@@ -16,6 +16,7 @@ import {
   sqrt,
   uniform,
   uv,
+  vec2,
   vec3,
   vertexColor,
   pow,
@@ -24,7 +25,6 @@ import {
   positionGeometry,
   materialColor,
 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { D, HOLE, W } from './halley-game.js';
 import { Kit, kitSkins, type Place } from './halley-kit.js';
@@ -43,7 +43,9 @@ const hyp = Math.hypot,
   NZ = 31,
   COUNT = NX * NZ,
   SEATS = 520,
-  UP = new T.Vector3(0, 1, 0);
+  /** from the creature's own size to that of a seat */ BIG = 0.6,
+  UP = new T.Vector3(0, 1, 0),
+  OUT = new T.Vector3(0, 0, 1);
 const DAY = new T.Color('#12204a'),
   DAY_LOW = DAY.clone().multiplyScalar(2.6),
   DAY_TOP = DAY.clone().multiplyScalar(0.45);
@@ -88,6 +90,9 @@ interface Seat {
   k: number;
   hop: number;
   hv: number;
+  turn: number;
+  tip: number;
+  fat: number;
 }
 interface Guest {
   g: T.Group;
@@ -342,45 +347,16 @@ export class Court {
     this.streak = this.halley();
     this.root.add(this.streak, this.row);
   }
+  private uCheer = uniform(0);
+  private uBeat = uniform(0);
+  /** everybody who watches: one small creature (art/halley/crowd.py), each in his own size, his head on one side, his arms in his own time */
   private people() {
-    const part = (
-        geo: T.BufferGeometry,
-        col: string,
-        x: number,
-        y: number,
-        z: number,
-        sx: number,
-        sy: number,
-        sz: number,
-      ) => {
-        const g = geo.toNonIndexed();
-        g.applyMatrix4(
-          new T.Matrix4().compose(
-            new T.Vector3(x, y, z),
-            new T.Quaternion(),
-            new T.Vector3(sx, sy, sz),
-          ),
-        );
-        g.deleteAttribute('uv');
-        const n = g.attributes.position.count,
-          c = new Float32Array(n * 3),
-          k = new T.Color(col);
-        for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3);
-        g.setAttribute('color', new T.BufferAttribute(c, 3));
-        return g;
-      },
-      ball = (r: number, n: number) =>
-        new T.SphereGeometry(r, n, Math.max(5, Math.floor(n * 0.7)));
-    const geo = mergeGeometries([
-        part(ball(0.42, 9), '#fff', 0, 0.4, 0, 1, 1.05, 1),
-        ...[-1, 1].flatMap((k) => [
-          // round ears: they are chinchillas too
-          part(ball(0.24, 9), '#fff', k * 0.32, 0.82, -0.04, 1, 1, 0.66),
-          part(ball(0.1, 6), '#fff', k * 0.15, 0.52, 0.36, 1, 1.25, 0.5),
-          part(ball(0.05, 5), '#050608', k * 0.15, 0.52, 0.42, 1, 1.25, 0.5),
-        ]),
-      ]),
+    const src = model('crowd')!.geo,
+      geo = new T.BufferGeometry(),
       a = new T.InstancedBufferAttribute(new Float32Array(SEATS).fill(0.5), 1);
+    for (const k of ['position', 'normal', 'uv'])
+      geo.setAttribute(k, src.attributes[k]);
+    geo.setIndex(src.index);
     a.setUsage(T.DynamicDrawUsage);
     geo.setAttribute('aS', a);
     this.seatV = new T.InstancedBufferAttribute(
@@ -389,12 +365,32 @@ export class Court {
     );
     geo.setAttribute('aV', this.seatV);
     const m = new T.MeshStandardNodeMaterial(),
-      v: N = vertexColor().rgb,
-      s: N = attribute('aS', 'float');
+      s: N = attribute('aS', 'float'),
+      p: N = positionGeometry,
+      soft = (d: N) => smoothstep(1.08, 0.94, d),
+      // the hollows of his face
+      eye: N = soft(
+        length(vec2(p.x.abs().sub(0.231).div(0.078), p.y.sub(0.362).div(0.094))),
+      ),
+      glint: N = soft(
+        length(vec2(p.x.abs().sub(0.231).add(p.x.sign().mul(0.024)), p.y.sub(0.398)).div(0.026)),
+      ),
+      mouth: N = soft(
+        length(vec2(p.x.add(0.008).div(0.118), p.y.sub(0.165).div(0.215))),
+      ).mul(smoothstep(0.176, 0.162, p.y)),
+      front: N = smoothstep(0.1, 0.14, p.z),
+      hole: N = max(eye, mouth).mul(front),
+      clay: N = float(1).sub(hole),
+      paint = (c: N): N =>
+        mix(
+          mix(c, mix(vec3(0.012, 0.011, 0.014), vec3(0.16, 0.03, 0.03), mouth), hole),
+          vec3(0.9),
+          glint.mul(front),
+        );
     dress(m, {
-      raw: v.mul(s.mul(0.6).add(0.45)).mul(K.folk),
+      raw: paint(vec3(1).mul(s.mul(0.6).add(0.45)).mul(K.folk)),
       wave: attribute('aV', 'float'),
-      fired: K.old.mul(smoothstep(0.1, 0.3, v.r)),
+      fired: K.old.mul(clay),
       thick: s.mul(1.6).fract(),
       pick: s.mul(7.3).fract(),
       old: true,
@@ -402,9 +398,19 @@ export class Court {
       size: 0.7,
       dent: 0.18,
       ring: true,
-      only: smoothstep(0.1, 0.3, v.r),
+      only: clay,
       gloss: 0.8,
     });
+    // up go the arms
+    m.positionNode = positionLocal.add(
+      vec3(
+        0,
+        (uv() as N).x
+          .mul(this.uCheer)
+          .mul(this.uBeat.mul(s.mul(5.1).fract().mul(0.6).add(0.7)).add(s.mul(97)).sin().mul(0.5).add(0.5)),
+        0,
+      ),
+    );
     const q = new T.InstancedMesh(geo, m, SEATS);
     q.frustumCulled = false;
     q.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -508,6 +514,9 @@ export class Court {
       t.y0 = t.vy = t.hv = 0;
       t.hop = -1;
       t.k = 0.5 + jag(i, 5557) * 0.8;
+      t.turn = (jag(i, 2099) - 0.5) * 0.9;
+      t.tip = (jag(i, 8161) - 0.5) * 0.34;
+      t.fat = 0.9 + jag(i, 6421) * 0.24;
       this.tint.array[i] = lo + jag(i, 6113) * (hi - lo);
     });
     this.tall = tall;
@@ -1038,6 +1047,8 @@ export class Court {
     this.excite +=
       ((alive ? hot : 0.6) - this.excite) * (1 - Math.exp(-2 * dt));
     const beat = now * (5 + hot * 7);
+    this.uBeat.value = now * 6;
+    this.uCheer.value = 0.05 + 0.26 * this.excite;
     this.seats.forEach((s, i) => {
       if (s.hop >= 0) {
         s.hop -= adt;
@@ -1050,15 +1061,23 @@ export class Court {
         s.vy = 0;
       }
       const bob = Math.max(0, Math.sin(beat + s.ph)) * 0.32 * this.excite * s.k;
-      Q.setFromAxisAngle(UP, Math.atan2(cx - s.x, cz - s.z));
+      // his own way of sitting: a little turned, a little to one side, and swaying with it
+      const tip = s.tip + Math.sin(beat * 0.5 + s.ph) * 0.07 * this.excite;
+      Q.setFromAxisAngle(UP, Math.atan2(cx - s.x, cz - s.z) + s.turn);
+      Q.multiply(Q2.setFromAxisAngle(OUT, tip));
       if (s.y0 > 0.1) {
         Q2.setFromAxisAngle(A, s.y0 * 0.7 * s.k);
         Q.multiply(Q2);
       }
       M.compose(
-        P.set(s.x, s.y + bob + s.y0, s.z),
+        // his box is centred, the seat is under him
+        P.set(s.x, s.y + bob + s.y0 + 0.88 * s.r * this.tall * BIG, s.z),
         Q,
-        S.set(s.r, s.r * this.tall * (1 + bob * 0.4), s.r),
+        S.set(
+          s.r * s.fat * BIG,
+          s.r * this.tall * (1 + bob * 0.4) * BIG,
+          s.r * s.fat * BIG,
+        ),
       );
       this.crowd.setMatrixAt(i, M);
     });

@@ -217,7 +217,7 @@ export class HalleyScene {
     // whoever is on the title and across the net, fetched while the card is woken. The rest come later
     const id = RIVALS[first].id,
       cast0 = Promise.all([
-        ...['dora', 'enzo', 'plume'].map(fetchModel),
+        ...['dora', 'enzo', 'plume', 'crowd'].map(fetchModel),
         fetchRival(id),
       ]);
     cast0.catch(() => {});

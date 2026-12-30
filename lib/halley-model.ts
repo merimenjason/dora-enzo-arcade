@@ -120,8 +120,8 @@ export function fetchModel(name: string): Promise<Model> {
   if (!p) {
     p = Promise.all([
       mesh(SAME[name] ?? name),
-      // the plume has no picture
-      name === 'plume'
+      // these two have no picture
+      name === 'plume' || name === 'crowd'
         ? null
         : file(`${name}.webp`)
             .then((r) => r.blob())

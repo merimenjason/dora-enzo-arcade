@@ -42,6 +42,7 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 - Turns: spine x+ bends forwards; the left arm's z+ lifts it out and up, x- brings it forwards. `.L` is his own left, +x.
 - **Raw and fired.** Raw, the picture is washed out to clay (`tone` evens out how light they are at match distance); fired, his own colours under crackle and gloss. `light` is a little light of his own, for the two who stand against the dark.
 - **Eyes.** Dora's, Enzo's and Gulp's eyeballs are cut into the picture's alpha; the others' are ovals that the coat draws, so lids can close and pupils can follow the comet. The mouth is drawn too: `mouth` in each rival's look.
+- **The crowd** is one small creature of 1300 triangles, drawn up to 520 times (`people` in `halley-court.ts`): each has his own size, girth, turn and tilt, and pumps his arms in his own time, higher as the comet heats. Every seat needs something under it: `terrace` builds the steps for `rows`.
 - **Loading.** Before Start: Dora, Enzo and the rival who comes next. Once the title is up and idle, and while a match is played: the one after him and the front row (`ahead`). Whoever comes late to the front row is drawn once out of sight and sits down between two points (`usher`).
 - `tests/halley-models.mjs`: every bone holds skin, every state moves the parts it should, no two states look alike, the bat is in a paw, standing feet stand.
 

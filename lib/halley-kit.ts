@@ -367,6 +367,23 @@ export const rows = (
       if (Math.abs(x) >= skip) o.push({ x, y: y + i * 0.95, z: z - i * 1.3 });
   return o;
 };
+/** the steps under such rows, with the same numbers */
+export const terrace = (
+  k: Kit,
+  n: number,
+  half: number,
+  z: number,
+  y: number,
+  skip: number,
+  col: string,
+) => {
+  const w = half - skip + 1.6;
+  for (let i = 0; i < n; i++)
+    for (const s of [-1, 1]) {
+      const h = y + i * 0.95 + 0.5;
+      k.box(w, h, 1.36, s * (skip - 0.8 + w / 2), h / 2 - 0.5, z - i * 1.3, col);
+    }
+};
 export const on = (
   n: number,
   x: number,

@@ -12,6 +12,7 @@ import {
   on,
   jag,
   stage,
+  terrace,
 } from './halley-kit.js';
 
 export const village = (k: Kit, feast: boolean) => {
@@ -95,6 +96,7 @@ export const PLACES: Place[] = [
     build(k) {
       village(k, false);
       stage(k, '#5a6170');
+      terrace(k, 1, 9, -14.8, 0.5, 2.6, '#5a6170');
       seatOf(k, '#565d6b');
       for (let i = 0; i < 16; i++) {
         const s = i % 2 ? 1 : -1;
@@ -476,6 +478,7 @@ export const PLACES: Place[] = [
         );
       }
       stage(k, '#2c313c');
+      terrace(k, 3, 17, -15.2, 0.5, 2.7, '#2c313c');
       seatOf(k, '#2c313c');
       for (let i = 0; i < 30; i++)
         k.lamp(
@@ -683,6 +686,8 @@ export const PLACES: Place[] = [
           );
       k.box(3.5, 0.24, 22, 11.1, 3.4, -6.6, '#6b7580', [0, 0, 0.04]);
       stage(k, '#7a8490');
+      terrace(k, 1, 18, -15.4, 0.1, 3, '#7a8490');
+      terrace(k, 1, 16, -17.8, 0.1, 3, '#7a8490');
       for (const s of [-1, 1])
         k.post(0.24, 0.3, 5, s * 1.6, 2.1, -20.2, '#39424c', [0, 0, 0], 8);
       k.box(5, 0.3, 3, 0, 4.4, -20.2, '#6b7580');
@@ -759,6 +764,7 @@ export const PLACES: Place[] = [
     build(k) {
       village(k, true);
       stage(k, '#545c6b');
+      terrace(k, 3, 19, -14.6, 0.35, 2.7, '#545c6b');
       seatOf(k, '#545c6b');
       const m: V3[] = [
         [-7.6, 7.2, -14.4],

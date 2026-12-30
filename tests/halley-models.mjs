@@ -8,7 +8,7 @@ globalThis.fetch = async (u) => ({ ok: true, arrayBuffer: async () => { const b 
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const { fetchModel, fetchRival } = await import('../.checks/halley-model.js'), { rig, REST } = await import('../.checks/halley-bodies.js'), { chin, pose } = await import('../.checks/halley-chin.js');
 
-const RIVALS = ['gulp', 'stilts', 'quarry', 'twins', 'eclipse', 'champion', 'tide', 'gulp2', 'halley'], ALL = ['dora', 'enzo', 'plume', 'gulp', 'stilts', 'quarry', 'twin', 'eclipse', 'champion', 'lowtide', 'halley'];
+const RIVALS = ['gulp', 'stilts', 'quarry', 'twins', 'eclipse', 'champion', 'tide', 'gulp2', 'halley'], ALL = ['dora', 'enzo', 'plume', 'crowd', 'gulp', 'stilts', 'quarry', 'twin', 'eclipse', 'champion', 'lowtide', 'halley'];
 for (const n of ALL) {
   const m = await fetchModel(n), J = m.geo.attributes.skinIndex, W = m.geo.attributes.skinWeight, sum = m.bones.map(() => 0);
   assert.ok(m.bones.length <= 32, `${n}: ${m.bones.length} bones, more than the shader has room for`);
