@@ -157,7 +157,11 @@ const teach = (g: Game, D: Record<string, number>) =>
           : '';
 /** what is said about the number, once each */
 const PAY = 'The number is what this point pays. Every hit adds to it',
-  HOT = 'Too hot, and it bursts over whoever did not hit it last';
+  HOT = [
+    '',
+    'Too hot: if he hits it again, it bursts on your side',
+    'Too hot: hit it once more and it bursts on his side',
+  ];
 
 /** time for a hint: a match lost to him, two points behind him, or a whole point without finding what beats him */
 const lost = (g: Game) =>
@@ -464,9 +468,9 @@ export default function Page() {
         } else if (e.type === 'hit' && e.who === 1 && limit(g)) {
           // the last safe moment, in words
           shout(limit(g) === 2 ? 'ONE MORE HIT BURSTS IT!' : 'WIN IT NOW!');
-          if (saveR.current.hints && !did0('hot')) {
-            did('hot');
-            setTip(HOT);
+          if (saveR.current.hints && !did0(`hot${limit(g)}`)) {
+            did(`hot${limit(g)}`);
+            setTip(HOT[limit(g)]);
           }
         } else if (e.type === 'over' && !paid.current) {
           paid.current = true;

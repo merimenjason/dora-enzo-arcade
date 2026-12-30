@@ -214,7 +214,17 @@ try {
   await until((h) => h.g.b.f?.by === 0);
   ok((await H((h) => h.g.b.f.kind)) === 'smash', 'and it is one');
   await shot('smash');
+  // in the very first match a wrong Space costs nothing
   await feed({});
+  await H((h) => {
+    h.g.stats.smash = 0;
+  });
+  await key('Space', 300);
+  ok(
+    !(await H((h) => h.g.p.smash)),
+    'a newcomer cannot smash a low one by mistake',
+  );
+  await feed({ who: 1 });
   await key('Space', 300);
   await until((h) => h.g.b.f?.by === 0);
   ok(
@@ -242,9 +252,70 @@ try {
   await until((h) => h.g.b.hold?.who === 0);
   ok(await H((h) => h.g.b.hold.brace), 'Space late holds a heavy one');
   await shot('brace');
+  // ---- within reach the arrows only aim: she stays, and the mark goes with the arrow ----
+  const mark = () =>
+      H((h) => ({
+        x: h.scene.aimAt.x,
+        z: h.scene.aimAt.z,
+        o: h.scene.aimAt.o,
+      })),
+    home = { x: 0, T: 2.4 };
+  await feed(home);
+  await until((h) => h.g.p.set);
+  await p.waitForTimeout(200);
+  const m0 = await mark();
+  ok(m0.o > 0.8 && Math.abs(m0.x) < 0.5, 'the mark lies in the middle');
+  await p.keyboard.down('ArrowRight');
+  await p.waitForTimeout(250);
+  const m1 = await mark(),
+    a1 = await H((h) => h.g.p.x);
+  await p.keyboard.up('ArrowRight');
+  await p.waitForTimeout(250);
+  const m2 = await mark();
+  ok(
+    m1.x > m0.x + 1 && Math.abs(a1) < 0.6,
+    `Right moves the mark, not her (${m1.x.toFixed(1)}, ${a1.toFixed(1)})`,
+  );
+  ok(Math.abs(m2.x - m0.x) < 0.3, 'and let go it is back in the middle');
+  await feed(home);
+  await until((h) => h.g.p.set);
+  await p.keyboard.down('ArrowDown');
+  await until((h) => h.g.b.f?.by === 0 || h.g.state !== 'rally');
+  const short = await H((h) => [h.g.state, h.g.b.f?.z1]);
+  await p.keyboard.up('ArrowDown');
+  ok(
+    short[0] === 'rally' && short[1] > -4,
+    `Down held all the way is a short one (${short[1]?.toFixed(1)})`,
+  );
+  // ---- match point is said at the top, away from his face ----
+  await H((h) => {
+    h.manual = true;
+    h.begin(1);
+    h.g.score[0] = h.g.need - 1;
+    const n = h.g.points.length;
+    for (let i = 0; i < 60 * 90 && h.g.points.length === n; i++)
+      h.step(1, { hit: h.g.state === 'serve' });
+    for (let i = 0; i < 600 && h.g.state !== 'serve'; i++) h.step(1);
+    h.manual = false;
+  });
+  const call = p.locator('.hb-call >> text=MATCH POINT');
+  await call.waitFor({ timeout: 3000 }).catch(() => {});
+  const box = await call.boundingBox().catch(() => null);
+  ok(box && box.y + box.height < 130, 'MATCH POINT stands under the score');
   // ---- pause and everything on it ----
+  await p.waitForTimeout(500);
+  const before = await H((h) => h.save.coins + h.g.won);
   await key('Escape', 0);
   ok((await screen()) === 'pause', 'Esc pauses');
+  ok(
+    (await p.isVisible('.hb-keys >> text=Arrows')) &&
+      (await p.isVisible('.hb-keys >> text=Space')),
+    'the keys are written there',
+  );
+  ok(
+    (await p.locator('.hb-purse b').first().textContent()) === `${before}`,
+    'and the coins are the same as in play',
+  );
   await readable('pause');
   await shot('pause');
   const t0 = await H((h) => h.g.tick);
@@ -258,6 +329,7 @@ try {
   );
   await p.click('text=Settings');
   await readable('settings');
+  ok(await p.isVisible('.hb-keys >> text=Arrows'), 'the keys again');
   for (const [a, z] of [
     ['Sound: off', 'Sound: on'],
     ['Music: on', 'Music: off'],
@@ -269,8 +341,24 @@ try {
   }
   await p.click('text=Done');
   ok((await screen()) === 'pause', 'Done goes back to the pause');
+  const name0 = await p.evaluate(() => {
+    const n = document.querySelector('.hb-name');
+    window.__name = n;
+    return !!n;
+  });
   await key('Escape', 100);
   ok((await screen()) === 'play', 'Esc goes on');
+  ok(
+    await p.evaluate(
+      (was) =>
+        was
+          ? document.querySelector('.hb-name') === window.__name ||
+            !document.querySelector('.hb-name')
+          : !document.querySelector('.hb-name'),
+      name0,
+    ),
+    'and his name does not come up again',
+  );
   await key('p', 100);
   ok((await screen()) === 'pause', 'P pauses');
   await key('ArrowDown', 100);

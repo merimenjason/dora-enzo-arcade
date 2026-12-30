@@ -210,6 +210,15 @@ if (want) {
         y2[0] >= 0.75 && y2[1] >= 0.15 && y2[2] < 0.25,
         `${name}, second year: good ${pc(y2[0])}, casual ${pc(y2[1])}, without the trick ${pc(y2[2])}`,
       );
+      // somebody new, late, who goes on holding the arrow that brought her there
+      if (!w) {
+        const one = runs(0, 'late', 0, {}).p,
+          two = 1 - (1 - one) * (1 - runs(0, 'late', 1, {}).p);
+        must(
+          one >= 0.7 && two >= 0.9,
+          `${name}: a late player who never lets go wins ${pc(one)} at once, ${pc(two)} within two`,
+        );
+      }
       if (w < 2) continue;
       const a = runs(w, 'away');
       must(

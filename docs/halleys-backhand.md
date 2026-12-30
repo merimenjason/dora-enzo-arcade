@@ -13,6 +13,7 @@ A sport played on the moon with a comet that somebody caught. Every hit makes it
 - `lib/halley-clay.ts`: what everything is made of (see below).
 - `lib/halley-kit.ts` (how a place is built), `halley-places.ts` (the nine: shapes, light, floor, seats).
 - `lib/halley-scene.ts` (comet, light, camera, the face panel, the last point), `halley-court.ts` (floor, crowd, chair, sky), `halley-actors.ts` (how everybody moves, and every ending), `halley-figures.ts` and `halley-bodies.ts` (the rivals' bodies), `halley-chin.ts` (Dora and Enzo: fur, kit, arms, tail, face), `halley-fire.ts` (which point fires which piece of a place), `halley-tail.ts` (the comet's tail), `halley-title.ts` (the loop behind the title), `halley-fx.ts` (sparks, dust, blast).
+- `lib/halley-load.ts`: gets the picture ready without ever holding up the page (see "Getting ready").
 - `lib/halley-sound.ts` (instruments and calls), `halley-tunes.ts` (nine tunes, data), `app/halleys-backhand/`, `public/halley/` (tiles and clay for the cards, 0.3 MB).
 
 ## Clay and glaze
@@ -28,20 +29,24 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 - **Dora and Enzo** are posed, not played from clips: `pose(d, moves)` takes a way of holding the bat (`HOLD`) and says where every joint goes. The bat is the leading part and the nearer paw follows it, so it can never float.
 - The comet's tail grows with the number on it, in steps at 10, 20 and 30. It thins out beside whoever is playing and lies under the marks on the floor.
 - The last point: `K.ring` runs out from the court and fires everything it passes in all nine colours.
+- **The gold line.** In the last match the court lines turn gold as Halley's floor is fired, so that the edge can be found at a glance: on white glaze a white line was lost, most of all in the second year. It goes out when the last ring starts to run (`K.ring`), and nothing of it is left in the ending.
 - **Later years** keep last year's colours on the houses, hills and crowd; each court starts raw, and every point fires last year's colours over into those of another place.
 - The pictures on the cards were painted with the Codex image tool: `rivals.webp` (nine fired over nine raw), `shelf.webp`, `clay.webp`.
 
 ## The rules in short
 
-- Arrows run, and at the hit they aim. Hitting is by itself when she stands in the ring; the middle of the ring is gold. Space smashes a high ball, dives for a far one and braces for a heavy one. Escape pauses.
-- Every hit heats the comet: bigger, faster, worth more. At 18 it bursts on whoever has to take it next, but on a rival only in a point where he has been undone.
+- Arrows run until she is within reach of the ring (`GRAB`, 2 m; less in the dark). From there she takes the last steps herself (`p.set`, `take`) and the arrows only aim until the hit: nothing walks her out. The same after Space for a smash, a dive or a brace. A new comet lets her go. An arrow still held from aiming cannot pull her away from the middle straight after the hit (`mute`).
+- **The aim mark** on his side is where this shot will come down: `shot()` works it out for the mark and for the hit alike, so it is never wrong. Nothing held: the middle. It is gold where he is weak, while hints are on.
+- Hitting is by itself when she stands in the ring; the middle of the ring is gold. Somebody who only just gets there still sends back a plain one. Space smashes a high ball, dives for a far one and braces for a heavy one. Escape pauses.
+- Every hit heats the comet: bigger, faster, worth more. At 18 it bursts on whoever has to take it next, but on a rival only in a point where he has been undone. Over the last ten the number goes from white through yellow to red and the comet beats faster; `limit()` knows one hit ahead whose side it will be, and the page says so.
 - First to six points; seven against Halley.
+- **The first match teaches**, one thing at a time, by doing: run to the ring, aim, a short one, smash. The page counts what has been done (`teach`), and draws the keys where they count. Until her first point a miss costs nothing: the comet bounces on and the point goes on (`lesson`, `b2`). After 20 seconds without a point Gulp slows down little by little (`tired`), and nothing says so. A flop leaves him no last-ditch save (`flat`).
 - **The gate.** From the third match on a rival gets to everything that is not smashed, unless his own habit has just been used against him (`gated`, `undo` in `seen`). Then he throws himself, sends it up high, and the smash wins it.
 - Guessing his covered side is punished with a big fast one. No side is the right answer three times running (`swap`).
 - **Not yet.** As the match goes on he gets a last-ditch save or two a point (`guts` in the rivals table): he leaps at a lost one, the comet cools a little and the rally goes on. Early points have none, so rallies grow.
 - The same shot three times running is read and comes back harder (from match two). Wild smashes and digs cost more each time in a point.
 - **Help after losing.** Losing is no way round the trick. The first two matches lost in a row make the habit easier to see and to use (`show`); only from the third on does the rival slow down as well (`ease`).
-- **Heron call.** Once a point, Space as the comet flies off: he shows his habit at once. **Big pan.** Once a point, Space as it lands: a drive he cannot save.
+- **Heron call.** Once a point, Space as the comet flies off: he shows his habit at once. **Big pan.** Once a point, Space as it lands: a hard drive.
 - No habit is shown with less than half a second to see it in before her feet set (`SEE`). Each has a pose, a sound and a mark on the floor.
 - **The second year.** After Halley the road starts again. Everybody is faster and has two habits, his own and one learnt from somebody else; caught at one, he goes over to the other. The count of matches won in a row is kept.
 - Hints: the way in is marked on the floor when she is two points behind, or after a whole point in which his habit was not found.
@@ -67,29 +72,45 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 
 |                  | Slow, tries | Slow, within three | Casual, first try | Casual match |
 | ---------------- | ----------- | ------------------ | ----------------- | ------------ |
-| Gulp             | 1.4         | 100%               | 100%              | 117 s        |
-| Stilts           | 1.8         | 100%               | 100%              | 118 s        |
-| Quarry           | 1.5         | 100%               | 100%              | 123 s        |
-| The Twins        | 2.1         | 100%               | 80%               | 184 s        |
-| Madam Eclipse    | 2.4         | 97%                | 88%               | 131 s        |
-| The Old Champion | 2.1         | 100%               | 60%               | 138 s        |
-| Low Tide         | 2.2         | 100%               | 87%               | 129 s        |
-| Gulp Again       | 2.2         | 100%               | 68%               | 138 s        |
-| Halley           | 3.1         | 73%                | 43%               | 207 s        |
+| Gulp             | 1.0         | 100%               | 100%              | 99 s         |
+| Stilts           | 1.7         | 100%               | 100%              | 131 s        |
+| Quarry           | 1.6         | 100%               | 100%              | 121 s        |
+| The Twins        | 2.2         | 100%               | 83%               | 183 s        |
+| Madam Eclipse    | 2.2         | 100%               | 90%               | 122 s        |
+| The Old Champion | 2.0         | 100%               | 72%               | 131 s        |
+| Low Tide         | 2.3         | 100%               | 78%               | 129 s        |
+| Gulp Again       | 2.1         | 100%               | 67%               | 131 s        |
+| Halley           | 2.9         | 100%               | 42%               | 191 s        |
 
-Tries, first tries and times are from whole roads (slow 40, casual 60); "within three" is from the pass-mark run, 30 seeds a rival. The good player wins everything at the first try.
+Tries, first tries and times are from whole roads (slow 40, casual 60); "within three" is from the pass-mark run, with half its 30 seeds. The good player wins nearly everything at the first try.
 
-Whole road, with one in ten below and one in ten above: slow 50 minutes (44 to 56), casual 28 (24 to 34), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
+Whole road, with one in ten below and one in ten above: slow 47 minutes (43 to 51), casual 27 (23 to 30), good 17 (16 to 18). That counts twelve seconds a match for the replay and the shelf.
+
+**The late player** (`LATE`) sees everything 0.4 s late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it does so at once in 89% of roads and within two tries in all 120. It takes two tries for the second match in 70%.
+
+The first point is won after 12 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of all 32).
+
+## Getting ready
+
+On a first visit the browser has to build every shader, and three.js does that in the middle of a frame: the page used to stand still for nine seconds.
+
+- The title words, Start and a still of the title (`public/halley/title.webp`) are there at once. The still is the first moment of the living title: take it again when anything in that picture changes.
+- `Loader` asks for every shader on the side, leaves out of the picture whatever has not got its own yet, and spends only a few milliseconds a frame on things never drawn before. `data-ready` on `main` means that the title is alive.
+- While the title or a card is up, the next match gets ready behind it (`prepare`, `rehearse`): everything it needs is drawn once, far below the floor. What can be seen already stays where it is.
+- Start pressed too early shows a card with who is next and how far it is, and the match begins by itself.
+- Bodies share one shader, with their colours handed over; a new colour must not become a new shader.
 
 ## Pass marks
 
-`npm run test:halley` checks these on 30 seeds a rival.
+`npm run test:halley` checks single rules and takes seconds. `npm run bot:halley` plays the matches and checks these, on 30 seeds a rival.
 
-- Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses; in the second year 0% everywhere.
-- NOT MET: a casual player should need 30 to 40 minutes; the bots need 28. The test itself only asks for 25 to 40, on twelve roads.
-- Second year, full shelf, casual: 100, 100, 87, 100, 93, 87, 46, 60, 47%. Low Tide takes less than half of a later year's gain (`grows`); with all of it a casual bot won 20 to 35%.
+- The late player wins the first match within two tries at least 90% of the time.
+
+- Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses (1% against the Old Champion with five things from the shelf); in the second year 0% everywhere.
+- NOT MET: a casual player should need 30 to 40 minutes; the bots need 27. The test itself only asks for 25 to 40, on twelve roads.
+- Second year, full shelf, casual: 100, 100, 100, 93, 93, 93, 67, 40, 53%. Low Tide takes less than half of a later year's gain (`grows`); with all of it a casual bot won 20 to 35%.
 
 ## Next
 
-- No person has played it. Bots see tells after a fixed delay; they cannot say whether a tell is noticed.
+- One newcomer has played it, before the first match was made over. Bots see tells after a fixed delay; they cannot say whether a tell is noticed.
 - The menu entry, icon, README and changelog come at release.
