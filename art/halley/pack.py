@@ -46,9 +46,9 @@ FACE = {
         'lipR': ('head', (-0.11, 0.575, 0.28), (0.06, 0.05, 0.12), 0.9),
     },
     'eclipse': {
-        'browL': ('head', (0.09, 0.715, 0.28), (0.06, 0.03, 0.08), 1),
-        'browR': ('head', (-0.09, 0.715, 0.28), (0.06, 0.03, 0.08), 1),
-        'jaw': ('head', (0, 0.57, 0.33), (0.06, 0.03, 0.08), 1),
+        'browL': ('head', (0.09, 0.715, 0.18), (0.07, 0.035, 0.09), 1),
+        'browR': ('head', (-0.09, 0.715, 0.18), (0.07, 0.035, 0.09), 1),
+        'jaw': ('head', (0, 0.565, 0.26), (0.075, 0.042, 0.09), 1),
     },
     'champion': {
         'browL': ('head', (0.12, 0.822, 0.42), (0.1, 0.032, 0.1), 1),
@@ -61,9 +61,9 @@ FACE = {
         'lipR': ('body', (-0.24, -0.1, 0.36), (0.1, 0.07, 0.16), 0.9),
     },
     'halley': {
-        'browL': ('head', (0.08, 0.725, 0.42), (0.05, 0.025, 0.08), 1),
-        'browR': ('head', (-0.08, 0.725, 0.42), (0.05, 0.025, 0.08), 1),
-        'jaw': ('head', (0.005, 0.572, 0.46), (0.05, 0.022, 0.08), 1),
+        'browL': ('head', (0.08, 0.725, 0.34), (0.06, 0.035, 0.09), 1),
+        'browR': ('head', (-0.08, 0.725, 0.34), (0.06, 0.035, 0.09), 1),
+        'jaw': ('head', (0.005, 0.572, 0.42), (0.055, 0.03, 0.09), 1),
     },
 }
 # where the last bone of a leg ends: a joint that holds no skin, so that the leg can be asked to put it somewhere
@@ -205,11 +205,22 @@ def mend(name, A, D, names):
     return S[one]
 
 
+def bleed(new, c, hit):
+    """the gutters between the pieces of the picture take a new colour from beside them"""
+    was = hit & (np.abs(new - c).max(-1) > 0.02)
+    for _ in range(4):
+        for ax, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            k = ~hit & ~was & np.roll(was, by, ax)
+            new[k] = np.roll(new, by, ax)[k]
+            was |= k
+    return new
+
+
 def clean(name, c, pos, hit, arm, nz, share):
     """paint that ran over: cloth colour on the paws, a dark shadow under the arms, pale scratches on the skirt"""
     if name == 'eclipse':
         # the back of the wings was painted well, the front was not: the front takes the colour that lies behind it
-        c = c.copy()
+        old, c = c, c.copy()
         wing = share('wing')
         w = hit & (wing > 0.5)
         G = 420
@@ -231,18 +242,28 @@ def clean(name, c, pos, hit, arm, nz, share):
         # the gloves are white to the fingertips, the gown has no white on it
         lum = (c * (0.3, 0.59, 0.11)).sum(-1)
         x, y = np.abs(pos[..., 0]), pos[..., 1]
-        k = hit & (arm > 0.55) & (lum < 0.55) & (wing < 0.4)
+        skin = hit & (y > 0.6) & (x < 0.1) & (nz > 0.5) & (lum > 0.7)
+        k = hit & (arm > 0.35) & (lum < 0.62) & (wing < 0.4) & (x > 0.145) & (x <= 0.2)
+        c[k] = np.median(c[skin], 0)
+        k = hit & (arm > 0.35) & (lum < 0.62) & (wing < 0.4) & (x > 0.2)
         c[k] = np.median(c[hit & (arm > 0.8) & (lum > 0.6)], 0) * np.clip(0.8 + lum[k], 0.8, 1)[:, None]
         k = hit & (arm < 0.3) & (wing < 0.3) & (y < -0.02) & (c.min(-1) > 0.4)
         c[grow(k, 3) & hit & (arm < 0.3) & (y < 0)] = (0.13, 0.12, 0.33)
-        return c
+        return bleed(c, old, hit)
+    if name == 'halley':
+        # the black of the nose ran out to one side
+        old, c = c, c.copy()
+        x, y = pos[..., 0], pos[..., 1]
+        k = hit & (np.abs(x) > 0.026) & (np.abs(x) < 0.075) & (y > 0.592) & (y < 0.64) & (pos[..., 2] > 0.3)
+        c[k] = np.maximum(c[k], (0.93, 0.93, 0.95))
+        return bleed(c, old, hit)
     if name == 'quarry':
         # his own red ran over the shell behind the ears
-        c = c.copy()
+        old, c = c, c.copy()
         k = hit & (share('head') < 0.55) & (pos[..., 1] > 0.5) & (pos[..., 2] < 0.5) & (c[..., 0] - c[..., 2] > 0.2)
         shell = hit & (nz < -0.3) & (pos[..., 1] > 0.3) & (c[..., 0] - c[..., 2] < 0.2)
         c[grow(k, 3) & hit & (share('head') < 0.6)] = np.median(c[shell], 0)
-        return c
+        return bleed(c, old, hit)
     if name == 'lowtide':
         # white was left between the stalks of the eyes
         k = hit & (c.min(-1) > 0.7) & (np.abs(pos[..., 0] - 0.06) < 0.16) & (pos[..., 1] > 0.33) & (pos[..., 1] < 0.6)
@@ -281,14 +302,7 @@ def clean(name, c, pos, hit, arm, nz, share):
         low = k & (y < -0.085) & (arm < 0.5)
         new[low] = red
         new[k & ~low & vivid] = fur
-    # the gutters between the pieces take the new colour from beside them
-    was = np.abs(new - c).max(-1) > 0.02
-    for _ in range(4):
-        for ax, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            k = ~hit & ~was & np.roll(was, by, ax)
-            new[k] = np.roll(new, by, ax)[k]
-            was |= k
-    return new
+    return bleed(new, c, hit)
 
 
 def grow(k, n):

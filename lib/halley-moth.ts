@@ -5,7 +5,7 @@ import { clamp, type Kiln, type Rig } from './halley-figures.js';
 import type { Look } from './halley-coat.js';
 
 const LOOK: Look = {
-  light: 0.42,
+  light: 0.32,
   tone: 1.53,
   eye: ['#b79ccf', '#f6ecff', '#120720'],
   ball: 1,
@@ -14,7 +14,7 @@ const LOOK: Look = {
   gaze: [0.06, 0.02],
   lid: ['#a07cc0', '#1a1024'],
   own: true,
-  mouth: [0, 0.026, 0.602, 0.12, 0, 0.03],
+  mouth: [0, 0.024, 0.603, 0.004, 0, 0.026],
 };
 const POSES: Poses = {
   stand: {

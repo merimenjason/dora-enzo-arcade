@@ -13,7 +13,7 @@ const LOOK: Look = {
   iris: ['#c8761c', 1.6],
   gaze: [0.12, 0],
   lid: ['#8a3b28', '#2a0f0a'],
-  mouth: [0, 0.105, 0.383, 0.05, 0.02, 0.05],
+  mouth: [0, 0.105, 0.385, 0.02, 0.01, 0.045],
 };
 const POSES: Poses = {
   stand: { spine: [0.05], head: [0.02], upper: [-0.08, 0, 0.02], fore: [-0.12] },

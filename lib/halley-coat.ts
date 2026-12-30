@@ -296,7 +296,17 @@ export function coat(
       x: N = p.x.sub(M.x).div(M.y.mul(down0.mul(0.38).add(1))),
       xx: N = x.mul(x),
       lip: N = M.z
-        .add(xx.mul(M.w.add(g.smile.mul(0.03)).add(down0.mul(0.055))))
+        .add(
+          xx.mul(
+            M.w.add(
+              g.smile
+                .mul(0.03)
+                .add(down0.mul(0.055))
+                // a small mouth bends less
+                .mul(min(1, M.y.mul(10))),
+            ),
+          ),
+        )
         .add(xx.mul(xx).mul(M2.x)),
       deep: N = g.open.mul(M2.y).mul(pow(max(float(1).sub(xx), 0), 0.55)),
       d: N = lip.sub(p.y),

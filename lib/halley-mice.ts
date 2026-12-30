@@ -26,7 +26,7 @@ const look = (
   iris: [iris, 1.6],
   gaze: [0.16, -0.02],
   lid: [lid, line],
-  mouth: [0.02, 0.1, 0.535, 0.1, 0, 0.06],
+  mouth: [0.02, 0.1, 0.505, 0.03, 0.01, 0.06],
 });
 const POSES: Poses = {
   stand: { spine: [0.03], head: [0.02] },
@@ -153,7 +153,7 @@ export function mice(kiln: Kiln): Rig {
           mind: {
             lid: 0.06,
             slant: i ? 0.1 : 0.45,
-            brow: [0.02, 0.22],
+            brow: [0.024, 0.45],
             jaw: 0.03,
             glum: 0.024,
             glad: 0.008,

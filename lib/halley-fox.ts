@@ -5,13 +5,14 @@ import { clamp, lerp, type Kiln, type Rig } from './halley-figures.js';
 import type { Look } from './halley-coat.js';
 
 const LOOK: Look = {
-  tone: 0.67,
+  tone: 0.8,
+  light: 0.3,
   eye: ['#b06a06', '#ffc42e', '#1a0f04'],
   ball: 1,
   pupil: [0.36, 0.52],
   gaze: [0.1, 0.02],
   lid: ['#dfe3ee', '#1d1c26'],
-  mouth: [0.005, 0.045, 0.588, 0.12, 0, 0.032],
+  mouth: [0.005, 0.048, 0.586, 0.012, 0, 0.03],
 };
 const POSES: Poses = {
   stand: {
@@ -248,7 +249,7 @@ export function fox(kiln: Kiln): Rig {
       poses: POSES,
       step: { home: [[0.17, 0.17], [-0.17, 0.2]], far: 3.9, down: 0.38, lift: 0.6 },
     }),
-    r = racket('#ffffff', '#cfd9ee', '#e0a63a', 0.155);
+    r = racket('#ffffff', '#e4ebfa', '#e0a63a', 0.155, true);
   r.position.set(0.425, -0.09, 0.29);
   r.rotation.set(1.15, 0, -0.15);
   b.d.hang('handL').add(r);

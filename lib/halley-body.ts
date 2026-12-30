@@ -484,11 +484,17 @@ export function rigOf(
   };
 }
 /** a clay racket: a ring, strings, and a handle that starts in the hand. It points along +y from its own zero */
-export function racket(ring: string, net: string, grip: string, r: number) {
+export function racket(
+  ring: string,
+  net: string,
+  grip: string,
+  r: number,
+  /** porcelain already: no kiln had to finish it */ done = false,
+) {
   const g = new T.Group(),
-    a = skin(ring, { rough: 0.5, lit: true }),
-    b = skin(net, { lit: true }),
-    c = skin(grip, { lit: true }),
+    a = skin(ring, { rough: 0.3, lit: true, plain: done }),
+    b = skin(net, { lit: true, plain: done }),
+    c = skin(grip, { rough: 0.35, lit: true, plain: done }),
     put = (q: T.BufferGeometry, m: T.Material, y: number, sy = 1) => {
       const o = new T.Mesh(q, m);
       o.position.y = y;
