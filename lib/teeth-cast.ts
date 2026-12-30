@@ -519,11 +519,9 @@ const CAST: Record<Who, Maker> = {
     const fl = mesh(lan, turnedFlame(), glow);
     fl.castShadow = false;
     mesh(lan, carve(ball(0.2, 8), { c: '#8c2f26', old: 0 }, at(0, -0.12, 0.05)), kit.soft);
-    const lamp = new THREE.PointLight('#ffc256', 0, 60, 1.4);
-    lan.add(lamp);
     return {
       head,
-      lamp,
+      lamp: lan,
       wheels: wheelsOf(root, kit, four(0.88, 1.35, 0.42, 0.46), 0.22, { c: '#46689a', d: DOT, k: 'dots', s: 0.12 }),
       tick(o) {
         wings.forEach((w, i) => {
