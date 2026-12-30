@@ -1045,6 +1045,9 @@ export class HalleyScene {
           },
         );
     }
+    // while a rival's name stands there large, and behind the title, hers would shine through
+    this.court.sign.visible =
+      !this.show && (g.points.length > 0 || g.real > 1.9);
     this.tail.long = this.show ? 1.5 : 0;
     this.tail.update(
       adt,

@@ -691,10 +691,10 @@ export class Court {
     x.fillText('HALLEY', 256, 70, 470);
     const t = new T.CanvasTexture(c);
     t.colorSpace = T.SRGBColorSpace;
-    const sign = new T.Mesh(
+    const sign = (this.sign = new T.Mesh(
       new T.PlaneGeometry(3.4, 0.85),
       new T.MeshBasicNodeMaterial({ map: t }),
-    );
+    ));
     sign.position.set(0, 0.05, 1.32);
     this.chair.add(sign);
     this.chair.position.set(0, 3.5, -19.6);
@@ -900,6 +900,7 @@ export class Court {
     return this.at0.set(p.x, p.y + 0.05, p.z + 1.4);
   }
   private at0 = new T.Vector3();
+  /** the plate itself */ sign!: T.Mesh;
   /** how much of the court has colour, 0 to 1 */
   share() {
     const q = this.list.filter((t) => t.in && !(this.hole && t.hole));
