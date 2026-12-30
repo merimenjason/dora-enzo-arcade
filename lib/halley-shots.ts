@@ -136,6 +136,9 @@ export function aimSpot(a: Aim, gold = false, smash = false) {
 export function landing(f: Flight) {
   return { x: f.x1 - f.bend * (1 - bendAt(f)), z: f.z1 };
 }
+/** how much of its ring can be seen. A dark one keeps it to itself until half a second before it lands, unless it takes a dive */
+export const ringOf = (f: Flight) =>
+  f.dark && !f.far ? clamp(1 - (f.T - f.t - 0.5) / 0.12, 0, 1) : 1;
 export const bendAt = (f: Flight) => {
   const u = clamp((f.t / f.T - 0.4) / 0.2, 0, 1);
   return u * u * (3 - 2 * u);
@@ -144,6 +147,7 @@ export const bendAt = (f: Flight) => {
 export function weakAim(g: Game): Aim {
   const r = g.r,
     away = (sgn(-r.x) || 1) as Aim['x'];
+  if (g.call === 2 && g.sign) return g.sign;
   if (r.st === 'down' || r.st === 'topple') return { x: away, z: 0 };
   if (has(g, 'flop')) return r.wary > 0 ? { x: away, z: -1 } : { x: 0, z: 1 };
   if (has(g, 'guess'))
@@ -163,16 +167,30 @@ export function weakAim(g: Game): Aim {
 /** the same, but only while he really leaves it open: for the target on his floor. Quarry's slab has its own */
 export function opening(g: Game): Aim | null {
   const r = g.r;
-  if (g.state !== 'rally' || r.out || r.st !== 'run' || read(g)) return null;
+  if (g.state !== 'rally' || r.out) return null;
+  // asked for, and settled
+  if (g.sign && (r.st === 'run' || r.st === 'hit')) return g.sign;
+  if (r.st !== 'run') return null;
+  const w = weakAim(g);
+  // the same one a third time running is no opening
   if (
-    (has(g, 'guess') && r.guess) ||
+    (g.who > 0 || g.year > 1) &&
+    g.rep > 0 &&
+    w.x === g.aimed[0] &&
+    (w.z === g.aimed[1] || !has(g, 'hole'))
+  )
+    return null;
+  if (
+    (has(g, 'guess') && r.guess && r.x * r.guess > 0.8) ||
     (has(g, 'gap') && r.split >= SPLIT) ||
     (has(g, 'spin') && r.lean) ||
     (has(g, 'dark') && r.ghost) ||
     (has(g, 'orbit') && r.sweep) ||
-    (has(g, 'hole') && shows(g))
+    (has(g, 'hole') &&
+      shows(g) &&
+      Math.abs(aimSpot(w).z - r.z) > FAR_BACK + 0.2)
   )
-    return weakAim(g);
+    return w;
   return null;
 }
 
@@ -235,7 +253,7 @@ export function fly(
   b.hold = null;
   Object.assign(g.p, { set: false, go: false, aim: null, here: 9e9 });
   if (by === 1) g.p.mute = { l: false, r: false, u: false, d: false };
-  else g.tap = null;
+  else g.tap = [];
 }
 /** a habit shows a little later in each point as the match goes on: rallies grow, and the tell is hidden until it is true */
 export const shows = (g: Game) =>
@@ -297,6 +315,8 @@ export function serve(g: Game, side: 0 | 1) {
   g.aimed = [9, 9];
   g.zs = [];
   g.rest = g.called = g.drove = g.gift = false;
+  g.call = 0;
+  g.sign = null;
   g.rep = g.wild = g.open = g.hot = 0;
   // never more than two in a point, three from the second year on: each one is another smash to be earned. A match lost to him
   // takes one off the board
@@ -312,7 +332,6 @@ export function serve(g: Game, side: 0 | 1) {
       ),
     ) - g.show,
   );
-  g.guts0 = g.guts;
   g.wind = false;
   b.f = b.hold = null;
   b.r = radius(0);
@@ -355,6 +374,9 @@ export function serve(g: Game, side: 0 | 1) {
   g.dents = [];
   if (r.st !== 'dazed') r.st = 'run';
   turnOf(g);
+  // where nothing but the backhand counts she has nothing to save
+  if (has(g, 'backhand')) g.guts = 0;
+  g.guts0 = g.guts;
   ev(g, 'ready', { side, match });
 }
 
@@ -430,6 +452,75 @@ export function plan(g: Game) {
   r.plan = q;
   if (r.lean) ev(g, 'tell', { trick: 'spin', x: -r.lean });
 }
+/** a slab works loose, short or deep, and stays loose until it is hit */
+function dent(g: Game) {
+  // now and then in the middle: not often enough for somebody who only ever hits there
+  const k = rnd(g),
+    x = (k < 0.16 ? 0 : k < 0.58 ? -1 : 1) as Aim['x'],
+    // never deep in the middle: he would hide it
+    t = aimSpot({ x, z: !x || rnd(g) < 0.5 ? 1 : -1 });
+  g.dents = [{ x: t.x, z: t.z, r: 0.85, side: 1, t: 0 }];
+  ev(g, 'dent', { x: t.x, z: t.z });
+  ev(g, 'tell', { trick: 'dents', x: t.x, z: t.z });
+}
+/** what the call makes him leave open, whatever he had in mind. It is settled here and holds until she has hit the comet he shows
+ *  it with; and even the same shot a third time running opens him then */
+function promise(g: Game): Aim {
+  const r = g.r,
+    f = g.b.f,
+    some = () => (rnd(g) < 0.5 ? -1 : 1) as -1 | 1;
+  g.rep = 0;
+  if (has(g, 'flop')) {
+    r.wary = 0;
+    return { x: 0, z: 1 };
+  }
+  if (has(g, 'dents')) {
+    if (!g.dents.length) dent(g);
+    return zone(g.dents[0].x, g.dents[0].z);
+  }
+  if (has(g, 'gap')) {
+    r.split = 1;
+    return { x: 0, z: 0 };
+  }
+  if (has(g, 'spin')) {
+    const l = r.lean || some(),
+      q = r.plan;
+    r.lean = l;
+    if (f?.by === 0 && q?.kind !== 'heavy') {
+      const bend = l * 1.6;
+      r.plan = {
+        kind: 'plain',
+        x: clamp(q?.x ?? 0, bend < 0 ? -2.9 : -4.5, bend > 0 ? 2.9 : 4.5),
+        z: q && q.kind === 'plain' ? q.z : 5,
+        bend,
+      };
+    }
+    return { x: -l as Aim['x'], z: 0 };
+  }
+  // she is slow to come up and to go back: so she stands at one end of her side, and the other is open
+  if (has(g, 'hole'))
+    return {
+      x: (sgn(-(f?.by === 0 ? f.x1 : r.x)) || some()) as Aim['x'],
+      z: (f?.by === 0 ? f.z1 : r.z) > -4.7 ? -1 : 1,
+    };
+  // he is on this side as he hits it, so he need not cross over first; Halley runs away from where she is
+  const here = sgn(f?.by === 0 ? f.x1 : r.x) || some();
+  return { x: (has(g, 'orbit') ? here : -here) as Aim['x'], z: 0 };
+}
+/** SHOW ME! From here on he hides nothing, and with his next one he gives himself away for certain. What comes back is '' if he
+ *  does, or else why there is nothing to be seen: then the call is not used up */
+export function reveal(g: Game): string {
+  const r = g.r,
+    f = g.b.f;
+  if (has(g, 'backhand')) return 'never';
+  if (r.out || (r.st !== 'run' && r.st !== 'hit') || f?.trick || f?.burst)
+    return 'falls';
+  g.called = true;
+  g.call = 1;
+  g.stats.calls++;
+  g.sign = promise(g);
+  return '';
+}
 /** the same shot a third time running: anybody after the first match sees it coming, and hits it back harder each time */
 export const read = (g: Game) => (g.who > 0 || g.year > 1) && g.rep >= 2;
 /** the comet leaves our bat: he sees it, and his habit answers */
@@ -438,6 +529,9 @@ export function seen(g: Game) {
     R = rivalOf(g),
     f = g.b.f!,
     side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1);
+  // what the call has shown her she has had her go at. If he was on the floor in between he still owes it
+  if (g.call === 2) g.call = 3;
+  g.sign = null;
   // a dive in between does not make it a new idea
   if (f.kind === 'plain') {
     // where only the side counts, short or deep is no news either
@@ -527,11 +621,13 @@ export function seen(g: Game) {
   r.sweep = 0;
   plan(g);
   if (lean) r.lean = lean;
+  if (g.call === 1 && r.st === 'run' && !f.trick) g.sign = promise(g);
   // he is there already, and he makes you pay for it
   if (
     (covered || (g.who > 0 && read(g))) &&
     r.st === 'run' &&
     r.plan &&
+    g.call !== 1 &&
     (read(g) || g.ease < 1) &&
     !['heavy', 'backhand'].includes(r.plan.kind) &&
     g.heat > 2
@@ -562,7 +658,9 @@ export function playerHit(g: Game, q: number) {
     } else if (f.high) g.stats.smash++;
   }
   const back = f.kind === 'heavy' || f.kind === 'backhand',
-    braced = back && p.brace;
+    braced = back && p.brace,
+    // whoever has thrown herself at a heavy one has stopped it, and no more than that
+    low = f.kind === 'heavy' && (p.st === 'dive' || p.st === 'lie');
   if (braced) g.stats.brace++;
   b.hold = {
     who: 0,
@@ -576,7 +674,8 @@ export function playerHit(g: Game, q: number) {
       : holdTime(g.heat) * (p.smash ? 0.8 : 1),
     q,
     how: 'clean',
-    crush: back && !braced && (f.kind === 'backhand' || g.who >= LAST - 1),
+    crush:
+      back && !braced && !low && (f.kind === 'backhand' || g.who >= LAST - 1),
     sm: p.smash && (f.high || flub),
     brace: braced,
     high: f.high,
@@ -797,22 +896,20 @@ export function rivalTouch(g: Game, how: Touch, saved = false) {
 export function waits(g: Game, T: number) {
   const r = g.r;
   r.ghost = r.sweep = 0;
-  if (!shows(g) || (gated(g) && T < SEE)) return;
-  // a slab works loose, short or deep, and stays loose until it is hit
-  if (has(g, 'dents') && !g.dents.length) {
-    // now and then in the middle: not often enough for somebody who only ever hits there
-    const k = rnd(g),
-      x = (k < 0.16 ? 0 : k < 0.58 ? -1 : 1) as Aim['x'],
-      t = aimSpot({ x, z: !x || rnd(g) < 0.5 ? 1 : -1 });
-    /* never deep in the middle: he would hide it */ g.dents = [
-      { x: t.x, z: t.z, r: 0.85, side: 1, t: 0 },
-    ];
-    ev(g, 'dent', { x: t.x, z: t.z });
-    ev(g, 'tell', { trick: 'dents', x: t.x, z: t.z });
+  // at match point there is nothing to read in the way she runs: only the backhand counts, and nothing on her floor says otherwise
+  if (has(g, 'backhand')) return;
+  const call = g.call === 1;
+  if (!call && (!shows(g) || (gated(g) && T < SEE))) return;
+  if (call) {
+    g.call = 2;
+    g.sign ??= promise(g);
+    // the one she played meanwhile may have shut it again
+    if (has(g, 'gap')) r.split = 1;
   }
+  if (has(g, 'dents') && !g.dents.length) dent(g);
   if (has(g, 'dark') && !has(g, 'orbit')) {
-    if (rnd(g) < 0.85) {
-      r.ghost = swap(g, rnd(g) < 0.5 ? -1 : 1);
+    if (rnd(g) < 0.85 || call) {
+      r.ghost = call ? (-g.sign!.x as -1 | 1) : swap(g, rnd(g) < 0.5 ? -1 : 1);
       ev(g, 'ghost', { x: -r.ghost * GHOST });
       ev(g, 'tell', { trick: 'dark', x: -r.ghost * GHOST });
     }
@@ -820,8 +917,10 @@ export function waits(g: Game, T: number) {
   if (has(g, 'guess')) ev(g, 'tell', { trick: 'guess', x: r.x });
   // Halley swings out to one side and then sweeps across. Where she is when Dora has to choose says nothing about which way she runs
   // Now and then she stays where she is, and there is nothing to read
-  if (has(g, 'orbit') && rnd(g) < (g.show ? 0.85 : 0.62)) {
-    r.sweep = swap(g, (-sgn(r.x) || (rnd(g) < 0.5 ? -1 : 1)) as -1 | 1);
+  if (has(g, 'orbit') && (rnd(g) < (g.show ? 0.85 : 0.62) || call)) {
+    r.sweep = call
+      ? (-g.sign!.x as -1 | 1)
+      : swap(g, (-sgn(r.x) || (rnd(g) < 0.5 ? -1 : 1)) as -1 | 1);
     r.back = true;
     // whoever always hits away from her, or always at her, was right once. She sees to it that it is wrong the next time
     r.goal = r.sweep * (rnd(g) < 0.5 - 0.46 * r.knows ? 1.3 : -1.1);
@@ -843,6 +942,7 @@ export function rivalLaunch(g: Game) {
     g.dents = [];
     Object.assign(r, { split: 0, guess: 0, ghost: 0, sweep: 0 });
     if (r.st !== 'topple') r.lean = 0;
+    g.sign = null;
     ev(g, 'trick', { trick: g.trick });
   }
   b.y = Math.max(b.y, 0.7);
@@ -946,6 +1046,8 @@ export function rivalLaunch(g: Game) {
     x = (sgn(-p.x) || 1) * W * 0.82;
     z = 6.2;
   }
+  // he shows it to her, not to Enzo
+  if (R.mate && g.call === 1) z = Math.min(z, 6);
   // the very first one of the match with Enzo is hers, and comes down well away from his corner
   if (R.mate && !g.points.length && g.hits <= 2 && !loose) {
     x = clamp(x, -1.8, 1.8);
@@ -957,7 +1059,7 @@ export function rivalLaunch(g: Game) {
     kind === 'heavy' && g.who === 2 && g.year < 2 && g.teach > 0 && !loose;
   if (kind === 'heavy') T = Math.max(T * 1.12, learn ? 1.5 : 1.15);
   // straight after a dive, or a smash that came back, there is time to get up and run. And nobody dives for one as hot as this
-  const legs = (g.rest && h.from !== 'flub') || g.heat >= BURST;
+  const legs = (g.rest && h.from !== 'flub') || g.heat >= BURST || g.call === 1;
   g.rest = false;
   if (learn) g.teach = 0;
   const over = g.heat >= BURST ? g.hot++ : 0;
@@ -966,7 +1068,8 @@ export function rivalLaunch(g: Game) {
       over > 1
         ? T * Math.max(0.3, 1 + 0.25 * g.show - 0.27 * over)
         : Math.max(T, g.heat >= BURST ? 0.8 : 0.95);
-  if (gated(g) && shows(g) && kind === 'plain') T = Math.max(T, SEE);
+  if (gated(g) && ((shows(g) && kind === 'plain') || g.call === 1))
+    T = Math.max(T, SEE);
   const mate = !!R.mate && z > 6.7 && !loose;
   // every ball can be reached from where she stands by somebody who sees it late, until it gets really hot
   if (!mate) {

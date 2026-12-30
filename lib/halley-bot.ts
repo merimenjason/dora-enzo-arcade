@@ -7,6 +7,7 @@ import {
   W,
   landing,
   reachOf,
+  ringOf,
   seemsAt,
   shows,
   weakAim,
@@ -208,7 +209,7 @@ export function bot(seed: number, P: Skill | null) {
     }
     if (f?.by === 0 && f.at !== cry) {
       cry = f.at;
-      if (g.kit.eye && !shows(g) && rnd() < (P.call ?? 0) * 0.5) calls = 0.25;
+      if (g.kit.eye && !shows(g) && rnd() < (P.call ?? 0) * 0.5) calls = 0.38;
     }
     if (calls > 0 && (calls -= 1 / 60) <= 0) o.hit = f?.by === 0;
     let tx = 0,
@@ -236,7 +237,7 @@ export function bot(seed: number, P: Skill | null) {
       }
       // what the picture shows this tick, kept until this player has taken it in
       const q = landing(f),
-        shown = !f.dark || f.T - f.t < 0.35;
+        shown = ringOf(f) > 0.5;
       if (shown) seen.push({ t: g.time, x: q.x, z: q.z });
       else if (f.t > 0.12) {
         const u = f.t / f.T,

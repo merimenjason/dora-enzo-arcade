@@ -22,7 +22,14 @@ export const GRAB = 2.0,
 export const SEE = 0.52 + PLANT;
 /** a dive: how fast, how far, how long she lies there with the bat up, how long to get up. Space is the whole of it: she
  *  runs at `rush` until she is near enough, and then throws herself */
-export const DIVE = { v: 15, far: 2.8, lie: 0.42, up: 0.2, rush: 10 };
+export const DIVE = {
+  v: 15,
+  far: 2.8,
+  lie: 0.42,
+  up: 0.2,
+  rush: 10,
+  /** as quick as that she can be when it is late */ most: 14,
+};
 /** what a person needs before the legs move, and the least time a comet that takes a dive is in the air: so the prompt is there
  *  for seven tenths of a second and more */
 export const START = 0.32,
@@ -207,7 +214,8 @@ export interface Dora extends Body {
   plant: boolean;
   /** where the arrows have put the mark on his side. It stays there until the hit */ aim: Aim | null;
   /** when she got to the ring: an arrow still down some time after that is an aim as well */ here: number;
-  /** she has it: the last steps are hers, and the arrows aim */ set: boolean;
+  /** she has it: the last steps are hers, and the arrows aim. And since when */ set: boolean;
+  got: number;
   /** arrows still held from aiming the last shot: they do not walk her off the middle until they are let go or a new comet comes */ mute: Record<
     'l' | 'r' | 'u' | 'd',
     boolean
@@ -300,10 +308,14 @@ export interface Game {
   /** the last one she aimed: side and depth */ aimed: [number, number];
   was: Input;
   key: { l: number; r: number; u: number; d: number };
-  /** a short tap that could not have been meant for running, made before she had the comet: kept until she has it */ tap: {
+  /** when each arrow was last pressed, and whether it led to the ring then */ since: Record<
+    'l' | 'r' | 'u' | 'd',
+    { t: number; on: number }
+  >;
+  /** the last two short taps that could not have been meant for running, made before she had the comet: kept until she has it */ tap: {
     k: 'l' | 'r' | 'u' | 'd';
     t: number;
-  } | null;
+  }[];
   trick: Trick | null;
   /** the habits he goes back and forth between, if he has more than one, and whether he is about to change */ pool: Trick[];
   flip: boolean;
@@ -316,7 +328,13 @@ export interface Game {
   flops: number;
   /** how many times running she has played the very same shot, and how many wild swings this point */ rep: number;
   wild: number;
-  /** the heron has called in this point: he shows his habit from now on */ called: boolean;
+  /** he shows his habit from now on, for the rest of this point */ called: boolean;
+  /** the heron's call: 0 to be had, 1 made, 2 the comet is on its way that he has to show it with, 3 used up */ call:
+    | 0
+    | 1
+    | 2
+    | 3;
+  /** what the call has made him leave open: settled at once, so that the floor can light up */ sign: Aim | null;
   /** the pan has driven one in this point */ drove: boolean;
   /** he has hit one out, or tried to, in this point */ gift: boolean;
   /** how many have come at her too hot already in this point. The first can be turned; each one after that is quicker */ hot: number;
@@ -527,6 +545,7 @@ export function create(
       aim: null,
       here: 9e9,
       set: false,
+      got: -9,
       mute: { l: false, r: false, u: false, d: false },
       serve: false,
       air: 0,
@@ -562,7 +581,13 @@ export function create(
     aimed: [9, 9],
     was: { ...NONE },
     key: { l: -9, r: -9, u: -9, d: -9 },
-    tap: null,
+    since: {
+      l: { t: -9, on: 0 },
+      r: { t: -9, on: 0 },
+      u: { t: -9, on: 0 },
+      d: { t: -9, on: 0 },
+    },
+    tap: [],
     trick: null,
     pool: poolOf(who, year),
     flip: false,
@@ -576,6 +601,8 @@ export function create(
     rep: 0,
     wild: 0,
     called: false,
+    call: 0,
+    sign: null,
     drove: false,
     hot: 0,
     gift: false,

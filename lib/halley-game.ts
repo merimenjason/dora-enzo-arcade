@@ -68,6 +68,7 @@ import {
   down,
   fly,
   hush,
+  reveal,
 } from './halley-shots.js';
 /** the heat from which the furnace bat burns through, and how far from him a smash has to come down to be away from him */
 const FURNACE = 5,
@@ -178,6 +179,11 @@ export function point(g: Game, side: 0 | 1, x: number, z: number, how: End) {
     hits: g.hits,
   });
   if (second) ev(g, 'wind');
+  // a point is won with every shield he has left: none stays lit over somebody who has lost it
+  if (side && g.guts) {
+    ev(g, 'gone', { n: g.guts, x: r.x, z: r.z, how });
+    g.guts = 0;
+  }
 }
 /** seconds an ending takes before the next comet drops */
 export const endTime = (g: Game) =>
@@ -188,27 +194,42 @@ export const endTime = (g: Game) =>
       : 1.3;
 
 const KEYS = ['l', 'r', 'u', 'd'] as const;
+type K = (typeof KEYS)[number];
 /** What a press of an arrow means. Running, until she has the comet; from then on it moves the mark on his side. And a new press
  *  that leads away from a ring close by was never meant for running: she has it from there */
 function arrows(g: Game, inp: Input) {
   const p = g.p,
     f = g.b.f;
-  for (const k of KEYS) if (inp[k] && !g.was[k]) g.key[k] = g.time;
+  const inc = f?.by === 1 ? f : null,
+    // how far the ring lies the way this arrow leads
+    way = (k: K) => {
+      const q = inc && landing(inc);
+      return q
+        ? { l: p.x - q.x, r: q.x - p.x, u: p.z - q.z, d: q.z - p.z }[k]
+        : 0;
+    };
+  for (const k of KEYS)
+    if (inp[k] && !g.was[k]) {
+      g.key[k] = g.time;
+      g.since[k] = { t: g.time, on: way(k) };
+    }
   if (g.state !== 'rally') {
-    g.tap = null;
+    g.tap = [];
+    // where she serves to can be chosen before she does
+    if (g.state === 'serve' && !g.side)
+      for (const k of KEYS) if (inp[k] && !g.was[k]) put(g, k, inp);
     return;
   }
-  const inc = f?.by === 1 ? f : null;
   // tapped, not held, and not towards the ring: too early, but it was an aim. The last moment before he hits counts as well
-  if (!p.set && !p.go && (inc ? !inc.high || p.smash : f && f.T - f.t < 0.45))
+  // Two in a row are a side and a depth
+  if (
+    !p.set &&
+    !p.go &&
+    (inc ? !inc.high || p.smash : f ? f.T - f.t < 0.45 : g.b.hold?.who === 1)
+  )
     for (const k of KEYS)
-      if (g.was[k] && !inp[k] && g.time - g.key[k] < 0.19) {
-        const q = inc && landing(inc),
-          on = q
-            ? { l: p.x - q.x, r: q.x - p.x, u: p.z - q.z, d: q.z - p.z }[k]
-            : 0;
-        if (on < 0.15) g.tap = { k, t: g.time };
-      }
+      if (g.was[k] && !inp[k] && g.time - g.since[k].t < 0.19 && way(k) < 0.15)
+        g.tap = [...g.tap.slice(-1), { k, t: g.time }];
   if (
     inc &&
     !p.set &&
@@ -236,14 +257,23 @@ function arrows(g: Game, inp: Input) {
   }
   const low = p.st === 'dive' || p.st === 'lie' || p.go;
   if (!(g.b.hold?.who === 0 || (inc && (p.set || low)))) return;
+  // pressed just before she had it and let go just after: a tap all the same
+  if (inc && p.set)
+    for (const k of KEYS) {
+      const s = g.since[k];
+      if (
+        g.was[k] &&
+        !inp[k] &&
+        s.t < p.got &&
+        g.time - s.t < 0.19 &&
+        s.on < 0.15
+      )
+        put(g, k, { ...NONE });
+    }
   for (const k of KEYS) if (inp[k] && !g.was[k]) put(g, k, inp);
-  // held on to for a while after she got there: that was an aim, and letting go does not undo it
-  if (!p.aim && g.time - p.here > 0.2)
-    for (const k of KEYS)
-      if (g.was[k] && !inp[k]) {
-        p.aim = down(g.was);
-        break;
-      }
+  // still held a moment after she stands there: that is an aim, and there the mark stays when it is let go
+  if (!p.aim && g.time - p.here > 0.15 && KEYS.some((k) => inp[k]))
+    p.aim = down(inp);
 }
 
 // ---- one tick ----
@@ -321,46 +351,182 @@ export function step(g: Game, inp: Input) {
   comet(g, inp, dt);
   g.e.t += dt;
 }
-/** Space answers the ring. High ball: smash. Outside the ring: dive. A heavy one: brace, late. Any other: a smash that goes wrong */
-export function press(g: Game, inp: Input) {
+/** seconds until she is on her feet. Never, while what she has thrown herself at is still coming */
+const getUp = (g: Game) => {
+  const p = g.p;
+  return p.st === 'run' || p.st === 'hit'
+    ? 0
+    : p.st === 'lie' && !p.whiff
+      ? Math.max(0, (g.kit.boots ? 0.28 : DIVE.lie + DIVE.up) - p.t)
+      : p.st === 'stun'
+        ? Math.max(0, 0.34 - p.t)
+        : 99;
+};
+/** would her legs still take her to it, with so much time to spare? */
+export function legsGet(g: Game, spare = 0) {
+  const f = g.b.f!,
+    q = landing(f),
+    way = hyp(q.x - g.p.x, q.z - g.p.z) - reachOf(g);
+  return (
+    way <= 0 || getUp(g) + g.p.air * 0.6 + way / speedOf(g) <= f.T - f.t - spare
+  );
+}
+/** and would a dive? It is all worked out before anybody is asked to press for it */
+export function diveGets(g: Game, spare = 0) {
+  const f = g.b.f!,
+    d = hyp(f.x1 - g.p.x, f.z1 - g.p.z),
+    near = reachOf(g) + 0.35,
+    throwAt = DIVE.far + 0.7,
+    t =
+      Math.max(0, d - throwAt) / DIVE.most +
+      Math.max(0, Math.min(d, throwAt) - near) / DIVE.v +
+      2 * TICK;
+  return getUp(g) + t <= f.T - f.t - spare;
+}
+/** the last moments in which a press still does it are nobody's: by the time a hand has answered they are gone */
+const SPARE = 0.075;
+/** What Space is worth just now. A prompt is a promise: as long as this names something, a press gets the comet back, from
+ *  wherever she stands. 'wait' is for a heavy one that is not down far enough yet */
+export function asks(
+  g: Game,
+): '' | 'dive' | 'smash' | 'pan' | 'brace' | 'wait' {
   const p = g.p,
     f = g.b.f;
+  if (g.state !== 'rally' || f?.by !== 1 || f.mate || f.out) return '';
+  if (p.go || p.st === 'dive' || (p.st === 'lie' && p.whiff)) return '';
+  const left = f.T - f.t;
+  if (f.high)
+    return p.smash
+      ? ''
+      : legsGet(g, SPARE)
+        ? 'smash'
+        : diveGets(g, SPARE)
+          ? 'dive'
+          : '';
+  if (f.kind === 'heavy' || f.kind === 'backhand') {
+    if (stands(g))
+      return p.brace || f.spoilt || left < SPARE
+        ? ''
+        : left <= braceOf(g) && p.st === 'run'
+          ? 'brace'
+          : 'wait';
+    if (f.kind === 'backhand') return '';
+  }
+  if (f.far && !f.late)
+    return !p.set && !stands(g) && !legsGet(g) && diveGets(g, SPARE)
+      ? 'dive'
+      : '';
+  return g.kit.pan &&
+    !g.drove &&
+    !(lesson(g) && !g.stats.smash) &&
+    p.set &&
+    p.st === 'run' &&
+    !p.smash &&
+    f.kind !== 'heavy' &&
+    left < PLANT + 0.02 &&
+    left > SPARE &&
+    legsGet(g)
+    ? 'pan'
+    : '';
+}
+/** she is at the ring, or will be without another key */
+function stands(g: Game) {
+  const p = g.p,
+    f = g.b.f!,
+    q = landing(f),
+    dx = q.x - p.x,
+    dz = q.z - p.z,
+    d = hyp(dx, dz);
+  return (
+    touches(g, dx, dz) ||
+    d <= reachOf(g) + 0.15 ||
+    (p.set && d - speedOf(g) * (f.T - f.t) <= reachOf(g))
+  );
+}
+/** Space answers the ring. High ball: smash. Outside the ring: dive. A heavy one: brace, late. Any other: a smash that goes wrong.
+ *  And every press has an answer: what it has set off, or a word about why it has not */
+export function press(g: Game, inp: Input) {
+  const p = g.p,
+    f = g.b.f,
+    h = g.b.hold,
+    word = (how: string) => ev(g, 'word', { how });
   if (g.state === 'serve') {
     if (g.side === 0) p.serve = true;
     return;
   }
-  // while it is on its way to him: the heron calls, he looks round and gives his habit away
-  if (g.state === 'rally' && f?.by === 0) {
-    if (g.kit.eye && !g.called && f.t > 0.08) {
-      g.called = true;
-      g.stats.calls++;
-      ev(g, 'heron');
+  if (g.state === 'boom') {
+    if (g.loser === 0 && g.st < 0.35) word('late');
+    return;
+  }
+  if (g.state !== 'rally') return;
+  if (h) {
+    if (h.who) word('early');
+    else
+      word(
+        h.sm || h.brace || h.drive
+          ? 'on'
+          : h.high || h.from === 'heavy' || h.from === 'backhand' || pans(g)
+            ? 'late'
+            : 'need',
+      );
+    return;
+  }
+  // while it is on its way to him: the heron calls, he looks round and gives his habit away. Not straight after her hit: that was
+  // meant for the comet she has just played
+  if (f?.by === 0) {
+    if (f.t < 0.35 && f.kind !== 'mate')
+      word(f.kind === 'smash' ? 'on' : 'late');
+    else if (!g.kit.eye) word('early');
+    else if (g.call) word('called');
+    else {
+      const why = reveal(g);
+      if (why) word(why);
+      else ev(g, 'heron');
     }
     return;
   }
-  if (g.state !== 'rally' || f?.by !== 1) return;
-  // still on the floor: she goes as soon as she is up
-  if ((p.st === 'lie' || p.st === 'stun') && f.far && !p.whiff) {
-    p.go = true;
-    p.rash = false;
+  if (!f) return;
+  if (p.go || p.st === 'dive' || (p.st === 'lie' && p.whiff)) {
+    word('on');
+    return;
   }
-  if (p.st !== 'run' || p.go) return;
   const q = landing(f),
     left = f.T - f.t,
     dx = q.x - p.x,
     dz = q.z - p.z,
-    d = hyp(dx, dz);
+    d = hyp(dx, dz),
+    // all hers from here on: whatever the arrows do, she gets as near as she has to and throws herself
+    dive = (own: boolean) => {
+      p.rash = own && (!g.kit.boots || g.wild >= 0.5);
+      if (own) g.wild += 0.7;
+      p.go = true;
+      f.far = true;
+      if (diveGets(g)) ev(g, 'go');
+      else word('late');
+    };
+  if (f.mate) {
+    word('mate');
+    return;
+  }
+  if (f.out && d > reachOf(g)) {
+    word('out');
+    return;
+  }
   if (f.high) {
-    if (!p.smash) {
+    if (p.smash) word('on');
+    else if (legsGet(g) || !diveGets(g)) {
       p.smash = true;
-      if (d <= GRAB_SMASH) take(g);
+      if (d <= GRAB_SMASH && p.st === 'run') take(g);
       ev(g, 'call');
-    }
+      if (!legsGet(g)) word('late');
+    } else dive(false);
     return;
   }
   if (f.kind === 'heavy' || f.kind === 'backhand') {
-    if (touches(g, dx, dz) || d <= reachOf(g) + 0.15) {
-      if (left <= braceOf(g) && !f.spoilt) {
+    if (stands(g)) {
+      if (p.brace) word('on');
+      else if (p.st !== 'run') word('down');
+      else if (left <= braceOf(g) && !f.spoilt) {
         p.brace = true;
         p.bt = 0;
         ev(g, 'brace');
@@ -369,9 +535,16 @@ export function press(g: Game, inp: Input) {
         p.st = 'stun';
         p.t = 0.12;
         ev(g, 'early');
-      }
-      return;
-    }
+      } else word('early');
+    } else if (f.kind === 'heavy' && !legsGet(g)) dive(false);
+    else word('run');
+    return;
+  }
+  // still on the floor: she goes as soon as she is up
+  if (p.st !== 'run') {
+    if (f.far || !legsGet(g)) dive(false);
+    else word('down');
+    return;
   }
   // one she will reach on her feet needs no dive, whatever is pressed
   const there = p.set && d - speedOf(g) * left <= reachOf(g);
@@ -380,27 +553,31 @@ export function press(g: Game, inp: Input) {
     !touches(g, dx, dz) &&
     d > reachOf(g) + (left <= PLANT + 0.04 ? STRETCH : 0)
   ) {
-    if (f.mate) return;
     // one that asked for no dive: swinging at everything is no way to play
     // one that nobody asked for: with the boots the first in a point is as good as any. Hopping to every ball is not
-    const own = !f.far && !f.late;
-    p.rash = own && (!g.kit.boots || g.wild >= 0.5);
-    if (own) g.wild += 0.7;
-    // from here on it is all hers: whatever the arrows do, she gets as near as she has to and throws herself
-    p.go = true;
-    f.far = true;
+    dive(!f.far && !f.late);
     return;
   }
   // it asked for a dive, and she got there all the same: Space does no harm
-  if (f.far && !(g.kit.pan && left <= PLANT + 0.04)) return;
+  if (f.far && !(g.kit.pan && left <= PLANT + 0.04)) {
+    word('need');
+    return;
+  }
   // Space is not needed for these, and until she has smashed once it does no harm either
-  if (lesson(g) && !g.stats.smash) return;
+  if (lesson(g) && !g.stats.smash) {
+    word('need');
+    return;
+  }
   if (!p.smash) {
     p.smash = true;
     p.late = left <= PLANT + 0.04;
     ev(g, 'call', { how: 'low' });
-  }
+    if (!g.kit.pan) word('low');
+    else if (g.drove) word('once');
+    else if (!p.late) word('early');
+  } else word(p.late && pans(g) ? 'on' : 'low');
 }
+const pans = (g: Game) => !!g.kit.pan && !g.drove;
 /** she has it: from here the arrows aim. What was pressed to get here was for running */
 export const touches = (g: Game, dx: number, dz: number) =>
   looks(dx, dz) <= reachOf(g);
@@ -421,10 +598,11 @@ const dive = (g: Game, dx: number, dz: number, d: number) => {
 const take = (g: Game) => {
   if (g.p.set) return;
   g.p.set = true;
+  g.p.got = g.time;
   g.key = { l: -9, r: -9, u: -9, d: -9 };
   ev(g, 'set');
-  if (g.tap && g.time - g.tap.t < 1.1) put(g, g.tap.k, { ...NONE });
-  g.tap = null;
+  for (const q of g.tap) if (g.time - q.t < 1.1) put(g, q.k, { ...NONE });
+  g.tap = [];
 };
 export function dora(g: Game, inp: Input, dt: number) {
   const p = g.p,
@@ -448,11 +626,13 @@ export function dora(g: Game, inp: Input, dt: number) {
     // a spun one first has to show where it goes
     !(inc.bend && bendAt(inc) < 1) &&
     !p.go &&
-    looks(dx, dz) <=
-      (inc.dark ? GRAB_DARK : p.smash && inc.high ? GRAB_SMASH : GRAB)
+    (looks(dx, dz) <=
+      (inc.dark ? GRAB_DARK : p.smash && inc.high ? GRAB_SMASH : GRAB) ||
+      // called for from far away: the arrows have her until the last moment from which her legs still get there
+      (p.smash && inc.high && !legsGet(g, 0.1)))
   )
     take(g);
-  if (p.set && inc && p.here > g.time && dist < 0.3) p.here = g.time;
+  if (p.set && inc && p.here > g.time && dist < 0.6) p.here = g.time;
   // she cannot get there on her legs any more: say so while a dive still can
   if (
     inc &&
@@ -463,6 +643,7 @@ export function dora(g: Game, inp: Input, dt: number) {
     !inc.high &&
     !inc.mate &&
     !inc.out &&
+    inc.kind !== 'backhand' &&
     !(inc.bend && bendAt(inc) < 1) &&
     left > 0.12 &&
     dist > speedOf(g) * (left - 0.03) + reachOf(g) &&
@@ -521,8 +702,14 @@ export function dora(g: Game, inp: Input, dt: number) {
       vx = p.dx * DIVE.v;
       vz = p.dz * DIVE.v;
     } else {
-      vx = (dx / dist) * DIVE.rush;
-      vz = (dz / dist) * DIVE.rush;
+      // the later she was sent, the quicker
+      const fast = clamp(
+        (dist - DIVE.far - 0.7) / Math.max(0.02, left - 0.15),
+        DIVE.rush,
+        DIVE.most,
+      );
+      vx = (dx / dist) * fast;
+      vz = (dz / dist) * fast;
     }
   } else if (p.st === 'run') {
     // an arrow left over from aiming may bring her back to the middle, not away from it
@@ -609,6 +796,7 @@ export function foe(g: Game, dt: number) {
           : g.xs.length > 1 && a && a === c
             ? (c as -1 | 1)
             : (-sgn(g.xs[g.xs.length - 1]) as -1 | 0 | 1);
+      if (g.call === 2 && g.sign) r.guess = -g.sign.x as -1 | 0 | 1;
       gx = r.guess * (R.cheat ?? 3.3);
       sp = 5.2;
     }
@@ -618,7 +806,13 @@ export function foe(g: Game, dt: number) {
       sp = 1.6;
     }
     // the comets push her back. She does come up again, but never as far as she should
-    if (has(g, 'hole')) gz = Math.max(r.z, -6.2);
+    if (has(g, 'hole')) {
+      gz = Math.max(r.z, -6.2);
+      if (g.call === 2 && g.sign) {
+        gz = g.sign.z < 0 ? -3 : -6.3;
+        sp = Math.max(sp, 6);
+      }
+    }
     if (has(g, 'spin') && r.lean) {
       gx = -r.lean * 0.5;
       sp = 7;

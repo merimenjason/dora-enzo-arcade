@@ -8,6 +8,13 @@ import {
   SPLIT,
   TICK,
   W,
+  D,
+  asks,
+  opening,
+  aimSpot,
+  reachOf,
+  ringOf,
+  rivalLaunch,
   create,
   endTime,
   gated,
@@ -1169,5 +1176,353 @@ test('whoever starts at a later match has what a player has by then, and loses n
   const own = { ...freshSave(), beaten: 6, coins: 7 };
   assert.equal(startAt(own, 4), own);
   assert.equal(startAt(freshSave(), 99).beaten, LAST);
+});
+/** a comet on its way to her from this rival: her place, its heat, its kind and the seed are given */
+const sent = (who, heat, x, z, kind, seed, o = {}) => {
+  const g = create(
+    seed,
+    who,
+    { pan: true, boots: true, eye: true, ...o.kit },
+    0,
+    o.year ?? 1,
+  );
+  g.practised = true;
+  Object.assign(g, {
+    state: 'rally',
+    hits: 9,
+    heat,
+    teach: 0,
+    score: o.score ?? [2, 2],
+    points: Array(4).fill({ w: 0, hits: 5, heat: 5, pay: 1, how: 'pass' }),
+  });
+  Object.assign(g.p, { x, z });
+  Object.assign(g.b, {
+    x: g.r.x,
+    y: 1.2,
+    z: g.r.z + 1,
+    r: 0.4,
+    f: null,
+    hold: {
+      who: 1,
+      t: 0,
+      d: 0,
+      q: 1,
+      how: kind === 'high' ? 'lunge' : 'clean',
+      crush: false,
+      sm: false,
+      brace: false,
+      high: false,
+      from: kind === 'counter' ? 'dig' : 'plain',
+      drive: false,
+      trick: false,
+    },
+  });
+  if (kind === 'counter') g.b.hold.high = true;
+  g.r.plan =
+    kind === 'high' || kind === 'counter'
+      ? { kind: 'plain', x: 2, z: 5, bend: 0 }
+      : {
+          kind,
+          x: (seed % 7) * 1.4 - 4.2,
+          z: kind === 'drop' ? 2 : 4 + (seed % 3),
+          bend: 0,
+        };
+  rivalLaunch(g);
+  g.ev.length = 0;
+  return g;
+};
+const KINDS = ['plain', 'puff', 'drop', 'heavy', 'counter', 'high'],
+  SPOTS = [-4.9, 0, 4.9].flatMap((x) => [1.2, 4.8, 8].map((z) => [x, z]));
+/** the ways she may be running while the prompt is up */
+const RUNS = [
+  NONE,
+  { ...NONE, l: true },
+  { ...NONE, r: true, d: true },
+  { ...NONE, u: true },
+];
+test('a prompt is a promise: pressed in its first moment, its last or just after it, the comet always comes back', () => {
+  const count = {},
+    bad = [];
+  for (let who = 0; who <= LAST; who++)
+    for (const heat of [0, 4, 9, 13, 17.5, 19.5])
+      for (const kind of KINDS)
+        SPOTS.forEach(([x, z], i) => {
+          const seed = 1 + who * 131 + i * 17 + ((heat * 3) | 0),
+            keys = RUNS[(i + who + (heat | 0)) % RUNS.length],
+            g = sent(who, heat, x, z, kind, seed);
+          let was = '',
+            first = null,
+            last = null;
+          const tries = [];
+          for (let t = 0; t < 400 && g.b.f?.by === 1; t++) {
+            const now = asks(g);
+            if (now !== was) {
+              if (last && was !== 'wait')
+                tries.push([was, first, 0], [was, last, 0], [was, last, 3]);
+              first = structuredClone(g);
+              was = now;
+            }
+            last = now ? structuredClone(g) : null;
+            step(g, keys);
+            g.ev.length = 0;
+          }
+          for (const [what, from, more] of tries) {
+            const h = structuredClone(from);
+            for (let t = 0; t < more; t++) step(h, keys);
+            h.ev.length = 0;
+            step(h, { ...keys, hit: true });
+            const name = what + (more ? '+' : '');
+            count[name] = (count[name] ?? 0) + 1;
+            let back = false;
+            for (let t = 0; t < 600 && !back; t++) {
+              back = h.ev.some((e) => e.type === 'hit' && e.who === 0);
+              if (h.state !== 'rally') break;
+              h.ev.length = 0;
+              step(h, keys);
+            }
+            if (!back) bad.push([what, more, who, heat, kind, x, z, keys]);
+          }
+        });
+  assert.deepEqual(bad.slice(0, 5), [], `${bad.length} broken`);
+  for (const k of ['dive', 'smash', 'pan', 'brace'])
+    assert.ok(count[k] > 20, JSON.stringify(count));
+});
+test('and the word is kept in real matches too', () => {
+  let n = 0;
+  for (let who = 0; who <= LAST; who++)
+    for (const s of [3, 4]) {
+      const g = create(s + who, who, { pan: true, eye: true, boots: s > 3 }),
+        b = bot(s, SKILLS.first ?? SKILLS.casual);
+      for (let i = 0; i < 60 * 150 && g.state !== 'over'; i++) {
+        const now = asks(g),
+          keys = b(g);
+        if (now && now !== 'wait' && (g.tick * 7 + s) % 5 === 0) {
+          const h = structuredClone(g);
+          h.ev = [];
+          step(h, { ...keys, hit: true });
+          let back = false;
+          for (let t = 0; t < 600 && !back; t++) {
+            back = h.ev.some((e) => e.type === 'hit' && e.who === 0);
+            if (h.state !== 'rally') break;
+            h.ev.length = 0;
+            step(h, { ...NONE, l: keys.l, r: keys.r, u: keys.u, d: keys.d });
+          }
+          assert.ok(back, `${now} at ${who + 1}, tick ${g.tick}, seed ${s}`);
+          n++;
+        }
+        step(g, keys);
+        g.ev.length = 0;
+      }
+    }
+  assert.ok(n > 300, `${n}`);
+});
+test('no press of Space in a rally goes without an answer', () => {
+  const A = new Set(['word', 'go', 'call', 'brace', 'early', 'heron']),
+    words = new Set();
+  for (let who = 0; who <= LAST; who++)
+    for (const kit of [{}, { pan: true, eye: true, boots: true }]) {
+      const g = create(11 + who, who, kit),
+        b = bot(11, SKILLS.casual);
+      for (let i = 0; i < 60 * 120 && g.state !== 'over'; i++) {
+        const inp = { ...b(g), hit: i % 23 === 0 || (i % 61 === 0 && who > 3) },
+          was = g.state;
+        g.ev.length = 0;
+        step(g, inp);
+        if (inp.hit && was === 'rally') {
+          assert.ok(
+            g.ev.some((e) => A.has(e.type)),
+            `nothing at ${who + 1}, tick ${g.tick}`,
+          );
+          assert.ok(g.ev.filter((e) => e.type === 'word').length < 2);
+        }
+        for (const e of g.ev) if (e.type === 'word') words.add(e.how);
+      }
+    }
+  for (const w of ['late', 'early', 'low', 'on'])
+    assert.ok(words.has(w), [...words].join());
+});
+test('a late pan never turns into the heron call', () => {
+  const g = sent(3, 6, 0, 5, 'plain', 5);
+  assert.ok(until(g, (q) => q.b.f?.by === 0));
+  g.ev.length = 0;
+  until(g, (q) => q.b.f.t > 0.2);
+  step(g, { ...NONE, hit: true });
+  assert.ok(g.ev.some((e) => e.type === 'word' && e.how === 'late'));
+  assert.equal(g.call, 0);
+});
+test('SHOW ME always shows: every rival opens a side at once, holds it till her next one, and it opens him', () => {
+  for (let who = 1; who <= LAST; who++)
+    for (const year of who === 4 ? [1] : [1, 2]) {
+      let shown = 0,
+        no = 0;
+      for (let s = 1; s <= 14; s++) {
+        const g = create(s * 7 + who, who, { eye: true, boots: true }, 0, year),
+          b = bot(s, SKILLS.good);
+        g.teach = 0;
+        let asked = false,
+          sign = null,
+          t = 0;
+        for (let i = 0; i < 60 * 200 && g.state !== 'over'; i++) {
+          let inp = b(g);
+          if (g.state === 'rally' && g.b.f?.by === 0) inp.hit = false;
+          const f = g.b.f;
+          if (f?.by === 0 && f.t > 0.4 && f.kind !== 'mate' && !g.call) {
+            inp = { ...inp, hit: true };
+            const h = structuredClone(g);
+            g.ev.length = 0;
+            step(g, inp);
+            const e = g.ev.find((q) => q.type === 'heron' || q.type === 'word');
+            assert.ok(e, `no answer at ${who + 1}`);
+            if (e.type === 'word') {
+              no++;
+              assert.equal(g.call, h.call, 'used up for nothing');
+              assert.ok(['never', 'falls'].includes(e.how), e.how);
+            } else {
+              asked = true;
+              assert.ok(opening(g), `nothing lit at ${who + 1}`);
+            }
+            continue;
+          }
+          // she hits what he shows, and nothing else, from where she stands
+          if (g.call === 2 && f?.by === 1) {
+            if (!sign) {
+              sign = opening(g);
+              t = 0;
+              assert.ok(sign, `nothing shown by ${who + 1}`);
+              assert.ok(f.T >= 0.83, `too quick to see: ${f.T}`);
+              assert.ok(!f.mate);
+            }
+            t += TICK;
+            assert.deepEqual(opening(g), sign);
+            Object.assign(g.p, { x: f.x1, z: f.z1, st: 'run', aim: sign });
+            g.p.set = true;
+            inp = { ...NONE };
+          }
+          const mine = sign && g.b.hold?.who === 0;
+          if (mine) {
+            g.p.aim = sign;
+            inp = { ...NONE };
+          }
+          g.ev.length = 0;
+          step(g, inp);
+          if (sign && g.b.f?.by === 0) {
+            const F = g.b.f;
+            assert.ok(t > 0.7, `seen for ${t}`);
+            if (F.kind === 'plain') {
+              shown++;
+              assert.ok(
+                F.trick || RIVALS[who].tricks.includes('dents') || g.dents[0],
+                `${who + 1} year ${year} seed ${s}: ${JSON.stringify(sign)} did not open him, x ${g.r.x.toFixed(1)}`,
+              );
+            }
+            sign = null;
+          }
+          if (g.state !== 'rally') sign = null;
+        }
+        assert.ok(asked, `never asked at ${who + 1}`);
+      }
+      assert.ok(shown > 5, `${who + 1}: ${shown} shown, ${no} refused`);
+    }
+});
+test('no point is won over a shield that is still lit, and those that were left go out in sight', () => {
+  let gone = 0;
+  for (let who = 1; who <= LAST; who++)
+    for (let s = 1; s <= 6; s++) {
+      let lit = 0;
+      play(
+        create(s * 5 + who, who, { boots: true, pan: true, hammer: true }),
+        bot(s, SKILLS.good),
+        (g) => {
+          for (const e of g.ev) if (e.type === 'gone') gone += e.n;
+          if (g.ev.some((e) => e.type === 'boom' && e.side === 1)) {
+            assert.equal(g.guts, 0);
+            assert.equal(
+              lit > 0,
+              g.ev.some((e) => e.type === 'gone' || e.type === 'crack'),
+            );
+          }
+          lit = g.guts;
+        },
+      );
+    }
+  assert.ok(gone > 20, `${gone}`);
+});
+test('Halley: whatever lands on the side she has left opens her, and at match point no side is shown', () => {
+  let on = 0;
+  for (let s = 1; s <= 40; s++) {
+    const g = create(s, LAST, { boots: true, pan: true, eye: s % 2 > 0 }),
+      b = bot(s, s % 3 ? SKILLS.casual : SKILLS.good);
+    let sweep = 0;
+    play(g, b, (q) => {
+      const h = q.ev.find((e) => e.type === 'hit' && e.who === 0);
+      if (h && sweep && q.b.f?.by === 0) {
+        const f = q.b.f;
+        if (f.x1 * -sweep > 1.6) {
+          on++;
+          assert.ok(f.trick, `seed ${s}: ${f.kind} at ${f.x1.toFixed(1)}`);
+        }
+      }
+      if (q.stage === 3) assert.equal(q.r.sweep, 0);
+      sweep = q.r.sweep;
+    });
+  }
+  assert.ok(on > 60, `${on}`);
+});
+test('an arrow still held a moment after she stands in the ring is an aim and stays; let go at once, the mark is in the middle', () => {
+  for (const hold of [0.05, 0.3]) {
+    const g = sent(3, 0, 0, 5, 'plain', 5);
+    g.b.f = { ...g.b.f, x1: 3, z1: 5, bend: 0, T: 1.6, t: 0, far: false };
+    let here = 0;
+    until(
+      g,
+      (q) => {
+        if (q.p.here < 1e9) here += TICK;
+        return here > hold + 0.02;
+      },
+      () => ({ ...NONE, r: true }),
+    );
+    until(g, (q) => q.b.f?.by === 0);
+    assert.equal(g.b.f.ax, hold > 0.2 ? 1 : 0);
+  }
+});
+test('two quick taps count, a side and a depth, before she has it and across the moment she gets it', () => {
+  for (const at of [0.35, 0.45, 0.5, 0.55, 0.6, 0.7, 0.9])
+    for (const gap of [0, 1, 4]) {
+      const g = sent(3, 0, 0, 5, 'plain', 5);
+      g.b.f = { ...g.b.f, x1: -2.6, z1: 5, bend: 0, T: 1.5, t: 0, far: false };
+      // she runs left for it; the taps say right, then short
+      until(
+        g,
+        (q) => q.b.f?.by === 0,
+        (q) => {
+          const t = q.b.f ? q.b.f.t : 9,
+            n = Math.round((t - at) / TICK);
+          return {
+            ...NONE,
+            l: t < 0.33,
+            r: n >= 0 && n < 4,
+            d: n >= 4 + gap && n < 8 + gap,
+          };
+        },
+      );
+      assert.deepEqual([g.b.f.ax, g.b.f.az], [1, 1], `${at} ${gap}`);
+    }
+});
+test('the ring of a dark one is there for half a second, and from the first moment if it takes a dive', () => {
+  let n = 0;
+  for (const who of [2, 7, 8])
+    for (let s = 1; s <= 8; s++)
+      play(create(s, who, {}), bot(s, SKILLS.casual), (g) => {
+        const f = g.b.f;
+        if (!f?.dark || f.by !== 1) return;
+        n++;
+        if (f.T - f.t <= 0.45 && f.T > 0.45) assert.equal(ringOf(f), 1);
+        if (asks(g) === 'dive') assert.equal(ringOf(f), 1);
+        // and the shadow on the floor runs straight to it
+        const u = f.t / f.T;
+        if (!f.bend)
+          assert.ok(Math.abs(g.b.x - (f.x0 + (f.x1 - f.x0) * u)) < 1e-6);
+      });
+  assert.ok(n > 2000);
 });
 console.log('halley: all passed');
