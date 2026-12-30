@@ -416,7 +416,12 @@ export function asks(
     if (f.kind === 'backhand') return '';
   }
   if (f.far && !f.late)
-    return !p.set && !stands(g) && !legsGet(g) && diveGets(g, SPARE)
+    // from his hit on, as long as the ring is orange: quick legs may still make it, and then the ring turns white.
+    // A heavy one within reach of her legs is to be braced for: the page says RUN
+    return !p.set &&
+      !stands(g) &&
+      !(f.kind === 'heavy' && legsGet(g)) &&
+      diveGets(g, SPARE)
       ? 'dive'
       : '';
   return g.kit.pan &&

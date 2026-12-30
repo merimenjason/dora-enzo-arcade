@@ -1287,6 +1287,19 @@ test('a prompt is a promise: pressed in its first moment, its last or just after
   for (const k of ['dive', 'smash', 'pan', 'brace'])
     assert.ok(count[k] > 20, JSON.stringify(count));
 });
+test('an orange ring has its word from his hit on', () => {
+  let n = 0;
+  for (let who = 1; who < LAST; who++)
+    for (let seed = 1; seed <= 4; seed++) {
+      const g = sent(who, 6, -4.5, 5, 'plain', seed);
+      Object.assign(g.b.f, { x1: 3.6, z1: 5.4, T: 1.4, t: 0, far: true });
+      assert.equal(asks(g), 'dive', `rival ${who}`);
+      g.b.f.far = false;
+      assert.equal(asks(g), '', 'and a white one has none');
+      n++;
+    }
+  assert.ok(n > 20);
+});
 test('and the word is kept in real matches too', () => {
   let n = 0;
   for (let who = 0; who <= LAST; who++)
