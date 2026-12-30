@@ -26,10 +26,11 @@ import { SERPENTS, type PartId } from '@/lib/teeth-world';
 import { bot, type Kind } from '@/lib/teeth-bot';
 import type { TeethScene } from '@/lib/teeth-scene';
 import { TeethSound } from '@/lib/teeth-sound';
+import { recordings, rehearse } from '@/lib/teeth-band';
 import { Paused, Result, RoadMap, Settings, Shelf, clock, nth, type Outcome } from './panels';
 import './road-has-teeth.css';
 
-type Screen = 'title' | 'parts' | 'settings' | 'play' | 'pause' | 'result';
+type Screen = 'title' | 'parts' | 'settings' | 'play' | 'pause' | 'result' | 'morning';
 const LEFT = new Set(['ArrowLeft', 'KeyA']),
   RIGHT = new Set(['ArrowRight', 'KeyD']),
   DIRS: Record<string, [number, number]> = {
@@ -59,7 +60,8 @@ export default function Page() {
     auto = useRef(0),
     done = useRef(false),
     frozen = useRef(false),
-    outcome = useRef<Outcome | null>(null);
+    outcome = useRef<Outcome | null>(null),
+    lit = useRef(false);
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
     [screen, setScreen] = useState<Screen>('title'),
@@ -67,7 +69,8 @@ export default function Page() {
     [sel, setSel] = useState(0),
     [out, setOut] = useState<Outcome | null>(null),
     [index, setIndex] = useState(0),
-    [intro, setIntro] = useState(false);
+    [intro, setIntro] = useState(false),
+    [bright, setBright] = useState(false);
   const selR = useRef(0),
     place = useRef<HTMLDivElement>(null),
     coins = useRef<HTMLSpanElement>(null),
@@ -234,12 +237,32 @@ export default function Page() {
     },
     [write],
   );
+  /** the morning after the last road. The page goes white while the picture is made ready */
+  const dawn = useCallback(() => {
+    const s = scene.current;
+    if (!s) return;
+    lit.current = false;
+    setBright(false);
+    go('morning');
+    void Promise.all([s.morning(), new Promise((k) => setTimeout(k, 700))])
+      .then(() => {
+        lit.current = true;
+        setBright(true);
+      })
+      .catch(() => go(outcome.current?.ended ? 'result' : 'title'));
+  }, [go]);
+  const seen = useCallback(() => {
+    if (scr.current !== 'morning') return;
+    if (outcome.current?.ended && done.current) go('result');
+    else title(selR.current);
+  }, [go, title]);
   const show = useCallback(() => {
     const o = outcome.current;
     if (!o || scr.current !== 'play') return;
     setOut(o);
-    go('result');
-  }, [go]);
+    if (o.ended) dawn();
+    else go('result');
+  }, [dawn, go]);
 
   const hear = useCallback(
     (e: Ev, g: Game) => {
@@ -412,6 +435,7 @@ export default function Page() {
         setSel(at);
         const g = load(at);
         await s.warm(g);
+        recordings();
         if (dead) return;
         setReady(true);
         const input = () => {
@@ -430,6 +454,11 @@ export default function Page() {
           if (s.frames.length > 4000) s.frames.shift();
           const g = game.current;
           if (!g) return;
+          if (scr.current === 'morning') {
+            if (lit.current && s.drawMorning(dt)) seen();
+            snd.morning(s.morningAt);
+            return;
+          }
           const live = scr.current === 'play',
             idle = scr.current === 'title' || scr.current === 'parts' || (scr.current === 'settings' && back.current === 'title');
           const run = dt * (g.slow > 0 && g.state === 'play' ? 0.4 : 1);
@@ -472,7 +501,7 @@ export default function Page() {
       scene.current = null;
       snd.stop();
     };
-  }, [hear, load, paint, show]);
+  }, [hear, load, paint, seen, show]);
 
   // ---- keys. In a race: arrows and Space. On a card: arrows move the light, Space or Enter presses it
   useEffect(() => {
@@ -524,6 +553,7 @@ export default function Page() {
           go('pause');
         } else if (scr.current === 'pause') go('play');
         else if (scr.current === 'settings') go(back.current);
+        else if (scr.current === 'morning') seen();
         else if (scr.current === 'parts') go('title');
         else if (scr.current === 'result' && outcome.current) title(nextOf(outcome.current));
         return;
@@ -542,6 +572,12 @@ export default function Page() {
             k.press = true;
           }
         } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+        return;
+      }
+      if (scr.current === 'morning') {
+        e.preventDefault();
+        // held from the last leap, or pressed too soon: it is only skipped by someone who means it
+        if (!e.repeat && (e.code === 'Space' || e.code === 'Enter') && (scene.current?.morningAt ?? 0) > 3) seen();
         return;
       }
       if (DIRS[e.code]) {
@@ -578,7 +614,7 @@ export default function Page() {
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', away);
     };
-  }, [go, nextOf, set, title]);
+  }, [go, nextOf, seen, set, title]);
   // the light starts on the button that goes on
   useEffect(() => {
     if (!ready) return;
@@ -607,8 +643,10 @@ export default function Page() {
         frozen.current = v;
       },
       title,
+      dawn,
+      rehearse,
     });
-  }, [go, load, title]);
+  }, [dawn, go, load, title]);
 
   const r = RACES[sel],
     R = RACES[index],
@@ -683,6 +721,11 @@ export default function Page() {
               >
                 Settings
               </button>
+              {save.ended && (
+                <button type="button" data-f onClick={dawn}>
+                  That morning
+                </button>
+              )}
               <a href="/" data-f>
                 Back to the arcade
               </a>
@@ -774,6 +817,7 @@ export default function Page() {
           }}
         />
       )}
+      {screen === 'morning' && <div className={`rt-morning${bright ? ' on' : ''}`} />}
       {!ready && (
         <div className="rt-wait">
           {failed ? (

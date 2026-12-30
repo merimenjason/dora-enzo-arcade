@@ -15,6 +15,7 @@ import { HAZE, Sky } from './teeth-sky.js';
 import { Eye } from './teeth-camera.js';
 import { Bits } from './teeth-bits.js';
 import { Her, basis } from './teeth-head.js';
+import { Bench } from './teeth-bench.js';
 import type { Rival } from './teeth-rivals.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; // a shader node
@@ -85,6 +86,8 @@ export class TeethScene {
   private deck = -200;
   private spinA = 0;
   private fanA = 0;
+  private flame: THREE.Material;
+  private bench: Bench | null = null;
   ghostTrace: number[] | null = null;
   frames: number[] = [];
 
@@ -131,6 +134,7 @@ export class TeethScene {
     flameM.opacityNode = float(1)
       .sub(smoothstep(0.45, 1, y))
       .mul(0.95);
+    this.flame = flameM;
     this.car = carFig(S, this.kit, flameM);
     this.car.root.add(this.fire);
     this.fire.position.set(0, 0.7, 3.9);
@@ -233,6 +237,19 @@ export class TeethScene {
     this.ghost.root.visible = false;
     this.was = this.now = null;
     this.tick = -1;
+  }
+
+  /** the morning after the last road: made ready once, behind a white page */
+  async morning() {
+    this.bench ??= await Bench.make(this.R, this.kit, this.flame);
+    this.bench.start();
+  }
+  /** one frame of it; true when it has all been seen */
+  drawMorning(dt: number) {
+    return this.bench ? this.bench.draw(dt, this.eye.cam.aspect) : false;
+  }
+  get morningAt() {
+    return this.bench?.t ?? -1;
   }
 
   // ---------------------------------------------------------------- one frame. a is how far between the last tick and the next
@@ -555,6 +572,15 @@ export class TeethScene {
         );
       });
     }
+    // the end of the scarf: a wave runs down it, faster with speed; at rest it hangs
+    car.dora.scarf.forEach((q, i) => {
+      const f = Math.min(1, g.vd / 45);
+      q.rotation.set(
+        (i ? 0.1 : -0.75) * (1 - f) + (i ? 0 : 0.18 * f) + Math.sin(now * (6 + 12 * f) - i * 1.5) * (0.12 + 0.3 * f),
+        Math.sin(now * (5 + 9 * f) - i * 1.2 + 1) * 0.22 + this.side * 0.4,
+        Math.sin(now * 8 - i) * 0.25,
+      );
+    });
     const D = car.dora,
       Z = car.enzo;
     D.h.rotation.set(-0.06 + pose.nod + pose.back * -0.25 + jit, st * 0.34 + pose.look * 0.5, -st * 0.12);

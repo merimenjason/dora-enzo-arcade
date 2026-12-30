@@ -80,6 +80,42 @@ export const plateY = (t: Track, S: number, d: number) => {
   return 0;
 };
 
+/** a slice of her, from under the belly round by one kerb, over the road and down the other side. w: how much of a wall the edge is */
+const COLS: ((w: number) => [number, number])[] = [
+    ...[0, 3.4, 6.8, HALF * SIDE].map((x) => () => [x, 0] as [number, number]),
+    ...[0.35, 0.7, 1].map((e) => (w: number) => {
+      const p = e * LIP * (1 + w * 0.5);
+      return [(HALF + p) * SIDE, lipY(HALF + p)] as [number, number];
+    }),
+    (w) => [13.1 + w * 1.3, 2.9 + w * 3],
+    (w) => [14 + w * 1.2, 2.2 + w * 2.4],
+    (w) => [15.6 + w * 0.4, w * 1.4],
+    () => [16.8, -4],
+    () => [16.4, -9],
+    () => [14, -14.5],
+    () => [9.5, -18.5],
+    () => [4, -20.3],
+    () => [0, -20.6],
+  ],
+  MID = COLS.length - 1;
+export function section(w: number) {
+  const half = COLS.map((f) => f(w)),
+    full = [
+      ...half
+        .slice(1)
+        .reverse()
+        .map(([x, y]) => [-x, y]),
+      ...half,
+    ],
+    // how far round her from the kerb, in metres: what the paint on her sides is measured by
+    m = full.length,
+    rim = MID + 3,
+    arc = new Float32Array(m);
+  for (let j = rim + 1; j < m; j++) arc[j] = arc[j - 1] + Math.hypot(full[j][0] - full[j - 1][0], full[j][1] - full[j - 1][1]);
+  for (let j = MID; j < rim; j++) arc[j] = (full[j][0] - full[rim][0]) * 0.5;
+  for (let j = 0; j < MID; j++) arc[j] = arc[m - 1 - j];
+  return { full, arc };
+}
 export class Skin {
   uS: N = uniform(0);
   uT: N = uniform(0);
@@ -515,24 +551,7 @@ export class Skin {
     });
     {
       // skin: the road, the curled edges, the flanks and the belly
-      const H = HALF * SIDE,
-        cols: ((w: number) => [number, number])[] = [
-          ...[0, 3.4, 6.8, H].map((x) => () => [x, 0] as [number, number]),
-          ...[0.35, 0.7, 1].map((e) => (w: number) => {
-            const p = e * LIP * (1 + w * 0.5);
-            return [(HALF + p) * SIDE, lipY(HALF + p)] as [number, number];
-          }),
-          (w) => [13.1 + w * 1.3, 2.9 + w * 3],
-          (w) => [14 + w * 1.2, 2.2 + w * 2.4],
-          (w) => [15.6 + w * 0.4, w * 1.4],
-          () => [16.8, -4],
-          () => [16.4, -9],
-          () => [14, -14.5],
-          () => [9.5, -18.5],
-          () => [4, -20.3],
-          () => [0, -20.6],
-        ];
-      const m = cols.length * 2 - 1,
+      const m = MID * 2 + 1,
         pos = new Float32Array(n * m * 3),
         nor = new Float32Array(n * m * 3),
         mk = new Float32Array(n * m * 4),
@@ -548,21 +567,7 @@ export class Skin {
           w = soft(t.wall, i),
           wet = soft(t.wet, i),
           vein = soft(t.vein, i),
-          half = cols.map((f) => f(w)),
-          full = [
-            ...half
-              .slice(1)
-              .reverse()
-              .map(([x, y]) => [-x, y]),
-            ...half,
-          ];
-        // how far round her from the kerb, in metres: what the paint on her sides is measured by
-        const mid = (m - 1) / 2,
-          rim = mid + 3,
-          arc = new Float32Array(m);
-        for (let j = rim + 1; j < m; j++) arc[j] = arc[j - 1] + Math.hypot(full[j][0] - full[j - 1][0], full[j][1] - full[j - 1][1]);
-        for (let j = mid; j < rim; j++) arc[j] = (full[j][0] - full[rim][0]) * 0.5;
-        for (let j = 0; j < mid; j++) arc[j] = arc[m - 1 - j];
+          { full, arc } = section(w);
         full.forEach(([x, y], j) => {
           const under = y < 0 || Math.abs(x) > 13.5 + w * 2,
             o = (i * m + j) * 3;

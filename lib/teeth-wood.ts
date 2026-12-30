@@ -141,11 +141,11 @@ function brush(g: CanvasRenderingContext2D, p: Paint, w: number, h: number, W: n
     },
     /** a row of dots at height y, a whole number of them so that it closes round a wheel or a head */
     row = (y: number, s: number, r: number, col: string, off = 0) => {
-      const n = Math.max(1, Math.round(W / s));
+      const n = Math.min(240, Math.max(1, Math.round(W / s)));
       for (let i = 0; i <= n; i++) dot(((i + off) / n) * w, y * my + (R() - 0.5) * r * my * 0.35, r, col);
     },
     col = (y: number, s: number, r: number, c: string) => {
-      const n = Math.max(1, Math.round(H / s));
+      const n = Math.min(240, Math.max(1, Math.round(H / s)));
       for (let i = 0; i <= n; i++) dot(y * mx + (R() - 0.5) * r * mx * 0.35, ((i + 0.5) / n) * h, r, c);
     };
   g.fillStyle = p.c;
@@ -221,7 +221,7 @@ function brush(g: CanvasRenderingContext2D, p: Paint, w: number, h: number, W: n
     if (p.e && H > s * 5) row(H * 0.5, s * 1.7, r * 1.7, p.e, 0.5);
   } else if (k === 'fur') {
     // short knife strokes the way the fur lies, and a few rows of dots a shade away from it
-    for (let i = 0; i < Math.min(900, W * H * 260); i++) {
+    for (let i = 0; i < Math.min(700, W * H * 260); i++) {
       const x = R() * w,
         y = R() * h;
       g.strokeStyle = R() > 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(90,60,50,0.1)';
@@ -258,7 +258,7 @@ function brush(g: CanvasRenderingContext2D, p: Paint, w: number, h: number, W: n
         g.fill();
       }
     };
-  for (let i = 0; i < old * W * H * 9; i++) chip(R() * w, R() * h, 0.02 + R() * R() * 0.07);
+  for (let i = 0; i < Math.min(240, old * W * H * 9); i++) chip(R() * w, R() * h, 0.02 + R() * R() * 0.07);
   if (box || p.worn) {
     const L = Math.max(2, 0.028 * mx),
       M = Math.max(2, 0.028 * my);
@@ -269,7 +269,7 @@ function brush(g: CanvasRenderingContext2D, p: Paint, w: number, h: number, W: n
       g.fillRect(-pad, -pad, pad + L * (0.7 + R() * 0.5), h + pad * 2);
       g.fillRect(w - L * (0.7 + R() * 0.5), -pad, pad + L * 2, h + pad * 2);
     }
-    for (let i = 0; i < (W + H) * 4 * (0.4 + old); i++) {
+    for (let i = 0; i < Math.min(160, (W + H) * 4 * (0.4 + old)); i++) {
       const e = R() > 0.5;
       chip(e ? R() * w : R() > 0.5 ? 0 : w, e ? (R() > 0.5 ? 0 : h) : R() * h, 0.03 + R() * 0.05);
     }
@@ -339,12 +339,26 @@ export function loft(S: Section[], n = 12, cap = true): Geo {
       [0, 1],
       [S.length - 1, -1],
     ]) {
-      const m = [S[i][5] ?? 0, S[i][1], S[i][0]];
+      const m = [S[i][5] ?? 0, S[i][1], S[i][0]],
+        // the rows of dots go on round the end, closer and closer, to the middle of it
+        v = i ? 1 : 0,
+        u = (S[i][2] + S[i][3]) / 2 / L,
+        inn = i ? 1 - u : u;
       for (let j = 0; j < n; j++) {
         const a = R[i][j],
-          b = R[i][j + 1],
-          p = k > 0 ? [m, b, a] : [m, a, b];
-        p.forEach((q) => put(q, 0.5 + (q[0] - m[0]) / (4 * (S[i][2] || 1)), 0.5 + (q[1] - m[1]) / (4 * (S[i][3] || 1))));
+          b = R[i][j + 1];
+        for (const [q, x, y] of k > 0
+          ? ([
+              [m, (j + 0.5) / n, inn],
+              [b, (j + 1) / n, v],
+              [a, j / n, v],
+            ] as const)
+          : ([
+              [m, (j + 0.5) / n, inn],
+              [a, j / n, v],
+              [b, (j + 1) / n, v],
+            ] as const))
+          put(q, x, y);
       }
     }
   const g = new THREE.BufferGeometry();

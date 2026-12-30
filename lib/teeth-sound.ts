@@ -1,9 +1,12 @@
-// The Road Has Teeth: sound, all made here. The engine, the wind, the tyres and the wakes run all the time and follow the car;
-// everything else is a hit in two or three layers. Each driver has a voice: a few vowels at their own pitch, as long as the line.
+// The Road Has Teeth: sound, all made here, and nearly all of it wood. The rattle of the engine, the wind, the wheels planing her
+// back and the wakes run all the time and follow the car; everything else is a hit in two or three layers. Each driver has a voice:
+// a few vowels at their own pitch, as long as the line. The music is in lib/teeth-band.ts.
 import type { Ev, Game } from './teeth-game.js';
 import type { Who } from './teeth-world.js';
+import { Band, type Hit } from './teeth-band.js';
 
-const SC = [0, 3, 5, 7, 10],
+const clamp = (a: number, l: number, h: number) => Math.max(l, Math.min(h, a)),
+  SC = [0, 3, 5, 7, 10],
   note = (i: number) => 110 * Math.pow(2, Math.floor(i / 5) + SC[((i % 5) + 5) % 5] / 12);
 type Opt = { t?: number; a?: number; type?: OscillatorType; drop?: number; to?: AudioNode; wet?: number };
 type Bed = { b: BiquadFilterNode; v: GainNode };
@@ -12,6 +15,7 @@ interface Loops {
   e1: Voice;
   e2: Voice;
   e3: Voice;
+  rattle: { s: AudioBufferSourceNode; v: GainNode };
   ef: BiquadFilterNode;
   eg: GainNode;
   wind: Bed;
@@ -52,8 +56,10 @@ export class TeethSound {
   private rev!: GainNode;
   private L: Loops | null = null;
   private last: Record<string, number> = {};
-  private beat = 0;
+  private band!: Band;
+  private serp = -1;
   private next = 0;
+  private mark = -1;
   private low = 0;
   private on_ = true;
   private quiet = false;
@@ -99,7 +105,7 @@ export class TeethSound {
     lp.frequency.value = 9000;
     this.duck = ac.createGain();
     this.music = ac.createGain();
-    this.music.gain.value = 0.42;
+    this.music.gain.value = 0.62;
     this.music.connect(lp);
     lp.connect(this.duck);
     this.duck.connect(out);
@@ -117,6 +123,8 @@ export class TeethSound {
     this.rev.gain.value = 0.3;
     this.rev.connect(cv);
     cv.connect(out);
+    this.band = new Band(ac, this.music, this.rev);
+    this.serp = -1;
     this.next = ac.currentTime + 0.1;
     const osc = (type: OscillatorType, f: number, to: AudioNode, g: number): Voice => {
         const o = ac.createOscillator(),
@@ -169,16 +177,42 @@ export class TeethSound {
     sq.gain.value = 0;
     sq.connect(sf);
     sf.connect(out);
+    // the engine is a wooden rattle: a wheel of pegs going past a tongue. Faster is higher
+    const rb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate),
+      rd = rb.getChannelData(0),
+      PEGS = 26;
+    for (let k = 0; k < PEGS; k++) {
+      const a0 = Math.floor(((k + (k % 2 ? 0.06 : 0)) / PEGS) * rd.length),
+        v = k % 2 ? 0.6 : 1,
+        fq = 330 + ((k * 7) % 5) * 26;
+      for (let i = 0; i < ac.sampleRate * 0.045; i++) {
+        const u = i / ac.sampleRate;
+        rd[(a0 + i) % rd.length] +=
+          v *
+          (Math.sin(6.283 * fq * u) * Math.exp(-u / 0.011) +
+            0.5 * Math.sin(6.283 * fq * 2.7 * u) * Math.exp(-u / 0.005) +
+            0.35 * d[(i * 3 + k * 999) % d.length] * Math.exp(-u / 0.0025));
+      }
+    }
+    const rs = ac.createBufferSource(),
+      rv = ac.createGain();
+    rs.buffer = rb;
+    rs.loop = true;
+    rv.gain.value = 0;
+    rs.connect(rv);
+    rv.connect(out);
+    rs.start();
     this.L = {
-      e1: osc('sawtooth', 60, sh, 0.5),
-      e2: osc('sawtooth', 90, sh, 0.32),
-      e3: osc('square', 30, sh, 0.35),
+      rattle: { s: rs, v: rv },
+      e1: osc('triangle', 60, sh, 0.5),
+      e2: osc('triangle', 90, sh, 0.32),
+      e3: osc('sawtooth', 30, sh, 0.3),
       ef,
       eg,
       wind: bed('lowpass', 500, 0.4),
       hiss: bed('bandpass', 2600, 0.7),
       tyre: bed('bandpass', 1500, 1.1),
-      h1: osc('sawtooth', 520, sq, 0.5),
+      h1: osc('triangle', 520, sq, 0.6),
       h2: osc('triangle', 662, sq, 0.6),
       sq,
       c1: osc('triangle', 220, cg, 0.5),
@@ -288,9 +322,12 @@ export class TeethSound {
     this.hiss(300, 0.5, len, v * 0.9, { a: 0.2, f1: 160, wet: 0.8 });
     this.tone(38, 28, len, v, { a: 0.1 });
   }
-  private arp(ns: number[], gap: number, d: number, v: number, type: OscillatorType = 'triangle', wet = 0.45) {
-    const t = this.ac!.currentTime;
-    ns.forEach((q, i) => this.tone(note(q), note(q), d, v, { t: t + i * gap, type, wet }));
+  private hit(k: Hit, v: number, f?: number, wet = 0.15, after = 0) {
+    this.band.hit(k, this.ac!.currentTime + after, v, f, wet, this.out);
+  }
+  /** a run of notes, on wooden bars */
+  private arp(ns: number[], gap: number, d: number, v: number, wet = 0.45) {
+    ns.forEach((q, i) => this.hit('bar', v * 2.4 * Math.min(1, 0.7 + d * 0.5), note(q), wet, i * gap));
   }
   /** somebody says something: vowels at their own pitch, up at the end of a shout */
   speak(who: Who, text: string, near = 1) {
@@ -325,11 +362,12 @@ export class TeethSound {
     }
   }
   tick() {
-    if (this.ac) this.tone(520, 520, 0.05, 0.12, { type: 'triangle' });
+    if (this.ac) this.hit('block', 0.3, 700, 0.05);
   }
   no() {
     if (this.ac) {
-      this.tone(150, 90, 0.14, 0.4);
+      this.hit('block', 0.5, 300, 0.05);
+      this.hit('block', 0.4, 240, 0.05, 0.09);
     }
   }
   buy() {
@@ -364,8 +402,8 @@ export class TeethSound {
       }
       case 'drift':
         hiss(1900, 0.9, 0.14, 0.4, { a: 0.004 });
-        tone(300, 150, 0.1, 0.3, { type: 'triangle' });
-        tone(760, 1250, 0.09, 0.09, { type: 'square' });
+        this.hit('crack', 0.35);
+        this.hit('block', 0.4, 420);
         break;
       case 'tier':
         this.arp(
@@ -382,7 +420,7 @@ export class TeethSound {
         break;
       case 'spin':
         this.push(0.3, 0.4);
-        tone(900, 180, 0.7, 0.24, { type: 'sawtooth' });
+        for (let i = 0; i < 9; i++) this.hit('block', 0.55 - i * 0.04, 760 - i * 55, 0.15, i * i * 0.008 + i * 0.03);
         hiss(2400, 1.4, 0.7, 0.55, { f1: 500 });
         tone(120, 40, 0.4, 0.7);
         break;
@@ -400,7 +438,8 @@ export class TeethSound {
         tone(170, 38, 0.45 + 0.4 * k, 0.75 + 0.25 * k, { drop: 0.16 });
         hiss(500, 0.5, 0.5 + 0.7 * k, 0.55 + 0.3 * k, { a: 0.02, f1: 3600, wet: 0.3 });
         hiss(5600, 0.6, 0.12, 0.4);
-        tone(note(5 + e.tier), note(10 + e.tier), 0.35 + 0.4 * k, 0.16, { type: 'sawtooth', drop: 0.2, wet: 0.4 });
+        this.hit('ruler', 0.28 + 0.2 * k, 150 + 40 * e.tier, 0.3);
+        this.arp([5 + e.tier, 7 + e.tier, 10 + e.tier].slice(0, e.tier), 0.05, 0.5, 0.13);
         break;
       }
       case 'boost':
@@ -412,19 +451,29 @@ export class TeethSound {
             [3.9, 0.12],
           ])
             tone(392 * m, 390 * m, 1.1 / m, v, { type: 'triangle', wet: 0.5 });
+        if (e.why === 'lamps') this.arp([10, 12, 14, 15, 17, 19], 0.05, 0.5, 0.14, 0.7);
+        this.hit('crack', 0.4);
         tone(200, 46, 0.5, 0.7, { drop: 0.15 });
         hiss(700, 0.5, 0.6, 0.6, { a: 0.02, f1: 4200, wet: 0.3 });
-        tone(note(7), note(12), 0.4, 0.15, { type: 'sawtooth', drop: 0.18, wet: 0.4 });
+        this.hit('ruler', 0.3, 190, 0.3);
         break;
       case 'dot': {
-        const f = note(Math.min(22, 10 + e.n));
-        tone(f, f, 0.16, 0.12, { type: 'triangle', wet: 0.45 });
-        tone(f * 2, f * 2, 0.07, 0.06);
+        // a button dropped on a table, one note higher for each one in the row
+        this.hit('bar', 0.34, note(Math.min(22, 10 + e.n)), 0.4);
+        this.hit('block', 0.16, 1300, 0.1);
         break;
       }
       case 'ring':
-        this.arp([15 + (e.n % 4), 17 + (e.n % 4), 20 + (e.n % 4)], 0.035, 0.4, 0.15, 'triangle', 0.7);
+        this.arp([15 + (e.n % 4), 17 + (e.n % 4), 20 + (e.n % 4)], 0.035, 0.4, 0.15, 0.7);
         hiss(1200, 0.8, 0.3, 0.3, { f1: 5000 });
+        break;
+      case 'spring':
+        // a ruler, held over the edge of the table and let go
+        this.push(0.3, 0.3);
+        this.hit('ruler', e.clean ? 0.9 : 0.55, e.clean ? 128 : 100, 0.35);
+        tone(150, 46, 0.3, 0.7, { drop: 0.1 });
+        hiss(700, 0.5, 0.5, 0.45, { a: 0.03, f1: 3200, wet: 0.3 });
+        if (e.clean) this.arp([12, 15, 17], 0.05, 0.4, 0.13);
         break;
       case 'lip':
         if (this.gate('l', 0.2)) {
@@ -434,11 +483,13 @@ export class TeethSound {
         break;
       case 'toss':
         if (this.gate('t', 0.15)) {
-          tone(420, 1100, 0.22, 0.13, { type: 'square' });
+          this.hit('ruler', 0.4, 170, 0.2);
           tone(100, 40, 0.3, 0.5);
         }
         break;
       case 'knock':
+        this.hit('clap', e.big ? 0.9 : 0.5);
+        this.hit('crack', e.big ? 0.9 : 0.4);
         tone(230, 55, 0.25, 0.9, { drop: 0.08 });
         hiss(2400, 0.6, 0.09, 0.7);
         if (e.big) {
@@ -460,7 +511,8 @@ export class TeethSound {
         hiss(700, 0.7, 0.4, 0.4, { f1: 2600, a: 0.05 });
         break;
       case 'lost':
-        tone(300, 180, 0.35, 0.15, { type: 'square' });
+        this.hit('bar', 0.34, note(9));
+        this.hit('bar', 0.34, note(7), 0.2, 0.11);
         break;
       case 'fall':
         this.push(0.2, 0.5);
@@ -481,7 +533,7 @@ export class TeethSound {
         this.push(0.15, 0.8);
         tone(120, 36, 0.4, 0.8);
         hiss(400, 0.5, 1.3, 0.6, { f1: 1800, wet: 0.5 });
-        this.arp([10, 12, 15, 17], 0.07, 1.2, 0.09, 'sawtooth', 0.8);
+        this.arp([10, 12, 15, 17], 0.07, 1.2, 0.09, 0.8);
         break;
       case 'roar':
         this.push(0.12, 0.9);
@@ -505,17 +557,19 @@ export class TeethSound {
           hiss(900, 0.5, 2.2, 0.35, { f1: 180, a: 0.1, wet: 0.5 });
           tone(220, 38, 2.4, 0.4, { a: 0.05 });
         }
-        if (e.k === 'burst' || e.k === 'throat') this.arp([10, 12, 14, 15], 0.06, 1.8, 0.09, 'sawtooth', 0.8);
+        if (e.k === 'burst' || e.k === 'throat') this.arp([10, 12, 14, 15], 0.06, 1.8, 0.09, 0.8);
         break;
       case 'leap':
         this.push(0.05, 1.4);
         tone(140, 30, 1.2, 0.9, { drop: 0.3 });
         hiss(300, 0.4, 2.2, 0.7, { f1: 1400, a: 0.05, wet: 0.7 });
         this.growl(0.55, 1.5);
-        this.arp([10, 12, 14, 15, 17], 0.08, 2.2, 0.1, 'triangle', 0.8);
+        this.arp([10, 12, 14, 15, 17], 0.08, 2.2, 0.1, 0.8);
         break;
       case 'snap':
         this.push(0.1, 0.5);
+        this.hit('clap', 1, 0.7, 0.4);
+        this.hit('crack', 1, 0.8, 0.4);
         tone(190, 34, 0.5, 1, { drop: 0.1 });
         hiss(2600, 0.5, 0.1, 0.9);
         for (const [m, v] of [
@@ -526,7 +580,7 @@ export class TeethSound {
           tone(180 * m, 176 * m, 0.5 / m, v, { type: 'triangle', wet: 0.5 });
         break;
       case 'over':
-        this.arp(e.won ? [12, 16, 19, 22] : [8, 7, 5], 0.1, 0.7, 0.14, 'triangle', 0.6);
+        this.arp(e.won ? [12, 16, 19, 22] : [8, 7, 5], 0.1, 0.7, 0.14, 0.6);
         break;
     }
     void t;
@@ -550,7 +604,9 @@ export class TeethSound {
     set(L.e2.o.frequency, rev * 1.503);
     set(L.e3.o.frequency, rev * 0.5);
     set(L.ef.frequency, 380 + g.vd * 9 + bo * 900 + dr * 200);
-    set(L.eg.gain, play ? 0.105 + bo * 0.06 : g.state === 'ready' ? 0.045 : 0.03, 0.05);
+    set(L.eg.gain, play ? 0.06 + bo * 0.05 : g.state === 'ready' ? 0.03 : 0.02, 0.05);
+    set(L.rattle.s.playbackRate, 0.5 + (rev - 52) / 105, 0.04);
+    set(L.rattle.v.gain, play ? (air ? 0.05 : 0.085) + bo * 0.03 : g.state === 'ready' ? 0.03 : 0.01, 0.05);
     const w = Math.min(1.3, g.vd / 85),
       tow = g.tow;
     set(L.wind.v.gain, (play || air ? (air ? 0.34 : 0.2) * w * w * (1 - tow * 0.6) : 0) + 0.02, 0.08);
@@ -558,7 +614,7 @@ export class TeethSound {
     set(L.hiss.v.gain, play ? 0.05 * w * w * w + bo * 0.03 : 0, 0.06);
     set(L.tyre.v.gain, dr * (wet ? 0.12 : 0.17) + (play && !air && Math.abs(c.slipR) > 0.16 ? 0.05 : 0), 0.025);
     set(L.tyre.b.frequency, wet ? 3200 : 1500);
-    set(L.sq.gain, dr * (wet ? 0.02 : 0.05) + cry * 0.09, 0.03);
+    set(L.sq.gain, dr * (wet ? 0.012 : 0.03) + cry * 0.1, 0.03);
     const f = 640 + g.vd * 3 + Math.abs(c.slipR) * 220 + Math.sin(t * 38) * 14 + cry * (420 + g.over * 500);
     set(L.h1.o.frequency, f);
     set(L.h2.o.frequency, f * 1.27);
@@ -589,40 +645,96 @@ export class TeethSound {
       g.state === 'ready' ? 380 : g.state === 'leap' ? 700 : air && (g.h > 4 || g.hop) ? 900 : 9500 - this.low * 7000,
       0.09,
     );
+    if (this.serp !== g.race.serpent) {
+      this.serp = g.race.serpent;
+      this.band.restart();
+    }
     if (this.next < t - 0.3) this.next = t;
-    while (this.next < t + 0.12) {
-      const n0 = this.next,
-        s = this.beat % 16,
-        bar = (this.beat >> 4) % 4,
-        to = this.music,
-        full = play && g.time > 0.6,
-        root = [
-          [0, 0, -4, -2],
-          [0, -2, -4, -5],
-          [0, 3, -2, 1],
-          [0, -1, -4, -1],
-        ][g.race.serpent][bar],
-        P = (q: number) => 55 * Math.pow(2, (root + q) / 12);
-      if (full) {
-        if (s % 4 === 0) this.tone(150, 44, 0.17, 0.8, { t: n0, to, drop: 0.06 });
-        if (s % 8 === 4) {
-          this.hiss(1800, 0.7, 0.13, 0.42, { t: n0, to });
-          this.tone(230, 170, 0.07, 0.25, { t: n0, to });
-        }
-        this.hiss(8600, 1.4, s % 4 === 2 ? 0.07 : 0.022, s % 4 === 2 ? 0.17 : 0.08, { t: n0, to });
+    while (this.next < t + 0.12)
+      this.next += this.band.step(this.next, {
+        serpent: g.race.serpent,
+        heat: play ? clamp(heat * 0.75 + (g.vd - 55) / 130 + (g.place === 1 ? 0.12 : 0), 0, 1) : 0,
+        first: g.place === 1,
+        chase: !!g.chase?.on,
+        full: play && g.time > 0.6,
+      });
+  }
+  /** the morning after: one string, one voice, and something very large that is being quiet */
+  morning(at: number) {
+    const ac = this.ac,
+      L = this.L;
+    if (!ac || !L || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    for (const v of [L.eg, L.rattle.v, L.wind.v, L.hiss.v, L.tyre.v, L.sq, L.cg, L.foe.v, L.scrape.v, L.hum.v, L.hum2.v, L.jaws.v])
+      v.gain.setTargetAtTime(0, t, 0.1);
+    this.lp.frequency.setTargetAtTime(9000, t, 0.4);
+    if (at < 0) {
+      if (this.serp !== -2) {
+        this.serp = -2;
+        this.band.quiet(t, 0.8);
       }
-      if (s % 2 === 0 || heat > 0.45) {
-        const q = [0, 0, 12, 0, 0, 7, 12, 0, 0, 0, 12, 0, 10, 0, 7, 3][s];
-        this.tone(P(q), P(q), 0.11, full ? 0.4 : 0.2, { t: n0, to, type: 'sawtooth' });
-      }
-      if (heat > 0.22 && [0, 3, 6, 10, 12].includes(s))
-        for (const q of [24, 27, 31]) this.tone(P(q), P(q), 0.1, 0.075, { t: n0, to, type: 'square' });
-      if (heat > 0.6 && full) {
-        const q = [36, 39, 43, 46, 48, 46, 43, 39][this.beat % 8];
-        this.tone(P(q), P(q), 0.07, 0.07, { t: n0, to, type: 'square', wet: 0.2 });
-      }
-      this.beat++;
-      this.next += 60 / (138 + heat * 16 + (g.chase?.on ? 14 : 0)) / 4;
+      this.mark = -1;
+      return;
+    }
+    // [when, what]: notes on the string, the bow under them, then the shadow
+    for (let i = this.mark + 1; i < SCORE.length && SCORE[i][0] <= at; i++) {
+      this.mark = i;
+      const [, k, n, v] = SCORE[i];
+      if (k === 's') this.band.hit('pluck', t, v, this.band.freq(0, n, 1), 0.7, this.out);
+      else if (k === 'b') this.band.hit('bar', t, v, this.band.freq(0, n, 1), 0.8, this.out);
+      else if (k === 'v') this.band.sing(0, n, v, t);
+      else if (k === 'w') this.band.hit('block', t, v, n, 0.5, this.out);
+      else if (k === 'h') this.hiss(n, 0.5, 2.2, v, { a: 0.9, f1: n * 0.6, wet: 0.7 });
+      else if (k === 'q') this.band.quiet(t, 3);
     }
   }
 }
+type Cue = [at: number, kind: 's' | 'b' | 'v' | 'w' | 'h' | 'q', n: number, v: number];
+const SCORE: Cue[] = [
+  [0.1, 'h', 900, 0.12],
+  [0.75, 'w', 320, 0.7],
+  [1.42, 'w', 380, 0.35],
+  ...([
+    [2.4, 4],
+    [2.8, 5],
+    [3.2, 4],
+    [3.6, 2],
+    [4.4, 0],
+  ].map(([a, n]) => [a, 's', n, 0.5]) as Cue[]),
+  [4.6, 'v', 0, 0.3],
+  ...([
+    [5.6, 4],
+    [6.0, 5],
+    [6.4, 7],
+    [6.8, 8],
+    [7.6, 9],
+    [8.0, 8],
+    [8.4, 7],
+    [9.2, 4],
+  ].map(([a, n]) => [a, 's', n, 0.55]) as Cue[]),
+  [7.6, 'v', 3, 0.42],
+  ...([
+    [7.6, 14],
+    [8.4, 11],
+    [9.2, 14],
+    [10.0, 16],
+    [10.8, 18],
+  ].map(([a, n]) => [a, 'b', n, 0.3]) as Cue[]),
+  [10.0, 'v', 6, 0.5],
+  [10.0, 's', 6, 0.5],
+  [10.8, 's', 4, 0.5],
+  [12.2, 'v', 0, 0.55],
+  [12.2, 's', 0, 0.6],
+  [12.2, 's', -7, 0.6],
+  [12.2, 'b', 14, 0.3],
+  [13.6, 'q', 0, 0],
+  // and now something leans over the bench
+  [14.0, 'h', 220, 0.5],
+  [17.1, 'w', 150, 0.5],
+  [17.3, 'w', 210, 0.25],
+  [18.2, 'h', 1400, 0.16],
+  [19.6, 'h', 260, 0.4],
+  [21.3, 'w', 900, 0.3],
+  [21.8, 's', 4, 0.4],
+  [22.2, 's', 7, 0.45],
+];
