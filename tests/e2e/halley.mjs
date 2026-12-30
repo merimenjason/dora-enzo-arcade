@@ -161,11 +161,10 @@ try {
     await H((h) => {
       h.manual = true;
       h.step(1);
-      Object.assign(h.g.p, { x: 0, z: 5, st: 'run', kz: 0 });
-      if (h.g.state !== 'rally') {
-        h.g.state = 'serve';
-        h.g.side = 0;
-      }
+      // before her own serve: with a comet on its way and the ring near, arrows aim
+      Object.assign(h.g.p, { x: 0, z: 5, st: 'run', kz: 0, set: false });
+      Object.assign(h.g.b, { f: null, hold: null });
+      Object.assign(h.g, { state: 'serve', side: 0, st: 0 });
       h.manual = false;
     });
     await p.keyboard.down(k);
@@ -743,8 +742,9 @@ try {
         [X, Y, Z] = S.eye0,
         no = [];
       for (const s of [-1, 1])
-        for (const x of [-4.5, -2, 0, 2, 4.5])
-          for (const z of [-10, -7, -4, -1])
+        // his half, the net, and hers: a smash into the sky ends there, and one of his that lands beside the court
+        for (const x of [-6, -4.5, -2, 0, 2, 4.5, 6])
+          for (const z of [-10, -7, -4, -1, 0, 2, 4, 6])
             for (const y of [0.6, 2.5, 4.5])
               if (S.covered([X * s, Y, Z], [x, y, z])) no.push([s, x, y, z]);
       return no;

@@ -110,21 +110,21 @@ At Halley's match point the sentence does not hold: only the three backhands end
 
 `npm run bot:halley`. Slow is 0.35 s late and clumsy; sofa (`person`) is 0.35 s late, often sets off late and reads a habit two times in five; casual is 0.25 s late, good 0.2 s.
 
-Somebody on a sofa. The first three columns are 120 matches a cell (Halley 400) with a fixed set of things from the shelf (`HAVE`), and are what the pass mark looks at. The last one, measured before the prompts and the call were made over, is 120 whole roads, where everybody buys as the coins come in, so many reach Halley with the whole shelf.
+Somebody on a sofa. The first three columns are 400 matches a cell from the fourth match on and 120 before it, with a fixed set of things from the shelf (`HAVE`), and are what the pass mark looks at. The last one, measured before the prompts and the call were made over, is 120 whole roads, where everybody buys as the coins come in, so many reach Halley with the whole shelf.
 
 |                  | First try | Second try | Third try | First try, on a whole road |
 | ---------------- | --------- | ---------- | --------- | -------------------------- |
 | Gulp             | 100%      | 100%       | 100%      | 100%                       |
 | Stilts           | 100%      | 100%       | 100%      | 100%                       |
 | Quarry           | 100%      | 100%       | 100%      | 100%                       |
-| The Twins        | 75%       | 88%        | 99%       | 80%                        |
-| Madam Eclipse    | 63%       | 99%        | 100%      | 75%                        |
-| The Old Champion | 77%       | 96%        | 100%      | 68%                        |
-| Low Tide         | 76%       | 83%        | 100%      | 68%                        |
-| Gulp Again       | 65%       | 88%        | 100%      | 65%                        |
-| Halley           | 43%       | 74%        | 96%       | 56%                        |
+| The Twins        | 80%       | 88%        | 100%      | 80%                        |
+| Madam Eclipse    | 65%       | 100%       | 100%      | 75%                        |
+| The Old Champion | 77%       | 97%        | 100%      | 68%                        |
+| Low Tide         | 77%       | 87%        | 100%      | 68%                        |
+| Gulp Again       | 64%       | 78%        | 99%       | 65%                        |
+| Halley           | 46%       | 78%        | 95%       | 56%                        |
 
-Whole road, with one in ten below and one in ten above: slow 40 minutes (34 to 46, 20 roads), sofa 31 (26 to 36, 40 roads), casual 21 (19 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.6 tries up to the seventh match, then 2.3 and 2.3.
+Whole road (measured then as well), with one in ten below and one in ten above: slow 40 minutes (34 to 46, 20 roads), sofa 31 (26 to 36, 40 roads), casual 21 (19 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.6 tries up to the seventh match, then 2.3 and 2.3.
 
 **The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. It wins the first match within two tries at least 90% of the time.
 
