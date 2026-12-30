@@ -33,6 +33,7 @@ import './halley.css';
 
 type Screen =
   | 'title'
+  | 'wait'
   | 'play'
   | 'pause'
   | 'settings'
@@ -168,6 +169,11 @@ export default function Page() {
     saveR = useRef<Save>(freshSave()),
     at = useRef(0),
     cueEl = useRef<HTMLDivElement>(null),
+    /** the match asked for before its place was ready */ wanted = useRef<
+      number | null
+    >(null),
+    bar = useRef<HTMLElement>(null),
+    cardR = useRef<Card | null>(null),
     popEls = useRef(new Map<number, HTMLDivElement>()),
     popList = useRef<Pop[]>([]),
     popId = useRef(0),
@@ -190,7 +196,7 @@ export default function Page() {
     hit.current = false;
     setScreen(s);
     sound.current?.hush(s !== 'play' && s !== 'replay');
-    if (scene.current)
+    if (scene.current && s !== 'wait')
       scene.current.view =
         s === 'title' || (s === 'settings' && back.current === 'title')
           ? 'title'
@@ -247,22 +253,40 @@ export default function Page() {
       setName((v) => v + 1);
       setCard(null);
       setTip('');
+      setReady(true);
+      wanted.current = null;
       sound.current?.start(s.sound, s.music);
       go('play');
     },
     [go],
   );
+  /** the same, for the buttons: if the place is not ready yet, a card says so and shows how far it is */
+  const play = useCallback(
+    (n: number) => {
+      const far = reached(saveR.current),
+        sc = scene.current;
+      if (sc?.prepared(n, far) || sc?.stands(n, far)) {
+        begin(n);
+        return;
+      }
+      wanted.current = n;
+      setWho(n);
+      setCard(null);
+      go('wait');
+    },
+    [begin, go],
+  );
   /** after Halley: the same nine again, each with something new */
   const again = useCallback(() => {
     write(nextYear);
-    begin(0);
-  }, [begin, write]);
+    play(0);
+  }, [play, write]);
   const start = useCallback(() => {
     if (saveR.current.beaten > LAST) write(nextYear);
     sound.current?.start(saveR.current.sound, saveR.current.music);
     sound.current?.ui('go');
-    begin(Math.min(LAST, saveR.current.beaten));
-  }, [begin, write]);
+    play(Math.min(LAST, saveR.current.beaten));
+  }, [play, write]);
   const finish = useCallback(() => {
     const g = game.current!,
       win = g.score[0] >= g.need;
@@ -358,14 +382,16 @@ export default function Page() {
           paid.current = true;
           const win = !!e.win,
             first = win && g.who >= saveR.current.beaten;
-          setCard({
-            win,
-            us: g.score[0],
-            them: g.score[1],
-            won: g.won,
-            who: g.who,
-            first,
-          });
+          setCard(
+            (cardR.current = {
+              win,
+              us: g.score[0],
+              them: g.score[1],
+              won: g.won,
+              who: g.who,
+              first,
+            }),
+          );
           S.log.push([
             'over',
             +g.real.toFixed(1),
@@ -394,6 +420,10 @@ export default function Page() {
       raf = 0,
       last = 0,
       acc = 0,
+      alive0 = false,
+      calm = 0,
+      settling = 0,
+      reachedTo = 0,
       cueKey = '';
     const q = query(),
       s0 = parseSave(
@@ -420,6 +450,7 @@ export default function Page() {
       : Math.min(LAST, s0.beaten);
     game.current = create(7, first, s0.kit, 0, s0.year);
     setWho(first);
+    if (q.has('who')) play(first);
     const read = (): Input => {
       const o =
         auto.current && !manual.current
@@ -493,7 +524,31 @@ export default function Page() {
         sc = scene.current;
       last = now;
       if (!g || !sc) return;
-      const s = scr.current;
+      const s = scr.current,
+        far = reached(saveR.current),
+        idle = s === 'title' || (s === 'settings' && back.current === 'title');
+      // ---- getting ready, a little in every frame ----
+      if (!alive0) {
+        // the first moment of the title, out of sight, until all of it is there
+        sc.load.budget = 14;
+        if (sc.load.ready && ++calm > 2) {
+          alive0 = true;
+          setReady(true);
+        }
+      } else sc.load.budget = s === 'wait' ? 14 : 5;
+      if (s === 'wait') {
+        const n = wanted.current ?? 0;
+        void sc.prepare(n, far);
+        reachedTo = Math.max(reachedTo, 0.36 + 0.64 * sc.load.share);
+        if (bar.current) bar.current.style.width = `${reachedTo * 100}%`;
+        if (sc.prepared(n, far)) {
+          begin(n);
+          return;
+        }
+      } else if (alive0 && idle)
+        void sc.prepare(Math.min(LAST, saveR.current.beaten % 9), far);
+      else if (s === 'card' && cardR.current?.win && now - at.current > 900)
+        void sc.prepare(Math.min(LAST, cardR.current.who + 1), far);
       if (raw < 1) stats.current.frames.push(raw * 1000);
       let drawn = g,
         inp: Input = NONE;
@@ -504,12 +559,10 @@ export default function Page() {
           inp = read();
           tick(inp);
         }
-      } else if (
-        s === 'title' ||
-        (s === 'settings' && back.current === 'title')
-      ) {
-        g.time += dt;
-        sc.title(g, dt);
+      } else if (idle || (s === 'wait' && !alive0)) {
+        const d = alive0 ? dt : 0;
+        g.time += d;
+        sc.title(g, d);
       } else if ((s === 'card' || s === 'ending') && !manual.current) {
         acc = Math.min(acc + dt, 0.07);
         while (acc >= TICK) {
@@ -553,7 +606,10 @@ export default function Page() {
           lost(g));
       sc.render(
         drawn,
-        s === 'pause' || (s === 'settings' && back.current === 'pause')
+        // before it is shown it settles for a moment, and then holds still
+        (!alive0 && ++settling > 30) ||
+          s === 'pause' ||
+          (s === 'settings' && back.current === 'pause')
           ? 0
           : dt,
         manual.current
@@ -640,19 +696,20 @@ export default function Page() {
         place(popEls.current.get(p.id), p.x, p.y, p.z);
     };
     void import('@/lib/halley-scene')
-      .then((m) => m.HalleyScene.create(canvas.current!, q.has('gl')))
-      .then(async (sc) => {
+      .then((m) => {
+        sound.current?.prepare(saveR.current.sound, saveR.current.music);
+        return m.HalleyScene.create(canvas.current!, q.has('gl'), (u) => {
+          reachedTo = u;
+          if (bar.current) bar.current.style.width = `${u * 100}%`;
+        });
+      })
+      .then((sc) => {
         if (!alive) {
           sc.dispose();
           return;
         }
         scene.current = sc;
         sc.fx.got = () => sound.current?.ui('got');
-        sc.setGame(game.current!, reached(saveR.current));
-        await sc.warm(game.current!);
-        if (!alive) return;
-        setReady(true);
-        if (q.has('who')) begin(first);
         raf = requestAnimationFrame((t) => {
           last = t;
           frame(t);
@@ -700,7 +757,8 @@ export default function Page() {
         return;
       }
       if (e.code === 'Escape') {
-        if (s === 'pause') go('play');
+        if (s === 'wait') go('title');
+        else if (s === 'pause') go('play');
         else if (s === 'settings') go(back.current);
         return;
       }
@@ -785,15 +843,14 @@ export default function Page() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [begin, finish, go, hear, write]);
+  }, [begin, finish, go, hear, play, write]);
 
   // the button that matters is lit when a menu opens
   useEffect(() => {
-    if (ready)
-      main.current
-        ?.querySelector<HTMLElement>('[data-first]')
-        ?.focus({ preventScroll: true });
-  }, [ready, screen, save.coins]);
+    main.current
+      ?.querySelector<HTMLElement>('[data-first]')
+      ?.focus({ preventScroll: true });
+  }, [screen, save.coins]);
   const buy = (id: string, cost: number) => {
     if (saveR.current.coins < cost) {
       sound.current?.ui('no');
@@ -830,6 +887,8 @@ export default function Page() {
   );
   return (
     <main className="hb" ref={main} data-ready={ready} data-screen={screen}>
+      {/* the title's own first moment, until the real one is ready to go on from there */}
+      <div className="hb-first" aria-hidden />
       <canvas ref={canvas} tabIndex={-1} aria-label="The court on the moon" />
       <div className="hb-flash" ref={flash} />
       {ready && (screen === 'play' || screen === 'pause') && (
@@ -842,6 +901,7 @@ export default function Page() {
       )}
       {ready &&
         screen !== 'title' &&
+        screen !== 'wait' &&
         screen !== 'replay' &&
         screen !== 'settings' && (
           <div className="hb-purse">
@@ -906,15 +966,33 @@ export default function Page() {
       )}
       {screen === 'play' && tip && <div className="hb-tip">{tip}</div>}
       {screen === 'replay' && <div className="hb-again">SPACE to go on</div>}
-      {!ready && (
+      {screen === 'wait' && (
         <div className="hb-load">
-          {failed
-            ? `The moon would not load: ${failed}`
-            : 'Catching the comet...'}
+          <div className="hb-box">
+            <Tile of="rivals" i={who} raw />
+            <h2>{R.name}</h2>
+            <p>
+              match {who + 1} of {LAST + 1}
+            </p>
+            <span className="hb-bar">
+              <i ref={bar} />
+            </span>
+          </div>
+        </div>
+      )}
+      {failed && (
+        <div className="hb-load">
+          <div className="hb-box">
+            <h2>The moon would not load</h2>
+            <p>{failed}</p>
+            <a className="hb-btn alt" href="/">
+              Back to the arcade
+            </a>
+          </div>
         </div>
       )}
 
-      {ready && screen === 'title' && (
+      {screen === 'title' && (
         <>
           <div className="hb-title" data-menu>
             <h1>
@@ -956,7 +1034,7 @@ export default function Page() {
           <div className="hb-road" data-menu>
             {RIVALS.map((r, i) =>
               i < save.beaten ? (
-                <button key={r.id} onClick={() => begin(i)}>
+                <button key={r.id} onClick={() => play(i)}>
                   <Tile of="rivals" i={i} />
                   {r.short}
                 </button>
@@ -977,7 +1055,7 @@ export default function Page() {
             <button className="hb-btn" data-first onClick={() => go('play')}>
               Resume
             </button>
-            <button className="hb-btn alt" onClick={() => begin(who)}>
+            <button className="hb-btn alt" onClick={() => play(who)}>
               Restart
             </button>
             <button
@@ -1145,7 +1223,7 @@ export default function Page() {
               className="go"
               data-first={!best || undefined}
               data-go
-              onClick={() => begin(next)}
+              onClick={() => play(next)}
             >
               {card.win ? 'NEXT' : 'AGAIN'}
               <p>{RIVALS[next].name}</p>

@@ -31,6 +31,7 @@ import { PLACES } from './halley-places.js';
 import { rig } from './halley-bodies.js';
 import { clamp, TAU, type Rig } from './halley-figures.js';
 import { K, dress, setGlaze } from './halley-clay.js';
+import { rest } from './halley-load.js';
 import { Fire, type Bit } from './halley-fire.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -136,6 +137,24 @@ export function bake(r: Rig, fired = false) {
   return new T.Mesh(mergeGeometries(geos), mat);
 }
 
+const SITTERS = [
+  'gulp',
+  'stilts',
+  'quarry',
+  'twins',
+  'eclipse',
+  'champion',
+  'tide',
+  'gulp2',
+  'halley',
+];
+const free = (from: T.Object3D, q: T.Object3D) => {
+  from.remove(q);
+  q.traverse((o) => {
+    const m = o as T.Mesh;
+    if (m.isMesh) m.geometry.dispose();
+  });
+};
 export class Court {
   readonly root = new T.Group();
   private tiles: T.InstancedMesh;
@@ -432,22 +451,53 @@ export class Court {
     this.tint = a;
     return q;
   }
+  private made(p: Place) {
+    const k = new Kit();
+    p.build(k);
+    return { p, bits: k.bits, g: k.take(...this.skins) as T.Object3D };
+  }
+  private next: ReturnType<Court['made']> | null = null;
+  /** the next place and whoever will watch there, made in pieces while nobody is waiting for them */
+  async prepare(n: number, beaten: number): Promise<T.Object3D[]> {
+    for (let i = 0; i < Math.min(beaten, 8); i++)
+      if (this.sitter(i)) await rest();
+    const p = PLACES[n];
+    if (this.next && this.next.p !== p) {
+      free(this.root, this.next.g);
+      this.next = null;
+    }
+    if (p === this.place || this.next) return [];
+    const k = (this.next = this.made(p));
+    k.g.visible = false;
+    this.root.add(k.g);
+    return [k.g];
+  }
+  private sat = new Map<number, T.BufferGeometry>();
+  private glazed: T.Material | null = null;
+  /** one of the beaten, fired and sitting still: made once. True if he had to be made */
+  private sitter(i: number) {
+    if (this.sat.has(i)) return false;
+    const q = bake(rig(SITTERS[i]), true);
+    this.glazed ??= q.material as T.Material;
+    this.sat.set(i, q.geometry);
+    return true;
+  }
+  private seat(i: number) {
+    this.sitter(i);
+    return new T.Mesh(this.sat.get(i), this.glazed!);
+  }
   /** the match moves to another part of the moon */
   setPlace(n: number, year = 1) {
     const p = PLACES[n];
     setGlaze(n, year);
     if (this.place === p && this.set.children.length) return;
     this.place = p;
-    for (const q of [...this.set.children]) {
-      this.set.remove(q);
-      q.traverse((o) => {
-        const m = o as T.Mesh;
-        if (m.isMesh) m.geometry.dispose();
-      });
-    }
-    const k = new Kit();
-    p.build(k);
-    this.set.add(k.take(...this.skins));
+    for (const q of [...this.set.children]) free(this.set, q);
+    const k = this.next?.p === p ? this.next : this.made(p);
+    if (this.next && this.next !== k) free(this.root, this.next.g);
+    this.next = null;
+    k.g.visible = true;
+    this.set.add(k.g);
     this.chair.position.set(...p.chair);
     this.beam.position.set(0, p.chair[1] + 6.1, p.chair[2] - 0.6);
     this.netSkin.color.set(p.net[0]);
@@ -714,29 +764,12 @@ export class Court {
   }
   /** who sits where: those already beaten along the front row, the next one standing at the side with his arms folded */
   guestsAre(beaten: number, playing: number, halleyIn: boolean) {
-    for (const q of this.guests) {
-      this.row.remove(q.g);
-      q.g.traverse((o) => {
-        const m = o as T.Mesh;
-        if (m.isMesh) m.geometry.dispose();
-      });
-    }
+    for (const q of this.guests) this.row.remove(q.g);
     this.guests = [];
-    const ids = [
-      'gulp',
-      'stilts',
-      'quarry',
-      'twins',
-      'eclipse',
-      'champion',
-      'tide',
-      'gulp2',
-      'halley',
-    ];
     for (let i = 0; i < Math.min(beaten, 8); i++) {
       if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue;
       const g = new T.Group(),
-        m = bake(rig(ids[i]), true),
+        m = this.seat(i),
         s = i === 3 ? 0.6 : 0.82;
       m.scale.setScalar(s);
       g.add(m);
@@ -751,7 +784,7 @@ export class Court {
     }
     if (halleyIn) {
       const g = new T.Group(),
-        m = bake(rig('halley'), true);
+        m = this.seat(8);
       m.scale.setScalar(0.85);
       g.add(m);
       g.position.set(0, this.place.chair[1] + 1.1, this.place.chair[2] + 0.2);

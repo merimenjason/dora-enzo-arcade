@@ -21,6 +21,15 @@
   height: 100%;
   display: block;
   outline: none;
+  transition: opacity 0.5s;
+}
+.hb[data-ready='false'] canvas {
+  opacity: 0;
+}
+.hb-first {
+  position: absolute;
+  inset: 0;
+  background: #0d1118 url('/halley/title.webp') center / cover;
 }
 .hb p {
   color: #dfe6f1;
@@ -641,8 +650,22 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 24px;
-  background: #0d1118;
+  background: #0d1118b8;
+}
+.hb-load .hb-box {
+  justify-items: center;
+}
+.hb-load .hb-tile {
+  width: 150px;
+}
+.hb-load .hb-bar {
+  width: 300px;
+  height: 14px;
+  border-radius: 7px;
+}
+.hb-load .hb-bar i {
+  width: 0;
+  transition: width 0.2s;
 }
 @media (prefers-reduced-motion: reduce) {
   .hb-key {

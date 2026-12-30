@@ -46,7 +46,8 @@ import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
 import { clamp, uChar, uRim } from './halley-figures.js';
-import { K } from './halley-clay.js';
+import { K, marks } from './halley-clay.js';
+import { Loader, rest } from './halley-load.js';
 import { Tail } from './halley-tail.js';
 import { Title } from './halley-title.js';
 
@@ -103,9 +104,6 @@ export class HalleyScene {
   flash = 0;
   view: View = 'title';
   hints = false;
-  readonly fx = new Fx();
-  readonly court = new Court();
-  readonly cast = new Actors(this.fx);
   private scene = new T.Scene();
   private cam = new T.PerspectiveCamera(44, 1.6, 0.5, 420);
   private pipe: T.RenderPipeline;
@@ -198,7 +196,11 @@ export class HalleyScene {
     /** a step back */ wide: 0,
   };
 
-  static async create(canvas: HTMLCanvasElement, gl = false) {
+  static async create(
+    canvas: HTMLCanvasElement,
+    gl = false,
+    /** how far it has got, 0 to 1 */ at: (u: number) => void = () => {},
+  ) {
     const r = new T.WebGPURenderer({
       canvas,
       antialias: true,
@@ -206,12 +208,36 @@ export class HalleyScene {
       forceWebGL: gl,
     });
     await r.init();
-    return new HalleyScene(r, canvas);
+    at(0.12);
+    // in pieces, so that the page before it stays alive
+    let t = performance.now();
+    for (const _ of marks())
+      if (performance.now() - t > 8) {
+        await rest();
+        t = performance.now();
+      }
+    at(0.24);
+    const fx = new Fx();
+    await rest();
+    const court = new Court();
+    at(0.3);
+    await rest();
+    const cast = new Actors(fx);
+    at(0.36);
+    await rest();
+    const q = new HalleyScene(r, canvas, fx, court, cast);
+    await rest();
+    return q;
   }
+  readonly load: Loader;
   private constructor(
     private r: T.WebGPURenderer,
     private canvas: HTMLCanvasElement,
+    readonly fx: Fx,
+    readonly court: Court,
+    readonly cast: Actors,
   ) {
+    this.load = new Loader(r);
     this.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
       ? 'webgpu'
       : 'webgl2';
@@ -606,6 +632,7 @@ export class HalleyScene {
       g.state = 'serve';
       g.b.f = g.b.hold = null;
       this.show = new Title(this.court, this.fx, this.tail);
+      this.now0 = '';
       K.low.value.multiplyScalar(0.45);
       this.cast.told = { dora: this.show.dora, enzo: this.show.enzo };
     }
@@ -613,6 +640,10 @@ export class HalleyScene {
   }
   setGame(g: Game, beaten: number) {
     this.show = this.cast.told = null;
+    this.now0 = `${g.who}/${beaten}`;
+    this.want = '';
+    this.got = false;
+    this.parts = [];
     this.goTo(g.who, g.year);
     this.court.reset(RIVALS[g.who].tricks.includes('hole'));
     this.court.guestsAre(beaten, g.who, false);
@@ -874,6 +905,7 @@ export class HalleyScene {
   }
 
   render(g: Game, dt: number, inp: Input = NONE) {
+    this.load.frame();
     this.now += dt;
     const now = this.now,
       b = g.b,
@@ -1274,9 +1306,18 @@ export class HalleyScene {
       this.pot.scale.set(s * 2, s, 1);
     }
     this.camera(g, dt, hot, alive);
+    const back = this.parts.length ? this.rehearse() : null;
+    if (back) this.sitting();
     this.faces(g, dt, now);
     this.flash = Math.max(0, this.flash - dt * 4.2);
     this.pipe.render();
+    if (back) {
+      back();
+      if (this.load.ready && ++this.seen > 2) {
+        this.parts = [];
+        this.got = this.played = true;
+      }
+    }
   }
   /** the panel: Dora or Enzo, large, when a point ends, before a serve, in the replay, and when Enzo saves one */
   private faces(g: Game, dt: number, now: number) {
@@ -1312,7 +1353,7 @@ export class HalleyScene {
     const on = who === this.face && (at === this.corner || !who);
     this.uIn2.value +=
       ((on ? 1 : 0) - this.uIn2.value) * (1 - Math.exp(-(on ? 13 : 16) * dt));
-    if (this.uIn2.value < 0.02 && !this.warming) return;
+    if (this.uIn2.value < 0.02) return;
     const foe = this.face === 'foe' ? this.cast.foe : null,
       c = foe ?? (this.face === 'enzo' ? this.cast.enzo : this.cast.dora),
       o = c.root,
@@ -1394,7 +1435,6 @@ export class HalleyScene {
     });
   }
   private wing2 = 0.4;
-  private warming = false;
   private flat = new T.Color('#4b5464');
   /** fixed behind her. It breathes with the heat and jumps with the hits; only an ending may turn its head */
   private camera(g: Game, dt: number, hot: number, alive: boolean) {
@@ -1495,27 +1535,108 @@ export class HalleyScene {
   private wing = 1;
   /** the seconds of a point's ending, for whoever has to wait for it */
   static endTime = endTime;
-  async warm(g: Game) {
-    this.warming = true;
-    const vis = [
-      this.spot,
-      this.mark,
-      this.tip,
-      this.tail.mesh,
-      this.wake,
-      this.way,
-      this.slab,
-      ...this.cast.all(),
-    ];
-    for (let i = 0; i < 4; i++) {
-      this.render(g, 0.001);
-      this.fx.prime(true);
-      for (const v of vis) v.visible = true;
-      if (!i) await this.r.compileAsync(this.scene, this.cam);
-      this.pipe.render();
-      await new Promise(requestAnimationFrame);
+  /** the next match (who is met, how many have been beaten), made and drawn once out of sight while a picture is up */
+  private want = '';
+  private got = false;
+  private parts: T.Object3D[] = [];
+  private seen = 0;
+  /** what only a match shows has had its turn */ private played = false;
+  async prepare(n: number, beaten: number) {
+    const key = `${n}/${beaten}`;
+    if (this.want === key) return;
+    this.want = key;
+    this.got = false;
+    this.parts = [];
+    const a = await this.court.prepare(n, beaten);
+    await rest();
+    if (this.want !== key) return;
+    const b = this.cast.prepare(RIVALS[n].id);
+    this.seen = 0;
+    this.parts = [...a, ...b];
+    if (!this.played)
+      this.parts.push(
+        this.spot,
+        this.mark,
+        this.tip,
+        this.tail.mesh,
+        this.wake,
+        this.way,
+        this.slab,
+        this.pot,
+        this.comet,
+        this.halo,
+        this.shadeM,
+        this.blob,
+        this.court.sign,
+        ...this.fx.parts(),
+      );
+  }
+  /** the match that is up already: played again, there is nothing to make */ private now0 =
+    '';
+  stands(n: number, beaten: number) {
+    return this.now0 === `${n}/${beaten}`;
+  }
+  prepared(n: number, beaten: number) {
+    return this.got && this.want === `${n}/${beaten}`;
+  }
+  /** everything the next match needs stands far below the moon for a few frames: drawn, and never seen */
+  private rehearse() {
+    const l = this.parts.map((o) => ({
+        o,
+        v: o.visible,
+        y: o.position.y,
+        n: (o as T.InstancedMesh).count,
+      })),
+      wide: T.Object3D[] = [];
+    for (const { o, n } of l) {
+      o.visible = true;
+      o.position.y -= 3000;
+      if (n === 0) (o as T.InstancedMesh).count = 1;
     }
-    this.fx.prime(false);
-    this.warming = false;
+    const all = (o: T.Object3D) =>
+      o.traverse((q) => {
+        if (q.frustumCulled) {
+          q.frustumCulled = false;
+          wide.push(q);
+        }
+      });
+    // the first time, whatever stands outside the title's view as well
+    if (this.played) for (const q of l) all(q.o);
+    else all(this.scene);
+    return () => {
+      for (const { o, v, y, n } of l) {
+        o.visible = v;
+        o.position.y = y;
+        if (n === 0) (o as T.InstancedMesh).count = 0;
+      }
+      for (const q of wide) q.frustumCulled = true;
+    };
+  }
+  /** the same for the portrait, that has a small picture of its own */
+  private sitting() {
+    const hide = [
+        this.court.root,
+        this.fx.root,
+        this.comet,
+        this.halo,
+        this.shadeM,
+        this.pot,
+        this.tail.mesh,
+        this.spot,
+        this.mark,
+        this.tip,
+        this.wake,
+        this.way,
+        this.slab,
+        this.blob,
+      ],
+      was = hide.map((q) => q.visible);
+    for (const q of hide) q.visible = false;
+    this.r.setRenderTarget(this.rt);
+    this.r.render(this.scene, this.fcam);
+    this.r.setRenderTarget(null);
+    hide.forEach((q, i) => {
+      q.visible = was[i];
+    });
   }
 }

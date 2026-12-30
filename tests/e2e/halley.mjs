@@ -97,6 +97,21 @@ const readable = async (where) => {
   ok(!bad.length, `${where}: hard to read: ${bad.join(' | ')}`);
 };
 try {
+  // ---- Start works long before the picture is ready: a card says who, and how far it is ----
+  await p.goto(`${BASE}/halleys-backhand`);
+  await p.waitForFunction(() => window.__halley);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('main[data-screen="wait"]', { timeout: 5000 });
+  ok(
+    (await p.isVisible('.hb-load >> text=GULP')) &&
+      (await p.isVisible('.hb-load .hb-bar')),
+    'Start pressed at once shows who is next and how far it is',
+  );
+  await until((h) => h.screen === 'play');
+  ok(
+    (await H((h) => h.g.who)) === 0 && (await H((h) => h.g.state)) === 'serve',
+    'and the match begins by itself',
+  );
   // ---- the title: Start is lit, one key begins ----
   await open();
   ok((await screen()) === 'title', 'opens on the title');
@@ -348,6 +363,7 @@ try {
   ok(await p.isVisible('text=Play STILTS'), 'the title knows where he was');
   await shot('title2');
   await p.click('.hb-road button >> nth=0');
+  await until((h) => h.screen === 'play');
   ok(
     (await H((h) => h.g.who)) === 0 && (await screen()) === 'play',
     'a beaten rival can be played again',

@@ -163,10 +163,12 @@ export function layGlaze(g: Glaze, over: Glaze | null) {
 }
 
 /** one square of clay that repeats: the slope of the thumb marks (r, g), how far the next crack is (b), blotches and dust (a) */
-function marks() {
-  const S = 512,
-    h = new Float32Array(S * S),
-    out = new Uint8Array(S * S * 4);
+const S = 512,
+  out = new Uint8Array(S * S * 4);
+/** drawn a little at a time: it stops wherever the page may want to do something else */
+export function* marks() {
+  if (map.version) return;
+  const h = new Float32Array(S * S);
   let seed = 7;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
@@ -199,6 +201,7 @@ function marks() {
               ridge * Math.sin(Math.hypot(u * 1.3 + 0.5, v) * 34) * (1 - q)
             : 0.22 * d * Math.sin(((q - 1) / 0.45) * Math.PI);
       }
+    yield;
   }
   // cracks: the edges between scattered points, each cell a little different in size
   const M = 13,
@@ -219,7 +222,7 @@ function marks() {
       1 / (1 + n * 0.55),
     ];
   });
-  for (let y = 0; y < S; y++)
+  for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const i = y * S + x,
         ci = Math.floor((x * M) / S),
@@ -246,17 +249,17 @@ function marks() {
       out[i * 4 + 2] = q((b - a) * 21);
       out[i * 4 + 3] = q(128 + n * 21 + (rnd() - 0.5) * 22);
     }
-  const t = new T.DataTexture(out, S, S, T.RGBAFormat, T.UnsignedByteType);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.magFilter = T.LinearFilter;
-  t.minFilter = T.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 8;
-  t.needsUpdate = true;
-  return t;
+    yield;
+  }
+  map.needsUpdate = true;
 }
-let map: T.DataTexture | null = null;
-const at = (p: N): N => texture((map ??= marks()), p);
+const map = new T.DataTexture(out, S, S, T.RGBAFormat, T.UnsignedByteType);
+map.wrapS = map.wrapT = T.RepeatWrapping;
+map.magFilter = T.LinearFilter;
+map.minFilter = T.LinearMipmapLinearFilter;
+map.generateMipmaps = true;
+map.anisotropy = 8;
+const at = (p: N): N => texture(map, p);
 
 export interface Clay {
   /** the raw colour */ raw: N;

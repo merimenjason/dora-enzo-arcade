@@ -53,6 +53,12 @@ export class HalleySound {
   };
   private crowd!: { a: Loop; b: Loop };
   tap: MediaStreamAudioDestinationNode | null = null;
+  /** everything built while the page loads, and silent: the first key only has to wake it */
+  prepare(on: boolean, music: boolean) {
+    this.vol = on ? 1 : 0;
+    this.tunes = music;
+    if (!this.ac) this.build();
+  }
   start(on: boolean, music: boolean) {
     this.vol = on ? 1 : 0;
     this.tunes = music;

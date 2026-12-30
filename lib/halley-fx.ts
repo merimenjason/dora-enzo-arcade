@@ -405,21 +405,17 @@ export class Fx {
     this.fireT = 9;
     this.starT = 9;
   }
-  /** everything drawn once while loading, so that nothing stalls the first time it is needed */
-  prime(on: boolean) {
-    for (const m of [this.sparks, this.chips, this.puffs]) {
-      m.count = 1;
-      m.visible = true;
-      m.setMatrixAt(0, this.M.makeScale(1e-4, 1e-4, 1e-4));
-      m.instanceMatrix.needsUpdate = true;
-    }
-    for (const m of [
+  /** one of everything, for the rehearsal */
+  parts(): T.Object3D[] {
+    return [
+      this.sparks,
+      this.chips,
+      this.puffs,
       this.fire,
       this.pillar,
       this.star,
       ...this.rings.map((r) => r.m),
-    ])
-      m.visible = on;
+    ];
   }
   update(
     now: number,

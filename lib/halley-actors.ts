@@ -181,9 +181,45 @@ export class Actors {
       ...(this.twin ? [this.twin] : []),
     ];
   }
+  /** the next rival, made while nobody is waiting for him */
+  private next: { id: string; foe: Actors['foe']; twin: T.Mesh | null } | null =
+    null;
+  prepare(id: string): T.Object3D[] {
+    this.drop();
+    const foe = rig(id),
+      twin = this.light2(id);
+    this.next = { id, foe, twin };
+    const l = twin ? [foe.root, twin] : [foe.root];
+    for (const q of l) q.visible = false;
+    this.root.add(...l);
+    return l;
+  }
+  private drop() {
+    if (!this.next) return;
+    this.root.remove(this.next.foe.root);
+    if (this.next.twin) this.root.remove(this.next.twin);
+    this.next = null;
+  }
+  private who = '';
   setRival(id: string) {
+    if (id === this.who && this.next?.id !== id) {
+      // the same one again: put back as he came
+      for (const q of this.skins) q.m.color.copy(q.c);
+      this.foe.kiln.fire.value = this.foe.kiln.wash.value = 0;
+      if (this.twin) this.twin.visible = false;
+      this.foe.root.visible = true;
+      this.home = this.shade = 0;
+      this.sits = false;
+      this.settle();
+      return;
+    }
+    this.who = id;
     if (this.foe) this.root.remove(this.foe.root);
-    this.foe = rig(id);
+    const got = this.next?.id === id ? this.next : null;
+    if (got) this.next = null;
+    else this.drop();
+    this.foe = got?.foe ?? rig(id);
+    this.foe.root.visible = true;
     this.root.add(this.foe.root);
     this.home = 0;
     this.sits = false;
@@ -204,6 +240,12 @@ export class Actors {
         this.skins.push({ m, c: m.color.clone() });
       }
     });
+    this.twin = got?.twin ?? this.light2(id);
+    if (this.twin) this.root.add(this.twin);
+  }
+  /** a pale double, for the two who have one */
+  private light2(id: string) {
+    if (id !== 'eclipse' && id !== 'gulp2') return null;
     const q: T.Mesh = bake(rig(id)) as T.Mesh,
       g = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: true });
     g.colorNode = vertexColor()
@@ -213,8 +255,7 @@ export class Actors {
     (q as T.Mesh).material = g;
     q.castShadow = false;
     q.visible = false;
-    this.twin = q;
-    this.root.add(q);
+    return q;
   }
   private uTwin = uniform(0);
   get light() {
