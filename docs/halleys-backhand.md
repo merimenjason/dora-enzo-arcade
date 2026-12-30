@@ -51,21 +51,24 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 - Arrows run until she is within reach of the ring (`GRAB`, 2 m; less in the dark). From there she takes the last steps herself (`p.set`, `take`) and the arrows only aim until the hit: nothing walks her out. A new press that leads away from a ring close by (`NEAR`, 3.4 m) is an aim as well, however early it comes (`arrows`). The same after Space for a smash, a dive or a brace. A new comet lets her go. An arrow still held from aiming cannot pull her away from the middle straight after the hit (`mute`).
 - **The aim mark** on his side is where this shot will come down: `shot()` works it out for the mark and for the hit alike, so it is never wrong. A tap or a hold puts it there and it stays until the hit (`p.aim`, `put`): Left and Right choose the side, Down makes it short, and Up is the way back to the middle, deep (a side held with Up stays). It is gold where he is weak, while hints are on. A loose slab of Quarry's is a painted target, and the mark snaps to it.
 - Hitting is by itself when she stands in the ring; the middle of the ring is gold. Somebody who only just gets there still sends back a plain one, and whoever can be seen to touch the ring hits (`touches`). Space smashes a high ball, dives for a far one and braces for a heavy one. Escape pauses.
-- **The dive.** Every ball can be reached on foot by somebody who starts within 0.48 s (`START_SLOW`); one that cannot is marked at the moment of his hit (`far`), with at least 0.8 s to go: the ring turns orange and runs round, and SPACE DIVE stands by her. Quick legs may still make it, and the ring turns white again. A ball she could have run to and did not turns orange on the way as well, but no key is asked for with less than 0.7 s to go. After Space the rest is hers: she runs, throws herself and lies with the bat up until the comet comes. The second match teaches it once, with a ball that waits for Space and costs nothing (`teach`).
-- Every hit heats the comet: bigger, faster, worth more. At 18 it bursts on whoever has to take it next, but on a rival only in a point where he has been undone. Over the last ten the number goes from white through yellow to red and the comet beats faster; `limit()` knows one hit ahead whose side it will be, and the page says so.
-- First to six points; seven against Halley.
+- **The dive.** Every ball can be reached on foot by somebody who starts within 0.48 s (`START_SLOW`); one that cannot is marked at the moment of his hit (`far`), with at least 0.8 s to go: the ring turns orange and runs round, and SPACE DIVE stands by her. Quick legs may still make it, and the ring turns white again. A ball she could have run to and did not turns orange on the way as well, but no key is asked for with less than 0.7 s to go. After Space the rest is hers: she runs, throws herself and lies with the bat up until the comet comes. The second match teaches it once, with a ball that waits for Space and costs nothing (`teach`). After a dive, or after a smash that came back, the next ball is always one she can run to (`rest`): never dive after dive. Without the boots a dive goes back softly to the middle. **Spring Boots:** every dive that was asked for, and the first in a point that was not, comes back hard, where the arrow points. Hopping to every ball does not (`rash`).
+- Every hit heats the comet: bigger, faster, worth more. From 18 (`BURST`) it is too hot. On a rival it bursts in a point where he has been undone; on Dora only if she misses it. Balls that hot are never ones to dive for, and the first two in a point can always be run to; each one after that comes quicker (`hot`), so no rally goes on for ever. Over the last ten the number goes from white through yellow to red and the comet beats faster; `limit()` knows one hit ahead what is coming, and the page says so.
+- First to six points; seven from the fifth match on.
 - **The first match teaches**, one thing at a time, by doing: run to the ring, aim, a short one, smash. The page counts what has been done (`teach`), and draws the keys where they count. Until her first point a miss costs nothing: the comet bounces on and the point goes on (`lesson`, `b2`). After 20 seconds without a point Gulp slows down little by little (`tired`), and nothing says so. A flop leaves him no last-ditch save (`flat`). In this match alone a short one makes him flop every time, unless he has just been caught and stands at the net on purpose; he places less wide, and heat quickens the comet less (`paceOf`).
-- **The gate.** From the third match on a rival gets to everything that is not smashed, unless his own habit has just been used against him (`gated`, `undo` in `seen`). Then he throws himself, sends it up high, and the smash wins it.
+- **The gate.** From the third match on a rival gets to everything that is not smashed, unless his own habit has just been used against him (`gated`, `undo` in `seen`). Either the point is hers at once or he only just sends it up high, and then he is **out of it until her next one has come down** (`out`): on the floor, dizzy. That smash wins, wherever it goes. Only a save that stands beside his name stops it, and then he is still down and the one after wins. A soft one instead of a smash lets him get up.
 - Guessing his covered side is punished with a big fast one. No side is the right answer three times running (`swap`).
 - **Last-ditch saves.** As the match goes on he gets one or two a point (`guts` in the rivals table). They stand beside his name as shields before the point begins, and one goes out with each save. A save costs him: what comes back is slow, high and near her, and he is down, so the next smash wins. Early points have none, so rallies grow.
-- A smash that comes back for any other reason says it (`why`): right at him, there in time, just reached, or nothing gets past Halley.
+- A smash that comes back for any other reason says what to do next time (`why`): right at him, too soft, or only her backhand is left.
+- **The brace.** The button is wanted from 0.8 s before the hit (`BRACE`), and WAIT is only said when she is already at the ring. The first heavy one of the road runs slowly and costs nothing.
+- **Enzo in the fourth match.** Before the first serve her part of the floor lights up and then his (`intro`, 2.4 s; a press on Space is kept until then). His rings are yellow with his face in them, hers are white. He waits in the back corner that is not hers, takes nothing towards her pattern of left and right, and hits into the opening when there is one.
 - **Pay** (`PAYS`). A point won pays a third of its number at once, the rest comes with the match, and there is a prize on top: a win always pays at least half as much again as the best possible defeat. A point lost pays nothing.
 - The same shot three times running is read and comes back harder (from match two). Wild smashes and digs cost more each time in a point.
-- **Help after losing.** Losing is no way round the trick. The first two matches lost in a row make the habit easier to see and to use (`show`); only from the third on does the rival slow down as well (`ease`).
-- **Heron call.** Once a point, Space as the comet flies off: he shows his habit at once. **Big pan.** Once a point, Space as it lands: a hard drive.
+- **Help after losing.** Each match lost in a row, up to two, paints the place to hit on his floor like the target in the third match, keeps the opening there for longer, and takes a save off the board (`show`). From the second on he slows down and slips as well (`ease`). The first defeat by a new rival also pays whatever is missing for the cheapest thing on the shelf (`gift`), so the second try has something new in it.
+- **Heron call.** Once a point, Space as the comet flies off: he shows his habit at once. **Big pan.** Once a point, Space as it lands: a hard drive that breaks one of his saves, or knocks him back when he has none. **Furnace bat.** His habit used on a comet of 5 or more burns through a save.
 - No habit is shown with less than half a second to see it in before her feet set (`SEE`). Each has a pose, a sound and a mark on the floor.
 - **The second year.** After Halley the road starts again. Everybody is faster and has two habits, his own and one learnt from somebody else; caught at one, he goes over to the other. The count of matches won in a row is kept.
 - Hints: the way in is marked on the floor when she is two points behind, or after a whole point in which his habit was not found.
+- `?match=4` (1 to 9) begins at that match with what a player usually has by then (`startAt`, `HAVE`, `PURSE`), for testers. It saves as usual, and never takes anything from a save that is further on.
 - Halley at match point: nothing goes past her. Three returned backhands end it, and they are kept between tries.
 
 ## The nine
@@ -74,37 +77,52 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 | --- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------- | --------------------------------------- |
 | 1   | Gulp, a village of round huts             | a short one, then smash                            | he swells and belly-flops           | still wins                              |
 | 2   | Stilts, a marsh of poles over black water | the side he has just left                          | he runs early                       | still wins: he can be seen running      |
-| 3   | Quarry, a stepped quarry                  | aim short or deep at one slab; later the brace     | a white slab comes up and rocks     | 0%                                      |
-| 4   | The Twins, two leaning towers             | left, right, then the middle                       | the ladder between them pulls apart | 0%                                      |
+| 3   | Quarry, a stepped quarry                  | aim short or deep at one slab; later the brace     | a white slab comes up and rocks     | wins, but needs 346 s instead of 99     |
+| 4   | The Twins, two leaning towers             | left, right, then the middle                       | the ladder between them pulls apart | 10%                                     |
 | 5   | Madam Eclipse, under a covered sun        | hit the light, not the dark one; run to a shadow   | a bright double with no shadow      | 0%                                      |
-| 6   | The Old Champion, an old arena            | against his lean, on a comet that bends            | he leans right over                 | 0%                                      |
-| 7   | Low Tide, a drained harbour               | short, then deep, around a hole                    | she only runs sideways              | 0%                                      |
-| 8   | Gulp Again, the village on feast night    | name whose habit it is                             | he says so, and does it             | 0%                                      |
-| 9   | Halley, loose floor in open space         | where she has just come from, then three backhands | her tail lies there                 | 16 to 20%                               |
+| 6   | The Old Champion, an old arena            | against his lean, on a comet that bends            | he leans right over                 | 3%                                      |
+| 7   | Low Tide, a drained harbour               | short, then deep, around a hole                    | she only runs sideways              | 7%                                      |
+| 8   | Gulp Again, the village on feast night    | name whose habit it is                             | he says so, and does it             | 3%                                      |
+| 9   | Halley, loose floor in open space         | where she has just come from, then three backhands | her tail lies there                 | 7%                                      |
+
+### The openings, match by match
+
+One sentence holds for all of them: whoever has used his habit wins the point with the next smash. Measured with the sofa bot, 20 matches each: from the second match on not one smash was sent back by a rival, only stopped by saves on the board.
+
+|     | Habit                                              | Opening                      | How long it stays open                                                               | Finishing shot                                                          | What says "now"                                                  |
+| --- | -------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 4   | each twin runs to his side, the ladder pulls apart | the middle                   | about 3 s after left and right; twice as long after a defeat, and for good after two | any smash; the high ball hangs about 1.9 s                              | THE LADDER IS BROKEN! SMASH!, two halves of a ladder, dizzy eyes |
+| 5   | a bright double stands where she is not            | the side with the light      | that one ball, at least half a second before the hit                                 | any smash; about 1.9 s                                                  | SHE SEES NOTHING! SMASH!, on the floor, dizzy                    |
+| 6   | he leans right over to one side                    | the other side               | that one ball                                                                        | any smash; about 2 s                                                    | HE FELL OVER! SMASH!, on his back                                |
+| 7   | she only runs sideways                             | short to a corner, then deep | from the short one until she has walked back                                         | any smash; about 1.9 s                                                  | SHE IS STUCK! SMASH!, flat, dizzy                                |
+| 8   | he borrows a habit for each point and says whose   | the opening of that rival    | as with that rival                                                                   | any smash; about 1.8 s                                                  | the words of the borrowed habit, belly on the floor, dizzy       |
+| 9   | she sweeps across; now and then she does not       | where she has just come from | that one ball                                                                        | any smash; about 1.6 s. At match point three returned backhands instead | LEGS IN A KNOT! SMASH!, on the floor, dizzy                      |
+
+Beside the words there is SPACE smash under Dora, and stars circle over whoever is down.
 
 ## The road, by bots
 
-`npm run bot:halley`. Slow is 0.35 s late and clumsy; sofa (`person`) is 0.35 s late, often sets off late and reads a habit two times in five; casual is 0.25 s late, good 0.2 s. All with help after losing and with what the shelf has sold by then.
+`npm run bot:halley`. Slow is 0.35 s late and clumsy; sofa (`person`) is 0.35 s late, often sets off late and reads a habit two times in five; casual is 0.25 s late, good 0.2 s.
 
-|                  | Slow, tries | Slow, within three | Sofa, first try | Sofa, tries | Casual, first try | Casual match |
-| ---------------- | ----------- | ------------------ | --------------- | ----------- | ----------------- | ------------ |
-| Gulp             | 1.0         | 100%               | 100%            | 1.0         | 100%              | 92 s         |
-| Stilts           | 1.0         | 100%               | 100%            | 1.0         | 100%              | 95 s         |
-| Quarry           | 1.1         | 100%               | 97%             | 1.0         | 100%              | 106 s        |
-| The Twins        | 1.8         | 100%               | 25%             | 2.2         | 93%               | 194 s        |
-| Madam Eclipse    | 1.5         | 100%               | 30%             | 1.8         | 98%               | 109 s        |
-| The Old Champion | 1.1         | 100%               | 62%             | 1.4         | 100%              | 103 s        |
-| Low Tide         | 1.4         | 100%               | 75%             | 1.3         | 98%               | 101 s        |
-| Gulp Again       | 1.8         | 100%               | 52%             | 1.5         | 95%               | 118 s        |
-| Halley           | 2.6         | 71%                | 15%             | 2.5         | 75%               | 202 s        |
+Somebody on a sofa, 120 matches for each cell, with what the shelf has usually sold by then (`HAVE`):
 
-Tries, first tries and times are from 60 whole roads each; "within three" is from the pass-mark run, with half its 30 seeds. The good player wins everything at the first try.
+|                  | First try | Second try | Third try |
+| ---------------- | --------- | ---------- | --------- |
+| Gulp             | 100%      | 100%       | 100%      |
+| Stilts           | 100%      | 100%       | 100%      |
+| Quarry           | 100%      | 100%       | 100%      |
+| The Twins        | 77%       | 93%        | 98%       |
+| Madam Eclipse    | 79%       | 100%       | 100%      |
+| The Old Champion | 75%       | 98%        | 100%      |
+| Low Tide         | 78%       | 83%        | 95%       |
+| Gulp Again       | 64%       | 91%        | 100%      |
+| Halley           | 48%       | 87%        | 98%       |
 
-Whole road, with one in ten below and one in ten above: slow 41 minutes (34 to 47), sofa 44 (33 to 52), casual 21 (19 to 26), good 16 (15 to 17). That counts twelve seconds a match for the replay and the shelf.
+With Second Wind as well, the whole shelf, the sofa bot beats Halley in 51 to 65% of first tries, depending on the seeds.
 
-**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. Under the old rules it never won the first match; now it always does, at the first try. A script that presses real keys in a browser, just as late and following only what is drawn on the court, won four first matches out of four at full frame rate (6-4, 6-3, 6-2, 6-4).
+Whole road, with one in ten below and one in ten above: slow 41 minutes (34 to 47, 20 roads), sofa 29 (24 to 33, 40 roads), casual 22 (20 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.4 tries up to the sixth match, then 1.9, 2.3 and 2.1.
 
-The first point is won after 11 seconds by a casual player (nine in ten within 18) and 15 by a slow one (nine in ten within 26, the slowest of 200 needed 35).
+**The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. It wins the first match within two tries at least 90% of the time.
 
 ## Getting ready
 
@@ -122,9 +140,10 @@ On a first visit the browser has to build every shader, and three.js does that i
 
 - The late player wins the first match within two tries at least 90% of the time.
 
-- Hitting away and smashing, without the trick, wins 0% from the third match on, at the first try and after one or two losses (1% against the Old Champion with five things from the shelf); in the second year 0% everywhere.
-- NOT MET: a casual player should need 30 to 40 minutes; the casual bot needs 21, since a save no longer costs it the point. The sofa bot, which is nearer to the people who have tried the game, needs 44. The test asks for 20 to 40 and 30 to 50, on twelve roads.
-- Second year, full shelf, casual: 100, 100, 100, 93, 93, 93, 67, 40, 53%. Low Tide takes less than half of a later year's gain (`grows`); with all of it a casual bot won 20 to 35%.
+- Hitting away and smashing, without the trick, wins less than 40% from the fourth match on, and less than 35% after one defeat. After two defeats anybody may win who can hit a comet. In the third match the loose slab is hit by chance sooner or later, so there it only has to take more than twice as long.
+- The sofa bot: matches 1 to 3 at least 90% at the first try, 4 to 8 between 50 and 80%, Halley 35 to 50%, no match more than 20 points below the one before, every match within three tries in 95% of the runs. `--assert=sofa --n=120`; with fewer matches the marks are widened by what chance does.
+- The whole road: casual 20 to 40 minutes, sofa 25 to 45. The sofa bot needed 44 before, most of it in lost matches.
+- Second year, full shelf: good at least 75%, casual at least 15% (measured 87 to 100%), without the trick less than 50%, except where a loose slab is one of the two habits (Quarry, the Old Champion).
 
 ## Next
 

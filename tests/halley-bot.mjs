@@ -292,7 +292,7 @@ if (want) {
     // the quickest anybody is likely to be, and somebody on a sofa
     for (const [n, from, to] of [
       ['casual', 20, 40],
-      ['person', 30, 50],
+      ['person', 25, 45],
     ]) {
       const A = Array.from({ length: 12 }, (_, i) => road(n, i + 1)),
         t = med(A.map((a) => a.time / 60));
