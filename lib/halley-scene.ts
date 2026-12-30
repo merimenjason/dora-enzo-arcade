@@ -1346,6 +1346,7 @@ export class HalleyScene {
       this.pot.scale.set(s * 2, s, 1);
     }
     this.camera(g, dt, hot, alive);
+    this.usher(g);
     const back = this.parts.length ? this.rehearse() : null;
     if (back) this.sitting();
     this.faces(g, dt, now);
@@ -1584,6 +1585,7 @@ export class HalleyScene {
     const key = `${n}/${beaten}`;
     if (this.want === key) return;
     this.want = key;
+    this.due = beaten;
     this.got = false;
     this.parts = [];
     try {
@@ -1632,6 +1634,30 @@ export class HalleyScene {
     }
   }
   private ahead0 = -1;
+  private late: T.Object3D | null = null;
+  private lateN = 0;
+  /** the front row fills up behind everybody's back: one at a time, first drawn far below the moon, and only while nothing is in the air */
+  private usher(g: Game) {
+    if (this.late) {
+      if (!this.load.ready || ++this.lateN < 3) return;
+      this.scene.remove(this.late);
+      this.late.position.y = 0;
+      this.late.traverse((o) => (o.frustumCulled = true));
+      this.late = null;
+    }
+    const calm =
+      this.view === 'title' || (this.view === 'play' && g.state === 'serve');
+    if (!calm || this.parts.length || !this.played) return;
+    if (this.view === 'play') this.court.seatLate();
+    const o = this.court.comer(this.due);
+    if (!o) return;
+    o.position.y = -3000;
+    o.traverse((q) => (q.frustumCulled = false));
+    this.scene.add(o);
+    this.late = o;
+    this.lateN = 0;
+  }
+  private due = 0;
   /** the match that is up already: played again, there is nothing to make */ private now0 =
     '';
   stands(n: number, beaten: number) {

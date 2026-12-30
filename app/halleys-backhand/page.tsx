@@ -689,8 +689,12 @@ export default function Page() {
           begin(n);
           return;
         }
-      } else if (alive0 && idle)
-        void sc.prepare(Math.min(LAST, saveR.current.beaten % 9), far);
+      } else if (alive0 && idle) {
+        const n = Math.min(LAST, saveR.current.beaten % 9);
+        void sc.prepare(n, far);
+        // the picture is up and nobody has pressed anything: those in the front row may come
+        if (sc.prepared(n, far)) void sc.ahead(n, far);
+      }
       else if (s === 'card' && cardR.current?.win && now - at.current > 900)
         void sc.prepare(Math.min(LAST, cardR.current.who + 1), far);
       else if (s === 'play' && now - at.current > 9000)

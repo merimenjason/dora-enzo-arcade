@@ -444,8 +444,27 @@ export class Court {
   }
   private seat(i: number): T.Object3D {
     this.sitter(i);
-    return this.sculpted.get(i)!;
+    const o = this.sculpted.get(i)!;
+    o.position.y = 0;
+    return o;
   }
+  /** who of so many beaten has been fetched but never been made: made now, for whoever wants to draw him out of sight first */
+  comer(beaten: number): T.Object3D | null {
+    for (let i = 0; i < Math.min(beaten, 8); i++)
+      if (ready(SITTERS[i]) && this.sitter(i)) return this.sculpted.get(i)!;
+    return null;
+  }
+  private due: [number, number] = [0, 0];
+  /** those who came late sit down as well */
+  seatLate() {
+    if (!this.guests.some((q) => q.who === 8) && this.empty)
+      this.guestsAre(...this.due, false);
+  }
+  /** a seat was left empty although its owner is here by now */
+  private get empty() {
+    return this.away.some((i) => this.sculpted.has(i));
+  }
+  private away: number[] = [];
   /** the match moves to another part of the moon */
   setPlace(n: number, year = 1) {
     const p = PLACES[n];
@@ -726,10 +745,15 @@ export class Court {
   guestsAre(beaten: number, playing: number, halleyIn: boolean) {
     for (const q of this.guests) this.row.remove(q.g);
     this.guests = [];
+    this.due = [beaten, playing];
+    this.away = [];
     for (let i = 0; i < Math.min(beaten, 8); i++) {
       if (i === playing || (i === 0 && (playing === 7 || beaten > 7))) continue;
-      // not fetched yet: he comes to the next match
-      if (!ready(SITTERS[i])) continue;
+      // not here yet: he sits down between two points
+      if (!this.sculpted.has(i)) {
+        this.away.push(i);
+        continue;
+      }
       const g = new T.Group(),
         m = this.seat(i),
         s = i === 3 ? 0.6 : 0.82;
