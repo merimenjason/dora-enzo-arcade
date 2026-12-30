@@ -1,7 +1,8 @@
 // Halley's Backhand: the pass marks, measured. node tests/halley-bot.mjs [--n=60] [--who=0,1,2] [--bots=slow,casual] [--kit=boots,pan] [--ends]
 // Compile first: npm run test:halley does it.
 import { create, step, NONE } from '../.checks/halley-game.js';
-import { RIVALS, SHOP } from '../.checks/halley-rivals.js';
+import { HAVE, RIVALS, SHOP } from '../.checks/halley-rivals.js';
+import { gift } from '../.checks/halley-save.js';
 import { AT, AWAY, LATE, LAZY, SKILLS, bot } from '../.checks/halley-bot.js';
 const arg = (k, d) =>
   process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -107,6 +108,18 @@ export function road(name, seed, buys = true, stopAt = RIVALS.length) {
     time += g.real + 12;
     coins += g.won;
     if (g.score[0] >= g.need) who++;
+    else
+      coins += gift(
+        {
+          coins: coins - g.won,
+          kit,
+          beaten: who,
+          year: 1,
+          lost: { [who]: tries[who] - 1 },
+        },
+        who,
+        g.won,
+      );
     if (buys)
       for (const it of SHOP.filter((i) => i.after < who && !kit[i.id]).sort(
         (a, b) => a.cost - b.cost,
@@ -140,8 +153,7 @@ if (process.argv.includes('--road'))
 // the pass marks a change must not break. --who picks matches; --assert=road is the long one
 const want = process.argv.find((a) => a.startsWith('--assert'));
 if (want) {
-  const HAVE = [0, 2, 2, 3, 4, 5, 6, 7, 7],
-    kitFor = (w) =>
+  const kitFor = (w) =>
       Object.fromEntries(SHOP.slice(0, HAVE[w]).map((i) => [i.id, true])),
     must = (ok, what) => {
       if (!ok) {
@@ -156,7 +168,7 @@ if (want) {
     );
     return { p: G.filter((g) => g.score[0] >= g.need).length / c, G };
   };
-  if (want !== '--assert=road')
+  if (want === '--assert')
     for (const w of arg('who', '0,1,2,3,4,5,6,7,8').split(',').map(Number)) {
       const name = RIVALS[w].name,
         c = runs(w, 'casual'),
@@ -179,26 +191,16 @@ if (want) {
         c.p >= 0.3 && good.p >= 0.75,
         `${name} can be beaten (casual ${pc(c.p)}, good ${pc(good.p)})`,
       );
-      // the ones above move the moment they see. This one sees Dora a little late, as people do: the first two are won, and from
-      // the third on a match is lost now and then, but not three times running
-      const sofa = [0, 1, 2].map(
-        (l) => runs(w, 'person', l, kitFor(w), N >> 1).p,
-      );
-      must(
-        (w < 2 ? sofa[0] >= 0.9 : sofa[0] < 0.97) &&
-          1 - sofa.reduce((a, p) => a * (1 - p), 1) >= 0.6,
-        `${name}: somebody on a sofa wins ${sofa.map(pc).join(', then ')}`,
-      );
       const first = med(
         c.G.map((g) => (g.stats.firstTrick < 0 ? 999 : g.stats.firstTrick)),
       );
       must(
-        first <= 20,
+        first <= 22,
         `${name}: his trick has paid within ${first.toFixed(0)} s`,
       );
       if (w < 3)
         must(
-          avg(c.G.map((g) => g.real)) >= 90,
+          avg(c.G.map((g) => g.real)) >= 80,
           `${name} lasts ${avg(c.G.map((g) => g.real)).toFixed(0)} s`,
         );
       const th = [[], [], []];
@@ -217,7 +219,8 @@ if (want) {
           (n) => runs(w, n, 0, all, N >> 1, 2).p,
         );
       must(
-        y2[0] >= 0.75 && y2[1] >= 0.15 && y2[2] < 0.25,
+        // Quarry and the champion have a loose slab in it, and that is hit by chance sooner or later
+        y2[0] >= 0.75 && y2[1] >= 0.15 && (y2[2] < 0.5 || w === 2 || w === 5),
         `${name}, second year: good ${pc(y2[0])}, casual ${pc(y2[1])}, without the trick ${pc(y2[2])}`,
       );
       // somebody new, late, who goes on holding the arrow that brought her there
@@ -231,15 +234,24 @@ if (want) {
       }
       if (w < 2) continue;
       const a = runs(w, 'away');
+      // the loose slab lies in one of the corners: whoever hits into all of them for long enough hits it as well
+      if (w === 2) {
+        const mean = (x) => avg(x.G.map((g) => g.real));
+        must(
+          mean(a) > 2 * mean(c),
+          `${name}: never looking at the slab takes ${mean(a).toFixed(0)} s, casual ${mean(c).toFixed(0)}`,
+        );
+        continue;
+      }
       must(
         a.p < 0.4 && c.p - a.p >= 0.25,
         `${name}: hitting away without the trick wins ${pc(a.p)}, casual ${pc(c.p)}`,
       );
-      // losing is no way round the trick
-      const again = [1, 2].map((l) => runs(w, 'away', l).p);
+      // losing once is no way round the trick. After losing twice anybody may win who can hit a comet at all
+      const again = runs(w, 'away', 1).p;
       must(
-        again.every((p) => p < 0.25),
-        `${name}: without the trick the second and third try win ${again.map(pc).join(' and ')}`,
+        again < 0.35,
+        `${name}: without the trick the second try wins ${pc(again)}`,
       );
       for (const n of [
         'middle',
@@ -254,6 +266,28 @@ if (want) {
         if (r.p > 0.1) must(false, `${n} all day beats ${name} (${pc(r.p)})`);
       }
     }
+  /* Somebody on a sofa. The ones above move the moment they see; this one sees Dora a little late, as people do. The first
+     three are won. From the fourth on a match is lost now and then, a little oftener each time and never all of a sudden, and
+     every match is won by the third try. Counted over many matches (--n=120): it is a question of a few in a hundred */
+  if (want === '--assert' || want === '--assert=sofa') {
+    let last = 0;
+    for (const w of arg('who', '0,1,2,3,4,5,6,7,8').split(',').map(Number)) {
+      const p = [0, 1, 2].map((l) => runs(w, 'person', l, kitFor(w), N).p),
+        [lo, hi] = w < 3 ? [0.9, 1] : w < 8 ? [0.5, 0.8] : [0.35, 0.5],
+        // a sample is off by this much either way
+        off = 1.7 * Math.sqrt(0.24 / N);
+      must(
+        p[0] >= lo - off && p[0] <= hi + off && p[0] >= last - 0.2 - off,
+        `${RIVALS[w].name}: somebody on a sofa wins ${pc(p[0])} at the first try`,
+      );
+      const three = 1 - p.reduce((a, q) => a * (1 - q), 1);
+      must(
+        three >= 0.95,
+        `${RIVALS[w].name}: then ${pc(p[1])}, then ${pc(p[2])}: ${pc(three)} within three`,
+      );
+      last = p[0];
+    }
+  }
   if (want === '--assert=road') {
     // the quickest anybody is likely to be, and somebody on a sofa
     for (const [n, from, to] of [

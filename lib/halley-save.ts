@@ -1,5 +1,5 @@
 // Halley's Backhand: what is kept. A save that makes no sense is thrown away without a word.
-import { LAST, SHOP } from './halley-rivals.js';
+import { HAVE, LAST, PURSE, SHOP } from './halley-rivals.js';
 export const SAVE_KEY = 'halleys-backhand-1';
 export interface Save {
   v: 1;
@@ -37,6 +37,28 @@ export const freshSave = (): Save => ({
 });
 /** what the shelf goes by: once she has been beaten it is all there */
 export const reached = (s: Save) => (s.year > 1 ? LAST + 1 : s.beaten);
+/** the first defeat by somebody new: the crowd puts in what is missing for the cheapest thing on the shelf, so that the second
+ *  try has something new in it */
+export function gift(s: Save, who: number, won: number) {
+  if (who !== s.beaten || s.lost[who]) return 0;
+  const next = SHOP.filter((i) => !s.kit[i.id] && i.after < reached(s)).sort(
+    (a, b) => a.cost - b.cost,
+  )[0];
+  return next ? Math.max(0, next.cost - s.coins - won) : 0;
+}
+/** a save for whoever starts at a later match (1 to 9): what a player has by then */
+export function startAt(s: Save, match: number): Save {
+  const w = Math.max(0, Math.min(LAST, Math.floor(match) - 1));
+  // whoever has been there already goes on from their own
+  if (s.year > 1 || s.beaten >= w) return s;
+  return {
+    ...s,
+    beaten: w,
+    coins: PURSE[w],
+    kit: Object.fromEntries(SHOP.slice(0, HAVE[w]).map((i) => [i.id, true])),
+    lost: {},
+  };
+}
 /** a match is over. True if it was the one at the head of the row */
 export function settle(
   s: Save,

@@ -1,7 +1,7 @@
 // Halley's Backhand: players made of code, for the tests. They act on what is drawn, some time after it was drawn: the ring
 // where it shows, a shadow where there is no ring, a lean, a swell. They never read where the comet will really come down.
 import {
-  BRACE,
+  braceOf,
   NONE,
   PLANT,
   W,
@@ -146,8 +146,9 @@ export const AT: Skill = { ...AWAY, at: true };
 export function bot(seed: number, P: Skill | null) {
   let s = (seed * 7919 + 17) >>> 0;
   const rnd = () => {
-    s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5) | 0;
-    const t = Math.imul(s ^ (s >>> 7), 61 | s) ^ s;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   let id = -1,
@@ -197,6 +198,11 @@ export function bot(seed: number, P: Skill | null) {
       if (pick.z > 0) o.d = true;
     };
     if (g.b.hold?.who === 0) {
+      // a hot one stays on the bat for a while: time to aim for those who were still running
+      if (!chosen && g.b.hold.t >= (P.late ?? 0) / 2) {
+        chosen = true;
+        pick = choose(g);
+      }
       arrows();
       return o;
     }
@@ -222,9 +228,9 @@ export function bot(seed: number, P: Skill | null) {
         far = 9e9;
         brace =
           rnd() < P.brace
-            ? 0.04 + rnd() * (BRACE - 0.12)
+            ? 0.04 + rnd() * (braceOf(g) - 0.12)
             : rnd() < 0.5
-              ? BRACE + 0.1
+              ? braceOf(g) + 0.1
               : 0;
         leave = rnd() < P.leave;
       }

@@ -28,7 +28,13 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import {
-  BRACE,
+  opening,
+  intro,
+  INTRO,
+  HIS,
+  D,
+  aimSpot,
+  braceOf,
   BURST,
   NONE,
   SPLIT,
@@ -149,6 +155,13 @@ export class HalleyScene {
   /** where the mark is: the arrows on the floor leave room for it */ private uAt =
     uniform(new T.Vector2(99, 99));
   private spot: T.Mesh;
+  /** the same ring once more, faint, over whatever stands in front of it: raised stones and Dora do not hide it */ private spot2: T.Mesh;
+  /** Enzo's face in the rings that are his */ private his: T.Mesh;
+  /** his part of the floor, and hers */ private zone: T.Mesh;
+  private uZone = uniform(0);
+  private uZoneC = uniform(new T.Color('#ffd23f'));
+  /** the place to hit, painted on his floor for somebody who has lost to him */ private goal: T.Mesh;
+  private uGoal = uniform(0);
   private mark: T.Mesh;
   private uMark = uniform(0);
   private AM = { x: 0, z: -5, o: 0 };
@@ -401,14 +414,17 @@ export class HalleyScene {
         ),
       ang: N = (positionLocal.x as N).atan(positionLocal.z),
       dash: N = smoothstep(0.35, 0.5, ang.mul(9).sin().mul(0.5).add(0.5)),
-      sm = new T.MeshBasicNodeMaterial({
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -8,
-        polygonOffsetUnits: -8,
-        fog: false,
-      }),
+      ringed = (over: boolean) =>
+        new T.MeshBasicNodeMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: !over,
+          polygonOffset: true,
+          polygonOffsetFactor: -8,
+          polygonOffsetUnits: -8,
+          fog: false,
+        }),
+      sm = ringed(false),
       gold: N = vec3(1.25, 0.72, 0.2);
     // one that takes a dive: broad, orange, in strokes that run round it
     const run: N = smoothstep(
@@ -419,13 +435,7 @@ export class HalleyScene {
     const outer: N = band(
         u.uReach.add(u.uFar.mul(0.14)),
         float(0.09).add(u.uHeavy.mul(0.1)).add(u.uFar.mul(0.2)),
-      ).mul(
-        mix(
-          mix(float(1), dash, max(u.uMate, u.uOut)),
-          run.mul(0.9).add(0.1),
-          u.uFar,
-        ),
-      ),
+      ).mul(mix(mix(float(1), dash, u.uOut), run.mul(0.9).add(0.1), u.uFar)),
       mid: N = smoothstep(u.uGold.add(0.02), u.uGold, d).mul(
         mix(float(0.3), float(0.9), u.uGo),
       ),
@@ -445,7 +455,11 @@ export class HalleyScene {
       ).mul(0.5),
       lit: N = max(max(outer, mid), max(close, max(twin, call)));
     sm.colorNode = mix(
-      mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), max(u.uMate, u.uOut)),
+      mix(
+        mix(vec3(0.78, 0.9, 1.1), vec3(0.42, 0.5, 0.62), u.uOut),
+        vec3(1.25, 0.86, 0.08),
+        u.uMate,
+      ),
       mix(gold, vec3(1.3, 0.36, 0.04), u.uFar),
       max(
         max(max(mid.mul(u.uGo), call), smoothstep(1.4, 1.5, u.uHeavy)),
@@ -462,6 +476,101 @@ export class HalleyScene {
     this.spot = new T.Mesh(new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), sm);
     this.spot.renderOrder = 2;
     S.add(this.spot);
+    {
+      const m = ringed(true);
+      m.colorNode = sm.colorNode;
+      m.opacityNode = (sm.opacityNode as N).mul(0.34);
+      this.spot2 = new T.Mesh(this.spot.geometry, m);
+      this.spot2.renderOrder = 4;
+      S.add(this.spot2);
+      // his face, cut out of his tile on the shelf
+      const c = document.createElement('canvas'),
+        im = new Image();
+      c.width = c.height = 128;
+      const tx = new T.CanvasTexture(c);
+      tx.colorSpace = T.SRGBColorSpace;
+      im.onload = () => {
+        const s = im.height;
+        c.getContext('2d')!.drawImage(
+          im,
+          s * 5.06,
+          s * 0.01,
+          s * 0.72,
+          s * 0.72,
+          0,
+          0,
+          128,
+          128,
+        );
+        tx.needsUpdate = true;
+      };
+      im.src = '/halley/shelf.webp';
+      const f = new T.MeshBasicNodeMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        }),
+        r: N = length(uv().sub(0.5)).mul(2);
+      f.colorNode = mix(
+        texture(tx, uv()).rgb.mul(0.95),
+        vec3(1.25, 0.86, 0.08),
+        smoothstep(0.86, 0.9, r),
+      );
+      f.opacityNode = smoothstep(1, 0.96, r).mul(this.uMate);
+      this.his = new T.Mesh(new T.PlaneGeometry(1, 1), f);
+      this.his.renderOrder = 5;
+      this.his.visible = false;
+      S.add(this.his);
+      const z = new T.MeshBasicNodeMaterial({
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -5,
+          polygonOffsetUnits: -5,
+        }),
+        e: N = max(abs(uv().x.sub(0.5)), abs(uv().y.sub(0.5))).mul(2);
+      z.colorNode = this.uZoneC;
+      z.opacityNode = mix(float(0.55), float(1), smoothstep(0.93, 0.96, e)).mul(
+        this.uZone,
+      );
+      this.zone = new T.Mesh(
+        new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+        z,
+      );
+      this.zone.renderOrder = 1;
+      this.zone.visible = false;
+      S.add(this.zone);
+      // the same target as on Quarry's slab
+      const t = new T.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -7,
+        polygonOffsetUnits: -7,
+      });
+      t.colorNode = mix(
+        vec3(0.95, 0.98, 1.05),
+        vec3(1.1, 0.24, 0.03),
+        max(
+          smoothstep(0.5, 0.54, r).mul(smoothstep(0.84, 0.8, r)),
+          smoothstep(0.28, 0.24, r),
+        ),
+      );
+      t.opacityNode = smoothstep(1, 0.97, r)
+        .mul(time.mul(7).sin().mul(0.1).add(0.88))
+        .mul(this.uGoal);
+      this.goal = new T.Mesh(
+        new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+        t,
+      );
+      this.goal.scale.set(2.7, 1, 2.1);
+      this.goal.renderOrder = 2;
+      this.goal.visible = false;
+      S.add(this.goal);
+    }
     const am = new T.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
@@ -869,9 +978,17 @@ export class HalleyScene {
       fx.ring(e.x!, 0.1, g.r.z, 0.5, 2.6, 0.4, 0.9, 0.12, '#e6f0ff');
     else if (e.type === 'trick' || e.type === 'heron')
       fx.ring(g.r.x, 0.1, g.r.z, 0.5, 5, 0.55, 1, 0.14, '#e6f0ff');
-    else if (e.type === 'once') {
-      this.shake(0.4);
-      fx.ring(b.x, b.y, b.z, 0.5, 5, 0.4, 1, 0.12, '#cfe0ff', 1.3, 'camera');
+    else if (e.type === 'crack' || e.type === 'thrown' || e.type === 'burn') {
+      // what she has bought is felt: a ring from the bat that did it, and he is in the middle of it
+      const hue = e.type === 'burn' ? '#ff7a2a' : '#a9d4ff';
+      this.shake(1);
+      this.zoom(-2.4);
+      this.flash = Math.max(this.flash, 0.3);
+      fx.ring(e.x!, 1.2, e.z!, 0.5, 6, 0.45, 1, 0.24, hue, 1.5, 'camera');
+      fx.ring(e.x!, 0.1, e.z!, 0.4, 5, 0.4, 1, 0.2, hue);
+      fx.chip(e.x!, e.z!, 22, 0.2, 6, 7);
+      fx.puff(e.x!, 0.3, e.z!, 18, 0.6, 6);
+      if (e.type === 'burn') fx.spark(e.x!, 1, e.z!, 60, 15, { d: 0.8 });
     } else if (e.type === 'strain') this.shake(0.4);
     else if (e.type === 'dent') {
       C.wave(e.x!, e.z!, 0.16 + u * 0.2, 12, 1.2, 0.9);
@@ -1264,7 +1381,7 @@ export class HalleyScene {
       this.uGo.value +=
         ((d <= goldOf(g) ? 1 : 0) - this.uGo.value) * (1 - Math.exp(-30 * dt));
       this.uHigh.value = inc.high ? 0.6 + 0.4 * Math.sin(now * 14) : 0;
-      this.uHeavy.value = heavy ? (left < BRACE ? 1.6 : 0.45) : 0;
+      this.uHeavy.value = heavy ? (left < braceOf(g) ? 1.6 : 0.45) : 0;
       this.uMate.value = inc.mate ? 1 : 0;
       this.uFar.value = inc.far && !inside ? 1 : 0;
       const out = Math.abs(q.x) > W + 0.25;
@@ -1272,14 +1389,55 @@ export class HalleyScene {
       this.uT.value =
         left < 0.75 && !inc.mate && !out ? reachOf(g) + left * 2.6 : 0;
       this.uShow.value = inc.dark ? clamp(1 - (left - 0.3) / 0.12, 0, 1) : 1;
+      this.spot2.position.copy(this.spot.position);
+      this.his.position.set(q.x, 0.55, q.z);
+      this.his.quaternion.copy(this.cam.quaternion);
+      this.his.scale.setScalar(1.15);
+    }
+    this.spot2.visible = this.spot.visible;
+    this.his.visible = this.spot.visible && !!inc?.mate;
+    {
+      // the first serve of a match with Enzo in it: her part of the floor, then his. After that his stays, faintly
+      const t =
+          intro(g) && g.state === 'serve'
+            ? g.st < INTRO / 2
+              ? 1
+              : g.st < INTRO
+                ? 2
+                : 0
+            : 0,
+        to =
+          g.e.mode === 'mate' && this.view === 'play'
+            ? t === 1
+              ? 0.42
+              : t
+                ? 0.6
+                : 0.13
+            : 0,
+        hers = t === 1;
+      this.uZone.value += (to - this.uZone.value) * (1 - Math.exp(-14 * dt));
+      this.zone.visible = this.uZone.value > 0.02;
+      this.uZoneC.value.set(hers ? '#eef4ff' : '#ffc928');
+      this.zone.position.set(0, 0.085, hers ? 3.55 : (HIS + D) / 2 + 0.1);
+      this.zone.scale.set(W * 2, 1, hers ? 5.9 : D - HIS + 0.2);
+    }
+    {
+      // the place to hit, for as long as his habit leaves it open
+      const w = opening(g),
+        on = w && g.show && alive && this.view === 'play' ? 1 : 0;
+      if (w && on) {
+        const t = aimSpot(w);
+        this.goal.position.set(t.x, 0.08, t.z);
+      }
+      this.uGoal.value +=
+        (on - this.uGoal.value) * (1 - Math.exp(-(on ? 16 : 12) * dt));
+      this.goal.visible = this.uGoal.value > 0.02;
     }
     const aiming =
         (inc &&
           (p.st === 'run'
             ? p.set
-            : !!g.kit.boots &&
-              !g.sprung &&
-              (p.st === 'dive' || p.st === 'lie'))) ||
+            : !!g.kit.boots && (p.st === 'dive' || p.st === 'lie'))) ||
         (b.hold?.who === 0 && !b.hold.crush) ||
         (g.state === 'serve' && g.side === 0 && this.view === 'play'),
       t = shot(g, inp),
@@ -1297,7 +1455,10 @@ export class HalleyScene {
     this.uTip.value +=
       ((aiming &&
       g.state === 'rally' &&
-      (t.slab || (this.hints && t.a.x === weak.x && t.a.z === weak.z))
+      (t.slab ||
+        // with him on the floor every smash is the right one
+        (g.r.out && t.sm) ||
+        (this.hints && t.a.x === weak.x && t.a.z === weak.z))
         ? 1
         : 0) -
         this.uTip.value) *
@@ -1449,6 +1610,12 @@ export class HalleyScene {
         comet.position.z,
       );
       this.pot.scale.set(s * 2, s, 1);
+      // never up behind the score
+      const at = (y: number) =>
+          this.project(this.pot.position.x, y, this.pot.position.z).y,
+        y = this.pot.position.y,
+        k = at(y);
+      if (k < 0.2) this.pot.position.y -= (0.2 - k) / (at(y - 1) - k);
     }
     this.camera(g, dt, hot, alive);
     this.usher(g);
@@ -1544,6 +1711,10 @@ export class HalleyScene {
         this.pot,
         this.tail.mesh,
         this.spot,
+        this.spot2,
+        this.his,
+        this.zone,
+        this.goal,
         this.mark,
         this.wake,
         this.way,
@@ -1712,6 +1883,10 @@ export class HalleyScene {
     if (!this.played)
       this.parts.push(
         this.spot,
+        this.spot2,
+        this.his,
+        this.zone,
+        this.goal,
         this.mark,
         this.tail.mesh,
         this.wake,
@@ -1817,6 +1992,10 @@ export class HalleyScene {
         this.pot,
         this.tail.mesh,
         this.spot,
+        this.spot2,
+        this.his,
+        this.zone,
+        this.goal,
         this.mark,
         this.wake,
         this.way,

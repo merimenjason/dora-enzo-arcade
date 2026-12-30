@@ -164,6 +164,7 @@ export class Actors {
     sw: 9,
     sd: 1,
     save: false,
+    /** the corner he waits in */ corner: 1 as -1 | 1,
     foot: 0,
     x: 7.4,
     z: 4.2,
@@ -342,7 +343,7 @@ export class Actors {
       H.sqv -= 9;
       H.earV += 14;
       F.sqv += 9;
-    } else if (e.type === 'once') F.act = 0.15;
+    } else if (e.type === 'crack' || e.type === 'thrown') F.sqv += 18;
     else if (e.type === 'enzo') this.N.save = e.how === 'save';
     else if (e.type === 'tangle' || e.type === 'topple') F.sqv += 8;
     else if (e.type === 'dive') {
@@ -906,8 +907,11 @@ export class Actors {
       cheer = 0;
     } // at the last he puts his shoulder to her back
     else if (e.mode === 'mate') {
-      ex = 1.6 - g.p.x * 0.35;
-      ez = 7.7;
+      // in a corner of his own part of the floor, the one that is not hers just now: never on her ring, never before her
+      const ring = f?.by === 1 && !f.mate ? f.x1 : g.p.x;
+      if (Math.abs(ring) > 0.7) N.corner = ring > 0 ? -1 : 1;
+      ex = N.corner * 3.9;
+      ez = 7.9;
       y = 0;
       if (f?.mate && g.state === 'rally') {
         ex = f.x1;
@@ -1087,7 +1091,11 @@ export class Actors {
       14,
     );
     to('wind', r.plan?.kind === 'backhand' && mine ? 1 : 0, 7);
-    to('split', r.split >= SPLIT ? 1 : r.split * 0.35, 9);
+    to(
+      'split',
+      r.split >= SPLIT || (r.out && has(g, 'gap')) ? 1 : r.split * 0.35,
+      9,
+    );
     to('lifted', r.plan?.kind === 'drop' && mine ? 1 : 0, 14);
     to('lean', r.lean, 10);
     to('guess', r.guess, 9);
@@ -1161,6 +1169,19 @@ export class Actors {
       rx -= P.topple * 1.55;
       rz += Math.sin(now * 5) * 0.3 * P.topple;
       y += P.topple * 0.5;
+    }
+    // out of it: flat, and seeing stars, until her next one has come down
+    if (r.out && r.st === 'down') {
+      P.daze = 1;
+      if (Math.random() < adt * 26) {
+        const a = now * 5 + Math.floor(Math.random() * 3) * (TAU / 3);
+        fx.spark(x + Math.cos(a) * 0.9, 1.9, z + Math.sin(a) * 0.5, 1, 0.4, {
+          d: 0.5,
+          g: 0,
+          r: 0.13,
+          h: 0.4,
+        });
+      }
     }
     if (r.st === 'dazed') {
       rz = Math.sin(now * 26) * 0.18;

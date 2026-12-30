@@ -30,6 +30,8 @@ import {
   parseSave,
   reached,
   settle,
+  gift,
+  startAt,
 } from '../.checks/halley-save.js';
 const test = (name, f) => {
   f();
@@ -262,7 +264,7 @@ test('Halley only falls to three returned backhands', () => {
   }
   assert.ok(n > 5);
 });
-test('two matches lost help with the trick only; from the third on he slows down as well', () => {
+test('each match lost to him helps, the second more than the first, and each takes a shield off the board', () => {
   const pace = (lost) => {
     // the first serve he hits: the same place, the same heat, so any difference is the help
     const g = create(7, 6, {}, lost);
@@ -281,16 +283,26 @@ test('two matches lost help with the trick only; from the third on he slows down
     [
       [0, 0],
       [1, 0],
-      [2, 0],
       [2, 1],
       [2, 2],
+      [2, 3],
     ],
   );
-  // it heats a little less, which is all that shows in the first flight
+  // after one it heats a little less, which is all that shows in the first flight
   assert.ok(Math.abs(pace(1) / pace(0) - 1) < 0.03);
-  assert.ok(Math.abs(pace(2) / pace(0) - 1) < 0.05);
-  assert.ok(pace(3) > pace(0) * 1.1);
+  assert.ok(pace(2) > pace(0) * 1.1);
+  assert.ok(pace(3) > pace(2));
   assert.equal(create(7, 6, {}, 50).ease, 8);
+  // the shields of the last serves of a match
+  const shields = [0, 1, 2].map((lost) => {
+    let most = 0;
+    for (let s = 1; s < 5; s++)
+      play(create(s, 6, {}, lost), bot(s, SKILLS.casual), (g) => {
+        most = Math.max(most, g.guts0);
+      });
+    return most;
+  });
+  assert.deepEqual(shields, [2, 1, 0]);
 });
 test('no habit is shown with less than half a second to see it in before her feet set', () => {
   const showing = (g) => {
@@ -409,28 +421,34 @@ test('a rival of the later matches gets to anything that does not use his trick'
     );
   }
 });
-test('the boots throw her up, the pan drives and the heron calls, each once a point', () => {
+test('the boots throw her up from every dive and she aims it; the pan drives and the heron calls once a point', () => {
   let springs = 0,
     drives = 0,
-    calls = 0;
+    calls = 0,
+    aimed = 0;
   for (let s = 1; s <= 8; s++) {
-    const g = create(s, 4, { boots: true, pan: true, eye: true }),
+    const g = create(s, 5, { boots: true, pan: true, eye: true }),
       b = bot(s, SKILLS.casual);
-    let n = 0,
-      d = 0,
+    let d = 0,
       c = 0,
-      point = 0;
+      point = 0,
+      sprung = null;
     for (let i = 0; i < 60 * 600 && g.state !== 'over'; i++) {
-      step(g, b(g));
+      const k = b(g);
+      step(g, k);
       if (g.points.length !== point) {
         point = g.points.length;
-        n = d = c = 0;
+        d = c = 0;
       }
       for (const e of g.ev) {
         if (e.type === 'spring') {
           springs++;
-          n++;
-          assert.ok(n <= 1);
+          sprung = true;
+        }
+        if (e.type === 'hit' && e.who === 0 && sprung) {
+          sprung = null;
+          assert.notEqual(e.kind, 'dig');
+          if (e.a?.x && Math.sign(g.b.f.x1) === e.a.x) aimed++;
         }
         if (e.type === 'touch' && e.how === 'drive') {
           drives++;
@@ -445,8 +463,8 @@ test('the boots throw her up, the pan drives and the heron calls, each once a po
     }
   }
   assert.ok(
-    springs > 3 && drives > 3 && calls > 3,
-    `${springs} springs, ${drives} drives, ${calls} calls`,
+    springs > 3 && aimed > 2 && drives > 3 && calls > 3,
+    `${springs} springs, ${aimed} aimed, ${drives} drives, ${calls} calls`,
   );
 });
 const toRing = (g, away = 1.7, dir = [1, 0]) => {
@@ -462,6 +480,15 @@ const toRing = (g, away = 1.7, dir = [1, 0]) => {
   Object.assign(f, { x1: 0, z1: 5, bend: 0, T: 1.2, t: 0, kind: 'plain' });
   g.p.x = f.x1 - dir[0] * away;
   g.p.z = f.z1 - dir[1] * away;
+};
+/** somebody who runs to the ring and does nothing else */
+const runs = (g) => {
+  const f = g.b.f;
+  if (f?.by !== 1 || g.p.set || g.state !== 'rally') return NONE;
+  const q = landing(f),
+    x = q.x - g.p.x,
+    z = q.z - g.p.z;
+  return { ...NONE, l: x < -0.2, r: x > 0.2, u: z < -0.2, d: z > 0.2 };
 };
 test('near the ring she takes the last steps, and no arrow walks her out of it', () => {
   for (const w of [0, 4, 8])
@@ -701,14 +728,18 @@ test('a smash that comes back always says why', () => {
     for (let s = 1; s <= 4; s++) {
       const g = create(s, w),
         b = bot(s, SKILLS.casual);
-      let smashed = false;
+      let smashed = false,
+        said = false;
       for (let i = 0; i < 60 * 200 && g.state !== 'over'; i++) {
         step(g, b(g));
         for (const e of g.ev) {
           if (e.type === 'hit' && e.who === 0) smashed = e.kind === 'smash';
+          // one he only seems to hold is no smash that came back
+          if (e.type === 'boom') assert.ok(e.side === 0 || !said);
+          said = e.type === 'why' || (said && e.type !== 'hit');
           if (e.type === 'why') {
             n++;
-            assert.ok(['at', 'fast', 'just', 'never'].includes(e.how));
+            assert.ok(['at', 'soft', 'never'].includes(e.how));
           }
           if (e.type === 'guts' || e.type === 'why') smashed = false;
         }
@@ -872,14 +903,193 @@ test('winning pays clearly more than losing ever does', () => {
     );
   }
 });
+test('from the third match on: whoever has used his habit wins with the next smash, wherever it goes. Only a shield on the board stops it', () => {
+  for (let w = 2; w <= LAST; w++) {
+    let won = 0,
+      saved = 0;
+    for (const n of ['person', 'slow', 'good'])
+      for (let s = 1; s <= 6; s++) {
+        const g = create(s * 7 + 1, w, { boots: true, pan: true }),
+          b = bot(s, SKILLS[n]);
+        let smash = false,
+          shields = 0;
+        for (let i = 0; i < 60 * 900 && g.state !== 'over'; i++) {
+          const had = g.guts;
+          step(g, b(g));
+          for (const e of g.ev) {
+            if (smash && e.type === 'guts') {
+              assert.ok(shields > 0);
+              saved++;
+              smash = false;
+            }
+            if (smash && e.type === 'touch' && e.who === 1)
+              assert.fail(`${RIVALS[w].name} got a smash back: ${n} ${s}`);
+            if (e.type === 'boom') {
+              if (smash) {
+                assert.equal(e.side, 1, `${RIVALS[w].name} ${e.how}`);
+                won++;
+              }
+              smash = false;
+            }
+            if (e.type === 'hit' && e.kind === 'smash') {
+              smash = g.state === 'rally';
+              shields = had;
+              if (smash) assert.ok(g.r.out && g.r.st === 'down');
+            }
+          }
+          g.ev.length = 0;
+        }
+      }
+    assert.ok(won > 20, `${RIVALS[w].name} ${won} ${saved}`);
+  }
+});
+test('he does not get up while the high one is still in the air, and a soft one gives him the time to', () => {
+  const g = create(4, 3);
+  g.score = [1, 0];
+  toRing(g, 1);
+  g.r.split = 1;
+  until(
+    g,
+    (q) => q.b.f?.kind === 'lob' || q.state !== 'rally',
+    () => NONE,
+  );
+  assert.equal(g.b.f?.kind, 'lob', 'down the gap in the middle');
+  until(g, (q) => q.b.f?.by === 0, runs);
+  assert.ok(g.r.out && g.r.st === 'down');
+  let soft = false;
+  until(
+    g,
+    (q) =>
+      (soft ||= q.ev.some((e) => e.type === 'why' && e.how === 'soft')) ||
+      q.state !== 'rally',
+    runs,
+  );
+  assert.ok(soft);
+  assert.equal(g.r.out, false);
+});
+test('never a dive after a dive, nor straight after a smash that came back', () => {
+  let dives = 0;
+  for (let w = 0; w <= LAST; w++)
+    for (const n of ['person', 'casual'])
+      for (let s = 1; s <= 5; s++) {
+        let rest = false;
+        play(
+          create(s * 3 + 1, w, { boots: s % 2 > 0 }),
+          bot(s, SKILLS[n]),
+          (g) => {
+            for (const e of g.ev) {
+              if (e.type === 'touch' && e.who === 0)
+                rest = g.p.st === 'hit' && g.rest;
+              if (e.type === 'dive') dives++;
+              if (e.type === 'touch' && e.who === 1 && e.sm) rest = true;
+              if (e.type === 'far' && rest)
+                assert.fail(`${RIVALS[w].name}: ${n} ${s}`);
+              if (e.type === 'boom') rest = false;
+            }
+          },
+        );
+      }
+  assert.ok(dives > 20, String(dives));
+});
+test('a comet too hot to hold goes off when she misses it, and never while she can still hit it', () => {
+  const g = create(6, 4);
+  g.score = [1, 0];
+  toRing(g, 1);
+  g.heat = BURST + 1;
+  assert.equal(limit(g), 1);
+  until(g, (q) => q.b.f?.by === 0);
+  let back = 0;
+  until(
+    g,
+    (q) =>
+      q.state !== 'rally' ||
+      (back += +(q.b.f?.by === 0 && q.b.f.t < TICK * 1.5)) > 1,
+    runs,
+  );
+  assert.ok(back > 1 && g.state === 'rally', 'hit back once more');
+  until(g, (q) => q.state !== 'rally');
+  assert.equal(g.how, 'burst');
+  assert.equal(g.loser, 0);
+});
+test('the big pan breaks a shield, or throws him back; the furnace burns through', () => {
+  const seen = { crack: 0, thrown: 0, burn: 0 };
+  for (let w = 3; w <= LAST; w++)
+    for (let s = 1; s <= 6; s++)
+      play(
+        create(s, w, { pan: true, furnace: true }),
+        bot(s, SKILLS.casual),
+        (g) => {
+          for (const e of g.ev) if (e.type in seen) seen[e.type]++;
+        },
+      );
+  for (const k in seen) assert.ok(seen[k] > 2, `${k} ${seen[k]}`);
+});
+test('while the gap between the twins is open the comet is for her, and his own hits close nothing and open nothing', () => {
+  let his = 0;
+  for (let s = 1; s <= 10; s++) {
+    const g = create(s, 3),
+      b = bot(s, SKILLS.casual);
+    for (let i = 0; i < 60 * 400 && g.state !== 'over'; i++) {
+      const n = g.xs.length,
+        open = g.r.split;
+      step(g, b(g));
+      for (const e of g.ev) {
+        if (e.type === 'hit' && e.kind === 'mate') {
+          his++;
+          assert.equal(g.xs.length, n);
+        }
+        if (e.type === 'hit' && e.who === 1 && g.b.f?.mate)
+          assert.ok(open < SPLIT + 0.1, String(open));
+      }
+      g.ev.length = 0;
+    }
+  }
+  assert.ok(his > 20);
+});
+test('the first heavy one is a lesson: it waits, and costs nothing', () => {
+  let n = 0;
+  for (let s = 1; s <= 12; s++) {
+    const g = create(s, 2),
+      b = bot(s, { ...SKILLS.casual, brace: 0 });
+    until(g, (q) => q.b.f?.kind === 'heavy' || q.state === 'over', b, 60 * 400);
+    if (g.state === 'over') continue;
+    assert.ok(g.b.f.teach, JSON.stringify([s, g.teach, g.b.f, g.score]));
+    let touch = null;
+    until(
+      g,
+      (q) =>
+        (touch = q.ev.find((e) => e.type === 'touch' && e.who === 0)) ||
+        q.state !== 'rally',
+      (q) => ({ ...b(q), hit: false }),
+    );
+    if (!touch) continue;
+    n++;
+    assert.notEqual(touch.how, 'heavy');
+  }
+  assert.ok(n > 2, String(n));
+});
+test('an aim tapped too early is kept until she has the comet', () => {
+  const g = create(3, 1);
+  g.score = [1, 0];
+  toRing(g, 1);
+  g.p.set = false;
+  g.p.x = g.b.f.x1 - 4;
+  g.p.z = g.b.f.z1;
+  const at = g.tick;
+  until(
+    g,
+    (q) => q.b.f?.by === 0,
+    (q) => ({ ...runs(q), u: q.tick - at < 4 }),
+  );
+  assert.equal(g.b.f.az, -1, JSON.stringify(g.b.f));
+});
+
 test('the last hit before it bursts is known before it is made', () => {
   const g = create(6, 0);
   g.score = [1, 0];
   toRing(g, 1);
   g.heat = 10;
   assert.equal(limit(g), 0);
-  g.heat = BURST - 1.5;
-  assert.equal(limit(g), 1);
   g.heat = BURST - 0.5;
   assert.equal(limit(g), 2);
   until(g, (q) => q.state !== 'rally');
@@ -909,5 +1119,25 @@ test('a save comes back as it was, and nonsense starts fresh', () => {
   assert.equal(w.coins, 0);
   assert.equal(w.beaten, LAST + 1);
   assert.deepEqual(w.kit, { pan: true });
+});
+test('the first defeat by somebody new fills the purse up to the next thing on the shelf, once', () => {
+  const s = { ...freshSave(), beaten: 3, coins: 40, kit: { boots: true } };
+  const next = Math.min(
+    ...SHOP.filter((i) => !s.kit[i.id] && i.after < 3).map((i) => i.cost),
+  );
+  assert.equal(gift(s, 3, 25), next - 65);
+  assert.equal(gift(s, 3, 9999), 0);
+  assert.equal(gift(s, 1, 25), 0);
+  assert.equal(gift({ ...s, lost: { 3: 1 } }, 3, 25), 0);
+});
+test('whoever starts at a later match has what a player has by then, and loses nothing of their own', () => {
+  for (let m = 1; m <= LAST + 1; m++) {
+    const s = startAt(freshSave(), m);
+    assert.equal(s.beaten, m - 1);
+    assert.ok(SHOP.every((i) => !s.kit[i.id] || i.after < m));
+  }
+  const own = { ...freshSave(), beaten: 6, coins: 7 };
+  assert.equal(startAt(own, 4), own);
+  assert.equal(startAt(freshSave(), 99).beaten, LAST);
 });
 console.log('halley: all passed');

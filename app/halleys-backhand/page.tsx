@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   limit,
-  BRACE,
+  braceOf,
+  intro,
+  INTRO,
   NONE,
   TICK,
   create,
@@ -25,7 +27,9 @@ import {
   nextYear,
   parseSave,
   reached,
+  gift,
   settle,
+  startAt,
   type Save,
 } from '@/lib/halley-save';
 import { AWAY, LATE, LAZY, SKILLS, bot as makeBot } from '@/lib/halley-bot';
@@ -118,12 +122,21 @@ const slabTip = (g: Game) => {
       .replace(' Down', ' down');
   return t ? `${t}: the loose slab` : 'Straight ahead: the loose slab';
 };
-/** why a clean smash came back */
+/** one that came back: what to do next time */
 const WHY: Record<string, string> = {
   at: 'RIGHT AT HIM! AIM AWAY',
-  fast: 'GOT THERE IN TIME!',
-  just: 'JUST REACHED IT!',
-  never: 'NOTHING GETS PAST HER!',
+  soft: 'TOO SOFT! SPACE: SMASH',
+  never: 'ONLY HER BACKHAND IS LEFT',
+};
+/** his own habit has put him on the floor, and up it goes: this is the moment */
+const NOW: Record<string, string> = {
+  through: 'THE LADDER IS BROKEN',
+  dazzle: 'SHE SEES NOTHING',
+  topple: 'HE FELL OVER',
+  beach: 'SHE IS STUCK',
+  tangle: 'LEGS IN A KNOT',
+  kick: 'SLAB IN THE FACE',
+  slip: 'SLIPPED',
 };
 /** what to do about the habit he is showing now */
 const tipOf = (g: Game) =>
@@ -217,7 +230,7 @@ const PAY =
     'Every hit adds to the number. It pays a third now, the rest if you win the match',
   HOT = [
     '',
-    'Too hot: if he hits it again, it bursts on your side',
+    'Too hot: whoever misses it now is blown away',
     'Too hot: hit it once more and it bursts on his side',
   ];
 
@@ -301,6 +314,7 @@ export default function Page() {
     popId = useRef(0),
     shown = useRef(0),
     done = useRef<Record<string, number>>({}),
+    /** what his habit has just done to him */ fell = useRef(''),
     snaps = useRef<{ g: Game; n: number }[]>([]),
     inputs = useRef<Input[]>([]),
     floor = useRef<number[][] | null>(null),
@@ -462,11 +476,23 @@ export default function Page() {
           done.current[k] = (done.current[k] ?? 0) + 1;
         };
       for (const e of evs) {
+        if (e.type in NOW) fell.current = e.type;
         if (e.type === 'ready') {
           floor.current = scene.current?.floor() ?? null;
           snaps.current = [];
           inputs.current = [];
           setSaves([g.guts, g.guts0]);
+          fell.current = '';
+          if (intro(g)) {
+            // whose ball is whose, before anything flies
+            const at = (t: number, text: string, z: number) =>
+              window.setTimeout(() => {
+                if (game.current === g && scr.current === 'play')
+                  say(text, 0, 0.4, z);
+              }, t);
+            at(60, 'YOUR BALLS', 4.2);
+            at(INTRO * 500 + 40, 'ENZO’S BALLS', 7.6);
+          }
           if (e.match) shout('MATCH POINT');
           else if (g.guts0 && !did0('guts') && saveR.current.hints) {
             did('guts');
@@ -538,14 +564,19 @@ export default function Page() {
         else if (e.type === 'early') say('TOO SOON', p.x, 3, p.z);
         else if (e.type === 'enzo' && e.how === 'save')
           say('ENZO!', e.x!, 2.8, e.z!);
-        else if (e.type === 'high') did('high');
-        else if (e.type === 'again') shout('TRY AGAIN!');
+        else if (e.type === 'high') {
+          did('high');
+          if (g.r.out && e.how !== 'save' && NOW[fell.current])
+            shout(`${NOW[fell.current]}! SMASH!`);
+        } else if (e.type === 'again') shout('TRY AGAIN!');
         else if (e.type === 'touch' && e.how === 'flop') did('flop');
         else if (e.type === 'guts') {
           setSaves([g.guts, g.guts0]);
           // spent: what comes now is hers to put away
           shout(
-            `LAST-DITCH SAVE! ${['NONE', 'ONE', 'TWO'][g.guts] ?? g.guts} LEFT`,
+            e.sm
+              ? 'LAST-DITCH SAVE! SMASH AGAIN'
+              : 'LAST-DITCH SAVE! NOW SMASH IT',
           );
         } else if (e.type === 'why')
           say(
@@ -561,7 +592,12 @@ export default function Page() {
         } else if (e.type === 'kick') setTip('');
         else if (e.type === 'far' && e.how === 'teach')
           setTip('Too far to run. Space: she dives');
-        else if (e.type === 'once') say('ONCE! ONE MORE!', r.x, 3.8, r.z);
+        else if (e.type === 'spring') say('SPRING!', p.x, 2.6, p.z);
+        else if (e.type === 'crack') {
+          setSaves([g.guts, g.guts0]);
+          shout('BIG PAN! ONE SAVE LESS');
+        } else if (e.type === 'thrown') shout('BIG PAN! KNOCKED BACK');
+        else if (e.type === 'burn') shout('FURNACE BAT! STRAIGHT THROUGH');
         else if (e.type === 'heron') say('SHOW ME!', p.x, 3, p.z);
         else if (e.type === 'wind') say('PLAY IT AGAIN!', 0, 4, 2);
         else if (e.type === 'trick') {
@@ -577,8 +613,9 @@ export default function Page() {
           if (did0('touch') > 2 && e.a && (e.a.x || e.a.z) && chose.current)
             did('aimed');
         } else if (e.type === 'hit' && e.who === 1 && limit(g)) {
-          // the last safe moment, in words
-          shout(limit(g) === 2 ? 'ONE MORE HIT BURSTS IT!' : 'WIN IT NOW!');
+          // the last moment, in words
+          if (limit(g) === 2) shout('ONE MORE HIT BURSTS IT!');
+          else if (g.hot === 1) shout('TOO HOT! DO NOT MISS IT');
           if (saveR.current.hints && !did0(`hot${limit(g)}`)) {
             did(`hot${limit(g)}`);
             setTip(HOT[limit(g)]);
@@ -586,13 +623,15 @@ export default function Page() {
         } else if (e.type === 'over' && !paid.current) {
           paid.current = true;
           const win = !!e.win,
+            extra = win ? 0 : gift(saveR.current, g.who, g.won),
+            won = g.won + extra,
             first = win && g.who >= saveR.current.beaten;
           setCard(
             (cardR.current = {
               win,
               us: g.score[0],
               them: g.score[1],
-              won: g.won,
+              won,
               who: g.who,
               first,
             }),
@@ -610,7 +649,7 @@ export default function Page() {
               s,
               g.who,
               win,
-              g.won,
+              won,
               Math.max(...g.points.map((q) => q.hits)),
             );
           });
@@ -648,6 +687,8 @@ export default function Page() {
     if (q.has('beaten')) s0.beaten = Number(q.get('beaten'));
     if (q.has('coins')) s0.coins = Number(q.get('coins'));
     if (q.has('year')) s0.year = Number(q.get('year'));
+    if (q.has('match'))
+      Object.assign(s0, startAt(s0, Number(q.get('match')) || 1));
     saveR.current = s0;
     setSave(s0);
     setPurse(s0.coins);
@@ -881,9 +922,16 @@ export default function Page() {
             left = f.T - f.t,
             d = Math.hypot(p.x - g.p.x, p.z - g.p.z),
             heavy = f.kind === 'heavy' || f.kind === 'backhand';
-          if (f.high && !g.p.smash && (D.smash ?? 0) < 4) c = 'SPACE smash';
-          else if (heavy && (D.brace ?? 0) < 5 && !g.p.brace)
-            c = left < BRACE ? 'SPACE! brace' : 'WAIT';
+          if (f.high && !g.p.smash && ((D.smash ?? 0) < 4 || g.r.out))
+            c = 'SPACE smash';
+          else if (
+            heavy &&
+            (D.brace ?? 0) < 5 &&
+            !g.p.brace &&
+            // first she has to be there
+            (g.p.set || d <= reachOf(g))
+          )
+            c = left < braceOf(g) ? 'SPACE! brace' : 'WAIT';
           else if (
             // as long as a dive is what it takes: that is worth saying every time
             f.far &&
@@ -1504,6 +1552,13 @@ export default function Page() {
                   ).tip
                 }
                 .
+                {card.who > 0 && (save.lost[card.who] ?? 0) < 3 && (
+                  <small>
+                    {card.who === 2
+                      ? ' Next time he has one save less.'
+                      : ' Next time: a target on the floor, one save less.'}
+                  </small>
+                )}
               </>
             )}
           </p>

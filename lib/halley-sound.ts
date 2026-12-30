@@ -502,10 +502,20 @@ export class HalleySound {
         T(620, 1500, 0.1, 0.16, { a: 0.01, wet: 0.5 });
         T(1500, 900, 0.22, 0.16, { t: t + 0.1, wet: 0.6 });
         break;
-      case 'once':
-        [19, 17, 19, 22].forEach((n, i) =>
-          T(note(n), note(n), 0.16, 0.14, { t: t + i * 0.07, wet: 0.6 }),
-        );
+      case 'crack':
+      case 'thrown':
+        // the pan: a gong, and something gives
+        T(190, 180, 1.1, 0.5, { type: 'triangle', wet: 0.6 });
+        T(507, 500, 0.9, 0.25, { wet: 0.6 });
+        S(1800, 0.8, 0.22, 0.6, { wet: 0.3 });
+        if (e.type === 'crack')
+          [2400, 1900, 1500].forEach((n, i) =>
+            T(n, n * 0.7, 0.07, 0.16, { t: t + 0.05 + i * 0.05 }),
+          );
+        break;
+      case 'burn':
+        S(700, 0.5, 0.7, 0.8, { f1: 5200, a: 0.02, wet: 0.4 });
+        T(120, 420, 0.5, 0.4, { type: 'sawtooth', wet: 0.4 });
         break;
       case 'dazzle':
         T(1200, 2600, 0.5, 0.16, { wet: 0.7, a: 0.01 });

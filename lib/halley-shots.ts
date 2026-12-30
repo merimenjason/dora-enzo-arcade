@@ -96,7 +96,7 @@ export function shot(g: Game, inp: Input) {
     q = f ? landing(f) : null,
     weak = h
       ? h.q === 0 || (!!back && !h.brace)
-      : (low || p.go) && !(g.kit.boots && !g.sprung),
+      : (low || p.go) && !(g.kit.boots && !p.rash),
     flub = h ? h.sm && !h.high && !h.drive : false,
     sm = !weak && (h ? h.sm && h.high : p.smash && !!f?.high),
     gold =
@@ -160,6 +160,22 @@ export function weakAim(g: Game): Aim {
   return { x: away, z: 0 };
 }
 
+/** the same, but only while he really leaves it open: for the target on his floor. Quarry's slab has its own */
+export function opening(g: Game): Aim | null {
+  const r = g.r;
+  if (g.state !== 'rally' || r.out || r.st !== 'run' || read(g)) return null;
+  if (
+    (has(g, 'guess') && r.guess) ||
+    (has(g, 'gap') && r.split >= SPLIT) ||
+    (has(g, 'spin') && r.lean) ||
+    (has(g, 'dark') && r.ghost) ||
+    (has(g, 'orbit') && r.sweep) ||
+    (has(g, 'hole') && shows(g))
+  )
+    return weakAim(g);
+  return null;
+}
+
 export const zone = (x: number, z: number): Aim => ({
   x: Math.abs(x) < 1.7 ? 0 : sgn(x),
   z: z > -3.6 ? 1 : z < -6.4 ? -1 : 0,
@@ -219,6 +235,7 @@ export function fly(
   b.hold = null;
   Object.assign(g.p, { set: false, go: false, aim: null, here: 9e9 });
   if (by === 1) g.p.mute = { l: false, r: false, u: false, d: false };
+  else g.tap = null;
 }
 /** a habit shows a little later in each point as the match goes on: rallies grow, and the tell is hidden until it is true */
 export const shows = (g: Game) =>
@@ -231,6 +248,10 @@ export const shows = (g: Game) =>
 /** how high the arc goes for a flight of this length: about moon gravity */
 export const arc = (T: number) => 1.9 * T * T + 0.3;
 /** how much one hit heats it: a little less as the match goes on, and less again for somebody who has lost here before */
+/** how many metres to the net or away from it are too many for somebody who only runs sideways */
+const FAR_BACK = 3.7;
+/** share of the wide ones that ask for a dive */
+const DIVES = 0.55;
 const warms = (g: Game) => 1 - 0.18 * deep(g) - HELP.cool * g.show;
 export function heatUp(g: Game, n: number) {
   const a = g.heat;
@@ -275,17 +296,21 @@ export function serve(g: Game, side: 0 | 1) {
   g.xs = [];
   g.aimed = [9, 9];
   g.zs = [];
-  g.sprung = g.called = g.drove = false;
-  g.rep = g.wild = g.open = 0;
-  // never more than two in a point, three from the second year on: each one is another smash to be earned
-  g.guts = Math.min(
-    g.year > 1 ? 3 : 2,
-    Math.floor(
-      deep(g) *
-        ((rivalOf(g).guts ?? 0) + YEAR.guts * years(g)) *
-        Math.max(0, 1 - 0.35 * g.ease) +
-        0.01,
-    ),
+  g.rest = g.called = g.drove = g.gift = false;
+  g.rep = g.wild = g.open = g.hot = 0;
+  // never more than two in a point, three from the second year on: each one is another smash to be earned. A match lost to him
+  // takes one off the board
+  g.guts = Math.max(
+    0,
+    Math.min(
+      g.year > 1 ? 3 : 2,
+      Math.floor(
+        deep(g) *
+          ((rivalOf(g).guts ?? 0) + YEAR.guts * years(g)) *
+          Math.max(0, 1 - 0.35 * g.ease) +
+          0.01,
+      ),
+    ) - g.show,
   );
   g.guts0 = g.guts;
   g.wind = false;
@@ -318,6 +343,7 @@ export function serve(g: Game, side: 0 | 1) {
     plan: null,
     puff: 0,
     spent: false,
+    out: false,
     guess: 0,
     wary: has(g, 'flop') && g.flops ? (g.who ? 3 : 2) : 0,
     split: 0,
@@ -364,7 +390,9 @@ export function plan(g: Game) {
       z: 4.0 + 2.4 * rnd(g),
       bend: 0,
     };
-  if (R.mate && q.kind === 'plain' && rnd(g) < 0.4) q.z = 7.3; // over her head: Enzo's
+  // over her head: Enzo's. Not while the gap is open: that one is for her
+  if (R.mate && q.kind === 'plain' && rnd(g) < 0.4 && r.split < SPLIT)
+    q.z = 7.3;
   // the Champion leans over the side he has left open, and his comet bends the way he leans. Once in a while he does it the other way round
   r.lean = 0;
   if (
@@ -374,14 +402,20 @@ export function plan(g: Game) {
     // hers was a wild one: his comes back flat and quick, and there is nothing to lean into
     !['dig', 'flub'].includes(g.b.f?.kind ?? '')
   ) {
-    const out = g.heat > 4 && rnd(g) < 0.13,
+    const out = g.heat > 4 && !g.gift && !read(g) && rnd(g) < 0.13,
       // mostly over the side he will have left open: hitting away from him is no way round reading the lean
-      to = (sgn(-(g.b.f?.x1 ?? 0)) || 1) as -1 | 1,
+      // (hers was down the middle: then over the side his own goes to)
+      hers = g.b.f?.x1 ?? 0,
+      to = (Math.abs(hers) < 1.2 ? sgn(q.x) || 1 : sgn(-hers)) as -1 | 1,
       l = (
         out ? sgn(q.x) || 1 : swap(g, rnd(g) < 0.86 ? to : (-to as -1 | 1))
       ) as -1 | 1;
-    r.lean = l;
-    if (out) {
+    // the same side a third time would be the answer: then he stands straight for once
+    r.lean = !out && g.rep >= 1 && l === -to && rnd(g) < 0.75 ? 0 : l;
+    if (!r.lean) q.bend = 0;
+    else if (out) {
+      // one a point, and none for somebody who only waits for it
+      g.gift = true;
       q.x = l * 3.5;
       q.bend = l * 2.5;
     } else {
@@ -403,8 +437,21 @@ export function seen(g: Game) {
   const r = g.r,
     R = rivalOf(g),
     f = g.b.f!,
-    side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1),
-    up = r.st === 'run' && !f.high && !read(g);
+    side = sgn(Math.abs(f.x1) < 1.2 ? 0 : f.x1);
+  // a dive in between does not make it a new idea
+  if (f.kind === 'plain') {
+    // where only the side counts, short or deep is no news either
+    g.rep =
+      side === g.aimed[0] &&
+      (f.az === g.aimed[1] ||
+        has(g, 'spin') ||
+        has(g, 'dark') ||
+        has(g, 'orbit'))
+        ? g.rep + 1
+        : 0;
+    g.aimed = [side, f.az];
+  }
+  const up = r.st === 'run' && !f.high && !read(g);
   r.react = R.react * (f.kind === 'smash' ? 0.6 : 1) + 0.3 * tired(g);
   r.far = hyp(f.x1 - r.x, f.z1 - r.z);
   let covered = read(g);
@@ -424,10 +471,7 @@ export function seen(g: Game) {
     r.knows = side ? ((side === -r.stood ? 1 : -1) as -1 | 1) : 0;
   if (has(g, 'orbit') && up && r.sweep) {
     if (side === -r.sweep) undo('tangle', 'tangle', turn);
-    else if (side === r.sweep) {
-      covered = true;
-      g.open = 0;
-    }
+    else if (side === r.sweep) covered = true;
   }
   if (has(g, 'spin') && up && r.lean) {
     if (side === -r.lean) undo('topple', 'topple');
@@ -441,13 +485,14 @@ export function seen(g: Game) {
     has(g, 'hole') &&
     up &&
     shows(g) &&
-    Math.abs(f.z1 - r.z) > 2.4 &&
+    // a short one draws her to the net, and the deep one after it is far behind her
+    Math.abs(f.z1 - r.z) > FAR_BACK &&
     f.kind !== 'serve'
   )
     undo('beach', 'tangle', 0.2);
   if (has(g, 'flop') && gated(g) && up && f.az > 0 && r.wary <= 0)
     f.trick = true;
-  if (has(g, 'gap')) {
+  if (has(g, 'gap') && f.kind !== 'mate') {
     const last = sgn(g.xs[g.xs.length - 1] ?? 0);
     if (!side && r.split >= SPLIT && up) f.trick = true;
     else if (side && last && side !== last && shows(g)) {
@@ -474,20 +519,7 @@ export function seen(g: Game) {
     g.open++;
     ev(g, 'slip');
   }
-  // a dive in between does not make it a new idea
-  if (f.kind === 'plain') {
-    // where only the side counts, short or deep is no news either
-    g.rep =
-      side === g.aimed[0] &&
-      (f.az === g.aimed[1] ||
-        has(g, 'spin') ||
-        has(g, 'dark') ||
-        has(g, 'orbit'))
-        ? g.rep + 1
-        : 0;
-    g.aimed = [side, f.az];
-  }
-  g.xs.push(side);
+  if (f.kind !== 'mate') g.xs.push(side);
   g.zs.push(f.az);
   r.wary = Math.max(0, r.wary - 1);
   const lean = r.st === 'topple' ? r.lean : 0;
@@ -516,6 +548,8 @@ export function playerHit(g: Game, q: number) {
     flub = p.smash && !f.high && !(g.kit.pan && p.late);
   g.hits++;
   g.stats.hits++;
+  // nobody hurries her straight after a dive. Unless diving is all she does
+  g.rest = g.wild < 2 && (p.st === 'dive' || p.st === 'lie' || q === 0);
   if (q === 2) g.stats.gold++;
   if (q === 0) g.wild += 0.6;
   if (p.smash) {
@@ -548,6 +582,7 @@ export function playerHit(g: Game, q: number) {
     high: f.high,
     from: f.kind,
     drive,
+    trick: false,
   };
   b.f = null;
   p.st = 'hit';
@@ -593,7 +628,12 @@ export function playerLaunch(g: Game, inp: Input) {
   b.y = Math.max(b.y, sm ? 2.6 : 0.7);
   const jx = (rnd(g) - 0.5) * 0.4,
     jz = (rnd(g) - 0.5) * 0.4,
-    sink = rivalOf(g).tricks.includes('hole') && Math.abs(t.x) < 1.2 && a.z > 0;
+    // a smash is over before the hole has seen it
+    sink =
+      !sm &&
+      rivalOf(g).tricks.includes('hole') &&
+      Math.abs(t.x) < 1.2 &&
+      a.z > 0;
   if (weak || flub)
     fly(
       g,
@@ -642,7 +682,8 @@ export function playerLaunch(g: Game, inp: Input) {
     how: h.brace ? 'brace' : '',
   });
   seen(g);
-  /* a burst is earned: not off the same shot again, nor out of a point spent on her belly */ if (
+  // a burst is earned: not off the same shot again, nor out of a point spent on her belly
+  if (
     g.heat >= BURST &&
     !g.wind &&
     !read(g) &&
@@ -651,15 +692,14 @@ export function playerLaunch(g: Game, inp: Input) {
   )
     g.b.f!.burst = true;
 }
-/** how near the comet is to bursting, as she is about to hit it. 2: this hit bursts it on his side. 1: his next one bursts it on
- *  hers, so the point has to be won now. 0: neither */
+/** how near the comet is to bursting, as she is about to hit it. 2: this hit bursts it on his side. 1: so hot that it goes off
+ *  if she misses it. As long as she can still hit it, it never does. 0: neither */
 export function limit(g: Game): 0 | 1 | 2 {
   if (g.state !== 'rally' || g.wind || g.stage > 2 || lesson(g)) return 0;
-  const by = warms(g),
-    hers = g.heat + by;
+  const hers = g.heat + warms(g);
   if (hers >= BURST && !read(g) && g.wild < 2 && (beaten(g) || !gated(g)))
     return 2;
-  return hers + by >= BURST ? 1 : 0;
+  return hers >= BURST ? 1 : 0;
 }
 /** Enzo's: over her head when they play together, or the one she could not get to when she has hired him */
 export function enzoHit(g: Game, save: boolean) {
@@ -674,7 +714,9 @@ export function enzoHit(g: Game, save: boolean) {
     g.stats.saves++;
   }
   heatUp(g, 1);
-  const s = save ? 0 : rnd(g) < 0.5 ? -1 : 1,
+  // what they have left open is played into. Otherwise his go where hers went last: it is for her to pull them apart
+  const last = sgn(g.xs[g.xs.length - 1] ?? 0),
+    s = save || g.r.split >= SPLIT ? 0 : last || (rnd(g) < 0.5 ? -1 : 1),
     T = flightTime(g.heat, ours(g)) * (save ? 1.25 : 1.05);
   fly(
     g,
@@ -715,14 +757,20 @@ export function rivalTouch(g: Game, how: Touch, saved = false) {
       f.kind !== 'dig' &&
       f.kind !== 'flub' &&
       !read(g) &&
-      ((f.trick && !has(g, 'orbit')) || beaten(g) || !gated(g)) &&
+      (f.trick || beaten(g) || !gated(g)) &&
       rnd(g) < over;
   if (how !== 'clean' && r.plan?.kind !== 'backhand') r.plan = null;
   r.spent = false;
   b.hold = {
     who: 1,
     t: 0,
-    d: crush ? 0.95 : holdTime(g.heat) * (how === 'flop' ? 0.6 : 1.15),
+    d: crush
+      ? 0.95
+      : Math.max(
+          // the pan drives him back a good way before he gets it off his bat
+          f.drive && how === 'clean' && !saved ? 0.4 : 0,
+          holdTime(g.heat) * (how === 'flop' ? 0.6 : 1.15),
+        ),
     q: 1,
     how,
     crush,
@@ -731,7 +779,9 @@ export function rivalTouch(g: Game, how: Touch, saved = false) {
     high: f.high,
     from: f.kind,
     drive: !!f.drive,
+    trick: f.trick,
   };
+  if (f.kind === 'smash') g.rest = true;
   b.f = null;
   r.st = how === 'clean' ? 'hit' : 'down';
   r.t = how === 'clean' ? 0 : 9;
@@ -750,7 +800,9 @@ export function waits(g: Game, T: number) {
   if (!shows(g) || (gated(g) && T < SEE)) return;
   // a slab works loose, short or deep, and stays loose until it is hit
   if (has(g, 'dents') && !g.dents.length) {
-    const x = (Math.floor(rnd(g) * 3) - 1) as Aim['x'],
+    // now and then in the middle: not often enough for somebody who only ever hits there
+    const k = rnd(g),
+      x = (k < 0.16 ? 0 : k < 0.58 ? -1 : 1) as Aim['x'],
       t = aimSpot({ x, z: !x || rnd(g) < 0.5 ? 1 : -1 });
     /* never deep in the middle: he would hide it */ g.dents = [
       { x: t.x, z: t.z, r: 0.85, side: 1, t: 0 },
@@ -767,7 +819,8 @@ export function waits(g: Game, T: number) {
   }
   if (has(g, 'guess')) ev(g, 'tell', { trick: 'guess', x: r.x });
   // Halley swings out to one side and then sweeps across. Where she is when Dora has to choose says nothing about which way she runs
-  if (has(g, 'orbit')) {
+  // Now and then she stays where she is, and there is nothing to read
+  if (has(g, 'orbit') && rnd(g) < (g.show ? 0.85 : 0.62)) {
     r.sweep = swap(g, (-sgn(r.x) || (rnd(g) < 0.5 ? -1 : 1)) as -1 | 1);
     r.back = true;
     // whoever always hits away from her, or always at her, was right once. She sees to it that it is wrong the next time
@@ -795,25 +848,16 @@ export function rivalLaunch(g: Game) {
   b.y = Math.max(b.y, 0.7);
   const high = (how: string) => {
     const x =
-        how === 'save'
+        how === 'save' || r.out
           ? clamp(p.x + (rnd(g) - 0.5) * 2, -3.4, 3.4)
           : (rnd(g) - 0.5) * 3.4,
-      z = how === 'save' ? clamp(p.z, 4.2, 6) : 4.3 + rnd(g) * 1.3;
+      z = how === 'save' || r.out ? clamp(p.z, 4.2, 6) : 4.3 + rnd(g) * 1.3;
     g.stats.high++;
     if (g.stats.firstHigh < 0) g.stats.firstHigh = g.real;
-    fly(
-      g,
-      1,
-      'lob',
-      x,
-      z,
-      R.lob * (g.heat > 9 && how !== 'save' ? 0.9 : 1),
-      5.0,
-      {
-        high: true,
-        dark: false,
-      },
-    );
+    fly(g, 1, 'lob', x, z, R.lob * (g.heat > 9 && !r.out ? 0.9 : 1), 5.0, {
+      high: true,
+      dark: false,
+    });
     ev(g, 'high', { how, x, z });
     ev(g, 'hit', { who: 1, high: true, hits: g.hits, kind: 'lob' });
   };
@@ -826,6 +870,9 @@ export function rivalLaunch(g: Game) {
       r.wary = 3;
       g.flops++;
     }
+    // caught by his own habit: he is out of it until her next one has come down
+    r.out = gated(g) || h.trick;
+    r.lean = 0;
     high(h.how);
     return;
   }
@@ -833,7 +880,7 @@ export function rivalLaunch(g: Game) {
   if (r.plan?.kind === 'save') {
     r.st = 'down';
     r.t = R.lob + 0.75;
-    r.spent = true;
+    r.spent = r.out = true;
     high('save');
     return;
   }
@@ -841,10 +888,8 @@ export function rivalLaunch(g: Game) {
   const P = (r.plan ?? { kind: 'plain', x: 0, z: 5, bend: 0 }) as Plan & {
       kind: Exclude<Plan['kind'], 'save'>;
     },
-    dug = h.sm && P.kind !== 'heavy' && P.kind !== 'once',
-    loose =
-      dug ||
-      (P.kind !== 'once' && h.high && (h.from === 'dig' || h.from === 'flub')); // a smash he gets a clean paw to comes back flat
+    dug = h.sm && P.kind !== 'heavy',
+    loose = dug || (h.high && (h.from === 'dig' || h.from === 'flub')); // a smash he gets a clean paw to comes back flat
   if (P.kind === 'backhand') {
     g.heat = Math.max(g.heat, 12 + g.backs * 2);
     b.r = radius(g.heat);
@@ -874,37 +919,48 @@ export function rivalLaunch(g: Game) {
   let { x, z } = P,
     T =
       flightTime(g.heat, paceOf(g)) *
-      (P.kind === 'once'
-        ? 1.3
-        : P.kind === 'puff'
-          ? 0.84 - (read(g) ? 0.06 * Math.min(5, g.rep - 1) : 0)
-          : loose && g.who < 2 && g.year < 2
-            ? // the first match: nothing comes back quicker than it went over. The second: hardly
-              g.who
-              ? 0.85
-              : 1.05
-            : h.from === 'flub' && g.who > 0
-              ? 0.52 - 0.05 * Math.min(4, g.wild)
-              : dug
-                ? 0.78
-                : loose
-                  ? (h.from === 'dig' ? 0.74 : 0.62) -
-                    (g.who > 0 ? 0.05 * clamp(g.wild - 1, 0, 4) : 0)
-                  : h.drive
-                    ? 1.4
-                    : h.brace
-                      ? 1.06
-                      : 1) *
+      (P.kind === 'puff'
+        ? 0.84 - (read(g) ? 0.06 * Math.min(5, g.rep - 1) : 0)
+        : loose && g.who < 2 && g.year < 2
+          ? // the first match: nothing comes back quicker than it went over. The second: hardly
+            g.who
+            ? 0.85
+            : 1.05
+          : h.from === 'flub' && g.who > 0
+            ? 0.52 - 0.05 * Math.min(4, g.wild)
+            : dug
+              ? 0.78
+              : loose
+                ? (h.from === 'dig' ? 0.74 : 0.62) -
+                  (g.who > 0 ? 0.05 * clamp(g.wild - 1, 0, 4) : 0)
+                : h.drive
+                  ? 1.4
+                  : h.brace
+                    ? 1.06
+                    : 1) *
       (shows(g) && gated(g)
         ? 1 + HELP.look * Math.min(2, g.show + (g.called ? 1 : 0))
         : 1),
-    kind: Kind = P.kind === 'once' ? 'plain' : loose ? 'counter' : P.kind;
+    kind: Kind = loose ? 'counter' : P.kind;
   if (loose) {
     x = (sgn(-p.x) || 1) * W * 0.82;
     z = 6.2;
   }
   if (P.kind === 'puff') heatUp(g, 1);
-  if (kind === 'heavy') T *= 1.12;
+  // the first one she learns to hold hangs long enough to be read
+  const learn =
+    kind === 'heavy' && g.who === 2 && g.year < 2 && g.teach > 0 && !loose;
+  if (kind === 'heavy') T = Math.max(T * 1.12, learn ? 1.5 : 1.15);
+  // straight after a dive, or a smash that came back, there is time to get up and run. And nobody dives for one as hot as this
+  const legs = (g.rest && h.from !== 'flub') || g.heat >= BURST;
+  g.rest = false;
+  if (learn) g.teach = 0;
+  const over = g.heat >= BURST ? g.hot++ : 0;
+  if (legs)
+    T =
+      over > 1
+        ? T * Math.max(0.3, 1 + 0.25 * g.show - 0.27 * over)
+        : Math.max(T, g.heat >= BURST ? 0.8 : 0.95);
   if (gated(g) && shows(g) && kind === 'plain') T = Math.max(T, SEE);
   const mate = !!R.mate && z > 6.7 && !loose;
   // every ball can be reached from where she stands by somebody who sees it late, until it gets really hot
@@ -965,10 +1021,19 @@ export function rivalLaunch(g: Game) {
         x = p.x + ((x + bend - p.x) * m) / d - bend;
         z = p.z + ((z - p.z) * m) / d;
       },
-      d = () => hyp(x + bend - p.x, z - p.z);
+      d = () => hyp(x + bend - p.x, z - p.z),
+      // the time he leaves her to start running in. Straight after a dive nobody is hurried
+      slow =
+        legs || !gated(g)
+          ? START_SLOW - 0.1 * over
+          : (R.start ?? START_SLOW) + HELP.start * (g.show + g.ease);
+    // half of those that somebody slow would not run to are given time, and are a dive
+    const reach = !legs && rnd(g) < DIVES ? START_SLOW : slow;
     // the second match, once: here is one that no legs get to
     if (
       g.teach > 0 &&
+      !legs &&
+      g.who === 1 &&
       g.points.length > 0 &&
       g.hits > 3 &&
       kind === 'plain' &&
@@ -979,23 +1044,24 @@ export function rivalLaunch(g: Game) {
       x = (sgn(-p.x) || 1) * (W - 0.7);
       z = p.z > 5 ? 3.4 : 6.2;
       T = 1.05;
-    } else if (d() > on(T, START_SLOW)) {
+    } else if (d() > on(T, reach)) {
       // out of reach for legs. Either a dive gets there, with time to see that and to press; or it comes down nearer
       if (
         (kind === 'plain' ||
           kind === 'puff' ||
           kind === 'drop' ||
           (kind === 'counter' && g.wild < 2)) &&
+        !legs &&
         !has(g, 'dark')
       ) {
         T = Math.max(T, DIVE_T + up);
         // somebody quick may still run for it: then the ring turns white again on the way
-        far = d() > on(T, START_SLOW);
+        far = d() > on(T, reach);
         if (far)
           pull(Math.max(0, T - 0.64 - up) * DIVE.rush + DIVE.far + RING + 0.2);
-      } else if (g.wild > 1 ? d() > on(T) : true)
+      } else if (g.wild > 1 && !legs ? d() > on(T) : over < 2)
         pull(
-          on(T, g.wild > 1 ? START : START_SLOW) +
+          on(T, g.wild > 1 && !legs ? START : slow) +
             (kind === 'heavy' || has(g, 'dark') ? -0.3 : 0),
         );
     }
@@ -1022,14 +1088,13 @@ export function rivalLaunch(g: Game) {
       dark: has(g, 'dark') && kind !== 'counter',
       out: wildX,
       far,
-      teach,
+      teach: teach || learn,
+      // too hot: it goes off where it comes down. As long as she can hit it, it does not
+      burst: g.heat >= BURST && !g.wind,
     },
   );
-  // one that is about to burst is nobody's to dive for
-  if (g.heat >= BURST && !g.wind) {
-    b.f!.burst = true;
-    b.f!.far = far = false;
-  }
+  // and from here on he hides nothing: a point as hot as this can always be won
+  if (g.heat >= BURST - 2) g.called = true;
   if (far) ev(g, 'far', { how: teach ? 'teach' : '' });
   p.smash = p.brace = false;
   waits(g, T);

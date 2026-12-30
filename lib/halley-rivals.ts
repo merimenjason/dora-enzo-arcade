@@ -28,7 +28,7 @@ export interface Rival {
   lunge: number;
   /** share of that speed he keeps running to the net or away from it */
   fwd: number;
-  /** seconds on the floor after a lunge; how long the high ball that comes of it hangs */
+  /** seconds on the floor after a lunge that had nothing to do with his habit; how long the high ball hangs */
   down: number;
   lob: number;
   /** the heat at which it starts to be too much, and how fast it flies here (more is slower) */
@@ -42,6 +42,7 @@ export interface Rival {
   /** how near every return is kept: 1 is just within reach of somebody `grace` seconds late */
   fair: number;
   grace: number;
+  /** the time he leaves her to start running in, in seconds: 0.48 if nothing is said */ start?: number;
   /** how early he runs, in metres off the middle, and what a wrong guess costs in seconds */
   cheat?: number;
   turn?: number;
@@ -160,10 +161,11 @@ export const RIVALS: Rival[] = [
     grit: 13,
     pace: 1.2,
     cross: 0.6,
-    wide: 0.95,
+    wide: 1.0,
     puff: 0,
     drop: 0.12,
     fair: 1.0,
+    start: 0.29,
     grace: 0.34,
     mate: true,
     line: 'It was yours. No, it was yours.',
@@ -173,6 +175,7 @@ export const RIVALS: Rival[] = [
     id: 'eclipse',
     name: 'MADAM ECLIPSE',
     short: 'Eclipse',
+    need: 7,
     tricks: ['dark'],
     guts: 6,
     wait: 2,
@@ -191,6 +194,8 @@ export const RIVALS: Rival[] = [
     puff: 0,
     drop: 0.1,
     fair: 0.92,
+    start: 0.33,
+    grow: 3,
     grace: 0.37,
     line: 'You looked at the floor. How clever.',
     tip: 'Her light has no shadow. Hit the light',
@@ -199,9 +204,10 @@ export const RIVALS: Rival[] = [
     id: 'champion',
     name: 'THE OLD CHAMPION',
     short: 'Champion',
+    need: 7,
     tricks: ['spin'],
     guts: 6,
-    wait: 4,
+    wait: 3,
     speed: 6.0,
     react: 0.24,
     reach: 1.5,
@@ -212,11 +218,13 @@ export const RIVALS: Rival[] = [
     lob: 1.95,
     grit: 13.5,
     pace: 0.8,
-    cross: 0.55,
-    wide: 0.86,
-    puff: 0,
+    cross: 0.8,
+    wide: 1.1,
+    puff: 0.12,
     drop: 0.08,
     fair: 0.95,
+    start: 0.12,
+    grow: 4,
     grace: 0.2,
     line: 'I held her backhand for one second. Plant your feet, late. Like this.',
     tip: 'He leans one way. Hit the other side',
@@ -227,8 +235,9 @@ export const RIVALS: Rival[] = [
     short: 'Low Tide',
     wait: 3,
     grows: 0.45,
+    need: 7,
     tricks: ['hole', 'heavy'],
-    guts: 4,
+    guts: 6,
     speed: 8.6,
     react: 0.18,
     reach: 1.35,
@@ -241,10 +250,12 @@ export const RIVALS: Rival[] = [
     pace: 0.88,
     cross: 0.75,
     wide: 0.95,
-    puff: 0,
-    drop: 0.12,
-    heavy: 0.2,
+    puff: 0.18,
+    drop: 0.16,
+    heavy: 0.32,
     fair: 1.0,
+    start: 0.15,
+    grow: 4,
     grace: 0.28,
     line: 'Sideways I am perfect. Sideways.',
     tip: 'She only runs sideways. Short to a corner, then deep',
@@ -253,9 +264,10 @@ export const RIVALS: Rival[] = [
     id: 'gulp2',
     name: 'GULP AGAIN',
     short: 'Gulp again',
+    need: 7,
     tricks: ['borrow', 'heavy'],
-    guts: 5,
-    grow: 9,
+    guts: 7,
+    grow: 4,
     speed: 7.0,
     react: 0.18,
     reach: 1.35,
@@ -266,12 +278,14 @@ export const RIVALS: Rival[] = [
     lob: 1.8,
     grit: 13.5,
     pace: 0.88,
-    cross: 0.65,
-    wide: 0.9,
-    puff: 0,
+    cross: 0.75,
+    wide: 0.96,
+    puff: 0.2,
     drop: 0.12,
-    heavy: 0.24,
+    heavy: 0.3,
     fair: 1.05,
+    start: 0.13,
+    wait: 3,
     grace: 0.24,
     cheat: 3.3,
     turn: 0.4,
@@ -284,7 +298,7 @@ export const RIVALS: Rival[] = [
     short: 'Halley',
     need: 7,
     tricks: ['orbit'],
-    guts: 2,
+    guts: 10,
     speed: 7.6,
     react: 0.14,
     reach: 1.7,
@@ -294,13 +308,16 @@ export const RIVALS: Rival[] = [
     down: 0.8,
     lob: 1.6,
     grit: 13,
-    pace: 0.99,
-    cross: 0.6,
-    wide: 0.82,
-    puff: 0,
+    pace: 0.94,
+    cross: 0.75,
+    wide: 1.02,
+    puff: 0.18,
     drop: 0.14,
-    heavy: 0.12,
+    heavy: 0.22,
     fair: 1.1,
+    start: 0.08,
+    wait: 2,
+    grow: 4,
     grace: 0.2,
     turn: 0.4,
     line: 'I only come this way once in a long while. I am glad it was you.',
@@ -308,6 +325,10 @@ export const RIVALS: Rival[] = [
   },
 ];
 export const LAST = RIVALS.length - 1;
+/** what somebody usually owns when they first get to each of the nine: so many off the shelf, from the left, and so much in the
+ *  purse. The checks play with this, and so does whoever starts later on */
+export const HAVE = [0, 1, 2, 3, 4, 5, 6, 7, 7],
+  PURSE = [0, 60, 120, 120, 150, 180, 200, 220, 260];
 
 /** The second year: everybody keeps his own habit and has learnt one more from somebody he watched. Caught at one, he goes
  *  over to the other. Gulp has learnt them all */
@@ -345,21 +366,21 @@ export const SHOP: Item[] = [
   {
     id: 'boots',
     name: 'SPRING BOOTS',
-    what: 'dive with Space and still aim, once a point',
+    what: 'every dive comes back hard, where the arrow points',
     cost: 80,
     after: -1,
   },
   {
     id: 'pan',
     name: 'BIG PAN',
-    what: 'Space just as it lands: one very hard hit a point',
+    what: 'Space just as it lands: breaks a save, or throws him back',
     cost: 220,
     after: -1,
   },
   {
     id: 'furnace',
     name: 'FURNACE BAT',
-    what: 'a hot comet beats them sooner',
+    what: 'use his trick on a hot comet: it burns straight through',
     cost: 380,
     after: 0,
   },
@@ -379,8 +400,8 @@ export const SHOP: Item[] = [
   },
   {
     id: 'enzo',
-    name: 'ENZO',
-    what: 'hits two that you miss, every match',
+    name: 'ENZO STAYS',
+    what: 'he stays on court and saves two you miss, every match',
     cost: 740,
     after: 3,
   },

@@ -31,7 +31,7 @@ export const START = 0.32,
 /** the heat it bursts at, the heat for the shot to the sky, the last moment in which a brace counts, the hole in the middle */
 export const BURST = 18,
   SKY = 14,
-  BRACE = 0.42,
+  BRACE = 0.8,
   HARD = 7,
   HOLE = 1.55,
   DENT = 1.15,
@@ -112,6 +112,7 @@ export interface Hold {
   high: boolean;
   from: Kind;
   drive: boolean;
+  /** she used his own habit against him with this one */ trick: boolean;
 }
 export type Touch = 'clean' | 'lunge' | 'flop' | 'mate';
 /** how a point ends. The drawing has its own scene for each */
@@ -128,15 +129,7 @@ export type End =
   | 'out'
   | 'home';
 export interface Plan {
-  kind:
-    | 'plain'
-    | 'puff'
-    | 'drop'
-    | 'heavy'
-    | 'backhand'
-    | 'counter'
-    | 'save'
-    | 'once';
+  kind: 'plain' | 'puff' | 'drop' | 'heavy' | 'backhand' | 'counter' | 'save';
   x: number;
   z: number;
   bend: number;
@@ -210,6 +203,7 @@ export interface Dora extends Body {
   dz: number;
   whiff: boolean;
   /** Space has been pressed for a dive: the rest is hers */ go: boolean;
+  /** a dive nobody asked for: she could have run. It gets no more than a soft one back, boots or not */ rash: boolean;
   plant: boolean;
   /** where the arrows have put the mark on his side. It stays there until the hit */ aim: Aim | null;
   /** when she got to the ring: an arrow still down some time after that is an aim as well */ here: number;
@@ -248,7 +242,9 @@ export interface Foe extends Body {
   phase: number;
   upAt: number;
   trip: boolean;
-  /** his last-ditch save has cost him his legs: what she does next to it wins, if she smashes it */ spent: boolean;
+  /** his last-ditch save has cost him his legs: no second one */ spent: boolean;
+  /** his own habit, or a last-ditch save, has put him on the floor. He stays there until her next one has come down, however
+   *  long that takes, and if it is a smash it wins: only a shield on the board can stop it */ out: boolean;
 }
 export interface Game {
   s: number;
@@ -271,7 +267,7 @@ export interface Game {
   pot: number;
   hits: number;
   won: number;
-  /** what the points won still pay, if the match is won */ rest: number;
+  /** what the points won still pay, if the match is won */ due: number;
   pow: number;
   last: boolean;
   loser: 0 | 1;
@@ -304,6 +300,10 @@ export interface Game {
   /** the last one she aimed: side and depth */ aimed: [number, number];
   was: Input;
   key: { l: number; r: number; u: number; d: number };
+  /** a short tap that could not have been meant for running, made before she had the comet: kept until she has it */ tap: {
+    k: 'l' | 'r' | 'u' | 'd';
+    t: number;
+  } | null;
   trick: Trick | null;
   /** the habits he goes back and forth between, if he has more than one, and whether he is about to change */ pool: Trick[];
   flip: boolean;
@@ -318,14 +318,16 @@ export interface Game {
   wild: number;
   /** the heron has called in this point: he shows his habit from now on */ called: boolean;
   /** the pan has driven one in this point */ drove: boolean;
+  /** he has hit one out, or tried to, in this point */ gift: boolean;
+  /** how many have come at her too hot already in this point. The first can be turned; each one after that is quicker */ hot: number;
   /** points to win this match */ need: number;
-  /** the boots have thrown her up once in this point: that is all they do */ sprung: boolean;
+  /** her last one was a dive, or a smash that came back: the next comet is one she can run to */ rest: boolean;
   /** how often he has been undone in this point: nothing else lets the comet burst on him */ open: number;
   /** no lesson in this match: for the tests that measure the match itself */ practised: boolean;
   /** times he will still throw himself at a lost one in this point: none early on, more as the match goes on. And how many it
    *  was when the point began: both are on the board */ guts: number;
   guts0: number;
-  /** how many more comets she may learn to dive with: only in the second match */ teach: number;
+  /** how many more comets she may learn to dive with, in the second match, or to brace for, in the third */ teach: number;
   stats: {
     hits: number;
     gold: number;
@@ -371,7 +373,7 @@ export const poolOf = (who: number, year: number): Trick[] => {
 };
 /** the way he serves up his places in the row: the first two let anything through, but only the first time round */
 /** each year after the first they hit quicker and wider, up to the fourth: the early ones have the most to catch up */
-export const YEAR = { pace: 0.2, wide: 0.13, guts: 1 };
+export const YEAR = { pace: 0.3, wide: 0.26, guts: 2 };
 export const years = (g: Game) =>
   g.year < 2
     ? 0
@@ -409,6 +411,12 @@ export function has(g: Game, t: Trick) {
   if (t === 'heavy' && R.tricks[0] === 'dents') return g.points.length >= 3;
   return R.tricks.includes(t);
 }
+/** in the match they play together: where Enzo's part of the floor begins, and how long both parts are shown before the first
+ *  serve of all */
+export const HIS = 6.75,
+  INTRO = 2.4;
+export const intro = (g: Game) =>
+  g.e.mode === 'mate' && !g.points.length && !g.show;
 export const flightTime = (heat: number, pace = 1) =>
   Math.max(0.62, 1.5 * Math.exp(-0.056 * heat)) * pace;
 export const reachOf = (_g: Game) => RING;
@@ -416,18 +424,20 @@ export const reachOf = (_g: Game) => RING;
  *  she can be seen to touch, she touches */
 export const looks = (dx: number, dz: number) =>
   hyp(dx, dz < 0 ? dz * 0.62 : dz);
-/** how late Space may come against a heavy one, in seconds before it lands: longer for somebody who keeps losing here */
-export const braceOf = (g: Game) => BRACE + 0.06 * Math.min(4, g.show + g.ease);
+/** how long before a heavy one lands Space holds it. Halley's own is quicker, and longer for somebody who keeps losing here */
+export const braceOf = (g: Game) =>
+  (g.wind ? 0.4 : BRACE) + 0.06 * Math.min(4, g.show + g.ease);
 export const goldOf = (_g: Game) => GOLD;
 export const speedOf = (_g: Game) => 7.2;
 export const holdTime = (heat: number) => 0.045 + 0.02 * Math.max(0, heat - 2);
 export const radius = (heat: number) => 0.34 + 0.043 * Math.min(heat, 16);
 /** What losing gives her. The first two in a row only help with his habit: it shows sooner, that one flight takes longer, and
- *  once it has undone him he has fewer last saves left. From the third on he slows down too: pace, grace, slips and grit */
+ *  the place to hit is painted on his floor, what he leaves open stays open longer, and he has one save less for each. From the
+ *  second on he slows down too: pace, grace, slips and grit */
 export const HELP = {
   show: 0.4,
   look: 0.2,
-  spent: 2,
+  start: 0.06,
   give: 4,
   tired: 0.5,
   pace: 0.12,
@@ -490,7 +500,7 @@ export function create(
     pot: 0,
     hits: 0,
     won: 0,
-    rest: 0,
+    due: 0,
     pow: 0,
     last: false,
     loser: 0,
@@ -512,6 +522,7 @@ export function create(
       dz: 0,
       whiff: false,
       go: false,
+      rash: false,
       plant: false,
       aim: null,
       here: 9e9,
@@ -542,6 +553,7 @@ export function create(
       upAt: -9,
       trip: false,
       spent: false,
+      out: false,
     },
     e: { x: 7.4, z: 4.2, t: 9, saves: kit.enzo ? 2 : 0, mode: 'bench' },
     b: { x: 0, y: 2.1, z: 4.4, r: 0.36, vis: true, f: null, hold: null },
@@ -550,11 +562,12 @@ export function create(
     aimed: [9, 9],
     was: { ...NONE },
     key: { l: -9, r: -9, u: -9, d: -9 },
+    tap: null,
     trick: null,
     pool: poolOf(who, year),
     flip: false,
     show: Math.min(2, lost),
-    ease: Math.min(8, Math.max(0, lost - 2)),
+    ease: Math.min(8, Math.max(0, lost - 1)),
     stage: 1,
     backs: 0,
     wind: false,
@@ -564,13 +577,15 @@ export function create(
     wild: 0,
     called: false,
     drove: false,
-    sprung: false,
+    hot: 0,
+    gift: false,
+    rest: false,
     need: RIVALS[who].need ?? 6,
     open: 0,
     practised: false,
     guts: 0,
     guts0: 0,
-    teach: who === 1 && year < 2 && !lost ? 3 : 0,
+    teach: year < 2 && !lost ? (who === 1 ? 3 : who === 2 ? 1 : 0) : 0,
     stats: {
       hits: 0,
       gold: 0,
@@ -597,11 +612,10 @@ export function create(
   turnOf(g);
   return g;
 }
-/** has his habit undone him in this point? Halley takes two */
-export const beaten = (g: Game) => g.open >= (has(g, 'orbit') ? 2 : 1);
-/** help that only counts once his own habit has undone him in this point. Halley gives nothing away: with her it is the sweep
- *  that takes longer, and two backhands instead of three */
-export const caught = (g: Game) => (g.open && !has(g, 'orbit') ? g.show : 0);
+/** has his habit undone him in this point? */
+export const beaten = (g: Game) => g.open > 0;
+/** help that only counts once his own habit has undone him in this point */
+export const caught = (g: Game) => (g.open ? g.show : 0);
 export const UNDO = new Set([
   'tangle',
   'topple',
@@ -619,7 +633,6 @@ export const ev = (g: Game, type: string, o: Partial<Ev> = {}) => {
     g.open++;
     if (g.year > 1) g.flip = true;
     if (g.stats.firstTrick < 0) g.stats.firstTrick = g.real;
-    g.guts = Math.max(0, g.guts - HELP.spent * caught(g));
   }
   g.ev.push({ type, heat: g.heat, ...o });
 };
