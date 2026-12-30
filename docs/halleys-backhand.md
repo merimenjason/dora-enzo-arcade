@@ -80,10 +80,10 @@ Everything is unfired clay until the comet's heat passes. Heat is kept for each 
 | 3   | Quarry, a stepped quarry                  | aim short or deep at one slab; later the brace     | a white slab comes up and rocks     | wins, but needs 346 s instead of 99     |
 | 4   | The Twins, two leaning towers             | left, right, then the middle                       | the ladder between them pulls apart | 10%                                     |
 | 5   | Madam Eclipse, under a covered sun        | hit the light, not the dark one; run to a shadow   | a bright double with no shadow      | 0%                                      |
-| 6   | The Old Champion, an old arena            | against his lean, on a comet that bends            | he leans right over                 | 3%                                      |
+| 6   | The Old Champion, an old arena            | against his lean, on a comet that bends            | he leans right over                 | 20%                                     |
 | 7   | Low Tide, a drained harbour               | short, then deep, around a hole                    | she only runs sideways              | 7%                                      |
 | 8   | Gulp Again, the village on feast night    | name whose habit it is                             | he says so, and does it             | 3%                                      |
-| 9   | Halley, loose floor in open space         | where she has just come from, then three backhands | her tail lies there                 | 7%                                      |
+| 9   | Halley, loose floor in open space         | where she has just come from, then three backhands | her tail lies there                 | 10%                                     |
 
 ### The openings, match by match
 
@@ -104,23 +104,21 @@ At Halley's match point the sentence does not hold: only the three backhands end
 
 `npm run bot:halley`. Slow is 0.35 s late and clumsy; sofa (`person`) is 0.35 s late, often sets off late and reads a habit two times in five; casual is 0.25 s late, good 0.2 s.
 
-Somebody on a sofa, 120 matches for each cell, with what the shelf has usually sold by then (`HAVE`):
+Somebody on a sofa. The first three columns are 120 matches a cell with a fixed set of things from the shelf (`HAVE`), and are what the pass mark looks at. The last one is 120 whole roads, where everybody buys as the coins come in, so many reach Halley with the whole shelf.
 
-|                  | First try | Second try | Third try |
-| ---------------- | --------- | ---------- | --------- |
-| Gulp             | 100%      | 100%       | 100%      |
-| Stilts           | 100%      | 100%       | 100%      |
-| Quarry           | 100%      | 100%       | 100%      |
-| The Twins        | 77%       | 93%        | 98%       |
-| Madam Eclipse    | 79%       | 100%       | 100%      |
-| The Old Champion | 75%       | 98%        | 100%      |
-| Low Tide         | 78%       | 83%        | 95%       |
-| Gulp Again       | 64%       | 91%        | 100%      |
-| Halley           | 48%       | 87%        | 98%       |
+|                  | First try | Second try | Third try | First try, on a whole road |
+| ---------------- | --------- | ---------- | --------- | -------------------------- |
+| Gulp             | 100%      | 100%       | 100%      | 100%                       |
+| Stilts           | 100%      | 100%       | 100%      | 100%                       |
+| Quarry           | 100%      | 100%       | 100%      | 100%                       |
+| The Twins        | 77%       | 95%        | 98%       | 80%                        |
+| Madam Eclipse    | 79%       | 100%       | 100%      | 75%                        |
+| The Old Champion | 59%       | 93%        | 98%       | 68%                        |
+| Low Tide         | 78%       | 83%        | 95%       | 68%                        |
+| Gulp Again       | 64%       | 91%        | 100%      | 65%                        |
+| Halley           | 43%       | 81%        | 95%       | 56%                        |
 
-With Second Wind as well, the whole shelf, the sofa bot beats Halley in 51 to 65% of first tries, depending on the seeds.
-
-Whole road, with one in ten below and one in ten above: slow 41 minutes (34 to 47, 20 roads), sofa 29 (24 to 33, 40 roads), casual 22 (20 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.4 tries up to the sixth match, then 1.9, 2.3 and 2.1.
+Whole road, with one in ten below and one in ten above: slow 40 minutes (34 to 46, 20 roads), sofa 31 (26 to 36, 40 roads), casual 21 (19 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.6 tries up to the seventh match, then 2.3 and 2.3.
 
 **The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. It wins the first match within two tries at least 90% of the time.
 
