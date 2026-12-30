@@ -16,6 +16,7 @@ import {
   uv,
   vec3,
 } from 'three/tsl';
+import { K as CLAY } from './halley-clay.js';
 import { clamp, lerp, TAU } from './halley-figures.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -128,16 +129,13 @@ export class Fx {
     const sm = new T.MeshBasicNodeMaterial({ fog: false });
     sm.colorNode = attribute('aC', 'vec3') as N;
     this.sparks = inst(sg, sm, SPARKS, false);
-    this.chips = inst(
-      new T.IcosahedronGeometry(1, 0),
-      new T.MeshStandardNodeMaterial({
-        color: '#a2a9b5',
-        roughness: 0.9,
-        flatShading: true,
-      }),
-      CHIPS,
-      true,
-    );
+    // broken off the floor: lumps of the place's own clay
+    const cm = new T.MeshStandardNodeMaterial({
+      roughness: 0.9,
+      flatShading: true,
+    });
+    cm.colorNode = (CLAY.ground as N).mul(0.82);
+    this.chips = inst(new T.IcosahedronGeometry(1, 0), cm, CHIPS, true);
     const pg = new T.IcosahedronGeometry(1, 2);
     this.puffO = new T.InstancedBufferAttribute(new Float32Array(PUFFS), 1);
     this.puffO.setUsage(T.DynamicDrawUsage);

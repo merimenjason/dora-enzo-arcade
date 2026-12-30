@@ -507,7 +507,7 @@ export const PLACES: Place[] = [
     top: '#1c4f96',
     glow: ['#fff2cf', -1, 0.35, -0.5],
     clay: '#f3e2c4',
-    ground: '#f4dcb6',
+    ground: '#e2c79d',
     folk: '#cf9468',
     body: '#a89a90',
     fog: [60, 150],

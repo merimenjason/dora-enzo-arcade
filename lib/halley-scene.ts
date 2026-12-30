@@ -858,7 +858,7 @@ export class HalleyScene {
       x,
       z,
       Math.floor(26 + 70 * p),
-      0.2 + 0.22 * p,
+      0.17 + 0.17 * p,
       4 + 6 * p,
       7 + 7 * p,
     );

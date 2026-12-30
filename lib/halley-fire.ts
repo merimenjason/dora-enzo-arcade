@@ -66,7 +66,7 @@ export class Fire {
       const seen = (b: Bit) =>
           Math.min(0.016, b.big) *
           (Math.abs(across(b.x, b.z)) > 0.5 ? 0.05 : 1),
-        total = s.bits.reduce((a, b) => a + seen(b), 0),
+        total = s.bits.reduce((a, b, i) => a + (s.court?.[i] ? 0 : seen(b)), 0),
         order = s.bits
           .map((b, i) => ({
             i,
