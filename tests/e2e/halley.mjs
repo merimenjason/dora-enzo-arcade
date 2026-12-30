@@ -653,10 +653,18 @@ try {
   await until((h) => h.g.state === 'serve' && h.g.side === 0, 30000);
   await p.waitForTimeout(400);
   await key('Space');
-  await until((h) => h.g.b.f?.by === 0 && h.g.b.f.t > 0.12);
+  // straight after her hit it is a late press for that hit, and says so
+  await until((h) => h.g.b.f?.by === 0 && h.g.b.f.t > 0.05);
   await key('Space', 60);
   ok(
-    (await H((h) => h.g.called && h.g.stats.calls === 1)) &&
+    (await H((h) => !h.g.call && !h.g.stats.calls)) &&
+      (await p.isVisible('text=TOO LATE')),
+    'a late press is no call, and has an answer',
+  );
+  await until((h) => h.g.b.f?.by === 0 && h.g.b.f.t > 0.4);
+  await key('Space', 60);
+  ok(
+    (await H((h) => h.g.call && h.g.sign && h.g.stats.calls === 1)) &&
       (await p.isVisible('text=SHOW ME!')),
     'the heron call, once the comet flies off',
   );
