@@ -205,8 +205,44 @@ def mend(name, A, D, names):
     return S[one]
 
 
-def clean(name, c, pos, hit, arm):
+def clean(name, c, pos, hit, arm, nz, share):
     """paint that ran over: cloth colour on the paws, a dark shadow under the arms, pale scratches on the skirt"""
+    if name == 'eclipse':
+        # the back of the wings was painted well, the front was not: the front takes the colour that lies behind it
+        c = c.copy()
+        wing = share('wing')
+        w = hit & (wing > 0.5)
+        G = 420
+        cell = lambda m: ((pos[m][:, 0] + 1) / 2 * G).astype(int) * G + ((pos[m][:, 1] + 1) / 2 * G).astype(int)
+        grid = np.zeros((G * G, 3))
+        n = np.zeros(G * G)
+        b, f = w & (nz < -0.3), w & (nz >= -0.3)
+        np.add.at(grid, cell(b), c[b])
+        np.add.at(n, cell(b), 1)
+        grid, n = grid.reshape(G, G, 3), n.reshape(G, G)
+        # holes in that map are filled from beside
+        for _ in range(14):
+            s = sum(np.roll(grid, d, a) for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
+            m = sum(np.roll(n, d, a) for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
+            grid[n == 0], n[n == 0] = s[n == 0], m[n == 0]
+        g = grid.reshape(-1, 3) / np.maximum(n.reshape(-1, 1), 1)
+        k = n.reshape(-1)[cell(f)] > 0
+        c[f] = np.where(k[:, None], g[cell(f)], c[f])
+        # the gloves are white to the fingertips, the gown has no white on it
+        lum = (c * (0.3, 0.59, 0.11)).sum(-1)
+        x, y = np.abs(pos[..., 0]), pos[..., 1]
+        k = hit & (arm > 0.55) & (lum < 0.55) & (wing < 0.4)
+        c[k] = np.median(c[hit & (arm > 0.8) & (lum > 0.6)], 0) * np.clip(0.8 + lum[k], 0.8, 1)[:, None]
+        k = hit & (arm < 0.3) & (wing < 0.3) & (y < -0.02) & (c.min(-1) > 0.4)
+        c[grow(k, 3) & hit & (arm < 0.3) & (y < 0)] = (0.13, 0.12, 0.33)
+        return c
+    if name == 'quarry':
+        # his own red ran over the shell behind the ears
+        c = c.copy()
+        k = hit & (share('head') < 0.55) & (pos[..., 1] > 0.5) & (pos[..., 2] < 0.5) & (c[..., 0] - c[..., 2] > 0.2)
+        shell = hit & (nz < -0.3) & (pos[..., 1] > 0.3) & (c[..., 0] - c[..., 2] < 0.2)
+        c[grow(k, 3) & hit & (share('head') < 0.6)] = np.median(c[shell], 0)
+        return c
     if name == 'lowtide':
         # white was left between the stalks of the eyes
         k = hit & (c.min(-1) > 0.7) & (np.abs(pos[..., 0] - 0.06) < 0.16) & (pos[..., 1] > 0.33) & (pos[..., 1] < 0.6)
@@ -381,7 +417,7 @@ def do(folder, name):
         q = P[(np.abs(P[:, 0] - x) < w * 0.7) & (np.abs(P[:, 1] - y) < h) & (A['NORMAL'][:, 2] > 0.2)]
         q = q[q[:, 2] > q[:, 2].max() - 0.08]
         eyes.append([x, y, w, h, round(float(np.median(q[:, 2])), 4), out * (1 - 2 * i), up, 1])
-    c = clean(name, c, pos, hit, held)
+    c = clean(name, c, pos, hit, held, nz, lambda *l: places(A, R, sum(D[:, k] for k, b in enumerate(names) if b.startswith(l)))[3])
     c = other(who, c)
     rgba = np.dstack([(np.clip(c, 0, 1) * 255).round().astype('uint8'), (a * 255).round().astype('uint8')])
     Image.fromarray(rgba).save(f'{OUT}/{who}.webp', quality=84, method=6, exact=True, alpha_quality=90)

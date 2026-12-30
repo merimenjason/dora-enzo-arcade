@@ -5,6 +5,7 @@ import {
   base,
   clamp,
   lerp,
+  skin,
   type Kiln,
   type Pose,
   type Rig,
@@ -13,6 +14,7 @@ import { coat, type Look } from './halley-coat.js';
 import { Doll, Feet, Swing, model } from './halley-model.js';
 
 const LOOK: Look = {
+  tone: 1.04,
   eye: ['#7a4a06', '#f3b61e', '#0a0705'],
   ball: 1.02,
   pupil: [0.36, 0.25],
@@ -32,13 +34,19 @@ const LEG = [
   ['thighL', 'shinL', 'footL'],
   ['thighR', 'shinR', 'footR'],
 ];
-export function gulp(kiln: Kiln): Rig {
+/** `later`: a year on. Plum and gold, a good deal thinner, and he has got himself wristbands */
+export function gulp(kiln: Kiln, later = false): Rig {
   const { root, body } = base(),
-    m = model('gulp')!,
-    face = coat(m, { look: LOOK, kiln, size: BIG, show: 0.5 }),
+    m = model(later ? 'gulp2' : 'gulp')!,
+    face = coat(m, {
+      look: later ? { ...LOOK, lid: ['#7d3a5c', '#2c0f20'], tone: 1.14 } : LOOK,
+      kiln,
+      size: BIG,
+      show: 0.5,
+    }),
     d = new Doll(m, face.mat),
     S = new Swing(),
-    mid = -d.foot * BIG,
+    mid = -d.foot * BIG * (later ? 1.08 : 1),
     feet = new Feet(
       [
         [0.42 * BIG * 1.2, -0.06 * BIG],
@@ -50,6 +58,22 @@ export function gulp(kiln: Kiln): Rig {
       true,
     );
   d.frame.scale.setScalar(BIG);
+  if (later) {
+    d.frame.scale.set(BIG * 0.92, BIG * 1.08, BIG * 0.9);
+    const gold = skin('#e0a93c', { rough: 0.45, lit: true });
+    for (const s of ['L', 'R']) {
+      const hand = d.j['hand' + s].at0,
+        arm = d.j['fore' + s].at0,
+        w = new T.Mesh(new T.CylinderGeometry(0.088, 0.095, 0.075, 18), gold);
+      w.position.copy(hand).lerp(arm, 0.22);
+      w.quaternion.setFromUnitVectors(
+        A.set(0, 1, 0),
+        B.copy(arm).sub(hand).normalize(),
+      );
+      w.castShadow = true;
+      d.hang('fore' + s).add(w);
+    }
+  }
   d.frame.position.y = mid;
   body.add(d.frame);
   let loose = 0,
@@ -155,7 +179,8 @@ export function gulp(kiln: Kiln): Rig {
       );
       const b = 1 + puff * 0.17 + breath * 0.012 + knee * 0.07 - hit * 0.05;
       // the bone of the belly points forwards: across, out, up
-      d.size('belly', b, 1 + puff * 0.3 - hit * 0.34 + knee * 0.12, b);
+      const thin = later ? 0.86 : 1;
+      d.size('belly', b * thin, thin * (later ? 0.8 : 1) + puff * 0.3 - hit * 0.34 + knee * 0.12, b);
       d.move('belly', wob * 0.12, -knee * 0.05 - Math.abs(wob) * 0.02, 0);
       const th =
         1 +

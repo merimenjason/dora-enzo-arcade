@@ -394,6 +394,7 @@ export class Feet {
     /** the share of it that a foot is down */ private down: number,
     private lift: number,
     /** both at once */ private hop = false,
+    /** more than two: when each comes down */ private beat?: number[],
   ) {
     this.l = home.map(() => ({
       x: 0,
@@ -462,7 +463,7 @@ export class Feet {
         return;
       }
       if (go) {
-        const p = (this.phase + (this.hop ? i * 0.03 : i / n)) % 1;
+        const p = (this.phase + (this.beat?.[i] ?? (this.hop ? i * 0.03 : i / n))) % 1;
         if (p < this.down) {
           if (!f.on) f.land = 1;
           f.on = true;
@@ -492,7 +493,12 @@ export class Feet {
       if (f.on) {
         f.y = 0;
         const off = Math.hypot(sx - f.x, sz - f.z),
-          free = this.hop || this.l.every((q) => q === f || q.on);
+          free =
+            this.hop ||
+            this.l.every(
+              (q, k) =>
+                q === f || q.on || (this.beat && this.beat[k] === this.beat[i]),
+            );
         if (off > 0.16 && free) {
           f.on = false;
           f.u = 0.001;

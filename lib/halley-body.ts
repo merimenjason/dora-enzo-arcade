@@ -28,6 +28,8 @@ export interface Poses {
   fly?: Lay;
   /** a blow on his own left: before and after */ cock?: Lay;
   thru?: Lay;
+  /** the same on his own right, for those who hold something; else it is the mirror of the other */ cockB?: Lay;
+  thruB?: Lay;
   /** he lands: how the weight goes through him */ land?: Lay;
   /** state, how fast, what: back and forth */ shake?: [
     Key,
@@ -58,6 +60,7 @@ export interface Make {
     far: number;
     down: number;
     lift: number;
+    /** which feet go together: when each comes down, 0 to 1 */ beat?: number[];
   };
   /** how much bigger he is in the end than `big` says */ grow: number;
 }
@@ -131,6 +134,8 @@ export class Body {
         o.step.far,
         o.step.down,
         o.step.lift,
+        false,
+        o.step.beat,
       );
   }
   private sum(n: string) {
@@ -262,9 +267,9 @@ export class Body {
     }
     for (const [k, f, q, ph] of Q.shake ?? [])
       this.lay(q, p[k] * Math.sin(t * f + (ph ?? 0)));
-    const m = this.side < 0 ? -1 : 1;
-    this.strike(Q.cock, -1, m);
-    this.strike(Q.thru, 1, m);
+    const off = this.side < 0;
+    this.strike(off && Q.cockB ? Q.cockB : Q.cock, -1, off && !Q.cockB ? -1 : 1);
+    this.strike(off && Q.thruB ? Q.thruB : Q.thru, 1, off && !Q.thruB ? -1 : 1);
     return this;
   }
   /** the poses go to the bones. Then the arms and legs can reach */

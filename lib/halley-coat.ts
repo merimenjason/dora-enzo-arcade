@@ -42,6 +42,12 @@ export interface Look {
     string,
     string,
   ];
+  /** how light the raw clay is; and how much of its own light he has, against the dark behind him */ tone?: number;
+  light?: number;
+  /** a ring of colour round the pupil: how much larger */ iris?: [
+    string,
+    number,
+  ];
   /** how large the ball is, against the hole it shows in; the pupil, across and high */ ball: number;
   pupil: [number, number];
   /** the lid, and the line along it */ lid: [string, string];
@@ -106,7 +112,8 @@ export function coat(
       // before it is fired the clay keeps the painting's light and dark, and a breath of its colours
       raw: N = mix(vec3(lum), paint, float(o.show ?? 0.4))
         .mul(mix(vec3(1), K.body as N, 0.45))
-        .mul(1.45)
+        // the darkest paint is lifted most: raw clay is dusty, and all nine must read as well as each other
+        .mul(pow(max(lum, 0.004), -0.35).mul(uniform(L.tone ?? 1)))
         .add(vec3(0.03, 0.022, 0.016)),
       // a habit he has borrowed shows as a wash of its owner's glaze
       // out of the kiln the colours are deeper and brighter than they were painted
@@ -115,7 +122,9 @@ export function coat(
         max(mix(vec3(lum), paint, 1.32), 0).mul(1.28),
         smoothstep(0, 0.05, fire as N),
       );
-    glow = glow.add(paint.mul(uLit));
+    glow = glow
+      .add(paint.mul(uLit))
+      .add(mix(raw, own, fire as N).mul(uniform(L.light ?? 0.08)));
     dress(mat, {
       raw,
       fired: (fire as N).max(wash),
@@ -203,7 +212,18 @@ export function coat(
             .mul(0.75)
             .add(0.4),
         ),
-      seen: N = mix(ball, lin(L.eye[2]) as N, smoothstep(1.12, 0.88, pup)),
+      iris: N = mix(
+        ball,
+        (lin(L.iris?.[0] ?? '#000') as N).mul(
+          // dark at its rim, light low down
+          smoothstep(1.05, 0.7, pup.div(uniform(L.iris?.[1] ?? 0.001)))
+            .mul(0.5)
+            .add(0.62)
+            .sub(q.y.mul(0.35)),
+        ),
+        smoothstep(1.08, 0.94, pup.div(uniform(L.iris?.[1] ?? 0.001))),
+      ),
+      seen: N = mix(iris, lin(L.eye[2]) as N, smoothstep(1.12, 0.88, pup)),
       // round and round, when the stars come out
       turn: N = sin(
         (q.y as N).atan(q.x).add(length(q).mul(9)).sub(g.spin.mul(s)),

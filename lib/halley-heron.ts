@@ -6,9 +6,11 @@ import { clamp } from './halley-figures.js';
 import type { Look } from './halley-coat.js';
 
 const LOOK: Look = {
+  tone: 0.81,
   eye: ['#d9d2c0', '#fffdf4', '#120d08'],
   ball: 1,
-  pupil: [0.42, 0.5],
+  pupil: [0.36, 0.42],
+  iris: ['#b87a22', 1.5],
   gaze: [0.36, -0.02],
   lid: ['#a9b05c', '#3d4a1f'],
   mouth: [0, 0, 0, 0, 0, 0],

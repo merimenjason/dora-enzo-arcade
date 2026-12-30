@@ -15,7 +15,7 @@ import {
   type Ev,
   type Game,
 } from './halley-game.js';
-import { REST, look, rig } from './halley-bodies.js';
+import { REST, rig } from './halley-bodies.js';
 import {
   TAU,
   clamp,
@@ -1190,7 +1190,6 @@ export class Actors {
     P.up = Math.max(0, y);
     P.away = free;
     R.move(P);
-    look(R, P);
     this.far.set(x, y + 1.4, z);
     // ---- the kiln ----
     const beaten = g.last && g.loser === 1 && (over || g.state === 'boom'),
@@ -1235,7 +1234,6 @@ export class Actors {
       P.up = Math.max(0, h) + hop;
       P.away = land > 0 ? 0 : 1;
       R.move(P);
-      look(R, P);
       this.far.set(0, 1.6, -4);
     }
     void D;
