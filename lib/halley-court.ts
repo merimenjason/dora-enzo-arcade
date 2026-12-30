@@ -25,8 +25,10 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { D, HOLE, W } from './halley-game.js';
-import { Kit, PLACES, kitSkins, type Place } from './halley-places.js';
-import { clamp, rig, TAU, type Rig } from './halley-figures.js';
+import { Kit, kitSkins, type Place } from './halley-kit.js';
+import { PLACES } from './halley-places.js';
+import { rig } from './halley-bodies.js';
+import { clamp, TAU, type Rig } from './halley-figures.js';
 import { K, dress, setGlaze } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

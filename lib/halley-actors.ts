@@ -15,20 +15,17 @@ import {
   type Ev,
   type Game,
 } from './halley-game.js';
+import { REST, look, rig } from './halley-bodies.js';
 import {
-  REST,
   TAU,
   chin,
   clamp,
   lerp,
-  look,
   RAMPS,
-  rig,
   uChar,
   uLit,
   type Chin,
   type Pose,
-  type Rig,
 } from './halley-figures.js';
 import { RIVALS, WHOSE } from './halley-rivals.js';
 import { bake, type Court } from './halley-court.js';
@@ -953,7 +950,6 @@ export class Actors {
     }
     if (P.topple > 0.02) {
       rx -= P.topple * 1.55;
-      ry += P.topple * now * 0;
       rz += Math.sin(now * 5) * 0.3 * P.topple;
       y += P.topple * 0.5;
     }

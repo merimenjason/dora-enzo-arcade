@@ -46,7 +46,7 @@ import { LAST, RIVALS } from './halley-rivals.js';
 import { Court } from './halley-court.js';
 import { Fx, warm } from './halley-fx.js';
 import { Actors } from './halley-actors.js';
-import { clamp, lerp, uChar, uRim } from './halley-figures.js';
+import { clamp, uChar, uRim } from './halley-figures.js';
 import { K } from './halley-clay.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

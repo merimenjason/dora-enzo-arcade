@@ -422,7 +422,7 @@ export function dress(m: T.MeshStandardNodeMaterial, o: Clay) {
   // on a floor the big light would burn a white hole into it: there the mirror below does the shining
   m.roughnessNode = mix(
     float(0.95),
-    float(o.flat ? 0.55 : 0.42 - 0.2 * shine),
+    o.flat ? K.oil.mul(0.3).add(0.55) : float(0.42 - 0.2 * shine),
     f,
   );
   // ---- the mirror ----
