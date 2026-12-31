@@ -158,7 +158,8 @@ const GAMES=[
  {href:'/borrowed-trouble',title:'Borrowed Trouble',tag:'NEW · BULLET CATCHING ROGUELITE',blurb:'Catch a ghost’s bullet in a red mitt. Stamp its power onto a receipt and send the new spell back.',color:'#ff7084',art:'🧾'},
  {href:'/estate-sale',title:'Estate Sale of the Century',tag:'NEW · HAUNTED AUCTION STRATEGY',blurb:'Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.',color:'#f1bd75',art:'🕰️'},
  {href:'/last-jam',title:'Last Jam at Kallang',tag:'NEW · ROLLER DERBY',blurb:'Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.',color:'#fa95ad',art:'🛼'},
- {href:'/two-tonne',title:'Two Tonne Tango',tag:'NEW · 3D TUGBOAT WRESTLING',blurb:'Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.',color:'#64dbd2',art:'🦀'}
+ {href:'/two-tonne',title:'Two Tonne Tango',tag:'NEW · 3D TUGBOAT WRESTLING',blurb:'Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.',color:'#64dbd2',art:'🦀'},
+ {href:'/lend-me-your-thunder',title:'Lend Me Your Thunder',tag:'NEW · CHAIN-LIGHTNING ACTION',blurb:'Hold Space to call a bolt down onto Dora’s rod, let go to throw it, and watch it jump through the whole crowd. The longer the chain, the harder it hits. Five islands under one endless storm, five beasts of stone and ice, a night on a boat before each new island, and blue sky behind the last one. Enzo rides on her back.',color:'#0d2036',art:'⚡'}
 ];
 export default function Arcade(){
  return <div className="arcade-shell">

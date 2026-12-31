@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fifty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fifty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -168,6 +168,7 @@ Listed in arcade-menu order.
 | 156 | Estate Sale of the Century | `/estate-sale` | Haunted auction strategy |
 | 157 | Last Jam at Kallang | `/last-jam` | Roller derby |
 | 158 | Two Tonne Tango | `/two-tonne` | 3D tugboat wrestling |
+| 159 | Lend Me Your Thunder | `/lend-me-your-thunder` | Chain-lightning action |
 
 ## Run
 
@@ -2329,6 +2330,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:indie` runs `tests/two-tonne.mjs`. Browser coverage lives in `tests/e2e/two-tonne.mjs`.
 
 **Docs:** [Guide](docs/two-tonne.md), [engine](lib/two-tonne-game.ts), [page](app/two-tonne/page.tsx).
+
+### 159 · Lend Me Your Thunder (`/lend-me-your-thunder`)
+
+**Play:** Five islands lie under a storm that never ends. Dora catches a bolt on her rod, with Enzo on her back, and throws it into the murk: it jumps from one to the next, and the longer the chain, the more it counts. Light the masts, chase the lamp thief, run over glass, beat a rival to the throw and wake five beasts of stone and ice, with a night on a boat before each new island. Every storm that falls leaves a sunny island to walk on, and behind the last one the sky is blue.
+
+**Controls:** Arrow keys or WASD run. Hold Space to call the bolt, let go to throw it. Shift dashes. Esc or P pauses and M mutes. Settings has gentle flashes and no shaking. Made for a desktop.
+
+**Tests:** `npm run test:thunder` checks the rules, every throw and that lazy play does not win, in two to three minutes. `npm run bot:thunder` runs all of it, every stage and the whole road with slow, casual and good bots. `npm run test:e2e:thunder` plays with real keys in a muted browser without a window.
+
+**Docs:** [Guide](docs/lend-me-your-thunder.md), [rules](lib/thunder-game.ts), [islands](lib/thunder-world.ts), [jobs](lib/thunder-jobs.ts) and [page](app/lend-me-your-thunder/page.tsx).
 
 ## Validation
 

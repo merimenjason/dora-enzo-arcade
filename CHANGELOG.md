@@ -12,6 +12,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **Estate Sale of the Century** (`/estate-sale`, game 156). Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.
 - **Last Jam at Kallang** (`/last-jam`, game 157). Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.
 - **Two Tonne Tango** (`/two-tonne`, game 158). Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.
+- **Lend Me Your Thunder** joins the arcade as game 159. Catch a bolt out of the sky, throw it into the crowd and watch it jump: five islands, four nights at sea and five beasts of stone and ice, until Dora and Enzo see what blue is.
 
 ## 30-12-2026
 

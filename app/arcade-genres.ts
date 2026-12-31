@@ -172,4 +172,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/two-tonne': ['action', 'adventure'],
  '/road-has-teeth': ['sports', 'action'],
  '/halleys-backhand': ['sports', 'action'],
+ '/lend-me-your-thunder': ['action', 'adventure'],
 };
