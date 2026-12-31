@@ -150,6 +150,7 @@ HIGH_RES_SINGLES = {
  'halleys-backhand': 'single-halleys-backhand.png',
  'lend-me-your-thunder': 'single-lend-me-your-thunder.png',
  'crown-of-the-gasing': 'single-crown-of-the-gasing.png',
+ 'nice-quiet-hill': 'single-nice-quiet-hill.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()
