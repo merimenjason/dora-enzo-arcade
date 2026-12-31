@@ -24,11 +24,13 @@ import {
 export const SAVE_KEY = 'crown-of-the-gasing-v1';
 export const FIXED_DT = 1 / 60;
 
-export type GameMode = 'campaign' | 'endless' | 'daily';
+export type GameMode = 'campaign' | 'endless' | 'daily' | 'versus';
 export type GamePhase =
   | 'title'
   | 'map'
   | 'forge'
+  | 'codex'
+  | 'versus-setup'
   | 'intro'
   | 'launch'
   | 'duel'
@@ -44,6 +46,11 @@ export interface InputState {
   launchHold: boolean;
   launchRelease: boolean;
   aimAngle?: number | null;
+  // Optional Player 2 controls for Local 2P Versus (Enzo riding P2 top!)
+  p2SteerX?: number;
+  p2SteerZ?: number;
+  p2Dash?: boolean;
+  p2Whip?: boolean;
 }
 
 export interface TopEntity {
@@ -190,6 +197,9 @@ export interface SaveData {
   totalClashes: number;
   totalRingOuts: number;
   totalCounters: number;
+  bestCombo: number;
+  perfectLaunches: number;
+  totalWins: number;
   muted: boolean;
 }
 
@@ -277,6 +287,13 @@ export interface GasingState {
   matchCounters: number;
   matchWhipSaves: number;
   matchScore: number;
+  comboStreak: number;
+  comboTimer: number;
+  bestMatchCombo: number;
+  versusP1Wins: number;
+  versusP2Wins: number;
+  versusRound: number;
+  versusLastWinner: 'p1' | 'p2' | null;
   koMethod: 'ringout' | 'spinout' | 'timeout';
   summary: MatchSummary | null;
   // Endless & Save
@@ -301,6 +318,9 @@ export function defaultSave(): SaveData {
     totalClashes: 0,
     totalRingOuts: 0,
     totalCounters: 0,
+    bestCombo: 0,
+    perfectLaunches: 0,
+    totalWins: 0,
     muted: false,
   };
 }
@@ -406,6 +426,18 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalCounters:
       typeof o.totalCounters === 'number' && Number.isFinite(o.totalCounters)
         ? Math.max(0, Math.floor(o.totalCounters))
+        : 0,
+    bestCombo:
+      typeof o.bestCombo === 'number' && Number.isFinite(o.bestCombo)
+        ? Math.max(0, Math.floor(o.bestCombo))
+        : 0,
+    perfectLaunches:
+      typeof o.perfectLaunches === 'number' && Number.isFinite(o.perfectLaunches)
+        ? Math.max(0, Math.floor(o.perfectLaunches))
+        : 0,
+    totalWins:
+      typeof o.totalWins === 'number' && Number.isFinite(o.totalWins)
+        ? Math.max(0, Math.floor(o.totalWins))
         : 0,
     muted: Boolean(o.muted),
   };
@@ -704,12 +736,105 @@ export function createGameState(seed = 160160, initialSave?: SaveData): GasingSt
     matchCounters: 0,
     matchWhipSaves: 0,
     matchScore: 0,
+    comboStreak: 0,
+    comboTimer: 0,
+    bestMatchCombo: 0,
+    versusP1Wins: 0,
+    versusP2Wins: 0,
+    versusRound: 1,
+    versusLastWinner: null,
     koMethod: 'spinout',
     summary: null,
     endless,
     save,
     events: [],
   };
+}
+
+export function startVersusMatch(
+  state: GasingState,
+  arenaIndex: number,
+  options?: { seed?: number; p2Loadout?: Loadout; resetSeries?: boolean }
+): void {
+  if (options?.resetSeries !== false) {
+    state.versusP1Wins = 0;
+    state.versusP2Wins = 0;
+    state.versusRound = 1;
+    state.versusLastWinner = null;
+  }
+  startArenaMatch(state, arenaIndex, {
+    mode: 'versus',
+    seed: options?.seed ?? ((state.seed + 31337 + state.versusRound * 17) >>> 0),
+    skipIntro: true,
+  });
+  const p2Load: Loadout = options?.p2Loadout ?? {
+    crown: state.arena.bossCrown,
+    core: state.arena.bossCore,
+    tip: state.arena.bossTip,
+  };
+  const p2Stats = computeLoadoutStats(p2Load);
+  const p2X = state.arena.bowlRadius * 0.56;
+  const p2Z = -0.6;
+  state.rivals = [
+    {
+      id: 'enzo-p2',
+      name: 'Enzo’s Gasing (P2)',
+      isPlayer: false,
+      isDecoy: false,
+      twinIndex: 0,
+      crown: p2Load.crown,
+      core: p2Load.core,
+      tip: p2Load.tip,
+      color: p2Stats.crown.primaryColor,
+      trimColor: p2Stats.crown.trimColor,
+      accentColor: p2Stats.crown.accentColor,
+      scale: 1.0,
+      radius: 0.88,
+      mass: p2Stats.mass,
+      x: p2X,
+      y: bowlHeightAt(state.arena, p2X, p2Z),
+      z: p2Z,
+      vx: -7.5,
+      vy: 0,
+      vz: 1.2,
+      rpm: p2Stats.maxRpm * 0.92,
+      maxRpm: p2Stats.maxRpm,
+      spinAngle: 0,
+      tiltX: 0,
+      tiltZ: 0,
+      wobble: 0,
+      dashCd: 0,
+      dashTimer: 0,
+      whipCd: 0,
+      whipBoostTimer: 0,
+      blazeTimer: 0,
+      staggerTimer: 0,
+      invulnTimer: 0,
+      clashCount: 0,
+      ringOut: false,
+      spinOut: false,
+      alive: true,
+      aiState: 'orbit',
+      aiTimer: 0,
+      aiPhase: 1,
+      aiTargetX: 0,
+      aiTargetZ: 0,
+      specialCd: 999,
+      telegraphKind: 'none',
+      telegraphTimer: 0,
+      telegraphMax: 1,
+    },
+  ];
+  // Start Versus directly in live duel after brief launch burst so both P1 and P2 move right away!
+  state.player.vx = 7.5;
+  state.player.vz = -1.2;
+  state.player.rpm = state.player.maxRpm * 0.92;
+  state.phase = 'duel';
+  state.bannerText = `ROUND ${state.versusRound} · DORA vs ENZO!`;
+  state.bannerSubtext = `First to 2 · P1 WASD+Space · P2 Arrows+Enter`;
+  state.bannerTimer = 2.2;
+  state.enzoLine = 'No holding back, Dora! My turn to ride the saddle!';
+  state.enzoLineTimer = 3.0;
 }
 
 export function startArenaMatch(
@@ -797,6 +922,9 @@ export function startArenaMatch(
   state.matchCounters = 0;
   state.matchWhipSaves = 0;
   state.matchScore = 0;
+  state.comboStreak = 0;
+  state.comboTimer = 0;
+  state.bestMatchCombo = 0;
   state.koMethod = 'spinout';
 
   state.phase = options?.skipIntro ? 'launch' : 'intro';
@@ -976,6 +1104,7 @@ function executeLaunch(state: GasingState): void {
   if (perfect) {
     p.whipBoostTimer = 1.6;
     state.matchScore += 350;
+    state.save.perfectLaunches += 1;
   }
 
   state.whipVisualTimer = 0.45;
@@ -1040,6 +1169,62 @@ function triggerPlayerDash(state: GasingState, input: InputState): void {
   p.dashCd = stats.dashCd;
   p.dashTimer = 0.29;
   state.cameraShake = Math.max(state.cameraShake, 0.2);
+}
+
+function triggerRivalVersusDash(state: GasingState, top: TopEntity, sx: number, sz: number): void {
+  if (top.dashCd > 0 || top.staggerTimer > 0 || !top.alive || top.ringOut) return;
+  const stats = computeLoadoutStats({ crown: top.crown, core: top.core, tip: top.tip });
+  let dx = sx;
+  let dz = sz;
+  const mag = Math.hypot(dx, dz);
+  if (mag > 0.12) {
+    dx /= mag;
+    dz /= mag;
+  } else {
+    const tx = state.player.x - top.x;
+    const tz = state.player.z - top.z;
+    const d = Math.hypot(tx, tz) || 1;
+    dx = tx / d;
+    dz = tz / d;
+  }
+  const impulse = (11.5 + (top.crown === 'dragon' ? 2.4 : 0)) * stats.steer;
+  top.vx = top.vx * 0.35 + dx * impulse;
+  top.vz = top.vz * 0.35 + dz * impulse;
+  top.rpm = Math.max(120, top.rpm - 48);
+  top.dashCd = stats.dashCd;
+  top.dashTimer = 0.29;
+  state.cameraShake = Math.max(state.cameraShake, 0.2);
+}
+
+function triggerRivalVersusWhip(state: GasingState, top: TopEntity): void {
+  if (top.whipCd > 0 || !top.alive || top.ringOut) return;
+  const stats = computeLoadoutStats({ crown: top.crown, core: top.core, tip: top.tip });
+  const r = Math.hypot(top.x, top.z);
+  const outwardDot = r > 0.01 ? (top.x * top.vx + top.z * top.vz) / r : 0;
+  const isDangerRim = r > state.arena.bowlRadius * 0.72 && (outwardDot > 0.6 || r > state.arena.bowlRadius * 0.85);
+  top.rpm = Math.min(top.maxRpm, top.rpm + 225);
+  top.staggerTimer = 0;
+  top.wobble *= 0.25;
+  top.whipCd = stats.whipCd;
+  top.whipBoostTimer = 0.75;
+  if (isDangerRim) {
+    const inv = 1 / (r || 1);
+    top.vx = -top.x * inv * 10.2 + top.vx * 0.2;
+    top.vz = -top.z * inv * 10.2 + top.vz * 0.2;
+  } else {
+    const vmag = Math.hypot(top.vx, top.vz) || 1;
+    top.vx += (top.vx / vmag) * 6.4;
+    top.vz += (top.vz / vmag) * 6.4;
+  }
+  pushEvent(state, {
+    type: 'whip',
+    x: top.x,
+    y: top.y,
+    z: top.z,
+    intensity: 1.0,
+    label: isDangerRim ? 'P2 WHIP SAVE!' : 'P2 WHIP BOOST!',
+    isPlayer: false,
+  });
 }
 
 function triggerEnzoWhip(state: GasingState): void {
@@ -1341,14 +1526,15 @@ function updateTopPhysics(
     const outwardSpeed = top.vx * nx + top.vz * nz;
     const inGap = isInRimGap(arena, angle);
     const grip = isPlayer ? (stats?.rimGrip ?? 1) : 1.0;
-    const rpmStability = 0.52 + 0.92 * (top.rpm / Math.max(1, top.maxRpm));
+    const rpmStability = 0.56 + 1.02 * (top.rpm / Math.max(1, top.maxRpm));
+    const phase1Shield = !top.isPlayer && !top.isDecoy && state.mode !== 'versus' && top.aiPhase === 1 && top.rpm > top.maxRpm * 0.58 ? 1.38 : 1.0;
     const ringOutSpeedThreshold = inGap
-      ? 7.2 * grip * rpmStability * (top.staggerTimer > 0 ? 0.52 : 1.0)
-      : (12.2 + arena.rimLipHeight * 4.5) * grip * rpmStability * (top.staggerTimer > 0 ? 0.55 : 1.0);
+      ? 7.8 * grip * rpmStability * phase1Shield * (top.staggerTimer > 0 ? 0.5 : 1.0)
+      : (12.8 + arena.rimLipHeight * 4.6) * grip * rpmStability * phase1Shield * (top.staggerTimer > 0 ? 0.54 : 1.0);
 
     if (
-      nr > arena.bowlRadius + 0.45 ||
-      (outwardSpeed > ringOutSpeedThreshold && (inGap || top.staggerTimer > 0 || top.rpm < top.maxRpm * 0.48))
+      nr > arena.bowlRadius + 0.55 ||
+      (outwardSpeed > ringOutSpeedThreshold && (inGap || top.staggerTimer > 0 || top.rpm < top.maxRpm * 0.45))
     ) {
       // RING OUT!!
       top.ringOut = true;
@@ -1579,6 +1765,17 @@ function resolveTopCollision(state: GasingState, a: TopEntity, b: TopEntity): vo
       state.hitStop = Math.max(state.hitStop, impactSpeed > 9 ? 0.055 : 0.032);
       state.cameraShake = Math.max(state.cameraShake, Math.min(0.65, impactSpeed / 18));
       state.matchScore += Math.round(rDmg * 0.8);
+    }
+
+    // Combo Clash Streak! Consecutive active hits build a fiery multiplier!
+    if (isCounter || player.dashTimer > 0 || player.whipBoostTimer > 0) {
+      state.comboStreak += 1;
+      state.comboTimer = 4.2;
+      if (state.comboStreak > state.bestMatchCombo) state.bestMatchCombo = state.comboStreak;
+      if (state.comboStreak > state.save.bestCombo) state.save.bestCombo = state.comboStreak;
+      if (state.comboStreak >= 3) {
+        state.matchScore += state.comboStreak * 45;
+      }
     }
 
     player.clashCount += 1;
@@ -1835,6 +2032,60 @@ function finalizeMatch(state: GasingState, won: boolean): void {
   const p = state.player;
   const elapsed = state.elapsed;
 
+  // Local 2-Player Versus (Best-of-3 series!)
+  if (state.mode === 'versus') {
+    if (won) {
+      state.versusP1Wins += 1;
+      state.versusLastWinner = 'p1';
+    } else {
+      state.versusP2Wins += 1;
+      state.versusLastWinner = 'p2';
+    }
+    const seriesOver = state.versusP1Wins >= 2 || state.versusP2Wins >= 2;
+    if (!seriesOver) {
+      state.versusRound += 1;
+      state.summary = {
+        won,
+        koMethod: state.koMethod,
+        elapsed,
+        starsEarned: 0,
+        shardsEarned: 15,
+        clashes: state.matchClashes,
+        counters: state.matchCounters,
+        perfectLaunch: state.perfectLaunch,
+        whipSavesUsed: state.matchWhipSaves,
+        finalRpm: Math.round(p.rpm),
+        score: state.matchScore,
+        newUnlockText: `Series Score: Dora ${state.versusP1Wins} – ${state.versusP2Wins} Enzo (First to 2)`,
+      };
+      save.shards += 15;
+      state.phase = won ? 'victory' : 'defeat';
+      pushEvent(state, { type: won ? 'victory' : 'defeat', x: p.x, y: p.y, z: p.z, intensity: 1.4 });
+      return;
+    }
+    save.shards += 35;
+    state.summary = {
+      won: state.versusP1Wins >= 2,
+      koMethod: state.koMethod,
+      elapsed,
+      starsEarned: 3,
+      shardsEarned: 35,
+      clashes: state.matchClashes,
+      counters: state.matchCounters,
+      perfectLaunch: state.perfectLaunch,
+      whipSavesUsed: state.matchWhipSaves,
+      finalRpm: Math.round(p.rpm),
+      score: state.matchScore,
+      newUnlockText:
+        state.versusP1Wins >= 2
+          ? `Dora wins the 2P Bowl Series ${state.versusP1Wins}–${state.versusP2Wins}!`
+          : `Enzo wins the 2P Bowl Series ${state.versusP2Wins}–${state.versusP1Wins}!`,
+    };
+    state.phase = state.versusP1Wins >= 2 ? 'victory' : 'defeat';
+    pushEvent(state, { type: 'victory', x: p.x, y: p.y, z: p.z, intensity: 1.5 });
+    return;
+  }
+
   if (state.mode === 'endless' && won) {
     // Endless wave cleared! Offer 3 random Workshop Blessings!
     const waveScore = 600 + state.endless.wave * 250 + Math.round(p.rpm * 0.4) + state.matchCounters * 200;
@@ -1865,6 +2116,7 @@ function finalizeMatch(state: GasingState, won: boolean): void {
   let newUnlockText: string | null = null;
 
   if (won) {
+    save.totalWins += 1;
     starsEarned = 1;
     if (elapsed <= 55 || state.matchWhipSaves === 0) starsEarned += 1;
     if (p.rpm >= p.maxRpm * 0.45 || state.matchCounters >= 2 || state.koMethod === 'ringout') starsEarned += 1;
@@ -1953,7 +2205,14 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   state.cameraShake = Math.max(0, state.cameraShake - dtBase * 2.2);
 
   // Idle title/map/forge ambient spin for background diorama
-  if (state.phase === 'title' || state.phase === 'map' || state.phase === 'forge' || state.phase === 'intro') {
+  if (
+    state.phase === 'title' ||
+    state.phase === 'map' ||
+    state.phase === 'forge' ||
+    state.phase === 'codex' ||
+    state.phase === 'versus-setup' ||
+    state.phase === 'intro'
+  ) {
     state.player.spinAngle += 14 * dtBase;
     for (const r of state.rivals) r.spinAngle += 12 * dtBase;
     state.astrolabeAngle += 0.45 * dtBase;
@@ -2020,6 +2279,10 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
 
   state.elapsed += dt;
   state.astrolabeAngle += (state.arena.hazard === 'astrolabe' ? 0.95 : 0.4) * dt;
+  if (state.comboTimer > 0) {
+    state.comboTimer = Math.max(0, state.comboTimer - dt);
+    if (state.comboTimer === 0) state.comboStreak = 0;
+  }
 
   // Coaster cooldowns & Bumper flash decay
   for (const c of state.coasters) c.cd = Math.max(0, c.cd - dt);
@@ -2055,11 +2318,19 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   while (eDiff < -Math.PI) eDiff += Math.PI * 2;
   state.enzoAngle += eDiff * Math.min(1, dt * 2.2);
 
-  // Update Player & Rival Physics
+  // Update Player & Rival Physics (in Versus mode, Player 2 controls Enzo's rival top directly!)
   updateTopPhysics(state, state.player, dt, input.steerX, input.steerZ);
   for (const rival of state.rivals) {
-    const aiSteer = updateBossAI(state, rival, dt);
-    updateTopPhysics(state, rival, dt, aiSteer.steerX, aiSteer.steerZ);
+    if (state.mode === 'versus' && rival.id === 'enzo-p2') {
+      const p2sx = input.p2SteerX ?? 0;
+      const p2sz = input.p2SteerZ ?? 0;
+      if (input.p2Dash) triggerRivalVersusDash(state, rival, p2sx, p2sz);
+      if (input.p2Whip) triggerRivalVersusWhip(state, rival);
+      updateTopPhysics(state, rival, dt, p2sx, p2sz);
+    } else {
+      const aiSteer = updateBossAI(state, rival, dt);
+      updateTopPhysics(state, rival, dt, aiSteer.steerX, aiSteer.steerZ);
+    }
   }
 
   // Resolve Top-to-Top Collisions

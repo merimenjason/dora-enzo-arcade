@@ -12,6 +12,7 @@ import {
   serializeSave,
   startArenaMatch,
   startEndlessRun,
+  startVersusMatch,
   stepGame,
 } from '../.checks/gasing-game.js';
 
@@ -218,4 +219,54 @@ assert.deepEqual(runSample(424242), runSample(424242), 'Same seed + inputs must 
   assert.deepEqual(clamped.ownedCrowns, ['teak']);
 }
 
-console.log('Crown of the Gasing engine suite: all 10 deterministic test groups passed.');
+// 11. Local 2-Player Versus (Dora vs Enzo Best-of-3 series, P2 controls & series progression)
+{
+  const sv = createGameState(1212);
+  startVersusMatch(sv, 3, { seed: 1212, resetSeries: true });
+  assert.equal(sv.mode, 'versus');
+  assert.equal(sv.phase, 'duel');
+  assert.equal(sv.rivals.length, 1);
+  assert.equal(sv.rivals[0].id, 'enzo-p2');
+  // Drive P2 dash & whip directly!
+  stepGame(sv, { ...NO_INPUT, p2SteerX: -1, p2SteerZ: 0, p2Dash: true, p2Whip: true }, FIXED_DT);
+  assert(sv.rivals[0].dashCd > 0, 'P2 Dash must activate in Versus mode');
+  assert(sv.rivals[0].whipCd > 0, 'P2 Whip must activate in Versus mode');
+  // Round 1 win by Dora
+  sv.rivals[0].alive = false;
+  sv.rivals[0].ringOut = true;
+  stepGame(sv, NO_INPUT, FIXED_DT);
+  assert.equal(sv.versusP1Wins, 1);
+  assert.equal(sv.versusRound, 2);
+  assert.equal(sv.phase, 'victory');
+  // Round 2 win by Dora completes Best-of-3 series!
+  startVersusMatch(sv, 3, { seed: 1213, resetSeries: false });
+  sv.rivals[0].alive = false;
+  sv.rivals[0].ringOut = true;
+  stepGame(sv, NO_INPUT, FIXED_DT);
+  assert.equal(sv.versusP1Wins, 2);
+  assert(sv.summary.newUnlockText.includes('Dora wins'), 'Completing 2 wins must declare series winner');
+}
+
+// 12. Clash Combo Streak increments on active clashes and records bestCombo
+{
+  const sc = createGameState(1313);
+  startArenaMatch(sc, 0, { mode: 'campaign', seed: 1313, skipIntro: true });
+  sc.phase = 'duel';
+  const boss = sc.rivals[0];
+  for (let hit = 0; hit < 3; hit++) {
+    sc.hitStop = 0;
+    sc.player.x = -0.8;
+    sc.player.z = 0;
+    sc.player.vx = 10;
+    sc.player.dashTimer = 0.25;
+    boss.x = 0.7;
+    boss.z = 0;
+    boss.vx = -2;
+    boss.invulnTimer = 0;
+    stepGame(sc, NO_INPUT, FIXED_DT);
+  }
+  assert(sc.comboStreak >= 3, 'Consecutive active clashes must build Clash Streak');
+  assert(sc.save.bestCombo >= 3, 'Best Clash Streak must be recorded in save ledger');
+}
+
+console.log('Crown of the Gasing engine suite: all 12 deterministic test groups passed.');

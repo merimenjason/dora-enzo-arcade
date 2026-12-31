@@ -24,6 +24,7 @@ import {
   serializeSave,
   startArenaMatch,
   startEndlessRun,
+  startVersusMatch,
   stepGame,
 } from '@/lib/gasing-game';
 import { GasingScene } from '@/lib/gasing-scene';
@@ -48,7 +49,21 @@ interface HudSnapshot {
   whipCd: number;
   blazeTimer: number;
   whipBoostTimer: number;
-  rivals: { id: string; name: string; rpm: number; maxRpm: number; phase: 1 | 2; alive: boolean; isDecoy: boolean }[];
+  comboStreak: number;
+  versusP1Wins: number;
+  versusP2Wins: number;
+  versusRound: number;
+  rivals: {
+    id: string;
+    name: string;
+    rpm: number;
+    maxRpm: number;
+    phase: 1 | 2;
+    alive: boolean;
+    isDecoy: boolean;
+    dashCd: number;
+    whipCd: number;
+  }[];
   launchCharge: number;
   launchCharging: boolean;
   launchSweetMin: number;
@@ -64,6 +79,12 @@ interface HudSnapshot {
   dailyModifierName: string | null;
   dailyBest: number;
   bestEndlessWave: number;
+  totalClashes: number;
+  totalRingOuts: number;
+  totalCounters: number;
+  bestCombo: number;
+  perfectLaunches: number;
+  totalWins: number;
   summary: GasingState['summary'];
   muted: boolean;
 }
@@ -95,6 +116,10 @@ function snapshotOf(s: GasingState, dateKey: string): HudSnapshot {
     whipCd: s.player.whipCd,
     blazeTimer: s.player.blazeTimer,
     whipBoostTimer: s.player.whipBoostTimer,
+    comboStreak: s.comboStreak,
+    versusP1Wins: s.versusP1Wins,
+    versusP2Wins: s.versusP2Wins,
+    versusRound: s.versusRound,
     rivals: s.rivals
       .filter((r) => !r.isDecoy)
       .map((r) => ({
@@ -105,6 +130,8 @@ function snapshotOf(s: GasingState, dateKey: string): HudSnapshot {
         phase: r.aiPhase,
         alive: r.alive && !r.ringOut && !r.spinOut,
         isDecoy: r.isDecoy,
+        dashCd: r.dashCd,
+        whipCd: r.whipCd,
       })),
     launchCharge: s.launchCharge,
     launchCharging: s.launchCharging,
@@ -121,6 +148,12 @@ function snapshotOf(s: GasingState, dateKey: string): HudSnapshot {
     dailyModifierName: s.dailyModifier?.name ?? null,
     dailyBest: s.save.dailyBestScores[dateKey] ?? 0,
     bestEndlessWave: s.save.bestEndlessWave,
+    totalClashes: s.save.totalClashes,
+    totalRingOuts: s.save.totalRingOuts,
+    totalCounters: s.save.totalCounters,
+    bestCombo: s.save.bestCombo,
+    perfectLaunches: s.save.perfectLaunches,
+    totalWins: s.save.totalWins,
     summary: s.summary ? { ...s.summary } : null,
     muted: s.save.muted,
   };
@@ -134,6 +167,8 @@ export default function CrownOfTheGasingPage() {
   const keysRef = useRef<Set<string>>(new Set());
   const queuedDashRef = useRef(false);
   const queuedWhipRef = useRef(false);
+  const queuedP2DashRef = useRef(false);
+  const queuedP2WhipRef = useRef(false);
   const pointerHoldRef = useRef(false);
   const launchReleasedRef = useRef(false);
   const touchStickRef = useRef({ active: false, x: 0, z: 0, id: -1, cx: 0, cy: 0 });
@@ -186,6 +221,38 @@ export default function CrownOfTheGasingPage() {
     s.paused = false;
     syncHud();
   }, [syncHud, unlockAudio]);
+
+  const openCodex = useCallback(() => {
+    unlockAudio();
+    audioRef.current?.playUiClick(554.37);
+    const s = stateRef.current;
+    if (!s) return;
+    s.phase = 'codex';
+    s.paused = false;
+    syncHud();
+  }, [syncHud, unlockAudio]);
+
+  const openVersusSetup = useCallback(() => {
+    unlockAudio();
+    audioRef.current?.playUiClick(622.25);
+    const s = stateRef.current;
+    if (!s) return;
+    s.phase = 'versus-setup';
+    s.paused = false;
+    syncHud();
+  }, [syncHud, unlockAudio]);
+
+  const launchVersus = useCallback(
+    (idx: number, resetSeries = true) => {
+      unlockAudio();
+      audioRef.current?.playUiClick(783.99);
+      const s = stateRef.current;
+      if (!s) return;
+      startVersusMatch(s, idx, { resetSeries });
+      syncHud();
+    },
+    [syncHud, unlockAudio]
+  );
 
   const openForge = useCallback(() => {
     unlockAudio();
@@ -355,6 +422,13 @@ export default function CrownOfTheGasingPage() {
         startArenaMatch(state, 0, { mode: 'daily', dateKey: dk ?? dateKeyRef.current, skipIntro: false });
         syncHud();
       },
+      startVersus: (arenaIdx = 0) => {
+        startVersusMatch(state, arenaIdx, { resetSeries: true });
+        syncHud();
+      },
+      openCodex: () => {
+        openCodex();
+      },
       buyPart: (slot: 'crown' | 'core' | 'tip', id: string) => {
         const r = buyOrEquipPart(state, slot, id);
         persistSave();
@@ -439,7 +513,11 @@ export default function CrownOfTheGasingPage() {
       }
       if (!keysRef.current.has(k)) {
         if (k === ' ' && state.phase === 'duel') queuedDashRef.current = true;
-        if ((k === 'shift' || k === 'e') && state.phase === 'duel') queuedWhipRef.current = true;
+        if ((k === 'e' || (k === 'shift' && e.location !== 2)) && state.phase === 'duel') queuedWhipRef.current = true;
+        if (k === 'enter' && state.phase === 'duel' && state.mode === 'versus') queuedP2DashRef.current = true;
+        if ((k === '/' || (k === 'shift' && e.location === 2)) && state.phase === 'duel' && state.mode === 'versus') {
+          queuedP2WhipRef.current = true;
+        }
       }
       keysRef.current.add(k);
     };
@@ -469,10 +547,23 @@ export default function CrownOfTheGasingPage() {
       const keys = keysRef.current;
       let steerX = 0;
       let steerZ = 0;
-      if (keys.has('a') || keys.has('arrowleft')) steerX -= 1;
-      if (keys.has('d') || keys.has('arrowright')) steerX += 1;
-      if (keys.has('w') || keys.has('arrowup')) steerZ -= 1;
-      if (keys.has('s') || keys.has('arrowdown')) steerZ += 1;
+      let p2SteerX = 0;
+      let p2SteerZ = 0;
+      if (state.mode === 'versus') {
+        if (keys.has('a')) steerX -= 1;
+        if (keys.has('d')) steerX += 1;
+        if (keys.has('w')) steerZ -= 1;
+        if (keys.has('s')) steerZ += 1;
+        if (keys.has('arrowleft')) p2SteerX -= 1;
+        if (keys.has('arrowright')) p2SteerX += 1;
+        if (keys.has('arrowup')) p2SteerZ -= 1;
+        if (keys.has('arrowdown')) p2SteerZ += 1;
+      } else {
+        if (keys.has('a') || keys.has('arrowleft')) steerX -= 1;
+        if (keys.has('d') || keys.has('arrowright')) steerX += 1;
+        if (keys.has('w') || keys.has('arrowup')) steerZ -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) steerZ += 1;
+      }
       if (touchStickRef.current.active) {
         steerX = touchStickRef.current.x;
         steerZ = touchStickRef.current.z;
@@ -487,9 +578,15 @@ export default function CrownOfTheGasingPage() {
           whip: queuedWhipRef.current,
           launchHold: state.phase === 'launch' && (spaceHeld || pointerHoldRef.current),
           launchRelease: launchReleasedRef.current,
+          p2SteerX,
+          p2SteerZ,
+          p2Dash: queuedP2DashRef.current,
+          p2Whip: queuedP2WhipRef.current,
         };
         queuedDashRef.current = false;
         queuedWhipRef.current = false;
+        queuedP2DashRef.current = false;
+        queuedP2WhipRef.current = false;
         launchReleasedRef.current = false;
 
         stepGame(state, input, FIXED_DT);
@@ -526,7 +623,7 @@ export default function CrownOfTheGasingPage() {
       audio.dispose();
       scene?.dispose();
     };
-  }, [openForge, persistSave, syncHud]);
+  }, [openCodex, openForge, persistSave, syncHud]);
 
   // Pointer interactions on canvas (Left-click = Dash / Launch wind-up, Right-click = Enzo Silk Whip, Forge drag-spin)
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -675,8 +772,16 @@ export default function CrownOfTheGasingPage() {
                 </div>
               </div>
 
-              {/* Center Callout Banner */}
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
+              {/* Center Callout Banner & Live Combo Streak */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                {hud.mode === 'versus' && (
+                  <div className="gasing-shard-badge">
+                    Dora {hud.versusP1Wins} – {hud.versusP2Wins} Enzo · Round {hud.versusRound}
+                  </div>
+                )}
+                {hud.comboStreak >= 2 && (
+                  <div className="gasing-combo-pill">🔥 ×{hud.comboStreak} CLASH STREAK!</div>
+                )}
                 {hud.bannerTimer > 0 && hud.bannerText && (
                   <div className="gasing-banner">
                     <div className="gasing-banner-title">{hud.bannerText}</div>
@@ -685,7 +790,7 @@ export default function CrownOfTheGasingPage() {
                 )}
               </div>
 
-              {/* Boss Meter(s) */}
+              {/* Boss or Player 2 Meter(s) */}
               <div className="gasing-meter-card">
                 <div className="gasing-meter-body">
                   {hud.rivals.map((rv) => (
@@ -705,14 +810,27 @@ export default function CrownOfTheGasingPage() {
                     </div>
                   ))}
                   <div className="gasing-ability-row" style={{ justifyContent: 'flex-end' }}>
-                    <span className="gasing-cd-pill">{arena.bossName}</span>
-                    {hud.mode === 'endless' && <span className="gasing-cd-pill ready">WAVE {hud.endlessWave}</span>}
-                    {hud.dailyModifierName && <span className="gasing-cd-pill ready">{hud.dailyModifierName}</span>}
+                    {hud.mode === 'versus' && hud.rivals[0] ? (
+                      <>
+                        <span className={`gasing-cd-pill ${hud.rivals[0].dashCd <= 0.05 ? 'ready' : ''}`}>
+                          {hud.rivals[0].dashCd <= 0.05 ? 'ENTER · DASH' : `DASH ${hud.rivals[0].dashCd.toFixed(1)}s`}
+                        </span>
+                        <span className={`gasing-cd-pill ${hud.rivals[0].whipCd <= 0.05 ? 'ready' : ''}`}>
+                          {hud.rivals[0].whipCd <= 0.05 ? '/ · WHIP' : `WHIP ${hud.rivals[0].whipCd.toFixed(1)}s`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="gasing-cd-pill">{arena.bossName}</span>
+                        {hud.mode === 'endless' && <span className="gasing-cd-pill ready">WAVE {hud.endlessWave}</span>}
+                        {hud.dailyModifierName && <span className="gasing-cd-pill ready">{hud.dailyModifierName}</span>}
+                      </>
+                    )}
                   </div>
                 </div>
                 <img
-                  src={`/art/gasing/portrait-${arena.portraitIndex}.webp`}
-                  alt={arena.bossName}
+                  src={`/art/gasing/portrait-${hud.mode === 'versus' ? 1 : arena.portraitIndex}.webp`}
+                  alt={hud.mode === 'versus' ? 'Enzo (P2)' : arena.bossName}
                   className="gasing-portrait"
                 />
               </div>
@@ -848,6 +966,14 @@ export default function CrownOfTheGasingPage() {
                   </button>
                   <button type="button" className="gasing-btn" onClick={launchEndless}>
                     🌀 Endless Dish {hud.bestEndlessWave > 0 ? `(W${hud.bestEndlessWave})` : ''}
+                  </button>
+                </div>
+                <div className="gasing-menu-subrow">
+                  <button type="button" className="gasing-btn" onClick={openVersusSetup}>
+                    👥 2P Versus Duel
+                  </button>
+                  <button type="button" className="gasing-btn" onClick={openCodex}>
+                    📖 Master Codex
                   </button>
                 </div>
                 <button type="button" className="gasing-btn gasing-btn-ghost" onClick={launchDaily}>
@@ -1032,6 +1158,141 @@ export default function CrownOfTheGasingPage() {
         </div>
       )}
 
+      {/* 2-PLAYER LOCAL VERSUS ARENA PICKER */}
+      {hud.phase === 'versus-setup' && (
+        <div className="gasing-overlay-center">
+          <div className="gasing-panel">
+            <div className="gasing-panel-head">
+              <div>
+                <div className="gasing-eyebrow">Local 2-Player Couch Duel · First to 2 Rounds</div>
+                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>Dora vs Enzo · Pick Any Bowl</h2>
+              </div>
+              <button type="button" className="gasing-btn gasing-btn-ghost" onClick={openTitle}>
+                Back
+              </button>
+            </div>
+
+            <div className="gasing-quote-box" style={{ marginBottom: 14, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src="/art/gasing/portrait-0.webp" alt="Dora P1" className="gasing-portrait" />
+                <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.84rem' }}>
+                  <strong style={{ color: '#ffe082' }}>P1 · Dora</strong>
+                  <div><code>WASD</code> Carve · <code>Space</code> Dash · <code>E</code> / <code>L-Shift</code> Whip</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src="/art/gasing/portrait-1.webp" alt="Enzo P2" className="gasing-portrait" />
+                <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.84rem' }}>
+                  <strong style={{ color: '#78e6ff' }}>P2 · Enzo</strong>
+                  <div><code>Arrows</code> Carve · <code>Enter</code> Dash · <code>/</code> / <code>R-Shift</code> Whip</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="gasing-arena-grid">
+              {ARENAS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="gasing-arena-card"
+                  onClick={() => launchVersus(a.index, true)}
+                >
+                  <div className="gasing-arena-top">
+                    <img src={`/art/gasing/portrait-${a.portraitIndex}.webp`} alt={a.bossName} className="gasing-portrait" />
+                    <div>
+                      <div className="gasing-eyebrow" style={{ fontSize: '0.68rem' }}>{a.subtitle}</div>
+                      <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>{a.name}</div>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#dbc4a2', fontFamily: 'system-ui, sans-serif', lineHeight: 1.4 }}>
+                    {a.hazardNote}
+                  </div>
+                  <div style={{ color: '#ffd97a', fontFamily: 'system-ui, sans-serif', fontSize: '0.8rem', fontWeight: 700 }}>
+                    Launch 2P Duel →
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MASTER CODEX & TROPHY SHELF */}
+      {hud.phase === 'codex' && (
+        <div className="gasing-overlay-center">
+          <div className="gasing-panel">
+            <div className="gasing-panel-head">
+              <div>
+                <div className="gasing-eyebrow">Illustrated Almanac &amp; Personal Spin Ledger</div>
+                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>
+                  Master Spinners Codex {hud.arenaStars[6] > 0 ? '· 👑 Champion' : ''}
+                </h2>
+              </div>
+              <button type="button" className="gasing-btn gasing-btn-ghost" onClick={openTitle}>
+                Back
+              </button>
+            </div>
+
+            <div className="gasing-ledger-strip">
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">{hud.totalWins}</div>
+                <div className="gasing-summary-lbl">Victories</div>
+              </div>
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">{hud.totalClashes}</div>
+                <div className="gasing-summary-lbl">Clashes</div>
+              </div>
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">{hud.totalCounters}</div>
+                <div className="gasing-summary-lbl">Clang Counters</div>
+              </div>
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">{hud.totalRingOuts}</div>
+                <div className="gasing-summary-lbl">Ring-Outs</div>
+              </div>
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">×{hud.bestCombo}</div>
+                <div className="gasing-summary-lbl">Best Streak</div>
+              </div>
+              <div className="gasing-summary-stat">
+                <div className="gasing-summary-val">{hud.perfectLaunches}</div>
+                <div className="gasing-summary-lbl">Perfect Whips</div>
+              </div>
+            </div>
+
+            <div className="gasing-codex-grid">
+              <div className="gasing-codex-card">
+                <img src="/art/gasing/portrait-0.webp" alt="Dora" className="gasing-portrait" />
+                <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.82rem' }}>
+                  <strong style={{ color: '#ffe082', fontSize: '0.94rem' }}>Dora · Saddle Pilot</strong>
+                  <div style={{ color: '#e6d2b4', marginTop: 2 }}>Fearless ivory chinchilla who leans into bowl slopes and turns every clash into sparks.</div>
+                </div>
+              </div>
+              <div className="gasing-codex-card">
+                <img src="/art/gasing/portrait-1.webp" alt="Enzo" className="gasing-portrait" />
+                <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.82rem' }}>
+                  <strong style={{ color: '#ffe082', fontSize: '0.94rem' }}>Enzo · Rim Whip-Master</strong>
+                  <div style={{ color: '#e6d2b4', marginTop: 2 }}>Quick-pawed silk cord specialist who rescues Dora from rims and calls every boss tell.</div>
+                </div>
+              </div>
+              {ARENAS.map((a) => (
+                <div key={a.id} className="gasing-codex-card">
+                  <img src={`/art/gasing/portrait-${a.portraitIndex}.webp`} alt={a.bossName} className="gasing-portrait" />
+                  <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: '0.8rem' }}>
+                    <strong style={{ color: '#ffe082', fontSize: '0.92rem' }}>{a.bossName}</strong>
+                    <div style={{ color: '#d8be98' }}>{a.bossTitle} · <em>{a.bossTopName}</em></div>
+                    <div className="gasing-stars" style={{ marginTop: 3 }}>
+                      {'★'.repeat(hud.arenaStars[a.index] ?? 0)}
+                      {'☆'.repeat(3 - (hud.arenaStars[a.index] ?? 0))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PRE-DUEL BOSS INTRO */}
       {hud.phase === 'intro' && (
         <div className="gasing-overlay-center">
@@ -1193,6 +1454,9 @@ export default function CrownOfTheGasingPage() {
                     if (!s) return;
                     if (hud.mode === 'endless') {
                       startEndlessRun(s);
+                    } else if (hud.mode === 'versus') {
+                      const seriesOver = hud.versusP1Wins >= 2 || hud.versusP2Wins >= 2;
+                      startVersusMatch(s, hud.arenaIndex, { resetSeries: seriesOver });
                     } else {
                       startArenaMatch(s, hud.arenaIndex, {
                         mode: hud.mode,
@@ -1203,7 +1467,11 @@ export default function CrownOfTheGasingPage() {
                     syncHud();
                   }}
                 >
-                  Rematch (R)
+                  {hud.mode === 'versus'
+                    ? hud.versusP1Wins >= 2 || hud.versusP2Wins >= 2
+                      ? 'New 2P Series'
+                      : `Next Round (R${hud.versusRound}) →`
+                    : 'Rematch (R)'}
                 </button>
                 {hud.summary.won && hud.mode === 'campaign' && hud.arenaIndex + 1 < ARENAS.length && (
                   <button

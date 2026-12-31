@@ -24,6 +24,8 @@ Game 160 in Dora & Enzo’s Arcade — a handcrafted 3D Three.js spinning-top (*
 - **15 visibly distinct 3D parts** (`5 Crowns`, `5 Cores`, `5 Tips`) unlocked as you beat arenas and bought with Brass Shards. Every swap transforms Dora’s sculpted 3D gasing live on the Forge turntable and changes mass, knockback, agility, dash/whip cooldowns, hazard resistance, and ricochet bonuses.
 - **Endless Dish:** Escalating waves across rotating arenas with 3-choice **Workshop Blessings** between waves.
 - **Daily Seeded Gong:** Calendar-seeded (`YYYY-MM-DD`) daily arena, loadout and physics modifier with local high scores.
+- **2P Versus (Dora vs Enzo):** Local two-player Best-of-3 couch duel on one keyboard across any of the 7 bowls — P1 Dora (`WASD`, `Space` Dash, `E`/`Left Shift` Whip) vs P2 Enzo riding his own sculpted 3D top (`Arrows`, `Enter` Dash, `/`/`Right Shift` Whip).
+- **Master Codex & Trophy Shelf:** Illustrated almanac of all 9 hand-painted portraits plus lifetime spin records (Victories, Clashes, Clang Counters, Ring-Outs, Best Clash Streak, Perfect Whips).
 
 ## Architecture & tests
 

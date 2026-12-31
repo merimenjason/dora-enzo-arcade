@@ -32,11 +32,13 @@ try {
   // 2. Enter Grand Tournament map, inspect portraits, start Arena 1
   await page.getByRole('button', { name: /Grand Tournament/i }).click();
   await page.waitForSelector('.gasing-arena-card');
-  const portraitsOk = await page.evaluate(() => {
-    const imgs = [...document.querySelectorAll('.gasing-arena-card img')];
-    return imgs.length === 7 && imgs.every((im) => im.complete && im.naturalWidth > 64);
-  });
-  assert.equal(portraitsOk, true, 'All 7 painted Master Spinner portraits must load');
+  await page.waitForFunction(
+    () => {
+      const imgs = [...document.querySelectorAll('.gasing-arena-card img')];
+      return imgs.length === 7 && imgs.every((im) => im.complete && im.naturalWidth > 64);
+    },
+    { timeout: 10000 }
+  );
 
   await page.locator('.gasing-arena-card').first().click();
   await page.getByRole('button', { name: /Wind the Silk Cord/i }).click();
@@ -90,14 +92,32 @@ try {
   const dailyMode = await page.evaluate(() => window.__gasing().state.mode);
   assert.equal(dailyMode, 'daily');
 
-  // 7. Mobile viewport check
+  // 7. Test 2P Versus Duel & Master Codex gallery
+  await page.getByRole('button', { name: /^Title$/i }).click();
+  await page.getByRole('button', { name: /2P Versus Duel/i }).click();
+  await page.locator('.gasing-arena-card').first().click();
+  const versusCheck = await page.evaluate(() => {
+    const g = window.__gasing();
+    g.step(12, { steerX: 1, dash: true, p2SteerX: -1, p2Dash: true });
+    return { mode: g.state.mode, phase: g.state.phase, p2Id: g.state.rivals[0]?.id };
+  });
+  assert.equal(versusCheck.mode, 'versus');
+  assert.equal(versusCheck.phase, 'duel');
+  assert.equal(versusCheck.p2Id, 'enzo-p2');
+
+  await page.getByRole('button', { name: /^Title$/i }).click();
+  await page.getByRole('button', { name: /Master Codex/i }).click();
+  const codexCount = await page.locator('.gasing-codex-card').count();
+  assert.equal(codexCount, 9, 'Master Codex must display all 9 painted portraits');
+
+  // 8. Mobile viewport check
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   const mobileOk = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2);
   assert.equal(mobileOk, true, 'Mobile layout must not horizontally overflow');
 
   assert.equal(errors.length, 0, `Unexpected browser errors: ${errors.join(' | ')}`);
-  console.log('Crown of the Gasing E2E suite passed (WebGL, portraits, duel, Forge save persistence, Endless, Daily, mobile).');
+  console.log('Crown of the Gasing E2E suite passed (WebGL, portraits, duel, Forge save persistence, Endless, Daily, 2P Versus, Codex, mobile).');
 } finally {
   await browser.close();
 }
