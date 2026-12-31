@@ -451,7 +451,7 @@ for (let isle = 1; isle < 5; isle++) {
   ok(g.path.plus >= 8, 'and it is not in the next chain');
 }
 {
-  // Bolt Ride: wherever a road is to be seen, Shift takes her on it, also right after a dash, and it stands long enough
+  // Bolt Ride: wherever a road is to be seen and no bolt is in her hand, Shift takes her on it, also right after a dash, and it stands long enough
   let roads = 0,
     rides = 0,
     short = 0;
@@ -465,20 +465,21 @@ for (let isle = 1; isle < 5; isle++) {
       if (had && g.p.flat <= 0) {
         since++;
         const near = Math.min(...g.glow.p.map((q) => Math.hypot(q.x - g.p.x, q.z - g.p.z))) < 4.8;
-        if (near && since === 60) {
+        if (near && since >= 60 && !g.p.hold) {
           // one second after the thunder, with the last dash just over
           g.p.dcd = 0.4;
           g.ev.length = 0;
           for (let k = 0; k < 8 && !g.p.ride; k++) step(g, k ? {} : { dash: true });
           ok(g.p.ride || g.state !== 'play', 'the road is there, and does not take her');
           rides++;
+          since = -1e9;
           g.ev.length = 0;
           continue;
         }
       }
       step(g, inp);
       if (!had && g.glow) (roads++, (since = 0));
-      if (had && !g.glow && since < 90 && g.state === 'play' && !g.p.ride && !g.ev.some((e) => ['boom', 'ride', 'room'].includes(e.type))) short++;
+      if (had && !g.glow && since >= 0 && since < 90 && g.state === 'play' && !g.p.ride && !g.ev.some((e) => ['boom', 'ride', 'room'].includes(e.type))) short++;
       g.ev.length = 0;
     }
   }
@@ -722,4 +723,25 @@ for (let isle = 1; isle < 5; isle++) {
   ok(!sailsTo(parseSave(JSON.stringify(old)), 2) && parseSave(JSON.stringify(old)).from === 1, 'an old save loses its place');
   for (let r = 1; r < 11; r++) ok(sailsTo(saveAt(r), r - 1) === (r > 1 && r % 2 === 1), `round ${r} and the boat`);
 }
+// ---- Bolt Ride never takes the bolt away: with one in hand Shift stays the dash that keeps it, and a ride ends with a moment of calm
+{
+  const at = (held) => {
+    const g = create(3, 9, kit({ powers: ['fork', 'ride'] }));
+    for (let i = 0; i < 60; i++) step(g, {});
+    if (held) {
+      step(g, { press: true, held: true });
+      for (let i = 0; i < 30; i++) step(g, { held: true });
+    }
+    g.glow = { t: 3, p: Array.from({ length: 8 }, (_, k) => ({ x: g.p.x + k * 1.2, z: g.p.z })) };
+    step(g, { held, dash: true });
+    return g;
+  };
+  const a = at(true);
+  ok(!a.p.ride && a.p.hold && a.p.dash > 0, 'with a bolt in hand Shift became a ride');
+  const b = at(false);
+  ok(b.p.ride, 'without a bolt the bright road did not take her along');
+  for (let i = 0; i < 60 && b.p.ride; i++) step(b, {});
+  ok(!b.p.ride && b.p.calm > 0.5, 'a ride ended without a moment to look round');
+}
+
 console.log(`thunder: ${n} checks passed`);

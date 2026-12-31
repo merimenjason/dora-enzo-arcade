@@ -244,7 +244,8 @@ function move(g: Game, inp: Input, dt: number) {
         p.x = q.x;
         p.z = q.z;
         left -= d;
-        if (++p.ride.i >= p.ride.p.length) p.ride = null;
+        // at the end of it she has a moment to look round
+        if (++p.ride.i >= p.ride.p.length) (p.ride = null), (p.calm = Math.max(p.calm, 0.9));
       } else {
         p.face = Math.atan2(q.z - p.z, q.x - p.x);
         p.x += ((q.x - p.x) / d) * left;
@@ -263,8 +264,9 @@ function move(g: Game, inp: Input, dt: number) {
       }
     return;
   }
-  // the bright road takes her from anywhere near it, and does not ask how long ago the last dash was
-  const rides = !!g.glow && Math.min(...g.glow.p.map((q) => dist(q, p))) < NEAR;
+  // the bright road takes her from anywhere near it, and does not ask how long ago the last dash was; with a bolt in hand
+  // Shift stays the dash that keeps the bolt
+  const rides = !p.hold && !!g.glow && Math.min(...g.glow.p.map((q) => dist(q, p))) < NEAR;
   if (p.dq > 0 && (p.dcd <= 0 || rides) && p.flat <= 0 && g.state === 'play') {
     p.dq = 0;
     p.dcd = 0.55;
