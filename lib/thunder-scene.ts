@@ -1363,7 +1363,8 @@ export class ThunderScene {
     });
     if (g.glow) {
       // a road to ride on: broad, bright, with arrows that run along it
-      const a = Math.min(1, g.glow.t);
+      // dim while a bolt is in her hand: then Shift is the dash, and the road waits
+      const a = Math.min(1, g.glow.t) * (p.hold ? 0.3 : 1);
       g.glow.p.forEach((q, i, l) => {
         if (!i) return;
         const w = l[i - 1],

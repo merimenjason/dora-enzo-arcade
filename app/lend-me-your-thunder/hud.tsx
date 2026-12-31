@@ -51,7 +51,7 @@ export function cueOf(g: Game, D: Did, calm: boolean): [key: string, say: string
   if (g.glass) return ['Arrows', 'over the glass, before it breaks', true];
   if (!g.fight && g.masts[g.room].lit && g.room < 2) return d('room') < 2 ? ['↑', 'over the stones'] : null;
   const job = g.fight ? 'beast' : roomOf(g).job;
-  if (g.kit.powers.includes('ride') && g.glow && d('ride') < 2) return ['Shift', 'ride along the bright road', true];
+  if (g.kit.powers.includes('ride') && g.glow && !g.p.hold && d('ride') < 2) return ['Shift', 'ride along the bright road', true];
   if (!g.goal) return null;
   if (p.lit && p.wet) return ['', 'Out of the water!', true];
   if (g.stage === 0 && d('hit') < 2) {
