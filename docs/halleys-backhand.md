@@ -124,7 +124,7 @@ Somebody on a sofa. The first three columns are 400 matches a cell from the four
 | Gulp Again       | 64%       | 78%        | 99%       | 65%                        |
 | Halley           | 46%       | 78%        | 95%       | 56%                        |
 
-Whole road (measured then as well), with one in ten below and one in ten above: slow 40 minutes (34 to 46, 20 roads), sofa 31 (26 to 36, 40 roads), casual 21 (19 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.6 tries up to the seventh match, then 2.3 and 2.3.
+Whole road (measured then as well), with one in ten below and one in ten above: slow 40 minutes (34 to 46, 20 roads), sofa 33 (27 to 39, 30 roads), casual 21 (19 to 24, 40 roads), good 16 (15 to 17, 20 roads). That counts twelve seconds a match for the replay and the shelf. The slow bot needs 1.0 to 1.6 tries up to the seventh match, then 2.3 and 2.3.
 
 **The late player** (`LATE`) sees everything half a second late and goes on holding the arrow that brought her there, as the first person to try the game did. It wins the first match within two tries at least 90% of the time.
 

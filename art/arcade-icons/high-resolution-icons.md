@@ -437,3 +437,19 @@ Source: [single-halleys-backhand.png](single-halleys-backhand.png). Output: [hal
 ```text
 Game: Halley's Backhand, tennis with a comet on a clay moon. Prop: one big round comet like a chunky glowing ember ball, warm orange with a few cream and brown patches and one short, thick, soft orange tail curling up behind it, no bigger than one of their heads. Dora on the left and Enzo on the right stand side by side, cheeks almost touching, VERY big and close, the comet resting between and just above their two round bats as if they have caught it together. Each holds one chunky round bat like a drum: Dora's with a thick red rim, Enzo's with a thick yellow rim. Dora wears only a small red bib apron; Enzo wears only a small mustard-yellow waistcoat. Nothing on their heads. Under them only a small, low, flat patch of soft mint-green glazed tiles, no wider than the two of them. No sky, no stars, no sparks.
 ```
+
+### lend-me-your-thunder (house style)
+
+Source: [single-lend-me-your-thunder.png](single-lend-me-your-thunder.png). Output: [lend-me-your-thunder.png](../../public/arcade/icons/lend-me-your-thunder.png). Painted on 30-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Lend Me Your Thunder, two friends who catch lightning on dark islands. Prop: one big chunky lightning bolt, soft lime yellow-green, short and fat like a cushion, with rounded corners and the same thick dark-brown outline, no glow and no rays, about as tall as one of their heads. Dora on the left and Enzo on the right stand side by side, cheeks almost touching, VERY big and close, hugging the bolt together between their bodies like a big toy. Dora wears only a small short coral-red cape tied in front with one cream button; Enzo wears only a thick soft mustard-yellow scarf. Nothing on their heads. Under them only a small, low, flat patch of soft grey-brown sand with one smooth pebble, no wider than the two of them. No clouds, no rain, no sparks.
+```
+
+### lend-me-your-thunder (house style)
+
+Source: [single-lend-me-your-thunder.png](single-lend-me-your-thunder.png). Output: [lend-me-your-thunder.png](../../public/arcade/icons/lend-me-your-thunder.png). Painted on 30-12-2026 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Lend Me Your Thunder, two friends who catch lightning on dark islands. Prop: one big chunky lightning bolt, soft lime yellow-green, short and fat like a cushion, with rounded corners and the same thick dark-brown outline, no glow and no rays, about as tall as one of their heads. Dora on the left and Enzo on the right stand side by side, cheeks almost touching, VERY big and close, hugging the bolt together between their bodies like a big toy. Dora wears only a small short coral-red cape tied in front with one cream button; Enzo wears only a thick soft mustard-yellow scarf. Nothing on their heads. Under them only a small, low, flat patch of soft grey-brown sand with one smooth pebble, no wider than the two of them. No clouds, no rain, no sparks.
+```
