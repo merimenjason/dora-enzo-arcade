@@ -165,6 +165,11 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/claw-current': ['arcade', 'strategy'],
  '/bao-belt': ['arcade', 'cozy'],
  '/copper-canyon': ['action', 'sports'],
+ '/kelong': ['action', 'adventure'],
+ '/borrowed-trouble': ['action', 'roguelite'],
+ '/estate-sale': ['strategy', 'puzzle'],
+ '/last-jam': ['sports', 'strategy'],
+ '/two-tonne': ['action', 'adventure'],
  '/road-has-teeth': ['sports', 'action'],
  '/halleys-backhand': ['sports', 'action'],
 };

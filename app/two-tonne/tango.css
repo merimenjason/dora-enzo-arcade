@@ -1,0 +1,315 @@
+.tt {
+  background: radial-gradient(ellipse at top, #184961, #071d2a 79%);
+  color: #fff0c9;
+  min-height: 100dvh;
+  font:
+    600 15px/1.36 'Trebuchet MS',
+    sans-serif;
+  display: grid;
+  place-content: center;
+  --red: #be341e;
+  --blue: #10364b;
+}
+.tt-head,
+.tt-banner,
+.tt-actions,
+.tt-line,
+.tt-stub {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.tt-head,
+.tt-banner,
+.tt-line {
+  justify-content: space-between;
+}
+.tt-head,
+.tt-wrap {
+  width: min(97vw, calc((100dvh - 51px) * 1.49), 1480px);
+  min-width: min(890px, 96vw);
+}
+.tt[data-mode='playing'] :is(.tt-head, .tt-wrap) {
+  width: min(98vw, calc((100dvh - 47px) * 1.337), 1460px);
+}
+.tt-head {
+  height: 44px;
+  font-weight: bold;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.tt button,
+.tt a {
+  cursor: pointer;
+  color: inherit;
+  background: #113349;
+  border: 1px solid #fff7dc66;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  padding: 0.62em 1.1em;
+  border-radius: 0.65em;
+}
+.tt button:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.tt button:enabled:hover,
+.tt a:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+}
+.tt-head button,
+.tt-head a {
+  background: none;
+  border: none;
+  padding: 0.4em 0.7em;
+}
+.tt-wrap {
+  container-type: inline-size;
+  isolation: isolate;
+  border-radius: 1.4em;
+  overflow: hidden;
+  box-shadow:
+    0 12px 48px #06171f99,
+    0 0 0 2px #fff6d94a;
+  background: #102f45;
+}
+.tt-poster,
+.tt-paper {
+  min-height: 66cqw;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.45cqw;
+  padding: 4.7cqw;
+  font-size: 1.6cqw;
+}
+.tt-poster {
+  background:
+    linear-gradient(85deg, #03172cd6 2%, #00233c5c 44%, transparent 68%),
+    url('/two-tonne/title.webp') center/cover;
+  text-shadow: 0 3px 4px #072345;
+}
+.tt h1,
+.tt h2 {
+  font:
+    1000 7.7cqw/0.95 'Arial Black',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.065em;
+  margin: 1cqw 0;
+  text-transform: uppercase;
+}
+.tt h1 {
+  transform: rotate(-5deg);
+  font-stretch: condensed;
+  text-shadow:
+    0 0.5cqw #ae3825,
+    0 0.83cqw #622e2b,
+    0 1.1cqw #142d47;
+  margin: 2cqw 0 4cqw;
+  font-size: 6.85cqw;
+}
+.tt h1 em {
+  color: #ffbd43;
+  font-size: 1.72em;
+  font-style: normal;
+}
+.tt strong,
+.tt small {
+  font: 900 1.15cqw/1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+}
+.tt strong {
+  font-size: 1.35cqw;
+}
+.tt .tt-red {
+  background: var(--red);
+  color: #fff9dc;
+  box-shadow: 0 0.2em #782712;
+  border-color: #fd9152;
+}
+.tt-poster .tt-red {
+  background: #e44125;
+}
+.tt-actions {
+  margin: 0.65cqw 0;
+}
+.tt-paper {
+  background: repeating-linear-gradient(0deg, #06466307 0 1px, transparent 1px 28px), #fceac6;
+  color: var(--blue);
+  font-size: 1.37cqw;
+  gap: 1cqw;
+  padding: 3cqw 4cqw;
+}
+.tt-paper button {
+  color: #fff6db;
+}
+.tt h2 {
+  font-size: 4cqw;
+  text-transform: none;
+}
+.tt h3 {
+  font-weight: 1000;
+  font-size: 2cqw;
+  margin: 0.3em 0;
+}
+.tt-banner {
+  width: 100%;
+}
+.tt-contracts,
+.tt-dock {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1cqw;
+  width: 100%;
+}
+.tt-contracts button,
+.tt-contracts > div,
+.tt-dock button {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 0.45em;
+  padding: 1.25cqw;
+  background: #fff9e4;
+  color: var(--blue);
+  border: 2px solid #18415b3e;
+  box-shadow: 0 0.24em #51331b1a;
+}
+.tt-contracts button {
+  position: relative;
+}
+.tt-specimen {
+  position: absolute;
+  right: 0.3cqw;
+  top: 1.4cqw;
+  width: 10cqw;
+  filter: drop-shadow(0 0.44cqw 0.26cqw #3b2b171f);
+}
+.tt-contracts button:enabled:hover img {
+  transform: rotate(-7deg);
+}
+.tt-contracts button:disabled {
+  opacity: 0.74;
+}
+.tt-contracts button:disabled img {
+  filter: saturate(0.75);
+}
+.tt-contracts b {
+  font-size: 1.84cqw;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+.tt-contracts button:enabled:hover,
+.tt-dock button:enabled:hover {
+  filter: none;
+  border-color: #da5031;
+}
+.tt small,
+.tt-paper strong {
+  color: #a23624;
+}
+.tt-dock {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tt-dock button {
+  font-size: 1.15cqw;
+}
+.tt-dock b {
+  font-size: 1.32cqw;
+}
+.tt-brief {
+  position: relative;
+  font-size: 1.65cqw;
+  padding: 6cqw 42cqw 6cqw 6cqw;
+  gap: 2cqw;
+}
+.tt-brief > img {
+  width: 38cqw;
+  position: absolute;
+  bottom: 12cqw;
+  right: 2cqw;
+  filter: drop-shadow(0 2cqw 1cqw #67371740);
+}
+.tt-brief h2 {
+  font-size: 6cqw;
+}
+.tt blockquote {
+  font:
+    italic 800 2.05cqw/1.3 Georgia,
+    serif;
+  margin: 0;
+}
+.tt-stub {
+  border-block: 2px dashed #846b474a;
+  padding: 0.6cqw 0;
+  font-size: 1.3cqw;
+}
+.tt-stub img {
+  width: 7cqw;
+}
+.tt-grade {
+  color: #db5d13;
+  font-size: 3cqw;
+}
+.tt-view {
+  position: relative;
+  aspect-ratio: 1.6;
+}
+.tt-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tt-line {
+  padding: 0 1.4cqw;
+  height: 4cqw;
+  font: 800 1.55cqw monospace;
+}
+.tt-line meter {
+  width: 18cqw;
+  height: 2.4cqw;
+}
+.tt-radio {
+  height: 5.25cqw;
+  background: #18465d;
+  justify-content: flex-start;
+  font:
+    900 1.48cqw 'Trebuchet MS',
+    Arial,
+    sans-serif;
+}
+.tt-radio img {
+  height: 5.85cqw;
+  position: relative;
+  transform: translateY(-0.4cqw);
+}
+.tt-radio .safe {
+  color: #79f2bd;
+}
+.tt-radio > div {
+  margin-left: auto;
+}
+.tt-tension {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  font-size: 1.22cqw;
+}
+.tt-tension meter,
+.tt-tension progress {
+  width: 9cqw;
+  height: 1.4cqw;
+  accent-color: #fc6031;
+}
+.tt-keys {
+  text-align: center;
+  font: 700 1.16cqw monospace;
+  line-height: 2.7cqw;
+}

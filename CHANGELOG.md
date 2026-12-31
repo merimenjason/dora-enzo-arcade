@@ -7,6 +7,11 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Halley's Backhand** joins the arcade as game 153. Tennis on the moon, with a comet for a ball. Every hit makes it hotter, faster and worth more, and it bursts on whoever takes it last. Beat nine rivals by finding the one habit that leaves each of them open, fire a world of raw clay into colour point by point, and return the backhand that nobody has returned. Nine matches, an ending, and a harder second year.
+- **King of the Kelong** (`/kelong`, game 154). Sail out from a fishing village, hunt eight sea monsters and turn the catch into better gear.
+- **Borrowed Trouble** (`/borrowed-trouble`, game 155). Catch a ghost’s bullet in a red mitt. Stamp its power onto a receipt and send the new spell back.
+- **Estate Sale of the Century** (`/estate-sale`, game 156). Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.
+- **Last Jam at Kallang** (`/last-jam`, game 157). Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.
+- **Two Tonne Tango** (`/two-tonne`, game 158). Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.
 
 ## 30-12-2026
 

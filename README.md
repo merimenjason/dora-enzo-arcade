@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fifty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and fifty-eight original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -163,6 +163,11 @@ Listed in arcade-menu order.
 | 151 | Bao Belt | `/bao-belt` | Kitchen rush |
 | 152 | Copper Canyon | `/copper-canyon` | Mine cart runner |
 | 153 | Halley's Backhand | `/halleys-backhand` | Racket sport |
+| 154 | King of the Kelong | `/kelong` | Coastal monster hunt |
+| 155 | Borrowed Trouble | `/borrowed-trouble` | Bullet catching roguelite |
+| 156 | Estate Sale of the Century | `/estate-sale` | Haunted auction strategy |
+| 157 | Last Jam at Kallang | `/last-jam` | Roller derby |
+| 158 | Two Tonne Tango | `/two-tonne` | 3D tugboat wrestling |
 
 ## Run
 
@@ -2274,6 +2279,56 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:halley` checks the rules, and that every sculpted body moves the way it should. `npm run bot:halley` plays whole roads with slow, casual, good and late players and holds them to the pass marks. `npm run test:e2e:halley` presses real keys and every button in a muted browser.
 
 **Docs:** [Guide](docs/halleys-backhand.md), [rules](lib/halley-game.ts), [rivals and shelf](lib/halley-rivals.ts), [shots and habits](lib/halley-shots.ts), [picture](lib/halley-scene.ts), [bodies](lib/halley-body.ts) and [page](app/halleys-backhand/page.tsx).
+
+### 154 · King of the Kelong (`/kelong`)
+
+**Play:** Sail out from a fishing village, hunt eight sea monsters and turn the catch into better gear.
+
+**Controls:** Move with WASD or arrows. J strikes, K works the line, Space vaults, L uses a technique, U eats and E interacts. Esc pauses.
+
+**Tests:** `npm run test:indie` runs `tests/kelong.mjs`. Browser coverage lives in `tests/e2e/kelong.mjs`.
+
+**Docs:** [Guide](docs/kelong.md), [engine](lib/kelong-game.ts), [page](app/kelong/page.tsx).
+
+### 155 · Borrowed Trouble (`/borrowed-trouble`)
+
+**Play:** Catch a ghost’s bullet in a red mitt. Stamp its power onto a receipt and send the new spell back.
+
+**Controls:** Move with WASD or arrows, aim automatically or hold the left mouse button, catch with Space or right click, dash with Shift. E or Tab edits the receipt.
+
+**Tests:** `npm run test:indie` runs `tests/borrowed-trouble.mjs`. Browser coverage lives in `tests/e2e/borrowed-trouble.mjs`.
+
+**Docs:** [Guide](docs/borrowed-trouble.md), [engine](lib/borrowed-trouble-game.ts), [page](app/borrowed-trouble/page.tsx).
+
+### 156 · Estate Sale of the Century (`/estate-sale`)
+
+**Play:** Outbid rival dealers and arrange a shop full of haunted antiques. Make rent for seven weeks to own the building.
+
+**Controls:** Click to inspect and bid. Drag pieces between shelves or select the source and destination. R repairs, N closes the shop.
+
+**Tests:** `npm run test:indie` runs `tests/estate-sale.mjs`. Browser coverage lives in `tests/e2e/estate-sale.mjs`.
+
+**Docs:** [Guide](docs/estate-sale.md), [engine](lib/estate-sale-game.ts), [page](app/estate-sale/page.tsx).
+
+### 157 · Last Jam at Kallang (`/last-jam`)
+
+**Play:** Manage a roller derby club through a season at Kallang. Whip your partner past a wall of blockers and defend the lead.
+
+**Controls:** W/S steer, D sprints and A recovers. Hold and release Space to whip, tap to brace on defence. X checks, C passes the sash, P or Esc pauses.
+
+**Tests:** `npm run test:indie` runs `tests/last-jam.mjs`. Browser coverage lives in `tests/e2e/last-jam.mjs`.
+
+**Docs:** [Guide](docs/last-jam.md), [engine](lib/last-jam-game.ts), [page](app/last-jam/page.tsx).
+
+### 158 · Two Tonne Tango (`/two-tonne`)
+
+**Play:** Wrestle giant hermit crabs with a two-line tugboat. Tow the stolen Singapore skyline back to shore.
+
+**Controls:** Steer with WASD or arrows. Space hooks or cuts, F adds a line, C changes target. J reels, K pays out, Q wraps a buoy, X brakes and Shift boosts.
+
+**Tests:** `npm run test:indie` runs `tests/two-tonne.mjs`. Browser coverage lives in `tests/e2e/two-tonne.mjs`.
+
+**Docs:** [Guide](docs/two-tonne.md), [engine](lib/two-tonne-game.ts), [page](app/two-tonne/page.tsx).
 
 ## Validation
 

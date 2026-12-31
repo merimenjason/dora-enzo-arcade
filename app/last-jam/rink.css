@@ -1,0 +1,959 @@
+.lj {
+  --navy: #111238;
+  --violet: #322266;
+  --pink: #ff3b6c;
+  --mint: #68f3e1;
+  --gold: #ffdc4d;
+  --ivory: #fff8e9;
+  --impact: 'Arial Black', Impact, system-ui, Arial, sans-serif;
+  min-height: 100svh;
+  background:
+    repeating-linear-gradient(120deg, #0000 0px 9px, #595fa00a 10px 11px),
+    radial-gradient(ellipse at 30% 10%, #262453, #0b0e25 64%);
+  display: grid;
+  place-items: center;
+  font:
+    600 16px/1.35 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  color: var(--ivory);
+  isolation: isolate;
+  user-select: none;
+}
+.lj .lj-wrap {
+  width: min(97vw, calc((100svh - 14px) * 1.54), 1660px);
+  container-type: inline-size;
+}
+.lj .lj-nav,
+.lj .lj-foot,
+.lj .lj-row,
+.lj .lj-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.88cqw;
+}
+.lj .lj-nav,
+.lj .lj-foot {
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 1.02cqw;
+  letter-spacing: 0.11em;
+  color: #bfc6ee;
+  min-height: 4.7cqw;
+}
+.lj .lj-nav > div {
+  display: flex;
+  gap: 0.7cqw;
+}
+.lj .lj-foot {
+  font-size: 0.92cqw;
+  min-height: 3.4cqw;
+  letter-spacing: 0.06em;
+}
+.lj .lj-foot i {
+  background: #ffffff15;
+  color: #e9e4ff;
+  border: 1px solid #ffffff33;
+  padding: 0.2cqw 0.45cqw;
+  border-radius: 0.3cqw;
+  margin-right: 0.23cqw;
+  font-style: normal;
+}
+.lj button,
+.lj a {
+  position: relative;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  line-height: 1.14;
+  text-decoration: none;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+  transition:
+    color 0.13s,
+    background-color 0.13s,
+    transform 0.13s;
+}
+.lj .lj-nav button,
+.lj .lj-nav a {
+  font-size: 1.1cqw;
+  letter-spacing: 0.055em;
+  background: #ffffff09;
+  border: 1px solid #c4cdf33b;
+  border-radius: 0.5cqw;
+  padding: 0.58cqw 0.94cqw;
+  color: #fff;
+}
+.lj .lj-nav button:hover,
+.lj .lj-nav a:hover {
+  color: var(--mint);
+  background: #ffffff14;
+}
+.lj .lj-main {
+  height: 56.25cqw;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 85% 0%, #54338854, transparent 55%),
+    repeating-linear-gradient(123deg, #0000 0px 7px, #e68cd704 8px 9px), linear-gradient(130deg, #191a4a, #100e30);
+  border-radius: 0.7cqw;
+  box-shadow:
+    0 1.45cqw 5cqw #05031e80,
+    0 0 0 1px #e6d2ff28;
+}
+.lj .lj-main p,
+.lj .lj-main h1,
+.lj .lj-main h2,
+.lj .lj-main h3,
+.lj .lj-main h4,
+.lj .lj-main b,
+.lj .lj-main strong {
+  color: inherit;
+  line-height: inherit;
+  margin: 0;
+  padding: 0;
+  letter-spacing: inherit;
+}
+.lj .lj-main p {
+  font:
+    500 1.38cqw/1.42 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  color: #e3e5ff;
+}
+.lj .lj-main h1,
+.lj .lj-main h2,
+.lj .lj-main h3,
+.lj .lj-main h4 {
+  font: italic 1000 2.1cqw/1 var(--impact);
+  text-transform: uppercase;
+  letter-spacing: -0.04em;
+}
+.lj .lj-main h2 {
+  font-size: 3.9cqw;
+}
+.lj .lj-main h4 {
+  font: 900 1.07cqw/1.25 var(--impact);
+  letter-spacing: 0.14em;
+  color: var(--mint);
+}
+.lj .lj-face {
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0.15cqw 0.42cqw 0.2cqw #1510335e);
+}
+.lj .lj-flag,
+.lj .lj-tabs span {
+  font-size: 1.05cqw;
+  letter-spacing: 0.15em;
+  color: var(--mint);
+  font-weight: 900;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+}
+.lj .lj-flag i {
+  display: inline-block;
+  height: 1.03cqw;
+  width: 2cqw;
+  background: repeating-linear-gradient(90deg, var(--pink) 0 24%, transparent 24% 35%);
+  transform: skew(-24deg);
+}
+.lj .lj-act {
+  font: italic 950 1.45cqw/1.1 var(--impact);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  padding: 1.08cqw 1.6cqw;
+  border: 2px solid #aca7e25c;
+  color: var(--ivory);
+  background: #25234f;
+  box-shadow: 0 0.31cqw 0 #090a25;
+  transform: skew(-5deg);
+}
+.lj .lj-act.lj-primary {
+  color: var(--navy);
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0.31cqw 0.41cqw 0 #f73a64;
+}
+.lj .lj-act:enabled:hover {
+  color: #0d1031;
+  background: var(--mint);
+  border-color: var(--mint);
+  transform: translate(-0.14cqw, -0.16cqw) skew(-5deg);
+}
+.lj button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.lj button:focus-visible,
+.lj a:focus-visible {
+  outline: 0.26cqw solid var(--mint);
+  outline-offset: 0.18cqw;
+  z-index: 3;
+}
+.lj button:active {
+  transform: translateY(0.17cqw);
+}
+.lj .lj-splash,
+.lj .lj-film {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.lj .lj-splash:before,
+.lj .lj-film:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0a0a37cc 0%, #0d104235 45%, transparent 61%),
+    linear-gradient(0deg, #180d40af, transparent 24%);
+}
+.lj .lj-poster {
+  position: absolute;
+  inset: 6.3cqw auto 0 5.6cqw;
+}
+.lj .lj-poster .lj-flag {
+  font-size: 1.13cqw;
+  color: #a4fff2;
+  letter-spacing: 0.16em;
+}
+.lj .lj-poster h1 {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  transform: rotate(-6deg) skew(-9deg);
+  margin: 2.3cqw 0 4.3cqw 0.5cqw;
+  line-height: 0.82;
+  font-size: 13.1cqw;
+  letter-spacing: -0.09em;
+  font-style: normal;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.45cqw var(--navy);
+  text-shadow:
+    0.27cqw 0.64cqw 0 #fb3461,
+    0.47cqw 1cqw 0 #0e0a39;
+}
+.lj .lj-poster h1 span + span {
+  color: var(--gold);
+  font-size: 15.2cqw;
+  letter-spacing: -0.08em;
+}
+.lj .lj-poster h1 em {
+  font-size: 3.12cqw;
+  letter-spacing: 0.05em;
+  color: var(--navy);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  background: var(--mint);
+  padding: 0.7cqw 1.5cqw;
+  margin: 0.94cqw 0 0.4cqw 1cqw;
+  box-shadow: 0.3cqw 0.35cqw 0 var(--navy);
+  line-height: 1;
+}
+.lj .lj-title-buttons {
+  display: flex;
+  gap: 0.83cqw;
+}
+.lj .lj-title-buttons .lj-act {
+  padding: 1.3cqw 1.65cqw;
+  font-size: 1.45cqw;
+  background-color: #12143ded;
+  border-color: #ffffff70;
+}
+.lj .lj-title-buttons .lj-primary {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.lj .lj-tabs {
+  height: 6.25cqw;
+  border-bottom: 1px solid #7164aa56;
+  background: #0c0e2c91;
+  padding: 0 3cqw;
+}
+.lj .lj-tabs button {
+  font: 900 italic 1.5cqw/1 var(--impact);
+  padding: 1.8cqw 1.6cqw;
+  text-transform: uppercase;
+  color: #d1d4ff;
+  border-bottom: 0.28cqw solid transparent;
+}
+.lj .lj-tabs button[aria-pressed='true'],
+.lj .lj-tabs button:hover {
+  color: var(--gold);
+  border-bottom-color: var(--pink);
+}
+.lj .lj-tabs span {
+  margin-left: auto;
+  color: #a6abdc;
+}
+.lj .lj-board,
+.lj .lj-side {
+  position: relative;
+  height: calc(100% - 6.25cqw);
+  display: grid;
+  grid-template-columns: 53fr 47fr;
+}
+.lj .lj-side {
+  height: 100%;
+  grid-template-columns: 56fr 44fr;
+}
+.lj .lj-board > section,
+.lj .lj-side > section,
+.lj .lj-hall {
+  position: relative;
+  padding: 3.4cqw 4cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 1.46cqw;
+  min-width: 0;
+}
+.lj .lj-board .lj-fixture {
+  padding-block: 2.2cqw;
+  gap: 1.16cqw;
+}
+.lj .lj-fixture h2 {
+  white-space: nowrap;
+  font-size: 3.54cqw;
+}
+.lj .lj-hall {
+  height: 100%;
+  gap: 1.5cqw;
+}
+.lj .lj-scout,
+.lj .lj-player {
+  display: flex;
+  align-items: center;
+  gap: 1.3cqw;
+}
+.lj .lj-scout img {
+  width: 11.6cqw;
+  height: 12.8cqw;
+}
+.lj .lj-scout h3 {
+  color: var(--gold);
+  font-size: 1.76cqw;
+}
+.lj .lj-scout p {
+  margin: 0.7cqw 0;
+  font-size: 1.28cqw;
+}
+.lj .lj-main .lj-strong {
+  font-weight: 900;
+  color: var(--mint);
+  font-size: 1.2cqw;
+}
+.lj .lj-tactics {
+  width: 100%;
+}
+.lj .lj-tactics > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.48cqw;
+}
+.lj .lj-tactics button,
+.lj .lj-picks button,
+.lj .lj-toggle,
+.lj .lj-ratings button {
+  background: #ffffff10;
+  border: 1px solid #ffffff32;
+  color: #d9d4ff;
+  font-size: 1.23cqw;
+  padding: 1cqw 0.54cqw;
+  font-weight: 800;
+}
+.lj .lj-tactics button[aria-pressed='true'],
+.lj .lj-picks button[aria-pressed='true'],
+.lj .lj-roster button[aria-pressed='true'] {
+  color: var(--navy);
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.lj .lj-tactics button:hover,
+.lj .lj-picks button:hover,
+.lj .lj-toggle:hover,
+.lj .lj-ratings button:hover:enabled,
+.lj .lj-roster button:hover,
+.lj .lj-lineup button:hover {
+  background: #fff1c4;
+  color: var(--navy);
+}
+.lj .lj-tactics p {
+  margin-top: 0.65cqw;
+  min-height: 3.55cqw;
+  font-size: 1.26cqw;
+  line-height: 1.38;
+  color: #d3d5f6;
+}
+.lj .lj-main .lj-scouting {
+  color: #ff98af;
+  font-weight: 800;
+  font-size: 1.14cqw;
+}
+.lj .lj-board .lj-locker {
+  padding: 0;
+  background-size: cover;
+  background-position: 78% center;
+  justify-content: end;
+}
+.lj .lj-lineup {
+  background: linear-gradient(0deg, #0b0c30 51%, #0a0c34bd 77%, transparent);
+  padding: 7cqw 2cqw 2.4cqw;
+  width: 100%;
+}
+.lj .lj-lineup .lj-feud {
+  color: var(--gold);
+  font-size: 1.14cqw;
+  font-weight: 900;
+  background: #191137db;
+  padding: 0.8cqw;
+  margin-bottom: 1cqw;
+}
+.lj .lj-lineup > div {
+  display: flex;
+  gap: 0.5cqw;
+  margin-top: 1.2cqw;
+}
+.lj .lj-lineup button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.27cqw;
+  background: #161940bd;
+  font-size: 1.14cqw;
+  flex: 1;
+  min-width: 0;
+  padding: 0.55cqw 0.1cqw;
+}
+.lj .lj-lineup button b {
+  font-size: 1.01cqw;
+}
+.lj .lj-badge {
+  width: 5.5cqw;
+  height: 5cqw;
+  background: linear-gradient(130deg, var(--player), color-mix(in srgb, var(--player) 50%, #19132c));
+  overflow: hidden;
+  transform: skew(-3deg);
+  border-bottom: 0.22cqw solid var(--player);
+}
+.lj .lj-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top;
+  transform: scale(1.49);
+  transform-origin: 50% 15%;
+}
+.lj .lj-board.lj-manage {
+  grid-template-columns: 1fr 1fr;
+}
+.lj .lj-manage > section {
+  gap: 1.26cqw;
+  padding: 2cqw 3.3cqw;
+  min-height: 0;
+}
+.lj .lj-card,
+.lj .lj-manage > section + section {
+  background:
+    linear-gradient(140deg, #54358580, #1517447d),
+    repeating-linear-gradient(120deg, #ff84ba12 0 2px, transparent 2px 12px);
+  border-left: solid 0.15cqw #7462c34d;
+}
+.lj .lj-roster,
+.lj .lj-history,
+.lj .lj-pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.69cqw;
+  width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8887be transparent;
+}
+.lj .lj-roster {
+  max-height: 30cqw;
+}
+.lj .lj-roster button {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  background: #ffffff10;
+  border: 0.13cqw solid #ffffff26;
+  padding: 0.45cqw;
+  text-align: left;
+  font-size: 1.35cqw;
+  font-weight: 900;
+}
+.lj .lj-roster small {
+  display: block;
+  font-size: 1cqw;
+  font-weight: 650;
+  margin-top: 0.29cqw;
+  opacity: 0.9;
+}
+.lj .lj-player img {
+  width: 15cqw;
+  height: 15cqw;
+}
+.lj .lj-player h2 {
+  margin: 0.54cqw 0;
+  font-size: 3cqw;
+}
+.lj .lj-player p {
+  font-size: 1.28cqw;
+}
+.lj .lj-ratings {
+  width: 100%;
+}
+.lj .lj-ratings > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 10cqw 1fr 7cqw;
+  gap: 1cqw;
+  margin: 0.55cqw 0;
+  color: var(--mint);
+  text-transform: uppercase;
+  font-size: 1.34cqw;
+}
+.lj .lj-ratings span {
+  height: 0.91cqw;
+  background: #100e32;
+  transform: skew(-16deg);
+}
+.lj .lj-ratings i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}
+.lj .lj-ratings button {
+  padding: 0.5cqw;
+}
+.lj .lj-manage .lj-act {
+  font-size: 1.2cqw;
+  padding: 0.85cqw 1.13cqw;
+}
+.lj .lj-market,
+.lj .lj-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 1.2cqw;
+}
+.lj .lj-market article {
+  display: flex;
+  flex-direction: column;
+  gap: 1cqw;
+  padding: 1.42cqw;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--player) 37%, #18143d), #2c235d 58%);
+  border-top: 0.27cqw solid var(--player);
+}
+.lj .lj-market img {
+  width: 100%;
+  height: 14cqw;
+}
+.lj .lj-market p {
+  font-size: 1.22cqw;
+  min-height: 5.1cqw;
+}
+.lj .lj-market b {
+  font-size: 0.99cqw;
+  color: var(--player);
+  margin-top: auto;
+}
+.lj .lj-market .lj-act {
+  font-size: 1.25cqw;
+  padding: 1cqw 0.65cqw;
+}
+.lj .lj-standing {
+  width: 100%;
+}
+.lj .lj-standing > div {
+  display: grid;
+  grid-template-columns: 1fr 4fr 1fr 1fr;
+  text-align: right;
+  padding: 0.65cqw 0.9cqw;
+  background: #ffffff08;
+  font-size: 1.32cqw;
+  margin-bottom: 0.25cqw;
+}
+.lj .lj-standing > div:first-child {
+  background: none;
+  color: var(--mint);
+  font-size: 1cqw;
+}
+.lj .lj-standing > div > *:first-child,
+.lj .lj-standing > div > *:nth-child(2) {
+  text-align: left;
+}
+.lj .lj-standing > div:nth-child(7) {
+  border-bottom: 0.18cqw dashed var(--pink);
+}
+.lj .lj-standing > div.lj-us {
+  background: var(--mint);
+  color: var(--navy);
+}
+.lj .lj-history {
+  grid-template-columns: 1fr;
+  max-height: 29cqw;
+}
+.lj .lj-history > div {
+  font-weight: 800;
+  color: var(--gold);
+  padding: 0.79cqw;
+  background: #110f36b5;
+  font-size: 1.16cqw;
+}
+.lj .lj-film:before {
+  background: linear-gradient(0deg, #0e1137 0%, transparent 72%);
+}
+.lj .lj-bubble {
+  position: absolute;
+  inset: auto 4cqw 2cqw 4cqw;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  background: linear-gradient(114deg, #272057f2, #0d0e2af5);
+  padding: 1.8cqw 3cqw;
+  border-top: 0.29cqw solid var(--mint);
+}
+.lj .lj-bubble > img {
+  width: 15cqw;
+  height: 14cqw;
+}
+.lj .lj-bubble p {
+  font-size: 1.8cqw;
+  min-height: 5.2cqw;
+  font-weight: 720;
+  margin: 0.8cqw 0 1cqw;
+}
+.lj .lj-picks {
+  display: grid;
+  width: 100%;
+  gap: 0.53cqw;
+}
+.lj .lj-picks button {
+  text-align: left;
+  padding: 0.85cqw 1.35cqw;
+  font-size: 1.36cqw;
+}
+.lj .lj-side .lj-card > img {
+  width: 26cqw;
+  height: 25cqw;
+}
+.lj .lj-side .lj-card {
+  align-items: center;
+  text-align: center;
+}
+.lj .lj-side h2 {
+  font-size: 3.45cqw;
+}
+.lj .lj-side p {
+  font-size: 1.48cqw;
+}
+.lj .lj-side .lj-tactics p {
+  font-size: 1.36cqw;
+}
+.lj .lj-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lj .lj-tiles button {
+  background: linear-gradient(130deg, #362966, #1e2052);
+  padding: 1.75cqw;
+  min-height: 17cqw;
+  text-align: left;
+  border: 0.12cqw solid #6962ab;
+  display: flex;
+  flex-direction: column;
+  gap: 0.77cqw;
+  align-items: start;
+}
+.lj .lj-tiles button:hover {
+  border-color: var(--mint);
+  background: #403176;
+  transform: translateY(-0.3cqw);
+}
+.lj .lj-tiles button strong {
+  color: var(--mint);
+  font-size: 1.61cqw;
+}
+.lj .lj-tiles button b {
+  color: var(--gold);
+  font-size: 1.16cqw;
+  margin-top: auto;
+}
+.lj .lj-tiles button h3 {
+  font-size: 1.78cqw;
+}
+.lj .lj-tiles button p {
+  font-size: 1.25cqw;
+}
+.lj .lj-toast {
+  position: absolute;
+  right: 1.2cqw;
+  top: 1cqw;
+  padding: 0.9cqw 1.6cqw;
+  background: var(--gold);
+  color: var(--navy);
+  font-size: 1.32cqw;
+  font-weight: 850;
+  transform: rotate(-2deg);
+  pointer-events: none;
+}
+.lj .lj-versus:before {
+  background: linear-gradient(0deg, #0e1137, transparent), #20155345;
+}
+.lj .lj-faces {
+  position: absolute;
+  inset: 3cqw 12cqw auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.lj .lj-faces img {
+  width: 30cqw;
+  height: 28cqw;
+}
+.lj .lj-faces span {
+  color: var(--gold);
+  font: italic 1000 9cqw/1 var(--impact);
+  text-shadow:
+    0.3cqw 0.51cqw #ff2f69,
+    0.5cqw 0.8cqw #111341;
+  transform: rotate(-8deg);
+}
+.lj .lj-brief {
+  background: linear-gradient(96deg, #15143bf7, #252154f5);
+  border-top: 0.28cqw solid var(--pink);
+  text-align: center;
+  position: absolute;
+  inset: auto 8cqw 2.4cqw;
+  padding: 2cqw 3cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.03cqw;
+}
+.lj .lj-brief h2 {
+  font-size: 3.32cqw;
+}
+.lj .lj-brief p {
+  font-size: 1.45cqw;
+  max-width: 66cqw;
+}
+.lj .lj-brief .lj-row {
+  margin-top: 0.4cqw;
+}
+.lj .lj-live canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lj .lj-shade,
+.lj .lj-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0d0d2fad;
+}
+.lj .lj-shade .lj-brief {
+  inset: auto;
+  width: 72cqw;
+}
+.lj .lj-count {
+  font: italic 1000 18cqw/1 var(--impact);
+  color: var(--gold);
+  text-shadow:
+    0.3cqw 0.55cqw #ff2f69,
+    0.6cqw 0.91cqw #13133f;
+  background: #08072551;
+}
+.lj .lj-replay {
+  position: absolute;
+  bottom: 10.2cqw;
+  right: 2cqw;
+  background: var(--pink);
+  padding: 0.65cqw 1.2cqw;
+  letter-spacing: 0.1em;
+  font-size: 1.23cqw;
+}
+.lj .lj-paper {
+  position: absolute;
+  inset: 1.3cqw 3.5cqw;
+  padding: 2.1cqw 4cqw;
+  background: repeating-linear-gradient(15deg, #19133309 0 0.13cqw, transparent 0.13cqw 0.23cqw), #fff3d0;
+  color: #161536;
+  transform: rotate(-1deg);
+  box-shadow: 0.9cqw 0.75cqw #fc326a;
+}
+.lj .lj-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.35cqw;
+  border-bottom: 0.29cqw double #13152f;
+  font:
+    900 2.25cqw/1.2 Georgia,
+    serif;
+}
+.lj .lj-mast span {
+  font:
+    850 1.16cqw/1.2 Arial,
+    sans-serif;
+}
+.lj .lj-paper h2 {
+  font-size: 4.75cqw;
+  margin: 1cqw 0;
+  letter-spacing: -0.06em;
+}
+.lj .lj-columns {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 2.7cqw;
+  margin-bottom: 1.25cqw;
+  min-height: 27cqw;
+}
+.lj .lj-result-art {
+  height: 19cqw;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  background-size: cover;
+  background-position: center;
+  filter: sepia(0.8) saturate(0.5) contrast(1.05);
+  border: 0.25cqw solid #11132e;
+  margin-bottom: 0.55cqw;
+}
+.lj .lj-result-art img {
+  height: 94%;
+  width: 45%;
+}
+.lj .lj-paper p {
+  font:
+    600 1.37cqw/1.35 Georgia,
+    serif;
+  color: #181530;
+}
+.lj .lj-paper h3 {
+  margin-bottom: 1cqw;
+}
+.lj .lj-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6cqw;
+  margin-top: 1.3cqw;
+}
+.lj .lj-numbers span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22cqw;
+  text-transform: uppercase;
+  padding: 0.75cqw 0.5cqw 0;
+  border-top: 0.19cqw solid #121431;
+  font-weight: 900;
+  font-size: 1.12cqw;
+}
+.lj .lj-numbers b {
+  font: italic 950 3.2cqw/1 var(--impact);
+}
+.lj .lj-end .lj-brief {
+  inset: auto 15cqw 1.5cqw;
+  gap: 0.6cqw;
+  padding: 1.2cqw 2.5cqw;
+}
+.lj .lj-end .lj-brief h2 {
+  font-size: 3cqw;
+}
+.lj .lj-end .lj-brief p {
+  font-size: 1.32cqw;
+}
+.lj .lj-pages {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5cqw 2.3cqw;
+  max-height: 34cqw;
+  padding-right: 1cqw;
+}
+.lj .lj-pages h3 {
+  font-size: 1.43cqw;
+  color: var(--gold);
+  margin-bottom: 0.48cqw;
+  letter-spacing: -0.015em;
+}
+.lj .lj-pages p {
+  font-size: 1.22cqw;
+}
+.lj .lj-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.88cqw 1.26cqw;
+}
+.lj .lj-toggle b {
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lj .lj-poster h1,
+  .lj .lj-paper,
+  .lj .lj-board,
+  .lj .lj-side,
+  .lj .lj-bubble,
+  .lj .lj-brief {
+    animation: lj-enter 0.25s ease-out both;
+  }
+  .lj .lj-faces .lj-face {
+    animation: lj-vs 0.35s cubic-bezier(0.25, 0.58, 0.48, 1.17) both;
+  }
+  .lj .lj-faces img:last-child {
+    animation-delay: 0.09s;
+  }
+}
+@keyframes lj-enter {
+  from {
+    translate: 0 1.6cqw;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@keyframes lj-vs {
+  from {
+    scale: 0.56;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+.lj .view-market .lj-hall {
+  height: calc(100% - 6.25cqw);
+  padding: 1.72cqw 3cqw;
+  gap: 1.12cqw;
+}
+.lj .view-market .lj-hall h2 {
+  font-size: 3.38cqw;
+}
+.lj .view-market article p {
+  font-size: 1.15cqw;
+}
+.lj .view-market article h3 {
+  font-size: 1.8cqw;
+}
+
+.lj[data-motion='false'] * {
+  animation: none !important;
+  transition: none !important;
+}
+.lj .lj-pages:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: 0.2cqw;
+}
