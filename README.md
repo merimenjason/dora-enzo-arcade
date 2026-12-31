@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -170,6 +170,7 @@ Listed in arcade-menu order.
 | 158 | Two Tonne Tango | `/two-tonne` | 3D tugboat wrestling |
 | 159 | Lend Me Your Thunder | `/lend-me-your-thunder` | Chain-lightning action |
 | 160 | Crown of the Gasing | `/crown-of-the-gasing` | 3D spinning-top dueler |
+| 161 | A Nice Quiet Hill | `/nice-quiet-hill` | Town building |
 
 ## Run
 
@@ -2351,6 +2352,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:gasing` runs `tests/gasing.mjs` (12 deterministic test groups covering replay determinism, whip launch sweet-spot, concave slope RPM carving, clash & Clang Counter physics, Clash Streaks, Enzo rim-save & boost, all seven arena hazards and bosses, forge part stats, Endless waves, Daily determinism, 2P Versus Best-of-3 and save recovery) plus a quick balance check. `npm run bot:gasing` runs the full 7-arena campaign progression bot, idle-loss verification and Endless survival check. `npm run test:e2e:gasing` verifies WebGL rendering, live duels, the 3D Forge, Endless, Daily, 2P Versus, Master Codex, save persistence and mobile touch controls in Playwright.
 
 **Docs:** [Guide](docs/crown-of-the-gasing.md), [engine](lib/gasing-game.ts), [catalogue](lib/gasing-data.ts), [3D scene](lib/gasing-scene.ts), [audio](lib/gasing-sound.ts) and [page](app/crown-of-the-gasing/page.tsx).
+
+### 161 · A Nice Quiet Hill (`/nice-quiet-hill`)
+
+**Play:** Buy houses from the shelf and put them on the plots of a small green hill. Three kinds in a straight row make a street with a name, such as Breakfast Street or Fish Supper Row, and each of the twelve streets does something of its own. When all lanterns of a street are lit, ring it: folk move in for as long as there are beds, and pay for the next house. From the second day on you have until the evening to house more folk than the neighbours, and every evening brings a present. It would be a quiet life if the hill were only a hill.
+
+**Controls:** Made for a mouse. Click a card, then a plot, to build; click a lit street to ring it. From the second day on there are moments when you can drag houses to other plots. Keys 1 to 6 pick a card, Space rings the big bell when it glows, Esc or a right click puts a card back, and Esc without a card pauses. Made for a desktop.
+
+**Tests:** `npm run test:hill` checks the rules, every street and that what the screen promises is what happens, in about a minute. `npm run bot:hill` plays every day with new, slow, casual, careless and good players. `npm run test:e2e:hill` plays with a real mouse in a muted browser without a window.
+
+**Docs:** [Guide](docs/nice-quiet-hill.md), [rules](lib/hill-game.ts), [town and streets](lib/hill-town.ts), [days](lib/hill-days.ts) and [page](app/nice-quiet-hill/page.tsx).
 
 ## Validation
 

@@ -453,3 +453,11 @@ Source: [single-crown-of-the-gasing.png](single-crown-of-the-gasing.png). Output
 ```text
 Game: Crown of the Gasing, spinning carved wooden tops in a warm wooden bowl. Prop: one chunky, plump, round carved warm-brown teakwood spinning top (gasing) with a thick soft muted-brass band around its middle and a tiny blunt peg at the bottom, resting in the centre between them on a small low flat warm-brown saucer rim no wider than the two of them. Dora on the left and Enzo on the right lean in side by side behind the top, cheeks almost touching, VERY big and close: their round heads and ears are the largest thing in the picture. Enzo holds one short soft curled cream string tied lightly toward the top; both smile happily. Dora wears only a small coral-red silk neckerchief; Enzo wears only a small warm amber waistcoat. Nothing on their heads. No sparkles, no motion lines, no background.
 ```
+
+### nice-quiet-hill (house style)
+
+Source: [single-nice-quiet-hill.png](single-nice-quiet-hill.png). Output: [nice-quiet-hill.png](../../public/arcade/icons/nice-quiet-hill.png). Painted on 01-01-2027 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: A Nice Quiet Hill, building a cosy little town on a green hill. Prop: one small chunky round cottage like a toy, with cream walls, a fat soft terracotta-orange roof, one round door in soft blue and one short chimney, about as big as one of their heads. Dora on the left and Enzo on the right sit side by side, cheeks almost touching, VERY big and close, and hold the cottage together in front of them between their paws as if about to set it down. Dora wears only a simple turquoise wrap dress with one yellow border; Enzo wears only a simple orange tunic. Nothing on their heads. Under them only a small, low, rounded cushion of soft muted-green grass with two tiny white flowers, no wider than the two of them. No sky, no other houses, no faces on anything but the two chinchillas.
+```

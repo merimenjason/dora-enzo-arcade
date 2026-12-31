@@ -7,6 +7,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 ### Added
 
 - **Crown of the Gasing** (`/crown-of-the-gasing`) joins the arcade as game 160. Whip-launch hand-turned teak-and-brass gasing tops across seven handcrafted 3D diorama bowls, from Uncle Teo’s kopitiam tabletop to Grandmaster Keng’s floating bronze temple gong. Dora rides and carves the curved bowls while Enzo works the silk whip-cord from the rim; forge 15 modular 3D Crowns, Cores and Tips in the 3D Top Forge, browse nine bespoke painted portraits in the Master Codex, duel a friend on one keyboard in 2P Versus (Dora vs Enzo), and push runs in Endless Dish and the Daily Seeded Gong.
+- **A Nice Quiet Hill** joins the arcade as game 161. Build a small town on a green hill, find its twelve streets and ring them full of folk. Dora would like it quiet, Enzo has a bell, and the hill has not been asked. Ten days with an ending.
 
 ## 31-12-2026
 
