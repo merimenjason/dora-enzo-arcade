@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 01-01-2027
+
+### Added
+
+- **Crown of the Gasing** (`/crown-of-the-gasing`) joins the arcade as game 160. Whip-launch hand-turned teak-and-brass gasing tops across seven handcrafted 3D diorama bowls, from Uncle Teo’s kopitiam tabletop to Grandmaster Keng’s floating bronze temple gong. Dora rides and carves the curved bowls while Enzo works the silk whip-cord from the rim; forge 15 modular 3D Crowns, Cores and Tips in the 3D Top Forge, unlock bespoke painted Master Spinner portraits, and push runs in Endless Dish and the Daily Seeded Gong.
+
 ## 31-12-2026
 
 ### Added

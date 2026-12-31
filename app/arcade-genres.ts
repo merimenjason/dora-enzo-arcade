@@ -173,4 +173,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/road-has-teeth': ['sports', 'action'],
  '/halleys-backhand': ['sports', 'action'],
  '/lend-me-your-thunder': ['action', 'adventure'],
+ '/crown-of-the-gasing': ['action', 'sports'],
 };

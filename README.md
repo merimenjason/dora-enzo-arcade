@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and fifty-nine original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -169,6 +169,7 @@ Listed in arcade-menu order.
 | 157 | Last Jam at Kallang | `/last-jam` | Roller derby |
 | 158 | Two Tonne Tango | `/two-tonne` | 3D tugboat wrestling |
 | 159 | Lend Me Your Thunder | `/lend-me-your-thunder` | Chain-lightning action |
+| 160 | Crown of the Gasing | `/crown-of-the-gasing` | 3D spinning-top dueler |
 
 ## Run
 
@@ -2340,6 +2341,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:thunder` checks the rules, every throw and that lazy play does not win, in two to three minutes. `npm run bot:thunder` runs all of it, every stage and the whole road with slow, casual and good bots. `npm run test:e2e:thunder` plays with real keys in a muted browser without a window.
 
 **Docs:** [Guide](docs/lend-me-your-thunder.md), [rules](lib/thunder-game.ts), [islands](lib/thunder-world.ts), [jobs](lib/thunder-jobs.ts) and [page](app/lend-me-your-thunder/page.tsx).
+
+### 160 · Crown of the Gasing (`/crown-of-the-gasing`)
+
+**Play:** Whip-launch carved teak-and-brass gasing tops across seven handcrafted 3D diorama bowls, from Uncle Teo’s Tiong Bahru kopitiam table and Nyonya Lim’s blue-willow porcelain whirlpool to the Dragon Kiln hearth, Void Deck 88’s twin-top court, and Grandmaster Keng’s floating bronze temple gong. Dora rides inside the top’s brass saddle, carving bowl slopes to build RPM and triggering Clang Counters against telegraphed boss strikes, while Enzo works the silk whip-cord from the wooden rim for orbital spin boosts and edge rescues. Collect Brass Shards to forge 15 modular 3D parts (5 Crowns, 5 Cores and 5 Tips), earn up to 21 tournament stars, or test builds in Endless Dish (roguelite Workshop Blessings) and the Daily Seeded Gong.
+
+**Controls:** Aim and hold `Space` or Left-Click, then release inside the gold arc for a Perfect Whip Launch. `WASD` or Arrow keys carve across the bowl (virtual thumbstick on touch screens). `Space` or Left-Click fires Burst Dash and triggers Clang Counters against lunging rivals. `Shift`, `E` or Right-Click snaps Enzo’s Silk Whip-Tether (`WHIP` / `DASH` buttons on touch). `P` or `Esc` pauses, `M` mutes the procedural Web Audio soundscape, and `R` restarts the current bowl.
+
+**Tests:** `npm run test:gasing` runs `tests/gasing.mjs` (seeded determinism, whip launch sweet-spot, concave slope RPM carving, clash & Clang Counter physics, Enzo rim-save & boost, all seven arena hazards and bosses, forge part stats, Endless waves, Daily determinism and save recovery) plus a quick balance check. `npm run bot:gasing` runs the full 7-arena campaign progression bot, idle-loss verification and Endless survival check. `npm run test:e2e:gasing` verifies WebGL rendering, live duels, the 3D Forge, Endless/Daily modes, save persistence and mobile touch controls in Playwright.
+
+**Docs:** [Guide](docs/crown-of-the-gasing.md), [engine](lib/gasing-game.ts), [catalogue](lib/gasing-data.ts), [3D scene](lib/gasing-scene.ts), [audio](lib/gasing-sound.ts) and [page](app/crown-of-the-gasing/page.tsx).
 
 ## Validation
 

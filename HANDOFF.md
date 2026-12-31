@@ -1,12 +1,12 @@
-# Handoff · 31-12-2026
+# Handoff · 01-01-2027
 
 Where Dora & Enzo's Arcade stands, how the newest games fit together, how to check your work, and what is worth doing next. For the arcade as a whole, start with [`README.md`](README.md); for how the code is laid out and the traps to avoid, [`CLAUDE.md`](CLAUDE.md); for the documentation and changelog rules, [`AGENTS.md`](AGENTS.md).
 
 This file replaces the handover of 26-09-2026 (`HANDOVER.md`), whose notes are folded in below.
 
-## Current handover · 31-12-2026
+## Current handover · 01-01-2027
 
-The arcade has **159 games**. The newest is **Lend Me Your Thunder** (`/lend-me-your-thunder`, 159). Games 154–158 are independent desktop solo campaigns, each with its own local save and original score. Use `npm run test:indie` for the engines, then `npm run test:e2e:indie` against a running arcade (set `BASE_URL` for a custom port). Two Tonne Tango loads its WebGL 2 scene at launch. See the individual guides for inputs, balance and progression.
+The arcade has **160 games**. The newest is **Crown of the Gasing** (`/crown-of-the-gasing`, 160), a 3D Three.js spinning-top diorama dueler and modular Top Forge with seven Singapore-rooted arenas, custom GLSL acoustic-ripple bowl shaders, procedural Web Audio gamelan/RPM synthesis, Endless Dish roguelite blessings, and Daily Seeded Gong runs (see [`docs/crown-of-the-gasing.md`](docs/crown-of-the-gasing.md); run `npm run test:gasing`, `npm run bot:gasing` and `npm run test:e2e:gasing`). Game 159 is **Lend Me Your Thunder** (`/lend-me-your-thunder`). Games 154–158 are independent desktop solo campaigns, each with its own local save and original score. Use `npm run test:indie` for the engines, then `npm run test:e2e:indie` against a running arcade (set `BASE_URL` for a custom port). Two Tonne Tango loads its WebGL 2 scene at launch. See the individual guides for inputs, balance and progression.
 
 - [King of the Kelong](docs/kelong.md) · `/kelong`
 - [Borrowed Trouble](docs/borrowed-trouble.md) · `/borrowed-trouble`

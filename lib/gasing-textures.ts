@@ -1,0 +1,304 @@
+// Procedural high-resolution Canvas2D textures for all 7 handcrafted diorama bowls and props.
+// Gives every arena authentic wood-grain, Peranakan glaze, hammered bronze, kiln crackle and void-deck mosaic detail.
+
+import * as THREE from 'three';
+import { ArenaHazardKind } from './gasing-data.js';
+
+function makeCanvas(size = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  return [c, ctx];
+}
+
+export function createBowlTexture(hazard: ArenaHazardKind): THREE.CanvasTexture {
+  const size = 1024;
+  const [c, ctx] = makeCanvas(size);
+  const cx = size / 2;
+  const cy = size / 2;
+  const maxR = size * 0.5;
+
+  if (hazard === 'coasters') {
+    // Rich hand-turned Burmese teakwood concentric bowl grain
+    const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, maxR);
+    grad.addColorStop(0, '#78411f');
+    grad.addColorStop(0.42, '#9a582b');
+    grad.addColorStop(0.78, '#7e431e');
+    grad.addColorStop(1, '#592b12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Concentric lathe grain rings
+    for (let r = 16; r < maxR; r += 6) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = r % 18 === 0 ? 'rgba(42, 18, 6, 0.28)' : 'rgba(235, 175, 102, 0.12)';
+      ctx.lineWidth = r % 24 === 0 ? 3.2 : 1.4;
+      ctx.stroke();
+    }
+    // Fine radial wood pores
+    for (let i = 0; i < 160; i++) {
+      const a = (i / 160) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 35, cy + Math.sin(a) * 35);
+      ctx.lineTo(cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR);
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(35,14,5,0.1)' : 'rgba(255,212,145,0.06)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // Brass inlay center ring & outer band
+    for (const r of [90, 290, 445]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(236, 185, 86, 0.72)';
+      ctx.lineWidth = r === 445 ? 7 : 4;
+      ctx.stroke();
+    }
+  } else if (hazard === 'whirlpool') {
+    // Peranakan cobalt-and-ivory porcelain saucer
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
+    grad.addColorStop(0, '#fbf8ef');
+    grad.addColorStop(0.5, '#f0ece1');
+    grad.addColorStop(0.86, '#dce4ee');
+    grad.addColorStop(1, '#265399');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Painted blue lotus petals radiating from center
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let ring = 0; ring < 3; ring++) {
+      const count = ring === 0 ? 10 : ring === 1 ? 16 : 24;
+      const dist = ring === 0 ? 85 : ring === 1 ? 215 : 375;
+      const pr = ring === 0 ? 48 : ring === 1 ? 60 : 54;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + ring * 0.2;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(dist, 0, pr, pr * 0.42, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(30, 82, 165, 0.55)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(54, 128, 214, 0.14)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    // Delicate cobalt spiral guides showing whirlpool direction
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.beginPath();
+      for (let t = 0; t <= 1; t += 0.02) {
+        const ang = arm * (Math.PI / 2) + t * Math.PI * 1.45;
+        const rad = 55 + t * 380;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = 'rgba(32, 95, 185, 0.36)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    ctx.restore();
+    for (const r of [140, 315, 452]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#1f4f9c';
+      ctx.lineWidth = r === 452 ? 12 : 4;
+      ctx.stroke();
+    }
+  } else if (hazard === 'monsoon') {
+    // Weathered kampong slate tiles with rainwater sheen
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
+    grad.addColorStop(0, '#364d59');
+    grad.addColorStop(0.65, '#293d47');
+    grad.addColorStop(1, '#1d2b33');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Slate stone slabs & weathered mortar lines
+    ctx.strokeStyle = 'rgba(130, 195, 212, 0.2)';
+    ctx.lineWidth = 3;
+    for (let r = 80; r < maxR; r += 85) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      const segs = Math.max(8, Math.round(r / 28));
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + r * 0.01;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (r - 85), cy + Math.sin(a) * (r - 85));
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        ctx.stroke();
+      }
+    }
+    // Copper rain-drain center medallion
+    ctx.beginPath();
+    ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+    ctx.fillStyle = '#4e776f';
+    ctx.fill();
+    ctx.strokeStyle = '#cf8c55';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  } else if (hazard === 'astrolabe') {
+    // Deep indigo lacquer with engraved golden celestial degree rings
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
+    grad.addColorStop(0, '#182442');
+    grad.addColorStop(0.55, '#1f2e54');
+    grad.addColorStop(1, '#131b33');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Highlight rotating brass track zone (r = 2.3..6.2 / 9.8 => 0.23..0.63)
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * 0.63, 0, Math.PI * 2);
+    ctx.arc(cx, cy, maxR * 0.235, 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(214, 165, 68, 0.22)';
+    ctx.fill();
+
+    // Engraved degree ticks & constellations
+    ctx.strokeStyle = 'rgba(246, 206, 104, 0.68)';
+    for (const r of [maxR * 0.235, maxR * 0.44, maxR * 0.63, maxR * 0.88]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.lineWidth = r > maxR * 0.8 ? 6 : 3.5;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const inner = i % 6 === 0 ? maxR * 0.235 : maxR * 0.56;
+      const outer = i % 6 === 0 ? maxR * 0.88 : maxR * 0.63;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+      ctx.lineWidth = i % 6 === 0 ? 2.4 : 1.3;
+      ctx.strokeStyle = i % 6 === 0 ? 'rgba(246,206,104,0.48)' : 'rgba(246,206,104,0.28)';
+      ctx.stroke();
+    }
+  } else if (hazard === 'kiln') {
+    // Crackle-glazed terracotta & glowing molten gold veins
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
+    grad.addColorStop(0, '#66281c');
+    grad.addColorStop(0.55, '#4b1e16');
+    grad.addColorStop(1, '#2b110d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Kintsugi / kiln ember cracks
+    for (let i = 0; i < 28; i++) {
+      const a0 = (i / 28) * Math.PI * 2;
+      ctx.beginPath();
+      let r = 35;
+      let a = a0;
+      ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      for (let s = 0; s < 8; s++) {
+        r += 56;
+        a += ((i * 7 + s * 13) % 5 - 2) * 0.08;
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 148, 48, 0.55)' : 'rgba(255, 200, 96, 0.25)';
+      ctx.lineWidth = i % 3 === 0 ? 3.2 : 1.5;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 134, 52, 0.42)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  } else if (hazard === 'voiddeck') {
+    // Classic Singapore HDB void-deck mosaic tile court with chalk battle circle
+    ctx.fillStyle = '#3f524c';
+    ctx.fillRect(0, 0, size, size);
+    const tile = 32;
+    for (let y = 0; y < size; y += tile) {
+      for (let x = 0; x < size; x += tile) {
+        const checker = ((x / tile) + (y / tile)) % 2 === 0;
+        const hash = ((x * 37 + y * 17) % 19) / 19;
+        ctx.fillStyle = checker
+          ? `rgb(${62 + Math.round(hash * 14)}, ${82 + Math.round(hash * 14)}, ${75 + Math.round(hash * 12)})`
+          : `rgb(${54 + Math.round(hash * 12)}, ${70 + Math.round(hash * 12)}, ${65 + Math.round(hash * 12)})`;
+        ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+      }
+    }
+    // Hand-drawn white/coral chalk battle rings
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 340, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 246, 224, 0.72)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 135, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 134, 108, 0.65)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  } else {
+    // Arena 7: Hammered Imperial Antique Bronze Temple Gong!
+    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, maxR);
+    grad.addColorStop(0, '#f2c45a');
+    grad.addColorStop(0.18, '#b57f2c');
+    grad.addColorStop(0.52, '#7d5622');
+    grad.addColorStop(0.84, '#593b18');
+    grad.addColorStop(1, '#3b2510');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Hammered dimples across the bronze face
+    for (let ring = 45; ring < maxR - 20; ring += 24) {
+      const count = Math.round((Math.PI * 2 * ring) / 26);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + ring * 0.03;
+        const x = cx + Math.cos(a) * ring;
+        const y = cy + Math.sin(a) * ring;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 225, 130, 0.14)' : 'rgba(38, 20, 6, 0.14)';
+        ctx.fill();
+      }
+    }
+    // Ornate temple gong concentric rings & cloud motifs
+    for (const r of [98, 210, 345, 448]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = r === 98 ? 'rgba(255, 234, 152, 0.88)' : 'rgba(246, 198, 86, 0.65)';
+      ctx.lineWidth = r === 98 ? 8 : 5;
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createWoodTopTexture(primaryHex: number, trimHex: number): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256);
+  const col = new THREE.Color(primaryHex);
+  const trim = new THREE.Color(trimHex);
+  ctx.fillStyle = `#${col.getHexString()}`;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Horizontal lathe turn striations
+  for (let y = 0; y < 256; y += 4) {
+    ctx.fillStyle = y % 8 === 0 ? 'rgba(0,0,0,0.14)' : 'rgba(255,245,220,0.08)';
+    ctx.fillRect(0, y, 256, 2);
+  }
+  // Decorative inlaid trim band
+  ctx.fillStyle = `#${trim.getHexString()}`;
+  ctx.fillRect(0, 108, 256, 36);
+  // Subtle notches on band so high-speed spin is visibly readable!
+  ctx.fillStyle = 'rgba(30, 16, 8, 0.45)';
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillRect(x, 108, 8, 36);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}

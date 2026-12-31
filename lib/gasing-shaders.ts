@@ -1,0 +1,220 @@
+// Custom GLSL shaders for Crown of the Gasing's handcrafted diorama aesthetic.
+// Includes: interactive acoustic-ripple bowl shader, atmospheric twilight sky dome, and kinetic spin-aura shader.
+
+import * as THREE from 'three';
+
+export function createBowlShaderMaterial(
+  texture: THREE.Texture,
+  rimColorHex: number,
+  bowlRadius: number,
+  modeId: number // 0=teak, 1=whirlpool, 2=monsoon, 3=astrolabe, 4=kiln, 5=voiddeck, 6=gong
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: texture },
+      uTime: { value: 0 },
+      uRadius: { value: bowlRadius },
+      uMode: { value: modeId },
+      uRimColor: { value: new THREE.Color(rimColorHex) },
+      uLightDir: { value: new THREE.Vector3(0.45, 0.82, 0.35).normalize() },
+      // Up to 4 live shockwave ripples: (x, z, currentRadius, strength)
+      uWave0: { value: new THREE.Vector4(0, 0, -10, 0) },
+      uWave1: { value: new THREE.Vector4(0, 0, -10, 0) },
+      uWave2: { value: new THREE.Vector4(0, 0, -10, 0) },
+      uWave3: { value: new THREE.Vector4(0, 0, -10, 0) },
+      uWaveColor: { value: new THREE.Color(0xffd466) },
+      uAstrolabeAngle: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 mv = viewMatrix * wp;
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uRadius;
+      uniform float uMode;
+      uniform vec3 uRimColor;
+      uniform vec3 uLightDir;
+      uniform vec4 uWave0;
+      uniform vec4 uWave1;
+      uniform vec4 uWave2;
+      uniform vec4 uWave3;
+      uniform vec3 uWaveColor;
+      uniform float uAstrolabeAngle;
+
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+
+      float ringContribution(vec2 p, vec4 w) {
+        if (w.w <= 0.001) return 0.0;
+        float d = length(p - w.xy);
+        float band = exp(-pow((d - w.z) * 1.65, 2.0));
+        return band * w.w;
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float dist = length(p);
+        float rn = clamp(dist / uRadius, 0.0, 1.0);
+
+        // Compute top-down planar UV so textures stay razor sharp across curved bowl
+        vec2 mapUv = (p / (uRadius * 2.0)) + 0.5;
+
+        // Rotating inner brass ring for Astrolabe arena!
+        if (abs(uMode - 3.0) < 0.2 && rn > 0.235 && rn < 0.635) {
+          float s = sin(uAstrolabeAngle);
+          float c = cos(uAstrolabeAngle);
+          vec2 rp = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+          mapUv = (rp / (uRadius * 2.0)) + 0.5;
+        }
+
+        // Subtle animated glaze swirl on Whirlpool arena
+        if (abs(uMode - 1.0) < 0.2) {
+          float ang = uTime * 0.22 * (1.0 - rn * 0.6);
+          float s = sin(ang);
+          float c = cos(ang);
+          vec2 rp = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+          mapUv = (rp / (uRadius * 2.0)) + 0.5;
+        }
+
+        vec3 albedo = texture2D(uMap, clamp(mapUv, 0.002, 0.998)).rgb;
+
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(vViewPos);
+        vec3 L = normalize(uLightDir);
+        vec3 H = normalize(L + V);
+
+        float ndl = max(dot(N, L), 0.0);
+        // Warm handcrafted wrap-diffuse shading
+        float wrapDiff = clamp((dot(N, L) + 0.42) / 1.42, 0.0, 1.0);
+        float specPow = abs(uMode - 1.0) < 0.2 || abs(uMode - 6.0) < 0.2 ? 48.0 : 24.0;
+        float spec = pow(max(dot(N, H), 0.0), specPow) * (abs(uMode - 6.0) < 0.2 ? 0.52 : 0.28);
+
+        // Warm Fresnel rim glow around curved edges
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+        vec3 color = albedo * (0.44 + 0.68 * wrapDiff) + vec3(1.0, 0.92, 0.78) * spec;
+        color += uRimColor * fresnel * 0.22;
+
+        // Arena-specific living surface effects
+        if (abs(uMode - 2.0) < 0.2) {
+          // Monsoon wet sheen ripples
+          float rip = sin(dist * 5.0 - uTime * 5.5) * 0.5 + 0.5;
+          color += vec3(0.32, 0.65, 0.72) * rip * 0.06;
+        } else if (abs(uMode - 4.0) < 0.2) {
+          // Dragon Kiln pulsing molten ember veins
+          float pulse = 0.55 + 0.45 * sin(uTime * 3.1 + dist * 0.8);
+          float warmMask = smoothstep(0.45, 0.82, albedo.r - albedo.b);
+          color += vec3(1.0, 0.36, 0.08) * warmMask * pulse * 0.65;
+        } else if (abs(uMode - 6.0) < 0.2) {
+          // Imperial Gong golden sheen
+          float shimmer = 0.5 + 0.5 * sin(dist * 3.2 - uTime * 2.2);
+          color += vec3(0.98, 0.78, 0.32) * shimmer * 0.07 * (1.0 - rn * 0.5);
+        }
+
+        // Dynamic live clash / gong shockwave ripples!
+        float w = 0.0;
+        w += ringContribution(p, uWave0);
+        w += ringContribution(p, uWave1);
+        w += ringContribution(p, uWave2);
+        w += ringContribution(p, uWave3);
+        color += uWaveColor * min(1.4, w) * 0.85;
+
+        // Subtle center medallion highlight & outer bowl depth vignette
+        float centerGlow = exp(-rn * rn * 18.0) * 0.14;
+        color += uRimColor * centerGlow;
+        color *= 1.0 - smoothstep(0.92, 1.04, rn) * 0.22;
+
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+}
+
+export function createSkyDomeMaterial(topHex: string, bottomHex: string): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTop: { value: new THREE.Color(topHex) },
+      uBottom: { value: new THREE.Color(bottomHex) },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTop;
+      uniform vec3 uBottom;
+      uniform float uTime;
+      varying vec3 vDir;
+
+      void main() {
+        float h = clamp(vDir.y * 0.65 + 0.38, 0.0, 1.0);
+        vec3 col = mix(uBottom, uTop, pow(h, 0.78));
+        // Soft hand-painted twilight cloud wisps
+        float band = sin(vDir.x * 5.0 + uTime * 0.08) * cos(vDir.z * 4.0 - uTime * 0.06);
+        float cloud = smoothstep(0.18, 0.55, h) * smoothstep(0.75, 0.35, h) * smoothstep(0.25, 0.8, band);
+        col += mix(uBottom, vec3(1.0, 0.88, 0.72), 0.45) * cloud * 0.14;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+export function createSpinAuraMaterial(colorHex: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uTime: { value: 0 },
+      uIntensity: { value: 0.5 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float ang = atan(p.y, p.x);
+        float ring = exp(-pow((r - 0.72) * 6.5, 2.0));
+        float streaks = 0.6 + 0.4 * sin(ang * 6.0 - uTime * 16.0);
+        float alpha = ring * streaks * uIntensity * smoothstep(1.0, 0.84, r);
+        gl_FragColor = vec4(uColor * 1.35, alpha);
+      }
+    `,
+  });
+}

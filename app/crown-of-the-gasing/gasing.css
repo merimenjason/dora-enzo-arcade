@@ -1,0 +1,711 @@
+/* Handcrafted lacquered teakwood, ivory parchment, and hammered brass UI for Crown of the Gasing */
+
+.gasing-root {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #17100c;
+  color: #fdf6e6;
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.gasing-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gasing-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 18px;
+  z-index: 10;
+}
+
+.gasing-interactive {
+  pointer-events: auto;
+}
+
+/* Top utility bar */
+.gasing-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gasing-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gasing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid #d49b3b;
+  background: linear-gradient(180deg, #4b2b18 0%, #2d180d 100%);
+  color: #fff6e0;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 224, 150, 0.35);
+  transition: transform 0.12s ease, filter 0.12s ease, background 0.15s ease;
+  text-decoration: none;
+}
+
+.gasing-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+.gasing-btn:active {
+  transform: translateY(1px);
+}
+
+.gasing-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.gasing-btn-gold {
+  border-color: #ffe394;
+  background: linear-gradient(180deg, #e8aa35 0%, #b56c16 100%);
+  color: #1f1005;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.45);
+}
+
+.gasing-btn-ghost {
+  border-color: rgba(235, 190, 102, 0.55);
+  background: rgba(34, 20, 12, 0.84);
+  color: #fbeed2;
+  backdrop-filter: blur(6px);
+}
+
+.gasing-shard-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #e6b34c;
+  background: rgba(36, 20, 10, 0.88);
+  color: #ffe08a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Title Showcase Overlay */
+.gasing-overlay-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 42%, rgba(22, 12, 7, 0.36) 0%, rgba(12, 7, 4, 0.78) 100%);
+  z-index: 20;
+  overflow-y: auto;
+}
+
+.gasing-title-card {
+  width: min(920px, 100%);
+  border-radius: 20px;
+  border: 2.5px solid #dfb052;
+  background: linear-gradient(160deg, rgba(46, 25, 15, 0.95) 0%, rgba(26, 14, 9, 0.96) 100%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 224, 150, 0.3);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.gasing-title-art-wrap {
+  position: relative;
+  min-height: 310px;
+  background: #21120a;
+}
+
+.gasing-title-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gasing-title-art-badge {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: rgba(24, 13, 8, 0.88);
+  border: 1px solid rgba(236, 184, 82, 0.65);
+  color: #ffe39c;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+}
+
+.gasing-title-body {
+  padding: 26px 26px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.gasing-eyebrow {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f4be58;
+}
+
+.gasing-title-h1 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+  line-height: 1.06;
+  color: #fff6df;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.gasing-subtitle {
+  margin: 0;
+  color: #e8d4b5;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.gasing-menu-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.gasing-menu-subrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.gasing-controls-hint {
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(16, 9, 5, 0.65);
+  border: 1px solid rgba(226, 178, 86, 0.3);
+  color: #dcc6a4;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Campaign Map Panel */
+.gasing-panel {
+  width: min(1020px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 2px solid #d9a446;
+  background: linear-gradient(170deg, rgba(44, 24, 14, 0.95) 0%, rgba(24, 13, 8, 0.97) 100%);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.66);
+  padding: 20px 22px;
+}
+
+.gasing-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(224, 172, 78, 0.3);
+}
+
+.gasing-arena-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 12px;
+}
+
+.gasing-arena-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(226, 175, 78, 0.45);
+  background: linear-gradient(160deg, rgba(64, 36, 20, 0.88) 0%, rgba(34, 19, 11, 0.92) 100%);
+  color: #fdf4e3;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.gasing-arena-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ffe28c;
+}
+
+.gasing-arena-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.gasing-arena-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.gasing-portrait {
+  width: 62px;
+  height: 62px;
+  border-radius: 12px;
+  border: 2px solid #e0ad4f;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f5ebd4;
+}
+
+.gasing-portrait-lg {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  border: 2.5px solid #f0be5b;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f5ebd4;
+}
+
+.gasing-stars {
+  color: #ffd45e;
+  letter-spacing: 0.1em;
+  font-size: 0.95rem;
+}
+
+/* Forge Split Layout (leaves right side open to admire the live 3D rotating top!) */
+.gasing-forge-layout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 460px) 1fr;
+  padding: 64px 18px 18px;
+  gap: 16px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.gasing-forge-drawer {
+  pointer-events: auto;
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 2px solid #dfb052;
+  background: linear-gradient(170deg, rgba(44, 24, 14, 0.94) 0%, rgba(22, 12, 7, 0.96) 100%);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+}
+
+.gasing-forge-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gasing-part-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gasing-part-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(224, 175, 82, 0.35);
+  background: rgba(58, 32, 18, 0.72);
+  color: #fff5e0;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.gasing-part-item.active {
+  border-color: #ffe07d;
+  background: linear-gradient(145deg, rgba(130, 78, 26, 0.82), rgba(70, 38, 16, 0.9));
+}
+
+.gasing-part-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.gasing-stat-bars {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(18, 10, 6, 0.68);
+  border: 1px solid rgba(226, 175, 78, 0.25);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+}
+
+.gasing-stat-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.gasing-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 240, 200, 0.14);
+  overflow: hidden;
+}
+
+.gasing-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e08d2e, #ffe074);
+  transition: width 0.22s ease;
+}
+
+/* Duel HUD */
+.gasing-duel-hud {
+  display: grid;
+  grid-template-columns: minmax(210px, 300px) 1fr minmax(210px, 300px);
+  align-items: start;
+  gap: 12px;
+}
+
+.gasing-meter-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(236, 186, 86, 0.62);
+  background: rgba(30, 17, 10, 0.88);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.gasing-meter-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gasing-meter-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff3d6;
+  margin-bottom: 4px;
+}
+
+.gasing-rpm-track {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 245, 220, 0.14);
+  border: 1px solid rgba(255, 215, 130, 0.35);
+  overflow: hidden;
+}
+
+.gasing-rpm-fill-player {
+  height: 100%;
+  background: linear-gradient(90deg, #f07d2e 0%, #ffd557 65%, #fff2a8 100%);
+  transition: width 0.08s linear;
+}
+
+.gasing-rpm-fill-boss {
+  height: 100%;
+  background: linear-gradient(90deg, #b82828 0%, #f05a38 65%, #ff9d5c 100%);
+  transition: width 0.08s linear;
+}
+
+.gasing-ability-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.gasing-cd-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 216, 128, 0.45);
+  background: rgba(20, 11, 6, 0.72);
+  color: #ffe399;
+}
+
+.gasing-cd-pill.ready {
+  background: rgba(226, 158, 42, 0.34);
+  border-color: #ffe07d;
+  color: #fff8de;
+}
+
+/* Dramatic Center Callout Banner */
+.gasing-banner {
+  align-self: center;
+  text-align: center;
+  padding: 10px 22px;
+  border-radius: 14px;
+  border: 2px solid #ffe084;
+  background: linear-gradient(180deg, rgba(64, 30, 14, 0.92), rgba(30, 14, 8, 0.94));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  animation: gasingPop 0.2s ease-out;
+}
+
+.gasing-banner-title {
+  font-size: clamp(1.15rem, 2.3vw, 1.65rem);
+  font-weight: 800;
+  color: #ffe285;
+  letter-spacing: 0.05em;
+}
+
+.gasing-banner-sub {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.86rem;
+  color: #fae9cc;
+  margin-top: 2px;
+}
+
+@keyframes gasingPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Launch Whip Tension Bar */
+.gasing-launch-dock {
+  align-self: center;
+  width: min(460px, 92vw);
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 2px solid #f0be5b;
+  background: rgba(30, 16, 9, 0.92);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  text-align: center;
+}
+
+.gasing-launch-track {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(255, 240, 200, 0.14);
+  border: 1.5px solid rgba(255, 214, 128, 0.5);
+  margin: 10px 0 12px;
+  overflow: hidden;
+}
+
+.gasing-launch-sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 224, 96, 0.45);
+  border-left: 2px solid #fff099;
+  border-right: 2px solid #fff099;
+}
+
+.gasing-launch-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, #e07628, #ffd65c);
+}
+
+/* Enzo Banter Toast */
+.gasing-enzo-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, 86vw);
+  padding: 8px 13px;
+  border-radius: 14px;
+  border: 1.5px solid #d9a446;
+  background: rgba(34, 19, 11, 0.9);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.84rem;
+  color: #fff2d8;
+}
+
+/* Boss Intro / Summary Parchment Card */
+.gasing-dialog-card {
+  width: min(640px, 100%);
+  border-radius: 18px;
+  border: 2.5px solid #e4b254;
+  background: linear-gradient(170deg, rgba(46, 25, 14, 0.96), rgba(24, 13, 8, 0.98));
+  padding: 22px 24px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gasing-quote-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 244, 218, 0.08);
+  border: 1px solid rgba(236, 184, 82, 0.35);
+}
+
+.gasing-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.gasing-summary-stat {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(18, 10, 6, 0.72);
+  border: 1px solid rgba(226, 175, 78, 0.25);
+  text-align: center;
+}
+
+.gasing-summary-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffe080;
+}
+
+.gasing-summary-lbl {
+  font-size: 0.72rem;
+  color: #d8c2a0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Mobile / Touch Controls */
+.gasing-touch-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.gasing-stick-base {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid rgba(242, 194, 96, 0.65);
+  background: rgba(28, 16, 9, 0.62);
+  touch-action: none;
+}
+
+.gasing-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
+  border-radius: 50%;
+  border: 2px solid #fff0b3;
+  background: radial-gradient(circle at 35% 35%, #f6c453, #a85c14);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.gasing-touch-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.gasing-touch-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 2.5px solid #ffe084;
+  background: linear-gradient(180deg, #d98726, #8f470c);
+  color: #fff9e8;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.gasing-touch-btn.whip {
+  border-color: #82f0ff;
+  background: linear-gradient(180deg, #2b8ca6, #184e63);
+}
+
+@media (max-width: 820px) {
+  .gasing-title-card {
+    grid-template-columns: 1fr;
+  }
+  .gasing-title-art-wrap {
+    min-height: 200px;
+    max-height: 230px;
+  }
+  .gasing-forge-layout {
+    grid-template-columns: 1fr;
+    padding-top: 58px;
+  }
+  .gasing-forge-drawer {
+    max-height: 58dvh;
+    margin-top: auto;
+  }
+  .gasing-duel-hud {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gasing-duel-hud > .gasing-banner {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
