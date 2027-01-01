@@ -1242,9 +1242,10 @@ function damageEnemy(
   enemy: EnemyEntity,
   rawDamage: number,
   allowCrit: boolean,
-  source: 'drill' | 'slam' | 'jade' | 'storm' | 'amber' | 'lava' | 'pollen' | 'bell' | 'reflect'
+  source: 'drill' | 'slam' | 'jade' | 'storm' | 'amber' | 'lava' | 'pollen' | 'bell' | 'reflect',
+  depth = 0
 ): void {
-  if (!enemy.alive) return;
+  if (!enemy.alive || depth > 4) return;
   let dmg = rawDamage;
   let isCrit = false;
 
@@ -1293,7 +1294,7 @@ function damageEnemy(
     addShockwave(state, enemy.x, enemy.y, 115, '#8de85c');
     for (const o of state.enemies) {
       if (o.alive && o.id !== enemy.id && Math.hypot(o.x - enemy.x, o.y - enemy.y) < 125 + o.radius) {
-        damageEnemy(state, o, 24, false, 'pollen');
+        damageEnemy(state, o, 24, false, 'pollen', depth + 1);
       }
     }
     if (hasDuo(state, 'emerald-garden')) {
@@ -1306,10 +1307,12 @@ function damageEnemy(
     addShockwave(state, state.player.x, state.player.y, 480, '#f598d8');
     addPopup(state, state.player.x, state.player.y - 44, 'GRAND CARILLON!', '#ffbaec', 1.3);
     addEvent(state, { type: 'bell', x: state.player.x, y: state.player.y, intensity: 1.4 });
-    // Clear enemy shots and chime all enemies
-    state.projectiles = state.projectiles.filter((pr) => pr.friendly);
+    // Mark enemy shots expired safely (never replace state.projectiles mid-iteration!)
+    for (const pr of state.projectiles) {
+      if (!pr.friendly) pr.age = pr.maxAge + 1;
+    }
     for (const o of state.enemies) {
-      if (o.alive) damageEnemy(state, o, 42, false, 'bell');
+      if (o.alive) damageEnemy(state, o, 42, false, 'bell', depth + 1);
     }
   }
 
@@ -1470,10 +1473,12 @@ function triggerMeteorSlamImpact(state: GoldveinState): void {
       }
     }
   }
-  // Clear enemy projectiles in slam blast
-  state.projectiles = state.projectiles.filter(
-    (pr) => pr.friendly || Math.hypot(pr.x - p.x, pr.y - p.y) > baseRad * 0.9
-  );
+  // Clear enemy projectiles in slam blast safely without replacing array mid-loop
+  for (const pr of state.projectiles) {
+    if (!pr.friendly && Math.hypot(pr.x - p.x, pr.y - p.y) <= baseRad * 0.9) {
+      pr.age = pr.maxAge + 1;
+    }
+  }
 }
 
 function updateEnemy(state: GoldveinState, e: EnemyEntity, dt: number): void {
@@ -1873,32 +1878,29 @@ export function stepGame(state: GoldveinState, input: InputState, rawDt = FIXED_
     }
   }
 
-  // Update Ember Mines
-  for (let i = state.emberMines.length - 1; i >= 0; i--) {
-    const m = state.emberMines[i];
+  // Update Ember Mines (iterate over snapshot so detonation synergies never corrupt indices)
+  const minesSnap = state.emberMines.slice();
+  for (const m of minesSnap) {
     m.age += dt;
-    if (m.age >= m.maxAge) {
-      state.emberMines.splice(i, 1);
-      continue;
-    }
-    let exploded = false;
+    if (m.age >= m.maxAge) continue;
     for (const e of state.enemies) {
       if (e.alive && Math.hypot(e.x - m.x, e.y - m.y) < e.radius + 26) {
+        m.age = m.maxAge + 1;
         damageEnemy(state, e, m.damage, false, 'lava');
         addShockwave(state, m.x, m.y, 75, '#ff6b35');
-        exploded = true;
         break;
       }
     }
-    if (exploded) state.emberMines.splice(i, 1);
   }
+  state.emberMines = state.emberMines.filter((m) => m.age < m.maxAge);
 
-  // Update Projectiles (Homing Jade/Pollen/Echo + Parrying Enemy Orbs!)
-  for (let i = state.projectiles.length - 1; i >= 0; i--) {
-    const pr = state.projectiles[i];
+  // Update Projectiles (iterate over snapshot so Grand Carillon / homing spawns never corrupt indices!)
+  const projSnap = state.projectiles.slice();
+  for (const pr of projSnap) {
+    if (!pr || pr.age >= pr.maxAge) continue;
     pr.age += dt;
     if (pr.age >= pr.maxAge || pr.x < -40 || pr.x > WORLD_W + 40 || pr.y < -40 || pr.y > WORLD_H + 40) {
-      state.projectiles.splice(i, 1);
+      pr.age = pr.maxAge + 1;
       continue;
     }
 
@@ -1926,7 +1928,6 @@ export function stepGame(state: GoldveinState, input: InputState, rawDt = FIXED_
     pr.y += pr.vy * dt;
 
     if (pr.friendly) {
-      let consumed = false;
       for (const e of state.enemies) {
         if (!e.alive) continue;
         if (Math.hypot(e.x - pr.x, e.y - pr.y) <= e.radius + pr.radius) {
@@ -1944,12 +1945,11 @@ export function stepGame(state: GoldveinState, input: InputState, rawDt = FIXED_
           if (pr.pierce > 0) {
             pr.pierce -= 1;
           } else {
-            consumed = true;
+            pr.age = pr.maxAge + 1;
             break;
           }
         }
       }
-      if (consumed) state.projectiles.splice(i, 1);
     } else {
       // Enemy projectile hits player (or PARRY-DEFLECT with Boost + Thunder Deflector!)
       if (Math.hypot(p.x - pr.x, p.y - pr.y) <= p.radius + pr.radius + (p.boosting ? 8 : 0)) {
@@ -1966,12 +1966,13 @@ export function stepGame(state: GoldveinState, input: InputState, rawDt = FIXED_
           addEvent(state, { type: 'parry', x: p.x, y: p.y, intensity: 1.2 });
           triggerChainLightning(state, p.x, p.y, 26, 2);
         } else {
-          state.projectiles.splice(i, 1);
+          pr.age = pr.maxAge + 1;
           hurtPlayer(state, pr.damage);
         }
       }
     }
   }
+  state.projectiles = state.projectiles.filter((pr) => pr.age < pr.maxAge);
 
   // Age visual FX
   for (let i = state.lightningArcs.length - 1; i >= 0; i--) {

@@ -299,4 +299,69 @@ assert.deepEqual(
   assert.equal(clamped.selectedChassis, 'badger');
 }
 
-console.log('Goldvein deterministic engine tests passed (12/12 groups).');
+// 13. Regression: Grand Carillon clearing enemy orbs while friendly projectiles hit boss must never crash!
+{
+  const s = createGameState(16213);
+  startNewRun(s, { mode: 'standard', seed: 16213 });
+  s.chamberInBiome = 3;
+  s.phase = 'route';
+  s.routeChoices = [{ kind: 'boss', title: 'Boss', desc: 'Boss', icon: '👑', rewardHint: 'Next' }];
+  pickRoute(s, 0);
+  s.relics.push('grand-carillon', 'imperial-jade', 'spore-cloud', 'banyan-thorn', 'breach-bolt');
+  s.activeDuos = activeDuoEvolutions(s.relics);
+  s.player.combo = 74; // Next hit reaches 75 -> triggers Grand Carillon!
+  s.player.comboTimer = 3.5;
+  const boss = s.enemies.find((e) => e.isBoss);
+  assert(boss, 'Boss must be present');
+
+  // Seed 4 enemy orbs + 4 friendly jade projectiles hitting the boss on the same frame
+  for (let i = 0; i < 4; i++) {
+    s.projectiles.push({
+      id: 900 + i,
+      friendly: false,
+      kind: 'enemy_orb',
+      x: 400 + i * 25,
+      y: 260,
+      vx: -100,
+      vy: 40,
+      radius: 11,
+      damage: 1,
+      homing: false,
+      gravity: false,
+      pierce: 0,
+      age: 0,
+      maxAge: 3,
+      color: '#ff5938',
+    });
+  }
+  for (let i = 0; i < 4; i++) {
+    s.projectiles.push({
+      id: 950 + i,
+      friendly: true,
+      kind: 'jade',
+      x: boss.x,
+      y: boss.y,
+      vx: 200,
+      vy: 0,
+      radius: 8,
+      damage: 18,
+      homing: true,
+      gravity: false,
+      pierce: 0,
+      age: 0,
+      maxAge: 2,
+      color: '#3ee6a8',
+    });
+  }
+  // Must step cleanly without throwing TypeError on undefined projectile
+  stepGame(s, NO_INPUT, FIXED_DT);
+  stepGame(s, NO_INPUT, FIXED_DT);
+  assert(s.player.combo >= 75, 'Grand Carillon combo tick must complete cleanly');
+  assert.equal(
+    s.projectiles.some((pr) => !pr.friendly),
+    false,
+    'Grand Carillon must clear all enemy projectiles safely'
+  );
+}
+
+console.log('Goldvein deterministic engine tests passed (13/13 groups).');
