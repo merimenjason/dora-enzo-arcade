@@ -480,6 +480,28 @@
   padding-bottom: 10px;
   font-size: 15px;
 }
+.cg-aim legend {
+  font-weight: 700;
+}
+.cg-aim > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 8px 0 10px;
+  border: 1px solid #092a2c55;
+}
+.cg-options .cg-aim button:not(.cg-action) {
+  justify-content: center;
+  padding: 9px 4px;
+  border: 0;
+}
+.cg-aim button:hover {
+  background: #092a2c14;
+}
+.cg-aim button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--light);
+  font-weight: 700;
+}
 .cg-options button svg {
   margin-right: auto;
 }

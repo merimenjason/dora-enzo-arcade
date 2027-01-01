@@ -11,7 +11,7 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
-- **Crown of the Gasing 2.0** adds The Midnight Run, a 28-rival career across seven Singapore districts with contracts, loaner tops and an After Hours circuit. Lean into turns, counter at the flash, cut the twins’ tether and face Keng in three phases. The rebuilt Forge lets you try locked gear and save three builds. Spin School, animated riders, finish replays and fairer local two-player rounds complete the overhaul. Existing tournament saves carry over.
+- **Crown of the Gasing 2.0** adds The Midnight Run, a 28-rival career across seven Singapore districts with contracts, loaner tops and an After Hours circuit. Lean into turns, counter at the flash, cut the twins’ tether and face Keng in three phases. The rebuilt Forge lets you try locked gear and save three builds. Spin School, animated riders, finish replays and fairer local two-player rounds complete the overhaul. Existing tournament saves carry over. Choose Classic under Settings → Dash auto-aim to aim across the whole bowl when you release the direction keys.
 
 ## 31-12-2026
 

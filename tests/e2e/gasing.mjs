@@ -75,6 +75,15 @@ try {
   // 4. Pause with P key and resume
   await page.keyboard.press('p');
   await page.waitForSelector('text=Duel Paused');
+  await action('Settings');
+  const aiming = page.getByRole('group', { name: 'Dash auto-aim' });
+  assert.equal(await aiming.getByRole('button', { pressed: true }).innerText(), 'Off');
+  await aiming.getByRole('button', { name: 'Nearby' }).click();
+  assert.equal((await state()).dashAim, 'nearby');
+  await aiming.getByRole('button', { name: 'Classic' }).click();
+  assert.equal((await state()).dashAim, 'classic');
+  await action('Done');
+  assert.equal((await state()).paused, true);
   await page.getByRole('button', { name: /Resume Duel/i }).click();
 
   // 5. Open 3D Top Forge, unlock & buy a part, verify persistence across reload!
@@ -110,6 +119,7 @@ try {
   assert.equal((await state()).activeLoadout.tip, 'diamond');
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
+  assert.equal((await state()).dashAim, 'classic', 'Whole-bowl auto-aim must persist across reload');
   const reloadedCrown = await page.evaluate(() => window.__gasing().state.save.loadout.crown);
   assert.equal(reloadedCrown, 'ironwood', 'Forged Crown loadout must persist across reload');
 

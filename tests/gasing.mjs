@@ -337,18 +337,43 @@ function kit(id) {
   assert(s.player.whiffTimer > 0 && s.player.precession > 0.4);
   assert(s.player.rpm <= before - 130);
   const assist = duel();
-  assist.aimAssist = true;
+  assist.dashAim = 'nearby';
   assist.rivals[0].x = assist.player.x + 4;
   assist.player.vz = 2;
   stepGame(assist, { ...NO_INPUT, dash: true });
   assert(assist.player.dashX > 0.96);
   const far = duel();
-  far.aimAssist = true;
+  far.dashAim = 'nearby';
   far.player.vz = 2;
   stepGame(far, { ...NO_INPUT, dash: true });
   approx(far.player.dashZ, 1);
   restartMatch(assist);
-  assert(assist.aimAssist && !assist.matchWhiffs);
+  assert(assist.dashAim === 'nearby' && !assist.matchWhiffs);
+
+  // Classic aims across the bowl at the nearer twin. Steering always wins.
+  const classic = duel(5);
+  classic.dashAim = 'classic';
+  Object.assign(classic.player, { x: -5, z: 0, vx: 0, vz: -2 });
+  Object.assign(classic.rivals[0], { x: 5, z: 0 });
+  Object.assign(classic.rivals[1], { x: 1, z: 4 });
+  stepGame(classic, { ...NO_INPUT, dash: true });
+  approx(classic.player.dashX, 6 / Math.hypot(6, 4));
+  approx(classic.player.dashZ, 4 / Math.hypot(6, 4));
+  restartMatch(classic);
+  assert.equal(classic.dashAim, 'classic');
+  classic.phase = 'duel';
+  stepGame(classic, { ...NO_INPUT, steerX: -1, dash: true });
+  approx(classic.player.dashX, -1);
+
+  const pair = createGameState();
+  pair.dashAim = 'classic';
+  startVersusMatch(pair, 0);
+  const [enzo] = pair.rivals;
+  Object.assign(pair.player, { x: -5, z: 0, vx: 0, vz: 1 });
+  Object.assign(enzo, { x: 5, z: 0, vx: 0, vz: -1 });
+  stepGame(pair, { ...NO_INPUT, dash: true, p2Dash: true });
+  approx(pair.player.dashX, 1);
+  approx(enzo.dashX, -1);
 }
 
 // 14. A deliberate arc banks far more than a straight traverse. Wobble

@@ -82,14 +82,24 @@ export function Settings({ r, s }: View) {
         <button onClick={r.toggleMotion} aria-pressed={r.reduced}>
           Reduced motion <b>{r.reduced ? 'On' : 'Off'}</b>
         </button>
-        <button onClick={r.toggleAssist} aria-pressed={s.aimAssist}>
-          Dash assist <b>{s.aimAssist ? 'On' : 'Off'}</b>
-        </button>
-        <p>
-          {s.aimAssist
-            ? 'Without steering, dash toward the nearest opponent in range. Also applies to Enzo in 2P.'
-            : 'Without steering, dash along your current path. Turn on assist to aim at nearby opponents.'}
-        </p>
+        <fieldset className="cg-aim">
+          <legend>Dash auto-aim</legend>
+          <div>
+            {(['off', 'nearby', 'classic'] as const).map((mode) => (
+              <button key={mode} aria-pressed={s.dashAim === mode} onClick={() => r.setDashAim(mode)}>
+                {mode === 'off' ? 'Off' : mode === 'nearby' ? 'Nearby' : 'Classic'}
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite">
+            {s.dashAim === 'classic'
+              ? 'Release the direction keys to dash toward the nearest rival at any distance.'
+              : s.dashAim === 'nearby'
+                ? 'Release the direction keys to aim at a rival within dash range. Otherwise, follow your momentum.'
+                : 'Release the direction keys to dash along your current path.'}{' '}
+            Steering overrides aim for both players.
+          </p>
+        </fieldset>
         <button className="cg-action" onClick={r.toggleSettings}>
           Done
         </button>
@@ -354,7 +364,11 @@ export function School({ r, s }: View) {
       <Drills r={r} />
       <p>
         Half speed · T for full speed · No shard rewards.{' '}
-        {s.aimAssist ? 'Neutral dashes aim at nearby rivals.' : 'Neutral dashes follow your movement.'}
+        {s.dashAim === 'classic'
+          ? 'Neutral dashes aim at the nearest rival at any distance.'
+          : s.dashAim === 'nearby'
+            ? 'Neutral dashes aim at nearby rivals.'
+            : 'Neutral dashes follow your movement.'}
       </p>
     </section>
   );

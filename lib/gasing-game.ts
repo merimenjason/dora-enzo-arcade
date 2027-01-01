@@ -25,6 +25,7 @@ import {
 export const SAVE_KEY = 'crown-of-the-gasing-v1';
 export const FIXED_DT = 1 / 60;
 
+export type DashAim = 'off' | 'nearby' | 'classic';
 export type GameMode = 'campaign' | 'endless' | 'daily' | 'versus' | 'practice' | 'career';
 export type GamePhase =
   | 'title'
@@ -286,7 +287,7 @@ export interface GasingState {
   dailyModifier: DailyModifier | null;
   activeLoadout: Loadout;
   bout: Bout;
-  aimAssist: boolean;
+  dashAim: DashAim;
   clockLimit: number;
   signature: string;
   tideAngle: number;
@@ -808,7 +809,7 @@ export function createGameState(seed = 160160, initialSave?: SaveData): GasingSt
   return {
     seed,
     ...roundFields(),
-    aimAssist: false,
+    dashAim: 'off',
     rngState: seed >>> 0,
     mode: 'campaign',
     phase: 'title',
@@ -1307,14 +1308,9 @@ function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, 
     let dx = sx,
       dz = sz;
     if (Math.hypot(dx, dz) <= 0.12) {
-      const target =
-        state.aimAssist && (top.isPlayer ? findNearestLivingRival(state, top.x, top.z) : state.player);
-      // Snap only inside a dash's reach. Chaining long-range neutral
-      // presses must not automatically navigate across the whole bowl.
-      const reach = 4.2 + top.momentum;
-      const nearby = target && Math.hypot(target.x - top.x, target.z - top.z) <= reach;
-      dx = nearby ? target.x - top.x : top.vx;
-      dz = nearby ? target.z - top.z : top.vz;
+      const target = dashTarget(state, top);
+      dx = target ? target.x - top.x : top.vx;
+      dz = target ? target.z - top.z : top.vz;
       if (Math.hypot(dx, dz) < 0.1) {
         dx = top.isPlayer ? 1 : -1;
         dz = 0;
@@ -1387,15 +1383,20 @@ function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, 
   });
 }
 
-function findNearestLivingRival(state: GasingState, x: number, z: number): TopEntity | null {
+// Classic uses the original whole-bowl targeting, including porcelain decoys.
+// Nearby only locks onto real rivals within the current dash's reach.
+function dashTarget(state: GasingState, top: TopEntity): TopEntity | null {
+  if (state.dashAim === 'off') return null;
+  const nearby = state.dashAim === 'nearby';
+  const reach = nearby ? 4.2 + top.momentum : Infinity;
   let best: TopEntity | null = null;
   let bestDist = Infinity;
-  for (const r of state.rivals) {
-    if (!r.alive || r.ringOut || r.spinOut || r.isDecoy) continue;
-    const d = Math.hypot(r.x - x, r.z - z);
-    if (d < bestDist) {
+  for (const rival of top.isPlayer ? state.rivals : [state.player]) {
+    if (!rival.alive || rival.ringOut || rival.spinOut || (nearby && rival.isDecoy)) continue;
+    const d = Math.hypot(rival.x - top.x, rival.z - top.z);
+    if (d <= reach && d < bestDist) {
       bestDist = d;
-      best = r;
+      best = rival;
     }
   }
   return best;

@@ -16,6 +16,7 @@ import {
   buyOrEquipPart,
   type InputState,
   type GamePhase,
+  type DashAim,
   type GameEvent,
 } from '@/lib/gasing-game';
 import {
@@ -105,7 +106,9 @@ export class Room {
   private publish: () => void;
   constructor(canvas: HTMLCanvasElement, publish: () => void) {
     this.publish = publish;
-    this.s.aimAssist = !!this.prefs.assist;
+    // Existing saves used a boolean for close-range assist.
+    const aim = this.prefs.dashAim ?? this.prefs.assist;
+    this.s.dashAim = aim === 'classic' ? 'classic' : aim === true || aim === 'nearby' ? 'nearby' : 'off';
     this.audio.music = this.prefs.music !== false;
     this.audio.setMuted(this.s.save.muted);
     try {
@@ -153,8 +156,8 @@ export class Room {
     this.reduced = !this.reduced;
     this.save();
   };
-  toggleAssist = () => {
-    this.s.aimAssist = !this.s.aimAssist;
+  setDashAim = (mode: DashAim) => {
+    this.s.dashAim = mode;
     this.save();
   };
   steer = (x: number, z: number) => {
@@ -173,7 +176,7 @@ export class Room {
           kits: this.kits,
           drills: this.drills,
           reduced: this.reduced,
-          assist: this.s.aimAssist,
+          dashAim: this.s.dashAim,
           music: this.audio.music,
         }),
       );

@@ -198,14 +198,14 @@ export function runBotArena(
   beginLaunchFromIntro(state);
   const policy = options?.policy ?? (options?.idle ? 'idle' : 'expert');
   const input = controller(policy);
-  const savedAssist = state.aimAssist;
-  state.aimAssist = policy === 'assist';
+  const savedAim = state.dashAim;
+  state.dashAim = policy === 'assist' ? 'nearby' : 'off';
   const maxSteps = Math.round((options?.maxSeconds ?? 200) / FIXED_DT);
   for (let i = 0; i < maxSteps; i++) {
     if (state.phase === 'victory' || state.phase === 'defeat') break;
     stepGame(state, input(state, i), FIXED_DT);
   }
-  state.aimAssist = savedAssist;
+  state.dashAim = savedAim;
   return {
     won: state.phase === 'victory',
     elapsed: state.elapsed,
