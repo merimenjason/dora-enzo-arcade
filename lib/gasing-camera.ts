@@ -1,7 +1,7 @@
 // Pure camera control. Tests exercise the same projection, smoothing and
 // replay letterbox as the browser without creating a renderer or a DOM.
 import * as THREE from 'three';
-import type { GasingState } from './gasing-game.js';
+import type { GasingState, TopEntity } from './gasing-game.js';
 
 interface Shot {
   time: number;
@@ -23,6 +23,37 @@ export class GasingCamera {
     this.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  // Project with the same lens and shake as the last rendered frame.
+  dashAnchor(foe: TopEntity, player: TopEntity) {
+    const point = new THREE.Vector3();
+    const project = (top: TopEntity, height: number) => {
+      point.set(top.x, top.y + height * top.scale, top.z).project(this.camera);
+      return { x: ((1 + point.x) * this.width) / 2, y: ((1 - point.y) * this.height) / 2 };
+    };
+    const above = project(foe, 2.38);
+    const below = project(foe, -1.06);
+    const rider = project(player, 1.45);
+    const x = Math.round(Math.max(88, Math.min(this.width - 88, above.x)));
+    const clear = (y: number) => Math.abs(x - rider.x) > 116 || Math.abs(y - rider.y) > 74;
+    const roomAbove = above.y >= Math.max(165, this.height * 0.21);
+    const roomBelow = below.y < this.height - 125;
+    if (roomAbove && clear(above.y - 33)) return { x, y: Math.round(above.y), side: 'above' };
+    if (roomBelow && clear(below.y + 33)) return { x, y: Math.round(below.y), side: 'below' };
+
+    // At the rim the rider can occupy the only free vertical slot.
+    const mid = project(foe, 1);
+    const right = mid.x < this.width / 2;
+    const offset = Math.max(48, this.height * 0.075);
+    if (this.width / 2 > offset + 186) {
+      return {
+        x: Math.round(mid.x + (right ? offset : -offset)),
+        y: Math.round(mid.y),
+        side: right ? 'right' : 'left',
+      };
+    }
+    return { x, y: Math.round(roomAbove ? above.y : below.y), side: roomAbove ? 'above' : 'below' };
   }
 
   frame(state: GasingState, dt: number, { time, kick: releaseKick, reduced, replay, cut }: Shot) {

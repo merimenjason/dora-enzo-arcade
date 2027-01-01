@@ -87,127 +87,205 @@ export function buildGasingTopRig(
     metalness: tip === 'peg' ? 0.15 : 0.85,
   });
 
-  // 1. Modular Tip Pivot
-  if (tip === 'coaster') {
-    const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.26, 18), tipMat);
-    dome.position.y = 0.13;
-    spinGroup.add(dome);
-  } else if (tip === 'spike') {
-    const needle = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 14), tipMat);
-    needle.rotation.x = Math.PI;
-    needle.position.y = 0.2;
-    spinGroup.add(needle);
-  } else if (tip === 'twinedge') {
-    const bevel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.09, 0.34, 8), tipMat);
-    bevel.position.y = 0.17;
-    spinGroup.add(bevel);
-  } else if (tip === 'diamond') {
-    const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), tipMat);
-    oct.scale.set(0.95, 1.4, 0.95);
-    oct.position.y = 0.2;
-    spinGroup.add(oct);
-  } else {
-    const peg = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 14), tipMat);
-    peg.rotation.x = Math.PI;
-    peg.position.y = 0.17;
-    spinGroup.add(peg);
-  }
+  // Every pivot meets the table at zero and nests inside the same ferrule.
+  const pivots: Record<TipId, [number, number][]> = {
+    peg: [
+      [0, 0],
+      [0.045, 0.008],
+      [0.071, 0.052],
+      [0.085, 0.156],
+      [0.15, 0.205],
+      [0.15, 0.28],
+    ],
+    spike: [
+      [0, 0],
+      [0.032, 0.017],
+      [0.12, 0.184],
+      [0.15, 0.218],
+      [0.15, 0.28],
+    ],
+    coaster: [
+      [0, 0],
+      [0.19, 0],
+      [0.242, 0.033],
+      [0.25, 0.071],
+      [0.233, 0.108],
+      [0.14, 0.162],
+      [0.14, 0.28],
+    ],
+    twinedge: [
+      [0, 0],
+      [0.058, 0.012],
+      [0.219, 0.098],
+      [0.152, 0.132],
+      [0.224, 0.184],
+      [0.15, 0.221],
+      [0.15, 0.28],
+    ],
+    diamond: [
+      [0, 0],
+      [0.189, 0.147],
+      [0.197, 0.181],
+      [0.123, 0.269],
+    ],
+  };
+  const facets = tip === 'diamond' ? 8 : tip === 'twinedge' ? 12 : 32;
+  const pivot = new THREE.LatheGeometry(
+    pivots[tip].map(([r, y]) => new THREE.Vector2(r, y)),
+    facets
+  );
+  tipMat.flatShading = facets < 16;
+  spinGroup.add(new THREE.Mesh(pivot, tipMat));
 
-  // 2. Lathed Gasing Body Silhouette tailored to Crown
-  const pts: THREE.Vector2[] =
-    crown === 'ironwood'
-      ? [
-          new THREE.Vector2(0.18, 0.24),
-          new THREE.Vector2(0.68, 0.42),
-          new THREE.Vector2(0.92, 0.66),
-          new THREE.Vector2(0.9, 0.88),
-          new THREE.Vector2(0.56, 1.02),
-          new THREE.Vector2(0.24, 1.08),
-        ]
-      : crown === 'porcelain'
-        ? [
-            new THREE.Vector2(0.16, 0.26),
-            new THREE.Vector2(0.58, 0.5),
-            new THREE.Vector2(0.86, 0.72),
-            new THREE.Vector2(0.76, 0.96),
-            new THREE.Vector2(0.38, 1.08),
-            new THREE.Vector2(0.2, 1.12),
-          ]
-        : crown === 'astrolabe'
-          ? [
-              new THREE.Vector2(0.17, 0.26),
-              new THREE.Vector2(0.72, 0.46),
-              new THREE.Vector2(0.94, 0.72),
-              new THREE.Vector2(0.84, 0.9),
-              new THREE.Vector2(0.42, 1.02),
-              new THREE.Vector2(0.22, 1.08),
-            ]
-          : crown === 'dragon'
-            ? [
-                new THREE.Vector2(0.18, 0.25),
-                new THREE.Vector2(0.7, 0.44),
-                new THREE.Vector2(0.95, 0.7),
-                new THREE.Vector2(0.88, 0.92),
-                new THREE.Vector2(0.46, 1.05),
-                new THREE.Vector2(0.22, 1.1),
-              ]
-            : [
-                new THREE.Vector2(0.17, 0.24),
-                new THREE.Vector2(0.64, 0.48),
-                new THREE.Vector2(0.86, 0.7),
-                new THREE.Vector2(0.74, 0.92),
-                new THREE.Vector2(0.36, 1.04),
-                new THREE.Vector2(0.2, 1.08),
-              ];
-
-  const lathe = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), bodyMat);
+  // Shoulder, waist and foot stations. A smooth turned profile keeps the
+  // underside readable in the Forge and the deck readable from overhead.
+  const profiles: Record<CrownId, [number, number][]> = {
+    teak: [
+      [0.16, 0.24],
+      [0.34, 0.35],
+      [0.66, 0.49],
+      [0.82, 0.615],
+      [0.89, 0.71],
+      [0.851, 0.846],
+      [0.723, 0.948],
+      [0.52, 1.017],
+      [0.24, 1.06],
+    ],
+    ironwood: [
+      [0.16, 0.24],
+      [0.35, 0.334],
+      [0.744, 0.465],
+      [0.885, 0.56],
+      [0.919, 0.71],
+      [0.911, 0.889],
+      [0.846, 0.946],
+      [0.54, 1.023],
+      [0.24, 1.06],
+    ],
+    porcelain: [
+      [0.16, 0.24],
+      [0.26, 0.358],
+      [0.591, 0.455],
+      [0.803, 0.592],
+      [0.876, 0.71],
+      [0.811, 0.835],
+      [0.68, 0.962],
+      [0.51, 1.023],
+      [0.24, 1.06],
+    ],
+    astrolabe: [
+      [0.16, 0.24],
+      [0.451, 0.361],
+      [0.765, 0.483],
+      [0.9, 0.6],
+      [0.94, 0.71],
+      [0.883, 0.846],
+      [0.8, 0.923],
+      [0.542, 1.017],
+      [0.24, 1.06],
+    ],
+    dragon: [
+      [0.16, 0.24],
+      [0.331, 0.321],
+      [0.66, 0.446],
+      [0.844, 0.559],
+      [0.914, 0.71],
+      [0.878, 0.843],
+      [0.745, 0.958],
+      [0.546, 1.021],
+      [0.24, 1.06],
+    ],
+  };
+  const pts = profiles[crown].map(([r, y]) => new THREE.Vector2(r, y));
+  const profile = new THREE.SplineCurve(pts).getPoints(32);
+  const lathe = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), bodyMat);
   lathe.castShadow = true;
   lathe.receiveShadow = true;
   spinGroup.add(lathe);
 
-  // 3. Glowing Core Energy Band around equator
-  const coreBand = new THREE.Mesh(new THREE.TorusGeometry(pts[2].x + 0.012, 0.056, 8, 48), coreMat);
-  coreBand.rotation.x = Math.PI / 2;
+  // A narrow luminous inlay between metal lips, instead of an exposed tube.
+  const radius = pts[4].x;
+  const coreBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.008, radius + 0.008, 0.065, 64, 1, true),
+    coreMat
+  );
   coreBand.position.y = 0.71;
   spinGroup.add(coreBand);
 
-  // Continuous turned edges, stepped pedestal and inlaid hand-cut decorations.
   const bands = new Sculpture();
-  const radius = pts[2].x;
-  bands.ring(trimHex, [0, 0.446, 0], pts[1].x, 0.035, undefined, 48);
-  bands.ring(trimHex, [0, 0.649, 0], radius - 0.005, 0.039, undefined, 48);
-  bands.ring(trimHex, [0, 0.79, 0], radius - 0.015, 0.036, undefined, 48);
-  bands.ring(trimHex, [0, 0.94, 0], pts[3].x - 0.017, 0.029, undefined, 48);
-  bands.ring(trimHex, [0, 0.249, 0], 0.174, 0.042);
-  bands.drum(trimHex, [0, 1.04, 0], 0.326, 0.092, 0.472, 32);
-  bands.drum(primaryHex, [0, 1.096, 0], 0.29, 0.052, 0.33);
-  const count = crown === 'ironwood' ? 10 : 8;
+  const bronze = crown === 'ironwood' ? 0x383640 : 0x64311f;
+  bands.turn(
+    bronze,
+    [0, 0, 0],
+    [
+      [0.1, 0.169],
+      [0.176, 0.182],
+      [0.189, 0.238],
+      [0.257, 0.282],
+      [0.25, 0.32],
+    ],
+    32
+  );
+  bands.ring(trimHex, [0, 0.205, 0], 0.179, 0.018);
+  bands.ring(trimHex, [0, 0.292, 0], 0.258, 0.017);
+  for (const i of [2, 3, 5, 6, 7]) {
+    bands.ring(trimHex, [0, pts[i].y, 0], pts[i].x, i === 5 || i === 2 ? 0.021 : 0.013, undefined, 56);
+  }
+  for (const side of [-1, 1]) {
+    bands.ring(bronze, [0, 0.71 + side * 0.059, 0], radius - 0.009, 0.03, undefined, 64);
+    bands.ring(trimHex, [0, 0.71 + side * 0.044, 0], radius + 0.006, 0.016, undefined, 64);
+  }
+  // Recessed spindle socket shared by the saddle and the rival insignia.
+  bands.turn(
+    bronze,
+    [0, 0, 0],
+    [
+      [0.52, 1.008],
+      [0.512, 1.047],
+      [0.43, 1.075],
+      [0.383, 1.12],
+      [0, 1.12],
+    ],
+    48
+  );
+  bands.ring(trimHex, [0, 1.047, 0], 0.493, 0.018, undefined, 48);
+  const count = crown === 'astrolabe' ? 48 : crown === 'ironwood' ? 10 : 12;
   for (let i = 0; i < count; i++) {
     const a = (TURN * i) / count;
     const x = Math.cos(a),
       z = Math.sin(a);
     if (crown === 'teak') {
-      bands.oval(trimHex, [x * 0.783, 0.87, z * 0.783], [0.054, 0.054, 0.054]);
-      bands.oval(trimHex, [x * 0.53, 1.006, z * 0.53], [0.113, 0.022, 0.053], [0, -a, 0]);
+      // Flush pin set into a dark countersink.
+      bands.oval(bronze, [x * 0.794, 0.901, z * 0.794], [0.053, 0.054, 0.055]);
+      bands.oval(trimHex, [x * 0.804, 0.913, z * 0.804], [0.044, 0.046, 0.044]);
     } else if (crown === 'ironwood') {
-      bands.box(trimHex, [x * 0.886, 0.857, z * 0.886], [0.181, 0.161, 0.424], [0, -a, 0]);
-      bands.oval(0x5a5149, [x * 0.986, 0.866, z * 0.986], [0.06, 0.06, 0.06]);
-    } else if (crown === 'porcelain') {
-      bands.oval(trimHex, [x * 0.695, 0.934, z * 0.695], [0.265, 0.068, 0.114], [0, -a, 0]);
-      bands.oval(accentHex, [x * 0.737, 0.98, z * 0.737], [0.108, 0.025, 0.061], [0, -a, 0]);
-    } else if (crown === 'astrolabe') {
-      bands.box(trimHex, [x * 0.986, 0.779, z * 0.986], [i % 2 ? 0.126 : 0.244, 0.088, 0.099], [0, -a, 0]);
-    } else {
       bands.add(
-        new THREE.ConeGeometry(0.106, 0.353, 6).rotateZ(-0.67),
+        new THREE.CylinderGeometry(0.081, 0.092, 0.08, 6).rotateZ(-Math.PI / 2),
         trimHex,
-        [x * 0.871, 0.938, z * 0.871],
+        [x * 0.923, 0.817, z * 0.923],
         [0, -a, 0]
       );
-      bands.oval(0xff4317, [x * 0.908, 0.904, z * 0.908], [0.079, 0.063, 0.079]);
+      bands.oval(bronze, [x * 0.931, 0.819, z * 0.931], [0.072, 0.067, 0.072]);
+      bands.oval(trimHex, [x * 0.975, 0.819, z * 0.975], [0.046, 0.044, 0.044]);
+    } else if (crown === 'porcelain') {
+      const petal = new THREE.SphereGeometry(1, 16, 10).scale(0.124, 0.022, 0.061).rotateZ(-0.83);
+      bands.add(petal, i % 2 ? trimHex : accentHex, [x * 0.755, 0.902, z * 0.755], [0, -a, 0]);
+    } else if (crown === 'astrolabe') {
+      const mark = new THREE.BoxGeometry(i % 4 ? 0.089 : 0.196, 0.022, i % 4 ? 0.014 : 0.033).rotateZ(-0.34);
+      const r = i % 4 ? 0.742 : 0.69;
+      bands.add(mark, i % 4 ? bronze : accentHex, [x * r, i % 4 ? 0.951 : 0.972, z * r], [0, -a, 0]);
+      if (i % 12 === 0) bands.oval(accentHex, [x * 0.854, 0.883, z * 0.854], [0.063, 0.052, 0.063]);
+    } else {
+      // Overlapping, backswept gilt scales, with a hot enamel centre.
+      for (const inset of [false, true]) {
+        const scale = new THREE.SphereGeometry(1, 16, 10)
+          .scale(inset ? 0.072 : 0.105, inset ? 0.025 : 0.047, inset ? 0.162 : 0.202)
+          .rotateZ(-0.66)
+          .rotateY(0.54);
+        bands.add(scale, inset ? accentHex : trimHex, [x * 0.831, inset ? 0.928 : 0.895, z * 0.831], [0, -a, 0]);
+      }
     }
   }
-  if (crown === 'astrolabe') bands.ring(trimHex, [0, 0.777, 0], 1.042, 0.037, undefined, 48);
   bands.mount(spinGroup, 0.55, 0.29, true);
 
   // Wounds follow the contour of the actual crown and stay attached as it spins.
@@ -218,12 +296,12 @@ export function buildGasingTopRig(
       const b = a + Math.sin(17 * j + i) * 0.13;
       return [(x + 0.022) * Math.cos(b), y + 0.012, (x + 0.022) * Math.sin(b)];
     });
-    cuts.cord(0x2b1420, seam, 0.039, 10);
+    cuts.cord(0x2b1420, seam, 0.022, 12);
     cuts.cord(
       0xffc28f,
-      seam.map(([x, y, z]) => [x + 0.015, y + 0.015, z]),
-      0.019,
-      10
+      seam.map(([x, y, z]) => [x * 1.012, y + 0.01, z * 1.012]),
+      0.009,
+      12
     );
   }
   const scars = cuts.mount(spinGroup);

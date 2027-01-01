@@ -129,11 +129,32 @@ export function buildInsignia(
   if (pattern === 'decoy' || pattern === 'imperial') {
     for (let i = 0; i < 3; i++) {
       const piece = new Sculpture();
-      piece.ring(trim, [0, 0.855, 0], 1.021, 0.097, [Math.PI / 2, 0, 0], 18, 1.777);
-      for (let j = 0; j < 3; j++) {
-        const a = 0.379 + j * 0.493;
-        piece.box(0x653423, polar(a, 1.044, 0.898), [0.134, 0.259, 0.442], [0, -a, 0]);
-        piece.oval(cream, polar(a, 1.129, 0.914), [0.072, 0.072, 0.072]);
+      // Three curved, bevelled shields with gold edging. Radial brackets
+      // join the skirt to the crown and keep each break individually visible.
+      const arc = 1.78;
+      const profile = [
+        [0.926, 0.717],
+        [1.037, 0.717],
+        [1.076, 0.768],
+        [1.076, 0.918],
+        [1.027, 0.96],
+        [0.926, 0.96],
+        [0.926, 0.717],
+      ];
+      const shield = new THREE.LatheGeometry(
+        profile.map(([x, y]) => new THREE.Vector2(x, y)),
+        32,
+        Math.PI / 2 - arc,
+        arc
+      );
+      piece.add(shield, pattern === 'decoy' ? 0x194c80 : dark, [0, 0, 0]);
+      for (const y of [0.739, 0.94]) piece.ring(gold, [0, y, 0], 1.056, 0.024, [Math.PI / 2, 0, 0], 32, arc);
+      for (const a of [0.07, arc / 2, arc - 0.07]) {
+        piece.box(gold, polar(a, 0.958, 0.842), [0.26, 0.217, 0.048], [0, -a, 0]);
+        piece.oval(cream, polar(a, 1.09, 0.844), [0.047, 0.055, 0.047]);
+      }
+      for (const a of [0.46, arc - 0.46]) {
+        piece.box(gold, polar(a, 1.081, 0.84), [0.015, 0.105, 0.105], [Math.PI / 4, -a, 0]);
       }
       const plate = piece.mount(parent, 0.35, 0.32);
       plates.push(plate);
@@ -144,10 +165,11 @@ export function buildInsignia(
     const wind = top.telegraphTimer > 0;
     const bloom = wind ? 1 - top.telegraphTimer / top.telegraphMax : 0;
     socket.rotation.y = (pattern === 'squall' ? -1.69 : 0.164) * top.spinAngle;
-    socket.position.y = 0.12 * bloom;
     socket.scale.y = 1 + 0.16 * bloom + (rage ? 0.19 : 0);
     gem.material.emissiveIntensity = 0.39 + 0.39 * Math.sin(t * 4) + bloom * 2 + top.heat * 2.5 + (rage ? 1 : 0);
-    gem.position.y = 0.035 * Math.sin(t * 5) + (rage ? 0.118 : 0);
+    // Scale around the spindle seat so the ornament stays attached during wind-up.
+    socket.position.y = (1 - socket.scale.y) * pole[1];
+    gem.position.y = rage ? 0.1 : 0;
     plates.forEach((plate, i) => {
       plate.rotation.y = t * 0.8 + (i * TURN) / 3;
       plate.visible = top.armor > i;

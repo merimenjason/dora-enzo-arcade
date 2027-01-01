@@ -22,7 +22,7 @@ Pick **The Midnight Run** for the story or **Grand Tournament** to face the seve
 
 Lean through a sweeping turn along the slope. The blue bar banks momentum. Cross the mark at 65% and an aimed dash can break a guard. Ease off the lean as wobble builds. Carve downhill and collect loose sparks for spin.
 
-Dash in the direction you want to strike. A dash costs 40 RPM. A miss costs another 90 and briefly leaves you exposed. To land a Clang Counter, wait through the wind-up, then meet the incoming strike head-on at the flash. Sidestepping and hitting the recovery is safer. Save the whip for a late rescue if you are near a gap. Its base refill is 90 RPM on a boost or 210 on a rescue.
+Dash in the direction you want to strike. A dash costs 40 RPM. A miss costs another 90 and briefly leaves you exposed. To land a Clang Counter, wait through the wind-up, then meet the incoming strike head-on at the flash. A gold **DASH NOW** marker points to the rival in the arena while you can dash into a counter. If Dash is unavailable, the gold lane still shows the incoming attack. Sidestepping and hitting the recovery is safer. Save the whip for a late rescue if you are near a gap. Its base refill is 90 RPM on a boost or 210 on a rescue.
 
 Drain the opposing top or drive it out of the dish. A master’s early rim guard prevents opening ring-outs. When the guard drops, stagger the top before pushing it through an exit. Both twins must fall. At time, beat the opponent’s remaining spin percentage. You must also reach Keng’s final phase. Most rounds allow 120 seconds, Keng allows 150 and local versus allows 90. A tied versus round is replayed.
 

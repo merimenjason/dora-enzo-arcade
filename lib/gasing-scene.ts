@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { type BossPatternKind, coreById } from './gasing-data.js';
-import { GasingState, TopEntity, bowlHeightAt, counterWindow } from './gasing-game.js';
+import { GasingState, TopEntity, bowlHeightAt, counterTarget, counterWindow } from './gasing-game.js';
 import { ArenaRig, RiderKind, TopRig, buildArenaDiorama, buildGasingTopRig } from './gasing-models.js';
 import { GasingCamera } from './gasing-camera.js';
 import { buildRider } from './gasing-riders.js';
@@ -75,6 +75,7 @@ export class GasingScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private readonly director = new GasingCamera();
+  readonly dashCue = { current: null as HTMLDivElement | null };
   private skyMesh: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
   private hemiLight: THREE.HemisphereLight;
@@ -433,7 +434,7 @@ export class GasingScene {
       tiltZ = studio ? 0 : top.tiltZ;
     const impact = (rig.recoil = Math.max(0, rig.recoil - dt * 4.3));
     const t = this.time;
-    if (studio) rig.root.position.set(0, 0.037, 0);
+    if (studio) rig.root.position.set(0, -0.017, 0);
     else rig.root.position.set(top.x, top.y, top.z);
     rig.root.rotation.y = studio ? this.forgeYaw : 0;
     rig.tiltGroup.rotation.set(
@@ -461,13 +462,16 @@ export class GasingScene {
     if (rig.riderGroup) {
       const speed = Math.hypot(top.vx, top.vz);
       const target =
-        studio || win ? 0 : driving && speed > 0.56 ? Math.atan2(top.vx, top.vz) * 0.846 : player ? 0.936 : -0.936;
+        studio || win
+          ? 0
+          : driving && speed > 0.56
+            ? Math.atan2(top.vx, Math.abs(top.vz) * 0.52 + 0.85) * 0.77
+            : player
+              ? 0.54
+              : -0.54;
       const delta = target - rig.riderGroup.rotation.y;
       rig.riderGroup.rotation.y +=
         Math.atan2(Math.sin(delta), Math.cos(delta)) * (studio ? 1 : 1 - Math.exp(-dt * 11.8));
-      const bounce = win ? Math.abs(Math.sin(t * 8)) * 0.294 : 0;
-      rig.riderGroup.position.y = 1.136 + bounce;
-      rig.riderGroup.rotation.x = studio ? 0 : (top.dashTimer > 0 ? 0.167 : 0.031 * top.lean) - impact * 0.276;
       rig.actor?.animate(t, {
         studio,
         drive: studio ? 0 : Math.min(1, speed * 0.057 + charge * 0.59),
@@ -685,10 +689,7 @@ export class GasingScene {
       if (this.whipMat.map) this.whipMat.map.offset.x = -this.time * 2.432;
       this.whipMat.opacity = state.phase === 'launch' ? 0.95 : Math.min(0.95, state.whipVisualTimer * 3.2);
       this.whipMat.color.setHex(state.whipVisualMode === 'save' ? 0x70f5ff : 0xffe48a);
-      const start = new THREE.Vector3(0.271, 0.78, 0.446)
-        .multiplyScalar(1.34)
-        .applyQuaternion(this.enzoGroup.quaternion)
-        .add(this.enzoGroup.position);
+      const start = this.coach.cordTip();
       const end = new THREE.Vector3(state.player.x, state.player.y + 0.85, state.player.z);
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i < WHIP_SEGS; i++) {
@@ -936,5 +937,17 @@ export class GasingScene {
     });
     this.lastPhase = state.phase;
     this.renderer.render(this.scene, this.director.camera);
+
+    // Keep the cue on the rendered top between slower HUD updates.
+    const cue = this.dashCue.current;
+    if (cue) {
+      const target = !replay && counterTarget(state);
+      if (cue.hidden !== !target) cue.hidden = !target;
+      if (target) {
+        const { x, y, side } = this.director.dashAnchor(target, state.player);
+        cue.dataset.side = side;
+        cue.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }
+    }
   }
 }

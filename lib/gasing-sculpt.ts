@@ -13,13 +13,15 @@ export class Sculpture {
 
   add(shape: THREE.BufferGeometry, color: Paint, [x, y, z]: Point, rotation: Point = upright) {
     shape.rotateX(rotation[0]).rotateY(rotation[1]).rotateZ(rotation[2]).translate(x, y, z);
-    const paint = new THREE.Color(color);
-    const data = new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 3), 3);
-    for (let i = 0; i < data.count; i++) data.setXYZ(i, paint.r, paint.g, paint.b);
-    shape.setAttribute('color', data);
+    if (!shape.hasAttribute('color')) {
+      const paint = new THREE.Color(color);
+      const data = new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 3), 3);
+      for (let i = 0; i < data.count; i++) data.setXYZ(i, paint.r, paint.g, paint.b);
+      shape.setAttribute('color', data);
+    }
     // Keep shared vertices on lathes and spheres. Three's octahedron is
     // non-indexed, so give only that primitive a sequential index.
-    if (!shape.index) shape.setIndex(Array.from({ length: data.count }, (_, i) => i));
+    if (!shape.index) shape.setIndex(Array.from({ length: shape.getAttribute('position').count }, (_, i) => i));
     this.pieces.push(shape);
   }
 

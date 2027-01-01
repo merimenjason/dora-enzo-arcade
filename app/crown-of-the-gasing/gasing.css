@@ -953,6 +953,59 @@
   font-weight: 900;
   text-transform: uppercase;
 }
+.cg-dash-cue {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 1px #100e09ad) drop-shadow(0 0 9px #ffc12970);
+}
+.cg-dash-cue b {
+  position: absolute;
+  bottom: 13px;
+  padding: 5px 14px;
+  white-space: nowrap;
+  font: italic 1000 clamp(16px, 2.5vh, 22px)/1.1 system-ui, sans-serif;
+  text-transform: uppercase;
+  color: #231606;
+  background: linear-gradient(#fff892, #ffbd31);
+  border: 3px solid #271605;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px #fff4a3;
+  transform: translateX(-50%) skewX(-9deg);
+}
+.cg-dash-cue::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -12px;
+  width: 24px;
+  height: 16px;
+  background: #ffcb35;
+  clip-path: polygon(0 0, 50% 22%, 100% 0, 50% 100%);
+}
+.cg-dash-cue[data-side='below'] b {
+  top: 13px;
+  bottom: auto;
+}
+.cg-dash-cue[data-side='below']::after {
+  top: 0;
+  transform: rotate(180deg);
+}
+.cg-dash-cue:is([data-side='right'], [data-side='left']) b {
+  bottom: auto;
+  transform: translate(13px, -50%) skewX(-9deg);
+}
+.cg-dash-cue[data-side='left'] b {
+  transform: translate(calc(-100% - 13px), -50%) skewX(-9deg);
+}
+.cg-dash-cue[data-side='right']::after {
+  transform: translate(8px, 8px) rotate(90deg);
+}
+.cg-dash-cue[data-side='left']::after {
+  transform: translate(-8px, 8px) rotate(-90deg);
+}
 .cg-corner {
   position: absolute;
   top: max(12vh, 86px);

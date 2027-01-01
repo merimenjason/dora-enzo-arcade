@@ -1,6 +1,6 @@
 /* oxlint-disable next/no-img-element -- prepacked sprites */
 import { Pause, Play, StepBack, Star, Film, X } from 'lucide-react';
-import { computeLoadoutStats, counterWindow, starCriteria, type TopEntity } from '@/lib/gasing-game';
+import { computeLoadoutStats, counterTarget, starCriteria, type TopEntity } from '@/lib/gasing-game';
 import { careerFace } from '@/lib/gasing-career';
 import { portrait, reaction, Stars, Settings, Drills } from './Menu';
 import type { Room, View } from './room';
@@ -159,7 +159,7 @@ export function Duel({ r, s }: View) {
     b = s.mode === 'career' ? r.bout : null;
   const enemies = s.rivals.filter((t) => !t.isDecoy && t.alive && !t.ringOut && !t.spinOut);
   const foe = enemies[0] ?? s.rivals[0],
-    counter = !two && enemies.some(counterWindow);
+    counter = !!counterTarget(s);
   const name = two ? 'Enzo' : (b?.name ?? s.arena.bossName);
   const launch = s.phase === 'launch',
     time = Math.max(0, Math.ceil(s.clockLimit - s.elapsed));
@@ -200,6 +200,11 @@ export function Duel({ r, s }: View) {
         {enemies.length > 1 && <b> · Twin B {Math.ceil(enemies[1].rpm)} RPM</b>}
         {b?.contract && <div>{b.condition}</div>}
       </div>
+      {!two && !launch && !s.paused && (
+        <div ref={r.scene?.dashCue} className="cg-dash-cue" aria-hidden="true" hidden>
+          <b>Dash now</b>
+        </div>
+      )}
       <div className="cg-corner">
         <button aria-label="Pause" onClick={r.pause}>
           <Pause size={16} />

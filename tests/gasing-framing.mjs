@@ -30,6 +30,13 @@ for (const aspect of [5 / 4, 4 / 3, 16 / 10, 16 / 9, 21 / 9]) {
           top.y = bowlHeightAt(arena, top.x, top.z);
         });
         shoot(replay, i === 0);
+        if (!replay) {
+          const cue = director.dashAnchor(state.rivals[0], state.player);
+          const offset = { above: [0, -33], below: [0, 33], right: [90, 0], left: [-90, 0] }[cue.side];
+          const x = cue.x + offset[0];
+          const y = cue.y + offset[1];
+          assert.ok(x > 80 && x < 800 * aspect - 80 && y > 95 && y < 740, arena.id + ' dash cue clipped');
+        }
         for (const top of tops) {
           const h = top.isPlayer ? 2.806 : 2.334;
           for (const [height, radius] of [

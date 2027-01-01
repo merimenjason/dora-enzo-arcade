@@ -345,37 +345,48 @@ export function createWoodTopTexture(primaryHex: number, trimHex: number, crown:
   ctx.fillStyle = `#${col.getHexString()}`;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Horizontal lathe turn striations
-  for (let y = 0; y < 256; y += 4) {
-    ctx.fillStyle = y % 8 === 0 ? 'rgba(0,0,0,0.14)' : 'rgba(255,245,220,0.08)';
-    ctx.fillRect(0, y, 256, 2);
-  }
-  if (crown === 'porcelain' || crown === 'dragon' || crown === 'astrolabe') {
-    ctx.fillStyle = col.getStyle();
-    ctx.fillRect(0, 0, 256, 256);
-  }
-  ctx.strokeStyle = trim.getStyle();
-  ctx.lineWidth = 1.4;
-  for (let x = 0; x < 256; x += 32) {
-    for (const y of [71, 169]) {
+  // Grain wraps continuously at the seam. Keep contrast low enough that
+  // the spinning wood never strobes against the metal fittings.
+  if (crown === 'teak' || crown === 'ironwood') {
+    for (let i = -3; i < 90; i++) {
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.bezierCurveTo(x + 12, y - 47, x + 30, y - 11, x + 19, y);
-      ctx.bezierCurveTo(x + 12, y + 7, x + 6, y - 10, x + 16, y - 11);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(x + 24, y + 6, 7, 2, -0.88, 0, Math.PI * 2);
+      for (let x = 0; x <= 256; x += 2) {
+        const a = (Math.PI * x) / 128;
+        const y = 3 * i + 3.8 * Math.sin(2 * a + i * 0.27) + 1.7 * Math.sin(5 * a - i * 0.13);
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = i % 3 ? '#39160435' : '#ffd79126';
+      ctx.lineWidth = i % 4 ? 0.85 : 2;
       ctx.stroke();
     }
   }
-  // Decorative inlaid trim band
-  ctx.fillStyle = `#${trim.getHexString()}`;
-  ctx.fillRect(0, 108, 256, 36);
-  // Subtle notches on band so high-speed spin is visibly readable!
-  ctx.fillStyle = 'rgba(30, 16, 8, 0.45)';
-  for (let x = 0; x < 256; x += 32) {
-    ctx.fillRect(x, 108, 8, 36);
+  const shadow = ctx.createLinearGradient(0, 0, 0, 256);
+  shadow.addColorStop(0, '#250c0788');
+  shadow.addColorStop(0.28, '#ffffff00');
+  shadow.addColorStop(0.53, '#23090342');
+  shadow.addColorStop(0.69, '#23090300');
+  shadow.addColorStop(1, '#270a0880');
+  ctx.fillStyle = shadow;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = trim.getStyle();
+  ctx.lineWidth = 1.25;
+  // The enamel and kiln pieces share a repeating hand-painted vine.
+  if (crown === 'porcelain' || crown === 'dragon') {
+    for (let x = 0; x < 256; x += 32) {
+      for (const y of [59, 183]) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x + 12, y - 38, x + 30, y - 11, x + 19, y);
+        ctx.bezierCurveTo(x + 12, y + 7, x + 6, y - 10, x + 16, y - 11);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x + 24, y + 6, 7, 2, -0.88, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
   }
+  ctx.fillStyle = trim.getStyle();
+  for (const y of [28, 36, 88, 166, 187, 193, 220]) ctx.fillRect(0, y, 256, 1.5);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;

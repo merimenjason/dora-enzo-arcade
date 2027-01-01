@@ -156,6 +156,23 @@ try {
     const g = window.__gasing();
     g.launchNow();
     g.step(150);
+    // Hold the real gold wind-up for a render, even on slow software WebGL.
+    const pip = g.state.rivals[0];
+    for (let i = 0; i < 300 && !(pip.aiState === 'windup' && pip.aiTimer <= pip.counterLead); i++) g.step();
+    g.state.hitStop = 30;
+  });
+  const cue = page.locator('.cg-dash-cue b');
+  await cue.waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await cue.innerText(), 'DASH NOW');
+  const rect = await cue.boundingBox();
+  assert.ok(rect.x > 0 && rect.x + rect.width < 1080 && rect.y > 85 && rect.y + rect.height < 600);
+  await page.evaluate(() => {
+    window.__gasing().state.player.dashCd = 1;
+  });
+  await cue.waitFor({ state: 'hidden' });
+  await page.evaluate(() => {
+    const g = window.__gasing();
+    g.state.hitStop = 0;
     g.state.elapsed = g.state.clockLimit - 0.005;
     g.state.rivals[0].rpm = 50;
     g.step(1);

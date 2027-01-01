@@ -29,23 +29,46 @@ function tableGuest(root: THREE.Group, x: number, z: number, uncle: boolean, coa
     torso.drum(fur, [0, 2.544, 0.05], 0.517, 0.553);
     face.oval(fur, [0, 0.783, 0.284], [1.023, 0.938, 1.005], undefined, 20);
     face.oval(0xe1b469, [0, 0.347, 1.021], [0.761, 0.476, 0.562]);
-    face.oval(ink, [0, 0.36, 1.549], [0.414, 0.121, 0.052]);
-    face.oval(0xf08672, [0, 0.33, 1.589], [0.269, 0.058, 0.029]);
+    face.cord(
+      ink,
+      [
+        [-0.457, 0.423, 1.462],
+        [-0.3, 0.34, 1.537],
+        [0, 0.289, 1.579],
+        [0.3, 0.34, 1.537],
+        [0.457, 0.423, 1.462],
+      ],
+      0.031,
+      16
+    );
+    for (const side of [-1, 1]) {
+      for (let n = 0; n < 3; n++)
+        face.oval(0x876934, [side * (0.18 + n * 0.172), 1.513 - 0.042 * n, 0.807], [0.073, 0.056, 0.072]);
+      face.cord(
+        wood,
+        [
+          [side * 0.828, 1.021, 1.172],
+          [side * 0.96, 1.04, 0.702],
+          [side * 0.971, 0.91, 0.042],
+        ],
+        0.033
+      );
+    }
     face.cord(
       ink,
       [
         [-0.572, 1.016, 1.282],
-        [0, 1.079, 1.372],
+        [0, 1.081, 1.261],
         [0.572, 1.016, 1.282],
       ],
       0.045
     );
     for (const s of [-1, 1]) {
-      face.ring(ink, [s * 0.474, 1.003, 1.207], 0.405, 0.057, up);
-      face.oval(0xfff5c2, [s * 0.443, 1.002, 1.197], [0.272, 0.262, 0.133]);
-      face.oval(ink, [s * 0.403, 0.982, 1.305], [0.122, 0.148, 0.068]);
-      face.oval(rice, [s * 0.384, 1.039, 1.375], [0.038, 0.039, 0.019]);
-      face.oval(wood, [s * 0.17, 0.741, 1.485], [0.045, 0.066, 0.045]);
+      face.ring(wood, [s * 0.474, 1.003, 1.207], 0.38, 0.041, [0, s * 0.18, 0]);
+      face.oval(0xe9c081, [s * 0.445, 1.003, 1.106], [0.283, 0.256, 0.157]);
+      face.oval(ink, [s * 0.433, 0.988, 1.242], [0.114, 0.111, 0.063]);
+      face.oval(rice, [s * 0.409, 1.021, 1.299], [0.038, 0.039, 0.019]);
+      face.oval(wood, [s * 0.151, 0.594, 1.486], [0.045, 0.066, 0.045]);
       face.cord(
         rice,
         [
@@ -82,14 +105,14 @@ function tableGuest(root: THREE.Group, x: number, z: number, uncle: boolean, coa
   parent.rotation.y = -Math.sign(x) * (uncle ? 0.84 : 1.44);
   const initial = uncle ? -0.02 : 0.497;
   parent.position.set(x, initial, z);
-  if (uncle) parent.scale.setScalar(1.133);
+  if (uncle) parent.scale.setScalar(1.055);
   return (t, impact) => {
     const a = t * 3.51 + x;
     parent.position.y = initial + 0.042 * Math.sin(a) + impact * 0.414 * Math.abs(Math.sin(a * 3));
     skull.position.y = neck + 0.08 * Math.sin(a) + impact * 0.16;
     skull.rotation.z = 0.057 * Math.sin(a * 0.778) + impact * 0.108;
     skull.rotation.y = 0.24 * Math.sin(a * 0.418);
-    skull.rotation.x = -0.352 + 0.084 * Math.sin(a) + impact * 0.229;
+    skull.rotation.x = (uncle ? -0.16 : -0.352) + 0.084 * Math.sin(a) + impact * 0.229;
   };
 }
 

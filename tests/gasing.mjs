@@ -9,6 +9,7 @@ import {
   computeLoadoutStats,
   createGameState,
   counterWindow,
+  counterTarget,
   isBlueprintUnlocked,
   restartMatch,
   starCriteria,
@@ -417,11 +418,23 @@ function kit(id) {
   const guard = attack(0.45, 1, 0.23);
   assert(guard.player.staggerTimer > 0 && guard.events.some((e) => e.type === 'guard'));
   assert.equal(attack(0.45, 1, 0.23, 0.8).player.staggerTimer, 0);
-  const lunge = duel().rivals[0];
+  const fight = duel();
+  const lunge = fight.rivals[0];
   Object.assign(lunge, { aiTimer: 0.5, aiState: 'lunge' });
   assert(counterWindow(lunge));
+  assert.equal(counterTarget(fight), lunge);
+  for (const key of ['dashCd', 'dashTimer', 'rimTimer', 'staggerTimer', 'whiffTimer']) {
+    fight.player[key] = 0.1;
+    assert.equal(counterTarget(fight), null, key);
+    fight.player[key] = 0;
+  }
+  assert.equal(counterTarget({ ...fight, paused: true }), null);
+  assert.equal(counterTarget({ ...fight, mode: 'versus' }), null);
+  assert.equal(counterTarget({ ...fight, phase: 'victory' }), null);
+  assert.equal(counterTarget({ ...fight, rivals: [{ ...lunge, isDecoy: true }] }), null);
   lunge.aiTimer = 0.35;
   assert(!counterWindow(lunge));
+  assert.equal(counterTarget(fight), null);
 }
 
 // 16. Teo's coasters and Lim's three layers, decoys and spin payout

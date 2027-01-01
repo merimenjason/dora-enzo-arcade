@@ -1302,20 +1302,26 @@ function executeLaunch(state: GasingState): void {
   }
 }
 
-// Both seats use the same actions and exchange rules. Neutral aim normally commits
-// to existing momentum. Assist changes direction only; the timing cost remains.
-function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, dash: boolean, whip: boolean) {
-  if (!top.alive || top.ringOut || top.spinOut) return;
-  const stats = computeLoadoutStats(top);
-  if (
-    dash &&
+function canDash(top: TopEntity) {
+  return (
+    top.alive &&
+    !top.ringOut &&
+    !top.spinOut &&
     !top.rimTimer &&
     top.dashCd <= 0 &&
     top.dashTimer <= 0 &&
     top.staggerTimer <= 0 &&
     top.whiffTimer <= 0 &&
     top.rpm > 40
-  ) {
+  );
+}
+
+// Both seats use the same actions and exchange rules. Neutral aim normally commits
+// to existing momentum. Assist changes direction only; the timing cost remains.
+function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, dash: boolean, whip: boolean) {
+  if (!top.alive || top.ringOut || top.spinOut) return;
+  const stats = computeLoadoutStats(top);
+  if (dash && canDash(top)) {
     let dx = sx,
       dz = sz;
     if (Math.hypot(dx, dz) <= 0.12) {
@@ -1881,6 +1887,23 @@ export function counterWindow(top: TopEntity): boolean {
   );
 }
 
+// Show a single cue even when the twins wind up together.
+export function counterTarget(state: GasingState) {
+  const { player } = state;
+  if (state.phase !== 'duel' || state.mode === 'versus' || state.paused || !canDash(player)) return null;
+  let target: TopEntity | null = null;
+  let distance = Infinity;
+  for (const top of state.rivals) {
+    if (!counterWindow(top)) continue;
+    const d = Math.hypot(top.x - player.x, top.z - player.z);
+    if (d < distance) {
+      distance = d;
+      target = top;
+    }
+  }
+  return target;
+}
+
 function recover(boss: TopEntity, seconds: number) {
   boss.aiState = 'recover';
   boss.aiTimer = seconds;
@@ -2420,7 +2443,8 @@ function mechanicHint(state: GasingState) {
   if (state.magnetActive) return state.polarity === 1 ? 'Pull · steer away' : 'Push · steer inward';
   if (boss.guardTimer > 0) return 'Guard · bank a carve or wait';
   if (boss.heat === 1) return 'Core exposed · hit now!';
-  if (state.rivals.some(counterWindow)) return 'Flash! Dash into the strike';
+  if (state.rivals.some(counterWindow))
+    return canDash(state.player) ? 'Flash! Dash into the strike' : 'Dodge the charge';
   if (boss.telegraphKind === 'ring') return 'Dash through the fire rings';
   if (boss.armor > 0) return 'Crack the plates · ' + boss.armor + ' left';
   if (boss.staggerTimer > 0) return 'Staggered · drive into a gap';
