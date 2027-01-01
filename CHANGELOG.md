@@ -10,6 +10,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **A Nice Quiet Hill** joins the arcade as game 161. Build a small town on a green hill, find its twelve streets and ring them full of folk. Dora would like it quiet, Enzo has a bell, and the hill has not been asked. Ten days with an ending.
 - **Goldvein** (`/goldvein`) joins the arcade as game 162. Pilot Dora and Enzo’s brass auger-pod through real-time destructible hand-painted earth across four lush biomes, erupt skyward to breach monsters, unleash Meteor Slams, follow Enzo’s compass bell to buried secrets, combine 24 Relics into 6 named Duo Evolutions, unlock four Auger Chassis at the Root Camp, and face four colossal painted bosses (plus Daily Seeded Dig and Endless Deep-Vein).
 
+### Changed
+
+- **Crown of the Gasing 2.0** adds The Midnight Run, a 28-rival career across seven Singapore districts with contracts, loaner tops and an After Hours circuit. Lean into turns, counter at the flash, cut the twins’ tether and face Keng in three phases. The rebuilt Forge lets you try locked gear and save three builds. Spin School, animated riders, finish replays and fairer local two-player rounds complete the overhaul. Existing tournament saves carry over. Choose Classic under Settings → Dash auto-aim to aim across the whole bowl when you release the direction keys. An independent Auto-steering option follows the nearest rival between dashes. Steer to take control and release to resume the chase. Until you beat Pip, he winds up for a full second, gives you longer to counter and skips the halfway shockwave. A gold **DASH NOW** marker points to the attacking rival during a counter opening when Dash is ready. Dora, Enzo and Uncle Teo have new facial details and poses. All five crowns have new turned profiles, fitted tips and finer inlays.
+
 ## 31-12-2026
 
 ### Added

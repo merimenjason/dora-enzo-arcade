@@ -2,10 +2,15 @@
 // and all 7 handcrafted miniature Singapore craft diorama arenas.
 
 import * as THREE from 'three';
-import { ArenaSpec, CoreId, CrownId, TipId, coreById, tipById } from './gasing-data.js';
-import { bowlHeightAt, isInRimGap } from './gasing-game.js';
-import { createBowlShaderMaterial, createSpinAuraMaterial } from './gasing-shaders.js';
-import { createBowlTexture, createWoodTopTexture } from './gasing-textures.js';
+import { type BossPatternKind, ArenaSpec, CoreId, CrownId, TipId, coreById, tipById } from './gasing-data.js';
+import { buildNeighbourhood } from './gasing-neighbourhood.js';
+import { type GasingState, bowlHeightAt, isInRimGap } from './gasing-game.js';
+import { createGuardMaterial, createBowlShaderMaterial, createSpinAuraMaterial } from './gasing-shaders.js';
+import { createLane } from './gasing-cues.js';
+import { Sculpture, TURN } from './gasing-sculpt.js';
+import { buildInsignia } from './gasing-insignia.js';
+import { buildRider } from './gasing-riders.js';
+import { hazardStamp, createBowlTexture, createWoodTopTexture } from './gasing-textures.js';
 
 export type RiderKind = 'dora' | 'enzo' | 'none';
 
@@ -14,6 +19,14 @@ export interface TopRig {
   tiltGroup: THREE.Group;
   spinGroup: THREE.Group;
   riderGroup: THREE.Group | null;
+  actor: ReturnType<typeof buildRider> | null;
+  insignia: ReturnType<typeof buildInsignia> | null;
+  wounds: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  shell: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  ballast: THREE.Group;
+  coreMat: THREE.MeshStandardMaterial;
+  recoil: number;
+  lane: ReturnType<typeof createLane>;
   auraMesh: THREE.Mesh;
   auraMat: THREE.ShaderMaterial;
   telegraphRing: THREE.Mesh;
@@ -23,120 +36,11 @@ export interface TopRig {
 export interface ArenaRig {
   root: THREE.Group;
   bowlMat: THREE.ShaderMaterial;
-  animatedProps: { obj: THREE.Object3D; kind: 'lantern' | 'ring' | 'float' | 'steam' | 'orbit' | 'cloud'; phase: number; speed: number }[];
+  neighbourhood: ReturnType<typeof buildNeighbourhood>;
   coasterMeshes: THREE.Mesh[];
   kilnVentMeshes: THREE.Mesh[];
   kilnFlameMeshes: THREE.Mesh[];
   bumperMeshes: THREE.Mesh[];
-  phase2Beams: THREE.Mesh[];
-}
-
-export function buildChinchilla3D(isDora: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const furColor = isDora ? 0xfaf3e6 : 0x9b9ba6;
-  const bellyColor = isDora ? 0xfffaf2 : 0xc6c5d0;
-  const earPink = 0xf4a5b2;
-  const eyeColor = isDora ? 0x961428 : 0x1e1820;
-
-  const furMat = new THREE.MeshStandardMaterial({ color: furColor, roughness: 0.72, metalness: 0.04 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: bellyColor, roughness: 0.78 });
-  const pinkMat = new THREE.MeshStandardMaterial({ color: earPink, roughness: 0.65 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.15, metalness: 0.1 });
-  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), furMat);
-  body.scale.set(1.0, 1.08, 0.94);
-  body.position.set(0, 0.28, 0);
-  body.castShadow = true;
-  g.add(body);
-
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), bellyMat);
-  belly.scale.set(0.92, 0.95, 0.65);
-  belly.position.set(0, 0.25, 0.17);
-  g.add(belly);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 16), furMat);
-  head.scale.set(1.08, 0.96, 0.98);
-  head.position.set(0, 0.68, 0.03);
-  head.castShadow = true;
-  g.add(head);
-
-  for (const side of [-1, 1]) {
-    const earGroup = new THREE.Group();
-    earGroup.position.set(side * 0.24, 0.96, -0.02);
-    earGroup.rotation.z = -side * 0.28;
-    earGroup.rotation.y = side * 0.18;
-    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), furMat);
-    outer.scale.set(0.95, 1.12, 0.42);
-    earGroup.add(outer);
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pinkMat);
-    inner.scale.set(0.88, 1.02, 0.32);
-    inner.position.set(0, -0.01, 0.045);
-    earGroup.add(inner);
-    g.add(earGroup);
-  }
-
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), eyeMat);
-    eye.position.set(side * 0.145, 0.72, 0.31);
-    g.add(eye);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), whiteMat);
-    glint.position.set(side * 0.128, 0.745, 0.365);
-    g.add(glint);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), pinkMat);
-    cheek.scale.set(1.2, 0.7, 0.4);
-    cheek.position.set(side * 0.22, 0.62, 0.27);
-    g.add(cheek);
-  }
-
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), pinkMat);
-  nose.scale.set(1.25, 0.85, 0.8);
-  nose.position.set(0, 0.64, 0.36);
-  g.add(nose);
-
-  for (const side of [-1, 1]) {
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), furMat);
-    paw.position.set(side * 0.2, 0.36, 0.26);
-    g.add(paw);
-  }
-
-  const tail1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), furMat);
-  tail1.position.set(0, 0.26, -0.32);
-  g.add(tail1);
-  const tail2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), furMat);
-  tail2.position.set(0, 0.42, -0.39);
-  g.add(tail2);
-  const tail3 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), bellyMat);
-  tail3.position.set(0, 0.56, -0.36);
-  g.add(tail3);
-
-  if (isDora) {
-    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xd94b43, roughness: 0.52 });
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.058, 10, 20), scarfMat);
-    collar.rotation.x = Math.PI / 2 + 0.14;
-    collar.position.set(0, 0.47, 0.02);
-    g.add(collar);
-    const knotTail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 8), scarfMat);
-    knotTail.rotation.x = -0.85;
-    knotTail.rotation.z = 0.28;
-    knotTail.position.set(-0.14, 0.44, -0.2);
-    g.add(knotTail);
-  } else {
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0xd4852a, roughness: 0.58 });
-    const vest = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.33, 0.36, 16, 1, true, -Math.PI * 0.82, Math.PI * 1.64),
-      vestMat
-    );
-    vest.position.set(0, 0.31, 0);
-    g.add(vest);
-    const spoolMat = new THREE.MeshStandardMaterial({ color: 0xf4e3b8, roughness: 0.55 });
-    const spool = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.036, 8, 16), spoolMat);
-    spool.position.set(0.24, 0.36, 0.3);
-    spool.rotation.y = 0.5;
-    g.add(spool);
-  }
-
-  return g;
 }
 
 export function buildGasingTopRig(
@@ -148,7 +52,8 @@ export function buildGasingTopRig(
   accentHex: number,
   scale: number,
   riderKind: RiderKind,
-  isDecoy: boolean
+  isDecoy: boolean,
+  pattern: BossPatternKind
 ): TopRig {
   const root = new THREE.Group();
   const tiltGroup = new THREE.Group();
@@ -158,7 +63,7 @@ export function buildGasingTopRig(
 
   const coreSpec = coreById(core);
   const tipSpec = tipById(tip);
-  const woodTex = createWoodTopTexture(primaryHex, trimHex);
+  const woodTex = createWoodTopTexture(primaryHex, trimHex, crown);
 
   const bodyMat = new THREE.MeshStandardMaterial({
     map: woodTex,
@@ -166,16 +71,6 @@ export function buildGasingTopRig(
     metalness: crown === 'astrolabe' || crown === 'dragon' ? 0.64 : crown === 'ironwood' ? 0.34 : 0.16,
     transparent: isDecoy,
     opacity: isDecoy ? 0.62 : 1.0,
-  });
-
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: trimHex,
-    roughness: 0.24,
-    metalness: 0.8,
-    emissive: new THREE.Color(accentHex),
-    emissiveIntensity: isDecoy ? 0.5 : 0.12,
-    transparent: isDecoy,
-    opacity: isDecoy ? 0.68 : 1.0,
   });
 
   const coreMat = new THREE.MeshStandardMaterial({
@@ -192,190 +87,259 @@ export function buildGasingTopRig(
     metalness: tip === 'peg' ? 0.15 : 0.85,
   });
 
-  // Soft contact grounding shadow directly under the pivot tip
-  const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.05, 24),
-    new THREE.MeshBasicMaterial({ color: 0x100804, transparent: true, opacity: 0.38, depthWrite: false })
+  // Every pivot meets the table at zero and nests inside the same ferrule.
+  const pivots: Record<TipId, [number, number][]> = {
+    peg: [
+      [0, 0],
+      [0.045, 0.008],
+      [0.071, 0.052],
+      [0.085, 0.156],
+      [0.15, 0.205],
+      [0.15, 0.28],
+    ],
+    spike: [
+      [0, 0],
+      [0.032, 0.017],
+      [0.12, 0.184],
+      [0.15, 0.218],
+      [0.15, 0.28],
+    ],
+    coaster: [
+      [0, 0],
+      [0.19, 0],
+      [0.242, 0.033],
+      [0.25, 0.071],
+      [0.233, 0.108],
+      [0.14, 0.162],
+      [0.14, 0.28],
+    ],
+    twinedge: [
+      [0, 0],
+      [0.058, 0.012],
+      [0.219, 0.098],
+      [0.152, 0.132],
+      [0.224, 0.184],
+      [0.15, 0.221],
+      [0.15, 0.28],
+    ],
+    diamond: [
+      [0, 0],
+      [0.189, 0.147],
+      [0.197, 0.181],
+      [0.123, 0.269],
+    ],
+  };
+  const facets = tip === 'diamond' ? 8 : tip === 'twinedge' ? 12 : 32;
+  const pivot = new THREE.LatheGeometry(
+    pivots[tip].map(([r, y]) => new THREE.Vector2(r, y)),
+    facets
   );
-  shadowDisc.rotation.x = -Math.PI / 2;
-  shadowDisc.position.y = 0.04;
-  root.add(shadowDisc);
+  tipMat.flatShading = facets < 16;
+  spinGroup.add(new THREE.Mesh(pivot, tipMat));
 
-  // 1. Modular Tip Pivot
-  if (tip === 'coaster') {
-    const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.26, 18), tipMat);
-    dome.position.y = 0.13;
-    spinGroup.add(dome);
-  } else if (tip === 'spike') {
-    const needle = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 14), tipMat);
-    needle.rotation.x = Math.PI;
-    needle.position.y = 0.2;
-    spinGroup.add(needle);
-  } else if (tip === 'twinedge') {
-    const bevel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.09, 0.34, 8), tipMat);
-    bevel.position.y = 0.17;
-    spinGroup.add(bevel);
-  } else if (tip === 'diamond') {
-    const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), tipMat);
-    oct.scale.set(0.95, 1.4, 0.95);
-    oct.position.y = 0.2;
-    spinGroup.add(oct);
-  } else {
-    const peg = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 14), tipMat);
-    peg.rotation.x = Math.PI;
-    peg.position.y = 0.17;
-    spinGroup.add(peg);
-  }
-
-  // 2. Lathed Gasing Body Silhouette tailored to Crown
-  const pts: THREE.Vector2[] =
-    crown === 'ironwood'
-      ? [
-          new THREE.Vector2(0.18, 0.24),
-          new THREE.Vector2(0.68, 0.42),
-          new THREE.Vector2(0.92, 0.66),
-          new THREE.Vector2(0.9, 0.88),
-          new THREE.Vector2(0.56, 1.02),
-          new THREE.Vector2(0.24, 1.08),
-        ]
-      : crown === 'porcelain'
-        ? [
-            new THREE.Vector2(0.16, 0.26),
-            new THREE.Vector2(0.58, 0.5),
-            new THREE.Vector2(0.86, 0.72),
-            new THREE.Vector2(0.76, 0.96),
-            new THREE.Vector2(0.38, 1.08),
-            new THREE.Vector2(0.2, 1.12),
-          ]
-        : crown === 'astrolabe'
-          ? [
-              new THREE.Vector2(0.17, 0.26),
-              new THREE.Vector2(0.72, 0.46),
-              new THREE.Vector2(0.94, 0.72),
-              new THREE.Vector2(0.84, 0.9),
-              new THREE.Vector2(0.42, 1.02),
-              new THREE.Vector2(0.22, 1.08),
-            ]
-          : crown === 'dragon'
-            ? [
-                new THREE.Vector2(0.18, 0.25),
-                new THREE.Vector2(0.7, 0.44),
-                new THREE.Vector2(0.95, 0.7),
-                new THREE.Vector2(0.88, 0.92),
-                new THREE.Vector2(0.46, 1.05),
-                new THREE.Vector2(0.22, 1.1),
-              ]
-            : [
-                new THREE.Vector2(0.17, 0.24),
-                new THREE.Vector2(0.64, 0.48),
-                new THREE.Vector2(0.86, 0.7),
-                new THREE.Vector2(0.74, 0.92),
-                new THREE.Vector2(0.36, 1.04),
-                new THREE.Vector2(0.2, 1.08),
-              ];
-
-  const lathe = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), bodyMat);
+  // Shoulder, waist and foot stations. A smooth turned profile keeps the
+  // underside readable in the Forge and the deck readable from overhead.
+  const profiles: Record<CrownId, [number, number][]> = {
+    teak: [
+      [0.16, 0.24],
+      [0.34, 0.35],
+      [0.66, 0.49],
+      [0.82, 0.615],
+      [0.89, 0.71],
+      [0.851, 0.846],
+      [0.723, 0.948],
+      [0.52, 1.017],
+      [0.24, 1.06],
+    ],
+    ironwood: [
+      [0.16, 0.24],
+      [0.35, 0.334],
+      [0.744, 0.465],
+      [0.885, 0.56],
+      [0.919, 0.71],
+      [0.911, 0.889],
+      [0.846, 0.946],
+      [0.54, 1.023],
+      [0.24, 1.06],
+    ],
+    porcelain: [
+      [0.16, 0.24],
+      [0.26, 0.358],
+      [0.591, 0.455],
+      [0.803, 0.592],
+      [0.876, 0.71],
+      [0.811, 0.835],
+      [0.68, 0.962],
+      [0.51, 1.023],
+      [0.24, 1.06],
+    ],
+    astrolabe: [
+      [0.16, 0.24],
+      [0.451, 0.361],
+      [0.765, 0.483],
+      [0.9, 0.6],
+      [0.94, 0.71],
+      [0.883, 0.846],
+      [0.8, 0.923],
+      [0.542, 1.017],
+      [0.24, 1.06],
+    ],
+    dragon: [
+      [0.16, 0.24],
+      [0.331, 0.321],
+      [0.66, 0.446],
+      [0.844, 0.559],
+      [0.914, 0.71],
+      [0.878, 0.843],
+      [0.745, 0.958],
+      [0.546, 1.021],
+      [0.24, 1.06],
+    ],
+  };
+  const pts = profiles[crown].map(([r, y]) => new THREE.Vector2(r, y));
+  const profile = new THREE.SplineCurve(pts).getPoints(32);
+  const lathe = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), bodyMat);
   lathe.castShadow = true;
   lathe.receiveShadow = true;
   spinGroup.add(lathe);
 
-  // 3. Glowing Core Energy Band around equator
-  const coreBand = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.068, 10, 28), coreMat);
-  coreBand.rotation.x = Math.PI / 2;
+  // A narrow luminous inlay between metal lips, instead of an exposed tube.
+  const radius = pts[4].x;
+  const coreBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.008, radius + 0.008, 0.065, 64, 1, true),
+    coreMat
+  );
   coreBand.position.y = 0.71;
   spinGroup.add(coreBand);
 
-  // 4. Sculpted Crown Ornaments
-  if (crown === 'teak') {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), trimMat);
-      stud.position.set(Math.cos(a) * 0.78, 0.8, Math.sin(a) * 0.78);
-      spinGroup.add(stud);
-    }
-  } else if (crown === 'ironwood') {
-    const heavyRing = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.095, 10, 24), trimMat);
-    heavyRing.rotation.x = Math.PI / 2;
-    heavyRing.position.y = 0.76;
-    spinGroup.add(heavyRing);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), trimMat);
-      rivet.position.set(Math.cos(a) * 0.94, 0.76, Math.sin(a) * 0.94);
-      rivet.rotation.y = -a;
-      spinGroup.add(rivet);
-    }
-  } else if (crown === 'porcelain') {
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), trimMat);
-      petal.scale.set(1.5, 0.45, 0.75);
-      petal.position.set(Math.cos(a) * 0.76, 0.84, Math.sin(a) * 0.76);
-      petal.rotation.y = -a;
-      spinGroup.add(petal);
-    }
-  } else if (crown === 'astrolabe') {
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.055, 8, 32), trimMat);
-    halo.rotation.x = Math.PI / 2;
-    halo.position.y = 0.74;
-    spinGroup.add(halo);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const notch = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), trimMat);
-      notch.rotation.z = -Math.PI / 2;
-      notch.rotation.y = -a;
-      notch.position.set(Math.cos(a) * 1.06, 0.74, Math.sin(a) * 1.06);
-      spinGroup.add(notch);
-    }
-  } else if (crown === 'dragon') {
-    const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 10, 28), trimMat);
-    crownRing.rotation.x = Math.PI / 2;
-    crownRing.position.y = 0.78;
-    spinGroup.add(crownRing);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 5), trimMat);
-      fin.position.set(Math.cos(a) * 0.9, 0.88, Math.sin(a) * 0.9);
-      fin.rotation.z = -Math.cos(a) * 0.55;
-      fin.rotation.x = Math.sin(a) * 0.55;
-      spinGroup.add(fin);
+  const bands = new Sculpture();
+  const bronze = crown === 'ironwood' ? 0x383640 : 0x64311f;
+  bands.turn(
+    bronze,
+    [0, 0, 0],
+    [
+      [0.1, 0.169],
+      [0.176, 0.182],
+      [0.189, 0.238],
+      [0.257, 0.282],
+      [0.25, 0.32],
+    ],
+    32
+  );
+  bands.ring(trimHex, [0, 0.205, 0], 0.179, 0.018);
+  bands.ring(trimHex, [0, 0.292, 0], 0.258, 0.017);
+  for (const i of [2, 3, 5, 6, 7]) {
+    bands.ring(trimHex, [0, pts[i].y, 0], pts[i].x, i === 5 || i === 2 ? 0.021 : 0.013, undefined, 56);
+  }
+  for (const side of [-1, 1]) {
+    bands.ring(bronze, [0, 0.71 + side * 0.059, 0], radius - 0.009, 0.03, undefined, 64);
+    bands.ring(trimHex, [0, 0.71 + side * 0.044, 0], radius + 0.006, 0.016, undefined, 64);
+  }
+  // Recessed spindle socket shared by the saddle and the rival insignia.
+  bands.turn(
+    bronze,
+    [0, 0, 0],
+    [
+      [0.52, 1.008],
+      [0.512, 1.047],
+      [0.43, 1.075],
+      [0.383, 1.12],
+      [0, 1.12],
+    ],
+    48
+  );
+  bands.ring(trimHex, [0, 1.047, 0], 0.493, 0.018, undefined, 48);
+  const count = crown === 'astrolabe' ? 48 : crown === 'ironwood' ? 10 : 12;
+  for (let i = 0; i < count; i++) {
+    const a = (TURN * i) / count;
+    const x = Math.cos(a),
+      z = Math.sin(a);
+    if (crown === 'teak') {
+      // Flush pin set into a dark countersink.
+      bands.oval(bronze, [x * 0.794, 0.901, z * 0.794], [0.053, 0.054, 0.055]);
+      bands.oval(trimHex, [x * 0.804, 0.913, z * 0.804], [0.044, 0.046, 0.044]);
+    } else if (crown === 'ironwood') {
+      bands.add(
+        new THREE.CylinderGeometry(0.081, 0.092, 0.08, 6).rotateZ(-Math.PI / 2),
+        trimHex,
+        [x * 0.923, 0.817, z * 0.923],
+        [0, -a, 0]
+      );
+      bands.oval(bronze, [x * 0.931, 0.819, z * 0.931], [0.072, 0.067, 0.072]);
+      bands.oval(trimHex, [x * 0.975, 0.819, z * 0.975], [0.046, 0.044, 0.044]);
+    } else if (crown === 'porcelain') {
+      const petal = new THREE.SphereGeometry(1, 16, 10).scale(0.124, 0.022, 0.061).rotateZ(-0.83);
+      bands.add(petal, i % 2 ? trimHex : accentHex, [x * 0.755, 0.902, z * 0.755], [0, -a, 0]);
+    } else if (crown === 'astrolabe') {
+      const mark = new THREE.BoxGeometry(i % 4 ? 0.089 : 0.196, 0.022, i % 4 ? 0.014 : 0.033).rotateZ(-0.34);
+      const r = i % 4 ? 0.742 : 0.69;
+      bands.add(mark, i % 4 ? bronze : accentHex, [x * r, i % 4 ? 0.951 : 0.972, z * r], [0, -a, 0]);
+      if (i % 12 === 0) bands.oval(accentHex, [x * 0.854, 0.883, z * 0.854], [0.063, 0.052, 0.063]);
+    } else {
+      // Overlapping, backswept gilt scales, with a hot enamel centre.
+      for (const inset of [false, true]) {
+        const scale = new THREE.SphereGeometry(1, 16, 10)
+          .scale(inset ? 0.072 : 0.105, inset ? 0.025 : 0.047, inset ? 0.162 : 0.202)
+          .rotateZ(-0.66)
+          .rotateY(0.54);
+        bands.add(scale, inset ? accentHex : trimHex, [x * 0.831, inset ? 0.928 : 0.895, z * 0.831], [0, -a, 0]);
+      }
     }
   }
+  bands.mount(spinGroup, 0.55, 0.29, true);
 
-  // Non-rotating brass saddle rider (Dora for P1, Enzo for P2 Versus!) or boss spindle knob
-  let riderGroup: THREE.Group | null = null;
-  if (riderKind !== 'none') {
-    riderGroup = new THREE.Group();
-    riderGroup.position.y = 1.02;
-    const saddleMat = new THREE.MeshStandardMaterial({
-      color: riderKind === 'dora' ? 0xe6b54c : 0x6ac7e0,
-      roughness: 0.26,
-      metalness: 0.82,
+  // Wounds follow the contour of the actual crown and stay attached as it spins.
+  const cuts = new Sculpture();
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TURN) / 5;
+    const seam: [number, number, number][] = pts.slice(1).map(({ x, y }, j) => {
+      const b = a + Math.sin(17 * j + i) * 0.13;
+      return [(x + 0.022) * Math.cos(b), y + 0.012, (x + 0.022) * Math.sin(b)];
     });
-    const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.14, 16), saddleMat);
-    riderGroup.add(saddle);
-    const handlebar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 8, 16, Math.PI), saddleMat);
-    handlebar.position.set(0, 0.16, 0.24);
-    riderGroup.add(handlebar);
-    const rider = buildChinchilla3D(riderKind === 'dora');
-    rider.scale.setScalar(0.86);
-    rider.position.y = 0.06;
-    riderGroup.add(rider);
-    tiltGroup.add(riderGroup);
-  } else {
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.34, 14), trimMat);
-    knob.position.y = 1.18;
-    spinGroup.add(knob);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), trimMat);
-    cap.position.y = 1.34;
-    spinGroup.add(cap);
+    cuts.cord(0x2b1420, seam, 0.022, 12);
+    cuts.cord(
+      0xffc28f,
+      seam.map(([x, y, z]) => [x * 1.012, y + 0.01, z * 1.012]),
+      0.009,
+      12
+    );
   }
+  const scars = cuts.mount(spinGroup);
+  scars.material.dispose();
+  const wounds = new THREE.Mesh(
+    scars.geometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+  );
+  spinGroup.remove(scars);
+  spinGroup.add(wounds);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.24, 24, 12), createGuardMaterial());
+  shell.position.y = 0.89;
+  tiltGroup.add(shell);
 
+  let riderGroup: THREE.Group | null = null;
+  const actor = riderKind === 'none' ? null : buildRider(riderKind === 'dora');
+  const insignia = actor ? null : buildInsignia(tiltGroup, pattern, primaryHex, trimHex, accentHex);
+  if (actor) {
+    riderGroup = actor.root;
+    riderGroup.position.y = 1.136;
+    riderGroup.scale.setScalar(1.13);
+    tiltGroup.add(riderGroup);
+  } else if (isDecoy) {
+    tiltGroup.traverse((mesh) => {
+      if (mesh instanceof THREE.Mesh) {
+        mesh.material.transparent = true;
+        mesh.material.opacity = 0.45;
+        mesh.material.depthWrite = false;
+      }
+    });
+  }
+  const ballast = new THREE.Group();
+  root.add(ballast);
   const auraMat = createSpinAuraMaterial(riderKind === 'dora' ? coreSpec.glowColor : accentHex);
   const auraMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 2.75), auraMat);
   auraMesh.rotation.x = -Math.PI / 2;
   auraMesh.position.y = 0.14;
-  root.add(auraMesh);
+  ballast.add(auraMesh);
 
   const teleMat = new THREE.MeshBasicMaterial({
     color: 0xff4433,
@@ -387,7 +351,7 @@ export function buildGasingTopRig(
   const telegraphRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.58, 32), teleMat);
   telegraphRing.rotation.x = -Math.PI / 2;
   telegraphRing.position.y = 0.13;
-  root.add(telegraphRing);
+  ballast.add(telegraphRing);
 
   root.scale.setScalar(scale);
 
@@ -396,24 +360,33 @@ export function buildGasingTopRig(
     tiltGroup,
     spinGroup,
     riderGroup,
+    lane: createLane(),
+    actor,
+    insignia,
+    wounds,
+    shell,
+    coreMat,
+    ballast,
+    recoil: 0,
     auraMesh,
     auraMat,
     telegraphRing,
-    signatureKey: `${crown}-${core}-${tip}-${primaryHex}-${trimHex}-${riderKind}-${isDecoy}`,
+    signatureKey: `${crown}-${core}-${tip}-${primaryHex}-${trimHex}-${riderKind}-${isDecoy}-${pattern}-${scale}-${accentHex}`,
   };
 }
 
-export function buildArenaDiorama(arena: ArenaSpec): ArenaRig {
+export function buildArenaDiorama(arena: ArenaSpec, state: GasingState): ArenaRig {
   const root = new THREE.Group();
-  const animatedProps: ArenaRig['animatedProps'] = [];
+
   const coasterMeshes: THREE.Mesh[] = [];
   const kilnVentMeshes: THREE.Mesh[] = [];
   const kilnFlameMeshes: THREE.Mesh[] = [];
   const bumperMeshes: THREE.Mesh[] = [];
-  const phase2Beams: THREE.Mesh[] = [];
 
   const R = arena.bowlRadius;
-  const modeIndex = ['coasters', 'whirlpool', 'monsoon', 'astrolabe', 'kiln', 'voiddeck', 'gong'].indexOf(arena.hazard);
+  const modeIndex = ['coasters', 'whirlpool', 'monsoon', 'astrolabe', 'kiln', 'voiddeck', 'gong'].indexOf(
+    arena.hazard
+  );
 
   // 1. Exact concave 3D bowl surface with upward (+Y) face normals!
   const profile: THREE.Vector2[] = [];
@@ -445,456 +418,101 @@ export function buildArenaDiorama(arena: ArenaSpec): ArenaRig {
     new THREE.Vector2(R * 0.58, -2.5),
     new THREE.Vector2(0.0, -2.6),
   ];
-  const underMesh = new THREE.Mesh(new THREE.LatheGeometry(underProfile, 64), outerMat);
+  const underMesh = new THREE.Mesh(new THREE.LatheGeometry(underProfile.reverse(), 72), outerMat);
   root.add(underMesh);
 
   // 3. Segmented Carved Rim Lip with PHYSICAL Ring-Out Gaps + Glowing Bollards
   const rimSegs = 64;
   const rimY = bowlHeightAt(arena, R, 0) + 0.22;
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: arena.palette.bowlAccent,
-    roughness: 0.32,
-    metalness: 0.58,
-  });
-  const gapWarnMat = new THREE.MeshStandardMaterial({
-    color: 0xff6238,
-    emissive: 0xff4518,
-    emissiveIntensity: 0.72,
-    roughness: 0.28,
-  });
-
+  const rails = new Sculpture();
+  const lights = new Sculpture();
   for (let i = 0; i < rimSegs; i++) {
-    const a0 = (i / rimSegs) * Math.PI * 2 - Math.PI;
-    const aMid = a0 + Math.PI / rimSegs;
-    const inGap = isInRimGap(arena, aMid);
-    const arcLen = (Math.PI * 2 * (R + 0.28)) / rimSegs;
-    if (!inGap) {
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, arcLen * 1.06), rimMat);
-      seg.position.set(Math.cos(aMid) * (R + 0.28), rimY, Math.sin(aMid) * (R + 0.28));
-      seg.rotation.y = -aMid;
-      seg.castShadow = true;
-      seg.receiveShadow = true;
-      root.add(seg);
-    } else {
-      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, arcLen * 0.85), gapWarnMat);
-      marker.position.set(Math.cos(aMid) * (R + 0.08), rimY - 0.2, Math.sin(aMid) * (R + 0.08));
-      marker.rotation.y = -aMid;
-      root.add(marker);
-    }
-  }
-
-  const postMat = new THREE.MeshStandardMaterial({ color: 0xf2c65e, roughness: 0.26, metalness: 0.84 });
-  for (const gap of arena.rimGaps) {
-    for (const side of [-1, 1]) {
-      const ang = gap.angle + side * (gap.halfWidth + 0.04);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.94, 10), postMat);
-      post.position.set(Math.cos(ang) * (R + 0.34), rimY + 0.22, Math.sin(ang) * (R + 0.34));
-      post.castShadow = true;
-      root.add(post);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), gapWarnMat);
-      orb.position.set(Math.cos(ang) * (R + 0.34), rimY + 0.74, Math.sin(ang) * (R + 0.34));
-      root.add(orb);
-    }
-  }
-
-  // 4. Handcrafted Miniature Scenery & Interactive Hazards for All 7 Arenas!
-  if (arena.hazard === 'coasters') {
-    // Warm cream marble kopitiam tabletop beneath the teak bowl!
-    const table = new THREE.Mesh(
-      new THREE.CylinderGeometry(R + 9.5, R + 9.8, 0.9, 48),
-      new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.35, metalness: 0.05 })
-    );
-    table.position.y = -2.9;
-    table.receiveShadow = true;
-    root.add(table);
-    const tableRim = new THREE.Mesh(
-      new THREE.TorusGeometry(R + 9.6, 0.36, 10, 48),
-      new THREE.MeshStandardMaterial({ color: 0x6b3b1e, roughness: 0.45 })
-    );
-    tableRim.rotation.x = Math.PI / 2;
-    tableRim.position.y = -2.45;
-    root.add(tableRim);
-
-    const padCoords = [
-      [-3.5, -2.2],
-      [3.5, 2.2],
+    const a = ((i + 0.5) * TURN) / rimSegs;
+    const at = (dist: number, height: number): [number, number, number] => [
+      Math.cos(a) * dist,
+      rimY + height,
+      Math.sin(a) * dist,
     ];
-    for (const [x, z] of padCoords) {
-      const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.5, 1.55, 0.12, 28),
-        new THREE.MeshStandardMaterial({
-          color: 0xe8b548,
-          emissive: 0xffa824,
-          emissiveIntensity: 0.35,
-          roughness: 0.28,
-          metalness: 0.72,
-        })
-      );
-      m.position.set(x, bowlHeightAt(arena, x, z) + 0.05, z);
-      root.add(m);
-      coasterMeshes.push(m);
-    }
-
-    // Classic green-striped Singapore Kopi cup & saucer + condensed milk tin!
-    const cupGroup = new THREE.Group();
-    cupGroup.position.set(-11.8, -2.35, -9.2);
-    const porcMat = new THREE.MeshStandardMaterial({ color: 0xf6f1e4, roughness: 0.2 });
-    const greenStripe = new THREE.MeshStandardMaterial({ color: 0x2d7a4d, roughness: 0.35 });
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.2, 0.38, 24), porcMat);
-    cupGroup.add(saucer);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 1.5, 2.8, 24), porcMat);
-    cup.position.y = 1.55;
-    cupGroup.add(cup);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(1.94, 0.12, 8, 24), greenStripe);
-    band.rotation.x = Math.PI / 2;
-    band.position.y = 2.1;
-    cupGroup.add(band);
-    const kopi = new THREE.Mesh(
-      new THREE.CircleGeometry(1.98, 24),
-      new THREE.MeshStandardMaterial({ color: 0x3b1f0f, roughness: 0.1 })
-    );
-    kopi.rotation.x = -Math.PI / 2;
-    kopi.position.y = 2.86;
-    cupGroup.add(kopi);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.22, 8, 16, Math.PI), porcMat);
-    handle.rotation.z = -Math.PI / 2;
-    handle.position.set(2.1, 1.65, 0);
-    cupGroup.add(handle);
-    root.add(cupGroup);
-
-    // Vintage red-and-cream sweetened condensed milk tin on the right!
-    const tinGroup = new THREE.Group();
-    tinGroup.position.set(11.6, -1.0, -8.8);
-    const tinBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 3.0, 24),
-      new THREE.MeshStandardMaterial({ color: 0xc93b32, roughness: 0.38, metalness: 0.35 })
-    );
-    tinGroup.add(tinBody);
-    const tinBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.53, 1.53, 1.15, 24),
-      new THREE.MeshStandardMaterial({ color: 0xf7ecd2, roughness: 0.4 })
-    );
-    tinGroup.add(tinBand);
-    const tinLid = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.55, 1.55, 0.18, 24),
-      new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.25, metalness: 0.85 })
-    );
-    tinLid.position.y = 1.52;
-    tinGroup.add(tinLid);
-    root.add(tinGroup);
-
-    for (let i = 0; i < 3; i++) {
-      const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(0.48 + i * 0.16, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.24 })
-      );
-      puff.position.set(-11.8 + (i - 1) * 0.5, 1.5 + i * 1.1, -9.2);
-      root.add(puff);
-      animatedProps.push({ obj: puff, kind: 'steam', phase: i * 1.8, speed: 0.9 });
-    }
-    addHangingLanterns(root, animatedProps, R + 4.4, 5, 0xff9b42);
-  } else if (arena.hazard === 'whirlpool') {
-    // Carved octagonal Peranakan rosewood lacquer tray beneath the blue-willow saucer!
-    const tray = new THREE.Mesh(
-      new THREE.CylinderGeometry(R + 5.8, R + 5.0, 0.8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x521d1b, roughness: 0.32, metalness: 0.15 })
-    );
-    tray.position.y = -2.75;
-    root.add(tray);
-    const trayTrim = new THREE.Mesh(
-      new THREE.TorusGeometry(R + 5.75, 0.24, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xe6b856, roughness: 0.28, metalness: 0.78 })
-    );
-    trayTrim.rotation.x = Math.PI / 2;
-    trayTrim.position.y = -2.35;
-    root.add(trayTrim);
-
-    // Floating carved hibiscus blossoms & cobalt tea bowls
-    const petalColors = [0xff6b7a, 0xff9eb0, 0xf7c96e, 0x56c9be];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const dist = R + 3.2 + (i % 2) * 1.5;
-      const fl = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.68, 0),
-        new THREE.MeshStandardMaterial({ color: petalColors[i % petalColors.length], roughness: 0.4 })
-      );
-      fl.scale.set(1.4, 0.36, 1.15);
-      fl.position.set(Math.cos(a) * dist, 1.5 + (i % 3) * 0.75, Math.sin(a) * dist);
-      root.add(fl);
-      animatedProps.push({ obj: fl, kind: 'float', phase: i * 0.9, speed: 1.25 });
-    }
-    addHangingLanterns(root, animatedProps, R + 4.2, 6, 0x70d8eb);
-  } else if (arena.hazard === 'monsoon') {
-    // Silver puddles on the wet slate floor
-    const pudCoords = [
-      [-3.2, -2.6, 1.85],
-      [3.4, 2.1, 1.95],
-      [0.4, -3.8, 1.65],
-    ];
-    for (const [x, z, pr] of pudCoords) {
-      const pud = new THREE.Mesh(
-        new THREE.CircleGeometry(pr, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0x62d6d8,
-          emissive: 0x1b6375,
-          emissiveIntensity: 0.45,
-          roughness: 0.06,
-          metalness: 0.7,
-          transparent: true,
-          opacity: 0.76,
-        })
-      );
-      pud.rotation.x = -Math.PI / 2;
-      pud.position.set(x, bowlHeightAt(arena, x, z) + 0.07, z);
-      root.add(pud);
-    }
-    // Weathered kampong wooden verandah deck + zinc eaves in rear
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(34, 0.7, 34),
-      new THREE.MeshStandardMaterial({ color: 0x2a3338, roughness: 0.65 })
-    );
-    deck.position.y = -3.0;
-    root.add(deck);
-    const eaveMat = new THREE.MeshStandardMaterial({ color: 0x4b636e, roughness: 0.4, metalness: 0.52 });
-    const eave = new THREE.Mesh(new THREE.BoxGeometry(28, 0.35, 5.5), eaveMat);
-    eave.position.set(0, 7.6, -13.5);
-    eave.rotation.x = 0.25;
-    root.add(eave);
-    addHangingLanterns(root, animatedProps, R + 3.2, 6, 0xffa63d);
-  } else if (arena.hazard === 'astrolabe') {
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xf2c65e,
-      roughness: 0.24,
-      metalness: 0.86,
-      emissive: 0x5c3e0a,
-      emissiveIntensity: 0.28,
-    });
-    for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 2.5 + i * 1.45, 0.16, 10, 64), brassMat);
-      ring.rotation.x = Math.PI / 2 + (i - 1) * 0.34;
-      ring.rotation.y = i * 0.7;
-      ring.position.y = 0.8;
-      root.add(ring);
-      animatedProps.push({ obj: ring, kind: 'ring', phase: i * 1.1, speed: 0.3 + i * 0.12 });
-    }
-    // Orbiting miniature celestial brass planetoids!
-    const orbColors = [0xffd257, 0x8d80ff, 0x5ad4e6, 0xff8a5c];
-    for (let i = 0; i < 4; i++) {
-      const pivot = new THREE.Group();
-      const sphere = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55 + (i % 2) * 0.22, 16, 14),
-        new THREE.MeshStandardMaterial({
-          color: orbColors[i],
-          emissive: orbColors[i],
-          emissiveIntensity: 0.35,
-          roughness: 0.28,
-          metalness: 0.65,
-        })
-      );
-      sphere.position.set(R + 3.8 + i * 0.9, 1.8 + (i % 2) * 1.6, 0);
-      pivot.add(sphere);
-      pivot.rotation.y = (i * Math.PI) / 2;
-      root.add(pivot);
-      animatedProps.push({ obj: pivot, kind: 'orbit', phase: i, speed: 0.22 + i * 0.08 });
-    }
-  } else if (arena.hazard === 'kiln') {
-    // Four glowing kiln ember vents + rising flickering flame cones!
-    const r = 4.4;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const y = bowlHeightAt(arena, x, z);
-      const vent = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.38, 1.48, 0.12, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0x45170e,
-          emissive: 0xff5a18,
-          emissiveIntensity: 0.15,
-          roughness: 0.4,
-        })
-      );
-      vent.position.set(x, y + 0.06, z);
-      root.add(vent);
-      kilnVentMeshes.push(vent);
-
-      const flame = new THREE.Mesh(
-        new THREE.ConeGeometry(0.85, 2.2, 10),
-        new THREE.MeshBasicMaterial({ color: 0xff8c2b, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      flame.position.set(x, y + 1.15, z);
-      root.add(flame);
-      kilnFlameMeshes.push(flame);
-    }
-    // Curved Dragon Kiln brick archway framing the rear hearth!
-    const brickMat = new THREE.MeshStandardMaterial({ color: 0x7a2f1d, roughness: 0.72 });
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(13.5, 1.35, 10, 32, Math.PI), brickMat);
-    arch.position.set(0, -1.2, -11.5);
-    root.add(arch);
-    const clayMat = new THREE.MeshStandardMaterial({ color: 0xb04e2a, roughness: 0.52 });
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.3;
-      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.95, 1.9, 14), clayMat);
-      jar.position.set(Math.cos(a) * (R + 2.9), 1.4, Math.sin(a) * (R + 2.9));
-      root.add(jar);
-    }
-  } else if (arena.hazard === 'voiddeck') {
-    const r = 5.4;
-    const stoolTopMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.32 });
-    const stoolBodyMat = new THREE.MeshStandardMaterial({ color: 0x2f8a73, roughness: 0.42 });
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.78, 0.95, 16), stoolBodyMat.clone());
-      stool.position.set(x, bowlHeightAt(arena, x, z) + 0.45, z);
-      stool.castShadow = true;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.14, 16), stoolTopMat);
-      cap.position.y = 0.48;
-      stool.add(cap);
-      root.add(stool);
-      bumperMeshes.push(stool);
-    }
-    // Iconic Singapore HDB void-deck pillars + warm glowing distant apartment window blocks!
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd9cfc0, roughness: 0.68 });
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffd785 });
-    for (const [px, pz] of [
-      [-13.5, -10.5],
-      [13.5, -10.5],
-      [-15.5, 4.5],
-      [15.5, 4.5],
-    ]) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(1.8, 12.5, 1.8), pillarMat);
-      col.position.set(px, 3.2, pz);
-      root.add(col);
-    }
-    for (let b = 0; b < 4; b++) {
-      const blk = new THREE.Group();
-      blk.position.set(-16 + b * 10.6, 5.5, -20);
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(6.8, 14, 4),
-        new THREE.MeshStandardMaterial({ color: 0x2a223d, roughness: 0.8 })
-      );
-      blk.add(tower);
-      for (let row = 0; row < 4; row++) {
-        for (let c = 0; c < 3; c++) {
-          if ((b + row + c) % 2 === 0) {
-            const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), winMat);
-            win.position.set(-1.8 + c * 1.8, -3.5 + row * 2.5, 2.05);
-            blk.add(win);
-          }
-        }
+    const arc = ((R + 0.28) * TURN) / rimSegs;
+    if (isInRimGap(arena, a)) {
+      rails.box(0x6c1423, at(R + 0.26, -0.164), [0.621, 0.135, arc * 1.04], [0, -a, 0]);
+      for (const sign of [-1, 1]) {
+        const p = at(R + 0.23, -0.056);
+        p[0] -= Math.sin(a) * 0.137 * sign;
+        p[2] += Math.cos(a) * 0.137 * sign;
+        lights.box(0xff3914, p, [0.467, 0.074, 0.135], [0, -a + sign * 0.683, 0]);
       }
-      root.add(blk);
+    } else {
+      rails.box(i % 4 ? 0x72432a : 0x53231e, at(R + 0.29, -0.051), [0.665, 0.551, arc * 1.07], [0, -a, 0]);
+      rails.box(arena.palette.bowlAccent, at(R + 0.293, 0.196), [0.641, 0.157, arc * 0.978], [0, -a, 0]);
+      rails.box(0xffdf95, at(R + 0.03, 0.154), [0.102, 0.291, arc * 1.055], [0, -a, 0]);
+      if (i % 2 === 0) rails.drum(0x8e4727, at(R + 0.287, 0.288), 0.096, 0.039, 0.109, 8);
     }
-    addHangingLanterns(root, animatedProps, R + 3.0, 8, 0xff5a4a);
-  } else {
-    // Arena 7: Grandmaster Keng's Floating Bronze Gong!
-    // Moonlit sea of drifting clouds below the gong + 4 temple pillars + carved archways + crescent moon + Phase II beams!
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x8c1f1a, roughness: 0.36 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcf54, roughness: 0.24, metalness: 0.86 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffaa2b });
-
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      const d = R + 3.5;
-      const pGroup = new THREE.Group();
-      pGroup.position.set(Math.cos(a) * d, -1.5, Math.sin(a) * d);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 6.6, 14), pillarMat);
-      col.position.y = 2.8;
-      pGroup.add(col);
-      const ringCap = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 8, 16), goldMat);
-      ringCap.rotation.x = Math.PI / 2;
-      ringCap.position.y = 5.4;
-      pGroup.add(ringCap);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.6, 0.72, 14), goldMat);
-      bowl.position.y = 6.2;
-      pGroup.add(bowl);
-      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 1), flameMat);
-      flame.scale.set(0.85, 1.5, 0.85);
-      flame.position.y = 7.0;
-      pGroup.add(flame);
-      animatedProps.push({ obj: flame, kind: 'float', phase: i * 1.4, speed: 3.2 });
-
-      // Phase II Imperial Golden Resonance Beam (flares skyward when Grandmaster Keng awakens!)
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.75, 18, 12, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0xffd766,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-      );
-      beam.position.y = 14.5;
-      pGroup.add(beam);
-      phase2Beams.push(beam);
-      root.add(pGroup);
+  }
+  for (const gap of arena.rimGaps) {
+    for (const s of [-1, 1]) {
+      const a = gap.angle + s * (gap.halfWidth + 0.016),
+        x = Math.cos(a) * (R + 0.23),
+        z = Math.sin(a) * (R + 0.23);
+      rails.drum(0x69262a, [x, rimY + 0.221, z], 0.208, 0.998, 0.266, 10);
+      rails.drum(0xffc044, [x, rimY + 0.646, z], 0.239, 0.139, 0.251, 10);
+      lights.oval(0xff2516, [x, rimY + 0.786, z], [0.207, 0.206, 0.207]);
     }
-
-    // Moonlit drifting cloud puffs floating softly below the gong!
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2c4a,
-      emissive: 0x45283a,
-      emissiveIntensity: 0.35,
-      roughness: 0.9,
+  }
+  rails.mount(root, 0.332, 0.31, true);
+  const glow = lights.mount(root);
+  glow.material.emissive.setHex(0xff2a05);
+  glow.material.emissiveIntensity = 1.36;
+  // Vertex positions follow the same parabola used by the physical contacts.
+  function decal(x: number, z: number, radius: number, kind: Parameters<typeof hazardStamp>[0]) {
+    const geo = new THREE.PlaneGeometry(radius * 2, radius * 2, 10, 10).rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pos.setY(i, bowlHeightAt(arena, x + pos.getX(i), z + pos.getZ(i)) + 0.039);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      map: hazardStamp(kind),
+      emissive: 0xffffff,
+      roughness: 0.53,
       transparent: true,
-      opacity: 0.78,
+      depthWrite: false,
     });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const dist = R + 2.5 + (i % 3) * 3.5;
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.4 + (i % 3) * 0.9, 12, 10), cloudMat);
-      puff.scale.set(1.8, 0.45, 1.3);
-      puff.position.set(Math.cos(a) * dist, -4.4 - (i % 2) * 1.1, Math.sin(a) * dist);
-      root.add(puff);
-      animatedProps.push({ obj: puff, kind: 'cloud', phase: i * 0.7, speed: 0.45 });
-    }
-
-    // Glowing golden moon in the twilight sky behind the gong
-    const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(3.2, 20, 18),
-      new THREE.MeshBasicMaterial({ color: 0xffe6a6 })
+    mat.emissiveMap = mat.map;
+    mat.emissiveIntensity = 0.218;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, 0, z);
+    root.add(mesh);
+    return mesh;
+  }
+  for (const pad of state.coasters) coasterMeshes.push(decal(pad.x, pad.z, pad.radius, 'kopi'));
+  for (const pad of state.puddles) decal(pad.x, pad.z, pad.radius, 'water');
+  for (const pad of state.kilnVents) {
+    kilnVentMeshes.push(decal(pad.x, pad.z, pad.radius, 'vent'));
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.77, 1.521, 10).translate(0, 0.76, 0),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb31e,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
-    moon.position.set(-14, 15.5, -28);
-    root.add(moon);
-
-    addHangingLanterns(root, animatedProps, R + 4.2, 8, 0xffb83b);
+    flame.position.set(pad.x, bowlHeightAt(arena, pad.x, pad.z) + 0.125, pad.z);
+    root.add(flame);
+    kilnFlameMeshes.push(flame);
   }
-
-  return { root, bowlMat, animatedProps, coasterMeshes, kilnVentMeshes, kilnFlameMeshes, bumperMeshes, phase2Beams };
-}
-
-function addHangingLanterns(
-  root: THREE.Group,
-  animatedProps: ArenaRig['animatedProps'],
-  dist: number,
-  count: number,
-  colorHex: number
-) {
-  const lanternMat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    emissive: colorHex,
-    emissiveIntensity: 0.95,
-    roughness: 0.35,
-  });
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.5, metalness: 0.4 });
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + 0.35;
-    const g = new THREE.Group();
-    g.position.set(Math.cos(a) * dist, 4.4 + (i % 2) * 1.2, Math.sin(a) * dist);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), lanternMat);
-    body.scale.set(1.0, 1.24, 1.0);
-    g.add(body);
-    const capT = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.14, 10), capMat);
-    capT.position.y = 0.68;
-    g.add(capT);
-    const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.12, 10), capMat);
-    capB.position.y = -0.68;
-    g.add(capB);
-    root.add(g);
-    animatedProps.push({ obj: g, kind: 'lantern', phase: i * 1.3, speed: 1.4 });
+  for (const pad of state.bumpers) {
+    const x = pad.x,
+      y = bowlHeightAt(arena, pad.x, pad.z),
+      z = pad.z;
+    const seat = new Sculpture();
+    seat.drum(0x87503e, [x, y + 0.38, z], 0.731, 1.137, 0.783);
+    seat.drum(0xe7b276, [x, y + 0.881, z], pad.radius, 0.173, pad.radius, 28);
+    seat.ring(0xffdc96, [x, y + 0.964, z], 0.879, 0.061);
+    for (let i = 0; i < 5; i++) {
+      seat.ring(i % 2 ? 0x237979 : 0xd65d43, [x, y + 0.967, z], 0.132 + i * 0.127, 0.062);
+    }
+    bumperMeshes.push(seat.mount(root, 0.051, 0.47, true));
   }
+  const neighbourhood = buildNeighbourhood(root, arena);
+  return { root, bowlMat, neighbourhood, coasterMeshes, kilnVentMeshes, kilnFlameMeshes, bumperMeshes };
 }

@@ -1,45 +1,67 @@
-# Crown of the Gasing (`/crown-of-the-gasing`)
+# Crown of the Gasing 2.0
 
-Game 160 in Dora & Enzo’s Arcade — a handcrafted 3D Three.js spinning-top (*gasing*) arena dueler and modular Top Forge set across seven miniature Singapore craft dioramas.
+Game 160 at `/crown-of-the-gasing`. Dora rides the gasing. Enzo minds the cord, the travelling workshop and his own position in the queue for breakfast.
 
-## Core loop
+## Start here
 
-1. **Whip-Launch:** Aim into the concave bowl, hold `Space` or Left-Click to wind Enzo’s silk whip-cord, and release inside the **Golden Sweet-Spot** for a **Perfect Whip** (`100%` starting RPM + Spin Surge).
-2. **Carve & Clash:** Tilt Dora’s top (`WASD` / Arrow keys / virtual joystick) across the curved bowl. Carving downhill converts gravitational drop into RPM acceleration.
-3. **Burst Dash & Clang Counter (`Space` / Left-Click):** Spend a burst of spin to surge into rivals, steal RPM, and shove them toward the open rim chutes for an instant **Ring-Out KO**. Dashing directly into a boss’s red telegraph wind-up or lunge triggers a **Clang Counter** — dramatic slow-mo, stagger, massive RPM steal, and explosive knockback.
-4. **Enzo’s Silk Whip-Tether (`Shift` / `E` / Right-Click):** Enzo steps around the wooden rim following Dora. Triggering the whip near the outer lip yanks Dora back from a ring-out (**Whip Save**); triggering it inside the dish whips Dora’s spindle for **+225 RPM** and an orbital slingshot boost.
+Pick **The Midnight Run** for the story or **Grand Tournament** to face the seven district masters directly. **How to play & practice** opens Spin School. Use the half-speed lesson to learn the launch, bank a carve, land a charged hit and time a counter. The four check marks persist across sessions. You can spar against any master or test any parts in practice without spending or earning shards.
 
-## Seven handcrafted 3D diorama arenas
+| Action | Solo or Dora in 2P | Enzo in 2P |
+| --- | --- | --- |
+| Steer | WASD, or arrows in solo | Arrows |
+| Lean | Q or Left Shift | Right Shift or period |
+| Dash | Space | Enter |
+| Silk Whip | E | / |
 
-1. **Uncle Teo’s Kopitiam Table** — *Kopi-O Mortar*: concave Burmese teak bowl with two warm brass coasters that restore `+150 RPM`.
-2. **Nyonya Lim’s Porcelain Saucer** — *Blue Willow Twin*: cobalt Peranakan glaze with a swirling whirlpool current and shimmering porcelain mirror decoys.
-3. **Monsoon Verandah Basin** — *Tin-Roof Cyclone*: rain-slicked slate with drag puddles and three wide rainwater gutters for thrilling ring-outs.
-4. **Master Rahman’s Brass Astrolabe** — *Star-Needle Compass*: counter-rotating engraved inner brass ring and periodic magnetic pull wells.
-5. **Dragon Kiln Hearth** — *Ember Glaze*: crackling terracotta floor with cycling ember vents that grant **Blaze Clashes (`+40%` power)** for 3.2s.
-6. **Void Deck 88 Midnight Court** — *Jade & Coral Duo*: four mosaic stone stool bumpers and a simultaneous twin-top duel with a Cross-Whip tether.
-7. **Grandmaster Keng’s Floating Gong** — *Crown of the Gasing*: hammered imperial bronze temple gong where every hard clash rings physical golden shockwaves across the arena.
+- Hold Space or hold the arena, aim, then release in the gold. A perfect launch banks half the momentum bar. Local versus starts both tops together.
+- You can also drag to steer, click to dash or right-click to whip. Touch controls appear on the playfield. Press P or Escape to pause, R to restart a round, M to mute or T to change practice speed. Losing window focus pauses a live round.
+- **Settings → Auto-steering** is off by default. Switch it on to chase the nearest real opponent during a duel. The movement indicator reads **Auto** during pursuit. Use the direction keys or drag to take control, then release to resume tracking. Both players can override pursuit independently. You still choose when to lean, dash and whip.
+- Choose **Settings → Dash auto-aim** on the title screen or while paused. Release the direction keys and tap Dash. **Off** follows your momentum, **Nearby** aims at a real rival within dash range and **Classic** aims at the nearest opposing top anywhere in the bowl, including decoys. Steering always overrides auto-aim. Both players share this setting, which is saved locally. Dash distance, cooldown and spin cost stay the same.
 
-## Modular 3D Top Forge & modes
+## Win an exchange
 
-- **15 visibly distinct 3D parts** (`5 Crowns`, `5 Cores`, `5 Tips`) unlocked as you beat arenas and bought with Brass Shards. Every swap transforms Dora’s sculpted 3D gasing live on the Forge turntable and changes mass, knockback, agility, dash/whip cooldowns, hazard resistance, and ricochet bonuses.
-- **Endless Dish:** Escalating waves across rotating arenas with 3-choice **Workshop Blessings** between waves.
-- **Daily Seeded Gong:** Calendar-seeded (`YYYY-MM-DD`) daily arena, loadout and physics modifier with local high scores.
-- **2P Versus (Dora vs Enzo):** Local two-player Best-of-3 couch duel on one keyboard across any of the 7 bowls — P1 Dora (`WASD`, `Space` Dash, `E`/`Left Shift` Whip) vs P2 Enzo riding his own sculpted 3D top (`Arrows`, `Enter` Dash, `/`/`Right Shift` Whip).
-- **Master Codex & Trophy Shelf:** Illustrated almanac of all 9 hand-painted portraits plus lifetime spin records (Victories, Clashes, Clang Counters, Ring-Outs, Best Clash Streak, Perfect Whips).
+Lean through a sweeping turn along the slope. The blue bar banks momentum. Cross the mark at 65% and an aimed dash can break a guard. Ease off the lean as wobble builds. Carve downhill and collect loose sparks for spin.
 
-## Architecture & tests
+Dash in the direction you want to strike. A dash costs 40 RPM. A miss costs another 90 and briefly leaves you exposed. To land a Clang Counter, wait through the wind-up, then meet the incoming strike head-on at the flash. A gold **DASH NOW** marker points to the rival in the arena while you can dash into a counter. If Dash is unavailable, the gold lane still shows the incoming attack. Sidestepping and hitting the recovery is safer. Save the whip for a late rescue if you are near a gap. Its base refill is 90 RPM on a boost or 210 on a rescue.
 
-- `lib/gasing-data.ts`: Arenas, bosses, 15 modular parts, blessings and daily challenge generator.
-- `lib/gasing-game.ts`: Pure deterministic simulation engine (seeded Mulberry32 PRNG, zero DOM, fixed `1/60s` step, `crown-of-the-gasing-v1` save format).
-- `lib/gasing-bot.ts`: Deterministic AI playtester for campaign progression, idle-loss and Endless checks.
-- `lib/gasing-textures.ts`, `lib/gasing-shaders.ts`, `lib/gasing-models.ts`, `lib/gasing-scene.ts`: Procedural PBR textures, custom GLSL acoustic-ripple bowl & sky shaders, sculpted 3D Dora/Enzo/tops/dioramas and WebGL2 renderer.
-- `lib/gasing-sound.ts`: Procedural Web Audio engine (live RPM hum, whip cracks, pentatonic bronze chimes, temple gong, adaptive gamelan-marimba score).
-- `app/crown-of-the-gasing/page.tsx`: Client page, Forge turntable UI, HUD, touch controls and `window.__gasing()` browser-test hook.
+Drain the opposing top or drive it out of the dish. A master’s early rim guard prevents opening ring-outs. When the guard drops, stagger the top before pushing it through an exit. Both twins must fall. At time, beat the opponent’s remaining spin percentage. You must also reach Keng’s final phase. Most rounds allow 120 seconds, Keng allows 150 and local versus allows 90. A tied versus round is replayed.
 
-Run:
+| Master | Read the bowl | Tournament mastery |
+| --- | --- | --- |
+| Uncle Teo | Cross brass coasters for 150 RPM. Wait out his guard or break it with a charged hit. | Land three charged hits. |
+| Nyonya Lim | Dash into her plates. Break porcelain mirrors for spin. | Shatter five mirrors. |
+| Ah Seng | Change direction with the thunder and dash through the puddles. | Land four hits in thunder. |
+| Master Rahman | Steer against the pull or push of the brass ring. | Land five charged hits. |
+| Auntie Siew | Dodge the charge to expose the hot core. | Hit the hot core four times. |
+| Mei & Kai | Dash across the tether, then hit a stunned twin. | Cut the tether twice. |
+| Grandmaster Keng | Adapt to three phases, including magnetic reversals and kiln attacks. | Slip through three hostile waves. |
 
-```sh
-npm run test:gasing
-npm run bot:gasing
-npm run test:e2e:gasing   # requires `npm run dev` running and Playwright installed
-```
+A tournament victory earns one star. Land a counter for another, or two counters against Keng. Complete the mastery task in the same victory for the third. The pause and result screens show the objectives. Choose **Finish replay** to see the last four seconds from a closer camera, slow down at the finish, rewind, pause or scrub. Playback never advances the simulation or pays another reward.
+
+## The Midnight Run
+
+Start with **Pip**. Aim at him as his red line appears. When it turns gold, dash straight at him to counter. With Classic aim and Auto-steering on, release the direction keys and tap Dash on gold. Pip gives you a full second of warning and skips his halfway shockwave until you beat him. These rules carry over after a loss. Rematches, contracts and After Hours use his regular attacks.
+
+Each district has three challengers and a master. Win the single duel and two best-of-three series in any order to challenge the master in a best-of-five. Progress is saved after each round. Inspect an opponent’s technique, read the ledger and borrow a prototype from the travelling workshop if the matchup feels wrong.
+
+Each series unlocks a fixed-gear contract. Win under its condition to sign that rival’s top for use in other career bouts. Grudge matches respond to previous results and gear. Beat Keng to unlock **After Hours**, a second circuit with experimental kits and rotating rules. Switching circuits preserves both campaigns.
+
+Master victories unlock materials in the Forge. Inspect all 125 combinations and compare them to your equipped top. Drag to rotate the model, save a preview to one of three slots or take it straight to practice. Forging purchases only missing parts, then equips the complete kit. A locked preview, a loaner and an equipped top are independent.
+
+| Signature build | Crown / core / tip | Effect |
+| --- | --- | --- |
+| Iron Buffalo | Ironwood / Rosin / Coaster | Cushions the first heavy rim impact but turns slowly. |
+| Porcelain Ghost | Porcelain / Lodestone / Spike | Angled dashes steal 60 extra RPM. Poor rim grip. |
+| Thunder Needle | Teak / Monsoon / Twin-Edge | A counter refreshes Dash. The whip takes longer to recharge. |
+| Sleeping Lotus | Astrolabe / Lotus / Diamond | Carving regains 24 RPM per second. Low knockback. |
+| Dragon’s Debt | Dragon / Ember / Peg | Damage rises by up to 55% as RPM falls. Low spin also makes it unstable. |
+
+**Endless Dish** chains waves with a choice of blessings between wins. **Daily Seeded Gong** uses a UTC date to choose the same bowl, modifier and gear for everyone. **2P Versus Duel** uses matching equipment on one keyboard and awards the series to the first player to win twice. **Master Codex** opens the nine original portraits and links to practice.
+
+## Implementation and checks
+
+- The deterministic engine in `lib/gasing-game.ts` runs at 60 ticks per simulated second. The controller in `app/crown-of-the-gasing/room.ts` owns inputs, audio, screen transitions and save settlement. `lib/gasing-replay.ts` keeps at most 240 in-memory snapshots.
+- The Three.js WebGL 2 renderer in `lib/gasing-scene.ts` uses the camera, rider, neighbourhood, workshop and cue helpers. The painted title and portraits live under `public/art/gasing/`. Audio uses the existing Web Audio score and procedural effects.
+- Existing gear and tournament progress use `crown-of-the-gasing-v1`. Career uses `crown-of-the-gasing-career-v1`. Presets, drill progress and settings use `crown-of-the-gasing-v1-bench`. All storage is local to the browser and origin.
+- Run `npm run test:gasing` for engine, career, workshop, replay, framing and quick bot checks. Run `npm run bot:gasing` for a campaign, Endless and control policies. After compilation, `node tests/gasing-bot.mjs --sweep` runs seven policies across 50 seeds in each of seven bowls. Those results measure simulated play.
+- Start the arcade and run `npm run test:e2e:gasing` with `BASE_URL` pointing to the local server. The test drives Chromium and uses the deterministic `window.__gasing()` hook to set up inventory and end conditions.

@@ -24,6 +24,10 @@ export function createBowlShaderMaterial(
       uWave2: { value: new THREE.Vector4(0, 0, -10, 0) },
       uWave3: { value: new THREE.Vector4(0, 0, -10, 0) },
       uWaveColor: { value: new THREE.Color(0xffd466) },
+      uBodies: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+      uWaveTints: { value: Array.from({ length: 4 }, () => new THREE.Color()) },
+      uWind: { value: new THREE.Vector3() },
+      uFury: { value: 0 },
       uAstrolabeAngle: { value: 0 },
     },
     vertexShader: /* glsl */ `
@@ -38,7 +42,7 @@ export function createBowlShaderMaterial(
         vWorldPos = wp.xyz;
         vNormal = normalize(mat3(modelMatrix) * normal);
         vec4 mv = viewMatrix * wp;
-        vViewPos = -mv.xyz;
+        vViewPos = cameraPosition - wp.xyz;
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -55,6 +59,10 @@ export function createBowlShaderMaterial(
       uniform vec4 uWave3;
       uniform vec3 uWaveColor;
       uniform float uAstrolabeAngle;
+      uniform vec4 uBodies[6];
+      uniform vec3 uWaveTints[4];
+      uniform vec3 uWind;
+      uniform float uFury;
 
       varying vec2 vUv;
       varying vec3 vWorldPos;
@@ -64,7 +72,7 @@ export function createBowlShaderMaterial(
       float ringContribution(vec2 p, vec4 w) {
         if (w.w <= 0.001) return 0.0;
         float d = length(p - w.xy);
-        float band = exp(-pow((d - w.z) * 1.65, 2.0));
+        float edge = d - w.z; float band = 0.84 * exp(-edge * edge * 31.) + .25 * exp(-edge * edge * 2.4);
         return band * w.w;
       }
 
@@ -95,28 +103,37 @@ export function createBowlShaderMaterial(
 
         vec3 albedo = texture2D(uMap, clamp(mapUv, 0.002, 0.998)).rgb;
 
-        vec3 N = normalize(vNormal);
+        vec3 N = normalize(vNormal); if(N.y<0.)N=-N;
         vec3 V = normalize(vViewPos);
         vec3 L = normalize(uLightDir);
-        vec3 H = normalize(L + V);
+        vec3 H = normalize(vec3(.19,.89,-.78) + V);
 
-        float ndl = max(dot(N, L), 0.0);
+
         // Warm handcrafted wrap-diffuse shading
         float wrapDiff = clamp((dot(N, L) + 0.42) / 1.42, 0.0, 1.0);
         float specPow = abs(uMode - 1.0) < 0.2 || abs(uMode - 6.0) < 0.2 ? 48.0 : 24.0;
-        float spec = pow(max(dot(N, H), 0.0), specPow) * (abs(uMode - 6.0) < 0.2 ? 0.52 : 0.28);
+        float spec = pow(max(dot(N, H), 0.0), specPow) * (abs(uMode - 6.0) < 0.2 ? 0.24 : 0.045);
 
         // Warm Fresnel rim glow around curved edges
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
-        vec3 color = albedo * (0.44 + 0.68 * wrapDiff) + vec3(1.0, 0.92, 0.78) * spec;
+        vec3 color = albedo * (0.26 + 0.74 * wrapDiff) + vec3(1.0, 0.92, 0.78) * spec;
         color += uRimColor * fresnel * 0.22;
+        // Broken highlights on the lacquer: window mullions and sunset.
+        vec3 reflected = reflect(-V,N);
+        float pane = smoothstep(.68,.98,reflected.y) * smoothstep(.76,.95,cos(reflected.x*42.));
+        color += vec3(.048,.031,.015) * pane;
 
         // Arena-specific living surface effects
         if (abs(uMode - 2.0) < 0.2) {
           // Monsoon wet sheen ripples
           float rip = sin(dist * 5.0 - uTime * 5.5) * 0.5 + 0.5;
           color += vec3(0.32, 0.65, 0.72) * rip * 0.06;
+          // Chevron flow matches the simulation's exact force vector.
+          vec2 q = vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x)));
+          vec2 cell=mod(q-vec2(uTime*(1.35+uWind.z*2.4),0.),vec2(3.45,3.1))-vec2(1.725,1.55);
+          float arrow=(1.-smoothstep(.062,.092,abs(cell.x+.69*abs(cell.y))))*(1.-smoothstep(.48,.54,abs(cell.y)));
+          color += vec3(.36,.83,1.)*arrow*(.22+.58*uWind.z);
         } else if (abs(uMode - 4.0) < 0.2) {
           // Dragon Kiln pulsing molten ember veins
           float pulse = 0.55 + 0.45 * sin(uTime * 3.1 + dist * 0.8);
@@ -128,20 +145,29 @@ export function createBowlShaderMaterial(
           color += vec3(0.98, 0.78, 0.32) * shimmer * 0.07 * (1.0 - rn * 0.5);
         }
 
+        color = mix(color,color*vec3(1.32,.53,.63),uFury*rn);
+        // Projected contact shadows hug the bowl even at the lip. Offset
+        // the second lobe to pick up height without a shadow map lookup.
+        for (int i=0; i<6;i++){
+          vec4 b=uBodies[i];
+          if (b.z<=0.)continue;
+          vec2 q=(p-b.xy)/b.z;
+          float contact=exp(-dot(q,q)*1.37);
+          q+=vec2(.43,.36);
+          color*=1.-b.w*(contact*.49+.29*exp(-dot(q,q)*1.06));
+        }
         // Dynamic live clash / gong shockwave ripples!
-        float w = 0.0;
-        w += ringContribution(p, uWave0);
-        w += ringContribution(p, uWave1);
-        w += ringContribution(p, uWave2);
-        w += ringContribution(p, uWave3);
-        color += uWaveColor * min(1.4, w) * 0.85;
-
+        color += uWaveTints[0]*ringContribution(p,uWave0)
+               + uWaveTints[1]*ringContribution(p,uWave1)
+               + uWaveTints[2]*ringContribution(p,uWave2)
+               + uWaveTints[3]*ringContribution(p,uWave3);
         // Subtle center medallion highlight & outer bowl depth vignette
         float centerGlow = exp(-rn * rn * 18.0) * 0.14;
         color += uRimColor * centerGlow;
         color *= 1.0 - smoothstep(0.92, 1.04, rn) * 0.22;
 
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color*.86, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -174,9 +200,10 @@ export function createSkyDomeMaterial(topHex: string, bottomHex: string): THREE.
         vec3 col = mix(uBottom, uTop, pow(h, 0.78));
         // Soft hand-painted twilight cloud wisps
         float band = sin(vDir.x * 5.0 + uTime * 0.08) * cos(vDir.z * 4.0 - uTime * 0.06);
-        float cloud = smoothstep(0.18, 0.55, h) * smoothstep(0.75, 0.35, h) * smoothstep(0.25, 0.8, band);
+        float cloud = smoothstep(0.18, 0.55, h) * (1.-smoothstep(.35,.75,h)) * smoothstep(0.25, 0.8, band);
         col += mix(uBottom, vec3(1.0, 0.88, 0.72), 0.45) * cloud * 0.14;
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -210,11 +237,82 @@ export function createSpinAuraMaterial(colorHex: number): THREE.ShaderMaterial {
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         float ang = atan(p.y, p.x);
-        float ring = exp(-pow((r - 0.72) * 6.5, 2.0));
+        float d = (r - .72) * 7.; float ring = exp(-d*d);
         float streaks = 0.6 + 0.4 * sin(ang * 6.0 - uTime * 16.0);
-        float alpha = ring * streaks * uIntensity * smoothstep(1.0, 0.84, r);
+        float alpha = ring * streaks * uIntensity * (1.-smoothstep(.84,1.,r));
         gl_FragColor = vec4(uColor * 1.35, alpha);
       }
     `,
+  });
+}
+
+// Warm and cool strip lights reflected by curved brass, approximated in
+// view space. No environment-map baking pass required at startup or on HMR.
+function stripLights(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_fragment_end>',
+    /* glsl */ `
+    #include <lights_fragment_end>
+    vec3 r = reflect(-geometryViewDir,normal);
+    float longStrip = smoothstep(.46,.62,r.y)*(1.-smoothstep(.64,.76,r.y));
+    float edgeStrip = smoothstep(.77,.94,-r.x);
+    float glint = pow(max(0.,dot(r, normalize(vec3(.57,.14,.68)))),58.);
+    vec3 strips = vec3(1.,.82,.54)*(longStrip*.95+glint*3.2)
+                + vec3(.63,.84,1.)*edgeStrip*1.26;
+    reflectedLight.indirectSpecular+=material.specularColorBlended*(.25+strips*(1.-material.roughness));
+  `
+  );
+}
+
+export function lightSculptures(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial)
+      o.material.onBeforeCompile = stripLights;
+  });
+}
+
+export function createVignette() {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: 'varying vec2 v; void main(){v=uv-.5;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: /* glsl */ `
+      varying vec2 v;
+      void main(){
+        vec2 p=v*vec2(1.42,1.);
+        float vignette=smoothstep(.27,.87,length(p));
+        gl_FragColor=vec4(.064,.017,.066,vignette*.63);
+      }`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  quad.frustumCulled = false;
+  quad.renderOrder = 99;
+  return quad;
+}
+
+// Edge-only shell so invulnerability and guards never cover the equipment.
+export function createGuardMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTint: { value: new THREE.Color() }, uPulse: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec3 n,v;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        n=normalMatrix*normal;
+        v=-mv.xyz;
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTint;
+      uniform float uPulse;
+      varying vec3 n,v;
+      void main(){
+        float edge=1.-abs(dot(normalize(n),normalize(v)));
+        gl_FragColor=vec4(uTint, (.038+edge*edge*1.27)*uPulse);
+        #include <colorspace_fragment>
+      }`,
   });
 }
