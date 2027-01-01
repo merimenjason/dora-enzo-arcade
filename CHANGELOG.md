@@ -4,6 +4,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ## 02-01-2027
 
+### Added
+
+- **Prismkeep** (`/prismkeep`) joins the arcade as game 165. Slow an Alphonse Mucha Art-Nouveau stained-glass cathedral to Clockwork Time-Still (`14%` slow-mo), line up live multi-bounce geometric Prism-Slices off Brass Mirror Pillars, and release to flash through sentinels, shatter domino wall-slam chains, and topple four colossal stained-glass Archons (*Vitrarius*, *Horologium*, *Ignis-Rose*, and *Sol-Astrum*). Drop Enzo’s Astrolabe Mirrors (`E`) to weave star-beam webs, combine 24 Stained-Glass Shards into 6 named Rose-Window Evolutions, unlock 4 Lenses in the Glassworks, and push Daily Seeded Sanctums or Endless Observatory loops.
+
 ### Changed
 
 - **Silkspine** (`/silkspine`) adds mid-swing transfers, timed releases, separate focus and dash controls, and three aim settings. Dora and Enzo now move independently. Hunt four animated guardians, break their armour to craft relics and build a loadout from 48 ink-seals and 12 dual scrolls. Try the Black Scroll boss rush, lantern trials and harder campaign ranks, then save a painting made from your cuts.

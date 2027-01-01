@@ -485,3 +485,11 @@ Source: [single-silkspine.png](single-silkspine.png). Output: [silkspine.png](..
 ```text
 Game: Silkspine, Ukiyo-e ink-wash and Kintsugi gold-leaf grapple-slingshot roguelite. Prop: Dora (white chinchilla in crimson silk scarf holding a golden calligraphy brush-blade) and Enzo (grey chinchilla holding a glowing warm vermilion paper lantern) perched side by side on a small carved wooden temple cloud-ledge with a coiled golden silk grapple cord around a folded golden origami crane between them. Thick espresso-brown outlines, warm storybook colors, transparent background, no text.
 ```
+
+### prismkeep (house style)
+
+Source: [single-prismkeep.png](single-prismkeep.png). Output: [prismkeep.png](../../public/arcade/icons/prismkeep.png). Painted on 02-01-2027 in the arcade's cozy cel-shaded dark-espresso-outline house style, flood-matted to a crisp transparent RGBA silhouette with 5% padding and verified with `tests/icon-style.mjs` (`outline=0.131`, `fill=0.480`, `aspect=1.310`) and side-by-side zoom inspection beside `pips` and `market`.
+
+```text
+Game: Prismkeep, Alphonse Mucha Art-Nouveau stained-glass and brass astrolabe time-slice ricochet roguelite. Prop: Dora (white chinchilla in emerald Art-Nouveau neckerchief holding a chunky faceted amber crystal sword) and Enzo (grey chinchilla in gold-brown vest holding an antique brass astrolabe ring) side by side on a small warm-cream marble mosaic step flanking a round colorful stained-glass rose-window medallion framed in dark brass. Thick espresso-brown outlines, transparent background, no text.
+```

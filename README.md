@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-five original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -174,6 +174,7 @@ Listed in arcade-menu order.
 | 162 | Goldvein | `/goldvein` | Action roguelite |
 | 163 | Definitely Not Sheep | `/definitely-not-sheep` | Flock action adventure |
 | 164 | Silkspine | `/silkspine` | Action roguelite |
+| 165 | Prismkeep | `/prismkeep` | Action roguelite |
 
 ## Run
 
@@ -2395,6 +2396,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:silkspine` runs the engine, build and combat suites plus a quick bot check. `npm run bot:silkspine` exercises the four-act campaign. `npm run test:e2e:silkspine` checks artwork, controls, save persistence, challenges, painting export and layout in Chromium.
 
 **Docs:** [Guide](docs/silkspine.md), [engine](lib/silkspine-game.ts), [catalogue](lib/silkspine-data.ts), [guardians](lib/silkspine-guardians.ts), [renderer](lib/silkspine-scene.ts), [audio](lib/silkspine-sound.ts) and [page](app/silkspine/page.tsx).
+
+### 165 · Prismkeep (`/prismkeep`)
+
+**Play:** Slow an Alphonse Mucha Art-Nouveau stained-glass cathedral to Clockwork Time-Still (`14%` slow-mo), line up live multi-bounce geometric Prism-Slices off Brass Mirror Pillars, and release to flash through sentinels, shatter domino wall-slam chains, deflect enemy volleys, and topple four colossal stained-glass Archons (*Vitrarius*, *Horologium*, *Ignis-Rose*, and *Sol-Astrum*). Press `E` or Right-Click to drop Enzo’s living Astrolabe Mirrors and link blazing geometric star-beam webs across the nave. Draft 24 Stained-Glass Shards across six spectrums (`Amber Force`, `Emerald Prism`, `Sapphire Chrono`, `Ruby Flare`, `Amethyst Astral`, and `Gilded Lead`) to awaken six named Rose-Window Evolutions (*Solar Kaleidoscope*, *Chrono-Mirage*, *Zodiac Pentagram*, *Cathedral Supernova*, *Astral Freeze-Frame*, and *Stained-Glass Aegis*), open hidden Golden Rose Reliquaries, unlock 4 Lenses and permanent upgrades in the Glassworks, browse the Rose Gallery, and push Daily Seeded Sanctums or Endless Observatory loops.
+
+**Controls:** Move with `WASD` or Arrow keys (virtual thumbstick on touch screens) and aim with the mouse cursor. Hold Left-Click or `Shift` to enter **Clockwork Time-Still** and preview your multi-bounce Mirror Ricochet path; release (or tap `Space`) to execute **Prism-Slice** (`SLICE` button on touch). Tap `E`, `Q`, or Right-Click for Enzo’s **Astrolabe Mirror Web** (`MIRROR` button on touch). `P` or `Esc` pauses, and `M` mutes the procedural Web Audio celesta/cathedral soundscape.
+
+**Tests:** `npm run test:prismkeep` runs `tests/prismkeep.mjs` (14 deterministic test groups covering catalogue sanity, seeded replay determinism, Clockwork Time-Still slow-mo & multi-bounce Mirror Pillar ricochets, domino wall-slam & enemy-crash collisions, Enzo’s Astrolabe Mirror Web & Zodiac Pentagram, Rose-Window Evolution unlocks, hidden Rose Reliquaries, Shop/Shrine/Route flow, Glassworks lenses & upgrades, Archon Phase II awakening, Daily Sanctum determinism & Endless Observatory looping, save recovery, Time-Echo / Chrono-Mirage replays, and a simultaneous Great Rose Bell + Cathedral Supernova + enemy-orb stress regression test) plus a quick balance check. `npm run bot:prismkeep` verifies idle play loses and runs an active full-campaign tactical bot across all four Sanctums. `npm run test:e2e:prismkeep` verifies painted Art-Nouveau sprites, live Time-Still aiming & Prism-Slice ricochets, Pause, Glassworks save persistence, Rose Gallery, Daily Sanctum, zero console errors, and mobile layout in Playwright.
+
+**Docs:** [Guide](docs/prismkeep.md), [engine](lib/prismkeep-game.ts), [catalogue](lib/prismkeep-data.ts), [renderer](lib/prismkeep-scene.ts), [audio](lib/prismkeep-sound.ts) and [page](app/prismkeep/page.tsx).
 
 ## Validation
 
