@@ -2,7 +2,7 @@
 // Gives every arena authentic wood-grain, Peranakan glaze, hammered bronze, kiln crackle and void-deck mosaic detail.
 
 import * as THREE from 'three';
-import { ArenaHazardKind } from './gasing-data.js';
+import type { ArenaHazardKind, CrownId } from './gasing-data.js';
 
 function makeCanvas(size = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -195,7 +195,7 @@ export function createBowlTexture(hazard: ArenaHazardKind): THREE.CanvasTexture 
       ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
       for (let s = 0; s < 8; s++) {
         r += 56;
-        a += ((i * 7 + s * 13) % 5 - 2) * 0.08;
+        a += (((i * 7 + s * 13) % 5) - 2) * 0.08;
         ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
       }
       ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 148, 48, 0.55)' : 'rgba(255, 200, 96, 0.25)';
@@ -214,7 +214,7 @@ export function createBowlTexture(hazard: ArenaHazardKind): THREE.CanvasTexture 
     const tile = 32;
     for (let y = 0; y < size; y += tile) {
       for (let x = 0; x < size; x += tile) {
-        const checker = ((x / tile) + (y / tile)) % 2 === 0;
+        const checker = (x / tile + y / tile) % 2 === 0;
         const hash = ((x * 37 + y * 17) % 19) / 19;
         ctx.fillStyle = checker
           ? `rgb(${62 + Math.round(hash * 14)}, ${82 + Math.round(hash * 14)}, ${75 + Math.round(hash * 12)})`
@@ -269,6 +269,68 @@ export function createBowlTexture(hazard: ArenaHazardKind): THREE.CanvasTexture 
     }
   }
 
+  // A distinct chased border and sunburst medallion. Texture stays on the
+  // lathe while the live hazard and collision marks are composited above it.
+  const gilding = hazard === 'whirlpool' ? '#194f8f' : hazard === 'monsoon' ? '#99ded8' : '#ffcf78';
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = gilding;
+  ctx.fillStyle = gilding;
+  ctx.globalAlpha = 0.56;
+  for (let i = 0; i < 48; i++) {
+    ctx.rotate(Math.PI / 24);
+    ctx.beginPath();
+    ctx.moveTo(452, 0);
+    ctx.lineTo(475, 17);
+    ctx.lineTo(496, 0);
+    ctx.lineTo(475, -17);
+    ctx.closePath();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(475, 0, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (i % 2 === 0) {
+      ctx.beginPath();
+      ctx.moveTo(21, 0);
+      ctx.quadraticCurveTo(39, -8, 72, 0);
+      ctx.quadraticCurveTo(39, 8, 21, 0);
+      ctx.fill();
+    }
+  }
+  for (const r of [16, 82, 435, 450, 498]) {
+    ctx.lineWidth = r === 498 ? 7 : 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (hazard === 'coasters' || hazard === 'gong') {
+    ctx.lineWidth = 2.1;
+    for (let i = 0; i < 20; i++) {
+      ctx.rotate(Math.PI * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(438, -68);
+      ctx.bezierCurveTo(329, -42, 344, 42, 394, 34);
+      ctx.bezierCurveTo(435, 25, 392, -25, 380, 4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(411, -26, 24, 7, 0.71, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Irregular, broken dark/light striations signal real turned wood.
+    for (let i = 0; i < 440; i++) {
+      const r = 7 + ((i * 73) % 498);
+      ctx.rotate(1.39);
+      ctx.strokeStyle = i % 3 === 0 ? '#ffde9d' : '#351620';
+      ctx.lineWidth = 0.56 + (i % 9) * 0.33;
+      ctx.globalAlpha = 0.105;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.992, 0.48, 0, (i % 8) * 0.251);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -276,7 +338,7 @@ export function createBowlTexture(hazard: ArenaHazardKind): THREE.CanvasTexture 
   return tex;
 }
 
-export function createWoodTopTexture(primaryHex: number, trimHex: number): THREE.CanvasTexture {
+export function createWoodTopTexture(primaryHex: number, trimHex: number, crown: CrownId): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256);
   const col = new THREE.Color(primaryHex);
   const trim = new THREE.Color(trimHex);
@@ -287,6 +349,24 @@ export function createWoodTopTexture(primaryHex: number, trimHex: number): THREE
   for (let y = 0; y < 256; y += 4) {
     ctx.fillStyle = y % 8 === 0 ? 'rgba(0,0,0,0.14)' : 'rgba(255,245,220,0.08)';
     ctx.fillRect(0, y, 256, 2);
+  }
+  if (crown === 'porcelain' || crown === 'dragon' || crown === 'astrolabe') {
+    ctx.fillStyle = col.getStyle();
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  ctx.strokeStyle = trim.getStyle();
+  ctx.lineWidth = 1.4;
+  for (let x = 0; x < 256; x += 32) {
+    for (const y of [71, 169]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + 12, y - 47, x + 30, y - 11, x + 19, y);
+      ctx.bezierCurveTo(x + 12, y + 7, x + 6, y - 10, x + 16, y - 11);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x + 24, y + 6, 7, 2, -0.88, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   // Decorative inlaid trim band
   ctx.fillStyle = `#${trim.getHexString()}`;
@@ -301,4 +381,109 @@ export function createWoodTopTexture(primaryHex: number, trimHex: number): THREE
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
+}
+
+export function hazardStamp(kind: 'kopi' | 'vent' | 'water') {
+  const [canvas, g] = makeCanvas(256);
+  g.translate(128, 128);
+  const ring = (r: number, fill: string, line: string, w: number) => {
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = line;
+    g.lineWidth = w;
+    g.stroke();
+  };
+  if (kind === 'kopi') {
+    ring(124, '#47302a', '#ffda72', 6);
+    ring(108, '#d98529', '#ffedbc', 4);
+    ring(90, '#7c3516', '#743420', 4);
+    for (let i = 0; i < 24; i++) {
+      g.rotate(Math.PI / 12);
+      g.fillStyle = '#ffdf85';
+      g.fillRect(94, -4, 10, 8);
+    }
+    g.strokeStyle = '#fff3a0';
+    g.fillStyle = '#fff3a0';
+    g.lineWidth = 10;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(38, 7, 21, -Math.PI * 0.51, Math.PI * 0.56);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-51, -18);
+    g.lineTo(41, -18);
+    g.quadraticCurveTo(39, 37, -5, 39);
+    g.quadraticCurveTo(-49, 37, -51, -18);
+    g.fill();
+    g.fillRect(-54, 47, 101, 9);
+    for (let i = -1; i <= 1; i++) {
+      g.beginPath();
+      g.moveTo(-4 + 24 * i, -65);
+      g.bezierCurveTo(-17 + 24 * i, -51, 6 + 24 * i, -46, -4 + 24 * i, -33);
+      g.stroke();
+    }
+  } else if (kind === 'vent') {
+    ring(123, '#28121a', '#f66c22', 8);
+    ring(100, '#fb5622', '#905442', 6);
+    for (let i = 0; i < 12; i++) {
+      g.rotate(Math.PI / 6);
+      g.fillStyle = '#431623';
+      g.fillRect(-10, 37, 20, 66);
+      g.fillStyle = '#ffc046';
+      g.fillRect(-5, 106, 10, 10);
+    }
+    ring(48, '#fff0b8', '#431623', 6);
+  } else {
+    ring(122, '#4dabc27a', '#86ebf7', 3);
+    g.strokeStyle = '#d0fffd';
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      g.rotate(Math.PI * 0.39);
+      g.beginPath();
+      g.arc(0, 0, 111 - i * 6, 0.1, 0.84);
+      g.stroke();
+    }
+    ring(51, 'transparent', '#8ecae1', 2);
+    ring(37, 'transparent', '#8ecae1', 2);
+  }
+  const stamp = new THREE.CanvasTexture(canvas);
+  stamp.colorSpace = THREE.SRGBColorSpace;
+  return stamp;
+}
+
+export function softDisc() {
+  const [canvas, g] = makeCanvas(64);
+  const falloff = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  falloff.addColorStop(0, '#fff');
+  falloff.addColorStop(0.19, '#ffffffce');
+  falloff.addColorStop(0.53, '#ffffff5d');
+  falloff.addColorStop(1, '#ffffff00');
+  g.fillStyle = falloff;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+export function trailStamp() {
+  const [canvas, g] = makeCanvas(128);
+  const fade = g.createLinearGradient(0, 0, 128, 0);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(0.32, '#ffffffb8');
+  fade.addColorStop(1, '#ffffff00');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 128, 128);
+  const glow = g.createLinearGradient(0, 0, 0, 128);
+  glow.addColorStop(0, '#ffffff00');
+  glow.addColorStop(0.185, '#fff');
+  glow.addColorStop(0.24, '#ffffff3d');
+  glow.addColorStop(0.5, '#ffffff93');
+  glow.addColorStop(0.76, '#ffffff3d');
+  glow.addColorStop(0.815, '#fff');
+  glow.addColorStop(1, '#ffffff00');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
 }

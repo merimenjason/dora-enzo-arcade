@@ -52,95 +52,84 @@ export function computeBotInput(state: GasingState, idle = false): InputState {
   }
 
   const p = state.player;
-  const r = Math.hypot(p.x, p.z);
-  const arena = state.arena;
-
-  // Find primary rival (or nearby decoy if blocking)
-  const mainRivals = state.rivals.filter((rv) => !rv.isDecoy && rv.alive && !rv.ringOut);
-  const target = mainRivals[0] ?? state.rivals.find((rv) => rv.alive && !rv.ringOut) ?? null;
-
-  let steerX = 0;
-  let steerZ = 0;
-  let dash = false;
-  let whip = false;
-
-  // Rim safety first!
-  if (r > arena.bowlRadius * 0.72) {
-    steerX = -p.x / (r || 1);
-    steerZ = -p.z / (r || 1);
-    if (r > arena.bowlRadius * 0.8 && p.whipCd <= 0) {
-      whip = true;
-    }
-  } else if (target) {
-    const dx = target.x - p.x;
-    const dz = target.z - p.z;
-    const dist = Math.hypot(dx, dz) || 1;
-
-    // Counter-clash right when boss telegraphs or lunges!
-    if ((target.aiState === 'windup' || target.aiState === 'lunge') && dist < 4.6 && p.dashCd <= 0) {
-      steerX = dx / dist;
-      steerZ = dz / dist;
-      dash = true;
-    } else if (p.rpm < p.maxRpm * 0.48 && p.whipCd <= 0) {
-      // Low RPM? Use Enzo's whip boost!
-      whip = true;
-      steerX = -p.x / (r || 1);
-      steerZ = -p.z / (r || 1);
-    } else if (state.arena.hazard === 'coasters' && p.rpm < p.maxRpm * 0.72) {
-      const readyPad = state.coasters.find((c) => c.cd <= 0);
-      if (readyPad) {
-        const cx = readyPad.x - p.x;
-        const cz = readyPad.z - p.z;
-        const cd = Math.hypot(cx, cz) || 1;
-        steerX = cx / cd;
-        steerZ = cz / cd;
-      } else {
-        steerX = dx / dist;
-        steerZ = dz / dist;
-      }
-    } else if (state.arena.hazard === 'kiln' && p.blazeTimer <= 0.3) {
-      const vent = state.kilnVents.find((v) => v.active);
-      if (vent && Math.hypot(vent.x - p.x, vent.z - p.z) < 4.2) {
-        const vx = vent.x - p.x;
-        const vz = vent.z - p.z;
-        const vd = Math.hypot(vx, vz) || 1;
-        steerX = vx / vd;
-        steerZ = vz / vd;
-      } else {
-        steerX = dx / dist;
-        steerZ = dz / dist;
-      }
-    } else {
-      // Aggressively hunt and push boss toward rim!
-      steerX = dx / dist;
-      steerZ = dz / dist;
-      if (dist < 3.6 && p.dashCd <= 0 && p.rpm > 450) {
-        dash = true;
-      }
-      if (p.whipCd <= 0 && p.rpm < p.maxRpm * 0.8 && r < arena.bowlRadius * 0.6) {
-        whip = true;
-      }
-    }
-  }
-
-  // Dodge hostile shockwaves with dash!
-  for (const sw of state.shockwaves) {
-    if (!sw.friendly) {
-      const d = Math.hypot(p.x - sw.x, p.z - sw.z);
-      if (Math.abs(d - sw.radius) < 1.35 && p.dashCd <= 0) {
-        dash = true;
-      }
-    }
-  }
-
-  return {
-    steerX,
-    steerZ,
-    dash,
-    whip,
+  const r = Math.hypot(p.x, p.z) || 1;
+  const outward = (p.x * p.vx + p.z * p.vz) / r;
+  const danger = r > state.arena.bowlRadius * 0.7 && outward > 2;
+  const input = {
+    steerX: 0,
+    steerZ: 0,
+    dash: false,
+    lean: false,
+    whip: false,
     launchHold: false,
     launchRelease: false,
   };
+  // Aim with modest lead; when moving, subtract some of our present velocity
+  // so the bot must line up the shot rather than continuously crash the rim.
+  function go(x: number, z: number, dash = false, lean = false) {
+    const d = Math.hypot(x, z) || 1;
+    input.steerX = x / d;
+    input.steerZ = z / d;
+    input.dash = dash;
+    input.lean = lean;
+    return input;
+  }
+  const canDash = p.dashCd <= 0 && p.whiffTimer <= 0 && p.staggerTimer <= 0 && p.rpm > 40;
+  input.whip = p.whipCd <= 0 && (p.rimTimer > 0 || danger || (p.rpm < p.maxRpm * 0.7 && p.precession > 0.3));
+
+  const rivals = state.rivals.filter((t) => t.alive && !t.isDecoy && !t.ringOut && !t.spinOut);
+  const distance = (x: number, z: number) => Math.hypot(x - p.x, z - p.z);
+  rivals.sort((a, b) => distance(a.x, a.z) - distance(b.x, b.z));
+  const target = rivals[0];
+  if (!target) return input;
+  if (state.twinTetherActive && rivals.length === 2) {
+    const [a, b] = rivals;
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0.35, Math.min(0.65, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (len * len)));
+    const tx = a.x + dx * t - p.x,
+      tz = a.z + dz * t - p.z;
+    const gap = Math.hypot(tx, tz);
+    if (canDash && gap < 3.6) return go(tx, tz, true);
+    return go(tx - p.vx * 0.09, tz - p.vz * 0.09, false, true);
+  }
+  const dx = target.x - p.x,
+    dz = target.z - p.z;
+  const dist = Math.hypot(dx, dz) || 1;
+  const range = p.radius + target.radius;
+  const travel = Math.max(0, (dist - range) / 15);
+  const windup = target.aiState === 'windup';
+  const charging = target.aiState === 'lunge';
+  const flash = (windup && target.aiTimer < 0.15 + travel) || (charging && target.aiTimer > 0.4);
+  const opportunity = target.aiState === 'recover' || target.staggerTimer > 0 || target.heat === 1;
+  const charge = p.momentum >= 0.65;
+  const shielded = target.guardTimer > 0 || target.aiState === 'special';
+  const dodge = state.shockwaves.some(
+    (sw) => !sw.friendly && !sw.hitIds.includes(p.id) && Math.abs(distance(sw.x, sw.z) - sw.radius) < 1.35
+  );
+  if (
+    canDash &&
+    ((flash && dist < 6.4) ||
+      dodge ||
+      (dist < 4.9 && !windup && !charging && !shielded && (charge || opportunity || target.armor > 0)))
+  ) {
+    const lead = charging || windup ? 0 : Math.min(0.2, travel);
+    return go(dx + target.vx * lead, dz + target.vz * lead, true);
+  }
+  if (danger || r > state.arena.bowlRadius * 0.83) return go(-p.x, -p.z, false, true);
+  if (windup || charging) {
+    if (!canDash && p.dashCd > target.aiTimer) return go(-dz, dx, false, true);
+    const offset = (dist - 4.2) / dist;
+    return go(dx * offset - p.vx * 0.2, dz * offset - p.vz * 0.2, false, true);
+  }
+  if (shielded || (!charge && !opportunity && !target.armor)) {
+    // Follow a clockwise arc around the bowl, correcting for radial drift.
+    const radial = (5.1 - r) * 0.5 - outward * 0.16;
+    return go((p.z + p.x * radial) / r, (p.z * radial - p.x) / r, false, p.precession < 0.5);
+  }
+  if (p.rpm < p.maxRpm * 0.7 && p.whipCd <= 0 && !shielded && dist < 6) input.whip = true;
+  return go(dx - p.vx * 0.18, dz - p.vz * 0.18, false, true);
 }
 
 export function autoUpgradeLoadout(state: GasingState): void {
@@ -165,18 +154,58 @@ export function autoUpgradeLoadout(state: GasingState): void {
   }
 }
 
+export type Policy = 'idle' | 'perfect-idle' | 'mash' | 'assist' | 'rush' | 'keyboard' | 'expert';
+
+// Fixed policies make balance regressions reproducible. Keyboard uses only
+// eight directions and updates five times a second. The expert gets analog
+// input every tick. None of the policies changes the running simulation.
+function controller(policy: Policy) {
+  let held: InputState | undefined;
+  return (s: GasingState, frame: number): InputState => {
+    const mash = policy === 'mash' || policy === 'assist';
+    if (policy === 'idle' || (policy === 'perfect-idle' && s.phase === 'duel')) return computeBotInput(s, true);
+    if (mash) return { ...computeBotInput(s, true), dash: frame % 12 === 0 };
+    if (policy === 'rush' && s.phase === 'duel') {
+      const target = s.rivals.find((t) => t.alive && !t.ringOut && !t.spinOut && !t.isDecoy) ?? s.rivals[0];
+      return {
+        ...computeBotInput(s, true),
+        steerX: Math.sign(target.x - s.player.x),
+        steerZ: Math.sign(target.z - s.player.z),
+        dash: frame % 12 === 0,
+        whip: frame % 12 === 1,
+      };
+    }
+    if (policy === 'keyboard' && s.phase === 'duel') {
+      if (held && frame % 12 !== 0) return { ...held, dash: false, whip: false };
+      const action = computeBotInput(s);
+      held = { ...action, steerX: Math.round(action.steerX), steerZ: Math.round(action.steerZ) };
+      return held;
+    }
+    return computeBotInput(s);
+  };
+}
+
 export function runBotArena(
   state: GasingState,
   arenaIndex: number,
-  options?: { seed?: number; idle?: boolean; maxSeconds?: number }
+  options?: { seed?: number; idle?: boolean; policy?: Policy; maxSeconds?: number }
 ): { won: boolean; elapsed: number; clashes: number; counters: number; koMethod: string } {
-  startArenaMatch(state, arenaIndex, { mode: 'campaign', seed: options?.seed ?? 1600 + arenaIndex * 31, skipIntro: false });
+  startArenaMatch(state, arenaIndex, {
+    mode: 'campaign',
+    seed: options?.seed ?? 1600 + arenaIndex * 31,
+    skipIntro: false,
+  });
   beginLaunchFromIntro(state);
-  const maxSteps = Math.round((options?.maxSeconds ?? 120) / FIXED_DT);
+  const policy = options?.policy ?? (options?.idle ? 'idle' : 'expert');
+  const input = controller(policy);
+  const savedAssist = state.aimAssist;
+  state.aimAssist = policy === 'assist';
+  const maxSteps = Math.round((options?.maxSeconds ?? 200) / FIXED_DT);
   for (let i = 0; i < maxSteps; i++) {
     if (state.phase === 'victory' || state.phase === 'defeat') break;
-    stepGame(state, computeBotInput(state, options?.idle ?? false), FIXED_DT);
+    stepGame(state, input(state, i), FIXED_DT);
   }
+  state.aimAssist = savedAssist;
   return {
     won: state.phase === 'victory',
     elapsed: state.elapsed,

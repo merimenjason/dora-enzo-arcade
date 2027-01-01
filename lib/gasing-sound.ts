@@ -17,6 +17,7 @@ export class GasingAudio {
   private muted = false;
   private unlocked = false;
   private musicTimer = 0;
+  public music = true;
   private musicStep = 0;
   private noiseBuffer: AudioBuffer | null = null;
 
@@ -34,7 +35,9 @@ export class GasingAudio {
   public unlock() {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
@@ -83,7 +86,7 @@ export class GasingAudio {
     try {
       this.humOsc?.stop();
       this.humSub?.stop();
-      this.ctx?.close();
+      void this.ctx?.close();
     } catch {
       // ignore close errors
     }
@@ -96,7 +99,15 @@ export class GasingAudio {
   }
 
   public update(state: GasingState, dt: number) {
-    if (!this.unlocked || !this.ctx || !this.master || !this.humOsc || !this.humSub || !this.humFilter || !this.humGain) {
+    if (
+      !this.unlocked ||
+      !this.ctx ||
+      !this.master ||
+      !this.humOsc ||
+      !this.humSub ||
+      !this.humFilter ||
+      !this.humGain
+    ) {
       return;
     }
 
@@ -105,7 +116,8 @@ export class GasingAudio {
     // 1. Update live spinning hum pitch & volume from Dora's RPM
     if (state.phase === 'duel' && !state.paused && state.player.alive && !state.player.ringOut) {
       const rpmRatio = Math.max(0, Math.min(1.25, state.player.rpm / Math.max(1, state.player.maxRpm)));
-      const wobbleJitter = state.player.wobble > 0.12 ? Math.sin(state.elapsed * 32) * state.player.wobble * 16 : 0;
+      const wobbleJitter =
+        state.player.wobble > 0.12 ? Math.sin(state.elapsed * 32) * state.player.wobble * 16 : 0;
       const baseFreq = 92 + rpmRatio * 145 + wobbleJitter;
       this.humOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
       this.humSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.05);
@@ -128,8 +140,13 @@ export class GasingAudio {
     }
 
     // 3. Adaptive Gamelan-Marimba Procedural Soundtrack!
-    if (!this.muted && !state.paused && (state.phase === 'duel' || state.phase === 'launch' || state.phase === 'forge')) {
-      const bossPhase2 = state.rivals.some((r) => !r.isDecoy && r.alive && r.aiPhase === 2);
+    if (
+      this.music &&
+      !this.muted &&
+      !state.paused &&
+      (state.phase === 'duel' || state.phase === 'launch' || state.phase === 'forge')
+    ) {
+      const bossPhase2 = state.rivals.some((r) => !r.isDecoy && r.alive && r.aiPhase >= 2);
       const tempo = state.phase === 'forge' ? 0.44 : bossPhase2 ? 0.19 : 0.25;
       this.musicTimer += dt;
       if (this.musicTimer >= tempo) {
@@ -287,6 +304,11 @@ export class GasingAudio {
       this.playUiClick(659.25);
     } else if (ev.type === 'clash') {
       this.playBellClash(ev.intensity, false, arenaIdx === 6);
+    } else if (ev.type === 'guard' || ev.type === 'whiff') {
+      this.playUiClick(ev.type === 'guard' ? 185 : 113);
+    } else if (ev.type === 'cut' || ev.type === 'break') {
+      this.playWhipCrack(true);
+      this.playBellClash(0.9, true, false);
     } else if (ev.type === 'counter') {
       this.playBellClash(1.4, true, false);
     } else if (ev.type === 'gongwave') {

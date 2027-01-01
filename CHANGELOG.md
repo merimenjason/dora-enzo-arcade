@@ -9,6 +9,10 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 - **Crown of the Gasing** (`/crown-of-the-gasing`) joins the arcade as game 160. Whip-launch hand-turned teak-and-brass gasing tops across seven handcrafted 3D diorama bowls, from Uncle Teo’s kopitiam tabletop to Grandmaster Keng’s floating bronze temple gong. Dora rides and carves the curved bowls while Enzo works the silk whip-cord from the rim; forge 15 modular 3D Crowns, Cores and Tips in the 3D Top Forge, browse nine bespoke painted portraits in the Master Codex, duel a friend on one keyboard in 2P Versus (Dora vs Enzo), and push runs in Endless Dish and the Daily Seeded Gong.
 - **A Nice Quiet Hill** joins the arcade as game 161. Build a small town on a green hill, find its twelve streets and ring them full of folk. Dora would like it quiet, Enzo has a bell, and the hill has not been asked. Ten days with an ending.
 
+### Changed
+
+- **Crown of the Gasing 2.0** adds The Midnight Run, a 28-rival career across seven Singapore districts with contracts, loaner tops and an After Hours circuit. Lean into turns, counter at the flash, cut the twins’ tether and face Keng in three phases. The rebuilt Forge lets you try locked gear and save three builds. Spin School, animated riders, finish replays and fairer local two-player rounds complete the overhaul. Existing tournament saves carry over.
+
 ## 31-12-2026
 
 ### Added

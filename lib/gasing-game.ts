@@ -15,6 +15,7 @@ import {
   TIPS,
   TipId,
   arenaByIndex,
+  buildKey,
   coreById,
   crownById,
   dailyChallengeForDate,
@@ -24,9 +25,12 @@ import {
 export const SAVE_KEY = 'crown-of-the-gasing-v1';
 export const FIXED_DT = 1 / 60;
 
-export type GameMode = 'campaign' | 'endless' | 'daily' | 'versus';
+export type GameMode = 'campaign' | 'endless' | 'daily' | 'versus' | 'practice' | 'career';
 export type GamePhase =
   | 'title'
+  | 'career'
+  | 'school'
+  | 'reels'
   | 'map'
   | 'forge'
   | 'codex'
@@ -38,7 +42,18 @@ export type GamePhase =
   | 'victory'
   | 'defeat';
 
+export interface Bout {
+  name?: string;
+  style?: 'hunter' | 'trickster' | 'sentinel' | 'master';
+  difficulty?: number;
+  rivalLoadout?: Loadout;
+  modifier?: string;
+  plus?: boolean;
+}
+
 export interface InputState {
+  lean?: boolean;
+  p2Lean?: boolean;
   steerX: number; // -1..1
   steerZ: number; // -1..1
   dash: boolean; // edge or hold
@@ -80,6 +95,25 @@ export interface TopEntity {
   tiltX: number;
   tiltZ: number;
   wobble: number;
+  lean: number;
+  momentum: number;
+  precession: number;
+  dashX: number;
+  dashZ: number;
+  dashCharge: number;
+  dashConnected: boolean;
+  whiffTimer: number;
+  armor: number;
+  guardTimer: number;
+  heat: number;
+  rimShield: boolean;
+  rimTimer: number;
+  rimImpulse: number;
+  activeHits: number;
+  carveBanked: boolean;
+  attackCount: number;
+  pressure: number;
+  build: string;
   dashCd: number;
   dashTimer: number;
   whipCd: number;
@@ -94,7 +128,7 @@ export interface TopEntity {
   // Boss AI fields
   aiState: 'orbit' | 'chase' | 'windup' | 'lunge' | 'special' | 'recover';
   aiTimer: number;
-  aiPhase: 1 | 2;
+  aiPhase: 1 | 2 | 3;
   aiTargetX: number;
   aiTargetZ: number;
   specialCd: number;
@@ -123,7 +157,8 @@ export interface ShockwaveRing {
   maxRadius: number;
   speed: number;
   intensity: number;
-  friendly: boolean; // if false, damages/pushes player unless dashing
+  friendly: boolean; // Player-sourced, including P2
+  owner?: string; // 'gong' is neutral
   color: number;
   hitIds: string[];
 }
@@ -158,6 +193,11 @@ export interface StoneBumper {
 export interface GameEvent {
   type:
     | 'launch'
+    | 'whiff'
+    | 'guard'
+    | 'break'
+    | 'cut'
+    | 'dodge'
     | 'clash'
     | 'counter'
     | 'whip'
@@ -186,6 +226,7 @@ export interface SaveData {
   version: 1;
   shards: number;
   unlockedArenas: number; // 1..7
+  relics: number[]; // one trophy per defeated master
   arenaStars: number[]; // length 7, each 0..3
   ownedCrowns: CrownId[];
   ownedCores: CoreId[];
@@ -244,6 +285,26 @@ export interface GasingState {
   dailyDateKey: string | null;
   dailyModifier: DailyModifier | null;
   activeLoadout: Loadout;
+  bout: Bout;
+  aimAssist: boolean;
+  clockLimit: number;
+  signature: string;
+  tideAngle: number;
+  tideTimer: number;
+  polarity: 1 | -1;
+  matchWhiffs: number;
+  matchCuts: number;
+  matchCarves: number;
+  matchWhipBoosts: number;
+  matchDodges: number;
+  matchBreaks: number;
+  matchMirrors: number;
+  matchSurges: number;
+  matchCarveHits: number;
+  matchOverheats: number;
+  carryRpm?: number;
+  // Input taps captured during hit-stop are consumed on the next simulation tick
+  buffered: InputState | null;
   // Launch mini-game state
   launchAimAngle: number;
   launchCharge: number; // 0..1
@@ -307,6 +368,7 @@ export function defaultSave(): SaveData {
     version: 1,
     shards: 0,
     unlockedArenas: 1,
+    relics: Array(ARENAS.length).fill(0),
     arenaStars: [0, 0, 0, 0, 0, 0, 0],
     ownedCrowns: ['teak'],
     ownedCores: ['rosin'],
@@ -402,6 +464,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     shards,
     unlockedArenas,
     arenaStars,
+    relics: arenaStars.map((stars, i) => (stars > 0 || (Array.isArray(o.relics) && o.relics[i] === 1) ? 1 : 0)),
     ownedCrowns,
     ownedCores,
     ownedTips,
@@ -428,17 +491,13 @@ export function sanitizeSave(raw: unknown): SaveData {
         ? Math.max(0, Math.floor(o.totalCounters))
         : 0,
     bestCombo:
-      typeof o.bestCombo === 'number' && Number.isFinite(o.bestCombo)
-        ? Math.max(0, Math.floor(o.bestCombo))
-        : 0,
+      typeof o.bestCombo === 'number' && Number.isFinite(o.bestCombo) ? Math.max(0, Math.floor(o.bestCombo)) : 0,
     perfectLaunches:
       typeof o.perfectLaunches === 'number' && Number.isFinite(o.perfectLaunches)
         ? Math.max(0, Math.floor(o.perfectLaunches))
         : 0,
     totalWins:
-      typeof o.totalWins === 'number' && Number.isFinite(o.totalWins)
-        ? Math.max(0, Math.floor(o.totalWins))
-        : 0,
+      typeof o.totalWins === 'number' && Number.isFinite(o.totalWins) ? Math.max(0, Math.floor(o.totalWins)) : 0,
     muted: Boolean(o.muted),
   };
 }
@@ -495,8 +554,8 @@ export function computeLoadoutStats(loadout: Loadout) {
     clashSteal: crown.clashSteal,
     steer: crown.steerBonus,
     stability: crown.stabilityBonus,
-    dashCd: 0.85 * core.dashCdMult,
-    whipCd: 3.2 * core.whipCdMult,
+    dashCd: 1.06 * core.dashCdMult,
+    whipCd: 5.5 * core.whipCdMult,
     downhillGain: core.downhillGainMult * tip.slopeAccelMult,
     rpmDecayMult: tip.rpmDecayMult,
     rimGrip: tip.rimGripBonus,
@@ -522,12 +581,60 @@ function defaultEndlessState(): EndlessRunState {
   };
 }
 
+function motion(loadout: Loadout) {
+  const build = buildKey(loadout.crown, loadout.core, loadout.tip);
+  return {
+    lean: 0,
+    momentum: 0,
+    precession: 0,
+    dashX: 0,
+    dashZ: 0,
+    dashCharge: 0,
+    dashConnected: false,
+    whiffTimer: 0,
+    armor: 0,
+    guardTimer: 0,
+    heat: 0,
+    attackCount: 0,
+    pressure: 0,
+    activeHits: 0,
+    carveBanked: false,
+    rimTimer: 0,
+    rimImpulse: 0,
+    rimShield: build === 'buffalo',
+    build,
+  };
+}
+
+function roundFields() {
+  return {
+    bout: {} as Bout,
+    clockLimit: 120,
+    signature: '',
+    tideAngle: 0,
+    tideTimer: 3.2,
+    polarity: 1 as const,
+    matchWhiffs: 0,
+    matchCuts: 0,
+    matchCarves: 0,
+    matchWhipBoosts: 0,
+    matchDodges: 0,
+    matchBreaks: 0,
+    matchMirrors: 0,
+    matchSurges: 0,
+    matchCarveHits: 0,
+    matchOverheats: 0,
+    buffered: null,
+  };
+}
+
 function createPlayerTop(loadout: Loadout, arena: ArenaSpec, endless: EndlessRunState, mode: GameMode): TopEntity {
   const stats = computeLoadoutStats(loadout);
   const maxRpm = stats.maxRpm + (mode === 'endless' ? endless.maxRpmBonus : 0);
   const x = -arena.bowlRadius * 0.56;
   const z = 0.6;
   return {
+    ...motion(loadout),
     id: 'dora',
     name: 'Dora’s Gasing',
     isPlayer: true,
@@ -584,9 +691,17 @@ function createRivalsForArena(
   nextIdFn: () => number
 ): TopEntity[] {
   const waveScale = mode === 'endless' ? 1 + (wave - 1) * 0.14 : 1;
-  const makeBoss = (twinIndex: number, x: number, z: number, colorOverride?: number, trimOverride?: number): TopEntity => {
-    const maxRpm = Math.round(arena.bossMaxRpm * waveScale * (arena.bossPattern === 'twins' ? 1 : 1));
+  const makeBoss = (
+    twinIndex: number,
+    x: number,
+    z: number,
+    colorOverride?: number,
+    trimOverride?: number
+  ): TopEntity => {
+    const maxRpm = Math.round(arena.bossMaxRpm * waveScale);
     return {
+      ...motion({ crown: arena.bossCrown, core: arena.bossCore, tip: arena.bossTip }),
+      armor: arena.bossPattern === 'decoy' ? 3 : arena.bossPattern === 'imperial' ? 2 : 0,
       id: `boss-${nextIdFn()}`,
       name:
         arena.bossPattern === 'twins'
@@ -692,6 +807,8 @@ export function createGameState(seed = 160160, initialSave?: SaveData): GasingSt
 
   return {
     seed,
+    ...roundFields(),
+    aimAssist: false,
     rngState: seed >>> 0,
     mode: 'campaign',
     phase: 'title',
@@ -762,69 +879,32 @@ export function startVersusMatch(
     state.versusRound = 1;
     state.versusLastWinner = null;
   }
-  startArenaMatch(state, arenaIndex, {
+  prepareArena(state, arenaIndex, {
     mode: 'versus',
-    seed: options?.seed ?? ((state.seed + 31337 + state.versusRound * 17) >>> 0),
+    seed: options?.seed ?? (state.seed + 31337 + state.versusRound * 17) >>> 0,
     skipIntro: true,
   });
-  const p2Load: Loadout = options?.p2Loadout ?? {
-    crown: state.arena.bossCrown,
-    core: state.arena.bossCore,
-    tip: state.arena.bossTip,
-  };
-  const p2Stats = computeLoadoutStats(p2Load);
-  const p2X = state.arena.bowlRadius * 0.56;
-  const p2Z = -0.6;
-  state.rivals = [
-    {
-      id: 'enzo-p2',
-      name: 'Enzo’s Gasing (P2)',
-      isPlayer: false,
-      isDecoy: false,
-      twinIndex: 0,
-      crown: p2Load.crown,
-      core: p2Load.core,
-      tip: p2Load.tip,
-      color: p2Stats.crown.primaryColor,
-      trimColor: p2Stats.crown.trimColor,
-      accentColor: p2Stats.crown.accentColor,
-      scale: 1.0,
-      radius: 0.88,
-      mass: p2Stats.mass,
-      x: p2X,
-      y: bowlHeightAt(state.arena, p2X, p2Z),
-      z: p2Z,
-      vx: -7.5,
-      vy: 0,
-      vz: 1.2,
-      rpm: p2Stats.maxRpm * 0.92,
-      maxRpm: p2Stats.maxRpm,
-      spinAngle: 0,
-      tiltX: 0,
-      tiltZ: 0,
-      wobble: 0,
-      dashCd: 0,
-      dashTimer: 0,
-      whipCd: 0,
-      whipBoostTimer: 0,
-      blazeTimer: 0,
-      staggerTimer: 0,
-      invulnTimer: 0,
-      clashCount: 0,
-      ringOut: false,
-      spinOut: false,
-      alive: true,
-      aiState: 'orbit',
-      aiTimer: 0,
-      aiPhase: 1,
-      aiTargetX: 0,
-      aiTargetZ: 0,
-      specialCd: 999,
-      telegraphKind: 'none',
-      telegraphTimer: 0,
-      telegraphMax: 1,
-    },
-  ];
+  const rival = createPlayerTop(options?.p2Loadout ?? state.activeLoadout, state.arena, state.endless, 'versus');
+  rival.id = 'enzo-p2';
+  rival.name = 'Enzo’s Gasing (P2)';
+  rival.isPlayer = false;
+  rival.x = -state.player.x;
+  rival.z = -state.player.z;
+  rival.vx = -7.5;
+  rival.vz = 1.2;
+  rival.rpm = rival.maxRpm * 0.92;
+  state.rivals = [rival];
+  if (state.arena.hazard === 'kiln') {
+    const gap = state.arena.rimGaps[0];
+    state.arena = { ...state.arena, rimGaps: [gap, { ...gap, angle: gap.angle + Math.PI }] };
+  }
+  // Pair each puddle across the centre for mirrored starts.
+  if (state.arena.hazard === 'monsoon') {
+    const near = state.puddles[0],
+      far = state.puddles[2];
+    state.puddles = [near, far, ...[near, far].map((p) => ({ ...p, x: -p.x, z: -p.z }))];
+  }
+  state.signature = 'First to two wins';
   // Start Versus directly in live duel after brief launch burst so both P1 and P2 move right away!
   state.player.vx = 7.5;
   state.player.vz = -1.2;
@@ -837,19 +917,57 @@ export function startVersusMatch(
   state.enzoLineTimer = 3.0;
 }
 
-export function startArenaMatch(
-  state: GasingState,
-  arenaIndex: number,
-  options?: { mode?: GameMode; seed?: number; dateKey?: string; skipIntro?: boolean; carryRpm?: number }
-): void {
+export interface MatchOptions {
+  mode?: GameMode;
+  seed?: number;
+  dateKey?: string;
+  skipIntro?: boolean;
+  carryRpm?: number;
+  loadout?: Loadout;
+  arena?: ArenaSpec;
+  bout?: Bout;
+}
+
+export function startArenaMatch(state: GasingState, arenaIndex: number, options?: MatchOptions): void {
+  if (options?.mode === 'versus') {
+    startVersusMatch(state, arenaIndex, { seed: options.seed });
+    return;
+  }
+  prepareArena(state, arenaIndex, options);
+}
+
+export function restartMatch(state: GasingState): void {
+  if (state.mode === 'versus') {
+    const { crown, core, tip } = state.rivals[0];
+    startVersusMatch(state, state.arenaIndex, {
+      p2Loadout: { crown, core, tip },
+      resetSeries: state.versusP1Wins >= 2 || state.versusP2Wins >= 2,
+    });
+    return;
+  }
+  startArenaMatch(state, state.arenaIndex, {
+    mode: state.mode,
+    dateKey: state.dailyDateKey ?? undefined,
+    skipIntro: true,
+    arena: state.arena,
+    bout: state.bout,
+    loadout: state.activeLoadout,
+    carryRpm: state.carryRpm,
+  });
+}
+
+function prepareArena(state: GasingState, arenaIndex: number, options?: MatchOptions): void {
   const mode = options?.mode ?? 'campaign';
+  Object.assign(state, roundFields());
+  state.carryRpm = options?.carryRpm;
+  state.bout = { ...options?.bout };
   state.mode = mode;
   state.paused = false;
   state.summary = null;
   state.events = [];
 
   let resolvedArenaIndex = Math.max(0, Math.min(ARENAS.length - 1, arenaIndex));
-  let loadout: Loadout = { ...state.save.loadout };
+  let loadout: Loadout = { ...(options?.loadout ?? state.save.loadout) };
   state.dailyDateKey = null;
   state.dailyModifier = null;
 
@@ -871,7 +989,23 @@ export function startArenaMatch(
   }
 
   state.arenaIndex = resolvedArenaIndex;
-  state.arena = arenaByIndex(resolvedArenaIndex);
+  state.arena = options?.arena ? { ...options.arena } : arenaByIndex(resolvedArenaIndex);
+  if (state.bout.rivalLoadout) {
+    const { crown, core, tip } = state.bout.rivalLoadout;
+    const gear = computeLoadoutStats(state.bout.rivalLoadout);
+    state.arena = {
+      ...state.arena,
+      bossCrown: crown,
+      bossCore: core,
+      bossTip: tip,
+      bossMass: gear.mass,
+      bossColor: gear.crown.primaryColor,
+      bossTrim: gear.crown.trimColor,
+      bossAccent: gear.crown.accentColor,
+    };
+  }
+  if (state.bout.name) state.arena = { ...state.arena, bossName: state.bout.name };
+  state.clockLimit = mode === 'versus' ? 90 : state.arena.bossPattern === 'imperial' ? 150 : 120;
   state.activeLoadout = loadout;
 
   const stats = computeLoadoutStats(loadout);
@@ -889,6 +1023,15 @@ export function startArenaMatch(
     state.player.rpm = Math.min(state.player.maxRpm, Math.max(950, options.carryRpm));
   }
   state.rivals = createRivalsForArena(state.arena, mode, wave, () => state.nextId++);
+  for (const rival of state.rivals) {
+    rival.maxRpm = Math.round(rival.maxRpm * (state.bout.difficulty ?? 1));
+    rival.rpm = rival.maxRpm;
+    rival.aiTimer += nextRand(state) * 0.45;
+    rival.vz += (nextRand(state) - 0.5) * 5;
+    rival.vx += (nextRand(state) - 0.5) * 2.5;
+    rival.specialCd = state.arena.bossPattern === 'twins' ? 2.8 : 3.6;
+  }
+  state.signature = mechanicHint(state);
   state.sparks = [];
   state.shockwaves = [];
   const hazards = buildArenaHazards(state.arena);
@@ -932,12 +1075,17 @@ export function startArenaMatch(
 
 export function startEndlessRun(state: GasingState, seed?: number): void {
   state.endless = defaultEndlessState();
-  const s = seed ?? ((state.seed + 7717) >>> 0);
+  const s = seed ?? (state.seed + 7717) >>> 0;
   startArenaMatch(state, s % ARENAS.length, { mode: 'endless', seed: s, skipIntro: true });
 }
 
 export function applyBlessingAndAdvanceWave(state: GasingState, blessingId: string): void {
-  if (state.mode !== 'endless') return;
+  if (
+    state.mode !== 'endless' ||
+    state.phase !== 'blessing' ||
+    !state.endless.choices.some((c) => c.id === blessingId)
+  )
+    return;
   const e = state.endless;
   e.blessings.push(blessingId);
   let carryRpm = state.player.rpm + 300;
@@ -990,7 +1138,7 @@ export function buyOrEquipPart(
       state.activeLoadout.crown = spec.id;
       return { ok: true };
     }
-    if (save.unlockedArenas <= spec.unlockArena && spec.unlockArena > 0 && save.arenaStars[spec.unlockArena - 1] === 0) {
+    if (!isBlueprintUnlocked(save, spec.unlockArena)) {
       return { ok: false, reason: `Clear Arena ${spec.unlockArena} to unlock blueprint` };
     }
     if (save.shards < spec.cost) return { ok: false, reason: `Need ${spec.cost} Brass Shards` };
@@ -1008,7 +1156,7 @@ export function buyOrEquipPart(
       state.activeLoadout.core = spec.id;
       return { ok: true };
     }
-    if (save.unlockedArenas <= spec.unlockArena && spec.unlockArena > 0 && save.arenaStars[spec.unlockArena - 1] === 0) {
+    if (!isBlueprintUnlocked(save, spec.unlockArena)) {
       return { ok: false, reason: `Clear Arena ${spec.unlockArena} to unlock blueprint` };
     }
     if (save.shards < spec.cost) return { ok: false, reason: `Need ${spec.cost} Brass Shards` };
@@ -1025,7 +1173,7 @@ export function buyOrEquipPart(
     state.activeLoadout.tip = spec.id;
     return { ok: true };
   }
-  if (save.unlockedArenas <= spec.unlockArena && spec.unlockArena > 0 && save.arenaStars[spec.unlockArena - 1] === 0) {
+  if (!isBlueprintUnlocked(save, spec.unlockArena)) {
     return { ok: false, reason: `Clear Arena ${spec.unlockArena} to unlock blueprint` };
   }
   if (save.shards < spec.cost) return { ok: false, reason: `Need ${spec.cost} Brass Shards` };
@@ -1038,7 +1186,9 @@ export function buyOrEquipPart(
 
 export function isBlueprintUnlocked(save: SaveData, unlockArena: number): boolean {
   if (unlockArena <= 0) return true;
-  return save.arenaStars[unlockArena - 1] > 0 || save.unlockedArenas > unlockArena;
+  return (
+    save.relics[unlockArena - 1] === 1 || save.arenaStars[unlockArena - 1] > 0 || save.unlockedArenas > unlockArena
+  );
 }
 
 function pushEvent(state: GasingState, ev: GameEvent) {
@@ -1048,15 +1198,17 @@ function pushEvent(state: GasingState, ev: GameEvent) {
 function spawnSparks(state: GasingState, x: number, z: number, count: number, color: number) {
   for (let i = 0; i < count; i++) {
     if (state.sparks.length >= 20) state.sparks.shift();
+    // In Versus every spark gets a mirrored twin to avoid a spawn bias.
+    const pair = state.mode === 'versus' && i % 2 === 1 ? state.sparks[state.sparks.length - 1] : null;
     const angle = nextRand(state) * Math.PI * 2;
     const spd = 2.6 + nextRand(state) * 4.4;
     state.sparks.push({
       id: state.nextId++,
       x,
       z,
-      vx: Math.cos(angle) * spd,
-      vz: Math.sin(angle) * spd,
-      rpmValue: 48,
+      vx: pair ? -pair.vx : Math.cos(angle) * spd,
+      vz: pair ? -pair.vz : Math.sin(angle) * spd,
+      rpmValue: 32,
       age: 0,
       maxAge: 6.5,
       color,
@@ -1072,7 +1224,8 @@ function spawnShockwave(
   speed: number,
   intensity: number,
   friendly: boolean,
-  color: number
+  color: number,
+  owner = friendly ? state.player.id : 'rival'
 ) {
   state.shockwaves.push({
     id: state.nextId++,
@@ -1084,6 +1237,7 @@ function spawnShockwave(
     intensity,
     friendly,
     color,
+    owner,
     hitIds: [],
   });
 }
@@ -1094,17 +1248,18 @@ function executeLaunch(state: GasingState): void {
   const perfect = c >= state.launchSweetMin && c <= state.launchSweetMax;
   state.perfectLaunch = perfect;
   const power = 0.62 + 0.38 * Math.sin(Math.min(1, c) * Math.PI * 0.65);
-  const launchSpeed = (perfect ? 12.2 : 8.4 + power * 3.1);
-  const startRpmRatio = perfect ? 1.0 : 0.78 + power * 0.16;
+  const launchSpeed = perfect ? 12.2 : 8.4 + power * 3.1;
+  const startRpmRatio = perfect ? 1 : 0.67 + Math.min(c, 1.5 - c) * 0.33;
 
   const p = state.player;
   p.vx = Math.cos(state.launchAimAngle) * launchSpeed;
   p.vz = Math.sin(state.launchAimAngle) * launchSpeed;
-  p.rpm = Math.min(p.maxRpm, Math.max(p.rpm * 0.9, p.maxRpm * startRpmRatio));
+  p.rpm = (state.carryRpm === undefined ? p.maxRpm : p.rpm) * startRpmRatio;
+  p.momentum = perfect ? 0.5 : 0.1;
   if (perfect) {
     p.whipBoostTimer = 1.6;
     state.matchScore += 350;
-    state.save.perfectLaunches += 1;
+    if (state.mode !== 'practice') state.save.perfectLaunches += 1;
   }
 
   state.whipVisualTimer = 0.45;
@@ -1117,7 +1272,7 @@ function executeLaunch(state: GasingState): void {
   state.enzoLineTimer = 3.2;
   if (perfect) {
     state.bannerText = 'PERFECT WHIP!';
-    state.bannerSubtext = '+100% Spin Surge';
+    state.bannerSubtext = 'Half a bar of momentum banked';
     state.bannerTimer = 1.25;
   }
   pushEvent(state, {
@@ -1130,165 +1285,105 @@ function executeLaunch(state: GasingState): void {
     isPlayer: true,
     label: perfect ? 'PERFECT WHIP!' : 'LAUNCH!',
   });
-  if (perfect || state.arena.hazard === 'gong') {
+  if (perfect) {
     spawnShockwave(state, p.x, p.z, 6.2, 11.5, perfect ? 1.1 : 0.6, true, stats.core.glowColor);
   }
 }
 
-function triggerPlayerDash(state: GasingState, input: InputState): void {
-  const p = state.player;
-  if (p.dashCd > 0 || p.staggerTimer > 0 || !p.alive || p.ringOut) return;
-  const stats = computeLoadoutStats(state.activeLoadout);
-
-  let dx = input.steerX;
-  let dz = input.steerZ;
-  const mag = Math.hypot(dx, dz);
-  if (mag > 0.12) {
-    dx /= mag;
-    dz /= mag;
-  } else {
-    // Smart default: dash toward nearest living rival!
-    const target = findNearestLivingRival(state, p.x, p.z);
-    if (target) {
-      const tx = target.x - p.x;
-      const tz = target.z - p.z;
-      const dist = Math.hypot(tx, tz) || 1;
-      dx = tx / dist;
-      dz = tz / dist;
-    } else {
-      const vmag = Math.hypot(p.vx, p.vz) || 1;
-      dx = p.vx / vmag;
-      dz = p.vz / vmag;
+// Both seats use the same actions and exchange rules. Neutral aim normally commits
+// to existing momentum. Assist changes direction only; the timing cost remains.
+function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, dash: boolean, whip: boolean) {
+  if (!top.alive || top.ringOut || top.spinOut) return;
+  const stats = computeLoadoutStats(top);
+  if (
+    dash &&
+    !top.rimTimer &&
+    top.dashCd <= 0 &&
+    top.dashTimer <= 0 &&
+    top.staggerTimer <= 0 &&
+    top.whiffTimer <= 0 &&
+    top.rpm > 40
+  ) {
+    let dx = sx,
+      dz = sz;
+    if (Math.hypot(dx, dz) <= 0.12) {
+      const target =
+        state.aimAssist && (top.isPlayer ? findNearestLivingRival(state, top.x, top.z) : state.player);
+      // Snap only inside a dash's reach. Chaining long-range neutral
+      // presses must not automatically navigate across the whole bowl.
+      const reach = 4.2 + top.momentum;
+      const nearby = target && Math.hypot(target.x - top.x, target.z - top.z) <= reach;
+      dx = nearby ? target.x - top.x : top.vx;
+      dz = nearby ? target.z - top.z : top.vz;
+      if (Math.hypot(dx, dz) < 0.1) {
+        dx = top.isPlayer ? 1 : -1;
+        dz = 0;
+      }
     }
+    const mag = Math.hypot(dx, dz);
+    top.dashX = dx / mag;
+    top.dashZ = dz / mag;
+    top.dashConnected = false;
+    top.dashCharge = top.momentum;
+    top.carveBanked = false;
+    top.momentum = 0;
+    const speed = (13.5 + 3.8 * top.dashCharge) * Math.sqrt(stats.steer);
+    top.vx = top.vx * 0.18 + top.dashX * speed;
+    top.vz = top.vz * 0.18 + top.dashZ * speed;
+    top.rpm -= 40;
+    top.dashTimer = 0.31;
+    top.dashCd = stats.dashCd;
+    state.cameraShake = Math.max(state.cameraShake, 0.18);
   }
-
-  const impulse = (11.5 + (p.crown === 'dragon' ? 2.4 : 0)) * stats.steer;
-  p.vx = p.vx * 0.35 + dx * impulse;
-  p.vz = p.vz * 0.35 + dz * impulse;
-  p.rpm = Math.max(120, p.rpm - 48);
-  p.dashCd = stats.dashCd;
-  p.dashTimer = 0.29;
-  state.cameraShake = Math.max(state.cameraShake, 0.2);
-}
-
-function triggerRivalVersusDash(state: GasingState, top: TopEntity, sx: number, sz: number): void {
-  if (top.dashCd > 0 || top.staggerTimer > 0 || !top.alive || top.ringOut) return;
-  const stats = computeLoadoutStats({ crown: top.crown, core: top.core, tip: top.tip });
-  let dx = sx;
-  let dz = sz;
-  const mag = Math.hypot(dx, dz);
-  if (mag > 0.12) {
-    dx /= mag;
-    dz /= mag;
+  if (!whip || top.whipCd > 0) return;
+  const run = state.mode === 'endless' ? state.endless : null;
+  const r = Math.hypot(top.x, top.z) || 1;
+  const outward = (top.x * top.vx + top.z * top.vz) / r;
+  const save = r > state.arena.bowlRadius * 0.72 && (outward > 0.6 || r > state.arena.bowlRadius * 0.85);
+  const refill = (save ? 210 : 90) + (run?.whipBonus ?? 0) + (state.dailyModifier?.whipBoostBonus ?? 0);
+  top.rpm = Math.min(top.maxRpm, top.rpm + refill);
+  top.staggerTimer = top.whiffTimer = 0;
+  top.precession *= 0.18;
+  top.whipCd = stats.whipCd * (run?.whipCdMult ?? 1);
+  top.whipBoostTimer = 0.85;
+  if (save) {
+    if (top.rimTimer > 0) {
+      top.rimTimer = 0;
+      state.bannerText = 'SAVED BY A THREAD!';
+      state.bannerSubtext = '';
+      state.bannerTimer = 0.88;
+    }
+    top.vx = (-top.x / r) * 11.2 + top.vx * 0.12;
+    top.vz = (-top.z / r) * 11.2 + top.vz * 0.12;
+    top.invulnTimer = 0.22;
+    if (top.dashTimer > 0) top.dashConnected = true;
   } else {
-    const tx = state.player.x - top.x;
-    const tz = state.player.z - top.z;
-    const d = Math.hypot(tx, tz) || 1;
-    dx = tx / d;
-    dz = tz / d;
+    const v = Math.hypot(top.vx, top.vz);
+    top.vx += (v > 1 ? top.vx / v : -top.z / r) * 4.8;
+    top.vz += (v > 1 ? top.vz / v : top.x / r) * 4.8;
   }
-  const impulse = (11.5 + (top.crown === 'dragon' ? 2.4 : 0)) * stats.steer;
-  top.vx = top.vx * 0.35 + dx * impulse;
-  top.vz = top.vz * 0.35 + dz * impulse;
-  top.rpm = Math.max(120, top.rpm - 48);
-  top.dashCd = stats.dashCd;
-  top.dashTimer = 0.29;
-  state.cameraShake = Math.max(state.cameraShake, 0.2);
-}
-
-function triggerRivalVersusWhip(state: GasingState, top: TopEntity): void {
-  if (top.whipCd > 0 || !top.alive || top.ringOut) return;
-  const stats = computeLoadoutStats({ crown: top.crown, core: top.core, tip: top.tip });
-  const r = Math.hypot(top.x, top.z);
-  const outwardDot = r > 0.01 ? (top.x * top.vx + top.z * top.vz) / r : 0;
-  const isDangerRim = r > state.arena.bowlRadius * 0.72 && (outwardDot > 0.6 || r > state.arena.bowlRadius * 0.85);
-  top.rpm = Math.min(top.maxRpm, top.rpm + 225);
-  top.staggerTimer = 0;
-  top.wobble *= 0.25;
-  top.whipCd = stats.whipCd;
-  top.whipBoostTimer = 0.75;
-  if (isDangerRim) {
-    const inv = 1 / (r || 1);
-    top.vx = -top.x * inv * 10.2 + top.vx * 0.2;
-    top.vz = -top.z * inv * 10.2 + top.vz * 0.2;
-  } else {
-    const vmag = Math.hypot(top.vx, top.vz) || 1;
-    top.vx += (top.vx / vmag) * 6.4;
-    top.vz += (top.vz / vmag) * 6.4;
+  if (top.isPlayer) {
+    state.whipVisualTimer = 0.44;
+    state.whipVisualMode = save ? 'save' : 'boost';
+    if (save) state.matchWhipSaves++;
+    else state.matchWhipBoosts++;
+    state.enzoLine = save
+      ? state.matchWhipSaves % 2
+        ? 'You owe me a new sleeve, Dora.'
+        : 'I am running out of sleeves.'
+      : state.matchWhipBoosts % 2
+        ? 'Fresh spin! Point that thing away from me!'
+        : 'One more lap on the house!';
+    state.enzoLineTimer = 2;
   }
   pushEvent(state, {
     type: 'whip',
     x: top.x,
     y: top.y,
     z: top.z,
-    intensity: 1.0,
-    label: isDangerRim ? 'P2 WHIP SAVE!' : 'P2 WHIP BOOST!',
-    isPlayer: false,
-  });
-}
-
-function triggerEnzoWhip(state: GasingState): void {
-  const p = state.player;
-  if (p.whipCd > 0 || !p.alive || p.ringOut) return;
-  const stats = computeLoadoutStats(state.activeLoadout);
-  const endless = state.mode === 'endless' ? state.endless : null;
-  const dailyMod = state.dailyModifier;
-
-  const r = Math.hypot(p.x, p.z);
-  const outwardDot = r > 0.01 ? (p.x * p.vx + p.z * p.vz) / r : 0;
-  const isDangerRim = r > state.arena.bowlRadius * 0.72 && (outwardDot > 0.6 || r > state.arena.bowlRadius * 0.85);
-
-  const whipBoost = 225 + (endless ? endless.whipBonus : 0) + (dailyMod ? dailyMod.whipBoostBonus : 0);
-  p.rpm = Math.min(p.maxRpm, p.rpm + whipBoost);
-  p.staggerTimer = 0;
-  p.wobble *= 0.25;
-  p.whipCd = stats.whipCd * (endless ? endless.whipCdMult : 1);
-  p.whipBoostTimer = 0.75;
-  state.whipVisualTimer = 0.44;
-
-  if (isDangerRim) {
-    // Rim-Save Yank! Pull Dora safely back toward center!
-    const inv = 1 / (r || 1);
-    p.vx = -p.x * inv * 10.2 + p.vx * 0.2;
-    p.vz = -p.z * inv * 10.2 + p.vz * 0.2;
-    state.whipVisualMode = 'save';
-    state.matchWhipSaves += 1;
-    state.enzoLine = 'WHOA—caught your spindle! Pull back into the dish, Dora!';
-    state.enzoLineTimer = 2.6;
-  } else {
-    // Orbital Whip-Slingshot Boost!
-    const vmag = Math.hypot(p.vx, p.vz);
-    let tx: number;
-    let tz: number;
-    if (vmag > 1.2) {
-      tx = p.vx / vmag;
-      tz = p.vz / vmag;
-    } else {
-      const target = findNearestLivingRival(state, p.x, p.z);
-      if (target) {
-        const d = Math.hypot(target.x - p.x, target.z - p.z) || 1;
-        tx = (target.x - p.x) / d;
-        tz = (target.z - p.z) / d;
-      } else {
-        tx = -p.z / (r || 1);
-        tz = p.x / (r || 1);
-      }
-    }
-    p.vx += tx * 6.8;
-    p.vz += tz * 6.8;
-    state.whipVisualMode = 'boost';
-    state.enzoLine = 'SNAP-WHIP BOOST! Tear right through ’em!';
-    state.enzoLineTimer = 2.3;
-  }
-
-  pushEvent(state, {
-    type: 'whip',
-    x: p.x,
-    y: p.y,
-    z: p.z,
-    intensity: isDangerRim ? 1.0 : 1.15,
-    label: isDangerRim ? 'WHIP SAVE!' : 'SILK WHIP +RPM!',
-    isPlayer: true,
+    intensity: save ? 1.15 : 1,
+    label: (top.isPlayer ? '' : 'P2 ') + (save ? 'WHIP SAVE!' : 'SILK WHIP!'),
+    isPlayer: top.isPlayer,
   });
 }
 
@@ -1296,7 +1391,7 @@ function findNearestLivingRival(state: GasingState, x: number, z: number): TopEn
   let best: TopEntity | null = null;
   let bestDist = Infinity;
   for (const r of state.rivals) {
-    if (!r.alive || r.ringOut) continue;
+    if (!r.alive || r.ringOut || r.spinOut || r.isDecoy) continue;
     const d = Math.hypot(r.x - x, r.z - z);
     if (d < bestDist) {
       bestDist = d;
@@ -1306,22 +1401,74 @@ function findNearestLivingRival(state: GasingState, x: number, z: number): TopEn
   return best;
 }
 
+function eject(state: GasingState, top: TopEntity, outwardSpeed: number) {
+  const r = Math.hypot(top.x, top.z) || 1;
+  const nx = top.x / r,
+    nz = top.z / r;
+  state.koMethod = 'ringout';
+  // RING OUT!!
+  top.ringOut = true;
+  top.vy = 3.8 + Math.min(4.0, Math.max(0, outwardSpeed * 0.25));
+  top.vx = nx * Math.max(5.5, outwardSpeed * 1.15);
+  top.vz = nz * Math.max(5.5, outwardSpeed * 1.15);
+  state.hitStop = Math.max(state.hitStop, 0.09);
+  state.slowMoTimer = Math.max(state.slowMoTimer, 0.45);
+  state.cameraShake = Math.max(state.cameraShake, 0.9);
+  if (!top.isPlayer && !top.isDecoy) {
+    if (state.mode !== 'practice') state.save.totalRingOuts += 1;
+    state.koMethod = 'ringout';
+    state.matchScore += 650;
+  }
+  pushEvent(state, {
+    type: 'ringout',
+    x: top.x,
+    y: bowlHeightAt(state.arena, top.x, top.z) + 0.4,
+    z: top.z,
+    intensity: 1.5,
+    label: top.isPlayer ? 'RING OUT!' : 'RING-OUT KO!!',
+    isPlayer: top.isPlayer,
+  });
+}
+
 function updateTopPhysics(
   state: GasingState,
   top: TopEntity,
   dt: number,
   steerX: number,
-  steerZ: number
+  steerZ: number,
+  leaning = false
 ): void {
   const arena = state.arena;
   const isPlayer = top.isPlayer;
-  const stats = isPlayer ? computeLoadoutStats(state.activeLoadout) : null;
-  const core = coreById(top.core);
-  const tip = tipById(top.tip);
+  const human = isPlayer || state.mode === 'versus';
+  const stats = computeLoadoutStats(top);
+  const { core, tip } = stats;
   const endless = isPlayer && state.mode === 'endless' ? state.endless : null;
   const dailyMod = state.dailyModifier;
 
   top.dashCd = Math.max(0, top.dashCd - dt);
+  top.pressure = Math.max(0, top.pressure - dt);
+  top.guardTimer = Math.max(0, top.guardTimer - dt);
+  top.whiffTimer = Math.max(0, top.whiffTimer - dt);
+  if (top.dashTimer > 0 && top.dashTimer <= dt && !top.dashConnected && human) {
+    top.rpm = Math.max(0, top.rpm - 90);
+    top.whiffTimer = 0.48;
+    top.precession = Math.min(1, top.precession + 0.45);
+    if (top.build === 'thunder') top.whipCd = Math.max(1.5, top.whipCd + 0.8);
+    if (top.isPlayer) {
+      state.matchWhiffs++;
+      state.comboTimer = state.comboStreak = 0;
+    }
+    pushEvent(state, {
+      type: 'whiff',
+      x: top.x,
+      y: top.y,
+      z: top.z,
+      intensity: 0.55,
+      label: 'MISS −90',
+      isPlayer,
+    });
+  }
   top.dashTimer = Math.max(0, top.dashTimer - dt);
   top.whipCd = Math.max(0, top.whipCd - dt);
   top.whipBoostTimer = Math.max(0, top.whipBoostTimer - dt);
@@ -1358,23 +1505,56 @@ function updateTopPhysics(
     return;
   }
 
+  if (top.rimTimer > 0) {
+    top.rimTimer = Math.max(0, top.rimTimer - dt);
+    top.spinAngle += (top.rpm / 60) * dt;
+    if (!top.rimTimer) eject(state, top, top.rimImpulse);
+    return;
+  }
   const r = Math.hypot(top.x, top.z);
   const invR = r > 0.001 ? 1 / r : 0;
 
   // 1. Concave bowl gravitational pull toward center
-  const slopeMult = (dailyMod ? dailyMod.slopeMult : 1) * (stats ? stats.tip.slopeAccelMult : tip.slopeAccelMult);
+  const slopeMult = (dailyMod ? dailyMod.slopeMult : 1) * tip.slopeAccelMult;
   const slopeForce = arena.bowlDepth * 5.2 * (r / arena.bowlRadius) * slopeMult;
   let ax = -top.x * invR * slopeForce;
   let az = -top.z * invR * slopeForce;
 
-  // 2. Active steering / carving
+  // Bank angular travel around the spindle, not distance in a straight line.
+  // Lean trades stability for grip and a quicker turn. Release to settle the top
+  // before it takes a hit; excess precession diffuses steering and raises recoil.
   const steerMag = Math.hypot(steerX, steerZ);
-  if (steerMag > 0.02 && top.staggerTimer <= 0) {
+  const driving = steerMag > 0.02 && top.staggerTimer <= 0 && top.whiffTimer <= 0 && !top.dashTimer;
+  const leanTarget = leaning && driving ? 1 : 0;
+  top.lean += (leanTarget - top.lean) * Math.min(1, dt * 10);
+  const tangential = (top.x * top.vz - top.z * top.vx) * invR;
+  const carving = driving && r > 2.2 && r < arena.bowlRadius * 0.93 && Math.abs(tangential) > 3.8;
+  const spring = state.bout.modifier === 'spring' ? 1.28 : 1;
+  if (carving) {
+    const bank = Math.min(12, Math.abs(tangential)) * dt * (0.034 + top.lean * 0.054) * spring;
+    if (isPlayer && !top.carveBanked && top.momentum + bank >= 0.65) {
+      state.matchCarves++;
+      top.carveBanked = true;
+    }
+    top.momentum = Math.min(1, top.momentum + bank);
+    if (top.build === 'lotus') top.rpm = Math.min(top.maxRpm, top.rpm + 24 * dt);
+  } else {
+    top.momentum = Math.max(0, top.momentum - dt * 0.12);
+  }
+  const instability = (top.lean * (carving ? 0.46 : 0.21)) / stats.stability - 0.19;
+  top.precession = Math.min(1, Math.max(0, top.precession + instability * dt));
+  if (driving) {
     const sx = steerX / Math.max(1, steerMag);
     const sz = steerZ / Math.max(1, steerMag);
-    const carveAccel = (isPlayer ? 15.8 * (stats?.steer ?? 1) : 12.6) * (top.whipBoostTimer > 0 ? 1.24 : 1);
-    ax += sx * carveAccel;
-    az += sz * carveAccel;
+    const accel =
+      (human ? 18.6 : 12.6) *
+      stats.steer *
+      (top.whipBoostTimer > 0 ? 1.22 : 1) *
+      (1 + top.lean * 0.78) *
+      (1 - 0.26 * top.precession) *
+      spring;
+    ax += sx * accel;
+    az += sz * accel;
   }
 
   // 3. Arena-specific physics fields!
@@ -1384,17 +1564,22 @@ function updateTopPhysics(
   if (arena.hazard === 'whirlpool' && r > 0.6) {
     // Counterclockwise glazed whirlpool current
     const swirl = 5.4 * (1 - Math.min(0.75, r / arena.bowlRadius) * 0.45);
-    ax += (-top.z * invR) * swirl;
-    az += (top.x * invR) * swirl;
-    if (r < 2.5) {
-      top.rpm = Math.min(top.maxRpm, top.rpm + 34 * dt);
+    ax += -top.z * invR * swirl;
+    az += top.x * invR * swirl;
+    if (r < 3.5 && carving) {
+      top.rpm = Math.min(top.maxRpm, top.rpm + 22 * dt);
     }
   } else if (arena.hazard === 'monsoon') {
+    const surge = state.tideTimer < 0.8;
+    const current =
+      (surge ? 16 : 3.5) * (core.hazardResist ? 0.25 : 1) * (state.mode === 'versus' && !isPlayer ? -1 : 1);
+    ax += Math.cos(state.tideAngle) * current;
+    az += Math.sin(state.tideAngle) * current;
     for (const pud of state.puddles) {
       if (Math.hypot(top.x - pud.x, top.z - pud.z) < pud.radius + top.radius * 0.4) {
         if (!core.hazardResist && top.dashTimer <= 0) {
           extraDrag = 1.65;
-          extraRpmDrain += 72;
+          extraRpmDrain += surge ? 85 : 38;
         }
       }
     }
@@ -1403,18 +1588,13 @@ function updateTopPhysics(
     if (r >= 2.3 && r <= 6.2) {
       const ringSpeed = 5.8;
       // Clockwise tangential impulse
-      ax += (top.z * invR) * ringSpeed;
-      az += (-top.x * invR) * ringSpeed;
+      ax += top.z * invR * ringSpeed;
+      az += -top.x * invR * ringSpeed;
       // Riding with the ring builds spin!
-      const align = (top.vx * (top.z * invR) + top.vz * (-top.x * invR));
-      if (align > 1.5) {
-        top.rpm = Math.min(top.maxRpm, top.rpm + 45 * dt);
+      const align = top.vx * (top.z * invR) + top.vz * (-top.x * invR);
+      if (align > 3.8 && carving) {
+        top.rpm = Math.min(top.maxRpm, top.rpm + 21 * dt);
       }
-    }
-    if (state.magnetActive && top.isPlayer) {
-      const pull = 12.5;
-      ax += -top.x * invR * pull;
-      az += -top.z * invR * pull;
     }
   } else if (arena.hazard === 'kiln') {
     for (const vent of state.kilnVents) {
@@ -1438,15 +1618,26 @@ function updateTopPhysics(
     }
   }
 
+  if (state.magnetActive && isPlayer && top.dashTimer <= 0) {
+    const source = state.rivals[0];
+    const dx = source.x - top.x,
+      dz = source.z - top.z;
+    const metal = top.crown === 'astrolabe' || top.core === 'lodestone' || top.tip === 'spike';
+    const force =
+      ((metal ? 24 : top.crown === 'porcelain' ? 10 : 16) * state.polarity) / (Math.hypot(dx, dz) || 1);
+    ax += dx * force;
+    az += dz * force;
+  }
+
   // Integrate velocity with smooth floor drag
-  const baseDrag = 0.92 * tip.dragMult * extraDrag;
+  const baseDrag = (1.05 + top.lean * 0.91) * tip.dragMult * extraDrag;
   top.vx += ax * dt;
   top.vz += az * dt;
   const damp = Math.exp(-baseDrag * dt);
   top.vx *= damp;
   top.vz *= damp;
 
-  const maxSpeed = isPlayer ? 17.5 : 15.8;
+  const maxSpeed = 19;
   const spd = Math.hypot(top.vx, top.vz);
   if (spd > maxSpeed) {
     const s = maxSpeed / spd;
@@ -1456,8 +1647,8 @@ function updateTopPhysics(
 
   // Downhill slope carving converts inward momentum into RPM!
   const inwardVel = r > 0.4 ? -(top.x * top.vx + top.z * top.vz) * invR : 0;
-  if (inwardVel > 1.2 && r > 2.2) {
-    const downhillBonus = inwardVel * 12.5 * (stats ? stats.downhillGain : core.downhillGainMult);
+  if (inwardVel > 1.2 && r > 2.2 && driving) {
+    const downhillBonus = inwardVel * 5.4 * stats.downhillGain;
     top.rpm = Math.min(top.maxRpm, top.rpm + downhillBonus * dt);
   }
 
@@ -1500,7 +1691,7 @@ function updateTopPhysics(
           top.vx -= 1.88 * vn * nx;
           top.vz -= 1.88 * vn * nz;
           b.flash = 0.35;
-          if (tip.bounceRpmGain > 0) {
+          if (tip.bounceRpmGain > 0 && vn < -4 && !top.staggerTimer && (human || carving)) {
             top.rpm = Math.min(top.maxRpm, top.rpm + tip.bounceRpmGain);
           }
           pushEvent(state, {
@@ -1525,39 +1716,46 @@ function updateTopPhysics(
     const nz = top.z / nr;
     const outwardSpeed = top.vx * nx + top.vz * nz;
     const inGap = isInRimGap(arena, angle);
-    const grip = isPlayer ? (stats?.rimGrip ?? 1) : 1.0;
-    const rpmStability = 0.56 + 1.02 * (top.rpm / Math.max(1, top.maxRpm));
-    const phase1Shield = !top.isPlayer && !top.isDecoy && state.mode !== 'versus' && top.aiPhase === 1 && top.rpm > top.maxRpm * 0.58 ? 1.38 : 1.0;
-    const ringOutSpeedThreshold = inGap
-      ? 7.8 * grip * rpmStability * phase1Shield * (top.staggerTimer > 0 ? 0.5 : 1.0)
-      : (12.8 + arena.rimLipHeight * 4.6) * grip * rpmStability * phase1Shield * (top.staggerTimer > 0 ? 0.54 : 1.0);
-
-    if (
-      nr > arena.bowlRadius + 0.55 ||
-      (outwardSpeed > ringOutSpeedThreshold && (inGap || top.staggerTimer > 0 || top.rpm < top.maxRpm * 0.45))
-    ) {
-      // RING OUT!!
-      top.ringOut = true;
-      top.vy = 3.8 + Math.min(4.0, Math.max(0, outwardSpeed * 0.25));
-      top.vx = nx * Math.max(5.5, outwardSpeed * 1.15);
-      top.vz = nz * Math.max(5.5, outwardSpeed * 1.15);
-      state.hitStop = Math.max(state.hitStop, 0.09);
-      state.slowMoTimer = Math.max(state.slowMoTimer, 0.45);
-      state.cameraShake = Math.max(state.cameraShake, 0.9);
-      if (!top.isPlayer && !top.isDecoy) {
-        state.save.totalRingOuts += 1;
-        state.koMethod = 'ringout';
-        state.matchScore += 650;
-      }
+    // Gaps reward lining up a shot. Elsewhere a target must be unstable
+    // first. AI cannot eliminate itself by lunging through a gap at full RPM.
+    const spin = top.rpm / top.maxRpm;
+    const shaken = top.staggerTimer > 0 || top.whiffTimer > 0;
+    const grip =
+      (human ? stats.rimGrip : Math.max(1, stats.rimGrip)) *
+      (top.build === 'debt' ? 0.75 + spin * 0.25 : 1) *
+      (0.85 + spin * 0.62) *
+      (1 - top.precession * 0.32);
+    const threshold = (inGap ? 10.8 : 16.5 + arena.rimLipHeight * 3.2) * grip * (shaken ? 0.82 : 1);
+    const anchored = !human && !top.isDecoy && top.aiPhase < (arena.bossPattern === 'imperial' ? 3 : 2);
+    const protectedBoss = !human && (!shaken || top.armor > 0 || anchored);
+    const cushioned = top.rimShield && outwardSpeed > 7;
+    if (cushioned) {
+      top.rimShield = false;
+      top.staggerTimer = top.whiffTimer = top.precession = 0;
       pushEvent(state, {
-        type: 'ringout',
+        type: 'guard',
         x: top.x,
-        y: bowlHeightAt(arena, top.x, top.z) + 0.4,
+        y: top.y,
         z: top.z,
-        intensity: 1.5,
-        label: top.isPlayer ? 'RING OUT!' : 'RING-OUT KO!!',
-        isPlayer: top.isPlayer,
+        intensity: 1,
+        label: 'BUFFALO GUARD!',
+        isPlayer,
       });
+    }
+    if (anchored && shaken && outwardSpeed > threshold) {
+      pushEvent(state, { type: 'guard', x: top.x, y: top.y, z: top.z, intensity: 0.85, label: 'RIM GUARD' });
+    }
+    if (!cushioned && !protectedBoss && outwardSpeed > threshold && (inGap || shaken || spin < 0.3)) {
+      if (human && top.whipCd <= 0) {
+        // Freeze the skid on the lip for about 380ms in wall time. The save
+        // still costs your whip, so burning it for a boost has real stakes.
+        top.rimTimer = 0.105;
+        top.rimImpulse = outwardSpeed;
+        state.slowMoTimer = 0.4;
+        state.bannerText = (state.mode === 'versus' ? (isPlayer ? 'P1 · ' : 'P2 · ') : '') + 'WHIP NOW!';
+        state.bannerSubtext = 'Last chance to save';
+        state.bannerTimer = 0.45;
+      } else eject(state, top, outwardSpeed);
       return;
     }
 
@@ -1567,10 +1765,10 @@ function updateTopPhysics(
     if (outwardSpeed > 0) {
       top.vx -= 1.68 * outwardSpeed * nx;
       top.vz -= 1.68 * outwardSpeed * nz;
-      if (tip.bounceRpmGain > 0 && outwardSpeed > 2.2) {
-        top.rpm = Math.min(top.maxRpm, top.rpm + tip.bounceRpmGain * 0.65);
+      if (cushioned || (tip.bounceRpmGain > 0 && outwardSpeed > 5 && !shaken && (human || carving))) {
+        top.rpm = Math.min(top.maxRpm, top.rpm + tip.bounceRpmGain);
       } else {
-        top.rpm = Math.max(0, top.rpm - outwardSpeed * 5.2);
+        top.rpm = Math.max(0, top.rpm - outwardSpeed * (shaken ? 4.8 : 2.2));
       }
     }
   }
@@ -1579,28 +1777,41 @@ function updateTopPhysics(
 
   // Passive spin decay
   const decayMult =
-    (isPlayer ? (stats?.rpmDecayMult ?? 1) * (endless ? endless.decayMult : 1) : 0.85) *
+    stats.rpmDecayMult *
+    (endless?.decayMult ?? 1) *
+    (state.bout.modifier === 'thin-air' ? 1.6 : 1) *
     (dailyMod ? dailyMod.rpmDecayMult : 1);
-  const passiveDrain = (isPlayer ? 22 : 16) * decayMult + extraRpmDrain;
+  const passiveDrain = (human ? 24 : 13) * decayMult + extraRpmDrain;
   top.rpm = Math.max(0, top.rpm - passiveDrain * dt);
 
   // Visual spin & gyroscopic tilt / wobble
   const angularSpeed = (top.rpm / 60) * 1.45;
   top.spinAngle = (top.spinAngle + angularSpeed * dt) % (Math.PI * 200);
 
-  const stability = isPlayer ? (stats?.stability ?? 1) : 1.0;
+  const stability = stats.stability;
   const lowSpinFactor = top.rpm < 500 ? (500 - top.rpm) / 500 : 0;
-  top.wobble = (lowSpinFactor * 0.55) / stability + (top.staggerTimer > 0 ? 0.35 : 0);
+  top.wobble = top.precession * 0.34 + (lowSpinFactor * 0.55) / stability + (top.staggerTimer > 0 ? 0.35 : 0);
 
-  const targetTiltX = (top.vz * 0.032) + Math.sin(state.elapsed * 11 + top.spinAngle * 0.05) * top.wobble;
-  const targetTiltZ = (-top.vx * 0.032) + Math.cos(state.elapsed * 11 + top.spinAngle * 0.05) * top.wobble;
+  const targetTiltX =
+    top.vz * (0.026 + top.lean * 0.015) + Math.sin(state.elapsed * 11 + top.spinAngle * 0.05) * top.wobble;
+  const targetTiltZ =
+    -top.vx * (0.026 + top.lean * 0.015) + Math.cos(state.elapsed * 11 + top.spinAngle * 0.05) * top.wobble;
   top.tiltX += (targetTiltX - top.tiltX) * Math.min(1, dt * 10);
   top.tiltZ += (targetTiltZ - top.tiltZ) * Math.min(1, dt * 10);
+}
 
+// Resolve all damage sources simultaneously, including post-physics waves.
+// Imperial transitions cannot be skipped even by a fully blessed Endless build.
+function checkSpin(state: GasingState, top: TopEntity) {
+  if (!top.alive || top.ringOut || top.spinOut) return;
+  if (!top.isPlayer && state.mode !== 'versus' && state.arena.bossPattern === 'imperial' && top.aiPhase < 3) {
+    top.rpm = Math.max(top.rpm, top.maxRpm * (top.aiPhase === 1 ? 0.66 : 0.33));
+  }
   // Spin-out KO!
   if (top.rpm <= 1) {
     top.rpm = 0;
     top.spinOut = true;
+    if (!top.isDecoy) state.koMethod = 'spinout';
     state.hitStop = Math.max(state.hitStop, 0.07);
     state.slowMoTimer = Math.max(state.slowMoTimer, 0.32);
     state.cameraShake = Math.max(state.cameraShake, 0.65);
@@ -1620,8 +1831,186 @@ function updateTopPhysics(
   }
 }
 
+export function counterWindow(top: TopEntity): boolean {
+  if (!top.alive || top.ringOut || top.spinOut || top.isDecoy || top.staggerTimer > 0 || top.guardTimer > 0)
+    return false;
+  return (top.aiState === 'windup' && top.aiTimer <= 0.23) || (top.aiState === 'lunge' && top.aiTimer >= 0.4);
+}
+
+function recover(boss: TopEntity, seconds: number) {
+  boss.aiState = 'recover';
+  boss.aiTimer = seconds;
+  boss.dashTimer = boss.guardTimer = boss.telegraphTimer = 0;
+  boss.telegraphKind = 'none';
+}
+
+function heatArmor(state: GasingState, boss: TopEntity) {
+  return state.arena.bossPattern === 'kilnwave' || (state.arena.bossPattern === 'imperial' && boss.aiPhase === 3);
+}
+
+function overheat(state: GasingState, boss: TopEntity) {
+  recover(boss, 1.8);
+  boss.heat = 1;
+  boss.precession = 1;
+  pushEvent(state, { type: 'break', x: boss.x, y: boss.y, z: boss.z, intensity: 1.25, label: 'OVERHEATED!' });
+}
+
+function saveCombo(state: GasingState) {
+  state.comboStreak++;
+  state.comboTimer = 4.2;
+  state.bestMatchCombo = Math.max(state.comboStreak, state.bestMatchCombo);
+  if (state.mode !== 'practice') state.save.bestCombo = Math.max(state.save.bestCombo, state.comboStreak);
+  if (state.comboStreak >= 3) state.matchScore += state.comboStreak * 45;
+}
+
+// Effective damage scales independently of a master's gear. Squall and
+// Kiln use low-grip tips and are vulnerable at the rim; the twins split
+// incoming and outgoing pressure across two separate spindles.
+const DAMAGE_SCALE: Record<ArenaSpec['bossPattern'], number> = {
+  mortar: 0.79,
+  decoy: 0.58,
+  squall: 0.47,
+  magnet: 0.92,
+  kilnwave: 0.58,
+  twins: 0.88,
+  imperial: 0.49,
+};
+
+// Resolve a strike from a snapshot. Both sides must see the same pre-hit
+// velocities, boost timers, lean, armour and RPM, even for simultaneous dashes.
+function strike(state: GasingState, from: TopEntity, to: TopEntity, nx: number, nz: number, speed: number) {
+  const human = from.isPlayer || state.mode === 'versus';
+  const vsAI = to !== state.player && state.mode !== 'versus';
+  const gear = computeLoadoutStats(from);
+  const run = from.isPlayer && state.mode === 'endless' ? state.endless : null;
+  const facing = from.dashX * nx + from.dashZ * nz;
+  const dashing = from.dashTimer > 0 && facing > 0.6;
+  const carve = dashing && from.dashCharge >= 0.65;
+  const counter = vsAI && dashing && facing > 0.73 && counterWindow(to);
+  const guard = vsAI && to.guardTimer > 0 && !carve;
+  const committed = !human && from.aiState === 'lunge';
+  const pressing = from.vx * nx + from.vz * nz;
+  const active = dashing || committed || (from.whipBoostTimer > 0 && pressing > 4);
+  const open = to.staggerTimer > 0 || to.whiffTimer > 0 || to.heat === 1;
+  const force = Math.min(20, speed);
+  const boosted = (from.blazeTimer > 0 ? 1.24 : 1) * (from.whipBoostTimer > 0 ? 1.12 : 1);
+  const debt = from.build === 'debt' ? 1 + 0.55 * (1 - from.rpm / from.maxRpm) : 1;
+  const charged = dashing ? 1 + 0.5 * from.dashCharge : 1;
+  // Fast but badly aimed impacts deflect; only an aligned spindle drives through.
+  const base = counter
+    ? 185 + force * 3 + (run?.counterBonus ?? 0)
+    : committed
+      ? 105 + force * 4
+      : dashing
+        ? 42 + force * 2.8
+        : 12 + Math.max(0, pressing) * 2.3 + force * 0.75;
+  const plating = vsAI && (to.armor > 0 || (heatArmor(state, to) && to.heat < 1));
+  const pierce = counter || carve;
+  const braced = vsAI && (to.aiState === 'windup' || to.aiState === 'special');
+  const resistance = guard ? 0.05 : plating ? (pierce ? 0.72 : 0.32) : braced && !pierce ? 0.38 : 1;
+  const resilience = vsAI
+    ? DAMAGE_SCALE[state.arena.bossPattern]
+    : !human && state.arena.bossPattern === 'twins'
+      ? 0.86
+      : 1;
+  const damage =
+    (base *
+      resilience *
+      charged *
+      boosted *
+      debt *
+      (run?.stealMult ?? 1) *
+      gear.clashSteal *
+      (open ? 1.34 : 1) *
+      (1 + to.precession * 0.36) *
+      resistance) /
+    Math.sqrt(crownById(to.crown).stabilityBonus);
+  const power =
+    (committed ? 4.8 : counter ? 8.6 : dashing ? 4.2 : 0) *
+    gear.knockback *
+    (run?.knockbackMult ?? 1) *
+    boosted *
+    charged *
+    (1 + to.precession * 0.28);
+  const ghost = from.build === 'ghost' && dashing && facing < 0.94;
+  const steal =
+    active && !guard && human ? Math.min(88, damage * 0.22) + (counter ? 95 : 0) + (ghost ? 60 : 0) : 0;
+  return { damage, power, steal, active, dashing, carve, counter, guard, committed, gear };
+}
+
+type Strike = ReturnType<typeof strike>;
+
+function applyHit(
+  state: GasingState,
+  top: TopEntity,
+  opponent: TopEntity,
+  own: Strike,
+  incoming: Strike,
+  nx: number,
+  nz: number,
+  impulse: number
+) {
+  const isCPU = !top.isPlayer && state.mode !== 'versus';
+  const deflect = own.counter || incoming.guard;
+  const blocked = own.guard || incoming.counter;
+  const mult = (state.dailyModifier?.knockbackMult ?? 1) * (state.bout.modifier === 'brass' ? 1.28 : 1);
+  const ram = ((impulse + incoming.power + (blocked ? 6 : 0)) * mult) / top.mass;
+  // Retain tangent speed on a glancing hit. A parry eliminates most recoil.
+  const push = deflect ? ram * 0.46 : ram * (own.dashing && !blocked ? 0.82 : 1);
+  top.vx -= nx * push;
+  top.vz -= nz * push;
+  const loss = deflect ? 0 : (incoming.damage + (blocked ? 90 : 0)) * (own.dashing && !blocked ? 0.48 : 1);
+  top.rpm = Math.min(top.maxRpm, Math.max(0, top.rpm + own.steal - loss));
+  top.invulnTimer = 0.24;
+  top.clashCount++;
+  if (own.dashing || own.committed) top.dashConnected = true;
+  if (own.counter && top.build === 'thunder') top.dashCd = top.dashTimer = 0;
+  if (isCPU && incoming.dashing && !incoming.carve && !incoming.counter) {
+    // After two rushed attacks in succession, telegraph a guard. A carved
+    // attack can break through; waiting it out leaves the next lunge open.
+    if (top.pressure > 0 && top.aiState === 'orbit') top.guardTimer = 1.48;
+    top.pressure = 1.76;
+  }
+  const braced = isCPU && (top.aiState === 'windup' || top.aiState === 'special');
+  if (blocked || (incoming.active && !deflect && !own.dashing && (!braced || incoming.counter))) {
+    top.staggerTimer = incoming.counter ? 1.18 : blocked ? 0.64 : incoming.carve ? 0.56 : 0.27;
+    top.precession = Math.min(1, top.precession + (blocked || incoming.carve ? 0.55 : 0.23));
+    if (isCPU) {
+      if (heatArmor(state, top) && incoming.counter) overheat(state, top);
+      else if (top.heat !== 1 && (incoming.counter || incoming.carve)) recover(top, top.staggerTimer + 0.28);
+    }
+  }
+  if (isCPU && incoming.dashing && !incoming.guard && top.armor > 0) {
+    top.armor = Math.max(0, top.armor - (incoming.carve || incoming.counter ? 2 : 1));
+    state.matchBreaks++;
+    pushEvent(state, {
+      type: 'break',
+      x: top.x,
+      y: top.y,
+      z: top.z,
+      intensity: 1.15,
+      label: top.armor ? 'PLATE CRACKED' : 'CORE EXPOSED!',
+    });
+  }
+  const core = own.gear.core;
+  if (own.active) top.activeHits++;
+  if (core.clashShockwaveEvery && own.active && top.activeHits % core.clashShockwaveEvery === 0) {
+    spawnShockwave(
+      state,
+      (top.x + opponent.x) / 2,
+      (top.z + opponent.z) / 2,
+      7.2,
+      13.5,
+      1.25,
+      !isCPU,
+      core.glowColor,
+      top.id
+    );
+  }
+}
+
 function resolveTopCollision(state: GasingState, a: TopEntity, b: TopEntity): void {
-  if (!a.alive || !b.alive || a.ringOut || b.ringOut || a.spinOut || b.spinOut) return;
+  if (a.rimTimer || b.rimTimer || !a.alive || !b.alive || a.ringOut || b.ringOut || a.spinOut || b.spinOut) return;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const dist = Math.hypot(dx, dz);
@@ -1643,7 +2032,9 @@ function resolveTopCollision(state: GasingState, a: TopEntity, b: TopEntity): vo
     const player = a.isPlayer ? a : b;
     decoy.alive = false;
     decoy.rpm = 0;
-    player.rpm = Math.min(player.maxRpm, player.rpm + 145);
+    player.dashConnected = true;
+    player.rpm = Math.min(player.maxRpm, player.rpm + 85);
+    state.matchMirrors++;
     state.matchScore += 180;
     state.cameraShake = Math.max(state.cameraShake, 0.32);
     pushEvent(state, {
@@ -1652,165 +2043,83 @@ function resolveTopCollision(state: GasingState, a: TopEntity, b: TopEntity): vo
       y: decoy.y + 0.4,
       z: decoy.z,
       intensity: 0.9,
-      label: 'MIRROR SHATTER +145 RPM!',
+      label: 'MIRROR SHATTER +85 RPM!',
       isPlayer: true,
     });
     return;
   }
 
-  const rvx = b.vx - a.vx;
-  const rvz = b.vz - a.vz;
-  const relNormal = rvx * nx + rvz * nz;
-  if (relNormal > 0) return;
-
-  const playerInvolved = a.isPlayer || b.isPlayer;
-  const player = a.isPlayer ? a : b.isPlayer ? b : null;
-  const rival = a.isPlayer ? b : b.isPlayer ? a : null;
-
-  const pStats = player ? computeLoadoutStats(state.activeLoadout) : null;
-  const endless = player && state.mode === 'endless' ? state.endless : null;
-  const dailyMod = state.dailyModifier;
-
-  // Check CLANG COUNTER! Player dashing into a telegraphing/lunging boss!
-  const isCounter = Boolean(
-    player &&
-      rival &&
-      player.dashTimer > 0 &&
-      (rival.aiState === 'windup' || rival.aiState === 'lunge' || rival.telegraphTimer > 0)
-  );
-
-  // Compute directional attack power
-  const aPower =
-    (a.dashTimer > 0 ? 1.55 : 1.0) *
-    (a.whipBoostTimer > 0 ? 1.25 : 1.0) *
-    (a.blazeTimer > 0 ? 1.4 : 1.0) *
-    (a.isPlayer && pStats ? pStats.knockback * (endless ? endless.knockbackMult : 1) : 1.0) *
-    (0.75 + 0.45 * (a.rpm / Math.max(1, a.maxRpm)));
-
-  const bPower =
-    (b.dashTimer > 0 ? 1.55 : 1.0) *
-    (b.whipBoostTimer > 0 ? 1.25 : 1.0) *
-    (b.blazeTimer > 0 ? 1.4 : 1.0) *
-    (b.isPlayer && pStats ? pStats.knockback * (endless ? endless.knockbackMult : 1) : 1.0) *
-    (0.75 + 0.45 * (b.rpm / Math.max(1, b.maxRpm)));
-
-  const impactSpeed = Math.max(4.5, -relNormal);
-  const knockMult = dailyMod ? dailyMod.knockbackMult : 1;
-  const restitution = isCounter ? 1.38 : 1.12;
-  const baseJ = (-(1 + restitution) * Math.min(-3.8, relNormal)) / (1 / a.mass + 1 / b.mass);
-
-  const pushOnA = (baseJ / a.mass) * (bPower / Math.max(0.6, aPower)) * knockMult * (isCounter && a.isPlayer ? 0.42 : 1);
-  const pushOnB = (baseJ / b.mass) * (aPower / Math.max(0.6, bPower)) * knockMult * (isCounter && b.isPlayer ? 0.42 : 1);
-
-  const maxPush = isCounter ? 16.5 : 12.2;
-  a.vx -= nx * Math.min(maxPush, pushOnA * (isCounter && !a.isPlayer ? 1.55 : 1));
-  a.vz -= nz * Math.min(maxPush, pushOnA * (isCounter && !a.isPlayer ? 1.55 : 1));
-  b.vx += nx * Math.min(maxPush, pushOnB * (isCounter && !b.isPlayer ? 1.55 : 1));
-  b.vz += nz * Math.min(maxPush, pushOnB * (isCounter && !b.isPlayer ? 1.55 : 1));
-
-  // RPM damage & steal!
-  if (player && rival && pStats) {
-    const stealMult = pStats.clashSteal * (endless ? endless.stealMult : 1);
-    if (isCounter) {
-      const dmg = (260 + impactSpeed * 10) * stealMult + (endless ? endless.counterBonus : 0);
-      rival.rpm = Math.max(0, rival.rpm - dmg);
-      rival.staggerTimer = 1.45;
-      rival.invulnTimer = 0.28;
-      rival.aiState = 'recover';
-      rival.aiTimer = 1.4;
-      rival.telegraphKind = 'none';
-      rival.telegraphTimer = 0;
-      player.rpm = Math.min(player.maxRpm, player.rpm + 210 + (endless ? endless.counterBonus * 0.5 : 0));
-      player.invulnTimer = 0.3;
-      state.matchCounters += 1;
-      state.save.totalCounters += 1;
-      state.matchScore += 420;
-      state.hitStop = 0.105;
-      state.slowMoTimer = 0.26;
-      state.cameraShake = 0.82;
-      state.bannerText = 'CLANG COUNTER!!';
-      state.bannerSubtext = `Staggered ${state.arena.bossName}!`;
-      state.bannerTimer = 1.15;
-      state.enzoLine = 'WHAT A CLANG COUNTER!! Send ’em over the rim, Dora!';
-      state.enzoLineTimer = 2.6;
-    } else if (rival.invulnTimer <= 0) {
-      const pDmg =
-        player.invulnTimer > 0
-          ? 0
-          : Math.max(
-              24,
-              (52 + impactSpeed * 6.2) *
-                (rival.aiState === 'lunge' ? 1.85 : 1.05) *
-                (player.dashTimer > 0 ? 0.42 : 1.15)
-            );
-      const rDmg = Math.max(
-        18,
-        (player.dashTimer > 0 || player.whipBoostTimer > 0
-          ? (78 + impactSpeed * 7.2) * (player.dashTimer > 0 ? 1.35 : 1.12)
-          : (24 + impactSpeed * 2.6) * (rival.aiState === 'lunge' ? 0.45 : 0.72)) *
-          (player.blazeTimer > 0 ? 1.38 : 1.0) *
-          stealMult
-      );
-      player.rpm = Math.max(0, player.rpm - pDmg);
-      rival.rpm = Math.max(0, rival.rpm - rDmg);
-      rival.invulnTimer = 0.24;
-      player.invulnTimer = 0.2;
-      const stolen = Math.min(95, rDmg * 0.34 * stealMult);
-      if (player.dashTimer > 0 || player.whipBoostTimer > 0) {
-        player.rpm = Math.min(player.maxRpm, player.rpm + stolen);
-      }
-      if (player.dashTimer > 0 && impactSpeed > 8.5) {
-        rival.staggerTimer = Math.max(rival.staggerTimer, 0.42);
-      }
-      state.hitStop = Math.max(state.hitStop, impactSpeed > 9 ? 0.055 : 0.032);
-      state.cameraShake = Math.max(state.cameraShake, Math.min(0.65, impactSpeed / 18));
-      state.matchScore += Math.round(rDmg * 0.8);
-    }
-
-    // Combo Clash Streak! Consecutive active hits build a fiery multiplier!
-    if (isCounter || player.dashTimer > 0 || player.whipBoostTimer > 0) {
-      state.comboStreak += 1;
-      state.comboTimer = 4.2;
-      if (state.comboStreak > state.bestMatchCombo) state.bestMatchCombo = state.comboStreak;
-      if (state.comboStreak > state.save.bestCombo) state.save.bestCombo = state.comboStreak;
-      if (state.comboStreak >= 3) {
-        state.matchScore += state.comboStreak * 45;
-      }
-    }
-
-    player.clashCount += 1;
-    state.matchClashes += 1;
-    state.save.totalClashes += 1;
-
-    // Ember Resonance Core: every 3rd clash triggers a golden gong shockwave!
-    if (pStats.core.clashShockwaveEvery > 0 && player.clashCount % pStats.core.clashShockwaveEvery === 0) {
-      spawnShockwave(state, (a.x + b.x) * 0.5, (a.z + b.z) * 0.5, 7.2, 13.5, 1.35, true, pStats.core.glowColor);
-    }
+  const speed = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+  if (speed <= 0) return;
+  const impulse = (1.68 * Math.max(3.5, speed)) / (1 / a.mass + 1 / b.mass);
+  if (!a.isPlayer || a.invulnTimer > 0 || b.invulnTimer > 0 || speed < 1.2) {
+    a.vx -= (nx * impulse) / a.mass;
+    a.vz -= (nz * impulse) / a.mass;
+    b.vx += (nx * impulse) / b.mass;
+    b.vz += (nz * impulse) / b.mass;
+    return;
   }
+  const first = strike(state, a, b, nx, nz, speed);
+  const second = strike(state, b, a, -nx, -nz, speed);
+  if (first.active && b.heat === 1) state.matchOverheats++;
+  applyHit(state, a, b, first, second, nx, nz, impulse);
+  applyHit(state, b, a, second, first, -nx, -nz, impulse);
 
-  const mx = (a.x + b.x) * 0.5;
-  const mz = (a.z + b.z) * 0.5;
+  const mx = (a.x + b.x) / 2,
+    mz = (a.z + b.z) / 2;
   const my = bowlHeightAt(state.arena, mx, mz) + 0.45;
-
-  // Arena 7 Floating Gong rings on EVERY solid clash!
-  if (state.arena.hazard === 'gong' && impactSpeed > 4.2) {
-    spawnShockwave(state, mx, mz, state.arena.bowlRadius * 0.95, 10.5, isCounter ? 1.5 : 1.0, true, 0xffd257);
-    pushEvent(state, { type: 'gongwave', x: mx, y: my, z: mz, intensity: isCounter ? 1.4 : 0.9 });
+  if (first.active && !first.guard) {
+    saveCombo(state);
+    if (first.carve) state.matchCarveHits++;
+    if (state.tideTimer < 0.8) state.matchSurges++;
   }
-
-  // Scatter collectible golden Spin Sparks on hard clashes
-  if (playerInvolved && impactSpeed > 5.2) {
-    spawnSparks(state, mx, mz, isCounter ? 5 : 3, isCounter ? 0xffe066 : 0xffaa44);
+  state.matchClashes++;
+  if (state.mode !== 'practice') state.save.totalClashes++;
+  state.matchScore += Math.round(first.damage * 0.8);
+  if (first.counter) {
+    state.matchCounters++;
+    if (state.mode !== 'practice') state.save.totalCounters++;
+    state.matchScore += 420;
+    state.slowMoTimer = 0.26;
+    state.bannerText = 'CLANG COUNTER!';
+    state.bannerSubtext = a.build === 'thunder' ? 'Thunder Needle · dash reset!' : 'Staggered · strike again!';
+    state.bannerTimer = 0.95;
+    state.enzoLine = [
+      'Heard that one from the next postcode!',
+      'I felt that in both whiskers.',
+      'The neighbours are keeping score now.',
+      'Do it again. I blinked.',
+    ][(state.matchCounters - 1) % 4];
+    state.enzoLineTimer = 2.2;
   }
-
+  if (first.guard) {
+    state.comboTimer = state.comboStreak = 0;
+    state.enzoLine = 'See the shield? Bank a carve or hold off!';
+    state.enzoLineTimer = 2;
+  }
+  state.hitStop = Math.max(state.hitStop, first.counter ? 0.105 : speed > 9 ? 0.055 : 0.03);
+  state.cameraShake = Math.max(state.cameraShake, first.counter ? 0.82 : Math.min(0.65, speed / 18));
+  if (state.arena.hazard === 'gong' && speed > 4.2) {
+    spawnShockwave(state, mx, mz, state.arena.bowlRadius * 0.95, 10.5, 1, false, 0xffd257, 'gong');
+    pushEvent(state, { type: 'gongwave', x: mx, y: my, z: mz, intensity: first.counter ? 1.4 : 0.9 });
+  }
+  if (speed > 5.2) spawnSparks(state, mx, mz, first.counter ? 4 : 2, first.counter ? 0xffe066 : 0xffaa44);
   pushEvent(state, {
-    type: isCounter ? 'counter' : 'clash',
+    type: first.counter ? 'counter' : first.guard ? 'guard' : 'clash',
     x: mx,
     y: my,
     z: mz,
-    intensity: isCounter ? 1.5 : Math.min(1.25, impactSpeed / 11),
-    label: isCounter ? 'CLANG COUNTER!' : impactSpeed > 10 ? 'HEAVY CLASH!' : undefined,
-    isPlayer: playerInvolved,
+    intensity: first.counter ? 1.5 : Math.min(1.25, speed / 11),
+    label: first.counter
+      ? 'CLANG COUNTER!'
+      : first.guard
+        ? 'PARRIED!'
+        : first.carve || second.carve
+          ? 'CARVE STRIKE!'
+          : speed > 10
+            ? 'HEAVY CLASH!'
+            : undefined,
+    isPlayer: first.active,
   });
 }
 
@@ -1830,61 +2139,81 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
     return { steerX: (tx - boss.x) / d, steerZ: (tz - boss.z) / d };
   }
 
-  // Phase 2 Awakening check (< 52% RPM!)
-  if (boss.aiPhase === 1 && boss.rpm < boss.maxRpm * 0.52) {
-    boss.aiPhase = 2;
-    boss.rpm = Math.min(boss.maxRpm, boss.rpm + boss.maxRpm * 0.12);
-    boss.specialCd = 0.6;
+  const pattern = arena.bossPattern;
+  const imperial = pattern === 'imperial';
+  const { style, difficulty = 1, plus } = state.bout;
+  const dx = player.x - boss.x,
+    dz = player.z - boss.z;
+  const dist = Math.hypot(dx, dz) || 1;
+  const r = Math.hypot(boss.x, boss.z) || 1;
+  const centre = { steerX: -boss.x / r, steerZ: -boss.z / r };
+  const wait = { steerX: 0, steerZ: 0 };
+  const threshold = imperial ? (boss.aiPhase === 1 ? 0.66 : 0.33) : 0.52;
+  const pace =
+    (0.82 + arena.bossAggression * 0.24) *
+    Math.sqrt(difficulty) *
+    (plus ? 1.07 : 1) *
+    (boss.aiPhase === 1 ? 1 : boss.aiPhase === 2 ? 1.1 : 1.2);
+  if (boss.aiPhase < (imperial ? 3 : 2) && boss.rpm <= boss.maxRpm * threshold) {
+    boss.aiPhase = boss.aiPhase === 1 ? 2 : 3;
+    boss.rpm = imperial ? boss.maxRpm * (threshold + 0.09) : boss.rpm + boss.maxRpm * 0.07;
+    boss.specialCd = 0.2;
+    boss.armor = 0;
+    boss.staggerTimer = 0;
+    boss.invulnTimer = 0.52;
+    boss.precession = boss.heat = 0;
+    recover(boss, 0.66);
+    boss.vx = centre.steerX * 6;
+    boss.vz = centre.steerZ * 6;
+    state.magnetActive = state.twinTetherActive = false;
     state.cameraShake = Math.max(state.cameraShake, 0.55);
-    state.bannerText = `${arena.bossName.toUpperCase()} AWAKENS!`;
-    state.bannerSubtext = arena.phase2Line;
-    state.bannerTimer = 2.6;
-    state.enzoLine = 'Watch out, Dora—Phase Two! Time your Dash for a Clang Counter!';
+    state.bannerText = imperial
+      ? boss.aiPhase === 2
+        ? 'II · POLES REVERSED'
+        : 'III · FIRE & BRASS'
+      : arena.bossName.toUpperCase() + ' AWAKENS!';
+    state.bannerSubtext = boss.aiPhase === 3 ? 'Evade his charge · strike the glowing core' : arena.phase2Line;
+    state.bannerTimer = 2.3;
+    state.enzoLine = mechanicHint(state);
     state.enzoLineTimer = 3.2;
-    spawnShockwave(state, boss.x, boss.z, 6.8, 10.0, 1.1, false, boss.accentColor);
+    spawnShockwave(state, boss.x, boss.z, 6.8, 10, 1.1, false, boss.accentColor);
     pushEvent(state, {
       type: 'phase2',
       x: boss.x,
       y: boss.y + 0.5,
       z: boss.z,
       intensity: 1.3,
-      label: 'PHASE II!',
+      label: boss.aiPhase === 2 ? 'PHASE II!' : 'PHASE III!',
       isPlayer: false,
     });
+    return centre;
   }
-
-  if (boss.staggerTimer > 0) {
-    boss.telegraphKind = 'none';
-    boss.telegraphTimer = 0;
-    return { steerX: 0, steerZ: 0 };
-  }
-
+  // Ordinary hitstun pauses movement. It must not refresh a missed
+  // charge's vulnerable window indefinitely through a string of dashes.
+  if (boss.staggerTimer > 0 && boss.heat !== 1) return wait;
   boss.aiTimer -= dt;
-  boss.specialCd -= dt;
-  if (boss.telegraphTimer > 0) {
-    boss.telegraphTimer = Math.max(0, boss.telegraphTimer - dt);
-  }
+  boss.specialCd -= dt * (state.bout.modifier === 'flux' ? 1.55 : 1);
+  boss.telegraphTimer = Math.max(0, boss.telegraphTimer - dt);
+  const sentinel = pattern === 'mortar' || style === 'sentinel';
+  const twin = pattern === 'twins' && state.rivals.find((t) => t !== boss && t.alive && !t.ringOut && !t.spinOut);
+  const magnet = pattern === 'magnet' || (imperial && boss.aiPhase === 2);
+  const fiery = heatArmor(state, boss);
 
-  const dx = player.x - boss.x;
-  const dz = player.z - boss.z;
-  const distToPlayer = Math.hypot(dx, dz) || 1;
-  const aggr = arena.bossAggression * (boss.aiPhase === 2 ? 1.2 : 1.0);
-
-  // Stay away from falling off edge if near rim
-  const bossR = Math.hypot(boss.x, boss.z);
-  if (bossR > arena.bowlRadius * 0.78 && boss.aiState !== 'lunge') {
-    return { steerX: -boss.x / bossR, steerZ: -boss.z / bossR };
-  }
-
-  // Trigger special signature attack!
   if (boss.aiState === 'orbit' && boss.specialCd <= 0) {
-    boss.specialCd = (boss.aiPhase === 2 ? 4.4 : 6.2) / aggr;
-    const pat = arena.bossPattern;
-    if (pat === 'decoy') {
-      const existingDecoys = state.rivals.filter((r) => r.isDecoy && r.alive).length;
+    boss.specialCd = (boss.aiPhase === 1 ? 6.1 : 4.8) / pace;
+    if (pattern === 'decoy') {
+      state.rivals = state.rivals.filter((t) => !t.isDecoy || (t.alive && !t.ringOut && !t.spinOut));
+      const existingDecoys = state.rivals.filter((t) => t.isDecoy).length;
       if (existingDecoys < 2) {
         for (let k = 0; k < 2 - existingDecoys; k++) {
-          const a = nextRand(state) * Math.PI * 2;
+          let a = nextRand(state) * Math.PI * 2;
+          // Avoid dropping a mirror directly on either rider or its sibling.
+          for (let n = 0; n < 8; n++) {
+            const x = Math.cos(a) * 4.5,
+              z = Math.sin(a) * 4.5;
+            if ([player, ...state.rivals].every((t) => Math.hypot(t.x - x, t.z - z) > 2.6)) break;
+            a += Math.PI / 4;
+          }
           const x = Math.cos(a) * 4.5;
           const z = Math.sin(a) * 4.5;
           state.rivals.push({
@@ -1892,6 +2221,7 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
             id: `decoy-${state.nextId++}`,
             name: 'Porcelain Mirror',
             isDecoy: true,
+            armor: 0,
             scale: 0.78,
             radius: 0.7,
             mass: 0.5,
@@ -1911,119 +2241,238 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
         boss.telegraphTimer = 0.65;
         boss.telegraphMax = 0.65;
       }
-    } else if (pat === 'magnet') {
-      state.magnetActive = true;
-      state.magnetTimer = 1.9;
+    } else if (magnet || fiery) {
       boss.aiState = 'special';
-      boss.aiTimer = 1.9;
-      boss.telegraphKind = 'magnet';
-      boss.telegraphTimer = 1.9;
-      boss.telegraphMax = 1.9;
-      return { steerX: -boss.x / (bossR || 1), steerZ: -boss.z / (bossR || 1) };
-    } else if (pat === 'kilnwave' || pat === 'imperial') {
-      boss.aiState = 'special';
-      boss.aiTimer = 1.1;
-      boss.telegraphKind = 'ring';
-      boss.telegraphTimer = 0.85;
-      boss.telegraphMax = 0.85;
-      return { steerX: 0, steerZ: 0 };
-    } else if (pat === 'twins') {
+      boss.aiTimer = magnet ? 2.1 : 1.08;
+      boss.telegraphKind = magnet ? 'magnet' : 'ring';
+      boss.telegraphTimer = boss.telegraphMax = boss.aiTimer;
+      boss.vx *= 0.2;
+      boss.vz *= 0.2;
+      if (magnet) {
+        state.polarity = 1;
+        state.magnetActive = true;
+        state.magnetTimer = boss.aiTimer;
+      } else boss.heat = 0.65;
+      return wait;
+    } else if (twin && boss.twinIndex === 0 && twin.staggerTimer <= 0 && dist > 2.2) {
+      // Both ends hold station. The line is live for the full scissor tell.
       state.twinTetherActive = true;
-      boss.aiState = 'windup';
-      boss.aiTimer = 0.72;
-      boss.telegraphKind = 'scissor';
-      boss.telegraphTimer = 0.72;
-      boss.telegraphMax = 0.72;
-      boss.aiTargetX = player.x;
-      boss.aiTargetZ = player.z;
-      return { steerX: 0, steerZ: 0 };
+      for (const t of [boss, twin]) {
+        t.aiState = 'windup';
+        t.aiTimer = t.telegraphTimer = t.telegraphMax = 1.65;
+        t.telegraphKind = 'scissor';
+        t.aiTargetX = player.x;
+        t.aiTargetZ = player.z;
+        t.guardTimer = 0;
+      }
+      return wait;
+    } else if (pattern === 'squall') {
+      state.tideTimer = 0.76;
+      boss.aiTimer = 0;
     }
   }
-
   if (boss.aiState === 'special') {
+    if (magnet && boss.aiTimer < 0.84) state.polarity = -1;
     if (boss.aiTimer <= 0) {
-      if (arena.bossPattern === 'magnet') {
-        state.magnetActive = false;
-        spawnShockwave(state, boss.x, boss.z, 7.6, 11.5, 1.2, false, 0x9b87ff);
-      } else if (arena.bossPattern === 'kilnwave' || arena.bossPattern === 'imperial') {
-        const rings = boss.aiPhase === 2 ? 2 : 1;
-        for (let i = 0; i < rings; i++) {
-          spawnShockwave(
-            state,
-            boss.x,
-            boss.z,
-            arena.bowlRadius * 0.95,
-            8.2 + i * 3.2,
-            1.2,
-            false,
-            arena.bossPattern === 'imperial' ? 0xffd257 : 0xff6229
-          );
-        }
+      state.magnetActive = false;
+      const rings = fiery && boss.aiPhase > 1 ? 2 : 1;
+      for (let i = 0; i < rings; i++) {
+        spawnShockwave(
+          state,
+          boss.x,
+          boss.z,
+          arena.bowlRadius * 1.42,
+          8.4 + i * 4.2,
+          1.1,
+          false,
+          magnet ? 0x9b87ff : 0xff6229
+        );
       }
       boss.telegraphKind = 'none';
       boss.aiState = 'orbit';
-      boss.aiTimer = 1.3;
+      boss.aiTimer = 0.48;
     }
-    return { steerX: -boss.x / (bossR || 1) * 0.5, steerZ: -boss.z / (bossR || 1) * 0.5 };
+    return { steerX: centre.steerX * 0.45, steerZ: centre.steerZ * 0.45 };
   }
 
   if (boss.aiState === 'orbit') {
-    if (boss.aiTimer <= 0) {
+    if (boss.aiTimer <= 0 || (player.whiffTimer > 0.3 && dist < 6 && !sentinel)) {
+      // The timing varies with stance, pattern and phase. A committed lunge
+      // stops tracking at the flash, so moving perpendicular beats it cleanly.
       boss.aiState = 'windup';
-      const windupDur = boss.aiPhase === 2 ? 0.62 : 0.82;
-      boss.aiTimer = windupDur;
+      const quick = player.whiffTimer > 0.3 || pattern === 'squall' || style === 'hunter';
+      const duration = (quick ? 0.58 : sentinel ? 0.94 : 0.82) / pace;
+      boss.aiTimer = boss.telegraphTimer = boss.telegraphMax = duration;
       boss.telegraphKind = 'lunge';
-      boss.telegraphTimer = windupDur;
-      boss.telegraphMax = windupDur;
-      boss.aiTargetX = player.x + player.vx * 0.22;
-      boss.aiTargetZ = player.z + player.vz * 0.22;
-      return { steerX: 0, steerZ: 0 };
+      boss.aiTargetX = player.x + player.vx * 0.17;
+      boss.aiTargetZ = player.z + player.vz * 0.17;
+      boss.guardTimer = Math.min(duration - 0.31, sentinel ? duration : boss.guardTimer);
+      boss.attackCount++;
+      return wait;
     }
-    // Orbit around player while subtly circling center
-    const orbitDir = boss.twinIndex === 0 ? 1 : -1;
-    const tx = (-dz / distToPlayer) * orbitDir * 0.72 + (dx / distToPlayer) * 0.42;
-    const tz = (dx / distToPlayer) * orbitDir * 0.72 + (dz / distToPlayer) * 0.42;
-    return { steerX: tx, steerZ: tz };
+    if (r > arena.bowlRadius * 0.76) return centre;
+    const direction = (boss.twinIndex === 0 ? 1 : -1) * (style === 'trickster' && boss.attackCount % 2 ? -1 : 1);
+    const orbit = (sentinel ? 0.54 : 0.76) * direction;
+    const chase =
+      style === 'hunter' || player.whiffTimer > 0 || dist > 8 ? 1 : sentinel ? (dist - 5) * 0.22 : 0.44;
+    return { steerX: (dx * chase - dz * orbit) / dist, steerZ: (dz * chase + dx * orbit) / dist };
   }
 
   if (boss.aiState === 'windup') {
-    // Pause & spin up with glowing telegraph ring! (Prime Clang Counter window!)
-    boss.vx *= Math.exp(-5.5 * dt);
-    boss.vz *= Math.exp(-5.5 * dt);
-    boss.aiTargetX = player.x + player.vx * 0.16;
-    boss.aiTargetZ = player.z + player.vz * 0.16;
+    boss.vx *= Math.exp(-6.5 * dt);
+    boss.vz *= Math.exp(-6.5 * dt);
+    if (boss.aiTimer > 0.23) {
+      boss.aiTargetX = player.x + player.vx * 0.22;
+      boss.aiTargetZ = player.z + player.vz * 0.22;
+    }
     if (boss.aiTimer <= 0) {
-      const lx = boss.aiTargetX - boss.x;
-      const lz = boss.aiTargetZ - boss.z;
-      const ld = Math.hypot(lx, lz) || 1;
-      const lungeSpeed = (10.8 + aggr * 3.6) * (arena.bossPattern === 'squall' ? 1.15 : 1.0);
-      boss.vx = (lx / ld) * lungeSpeed;
-      boss.vz = (lz / ld) * lungeSpeed;
-      boss.dashTimer = 0.34;
+      const lx = boss.aiTargetX - boss.x,
+        lz = boss.aiTargetZ - boss.z;
+      const len = Math.hypot(lx, lz) || 1;
+      const speed = (12.8 + 2.4 * pace) * (pattern === 'squall' ? 1.18 : 1);
+      boss.dashX = lx / len;
+      boss.dashZ = lz / len;
+      boss.vx = speed * boss.dashX;
+      boss.vz = speed * boss.dashZ;
+      boss.dashTimer = 0.48;
+      boss.dashConnected = false;
       boss.aiState = 'lunge';
       boss.aiTimer = 0.56;
       boss.telegraphKind = 'lunge';
-      boss.telegraphTimer = 0.35;
+      boss.telegraphTimer = 0.16;
+      if (fiery) boss.heat = 0.88;
     }
-    return { steerX: 0, steerZ: 0 };
+    return wait;
   }
-
   if (boss.aiState === 'lunge') {
     if (boss.aiTimer <= 0) {
-      boss.aiState = 'recover';
-      boss.aiTimer = boss.aiPhase === 2 ? 0.55 : 0.85;
-      boss.telegraphKind = 'none';
-      state.twinTetherActive = false;
+      if (fiery && !boss.dashConnected) overheat(state, boss);
+      else {
+        boss.heat = 0;
+        recover(boss, (boss.dashConnected ? 0.55 : 0.95) / pace);
+      }
     }
-    return { steerX: (dx / distToPlayer) * 0.25, steerZ: (dz / distToPlayer) * 0.25 };
+    return wait;
   }
-
-  // recover
   if (boss.aiTimer <= 0) {
     boss.aiState = 'orbit';
-    boss.aiTimer = (boss.aiPhase === 2 ? 1.15 : 1.65) + nextRand(state) * 0.7;
+    boss.aiTimer = (1.32 + nextRand(state) * 0.52) / pace;
+    boss.heat = 0;
+    if (sentinel || style === 'trickster' || (plus && boss.attackCount % 2 === 1)) {
+      boss.guardTimer = sentinel ? boss.aiTimer * 0.75 : 0.48;
+    }
   }
-  return { steerX: -boss.x / (bossR || 1) * 0.55, steerZ: -boss.z / (bossR || 1) * 0.55 };
+  return centre;
+}
+
+function mechanicHint(state: GasingState) {
+  const boss = state.rivals.find((t) => !t.isDecoy && t.alive && !t.ringOut && !t.spinOut);
+  if (state.mode === 'versus') return 'First to two wins';
+  if (!boss) return '';
+  if (state.twinTetherActive) return 'Dash through the tether!';
+  if (state.magnetActive) return state.polarity === 1 ? 'Pull · steer away' : 'Push · steer inward';
+  if (boss.guardTimer > 0) return 'Guard · bank a carve or wait';
+  if (boss.heat === 1) return 'Core exposed · hit now!';
+  if (state.rivals.some(counterWindow)) return 'Flash! Dash into the strike';
+  if (boss.telegraphKind === 'ring') return 'Dash through the fire rings';
+  if (boss.armor > 0) return 'Crack the plates · ' + boss.armor + ' left';
+  if (boss.staggerTimer > 0) return 'Staggered · drive into a gap';
+  if (state.tideTimer < 0.8)
+    return state.arena.hazard === 'monsoon' ? 'Thunder! Cut across the current' : 'Thunder! Dodge the rush';
+  if (heatArmor(state, boss)) return 'Dodge a charge to expose the core';
+  switch (state.arena.bossPattern) {
+    case 'kilnwave':
+      return 'Dodge a charge to expose the core';
+    case 'mortar':
+      return 'Wait for the flash to counter';
+    case 'decoy':
+      return 'Shatter mirrors for +85 RPM';
+    case 'squall':
+      return state.arena.hazard === 'monsoon' ? 'Stay clear of the puddles' : 'Sidestep the rush';
+    case 'magnet':
+      return state.arena.hazard === 'astrolabe' ? 'Ride the brass ring clockwise' : 'Brace for a magnetic pull';
+    case 'twins':
+      return state.rivals.every((t) => t.alive && !t.ringOut && !t.spinOut)
+        ? 'Cut the tether to stun both'
+        : 'One left · drive them out';
+    case 'imperial':
+      return 'Polarity · brace for reversal';
+  }
+}
+
+// The tether is the segment between the two moving tops. Test both a thin
+// band and frame-to-frame crossings to avoid tunneling at boosted dash speeds.
+function checkTether(state: GasingState, oldX: number, oldZ: number) {
+  if (!state.twinTetherActive) return;
+  const [a, b] = state.rivals;
+  if (!a || !b || [a, b].some((t) => !t.alive || t.ringOut || t.spinOut || t.telegraphKind !== 'scissor')) {
+    state.twinTetherActive = false;
+    return;
+  }
+  const p = state.player;
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const along = ((p.x - a.x) * dx + (p.z - a.z) * dz) / len;
+  const cross = ((p.x - a.x) * dz - (p.z - a.z) * dx) / len;
+  const old = ((oldX - a.x) * dz - (oldZ - a.z) * dx) / len;
+  if (along <= 0.5 || along >= len - 0.5 || (Math.abs(cross) > 0.3 && old * cross > 0)) return;
+  if (p.dashTimer && Math.abs(p.dashX * dz - p.dashZ * dx) / len > 0.3) {
+    state.twinTetherActive = false;
+    for (const t of [a, b]) {
+      recover(t, 2.2);
+      t.staggerTimer = 1.5;
+      t.precession = 0.9;
+      t.rpm = Math.max(0, t.rpm - 130);
+    }
+    p.dashConnected = true;
+    p.dashCd = 0.18;
+    p.invulnTimer = 0.22;
+    state.matchCuts++;
+    p.rpm = Math.min(p.maxRpm, p.rpm + 125);
+    state.matchScore += 500;
+    state.hitStop = 0.09;
+    state.slowMoTimer = 0.18;
+    state.bannerText = 'TETHER CUT!';
+    state.bannerSubtext = 'Both stunned · +125 RPM!';
+    state.bannerTimer = 1.2;
+    pushEvent(state, {
+      type: 'cut',
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      intensity: 1.5,
+      label: 'TETHER CUT!',
+      isPlayer: true,
+    });
+  } else if (p.invulnTimer <= 0 && !p.dashTimer) {
+    p.rpm = Math.max(0, p.rpm - 85);
+    p.invulnTimer = 0.45;
+    p.precession = 0.75;
+    p.vx += (dz / len) * Math.sign(old) * 6;
+    p.vz -= (dx / len) * Math.sign(old) * 6;
+  }
+}
+
+export function starCriteria(state: GasingState): [string, boolean][] {
+  const pattern = state.arena.bossPattern;
+  const medals: Record<ArenaSpec['bossPattern'], [string, number, number]> = {
+    mortar: ['Charged hits', state.matchCarveHits, 3],
+    decoy: ['Mirrors shattered', state.matchMirrors, 5],
+    squall: ['Hits in thunder', state.matchSurges, 4],
+    magnet: ['Charged hits', state.matchCarveHits, 5],
+    kilnwave: ['Overheated core hits', state.matchOverheats, 4],
+    twins: ['Tethers cut', state.matchCuts, 2],
+    imperial: ['Hostile waves dodged', state.matchDodges, 3],
+  };
+  function progress(label: string, value: number, target: number): [string, boolean] {
+    return [label + ' ' + Math.min(value, target) + '/' + target, value >= target];
+  }
+  return [
+    ['Win the duel', state.phase === 'victory'],
+    progress('Clang counters', state.matchCounters, pattern === 'imperial' ? 2 : 1),
+    progress(...medals[pattern]),
+  ];
 }
 
 function finalizeMatch(state: GasingState, won: boolean): void {
@@ -2115,13 +2564,16 @@ function finalizeMatch(state: GasingState, won: boolean): void {
   let shardsEarned = 0;
   let newUnlockText: string | null = null;
 
+  const localRewards = state.mode !== 'practice' && state.mode !== 'career';
   if (won) {
-    save.totalWins += 1;
-    starsEarned = 1;
-    if (elapsed <= 55 || state.matchWhipSaves === 0) starsEarned += 1;
-    if (p.rpm >= p.maxRpm * 0.45 || state.matchCounters >= 2 || state.koMethod === 'ringout') starsEarned += 1;
-    starsEarned = Math.min(3, starsEarned);
-
+    if (state.mode !== 'practice') save.totalWins++;
+    starsEarned =
+      1 +
+      starCriteria(state)
+        .slice(1)
+        .filter(([, achieved]) => achieved).length;
+  }
+  if (won && localRewards) {
     const prevStars = save.arenaStars[arena.index] ?? 0;
     shardsEarned =
       state.mode === 'daily'
@@ -2133,6 +2585,7 @@ function finalizeMatch(state: GasingState, won: boolean): void {
     save.shards += shardsEarned;
 
     if (state.mode === 'campaign') {
+      save.relics[arena.index] = 1;
       if (starsEarned > prevStars) save.arenaStars[arena.index] = starsEarned;
       if (arena.index + 1 >= save.unlockedArenas && save.unlockedArenas < ARENAS.length) {
         save.unlockedArenas = arena.index + 2;
@@ -2148,15 +2601,14 @@ function finalizeMatch(state: GasingState, won: boolean): void {
         }
       }
     }
-  } else {
+  } else if (localRewards) {
     // Consolation Brass Shards so every duel moves you forward!
     shardsEarned = Math.min(25, 8 + state.matchClashes * 2 + state.matchCounters * 5);
     save.shards += shardsEarned;
   }
 
   const totalScore =
-    state.matchScore +
-    (won ? 800 + Math.round(p.rpm * 0.5) + Math.max(0, Math.round((90 - elapsed) * 12)) : 0);
+    state.matchScore + (won ? 800 + Math.round(p.rpm * 0.5) + Math.max(0, Math.round((90 - elapsed) * 12)) : 0);
 
   if (state.mode === 'daily' && state.dailyDateKey && won) {
     const prev = save.dailyBestScores[state.dailyDateKey] ?? 0;
@@ -2183,7 +2635,9 @@ function finalizeMatch(state: GasingState, won: boolean): void {
     newUnlockText,
   };
   state.phase = won ? 'victory' : 'defeat';
-  state.enzoLine = won ? arena.winEnzoLine : 'Dust off the spindle, Dora—we’ll tweak the Forge and take ’em next spin!';
+  state.enzoLine = won
+    ? arena.winEnzoLine
+    : 'Dust off the spindle, Dora—we’ll tweak the Forge and take ’em next spin!';
   state.enzoLineTimer = 6.0;
   pushEvent(state, {
     type: won ? 'victory' : 'defeat',
@@ -2192,6 +2646,23 @@ function finalizeMatch(state: GasingState, won: boolean): void {
     z: p.z,
     intensity: 1.5,
   });
+}
+
+// Preserve the direction at the instant each seat tapped Dash. P2's
+// input during the same freeze must not replace P1's committed aim.
+function mergeActions(pending: InputState | null, input: InputState): InputState {
+  if (!pending) return { ...input };
+  return {
+    ...input,
+    dash: input.dash || pending.dash,
+    whip: input.whip || pending.whip,
+    p2Dash: input.p2Dash || pending.p2Dash,
+    p2Whip: input.p2Whip || pending.p2Whip,
+    steerX: pending.dash ? pending.steerX : input.steerX,
+    steerZ: pending.dash ? pending.steerZ : input.steerZ,
+    p2SteerX: pending.p2Dash ? pending.p2SteerX : input.p2SteerX,
+    p2SteerZ: pending.p2Dash ? pending.p2SteerZ : input.p2SteerZ,
+  };
 }
 
 export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT): void {
@@ -2206,6 +2677,9 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
 
   // Idle title/map/forge ambient spin for background diorama
   if (
+    state.phase === 'career' ||
+    state.phase === 'school' ||
+    state.phase === 'reels' ||
     state.phase === 'title' ||
     state.phase === 'map' ||
     state.phase === 'forge' ||
@@ -2253,9 +2727,12 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
 
   if (state.phase !== 'duel') {
     // Still animate falling/spinning tops slightly on victory/defeat
-    state.player.spinAngle += (state.player.rpm / 60) * dtBase;
-    for (const r of state.rivals) {
+    for (const r of [state.player, ...state.rivals]) {
+      r.spinAngle += (r.rpm / 60) * dtBase;
+      if (r.spinOut) r.tiltX = Math.min(1.3, r.tiltX + dtBase * 4.6);
       if (r.ringOut && r.y > -12) {
+        r.tiltX += 4.2 * dtBase;
+        r.tiltZ += 3.1 * dtBase;
         r.vy -= 24 * dtBase;
         r.x += r.vx * dtBase;
         r.y += r.vy * dtBase;
@@ -2267,10 +2744,17 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
 
   // Hit-stop freeze frame!
   if (state.hitStop > 0) {
+    if (input.dash || input.whip || input.p2Dash || input.p2Whip) {
+      state.buffered = mergeActions(state.buffered, input);
+    }
     state.hitStop = Math.max(0, state.hitStop - dtBase);
     return;
   }
 
+  if (state.buffered) {
+    input = mergeActions(state.buffered, input);
+    state.buffered = null;
+  }
   let dt = dtBase;
   if (state.slowMoTimer > 0) {
     state.slowMoTimer = Math.max(0, state.slowMoTimer - dtBase);
@@ -2278,26 +2762,36 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   }
 
   state.elapsed += dt;
-  state.astrolabeAngle += (state.arena.hazard === 'astrolabe' ? 0.95 : 0.4) * dt;
+  const hazardDt = dt * (state.bout.modifier === 'flux' ? 1.55 : 1);
+  if (state.arena.hazard === 'monsoon' || state.arena.bossPattern === 'squall') {
+    state.tideTimer -= hazardDt;
+    if (state.tideTimer <= 0) {
+      state.tideTimer = 3.8;
+      state.tideAngle += Math.PI * (0.5 + nextRand(state) * 0.95);
+    }
+  }
+  state.astrolabeAngle += (state.arena.hazard === 'astrolabe' ? 0.95 : 0.4) * hazardDt;
   if (state.comboTimer > 0) {
     state.comboTimer = Math.max(0, state.comboTimer - dt);
     if (state.comboTimer === 0) state.comboStreak = 0;
   }
 
   // Coaster cooldowns & Bumper flash decay
-  for (const c of state.coasters) c.cd = Math.max(0, c.cd - dt);
+  for (const c of state.coasters) c.cd = Math.max(0, c.cd - hazardDt);
   for (const b of state.bumpers) b.flash = Math.max(0, b.flash - dt);
 
   // Kiln vent cycling
   if (state.arena.hazard === 'kiln' && state.kilnVents.length > 0) {
-    state.kilnCycleTimer += dt;
+    state.kilnCycleTimer += hazardDt;
     if (state.kilnCycleTimer >= 2.8) {
       state.kilnCycleTimer = 0;
       state.kilnActiveIndex = (state.kilnActiveIndex + 1) % state.kilnVents.length;
     }
     for (let i = 0; i < state.kilnVents.length; i++) {
       state.kilnVents[i].active =
-        i === state.kilnActiveIndex || (state.rivals[0]?.aiPhase === 2 && i === (state.kilnActiveIndex + 2) % state.kilnVents.length);
+        i === state.kilnActiveIndex ||
+        ((state.mode === 'versus' || state.rivals[0]?.aiPhase === 2) &&
+          i === (state.kilnActiveIndex + 2) % state.kilnVents.length);
     }
   }
 
@@ -2308,8 +2802,11 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   }
 
   // Player actions
-  if (input.dash) triggerPlayerDash(state, input);
-  if (input.whip) triggerEnzoWhip(state);
+  const oldX = state.player.x,
+    oldZ = state.player.z;
+  controlTop(state, state.player, input.steerX, input.steerZ, input.dash, input.whip);
+  if (state.mode === 'versus')
+    controlTop(state, state.rivals[0], input.p2SteerX ?? 0, input.p2SteerZ ?? 0, !!input.p2Dash, !!input.p2Whip);
 
   // Update Enzo's position along the wooden rim so he actively tracks Dora!
   const desiredEnzoAngle = Math.atan2(state.player.z, state.player.x);
@@ -2319,20 +2816,19 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   state.enzoAngle += eDiff * Math.min(1, dt * 2.2);
 
   // Update Player & Rival Physics (in Versus mode, Player 2 controls Enzo's rival top directly!)
-  updateTopPhysics(state, state.player, dt, input.steerX, input.steerZ);
+  updateTopPhysics(state, state.player, dt, input.steerX, input.steerZ, input.lean);
   for (const rival of state.rivals) {
     if (state.mode === 'versus' && rival.id === 'enzo-p2') {
       const p2sx = input.p2SteerX ?? 0;
       const p2sz = input.p2SteerZ ?? 0;
-      if (input.p2Dash) triggerRivalVersusDash(state, rival, p2sx, p2sz);
-      if (input.p2Whip) triggerRivalVersusWhip(state, rival);
-      updateTopPhysics(state, rival, dt, p2sx, p2sz);
+      updateTopPhysics(state, rival, dt, p2sx, p2sz, input.p2Lean);
     } else {
       const aiSteer = updateBossAI(state, rival, dt);
       updateTopPhysics(state, rival, dt, aiSteer.steerX, aiSteer.steerZ);
     }
   }
 
+  checkTether(state, oldX, oldZ);
   // Resolve Top-to-Top Collisions
   for (let i = 0; i < state.rivals.length; i++) {
     resolveTopCollision(state, state.player, state.rivals[i]);
@@ -2351,35 +2847,41 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
     }
     const allTops = [state.player, ...state.rivals];
     for (const top of allTops) {
-      if (!top.alive || top.ringOut || sw.hitIds.includes(top.id)) continue;
+      if (top.rimTimer || !top.alive || top.ringOut || sw.hitIds.includes(top.id)) continue;
       const dist = Math.hypot(top.x - sw.x, top.z - sw.z);
       if (Math.abs(dist - sw.radius) < 0.75) {
         sw.hitIds.push(top.id);
         const nx = dist > 0.01 ? (top.x - sw.x) / dist : 1;
         const nz = dist > 0.01 ? (top.z - sw.z) / dist : 0;
-        if (sw.friendly) {
-          if (top.isPlayer) {
-            // Riding a friendly gong wave boosts spin & speed!
-            top.rpm = Math.min(top.maxRpm, top.rpm + 65);
-          } else {
-            top.vx += nx * 7.8 * sw.intensity;
-            top.vz += nz * 7.8 * sw.intensity;
-            top.rpm = Math.max(0, top.rpm - 110 * sw.intensity);
-          }
-        } else if (top.isPlayer && top.dashTimer <= 0 && top.invulnTimer <= 0) {
-          // Hostile ember/imperial shockwave (dash through to dodge!)
-          top.vx += nx * 6.4;
-          top.vz += nz * 6.4;
-          top.rpm = Math.max(0, top.rpm - 95);
-          top.invulnTimer = 0.25;
-          state.cameraShake = Math.max(state.cameraShake, 0.35);
+        const neutral = sw.owner === 'gong';
+        const owned = sw.owner === top.id || (!sw.owner && sw.friendly && top.isPlayer);
+        if (owned || (!neutral && !sw.friendly && !top.isPlayer)) continue;
+        if (top.dashTimer > 0) {
+          top.dashConnected = true;
+          if (top.isPlayer && !neutral) state.matchDodges++;
+          if (!neutral)
+            pushEvent(state, {
+              type: 'dodge',
+              x: top.x,
+              y: top.y,
+              z: top.z,
+              intensity: 0.6,
+              isPlayer: top.isPlayer,
+              label: 'WAVE SLIP!',
+            });
+        } else if (neutral || sw.friendly || top.invulnTimer <= 0) {
+          top.vx += nx * (neutral ? 2.8 : 5.2) * sw.intensity;
+          top.vz += nz * (neutral ? 2.8 : 5.2) * sw.intensity;
+          top.rpm = Math.max(0, top.rpm - (neutral ? 35 : 76) * sw.intensity);
+          top.invulnTimer = Math.max(top.invulnTimer, 0.19);
+          state.cameraShake = Math.max(state.cameraShake, 0.28);
         }
       }
     }
   }
 
   // Update Collectible Spin Sparks
-  const playerCore = coreById(state.activeLoadout.core);
+  const riders = state.mode === 'versus' ? [state.player, state.rivals[0]] : [state.player];
   for (let i = state.sparks.length - 1; i >= 0; i--) {
     const sp = state.sparks[i];
     sp.age += dt;
@@ -2391,37 +2893,65 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
     const sr = Math.hypot(sp.x, sp.z) || 1;
     sp.vx += (-sp.x / sr) * 2.2 * dt;
     sp.vz += (-sp.z / sr) * 2.2 * dt;
-    // Lodestone magnet pull toward Dora!
-    const pdx = state.player.x - sp.x;
-    const pdz = state.player.z - sp.z;
-    const pdist = Math.hypot(pdx, pdz);
-    if (playerCore.magnetSparks && pdist < 5.2 && pdist > 0.01) {
-      sp.vx += (pdx / pdist) * 18 * dt;
-      sp.vz += (pdz / pdist) * 18 * dt;
+    let winner: TopEntity | null = null;
+    let nearest = Infinity;
+    for (const rider of riders) {
+      if (!rider.alive || rider.ringOut || rider.spinOut || rider.rpm <= 0) continue;
+      const dx = rider.x - sp.x,
+        dz = rider.z - sp.z;
+      const dist = Math.hypot(dx, dz);
+      if (coreById(rider.core).magnetSparks && dist < 5.2 && dist > 0.01) {
+        sp.vx += (dx / dist) * 18 * dt;
+        sp.vz += (dz / dist) * 18 * dt;
+      }
+      if (dist < rider.radius + 0.55 && dist <= nearest) {
+        winner = dist === nearest ? null : rider;
+        nearest = dist;
+      }
     }
     sp.vx *= Math.exp(-2.2 * dt);
     sp.vz *= Math.exp(-2.2 * dt);
     sp.x += sp.vx * dt;
     sp.z += sp.vz * dt;
-    if (pdist < state.player.radius + 0.55 && state.player.alive && !state.player.ringOut) {
-      state.player.rpm = Math.min(state.player.maxRpm, state.player.rpm + sp.rpmValue);
-      state.matchScore += 35;
-      pushEvent(state, { type: 'spark', x: sp.x, y: bowlHeightAt(state.arena, sp.x, sp.z) + 0.3, z: sp.z, intensity: 0.5 });
+    if (winner) {
+      winner.rpm = Math.min(winner.maxRpm, winner.rpm + sp.rpmValue);
+      if (winner.isPlayer) state.matchScore += 35;
+      pushEvent(state, {
+        type: 'spark',
+        x: sp.x,
+        y: bowlHeightAt(state.arena, sp.x, sp.z) + 0.3,
+        z: sp.z,
+        intensity: 0.5,
+        isPlayer: winner.isPlayer,
+      });
       state.sparks.splice(i, 1);
     }
   }
 
-  // Check Win / Loss!
-  const anyMainRivalAlive = state.rivals.some((r) => !r.isDecoy && r.alive && !r.ringOut && !r.spinOut);
+  checkSpin(state, state.player);
+  for (const top of state.rivals) checkSpin(state, top);
+  state.signature = mechanicHint(state);
+  const living = state.rivals.filter((r) => !r.isDecoy && r.alive && !r.ringOut && !r.spinOut);
   const playerLost = !state.player.alive || state.player.ringOut || state.player.spinOut;
-
-  if (!anyMainRivalAlive) {
-    // Also shatter remaining decoys cleanly
-    for (const r of state.rivals) {
-      if (r.isDecoy) r.alive = false;
+  const timedOut = !playerLost && living.length > 0 && state.elapsed >= state.clockLimit;
+  if (timedOut) state.koMethod = 'timeout';
+  if (playerLost || !living.length || timedOut) {
+    // The twins share a team spin budget. Ejecting one removes its
+    // remaining RPM from the numerator without shrinking the denominator.
+    const capacity = state.rivals.reduce((sum, t) => sum + (t.isDecoy ? 0 : t.maxRpm), 0);
+    const remaining = living.reduce((sum, t) => sum + t.rpm, 0);
+    const lead = state.player.rpm / state.player.maxRpm - remaining / Math.max(1, capacity);
+    if (state.mode === 'versus' && ((playerLost && !living.length) || (timedOut && Math.abs(lead) < 1e-6))) {
+      restartMatch(state);
+      state.bannerText = 'DRAW · REPLAY ROUND';
+      return;
     }
-    finalizeMatch(state, true);
-  } else if (playerLost) {
-    finalizeMatch(state, false);
+    for (const r of state.rivals) if (r.isDecoy) r.alive = false;
+    const won =
+      !playerLost &&
+      (!living.length ||
+        (lead > 0 &&
+          (state.mode === 'versus' || state.arena.bossPattern !== 'imperial' || living[0].aiPhase === 3)));
+    finalizeMatch(state, won);
   }
 }
