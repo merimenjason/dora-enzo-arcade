@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty-one original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -171,6 +171,7 @@ Listed in arcade-menu order.
 | 159 | Lend Me Your Thunder | `/lend-me-your-thunder` | Chain-lightning action |
 | 160 | Crown of the Gasing | `/crown-of-the-gasing` | 3D spinning-top dueler |
 | 161 | A Nice Quiet Hill | `/nice-quiet-hill` | Town building |
+| 162 | Goldvein | `/goldvein` | Action roguelite |
 
 ## Run
 
@@ -2362,6 +2363,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:hill` checks the rules, every street and that what the screen promises is what happens, in about a minute. `npm run bot:hill` plays every day with new, slow, casual, careless and good players. `npm run test:e2e:hill` plays with a real mouse in a muted browser without a window.
 
 **Docs:** [Guide](docs/nice-quiet-hill.md), [rules](lib/hill-game.ts), [town and streets](lib/hill-town.ts), [days](lib/hill-days.ts) and [page](app/nice-quiet-hill/page.tsx).
+
+### 162 · Goldvein (`/goldvein`)
+
+**Play:** Carve living tunnels through destructible hand-painted earth in Dora & Enzo’s brass auger-pod across four subterranean biomes—Sunlit Banyan Grove, Peranakan Sunken Cistern, Amber Resin Caverns and the Heart of the Clay Dragon—each ending in a painted two-phase boss guardian. Swim through layered soil and glowing jade veins, erupt upward through the turf to trigger a high-speed Breach Surge, then slam back down with a ground-shattering Meteor Slam. Collect 24 Relics across six elemental tags (`Molten Heat`, `Jade Shatter`, `Storm Arc`, `Amber Echo`, `Root Bloom` and `Enzo’s Bell`) to unlock six dramatic Duo Synergy Evolutions (such as *Kiln Geiser*, *Jade Thunderhead* and *Crimson Carillon*), follow Enzo’s proximity compass to unearth buried relic chests and golden acorns, visit Enzo’s Tinker Outpost and Banyan Shrines on branching tunnel maps, unlock 4 Auger Chassis and permanent upgrades at the Root Camp, browse all painted bosses and synergies in the Field Journal, and replay via Daily Seeded Dig or Endless Deep-Vein loops.
+
+**Controls:** Steer with `WASD` or Arrow keys, or click and drag with the mouse/pointer (virtual thumbstick on touch screens). Hold `Space` or Left-Click for Auger Overdrive & Projectile Parry. Tap `Shift`, `E` or Right-Click for airborne Meteor Slam or underground Drill Lunge (`BOOST` / `SLAM` buttons on touch). `P` or `Esc` pauses, and `M` mutes the procedural Web Audio soundscape.
+
+**Tests:** `npm run test:goldvein` runs `tests/goldvein.mjs` (12 deterministic test groups covering catalogue sanity, seeded replay determinism, real-time terrain carving & jade/amber vein triggers, Surface Breach & Surge, Meteor Slam cratering, Relic & Duo Synergy Evolution triggers, buried secret discovery & Enzo compass pings, Shop/Shrine/Route flow, Root Camp chassis & upgrades, Boss Phase II awakening, Daily Dig determinism & Endless Deep-Vein looping, and versioned save recovery) plus a quick balance check. `npm run bot:goldvein` verifies idle play loses and runs an active full-campaign playtester across all four biomes. `npm run test:e2e:goldvein` verifies painted live sprites, real-time soil carving, Breach/Slam, Relic drafts, Root Camp save persistence, Field Journal, Daily Dig, zero console errors and mobile layout in Playwright.
+
+**Docs:** [Guide](docs/goldvein.md), [engine](lib/goldvein-game.ts), [catalogue](lib/goldvein-data.ts), [renderer](lib/goldvein-scene.ts), [audio](lib/goldvein-sound.ts) and [page](app/goldvein/page.tsx).
 
 ## Validation
 

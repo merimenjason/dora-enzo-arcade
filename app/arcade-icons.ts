@@ -19,7 +19,7 @@ export const ICONS = new Set([
  'salt-dust', 'brinelight', 'above-and-below', 'every-creature', 'after-dark', 'highburrow', 'cloudpop', 'straits',
  'jade-street', 'tembusu', 'lookout-ridge', 'kopi', 'dragon-playground', 'moth-hoop', 'tambak', 'neon-lane',
  'jong', 'squall', 'durian-runtuh', 'cosmic-odyssey', 'lapis', 'still-warm', 'chope', 'skyline', 'iron-whisker', 'whiskerwatch', 'whisker-smash', 'critter-cup', 'velvet-drift', 'bullet-slice', 'gourd-fever', 'andes-wings', 'ancient-gourd', 'takraw', 'the-ship', 'haw-par', 'court-clerk', 'lost-and-found', 'otter-defence', 'karung-guni', 'shadow-parade', 'battle-chins', 'nine-lives-high', 'hawker-heights', 'platform-pals', 'same-rain', 'matchbox', 'block-88', 'merlion', 'black-ice', 'sunspoke', 'lotus-leap', 'claw-current', 'bao-belt', 'copper-canyon', 'road-has-teeth', 'halleys-backhand',
- 'kelong', 'borrowed-trouble', 'estate-sale', 'last-jam', 'two-tonne', 'lend-me-your-thunder', 'crown-of-the-gasing', 'nice-quiet-hill',
+ 'kelong', 'borrowed-trouble', 'estate-sale', 'last-jam', 'two-tonne', 'lend-me-your-thunder', 'crown-of-the-gasing', 'nice-quiet-hill', 'goldvein',
 ]);
 
 export const slugOf = (href: string) => href.replace(/^\//, '');

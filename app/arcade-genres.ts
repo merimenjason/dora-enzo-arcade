@@ -175,4 +175,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/lend-me-your-thunder': ['action', 'adventure'],
  '/crown-of-the-gasing': ['action', 'sports'],
  '/nice-quiet-hill': ['strategy', 'adventure'],
+ '/goldvein': ['action', 'roguelite'],
 };

@@ -1,0 +1,444 @@
+/* Naturalist's brass, deep banyan moss, and luminous jade UI for GOLDVEIN (Game 162) */
+
+.gv-root {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #140e0a;
+  color: #fdf6e6;
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.gv-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gv-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 16px;
+  z-index: 30;
+}
+
+.gv-interactive {
+  pointer-events: auto;
+}
+
+.gv-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid #d4a042;
+  background: linear-gradient(180deg, #3c2918 0%, #24170c 100%);
+  color: #fff6e0;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 224, 150, 0.3);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.gv-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+.gv-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.gv-btn-gold {
+  border-color: #ffe696;
+  background: linear-gradient(180deg, #e5a835 0%, #b36b14 100%);
+  color: #1c1005;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.4);
+}
+
+.gv-btn-jade {
+  border-color: #82ffd2;
+  background: linear-gradient(180deg, #279c73 0%, #176148 100%);
+  color: #f3fff9;
+}
+
+.gv-btn-ghost {
+  border-color: rgba(226, 182, 92, 0.52);
+  background: rgba(26, 17, 10, 0.85);
+  color: #fbeed2;
+  backdrop-filter: blur(6px);
+}
+
+.gv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #d9a84a;
+  background: rgba(26, 16, 10, 0.88);
+  color: #ffe394;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.gv-badge-jade {
+  border-color: #4be8b0;
+  color: #8affd4;
+}
+
+/* Gameplay HUD Row */
+.gv-hud-row {
+  display: grid;
+  grid-template-columns: minmax(230px, 320px) 1fr minmax(200px, 300px);
+  align-items: start;
+  gap: 10px;
+}
+
+.gv-hud-card {
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(226, 178, 86, 0.62);
+  background: rgba(24, 15, 9, 0.88);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.gv-hearts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1rem;
+  flex-wrap: wrap;
+}
+
+.gv-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 240, 200, 0.14);
+  border: 1px solid rgba(255, 212, 128, 0.35);
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.gv-bar-heat {
+  height: 100%;
+  background: linear-gradient(90deg, #ff962e, #ff4d24, #fff099);
+  transition: width 0.08s linear;
+}
+
+.gv-bar-boss {
+  height: 100%;
+  background: linear-gradient(90deg, #b82222, #f25a38, #ffba52);
+  transition: width 0.08s linear;
+}
+
+.gv-pill-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 128, 0.42);
+  background: rgba(18, 10, 6, 0.78);
+  color: #ffe399;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.gv-pill-mini.hot {
+  background: rgba(62, 230, 168, 0.24);
+  border-color: #62f5be;
+  color: #d6fff0;
+}
+
+.gv-banner {
+  padding: 6px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #ffe084;
+  background: linear-gradient(180deg, rgba(56, 28, 14, 0.9), rgba(26, 13, 8, 0.92));
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.gv-banner-title {
+  font-size: clamp(0.95rem, 1.7vw, 1.2rem);
+  font-weight: 800;
+  color: #ffe388;
+}
+
+.gv-banner-sub {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.76rem;
+  color: #f6e4c4;
+}
+
+/* Modal Overlay */
+.gv-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 16px 16px;
+  background: radial-gradient(circle at 50% 42%, rgba(18, 11, 7, 0.35), rgba(10, 6, 4, 0.82));
+  z-index: 20;
+  overflow-y: auto;
+}
+
+.gv-title-card {
+  width: min(940px, 100%);
+  border-radius: 20px;
+  border: 2.5px solid #e0b052;
+  background: linear-gradient(160deg, rgba(38, 25, 15, 0.96), rgba(20, 13, 8, 0.98));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+}
+
+.gv-title-art-wrap {
+  position: relative;
+  min-height: 320px;
+  background: #1a120a;
+}
+
+.gv-title-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gv-title-body {
+  padding: 24px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gv-eyebrow {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5eeeb5;
+}
+
+.gv-h1 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+  line-height: 1.05;
+  color: #fff6df;
+}
+
+.gv-copy {
+  margin: 0;
+  color: #e8d5b8;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.gv-panel {
+  width: min(980px, 100%);
+  max-height: 85dvh;
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 2px solid #dfa948;
+  background: linear-gradient(170deg, rgba(38, 24, 14, 0.96), rgba(20, 12, 8, 0.98));
+  padding: 20px 22px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7);
+}
+
+.gv-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(226, 175, 78, 0.3);
+}
+
+.gv-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.gv-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(226, 175, 78, 0.45);
+  background: linear-gradient(160deg, rgba(56, 36, 20, 0.9), rgba(30, 19, 11, 0.94));
+  color: #fdf4e3;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.13s ease;
+}
+
+.gv-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ffe388;
+}
+
+.gv-card.active {
+  border-color: #62f5be;
+  background: linear-gradient(160deg, rgba(36, 78, 62, 0.85), rgba(22, 46, 38, 0.92));
+}
+
+.gv-card-duo-hint {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(98, 245, 190, 0.18);
+  border: 1px solid #62f5be;
+  color: #b8ffdf;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.gv-relic-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gv-relic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(24, 15, 9, 0.86);
+  border: 1px solid rgba(236, 188, 92, 0.48);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #fff2d4;
+}
+
+.gv-duo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(46, 168, 126, 0.88), rgba(212, 146, 38, 0.88));
+  border: 1.5px solid #fff09e;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #fffef5;
+}
+
+.gv-touch-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.gv-stick {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 2px solid rgba(238, 192, 96, 0.65);
+  background: rgba(24, 15, 9, 0.62);
+  touch-action: none;
+}
+
+.gv-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  border-radius: 50%;
+  border: 2px solid #fff0b3;
+  background: radial-gradient(circle at 35% 35%, #f6c453, #a85c14);
+}
+
+.gv-touch-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2.5px solid #ffe084;
+  background: linear-gradient(180deg, #d98726, #8f470c);
+  color: #fff9e8;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gv-touch-btn.slam {
+  border-color: #70f5c4;
+  background: linear-gradient(180deg, #279c73, #13543d);
+}
+
+@media (max-width: 820px) {
+  .gv-title-card {
+    grid-template-columns: 1fr;
+  }
+  .gv-title-art-wrap {
+    min-height: 200px;
+    max-height: 225px;
+  }
+  .gv-hud-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gv-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
