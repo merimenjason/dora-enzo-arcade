@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty-two original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -172,6 +172,7 @@ Listed in arcade-menu order.
 | 160 | Crown of the Gasing | `/crown-of-the-gasing` | 3D spinning-top dueler |
 | 161 | A Nice Quiet Hill | `/nice-quiet-hill` | Town building |
 | 162 | Goldvein | `/goldvein` | Action roguelite |
+| 163 | Definitely Not Sheep | `/definitely-not-sheep` | Flock action adventure |
 
 ## Run
 
@@ -2373,6 +2374,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:goldvein` runs `tests/goldvein.mjs` (12 deterministic test groups covering catalogue sanity, seeded replay determinism, real-time terrain carving & jade/amber vein triggers, Surface Breach & Surge, Meteor Slam cratering, Relic & Duo Synergy Evolution triggers, buried secret discovery & Enzo compass pings, Shop/Shrine/Route flow, Root Camp chassis & upgrades, Boss Phase II awakening, Daily Dig determinism & Endless Deep-Vein looping, and versioned save recovery) plus a quick balance check. `npm run bot:goldvein` verifies idle play loses and runs an active full-campaign playtester across all four biomes. `npm run test:e2e:goldvein` verifies painted live sprites, real-time soil carving, Breach/Slam, Relic drafts, Root Camp save persistence, Field Journal, Daily Dig, zero console errors and mobile layout in Playwright.
 
 **Docs:** [Guide](docs/goldvein.md), [engine](lib/goldvein-game.ts), [catalogue](lib/goldvein-data.ts), [renderer](lib/goldvein-scene.ts), [audio](lib/goldvein-sound.ts) and [page](app/goldvein/page.tsx).
+
+### 163 · Definitely Not Sheep (`/definitely-not-sheep`)
+
+**Play:** Lead a flock of sheep up the mountain, past wolves who are easily impressed. Hold Space and the flock climbs on each other to become one giant animal: a bull that rams doors, a snake that slips through cracks and strikes, or a crane that flies. Let go and it falls apart into a flock that can graze, spill down ledges and spread out on thin ice. Every barn you open makes the animal bigger, and bigger animals open bigger doors. Wool from clover and brave deeds buys horns, hats and longer wings between places. Nobody is ever lost: a scattered flock is called together at the last bell.
+
+**Controls:** Arrow keys or WASD to run. Hold Space to build the animal, let go to pour apart. Keys 1, 2 and 3 pick the bull, the snake and the crane, X does what the tile on the screen shows, and Esc pauses. Made for a desktop with a keyboard.
+
+**Tests:** `npm run test:sheep` checks the rules; `test:sheep:words`, `:doors`, `:road`, `:places`, `:last`, `:home` and `:plunge` check every word on the screen, every door, the prices, each place, the evening after the ending and every fall and flight. `npm run bot:sheep` plays the ten places with good, casual, slow and new players. `npm run test:e2e:sheep` plays with real keys in a muted browser without a window.
+
+**Docs:** [Guide](docs/definitely-not-sheep.md), [rules](lib/sheep-game.ts), [places](lib/sheep-places.ts), [the beasts](lib/sheep-beast.ts) and [page](app/definitely-not-sheep/page.tsx).
 
 ## Validation
 

@@ -469,3 +469,11 @@ Source: [single-goldvein.png](single-goldvein.png). Output: [goldvein.png](../..
 ```text
 Game: Goldvein, burrowing through glowing earth in a chunky brass drill. Prop: one chunky, plump, rounded warm-brass spiral drill cone resting right in front between them, on a small low flat patch of warm terracotta earth with two chunky pale-jade gems peeking out underneath, no wider than the two of them. Dora on the left and Enzo on the right lean in side by side behind the drill, cheeks almost touching, VERY big and close: their round heads and ears are the largest thing in the picture, smiling happily. Dora wears only a small coral-red neckerchief; Enzo wears only a small brown leather chest strap with a tiny plain brass button. Nothing on their heads. No sparkles, no glows, no motion lines, no background.
 ```
+
+### definitely-not-sheep (house style)
+
+Source: [single-definitely-not-sheep.png](single-definitely-not-sheep.png). Output: [definitely-not-sheep.png](../../public/arcade/icons/definitely-not-sheep.png). Painted on 01-01-2027 with the Codex image tool, using the shared house-style prompt above word for word with image 1 (`pips.png`), image 2 (`market.png`) and no previous icon. The painting was trimmed, given 6% transparent padding and compared at 128×128 and 64×64 beside Pips, Market, Dust Bath and Clocktower.
+
+```text
+Game: Definitely Not Sheep, a flock of sheep that dresses up as a bull. Prop: one small, very plump, round sheep like a ball of cream wool, with a simple black face, two dot eyes and a shy smile, wearing two chunky toy bull horns on a red ribbon tied under its chin, obviously a disguise; the sheep is a little smaller than one of their heads. Dora on the left and Enzo on the right sit side by side, cheeks almost touching, VERY big and close, and hug the sheep between them in front of their tummies. Dora wears only a simple red waistcoat with one white flower; Enzo wears only a simple blue shirt. Nothing on their heads. Under them only a small, low, rounded cushion of soft muted-green grass with two tiny white flowers, no wider than the two of them. No sky, no fence, no bell, no other animals.
+```

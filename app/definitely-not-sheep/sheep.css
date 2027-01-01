@@ -1,0 +1,1168 @@
+.dns {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #c9ccd1;
+  color: #3b2114;
+  /* everything written stands on painted boards: cream, a red edge, dark brown letters */
+  --ink: #3b2114;
+  --cream: #fff1d0;
+  --red: #c2312a;
+  --grain: repeating-linear-gradient(1deg, rgba(150, 95, 40, 0) 0 5px, rgba(150, 95, 40, 0.07) 5px 6px, rgba(150, 95, 40, 0) 6px 11px, rgba(150, 95, 40, 0.05) 11px 13px);
+  --board: var(--grain), var(--cream);
+  /* its thickness, and what it throws on the ground */
+  --thick: inset 0 0 0 2px #fffaea, 0 4px 0 #84201b, 0 8px 12px rgba(40, 20, 10, 0.28);
+  --flower: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%233b2114' stroke-width='1.4'%3E%3Cpath d='M6 30c4-7 9-9 14-8-1 6-6 10-14 8zM34 31c-3-7-8-10-14-9 1 6 6 10 14 9z' fill='%234f8a3c'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='20' cy='9' rx='4.200' ry='6'/%3E%3Cellipse cx='20' cy='9' rx='4.200' ry='6' transform='rotate(72 20 17)'/%3E%3Cellipse cx='20' cy='9' rx='4.200' ry='6' transform='rotate(144 20 17)'/%3E%3Cellipse cx='20' cy='9' rx='4.200' ry='6' transform='rotate(216 20 17)'/%3E%3Cellipse cx='20' cy='9' rx='4.200' ry='6' transform='rotate(288 20 17)'/%3E%3C/g%3E%3Ccircle cx='20' cy='17' r='4.400' fill='%23f0b429'/%3E%3C/g%3E%3C/svg%3E");
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  user-select: none;
+}
+.dns canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.dns[data-ready='true'] canvas {
+  opacity: 1;
+}
+.dns-top {
+  position: absolute;
+  top: 22px;
+  left: 30px;
+  right: 22px;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+.dns-n,
+.dns-bells {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  padding: 5px 16px;
+  border: 4px solid var(--red);
+  border-radius: 15px;
+  background: var(--board);
+  box-shadow: var(--thick);
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* a flower in the corner */
+.dns-n:first-child::after,
+.dns-panel::before,
+.dns-title.been::before,
+.dns-panel::after,
+.dns-title.been::after {
+  content: '';
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  background: var(--flower) center / contain no-repeat;
+}
+.dns-n:first-child::after {
+  width: 42px;
+  height: 42px;
+  left: -21px;
+  top: -20px;
+}
+.dns-panel::before,
+.dns-title.been::before,
+.dns-panel::after,
+.dns-title.been::after {
+  width: 58px;
+  height: 58px;
+  left: -25px;
+  top: -25px;
+}
+.dns-panel::after,
+.dns-title.been::after {
+  left: auto;
+  right: -25px;
+}
+.dns-bell {
+  width: 34px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.dns-bell.on {
+  fill: var(--red);
+  stroke: var(--red);
+}
+.dns-bar[data-calm] > .dns-card,
+.dns-bar[data-calm='none'] > .dns-key,
+.dns-bar[data-calm='x'] > .wide,
+.dns-bar[data-calm='space'] > .deed {
+  display: none;
+}
+.dns-bar {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  pointer-events: none;
+}
+.dns-card,
+.dns-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border: 4px solid #a8743c;
+  border-radius: 17px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 2px #fffaea, 0 4px 0 #6d4420, 0 8px 12px rgba(40, 20, 10, 0.28);
+  color: var(--ink);
+}
+.dns-card {
+  width: 118px;
+  color: #7d5b3c;
+}
+.dns-card svg {
+  width: 84px;
+  height: 62px;
+}
+.dns-card.on {
+  color: var(--ink);
+  border-color: var(--red);
+  box-shadow: var(--thick);
+}
+.dns-card kbd {
+  position: absolute;
+  left: -9px;
+  top: -13px;
+}
+/* what it is called */
+.dns-card > span {
+  position: absolute;
+  bottom: 3px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.dns-card > span + kbd {
+  z-index: 1;
+}
+.dns-card:not(.dns-later) svg {
+  height: 52px;
+  margin-bottom: 18px;
+}
+/* carved round plates */
+.dns kbd {
+  min-width: 32px;
+  padding: 3px 9px 4px;
+  border-radius: 17px;
+  background: radial-gradient(circle at 38% 28%, #9a5e30, #7a4520);
+  box-shadow: inset 0 0 0 2px #e2b277, inset 0 -3px 3px rgba(40, 18, 6, 0.4), 0 2px 0 #4d2a12;
+  color: #fff6de;
+  font: 800 18px/25px ui-rounded, system-ui, sans-serif;
+  text-align: center;
+}
+.dns-key.wide {
+  flex-direction: column;
+  gap: 5px;
+  width: 104px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.dns-key.on {
+  border-color: #84201b;
+  background: var(--red);
+}
+.dns-key.off {
+  opacity: 0.6;
+}
+.dns-key.deed {
+  flex-direction: column;
+  gap: 0;
+  width: 148px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.dns-key.deed > svg:not(.dns-ring) {
+  width: 62px;
+  height: 40px;
+}
+.dns-key.deed kbd {
+  position: absolute;
+  left: -9px;
+  top: -13px;
+}
+.dns-key.jump {
+  animation: dns-jump 0.22s ease-out;
+}
+.dns-key.wait {
+  color: #7d5b3c;
+}
+.dns-key .dns-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dns-key .dns-ring rect {
+  fill: none;
+  stroke: #e09a1f;
+  stroke-width: 5;
+}
+.dns-key .dns-ring.full rect {
+  stroke: var(--red);
+}
+@keyframes dns-jump {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.12) translateY(-5px);
+  }
+}
+/* over each wolf what it thinks */
+.dns-mind {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+.dns-mind g {
+  display: none;
+  fill: none;
+  stroke: #17181d;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.dns-mind .b {
+  fill: #fff;
+  stroke: #17181d;
+  stroke-width: 3;
+}
+.dns-mind .f {
+  fill: #17181d;
+  stroke: none;
+}
+.dns-mind .w {
+  fill: #fff;
+  stroke: none;
+}
+.dns-mind .o {
+  stroke: #17181d;
+  stroke-width: 3;
+}
+.dns-mind[data-t='laugh'] .laugh,
+.dns-mind[data-t='unsure'] .unsure,
+.dns-mind[data-t='terror'] .terror,
+.dns-mind[data-t='sleep'] .sleep {
+  display: block;
+}
+.dns-mind[data-t='unsure'] .b {
+  fill: #ffd98a;
+}
+.dns-mind[data-t='terror'] .b {
+  fill: #9fc4ff;
+}
+.dns-word .dns-mind,
+.dns-key .dns-mind {
+  position: static;
+  display: block;
+  flex: none;
+  opacity: 1;
+  -webkit-text-stroke: 0;
+}
+.dns-word .dns-mind {
+  width: 60px;
+  height: 60px;
+}
+/* (four figures of four figures, with a face before them) */
+.dns-key.deed > span {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.dns-key .dns-mind {
+  width: 20px;
+  height: 20px;
+}
+.dns-who {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 118px;
+  height: 76px;
+  border: 4px solid var(--red);
+  border-radius: 15px;
+  background: var(--board);
+  box-shadow: var(--thick);
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
+.dns-who svg {
+  width: 84px;
+}
+.dns-who kbd {
+  position: absolute;
+  left: -12px;
+  top: -12px;
+}
+.dns-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  padding: 7px 20px;
+  border: 4px solid var(--red);
+  border-radius: 15px;
+  background: var(--board);
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  white-space: pre;
+  box-shadow: var(--thick);
+}
+.dns-word {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  transform: translate(-50%, 0);
+  opacity: 0;
+  transition: opacity 0.12s;
+  color: #fff6de;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  -webkit-text-stroke: 8px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.dns-title,
+.dns-panel {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+.dns-title {
+  bottom: 8vh;
+}
+.dns h1 {
+  margin: 0;
+  color: #fff6de;
+  font-size: 68px;
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+  -webkit-text-stroke: 10px var(--ink);
+  paint-order: stroke fill;
+}
+.dns-panel {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 400px;
+  padding: 14px 32px 20px;
+  border: 7px solid var(--red);
+  border-radius: 26px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 3px #fffaea, 0 9px 0 #84201b, 0 20px 34px rgba(40, 20, 10, 0.35);
+  color: var(--ink);
+}
+.dns-panel h2 {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 900;
+}
+.dns p,
+.dns-keys {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+}
+.dns-title:not(.been) p {
+  color: #fff6de;
+}
+.dns-keys {
+  padding: 0;
+  list-style: none;
+  line-height: 1.7;
+}
+.dns-keys b {
+  display: inline-block;
+  min-width: 76px;
+}
+.dns-keys span + span {
+  margin-left: 18px;
+}
+.dns-keys span + span b {
+  min-width: 0;
+}
+.dns button,
+.dns a {
+  min-width: 240px;
+  padding: 11px 24px;
+  border: 3px solid #a8743c;
+  border-radius: 14px;
+  background: var(--grain), #f6dca6;
+  box-shadow: 0 3px 0 #6d4420;
+  color: var(--ink);
+  font: 800 20px/1.3 ui-rounded, system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dns a {
+  background: var(--board);
+}
+.dns button[data-first] {
+  border-color: #84201b;
+  background: var(--red);
+  box-shadow: 0 3px 0 #84201b;
+  color: #fff;
+}
+.dns button:focus-visible,
+.dns a:focus-visible {
+  outline: 4px solid var(--ink);
+  border-color: #fffaea;
+}
+.dns [hidden] {
+  display: none;
+}
+/* hers, but not with her: a sheep's head and how many */
+.dns-mark.dns-stray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  height: 40px;
+  padding: 0 11px 0 7px;
+  border: 3px solid var(--ink);
+  border-radius: 13px;
+  background: var(--board);
+  color: var(--ink);
+}
+.dns-head {
+  width: 40px;
+  filter: drop-shadow(0 0 1px #3b2114) drop-shadow(0 0 1px #3b2114);
+}
+.dns-stray .dns-head {
+  width: 30px;
+}
+/* whose they are now: a wolf's face, or a sheep's own */
+.dns-wolf {
+  width: 28px;
+  height: 26px;
+  flex: none;
+}
+.dns-stray[data-held='true'] .dns-head,
+.dns-stray[data-held='false'] .dns-wolf {
+  display: none;
+}
+.dns-stray b {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1;
+}
+.dns-mark.dns-stray i::after {
+  border-left-color: var(--ink);
+}
+.dns-stray[data-near='true'] i {
+  display: none;
+}
+/* the number, and what it has just done */
+.dns-n b {
+  font-size: 26px;
+  animation: dns-jump 0.22s ease-out;
+}
+.dns-n .up {
+  color: #35702a;
+}
+.dns-n .down {
+  color: var(--red);
+}
+/* written on the door and over the gate: what it takes */
+.dns-sign {
+  position: absolute;
+  right: 24px;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 20px 9px 10px;
+  border: 4px solid var(--red);
+  border-radius: 15px;
+  background: var(--board);
+  box-shadow: var(--thick);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 900;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+.dns-sign b {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #b3202a;
+  color: #fff6de;
+}
+.dns-need {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border: 4px solid var(--red);
+  border-radius: 15px;
+  background: var(--board);
+  box-shadow: var(--thick);
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+.dns-need .dns-head {
+  width: 38px;
+}
+.dns-need > span {
+  display: flex;
+  gap: 6px;
+}
+/* what the wolves say of themselves */
+.dns-boast {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 7px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: #fffaea;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+/* a bell out of sight: which way it is */
+.dns-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--red);
+  border-radius: 50%;
+  background: var(--board);
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+.dns-mark i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.dns-mark i::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: -12px;
+  border: 12px solid transparent;
+  border-left: 14px solid var(--red);
+  border-right: 0;
+}
+.dns-mark .dns-bell {
+  width: 28px;
+}
+.dns-gate {
+  width: 28px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+
+/* the road */
+.dns-top .dns-bells {
+  margin-left: auto;
+}
+.dns-ball {
+  width: 32px;
+}
+.dns-mark.dns-aim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: 46px;
+  padding: 0 14px 0 11px;
+  border-color: #fff1d0;
+  border-radius: 14px;
+  background: var(--red);
+  color: #fff;
+}
+.dns-aim .dns-gate {
+  stroke: #fff;
+}
+.dns-aim b,
+.dns-wild b {
+  font-size: 22px;
+  font-weight: 900;
+}
+.dns-aim b:empty,
+.dns-wild b:empty {
+  display: none;
+}
+.dns-mark.dns-wild {
+  border-color: #4f7f3d;
+}
+.dns-wild .dns-head {
+  width: 38px;
+}
+.dns-mark.dns-wild i::after {
+  border-left-color: #4f7f3d;
+}
+.dns-card.dns-later {
+  border-color: #c9a26c;
+  color: #c4a06e;
+}
+.dns-card.dns-later em {
+  position: absolute;
+  bottom: 3px;
+  color: #6b482a;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 700;
+}
+.dns-later svg {
+  margin-bottom: 14px;
+}
+/* Dora and Enzo, each over their own head */
+.dns-talk {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 18px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fffaea;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+.dns-talk i {
+  display: block;
+  color: #c3172a;
+  font-size: 17px;
+  font-style: normal;
+}
+.dns-talk[data-who='1'] i {
+  color: #2f5da0;
+}
+.dns-talk::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  border: 11px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+.dns-word > .dns-head {
+  width: 62px;
+}
+.dns-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--grain), #f6dca6;
+  color: var(--ink);
+  font-size: 48px;
+  font-weight: 900;
+}
+.dns-cover {
+  align-content: center;
+  gap: 26px;
+}
+.dns-march {
+  display: flex;
+  gap: 10px;
+}
+.dns-march i {
+  /* whoever has not come yet is only a shadow */
+  opacity: clamp(0.16, calc(var(--far, 0) * 12 - var(--i)), 1);
+  animation: dns-hop 0.72s calc(var(--i) * -0.13s) infinite;
+}
+.dns-march .dns-head {
+  display: block;
+  width: 46px;
+}
+.dns-title.been .dns-march {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+@keyframes dns-hop {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-14px);
+    animation-timing-function: ease-in;
+  }
+}
+.dns-both {
+  display: flex;
+  align-items: stretch;
+  gap: 26px;
+}
+.dns-both > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dns-title.been {
+  gap: 6px;
+  top: 50%;
+  bottom: auto;
+  padding: 8px 26px 12px;
+  border: 7px solid var(--red);
+  border-radius: 26px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 3px #fffaea, 0 9px 0 #84201b, 0 20px 34px rgba(40, 20, 10, 0.35);
+  transform: translate(-50%, -50%);
+}
+.dns .dns-ware[data-state='late'] {
+  min-height: 27px;
+}
+/* its name and the way on stand side by side: a low screen has no room for two rows of them */
+.dns-title.been {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.dns-title.been > button {
+  justify-self: end;
+  min-width: 0;
+}
+.dns-title.been > .dns-both {
+  grid-column: 1 / -1;
+}
+.dns-title.been > a {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.dns-title.been h1 {
+  font-size: 40px;
+}
+.dns-road {
+  width: 380px;
+}
+.dns .dns-road button,
+.dns button.dns-ware {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 14px;
+  border: 2px solid #c39556;
+  border-radius: 11px;
+  background: var(--grain), #fae5ba;
+  box-shadow: 0 2px 0 #9b6a35;
+  color: var(--ink);
+  font-size: 18px;
+  text-align: left;
+}
+.dns .dns-road button {
+  min-height: 42px;
+}
+.dns .dns-road button[aria-disabled='true'],
+.dns button.dns-ware[data-state='late'] {
+  border-color: #dcc194;
+  background: #f3e2c0;
+  box-shadow: none;
+  color: #6f5030;
+  cursor: default;
+}
+.dns-road em,
+.dns-ware em {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-style: normal;
+  white-space: nowrap;
+}
+.dns-road .dns-head {
+  width: 28px;
+}
+.dns-both > .dns-shop {
+  gap: 6px;
+  width: 520px;
+}
+/* its awning */
+.dns-shop::before {
+  content: '';
+  flex: none;
+  height: 20px;
+  margin: 0 -8px;
+  background: repeating-linear-gradient(90deg, var(--red) 0 28px, #fffaea 28px 56px);
+  border-radius: 8px 8px 0 0;
+  filter: drop-shadow(0 3px 0 rgba(90, 40, 20, 0.35));
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 12px no-repeat, radial-gradient(circle at 14px 12px, #000 13.5px, transparent 14px) 0 0 / 28px 100% repeat-x;
+  mask: linear-gradient(#000 0 0) 0 0 / 100% 12px no-repeat, radial-gradient(circle at 14px 12px, #000 13.5px, transparent 14px) 0 0 / 28px 100% repeat-x;
+}
+.dns-shop h3,
+.dns-both p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+}
+.dns-both p {
+  font-size: 19px;
+}
+.dns-both p.dns-big {
+  font-size: 26px;
+  white-space: nowrap;
+}
+.dns-road button span {
+  line-height: 1.15;
+}
+.dns-road small {
+  display: block;
+  color: #8c2a1c;
+  font-size: 16px;
+  font-weight: 700;
+}
+.dns-ware .dns-ball {
+  width: 22px;
+  height: 22px;
+}
+/* before and after: the old number goes, the new one comes with a jump */
+.dns-ware .dns-change {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-style: normal;
+}
+.dns-ware .dns-change s {
+  width: 0;
+  border: 6px solid transparent;
+  border-right: 0;
+  border-left: 9px solid var(--red);
+}
+.dns-ware .dns-change b {
+  color: #a3241d;
+  font-size: 21px;
+  animation: dns-new 0.9s ease-out;
+}
+@keyframes dns-new {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.7);
+  }
+}
+.dns-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+}
+.dns-fly svg {
+  width: 30px;
+  height: 30px;
+}
+.dns-fly b {
+  color: #ffe2a0;
+  font-size: 26px;
+  font-weight: 900;
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+}
+.dns-ware span {
+  display: block;
+  line-height: 1.15;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dns-ware b {
+  display: block;
+  font-size: 19px;
+}
+.dns .dns-ware[data-state='can'] {
+  border-color: #b97a16;
+  background: var(--grain), #ffc94f;
+  box-shadow: 0 3px 0 #8c5a10;
+}
+.dns .dns-ware[data-state='more'] {
+  cursor: default;
+}
+.dns-left {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 1.5;
+}
+.dns-left svg {
+  display: inline-block;
+  width: 26px;
+  height: 22px;
+  vertical-align: -4px;
+}
+.dns-left em {
+  display: block;
+  color: #8c2a1c;
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1.2;
+}
+.dns-end .dns-both > div:first-child {
+  width: 400px;
+}
+/* it opens to a voice: Enzo's horn beside the number */
+.dns-horn {
+  display: none;
+  width: 44px;
+}
+.dns-word > .dns-horn {
+  display: block;
+  width: 76px;
+}
+[data-how='ear'] > .dns-horn {
+  display: block;
+}
+.dns-aim[data-how='ear'] .dns-gate,
+.dns-aim[data-foe='1'] .dns-gate,
+.dns-aim > .dns-wolf {
+  display: none;
+}
+.dns-aim[data-foe='1'] > .dns-wolf {
+  display: block;
+  width: 34px;
+}
+/* on the lake: a net to be torn, and one who waits for a snake */
+.dns-aim > .dns-net,
+.dns-aim > svg:not([class]),
+.dns-aim[data-who='net'] > .dns-gate,
+.dns-aim[data-who='snake'] > .dns-gate {
+  display: none;
+}
+.dns-lever,
+.dns-his,
+.dns-aim[data-how='his'] > .dns-gate,
+.dns-aim[data-how='solo'] > .dns-gate {
+  display: none;
+}
+/* in the castle: the beast Enzo needs in there */
+.dns-aim[data-kind='0'] > .dns-his:nth-of-type(1),
+.dns-aim[data-kind='1'] > .dns-his:nth-of-type(2),
+.dns-aim[data-kind='2'] > .dns-his:nth-of-type(3) {
+  display: block;
+  width: 44px;
+}
+.dns-aim[data-how='solo'] > .dns-lever {
+  display: block;
+  width: 32px;
+}
+.dns-aim[data-who='net'] > .dns-net {
+  display: block;
+  width: 38px;
+}
+.dns-aim[data-who='snake'] > svg:not([class]) {
+  display: block;
+  width: 44px;
+  height: 30px;
+}
+/* the beast wears what has just been bought: everything but the shelf steps aside */
+.dns-panel,
+.dns-title.been {
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.dns-end h2,
+.dns-title.been h1,
+.dns-title.been > button,
+.dns-both > div:first-child {
+  transition: opacity 0.25s;
+}
+/* the shop stands on the right, and beside it whoever wears the things */
+.dns-end,
+.dns-title.been {
+  left: auto;
+  right: 3vw;
+  max-height: 96vh;
+  transform: translate(0, -50%);
+}
+.dns-end {
+  padding: 12px 22px 16px;
+}
+.dns-end .dns-both,
+.dns-title.been .dns-both {
+  gap: 18px;
+}
+.dns-end .dns-both > div:first-child {
+  width: 292px;
+}
+.dns-title.been .dns-road {
+  gap: 4px;
+  width: 366px;
+}
+.dns .dns-title.been .dns-road button {
+  min-height: 37px;
+  padding: 0 10px 1px;
+  font-size: 17px;
+}
+.dns-title.been .dns-road small {
+  font-size: 13.5px;
+  line-height: 1.05;
+}
+.dns .dns-title.been > a {
+  flex: none;
+  min-height: 0;
+  padding: 5px 18px;
+  font-size: 17px;
+}
+/* two lines of the same length, or one */
+.dns-both p.dns-even {
+  display: block;
+  text-wrap: balance;
+}
+.dns .dns-end button.dns-line {
+  padding-inline: 6px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.dns-end .dns-shop,
+.dns-title.been .dns-shop {
+  gap: 3px;
+  width: 404px;
+}
+.dns-shop .dns-ware span {
+  font-size: 14px;
+  line-height: 1.1;
+}
+.dns-shop .dns-ware b {
+  font-size: 17px;
+}
+.dns-shop .dns-ware .dns-change b {
+  font-size: 18px;
+}
+.dns .dns-end .dns-ware,
+.dns .dns-title.been .dns-ware {
+  padding: 1px 10px 2px;
+  gap: 6px;
+}
+.dns .dns-end button:not(.dns-ware) {
+  text-wrap: balance;
+  min-width: 0;
+  width: 100%;
+}
+.dns .dns-more {
+  font-size: 17px;
+  opacity: 0.85;
+}
+/* frozen shut: no number helps */
+.dns-need[data-how='ice'] > * {
+  display: none;
+}
+.dns-need[data-how='ice']::before {
+  content: '\2744';
+  color: #2f7f9c;
+  font-size: 40px;
+  line-height: 0.9;
+}
+/* no purse before there is something in it */
+.dns-wool[data-none='true'] {
+  visibility: hidden;
+}
+/* a low screen: the same rows, closer together */
+@media (max-height: 780px) {
+  .dns-title.been .dns-shop,
+  .dns-end .dns-shop {
+    gap: 1px;
+  }
+  .dns .dns-title.been .dns-ware,
+  .dns .dns-end .dns-ware {
+    padding-block: 0 1px;
+  }
+  .dns-shop .dns-ware span {
+    font-size: 13px;
+    line-height: 1.05;
+  }
+  .dns-shop .dns-ware b {
+    font-size: 16px;
+  }
+  .dns .dns-title.been .dns-road button {
+    min-height: 34px;
+  }
+}
+/* everybody: one more tile, and the only one in gold */
+.dns-card.dns-all {
+  box-shadow: inset 0 0 0 3px #f2b134;
+}
+.dns-card.dns-all.on {
+  background: #fff1c4;
+}
+/* who is still out there: a list, and not what one is to press */
+.dns-left.dns-still {
+  margin-top: 10px;
+  font-size: 15px;
+}
