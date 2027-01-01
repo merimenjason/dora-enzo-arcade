@@ -798,4 +798,58 @@ function kit(id) {
   tick(s);
   assert(s.summary.won && s.summary.koMethod === 'timeout');
 }
-console.log('Crown of the Gasing engine suite passed all 28 deterministic test groups.');
+// 29. Pursuit uses the steering physics and yields instantly to either seat.
+{
+  const s = duel();
+  Object.assign(s.player, { x: 0, z: 0, vx: 0, vz: 0 });
+  Object.assign(s.rivals[0], { x: 6, z: 0, vx: 0, vz: 0 });
+  const manual = structuredClone(s);
+  assert.equal(s.autoSteer, false);
+  s.autoSteer = true;
+  // Even a small stick deflection must override tracking, without blending.
+  for (const state of [manual, s]) stepGame(state, { ...NO_INPUT, steerX: -0.08, steerZ: 0.06 });
+  assert.deepEqual(s.player, manual.player);
+  assert(!s.player.pursuing);
+  stepGame(s, NO_INPUT);
+  assert(s.player.pursuing && s.player.vx > 0);
+  assert.equal(s.player.dashCd, 0);
+  assert.equal(s.player.whipCd, 0);
+  stepGame(s, { ...NO_INPUT, steerX: -1 });
+  assert(!s.player.pursuing && s.player.vx < 0);
+  stepGame(s, NO_INPUT);
+  assert(s.player.pursuing && s.player.vx > 0);
+  restartMatch(s);
+  assert(s.autoSteer && s.dashAim === 'off');
+
+  const twins = duel(5);
+  twins.autoSteer = true;
+  Object.assign(twins.player, { x: 0, z: 0, vx: 0, vz: 0 });
+  Object.assign(twins.rivals[0], { x: -6, z: 0, vx: 0, vz: 0 });
+  Object.assign(twins.rivals[1], { x: 4, z: 0, vx: 0, vz: 0 });
+  twins.rivals.push({ ...twins.rivals[0], id: 'mirror', x: -2, isDecoy: true });
+  stepGame(twins, NO_INPUT);
+  assert(twins.player.vx > 0, 'Track the nearer twin and ignore the closer mirror');
+  twins.rivals[1].ringOut = true;
+  const vx = twins.player.vx;
+  stepGame(twins, NO_INPUT);
+  assert(twins.player.vx < vx, 'Switch targets when a rival falls');
+
+  const pair = createGameState();
+  pair.autoSteer = true;
+  startVersusMatch(pair, 0);
+  stepGame(pair, { ...NO_INPUT, steerZ: 1 });
+  assert(!pair.player.pursuing && pair.rivals[0].pursuing);
+  stepGame(pair, { ...NO_INPUT, p2SteerX: 1 });
+  assert(pair.player.pursuing && !pair.rivals[0].pursuing);
+  stepGame(pair, NO_INPUT);
+  assert(pair.player.pursuing && pair.rivals[0].pursuing);
+
+  // Automatic pursuit must never turn a neutral dash into an aimed dash.
+  const free = duel();
+  free.autoSteer = true;
+  Object.assign(free.player, { vx: 0, vz: 2 });
+  stepGame(free, { ...NO_INPUT, dash: true });
+  approx(free.player.dashX, 0);
+  approx(free.player.dashZ, 1);
+}
+console.log('Crown of the Gasing engine suite passed all 29 deterministic test groups.');

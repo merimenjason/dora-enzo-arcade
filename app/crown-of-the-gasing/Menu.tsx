@@ -82,6 +82,15 @@ export function Settings({ r, s }: View) {
         <button onClick={r.toggleMotion} aria-pressed={r.reduced}>
           Reduced motion <b>{r.reduced ? 'On' : 'Off'}</b>
         </button>
+        <div className="cg-steering">
+          <button onClick={r.toggleAutoSteer} aria-pressed={s.autoSteer}>
+            Auto-steering <b>{s.autoSteer ? 'On' : 'Off'}</b>
+          </button>
+          <p>
+            Chase the nearest rival. Steer to take over, then release to resume pursuit. Each player can take over
+            independently.
+          </p>
+        </div>
         <fieldset className="cg-aim">
           <legend>Dash auto-aim</legend>
           <div>
@@ -97,7 +106,7 @@ export function Settings({ r, s }: View) {
               : s.dashAim === 'nearby'
                 ? 'Release the direction keys to aim at a rival within dash range. Otherwise, follow your momentum.'
                 : 'Release the direction keys to dash along your current path.'}{' '}
-            Steering overrides aim for both players.
+            Steer to aim manually.
           </p>
         </fieldset>
         <button className="cg-action" onClick={r.toggleSettings}>
@@ -364,6 +373,7 @@ export function School({ r, s }: View) {
       <Drills r={r} />
       <p>
         Half speed · T for full speed · No shard rewards.{' '}
+        {s.autoSteer && 'Auto-steering is on. Steer to take over. '}
         {s.dashAim === 'classic'
           ? 'Neutral dashes aim at the nearest rival at any distance.'
           : s.dashAim === 'nearby'

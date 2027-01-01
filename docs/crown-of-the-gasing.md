@@ -15,6 +15,7 @@ Pick **The Midnight Run** for the story or **Grand Tournament** to face the seve
 
 - Hold Space or hold the arena, aim, then release in the gold. A perfect launch banks half the momentum bar. Local versus starts both tops together.
 - You can also drag to steer, click to dash or right-click to whip. Touch controls appear on the playfield. Press P or Escape to pause, R to restart a round, M to mute or T to change practice speed. Losing window focus pauses a live round.
+- **Settings → Auto-steering** is off by default. Switch it on to chase the nearest real opponent during a duel. The movement indicator reads **Auto** during pursuit. Use the direction keys or drag to take control, then release to resume tracking. Both players can override pursuit independently. You still choose when to lean, dash and whip.
 - Choose **Settings → Dash auto-aim** on the title screen or while paused. Release the direction keys and tap Dash. **Off** follows your momentum, **Nearby** aims at a real rival within dash range and **Classic** aims at the nearest opposing top anywhere in the bowl, including decoys. Steering always overrides auto-aim. Both players share this setting, which is saved locally. Dash distance, cooldown and spin cost stay the same.
 
 ## Win an exchange

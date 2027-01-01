@@ -109,6 +109,7 @@ export class Room {
     // Existing saves used a boolean for close-range assist.
     const aim = this.prefs.dashAim ?? this.prefs.assist;
     this.s.dashAim = aim === 'classic' ? 'classic' : aim === true || aim === 'nearby' ? 'nearby' : 'off';
+    this.s.autoSteer = this.prefs.autoSteer === true;
     this.audio.music = this.prefs.music !== false;
     this.audio.setMuted(this.s.save.muted);
     try {
@@ -156,6 +157,10 @@ export class Room {
     this.reduced = !this.reduced;
     this.save();
   };
+  toggleAutoSteer = () => {
+    this.s.autoSteer = !this.s.autoSteer;
+    this.save();
+  };
   setDashAim = (mode: DashAim) => {
     this.s.dashAim = mode;
     this.save();
@@ -177,6 +182,7 @@ export class Room {
           drills: this.drills,
           reduced: this.reduced,
           dashAim: this.s.dashAim,
+          autoSteer: this.s.autoSteer,
           music: this.audio.music,
         }),
       );

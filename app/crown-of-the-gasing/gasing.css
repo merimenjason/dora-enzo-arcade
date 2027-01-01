@@ -480,6 +480,11 @@
   padding-bottom: 10px;
   font-size: 15px;
 }
+.cg-options .cg-steering button:not(.cg-action) {
+  width: 100%;
+  padding-bottom: 4px;
+  border: 0;
+}
 .cg-aim legend {
   font-weight: 700;
 }
@@ -1032,6 +1037,10 @@
 .cg-launch kbd {
   font: bold 12px system-ui;
   color: var(--gold);
+}
+.cg-controls > kbd[data-pursuing='true'] {
+  color: #7be2d8;
+  border-color: #7be2d8;
 }
 .cg-controls button:active {
   background: var(--seal);

@@ -76,6 +76,10 @@ try {
   await page.keyboard.press('p');
   await page.waitForSelector('text=Duel Paused');
   await action('Settings');
+  assert.equal((await state()).autoSteer, false);
+  await action(/Auto-steering/);
+  assert.equal((await state()).autoSteer, true);
+  assert.equal((await state()).dashAim, 'off');
   const aiming = page.getByRole('group', { name: 'Dash auto-aim' });
   assert.equal(await aiming.getByRole('button', { pressed: true }).innerText(), 'Off');
   await aiming.getByRole('button', { name: 'Nearby' }).click();
@@ -85,6 +89,14 @@ try {
   await action('Done');
   assert.equal((await state()).paused, true);
   await page.getByRole('button', { name: /Resume Duel/i }).click();
+
+  const autoIndicator = page.locator('.cg-controls kbd[data-pursuing=true]');
+  await autoIndicator.waitFor();
+  await page.keyboard.down('a');
+  await page.locator('.cg-controls kbd[data-pursuing=false]').waitFor();
+  assert.equal((await state()).autoSteer, true);
+  await page.keyboard.up('a');
+  await autoIndicator.waitFor();
 
   // 5. Open 3D Top Forge, unlock & buy a part, verify persistence across reload!
   await page.evaluate(() => {
@@ -120,6 +132,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('main[data-ready="true"]', { timeout: 90000 });
   assert.equal((await state()).dashAim, 'classic', 'Whole-bowl auto-aim must persist across reload');
+  assert.equal((await state()).autoSteer, true, 'Steering choice must persist independently');
   const reloadedCrown = await page.evaluate(() => window.__gasing().state.save.loadout.crown);
   assert.equal(reloadedCrown, 'ironwood', 'Forged Crown loadout must persist across reload');
 
@@ -129,6 +142,9 @@ try {
 
   // Enable the winner camera after exercising reduced-motion practice.
   await action('Settings');
+  await action(/Auto-steering/);
+  assert.equal((await state()).autoSteer, false);
+  assert.equal((await state()).dashAim, 'classic');
   await action(/Reduced motion/);
   await action('Done');
   await page.locator('main[data-still="false"]').waitFor();

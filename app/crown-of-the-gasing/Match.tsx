@@ -141,7 +141,7 @@ function Bind({
 function Controls({ r, t, second = false }: { r: Room; t: TopEntity; second?: boolean }) {
   return (
     <div className="cg-controls" data-rim={t.rimTimer > 0}>
-      <kbd>{second ? '↑ ← ↓ →' : 'W A S D'}</kbd>
+      <kbd data-pursuing={t.pursuing}>{t.pursuing ? 'Auto' : second ? '↑ ← ↓ →' : 'W A S D'}</kbd>
       <Bind r={r} k={second ? 'Shift' : 'Q'} label="Lean" action={second ? 'ShiftRight' : 'KeyQ'} />
       <Bind
         r={r}

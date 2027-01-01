@@ -96,6 +96,7 @@ export interface TopEntity {
   tiltX: number;
   tiltZ: number;
   wobble: number;
+  pursuing: boolean;
   lean: number;
   momentum: number;
   precession: number;
@@ -288,6 +289,7 @@ export interface GasingState {
   activeLoadout: Loadout;
   bout: Bout;
   dashAim: DashAim;
+  autoSteer: boolean;
   clockLimit: number;
   signature: string;
   tideAngle: number;
@@ -585,6 +587,7 @@ function defaultEndlessState(): EndlessRunState {
 function motion(loadout: Loadout) {
   const build = buildKey(loadout.crown, loadout.core, loadout.tip);
   return {
+    pursuing: false,
     lean: 0,
     momentum: 0,
     precession: 0,
@@ -810,6 +813,7 @@ export function createGameState(seed = 160160, initialSave?: SaveData): GasingSt
     seed,
     ...roundFields(),
     dashAim: 'off',
+    autoSteer: false,
     rngState: seed >>> 0,
     mode: 'campaign',
     phase: 'title',
@@ -1388,11 +1392,19 @@ function controlTop(state: GasingState, top: TopEntity, sx: number, sz: number, 
 function dashTarget(state: GasingState, top: TopEntity): TopEntity | null {
   if (state.dashAim === 'off') return null;
   const nearby = state.dashAim === 'nearby';
-  const reach = nearby ? 4.2 + top.momentum : Infinity;
+  return nearestRival(state, top, nearby ? 4.2 + top.momentum : Infinity, !nearby);
+}
+
+function nearestRival(
+  state: GasingState,
+  top: TopEntity,
+  reach = Infinity,
+  includeDecoys = false
+): TopEntity | null {
   let best: TopEntity | null = null;
   let bestDist = Infinity;
   for (const rival of top.isPlayer ? state.rivals : [state.player]) {
-    if (!rival.alive || rival.ringOut || rival.spinOut || (nearby && rival.isDecoy)) continue;
+    if (!rival.alive || rival.ringOut || rival.spinOut || (!includeDecoys && rival.isDecoy)) continue;
     const d = Math.hypot(rival.x - top.x, rival.z - top.z);
     if (d <= reach && d < bestDist) {
       bestDist = d;
@@ -1400,6 +1412,28 @@ function dashTarget(state: GasingState, top: TopEntity): TopEntity | null {
     }
   }
   return best;
+}
+
+// Apply pursuit only to ordinary steering. Dash direction still uses the
+// original input and its own aim setting. Never overwrite a held direction.
+function riderSteering(state: GasingState, top: TopEntity, x: number, z: number) {
+  top.pursuing = false;
+  if (!state.autoSteer || Math.hypot(x, z) > 0.02) return { x, z };
+  const target = nearestRival(state, top);
+  if (!target) return { x, z };
+
+  // Lead a moving opponent slightly and correct sideways drift. Feeding the
+  // velocity error through normal steering preserves inertia, grip and stuns.
+  const dx = target.x - top.x;
+  const dz = target.z - top.z;
+  const distance = Math.hypot(dx, dz);
+  const lead = Math.min(0.18, distance / 20);
+  const tx = dx + lead * target.vx;
+  const tz = dz + lead * target.vz;
+  const speed = Math.min(10, 4 + distance);
+  const scale = speed / Math.max(0.1, Math.hypot(tx, tz));
+  top.pursuing = true;
+  return { x: (tx * scale - top.vx) / 6, z: (tz * scale - top.vz) / 6 };
 }
 
 function eject(state: GasingState, top: TopEntity, outwardSpeed: number) {
@@ -2816,13 +2850,17 @@ export function stepGame(state: GasingState, input: InputState, rawDt = FIXED_DT
   while (eDiff < -Math.PI) eDiff += Math.PI * 2;
   state.enzoAngle += eDiff * Math.min(1, dt * 2.2);
 
-  // Update Player & Rival Physics (in Versus mode, Player 2 controls Enzo's rival top directly!)
-  updateTopPhysics(state, state.player, dt, input.steerX, input.steerZ, input.lean);
+  // Resolve both steering vectors before either top moves so the two
+  // players see the same positions and can override pursuit independently.
+  const p1 = riderSteering(state, state.player, input.steerX, input.steerZ);
+  const p2 =
+    state.mode === 'versus'
+      ? riderSteering(state, state.rivals[0], input.p2SteerX ?? 0, input.p2SteerZ ?? 0)
+      : null;
+  updateTopPhysics(state, state.player, dt, p1.x, p1.z, input.lean);
   for (const rival of state.rivals) {
-    if (state.mode === 'versus' && rival.id === 'enzo-p2') {
-      const p2sx = input.p2SteerX ?? 0;
-      const p2sz = input.p2SteerZ ?? 0;
-      updateTopPhysics(state, rival, dt, p2sx, p2sz, input.p2Lean);
+    if (p2 && rival.id === 'enzo-p2') {
+      updateTopPhysics(state, rival, dt, p2.x, p2.z, input.p2Lean);
     } else {
       const aiSteer = updateBossAI(state, rival, dt);
       updateTopPhysics(state, rival, dt, aiSteer.steerX, aiSteer.steerZ);
