@@ -45,7 +45,7 @@ export class SilkspineAudio {
 
   public dispose() {
     try {
-      this.ctx?.close();
+      void this.ctx?.close();
     } catch {
       // ignore
     }
@@ -94,8 +94,10 @@ export class SilkspineAudio {
     }
 
     if (!this.muted && !state.paused && (state.phase === 'playing' || state.phase === 'atelier' || state.phase === 'route')) {
-      const bossActive = state.enemies.some((e) => e.alive && e.isBoss);
-      const tempo = state.phase !== 'playing' ? 0.44 : bossActive ? 0.19 : 0.25;
+      const boss = state.enemies.find((e) => e.alive && e.isBoss);
+      const bossActive = !!boss;
+      const tempo =
+        state.phase !== 'playing' ? 0.44 : state.player.focusActive ? 0.36 : boss?.phase === 3 ? 0.158 : bossActive ? 0.19 : 0.25;
       this.musicTimer += dt;
       if (this.musicTimer >= tempo) {
         this.musicTimer -= tempo;
@@ -153,7 +155,13 @@ export class SilkspineAudio {
     if (!this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
 
-    if (ev.type === 'tether') {
+    if (ev.type === 'warning') {
+      this.playNoise(0.3, 210, 820, 0.17);
+      this.playUi(196);
+    } else if (ev.type === 'perfect') {
+      this.playNoise(0.18, 2800, 5800, 0.09);
+      this.playUi(1320);
+    } else if (ev.type === 'tether') {
       this.playNoise(0.11, 900, 2600, 0.18);
       this.playUi(659.25);
     } else if (ev.type === 'cleave' || ev.type === 'wave') {

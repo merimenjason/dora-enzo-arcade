@@ -1,16 +1,8 @@
-// Breathtaking 60 FPS Ukiyo-e Woodblock, Sumi-e Ink-Wash & Kintsugi Gold-Leaf Renderer for SILKSPINE (Game 164).
-// Features seamless mirrored panoramic Ukiyo-e scroll backdrops, subtle washi paper grain, glowing temple lantern anchors,
-// taut vermilion/gold-leaf silk tether physics, tapering sumi-e calligraphy slash ribbons, orbiting Colossus weak-point seals,
-// vermilion Hanko seal stamps, golden petal/ink splatter particles, and Ink-Focus bullet-time dramatic wash!
-
-import {
-  FLOOR_Y,
-  SilkspineState,
-  WORLD_H,
-  WORLD_W,
-  bossSealWorldPos,
-  hasDual,
-} from './silkspine-game.js';
+// Layered woodblock arena. Rendering is read-only so replays remain deterministic.
+import { SilkDuo, encounter, atmosphere, eaves, guides, timing, guardian, inkTrail, projectile } from './silkspine-art.js';
+import { PARTS } from './silkspine-guardians.js';
+import { drawThreats } from './silkspine-threats.js';
+import { FLOOR_Y, SilkspineState, WORLD_H, WORLD_W, bossSealWorldPos, hasDual } from './silkspine-game.js';
 
 interface Particle {
   x: number;
@@ -34,7 +26,9 @@ export class SilkspineRenderer {
 
   private trail: { x: number; y: number; cleaving: boolean; focus: boolean }[] = [];
   private particles: Particle[] = [];
+  private duo = new SilkDuo();
   private time = 0;
+  private lastEvents?: SilkspineState['events'];
   private lastSceneVersion = -1;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -61,14 +55,7 @@ export class SilkspineRenderer {
     return ok(this.actImgs) && ok(this.castImgs) && ok(this.bossImgs);
   }
 
-  private spawnBurst(
-    x: number,
-    y: number,
-    count: number,
-    color: string,
-    kind: Particle['kind'],
-    speed = 290
-  ) {
+  private spawnBurst(x: number, y: number, count: number, color: string, kind: Particle['kind'], speed = 290) {
     for (let i = 0; i < count; i++) {
       if (this.particles.length >= 260) this.particles.shift();
       const a = Math.random() * Math.PI * 2;
@@ -90,14 +77,17 @@ export class SilkspineRenderer {
   }
 
   public render(state: SilkspineState, dt: number): void {
-    this.time += dt;
+    this.time += state.player.focusActive ? dt * 0.4 : dt;
     if (this.lastSceneVersion !== state.sceneVersion) {
       this.lastSceneVersion = state.sceneVersion;
+      this.particles.length = 0;
       this.trail = [];
     }
 
     // Spawn tactile calligraphy ink splatters, gold-leaf sparks & sakura petals from events!
-    for (const ev of state.events) {
+    const events = state.events === this.lastEvents ? [] : state.events;
+    this.lastEvents = state.events;
+    for (const ev of events) {
       if (ev.type === 'tether') {
         this.spawnBurst(ev.x, ev.y, 12, '#ff5247', 'gold', 220);
       } else if (ev.type === 'cleave') {
@@ -144,6 +134,10 @@ export class SilkspineRenderer {
         continue;
       }
       if (pt.kind !== 'petal') pt.vy += 420 * dt;
+      else if (state.player.cleaveTimer > 0 && Math.hypot(pt.x - state.player.x, pt.y - state.player.y) < 104) {
+        pt.vx += dt * state.player.vx * 2.2;
+        pt.vy += dt * state.player.vy * 2.2;
+      }
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
       pt.rot += pt.vrot * dt;
@@ -182,7 +176,7 @@ export class SilkspineRenderer {
     const actImg = this.actImgs[state.actIndex % this.actImgs.length];
     if (actImg && actImg.complete && actImg.naturalWidth > 0) {
       // Single full-bleed 16:9 Ukiyo-e panoramic scroll with gentle camera parallax (no duplicated moons/eclipses!)
-      const px = -((state.player.x / WORLD_W) - 0.5) * 44;
+      const px = -(state.player.x / WORLD_W - 0.5) * 44;
       ctx.save();
       ctx.globalAlpha = state.player.focusActive ? 0.58 : 0.93;
       ctx.drawImage(actImg, px - 36, -24, WORLD_W + 72, FLOOR_Y + 48);
@@ -203,26 +197,9 @@ export class SilkspineRenderer {
       ctx.fillRect(-20, -20, WORLD_W + 40, WORLD_H + 40);
     }
 
-    // 2. Painted Wooden Pagoda Eaves / Coral Bridge Deck Floor
-    const deckG = ctx.createLinearGradient(0, FLOOR_Y - 6, 0, WORLD_H);
-    deckG.addColorStop(0, state.act.deckTop);
-    deckG.addColorStop(1, state.act.deckBottom);
-    ctx.fillStyle = deckG;
-    ctx.fillRect(-20, FLOOR_Y, WORLD_W + 40, WORLD_H - FLOOR_Y + 30);
-
-    // Lacquer vermilion & gold trim rail along the eaves
-    ctx.fillStyle = state.act.deckTrim;
-    ctx.fillRect(-20, FLOOR_Y, WORLD_W + 40, 8);
-    ctx.fillStyle = 'rgba(255, 224, 130, 0.55)';
-    ctx.fillRect(-20, FLOOR_Y + 8, WORLD_W + 40, 2.5);
-    // Decorative woodbeam brackets along the floor
-    ctx.fillStyle = 'rgba(15, 7, 5, 0.42)';
-    for (let x = 20; x < WORLD_W; x += 96) {
-      ctx.fillRect(x, FLOOR_Y + 14, 24, 58);
-      ctx.strokeStyle = 'rgba(255, 210, 110, 0.22)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 2, FLOOR_Y + 16, 20, 54);
-    }
+    atmosphere(ctx, state, this.time);
+    eaves(ctx, state);
+    drawThreats(ctx, state);
 
     // 3. Hanging Brass Temple Lantern Grapple Anchors!
     const lanternImg = this.castImgs[7];
@@ -237,26 +214,21 @@ export class SilkspineRenderer {
 
       // Warm amber lantern aura & grapple range highlight
       const distP = Math.hypot(state.player.x - a.x, state.player.y - a.y);
-      const inRange = distP < 450;
-      const auraR = (inRange ? 46 : 34) + a.glow * 24;
+      const auraR = 32 + Math.max(0, 1 - distP / 520) * 20 + a.glow * 24;
       const lg = ctx.createRadialGradient(a.x, a.y, 4, a.x, a.y, auraR);
-      lg.addColorStop(0, inRange ? 'rgba(255, 226, 128, 0.65)' : 'rgba(255, 194, 96, 0.35)');
+      lg.addColorStop(0, 'rgba(255, 218, 113, .63)');
       lg.addColorStop(1, 'rgba(255, 160, 64, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
       ctx.arc(a.x, a.y, auraR, 0, Math.PI * 2);
       ctx.fill();
 
-      if (inRange) {
-        ctx.strokeStyle = `rgba(255, 214, 92, ${0.32 + 0.25 * Math.sin(this.time * 6 + a.phase)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, 30, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
       if (lanternImg && lanternImg.complete && lanternImg.naturalWidth > 0) {
-        ctx.drawImage(lanternImg, a.x - 28, a.y - 30, 56, 60);
+        ctx.save();
+        ctx.translate(a.x, a.y - 25);
+        ctx.rotate(0.073 * Math.sin(this.time * 2 + a.phase) + a.glow * 0.17);
+        ctx.drawImage(lanternImg, -30, -7, 60, 64);
+        ctx.restore();
       } else {
         ctx.fillStyle = '#ff8c38';
         ctx.beginPath();
@@ -355,42 +327,13 @@ export class SilkspineRenderer {
       ctx.restore();
     }
 
-    // 8. Tapering Sumi-e Brush & Kintsugi Gold-Leaf Motion Ribbon Trail!
-    if (this.trail.length > 2) {
-      ctx.save();
-      ctx.lineCap = 'round';
-      for (let i = 0; i < this.trail.length - 1; i++) {
-        const a = this.trail[i];
-        const b = this.trail[i + 1];
-        const frac = 1 - i / this.trail.length;
-        // Bold sumi-e ink outer stroke
-        ctx.strokeStyle = `rgba(22, 16, 20, ${frac * 0.65})`;
-        ctx.lineWidth = frac * (a.cleaving ? 26 : 14);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        // Luminous kintsugi gold-leaf core stroke
-        ctx.strokeStyle = a.cleaving
-          ? `rgba(255, 224, 102, ${frac * 0.92})`
-          : a.focus
-            ? `rgba(176, 160, 255, ${frac * 0.72})`
-            : `rgba(255, 102, 84, ${frac * 0.58})`;
-        ctx.lineWidth = frac * (a.cleaving ? 13 : 6);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
+    inkTrail(ctx, this.trail);
     // 9. Hand-Painted Yokai & Colossal Ukiyo-e Bosses (with Glowing Orbiting Weak-Point Seal!)
     for (const e of state.enemies) {
       if (!e.alive) continue;
 
       // Crisp crimson telegraph arc before attacks!
-      if (e.aiState === 'telegraph') {
+      if (!e.isBoss && e.aiState === 'telegraph') {
         const prog = 1 - e.aiTimer / Math.max(0.05, e.telegraphMax);
         ctx.save();
         ctx.strokeStyle = `rgba(255, 68, 56, ${0.45 + prog * 0.5})`;
@@ -410,14 +353,20 @@ export class SilkspineRenderer {
       const spr = e.isBoss ? this.bossImgs[e.spriteIndex] : this.castImgs[e.spriteIndex];
       const drawSize = e.radius * (e.isBoss ? 2.95 : 2.75);
       const bob = Math.sin(this.time * 5.2 + e.id) * (e.isBoss ? 6 : 4);
-      const facingRight = e.vx > 22;
+      const facingRight = e.isBoss ? state.player.x > e.x : e.vx > 22;
 
       ctx.save();
       ctx.translate(e.x, e.y + bob);
       if (facingRight) ctx.scale(-1, 1);
-      if (e.hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.4)';
+      if (e.hitFlash > 0.095) ctx.filter = 'brightness(1.45) saturate(0.76)';
       if (spr && spr.complete && spr.naturalWidth > 0) {
-        ctx.drawImage(spr, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        if (e.isBoss) guardian(ctx, spr, e, drawSize, this.time);
+        else {
+          ctx.rotate(Math.min(0.43, Math.max(-0.43, e.vy * 0.002)));
+          const wind = e.aiState === 'telegraph' ? 1 - e.aiTimer / e.telegraphMax : 0;
+          ctx.scale(1 + wind * 0.085, 1 - wind * 0.14);
+          ctx.drawImage(spr, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        }
       } else {
         ctx.fillStyle = e.isBoss ? '#d9483b' : '#b85042';
         ctx.beginPath();
@@ -451,6 +400,21 @@ export class SilkspineRenderer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('破', sp.x, sp.y + 1);
+        // The hunt target changes when the seal crosses the guardian’s waist.
+        const lower = sp.y > e.y;
+        const part = e.bossActIndex * 2 + Number(lower);
+        const broken = state.broken.includes(part);
+        const label = (broken ? '✓ ' : lower ? '▼ ' : '▲ ') + PARTS[part][1].toUpperCase();
+        ctx.font = 'bold 12px system-ui';
+        const w = Math.ceil(ctx.measureText(label).width / 2) + 8;
+        const x = Math.max(w + 6, Math.min(WORLD_W - w - 6, sp.x));
+        const y = sp.y + ((lower && sp.y < 625) || sp.y < 125 ? 45 : -45);
+        ctx.fillStyle = 'rgba(8,20,29,0.9)';
+        ctx.beginPath();
+        ctx.roundRect(x - w, y - 10, w * 2, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = broken ? '#9bdfce' : '#ffe6a1';
+        ctx.fillText(label, x, y + 1);
         ctx.restore();
       }
 
@@ -469,75 +433,15 @@ export class SilkspineRenderer {
       }
     }
 
-    // 10. Hand-Painted Dora & Enzo Hero Duo!
-    const heroImg = this.castImgs[0];
-    const spd = Math.hypot(p.vx, p.vy);
-    const stretch = p.cleaveTimer > 0 ? 1.24 : 1 + Math.min(0.14, spd / 3200);
-    const squash = 1 / Math.sqrt(stretch);
+    encounter(ctx, state, this.time);
+    guides(ctx, state, this.time);
+    this.duo.draw(ctx, state, this.time, dt);
 
-    if (p.cleaveTimer > 0 || p.cleaveCharge > 0.45) {
-      const auraR = p.cleaveTimer > 0 ? 58 : 42;
-      const ag = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, auraR);
-      ag.addColorStop(0, p.cleaveTimer > 0 ? 'rgba(255, 232, 118, 0.92)' : 'rgba(255, 110, 82, 0.65)');
-      ag.addColorStop(1, 'rgba(255, 200, 80, 0)');
-      ctx.fillStyle = ag;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, auraR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle * 0.45);
-    if (Math.cos(p.angle) < -0.2) ctx.scale(-1, 1);
-    ctx.scale(stretch, squash);
-    if (p.invulnTimer > 0 && p.cleaveTimer <= 0 && Math.floor(this.time * 20) % 2 === 0) {
-      ctx.globalAlpha = 0.58;
-    }
-    if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
-      ctx.drawImage(heroImg, -46, -44, 92, 88);
-    } else {
-      ctx.fillStyle = '#fff5e0';
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 11. Projectiles (Origami Cranes, Hokusai Waves, Silk Needles, Ink Bolts, Enemy Orbs!)
     for (const pr of state.projectiles) {
       ctx.save();
-      ctx.fillStyle = pr.color;
-      ctx.shadowColor = pr.color;
-      ctx.shadowBlur = 12;
-      ctx.beginPath();
-      if (pr.kind === 'wave') {
-        const ang = Math.atan2(pr.vy, pr.vx);
-        ctx.translate(pr.x, pr.y);
-        ctx.rotate(ang);
-        ctx.strokeStyle = pr.color;
-        ctx.lineWidth = 8;
-        ctx.arc(0, 0, pr.radius, -1.0, 1.0);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(2, 0, pr.radius * 0.88, -0.8, 0.8);
-        ctx.stroke();
-      } else if (pr.kind === 'crane' || pr.kind === 'silk_needle' || pr.kind === 'ink_bolt') {
-        const ang = Math.atan2(pr.vy, pr.vx);
-        ctx.translate(pr.x, pr.y);
-        ctx.rotate(ang);
-        ctx.moveTo(pr.radius * 1.9, 0);
-        ctx.lineTo(-pr.radius * 0.4, -pr.radius * 1.15);
-        ctx.lineTo(-pr.radius * 0.9, 0);
-        ctx.lineTo(-pr.radius * 0.4, pr.radius * 1.15);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(Math.atan2(pr.vy, pr.vx));
+      projectile(ctx, pr.kind, pr.radius, pr.color, this.time);
       ctx.restore();
     }
 
@@ -556,7 +460,7 @@ export class SilkspineRenderer {
         const t = s / 5;
         ctx.lineTo(
           arc.x1 + (arc.x2 - arc.x1) * t + (Math.random() - 0.5) * 28,
-          arc.y1 + (arc.y2 - arc.y1) * t + (Math.random() - 0.5) * 28
+          arc.y1 + (arc.y2 - arc.y1) * t + (Math.random() - 0.5) * 28,
         );
       }
       ctx.lineTo(arc.x2, arc.y2);
@@ -588,7 +492,7 @@ export class SilkspineRenderer {
       const life = 1 - pop.age / pop.maxAge;
       ctx.save();
       ctx.globalAlpha = Math.min(1, life * 1.5);
-      ctx.font = `900 ${Math.round(18 * pop.scale)}px Georgia, system-ui, serif`;
+      ctx.font = `900 ${Math.round(15 * pop.scale)}px Georgia, system-ui, serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(20, 11, 10, 0.92)';
       ctx.strokeText(pop.text, pop.x, pop.y);
@@ -597,6 +501,7 @@ export class SilkspineRenderer {
       ctx.restore();
     }
 
+    timing(ctx, state, this.time);
     // 15. Subtle Woodblock Scroll Border Vignette
     const vig = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.36, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.68);
     vig.addColorStop(0, 'rgba(0,0,0,0)');

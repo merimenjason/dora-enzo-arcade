@@ -23,15 +23,15 @@ import {
   serializeSave,
   startNewRun,
   stepGame,
-  useShrineMend,
+  useShrineMend as mendAtShrine,
 } from '../.checks/silkspine-game.js';
 
 const NO_INPUT = { moveX: 0, moveY: 0, tether: false, focus: false, dashTap: false };
 
 // 1. Catalogue sanity
 assert.equal(STANCE_LIST.length, 4, 'Expected 4 Silk-Stances');
-assert.equal(INK_SEALS.length, 24, 'Expected 24 Ink-Seals');
-assert.equal(DUAL_SCROLLS.length, 6, 'Expected 6 Dual-Scroll Evolutions');
+assert.equal(INK_SEALS.length, 48, 'Expected 48 Ink-Seals');
+assert.equal(DUAL_SCROLLS.length, 12, 'Expected 12 Dual-Scroll Evolutions');
 assert.equal(ACTS.length, 4, 'Expected 4 Ukiyo-e Acts & Colossi');
 assert.equal(ATELIER_UPGRADES.length, 4, 'Expected 4 Paper Atelier upgrades');
 
@@ -49,7 +49,7 @@ function runSample(seed) {
         focus: i >= 90 && i < 105,
         dashTap: i === 65,
       },
-      FIXED_DT
+      FIXED_DT,
     );
   }
   return {
@@ -73,7 +73,7 @@ assert.deepEqual(runSample(16442), runSample(16442), 'Same seed + inputs must pr
   s.player.x = anc.x - 140;
   s.player.y = anc.y + 180;
   let latched = false;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 30; i++) {
     stepGame(s, { moveX: 1, moveY: -0.2, tether: true, focus: false, aimX: anc.x, aimY: anc.y }, FIXED_DT);
     if (s.player.tetherActive) latched = true;
   }
@@ -143,20 +143,30 @@ assert.deepEqual(runSample(16442), runSample(16442), 'Same seed + inputs must pr
   stepGame(s, NO_INPUT, FIXED_DT);
   assert(
     s.projectiles.some((pr) => pr.id === 777 && pr.friendly && pr.kind === 'reflected'),
-    'Cleaving an enemy orb with Riptide Deflector must reflect it as a friendly homing shot'
+    'Cleaving an enemy orb with Riptide Deflector must reflect it as a friendly homing shot',
   );
 }
 
 // 6. Dual-Scroll Evolutions unlock automatically when holding paired elements
 {
-  const duals = activeDualScrolls(['vermilion-thread', 'gold-fracture', 'sumi-afterimage', 'tidal-release', 'folded-flock', 'raijin-drum']);
-  assert.equal(duals.length, 6, 'Holding all 6 elements must activate all 6 Dual-Scroll Evolutions');
+  const duals = activeDualScrolls([
+    'vermilion-thread',
+    'gold-fracture',
+    'sumi-afterimage',
+    'tidal-release',
+    'folded-flock',
+    'raijin-drum',
+  ]);
+  assert.equal(duals.length, 12, 'Six schools must offer all twelve possible pairs');
 
   const s = createGameState(16406);
   startNewRun(s, { mode: 'standard', seed: 16406 });
   s.phase = 'draft';
   selectDraftSeal(s, 'gold-fracture'); // pairs with starter vermilion-thread -> GILDED THREAD!
-  assert(s.activeDuals.some((d) => d.id === 'gilded-thread'), 'Silk + Gold must awaken GILDED THREAD');
+  assert(
+    s.activeDuals.some((d) => d.id === 'gilded-thread'),
+    'Silk + Gold must awaken GILDED THREAD',
+  );
   assert(s.bannerText.includes('DUAL-SCROLL AWAKENED'), 'Awakening a Dual-Scroll must announce it in the banner');
 }
 
@@ -199,7 +209,7 @@ assert.deepEqual(runSample(16442), runSample(16442), 'Same seed + inputs must pr
   s.player.hp = 2;
   pickRoute(s, 0);
   assert.equal(s.phase, 'shrine');
-  useShrineMend(s);
+  mendAtShrine(s);
   assert.equal(s.player.hp, s.player.maxHp);
 }
 
@@ -313,7 +323,11 @@ assert.deepEqual(runSample(16442), runSample(16442), 'Same seed + inputs must pr
     color: '#ff4f3b',
   });
   stepGame(s, { moveX: 0, moveY: 0, tether: true, focus: false }, FIXED_DT);
-  assert.equal(s.projectiles.some((pr) => pr.id === 888), false, 'Gilded Thread must slice enemy orbs crossing the rope');
+  assert.equal(
+    s.projectiles.some((pr) => pr.id === 888),
+    false,
+    'Gilded Thread must slice enemy orbs crossing the rope',
+  );
 }
 
 // 14. Stress regression: simultaneous Imperial Gold Hanko + all 6 Dual-Scrolls + enemy orbs + homing cranes on boss!
@@ -324,7 +338,16 @@ assert.deepEqual(runSample(16442), runSample(16442), 'Same seed + inputs must pr
   s.phase = 'route';
   s.routeChoices = [{ kind: 'boss', title: 'Boss', desc: 'Boss', icon: '👑', rewardHint: 'Next' }];
   pickRoute(s, 0);
-  s.seals.push('imperial-hanko', 'gold-fracture', 'folded-flock', 'paper-bloom', 'raijin-drum', 'sumi-afterimage', 'tidal-release', 'eclipse-raijin');
+  s.seals.push(
+    'imperial-hanko',
+    'gold-fracture',
+    'folded-flock',
+    'paper-bloom',
+    'raijin-drum',
+    'sumi-afterimage',
+    'tidal-release',
+    'eclipse-raijin',
+  );
   s.activeDuals = activeDualScrolls(s.seals);
   s.player.combo = 75;
   s.player.comboTimer = 3.5;

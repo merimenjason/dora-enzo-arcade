@@ -2,6 +2,12 @@
 
 Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` deploys to https://chinchillas.jason.engineering, so there are no version numbers; entries are grouped by commit date instead. The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 02-01-2027
+
+### Changed
+
+- **Silkspine** (`/silkspine`) adds mid-swing transfers, timed releases, separate focus and dash controls, and three aim settings. Dora and Enzo now move independently. Hunt four animated guardians, break their armour to craft relics and build a loadout from 48 ink-seals and 12 dual scrolls. Try the Black Scroll boss rush, lantern trials and harder campaign ranks, then save a painting made from your cuts.
+
 ## 01-01-2027
 
 ### Added

@@ -3,7 +3,7 @@
 
 export type InkElement = 'silk' | 'gold' | 'ink' | 'wave' | 'origami' | 'thunder';
 export type StanceId = 'swallow' | 'crane' | 'anvil' | 'eclipse';
-export type ScrollNodeKind = 'combat' | 'shop' | 'shrine' | 'vault' | 'boss';
+export type ScrollNodeKind = 'combat' | 'shop' | 'shrine' | 'vault' | 'boss' | 'elite' | 'storm' | 'rescue';
 
 export interface StanceSpec {
   id: StanceId;
@@ -132,7 +132,7 @@ export const STANCE_LIST: StanceSpec[] = [
     name: 'Kintsugi Anvil',
     kanji: '金',
     title: 'Armored Gold-Leaf Breaker',
-    desc: '+2 Max HP and devastating +22% Cleave shockwaves. Starts with Gold Fracture.',
+    desc: '+2 Max HP and +22% cleave damage. Starts with Gold Fracture.',
     cost: 150,
     maxHp: 8,
     swingAccel: 0.94,
@@ -166,8 +166,8 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🧵',
     price: 45,
-    shortDesc: 'Latching onto any lantern or foe snaps a crimson shock-spark (+20 dmg).',
-    detail: 'Enzo ignites the silk anchor on impact, scorching nearby foes and speeding swing charge.',
+    shortDesc: 'Each tether burns enemies near its anchor for 10 damage.',
+    detail: 'Aim at a lantern above a crowd to scorch several enemies at once.',
   },
   {
     id: 'silk-whip',
@@ -176,7 +176,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🕸️',
     price: 50,
-    shortDesc: '+20% Tether reach and releasing a swing pulls small foes toward your slash.',
+    shortDesc: '+20% tether reach. Charged releases and dashes pull in nearby yokai.',
     detail: 'Woven silk reels targets inward as Dora arcs past, lining up huge multi-cleaves.',
   },
   {
@@ -186,7 +186,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'rare',
     icon: '🎀',
     price: 68,
-    shortDesc: 'Releasing a charged swing launches 3 piercing vermilion needles at the nearest foe.',
+    shortDesc: 'Charged releases and dashes launch 3 piercing homing needles.',
     detail: 'Snapping free of a tether whips three crimson silk darts dealing 22 dmg each.',
   },
   {
@@ -196,8 +196,8 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'mythic',
     icon: '👑',
     price: 95,
-    shortDesc: 'Every grapple release grants +0.2s extra invulnerable Cleave duration & +35% speed.',
-    detail: 'Turns Dora into an unstoppable crimson comet chaining nonstop aerial cleaves.',
+    shortDesc: 'Grapple releases travel 35% faster and cut for an extra 0.2 seconds.',
+    detail: 'Charged releases also protect Dora for an extra tenth of a second.',
   },
 
   // KINTSUGI GOLD (4)
@@ -208,7 +208,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '✨',
     price: 45,
-    shortDesc: 'Cleaves ignore armor completely and deal +30% bonus damage to Boss Seals.',
+    shortDesc: 'Ignore the armour penalty. Seal shatters deal 2.5× base damage.',
     detail: 'Molten lacquer cracks open hardened porcelain shells and shatters Colossus seals.',
   },
   {
@@ -228,7 +228,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'rare',
     icon: '🛡️',
     price: 68,
-    shortDesc: 'Gain +1 Ward pip every time you shatter a Boss Seal or clear a Scroll.',
+    shortDesc: 'Gain one Ward on seal breaks and between chambers.',
     detail: 'Broken armor mends itself in gleaming gold leaf, absorbing enemy hits cleanly.',
   },
   {
@@ -238,7 +238,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'mythic',
     icon: '💮',
     price: 95,
-    shortDesc: 'Every 4th combo hit stamps a giant Gold Seal blasting all foes within 240px for 55 dmg.',
+    shortDesc: 'Every fourth combo hit unleashes a stamp for 55 base damage within 240 px.',
     detail: 'Stamps the ancient imperial crest directly onto the scroll with screen-shaking impact.',
   },
 
@@ -250,7 +250,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🖌️',
     price: 45,
-    shortDesc: 'Cleaving leaves a hovering ink-blade crescent that slashes foes for 24 dmg.',
+    shortDesc: 'Charged releases and dashes leave a blade that deals 24 base damage per pulse.',
     detail: 'Thick calligraphy strokes linger in midair and slice any yokai drifting through them.',
   },
   {
@@ -270,8 +270,8 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'rare',
     icon: '🖋️',
     price: 68,
-    shortDesc: 'Cleave hit radius increases by +38% and erases enemy shots in its ink trail.',
-    detail: 'Wide sweeping sumi-e ribbons cleave huge arcs and dissolve incoming projectiles.',
+    shortDesc: 'Increase cleave radius by 38% and hovering blade radius by 20 px.',
+    detail: 'A wider brush catches foes just outside your path.',
   },
   {
     id: 'void-scroll',
@@ -280,7 +280,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'mythic',
     icon: '📜',
     price: 95,
-    shortDesc: 'Parrying or cleaving projectiles fires 2 piercing shadow ink-bolts for 44 dmg.',
+    shortDesc: 'Parry an orb to fire two piercing ink bolts for 44 base damage each.',
     detail: 'Turns enemy bullet storms into counter-fire ink spears streaking toward the boss.',
   },
 
@@ -292,8 +292,8 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🌊',
     price: 45,
-    shortDesc: 'Releasing a swing fires a sweeping indigo wave forward for 26 dmg.',
-    detail: 'Curling foam arcs out from Dora’s launch vector, pushing back crowds of yokai.',
+    shortDesc: 'Charged cuts and dashes send an indigo wave for 26 base damage.',
+    detail: 'One wave can pass through an entire row of yokai.',
   },
   {
     id: 'sea-mist',
@@ -302,7 +302,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '💧',
     price: 54,
-    shortDesc: 'Heal +1 HP on clearing each scroll and soften floor bounces with a water cushion.',
+    shortDesc: 'Heal one heart between chambers and bounce higher from the floor.',
     detail: 'Cool coastal spray mends Dora’s cloak between chambers and launches high rebounds.',
   },
   {
@@ -312,7 +312,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'rare',
     icon: '🌀',
     price: 68,
-    shortDesc: 'Cleaving through enemy shots reflects them back at 2.2x damage with a splash.',
+    shortDesc: 'Every parry reflects the orb as a homing shot for 58 base damage.',
     detail: 'Reverses enemy lantern-fire and ink-orbs into blazing cerulean counter-missiles.',
   },
   {
@@ -322,7 +322,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'mythic',
     icon: '🐋',
     price: 95,
-    shortDesc: 'Every wave attack grows 50% larger and slows enemy shots by 32%.',
+    shortDesc: 'Waves grow 45% larger. Ordinary yokai shots slow by 32%.',
     detail: 'Floods the battle scroll with towering painted surf that overwhelms boss arenas.',
   },
 
@@ -334,7 +334,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🦢',
     price: 45,
-    shortDesc: 'Every Cleave hit folds 2 homing paper cranes that seek nearby yokai for 18 dmg.',
+    shortDesc: 'Body hits with the brush fold two seeking cranes for 18 base damage each.',
     detail: 'Crisp crimson origami birds dart from your brush-blade to hunt elusive fliers.',
   },
   {
@@ -364,7 +364,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'mythic',
     icon: '🕊️',
     price: 95,
-    shortDesc: 'All origami cranes pierce 2 targets, move 35% faster, and deal +45% damage.',
+    shortDesc: 'Cranes fly 32% faster, hit up to 3 foes and deal 45% more damage.',
     detail: 'Elevates paper-craft into razor-winged gilded spirits that shred colossal bosses.',
   },
 
@@ -376,7 +376,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '⚡',
     price: 45,
-    shortDesc: 'Cleaving enemies arcs temple lightning to 2 nearby targets for 26 dmg.',
+    shortDesc: 'Body hits arc lightning to two other foes for 26 base damage.',
     detail: 'Cracks of golden-cyan thunder leap across the painted scroll from every blade impact.',
   },
   {
@@ -386,7 +386,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'common',
     icon: '🔔',
     price: 50,
-    shortDesc: 'Each consecutive combo hit adds +10% damage (up to +90% at 9+ combo).',
+    shortDesc: 'Each combo hit adds 10% cleave damage, up to 90% at nine hits.',
     detail: 'Rewards nonstop aerial grapple-cleave chains with escalating harmonic thunder.',
   },
   {
@@ -396,7 +396,7 @@ export const INK_SEALS: InkSealSpec[] = [
     rarity: 'rare',
     icon: '🥁',
     price: 68,
-    shortDesc: 'Pressing Dash-Cleave calls down a lightning strike directly onto the nearest foe.',
+    shortDesc: 'Dash to strike up to two nearby foes with lightning.',
     detail: 'Pairs instant dash-cleaves with sky-splitting bolts that stun non-boss yokai.',
   },
   {
@@ -411,7 +411,45 @@ export const INK_SEALS: InkSealSpec[] = [
   },
 ];
 
-// 6 Named Dual-Scroll Evolutions (automatically activate when holding >=1 Seal from BOTH elements!)
+// Late techniques use the same catalogue, discovery and draft path as the starting seals.
+const techniques: [InkElement, string, string, InkSealSpec['rarity'], string][] = [
+  ['silk', 'needle-eye', 'Needle’s Eye', 'common', 'Perfect releases send a needle through the target.'],
+  ['silk', 'relay', 'Relay Knot', 'rare', 'Pass the tether to another anchor to send a lightning arc.'],
+  ['silk', 'longbow', 'Longbow', 'common', 'Charged cuts travel 20% faster.'],
+  ['silk', 'frayed', 'Frayed Cord', 'mythic', 'Double perfect damage. Missed perfects break your Ward.'],
+  ['gold', 'lacquer', 'New Lacquer', 'common', 'Start each fight with at least two Ward.'],
+  ['gold', 'chisel', 'Chisel', 'rare', 'Seal breaks stagger the guardian for an extra half second.'],
+  ['gold', 'toll', 'Bell Toll', 'common', 'Recover 12 gold for every broken seal.'],
+  ['gold', 'pact', 'Gilded Pact', 'mythic', 'Gain 45% cleave damage but lose two maximum hearts.'],
+  ['ink', 'pool', 'Deep Well', 'common', 'Focus refills 50% faster.'],
+  ['ink', 'echo', 'Echo Stroke', 'rare', 'Perfect cuts leave an ink blade.'],
+  ['ink', 'night', 'Night Study', 'common', 'A focused strike restores a quarter of your ink.'],
+  ['ink', 'phantom', 'Phantom Hand', 'mythic', 'Perfect cuts replay the slash as a second ink wave.'],
+  ['wave', 'crest', 'High Tide', 'common', 'Touching the floor resets your dash.'],
+  ['wave', 'foam', 'White Foam', 'common', 'Recover one heart when you break a guardian seal.'],
+  ['wave', 'undertow', 'Undertow', 'rare', 'Each reflected orb creates a wave.'],
+  ['wave', 'flood', 'Floodgate', 'mythic', 'Release twin waves on a perfect stroke.'],
+  ['origami', 'pinwheel', 'Pinwheel', 'common', 'Dash to launch a crane.'],
+  ['origami', 'fan', 'Folding Fan', 'rare', 'Every flock includes two extra birds.'],
+  ['origami', 'nest', 'Hidden Nest', 'common', 'A lotus restores two extra hearts.'],
+  ['origami', 'phoenix', 'Paper Phoenix', 'mythic', 'Losing a Ward releases five golden cranes.'],
+  ['thunder', 'drumroll', 'Drumroll', 'common', 'Reduce dash recovery by a third.'],
+  ['thunder', 'fork', 'Forked Sky', 'common', 'Lightning jumps to one extra foe.'],
+  ['thunder', 'flash', 'Flashpoint', 'rare', 'A parry arcs lightning to up to two nearby foes.'],
+  ['thunder', 'tempest', 'Eye of the Storm', 'mythic', 'A perfect cut arcs through up to four nearby foes.'],
+];
+for (const [element, id, name, rarity, shortDesc] of techniques)
+  INK_SEALS.push({
+    id,
+    name,
+    element,
+    rarity,
+    shortDesc,
+    detail: shortDesc,
+    icon: ELEMENT_META[element].icon,
+    price: rarity === 'mythic' ? 105 : rarity === 'rare' ? 70 : 45,
+  });
+
 export const DUAL_SCROLLS: DualScrollSpec[] = [
   {
     id: 'gilded-thread',
@@ -427,7 +465,7 @@ export const DUAL_SCROLLS: DualScrollSpec[] = [
     kanji: '墨浪',
     elements: ['ink', 'wave'],
     icon: '🌊',
-    desc: 'Ink + Wave: Every Slingshot Cleave unleashes a giant curling Hokusai ink-wave across the scroll!',
+    desc: 'Ink + Wave: Each charged release and dash sends a giant curling wave.',
   },
   {
     id: 'thousand-gold-cranes',
@@ -435,7 +473,7 @@ export const DUAL_SCROLLS: DualScrollSpec[] = [
     kanji: '千鶴',
     elements: ['gold', 'origami'],
     icon: '🦢',
-    desc: 'Gold + Origami: Critical Cleaves & Seal Shatters burst into 5 gilded armor-piercing origami cranes!',
+    desc: 'Gold + Origami: Critical hits and seal breaks release five piercing gold cranes.',
   },
   {
     id: 'storm-lantern',
@@ -443,7 +481,7 @@ export const DUAL_SCROLLS: DualScrollSpec[] = [
     kanji: '雷灯',
     elements: ['silk', 'thunder'],
     icon: '⚡',
-    desc: 'Silk + Thunder: Latching onto any lantern or boss zaps enemies along the silk arc with Raijin lightning!',
+    desc: 'Silk + Thunder: Each tether arcs lightning from the anchor to nearby enemies.',
   },
   {
     id: 'calligraphy-tempest',
@@ -451,7 +489,7 @@ export const DUAL_SCROLLS: DualScrollSpec[] = [
     kanji: '嵐筆',
     elements: ['ink', 'thunder'],
     icon: '🌩️',
-    desc: 'Ink + Thunder: Hovering ink-blades crackle with storm arcs and slash Focus recharge in half!',
+    desc: 'Ink + Thunder: Hovering blades arc to another foe. Focus recovery speeds up by 85%.',
   },
   {
     id: 'paper-monsoon',
@@ -459,15 +497,53 @@ export const DUAL_SCROLLS: DualScrollSpec[] = [
     kanji: '紙嵐',
     elements: ['wave', 'origami'],
     icon: '🌸',
-    desc: 'Wave + Origami: Wave attacks release tracking origami cranes and mend +1 Ward every 12 combo!',
+    desc: 'Wave + Origami: Waves release seeking cranes. Gain a Ward every 12 combo hits.',
   },
 ];
 
+const pairs: [string, string, string, InkElement, InkElement, string][] = [
+  ['ghost', 'GHOST LOOM', '幻', 'silk', 'ink', 'Transfer your tether to leave a hovering ink blade.'],
+  ['harbor', 'HARBOUR LIGHT', '港', 'silk', 'wave', 'A perfect release restores one Ward.'],
+  ['kite', 'KITE FESTIVAL', '凧', 'silk', 'origami', 'Send out two tracking cranes each time you transfer.'],
+  ['mint', 'MIDNIGHT MINT', '夜', 'gold', 'ink', 'The first brush hit after focus always crits.'],
+  ['surge', 'GOLDEN SURF', '潮', 'gold', 'wave', 'A broken seal launches waves in both directions.'],
+  ['storm', 'STORM CALLER', '雲', 'wave', 'thunder', 'Charged cuts call down lightning at the point of release.'],
+];
+for (const [id, name, kanji, a, b, desc] of pairs) DUAL_SCROLLS.push({ id, name, kanji, elements: [a, b], icon: kanji, desc });
+
 export const ATELIER_UPGRADES: AtelierUpgradeSpec[] = [
-  { id: 'vitality', name: 'Woven Haori Lining', desc: '+1 Max HP at the start of every scroll run.', maxRank: 4, baseCost: 50, stepCost: 45 },
-  { id: 'brush', name: 'Master Gold-Leaf Nib', desc: '+10% Base Cleave & Seal-Shatter damage per rank.', maxRank: 4, baseCost: 55, stepCost: 50 },
-  { id: 'silk', name: 'Enzo’s Spool Tension', desc: '+8% Tether range & +15% Gold Leaf found per rank.', maxRank: 4, baseCost: 45, stepCost: 40 },
-  { id: 'coin', name: 'Peddler’s Travel Purse', desc: 'Start every run with +35 Gold Leaf for Enzo’s Cart.', maxRank: 3, baseCost: 60, stepCost: 55 },
+  {
+    id: 'vitality',
+    name: 'Woven Haori Lining',
+    desc: '+1 Max HP at the start of every scroll run.',
+    maxRank: 4,
+    baseCost: 50,
+    stepCost: 45,
+  },
+  {
+    id: 'brush',
+    name: 'Master Gold-Leaf Nib',
+    desc: '+10% Base Cleave & Seal-Shatter damage per rank.',
+    maxRank: 4,
+    baseCost: 55,
+    stepCost: 50,
+  },
+  {
+    id: 'silk',
+    name: 'Enzo’s Spool Tension',
+    desc: '+8% tether range and +15% gold from defeated enemies per rank.',
+    maxRank: 4,
+    baseCost: 45,
+    stepCost: 40,
+  },
+  {
+    id: 'coin',
+    name: 'Peddler’s Travel Purse',
+    desc: 'Start every run with +35 Gold Leaf for Enzo’s Cart.',
+    maxRank: 3,
+    baseCost: 60,
+    stepCost: 55,
+  },
 ];
 
 export const YOKAI_CATALOG: Record<YokaiId, YokaiSpec> = {
@@ -676,7 +752,7 @@ export function dailyScrollForDate(dateKey: string): {
     h = Math.imul(h, 16777619) >>> 0;
   }
   const stance = STANCE_LIST[h % STANCE_LIST.length].id;
-  const rareOrMythic = INK_SEALS.filter((s) => s.rarity !== 'common');
+  const rareOrMythic = INK_SEALS.filter((s) => s.rarity !== 'common' && s.id !== stanceById(stance).startSeal);
   const bonus = rareOrMythic[(h >>> 4) % rareOrMythic.length];
   const titles = [
     'Scroll of the Crimson Moon',
