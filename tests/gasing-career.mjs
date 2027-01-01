@@ -14,7 +14,14 @@ import {
   switchCircuit,
 } from '../.checks/gasing-career.js';
 import { ARENAS, BUILDS, buildKey } from '../.checks/gasing-data.js';
-import { createGameState, FIXED_DT, isBlueprintUnlocked, stepGame } from '../.checks/gasing-game.js';
+import {
+  counterWindow,
+  createGameState,
+  FIXED_DT,
+  isBlueprintUnlocked,
+  restartMatch,
+  stepGame,
+} from '../.checks/gasing-game.js';
 import { SPINNERS, JOURNAL, DISTRICTS } from '../.checks/gasing-ledger.js';
 
 const state = createGameState(160);
@@ -60,6 +67,9 @@ function duel(c, id, { win = true, contract = false, bad = false } = {}) {
   assert.equal(state.arenaIndex, id >> 2);
   assert.equal(state.arena.bossName, b.name);
   assert.equal(state.bout.plus, c.season === 2);
+  const opening = c.season === 1 && id === 0 && !contract && c.wins[0] === 0;
+  assert.equal(state.bout.openingDuel, opening);
+  assert.equal(state.rivals[0].counterLead, opening ? 0.4 : 0.23);
   assert.deepEqual(state.activeLoadout, b.loadout);
   assert.deepEqual(state.save.loadout, starter);
   if (contract) {
@@ -104,6 +114,38 @@ function duel(c, id, { win = true, contract = false, bad = false } = {}) {
   return result;
 }
 
+// Play the opening duel with starter gear, reacting to gold after a quarter
+// second. No whips, carves, perfect launch or scripted KO required.
+{
+  const lesson = createGameState();
+  beginBout(lesson, nextBout(freshCareer(), 0, false, starter));
+  restartMatch(lesson);
+  lesson.autoSteer = true;
+  lesson.dashAim = 'classic';
+  lesson.launchCharging = true;
+  lesson.launchCharge = 0.62;
+  stepGame(lesson, { ...input, launchRelease: true });
+  const pip = lesson.rivals[0];
+  let wasGold = false;
+  let dashFrame = -1;
+  let firstWarning = false;
+  for (let frame = 0; frame < 60 / FIXED_DT && lesson.phase === 'duel'; frame++) {
+    if (!firstWarning && pip.aiState === 'windup') {
+      assert.ok(lesson.elapsed >= 1.9);
+      assert.ok(pip.telegraphMax >= 1);
+      assert.equal(pip.guardTimer, 0);
+      firstWarning = true;
+    }
+    const gold = counterWindow(pip);
+    if (gold && !wasGold) dashFrame = frame + Math.round(0.25 / FIXED_DT);
+    wasGold = gold;
+    stepGame(lesson, { ...input, dash: frame === dashFrame });
+  }
+  assert.ok(firstWarning);
+  assert.ok(lesson.matchCounters > 0);
+  assert.ok(lesson.summary?.won);
+}
+
 let c = duel(freshCareer(), 2);
 assert.equal(c.you[2], 1);
 assert.equal(c.wins[2], 0);
@@ -115,7 +157,8 @@ c = duel(c, 2, { win: false });
 assert.equal(c.losses[2], 1);
 assert.equal(c.you[2] + c.them[2], 0);
 assert.equal(c.focus, 2);
-c = duel(c, 0);
+c = duel(c, 0, { win: false });
+c = duel(roundTrip(c), 0); // Losing and reloading must keep the gentler opener.
 c = duel(c, 0); // a real rematch cannot count as a second local rival
 assert.equal(c.wins[0], 2);
 assert.equal(available(c, 3), false);

@@ -40,6 +40,8 @@ A tournament victory earns one star. Land a counter for another, or two counters
 
 ## The Midnight Run
 
+Start with **Pip**. Aim at him as his red line appears. When it turns gold, dash straight at him to counter. With Classic aim and Auto-steering on, release the direction keys and tap Dash on gold. Pip gives you a full second of warning and skips his halfway shockwave until you beat him. These rules carry over after a loss. Rematches, contracts and After Hours use his regular attacks.
+
 Each district has three challengers and a master. Win the single duel and two best-of-three series in any order to challenge the master in a best-of-five. Progress is saved after each round. Inspect an opponent’s technique, read the ledger and borrow a prototype from the travelling workshop if the matchup feels wrong.
 
 Each series unlocks a fixed-gear contract. Win under its condition to sign that rival’s top for use in other career bouts. Grudge matches respond to previous results and gear. Beat Keng to unlock **After Hours**, a second circuit with experimental kits and rotating rules. Switching circuits preserves both campaigns.

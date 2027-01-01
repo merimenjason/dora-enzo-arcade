@@ -46,6 +46,7 @@ export type GamePhase =
 export interface Bout {
   name?: string;
   style?: 'hunter' | 'trickster' | 'sentinel' | 'master';
+  openingDuel?: boolean;
   difficulty?: number;
   rivalLoadout?: Loadout;
   modifier?: string;
@@ -130,6 +131,7 @@ export interface TopEntity {
   // Boss AI fields
   aiState: 'orbit' | 'chase' | 'windup' | 'lunge' | 'special' | 'recover';
   aiTimer: number;
+  counterLead: number;
   aiPhase: 1 | 2 | 3;
   aiTargetX: number;
   aiTargetZ: number;
@@ -587,6 +589,7 @@ function defaultEndlessState(): EndlessRunState {
 function motion(loadout: Loadout) {
   const build = buildKey(loadout.crown, loadout.core, loadout.tip);
   return {
+    counterLead: 0.23,
     pursuing: false,
     lean: 0,
     momentum: 0,
@@ -1032,6 +1035,10 @@ function prepareArena(state: GasingState, arenaIndex: number, options?: MatchOpt
     rival.maxRpm = Math.round(rival.maxRpm * (state.bout.difficulty ?? 1));
     rival.rpm = rival.maxRpm;
     rival.aiTimer += nextRand(state) * 0.45;
+    if (state.bout.openingDuel) {
+      rival.aiTimer += 0.9;
+      rival.counterLead = 0.4;
+    }
     rival.vz += (nextRand(state) - 0.5) * 5;
     rival.vx += (nextRand(state) - 0.5) * 2.5;
     rival.specialCd = state.arena.bossPattern === 'twins' ? 2.8 : 3.6;
@@ -1869,7 +1876,9 @@ function checkSpin(state: GasingState, top: TopEntity) {
 export function counterWindow(top: TopEntity): boolean {
   if (!top.alive || top.ringOut || top.spinOut || top.isDecoy || top.staggerTimer > 0 || top.guardTimer > 0)
     return false;
-  return (top.aiState === 'windup' && top.aiTimer <= 0.23) || (top.aiState === 'lunge' && top.aiTimer >= 0.4);
+  return (
+    (top.aiState === 'windup' && top.aiTimer <= top.counterLead) || (top.aiState === 'lunge' && top.aiTimer >= 0.4)
+  );
 }
 
 function recover(boss: TopEntity, seconds: number) {
@@ -1994,7 +2003,10 @@ function applyHit(
   const push = deflect ? ram * 0.46 : ram * (own.dashing && !blocked ? 0.82 : 1);
   top.vx -= nx * push;
   top.vz -= nz * push;
-  const loss = deflect ? 0 : (incoming.damage + (blocked ? 90 : 0)) * (own.dashing && !blocked ? 0.48 : 1);
+  // An early dash into Pip's guard still bounces off, without the extra RPM loss.
+  const practiceDash = state.bout.openingDuel && own.dashing && own.guard;
+  const penalty = blocked && !practiceDash ? 90 : 0;
+  const loss = deflect ? 0 : (incoming.damage + penalty) * (own.dashing && !blocked ? 0.48 : 1);
   top.rpm = Math.min(top.maxRpm, Math.max(0, top.rpm + own.steal - loss));
   top.invulnTimer = 0.24;
   top.clashCount++;
@@ -2176,7 +2188,7 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
 
   const pattern = arena.bossPattern;
   const imperial = pattern === 'imperial';
-  const { style, difficulty = 1, plus } = state.bout;
+  const { style, difficulty = 1, plus, openingDuel } = state.bout;
   const dx = player.x - boss.x,
     dz = player.z - boss.z;
   const dist = Math.hypot(dx, dz) || 1;
@@ -2211,7 +2223,7 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
     state.bannerTimer = 2.3;
     state.enzoLine = mechanicHint(state);
     state.enzoLineTimer = 3.2;
-    spawnShockwave(state, boss.x, boss.z, 6.8, 10, 1.1, false, boss.accentColor);
+    if (!openingDuel) spawnShockwave(state, boss.x, boss.z, 6.8, 10, 1.1, false, boss.accentColor);
     pushEvent(state, {
       type: 'phase2',
       x: boss.x,
@@ -2336,12 +2348,12 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
       // stops tracking at the flash, so moving perpendicular beats it cleanly.
       boss.aiState = 'windup';
       const quick = player.whiffTimer > 0.3 || pattern === 'squall' || style === 'hunter';
-      const duration = (quick ? 0.58 : sentinel ? 0.94 : 0.82) / pace;
+      const duration = openingDuel ? 1 : (quick ? 0.58 : sentinel ? 0.94 : 0.82) / pace;
       boss.aiTimer = boss.telegraphTimer = boss.telegraphMax = duration;
       boss.telegraphKind = 'lunge';
       boss.aiTargetX = player.x + player.vx * 0.17;
       boss.aiTargetZ = player.z + player.vz * 0.17;
-      boss.guardTimer = Math.min(duration - 0.31, sentinel ? duration : boss.guardTimer);
+      boss.guardTimer = openingDuel ? 0 : Math.min(duration - 0.31, sentinel ? duration : boss.guardTimer);
       boss.attackCount++;
       return wait;
     }
@@ -2356,7 +2368,7 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
   if (boss.aiState === 'windup') {
     boss.vx *= Math.exp(-6.5 * dt);
     boss.vz *= Math.exp(-6.5 * dt);
-    if (boss.aiTimer > 0.23) {
+    if (boss.aiTimer > boss.counterLead) {
       boss.aiTargetX = player.x + player.vx * 0.22;
       boss.aiTargetZ = player.z + player.vz * 0.22;
     }
@@ -2364,7 +2376,7 @@ function updateBossAI(state: GasingState, boss: TopEntity, dt: number): { steerX
       const lx = boss.aiTargetX - boss.x,
         lz = boss.aiTargetZ - boss.z;
       const len = Math.hypot(lx, lz) || 1;
-      const speed = (12.8 + 2.4 * pace) * (pattern === 'squall' ? 1.18 : 1);
+      const speed = openingDuel ? 12 : (12.8 + 2.4 * pace) * (pattern === 'squall' ? 1.18 : 1);
       boss.dashX = lx / len;
       boss.dashZ = lz / len;
       boss.vx = speed * boss.dashX;
@@ -2419,7 +2431,7 @@ function mechanicHint(state: GasingState) {
     case 'kilnwave':
       return 'Dodge a charge to expose the core';
     case 'mortar':
-      return 'Wait for the flash to counter';
+      return state.bout.openingDuel ? 'Aim at Pip · Dash on gold' : 'Wait for the flash to counter';
     case 'decoy':
       return 'Shatter mirrors for +85 RPM';
     case 'squall':

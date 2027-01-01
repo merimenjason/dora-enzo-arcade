@@ -60,6 +60,7 @@ export interface CareerBout {
   reward: number;
   loadout: Loadout;
   rivalLoadout: Loadout;
+  openingDuel: boolean;
   difficulty: number;
   style: Style;
   modifier?: Rule;
@@ -257,8 +258,12 @@ export function nextBout(c: CareerSave, id: number, contract: boolean, owned: Lo
       : clears
         ? spinner.rule
         : undefined;
+  // Retries keep the introductory rules until the player actually beats Pip.
+  const openingDuel = id === 0 && !plus && !contract && clears === 0;
   const base = (rank === 3 ? 1 : [0.76, 0.84, 0.91][rank]) + (plus ? 0.16 : 0);
-  const difficulty = Math.min(1.38, base + (contract ? 0.08 : Math.min(0.16, clears * 0.06) + you * 0.035));
+  const difficulty = openingDuel
+    ? 0.68
+    : Math.min(1.38, base + (contract ? 0.08 : Math.min(0.16, clears * 0.06) + you * 0.035));
   const reward = contract
     ? c.contracts[id]
       ? 0
@@ -283,7 +288,9 @@ export function nextBout(c: CareerSave, id: number, contract: boolean, owned: Lo
     line,
     winLine: spinner.winLine,
     lossLine: spinner.lossLine,
-    tip: SCOUTING[spinner.pattern],
+    tip: openingDuel
+      ? 'Aim at Pip. When his red line turns gold, tap Dash to counter.'
+      : SCOUTING[spinner.pattern],
     contract,
     reaction,
     condition: contract ? CONDITIONS[spinner.goal] : '',
@@ -291,6 +298,7 @@ export function nextBout(c: CareerSave, id: number, contract: boolean, owned: Lo
     loadout,
     rivalLoadout,
     style,
+    openingDuel,
     difficulty,
     modifier,
   };
@@ -324,6 +332,7 @@ export function beginBout(s: GasingState, b: CareerBout): void {
     bout: {
       name: b.name,
       style: b.style,
+      openingDuel: b.openingDuel,
       difficulty: b.difficulty,
       modifier: b.modifier,
       rivalLoadout: master && !b.reaction && b.season === 1 ? undefined : b.rivalLoadout,
