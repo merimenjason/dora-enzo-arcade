@@ -22,7 +22,7 @@ try {
       const img = document.querySelector('img[src="/art/silkspine/title.webp"]');
       return Boolean(img && img.complete && img.naturalWidth > 400);
     },
-    { timeout: 10000 }
+    { timeout: 10000 },
   );
 
   // Wait for all 17 live painted Ukiyo-e sprites & Act backdrops to decode
@@ -76,7 +76,7 @@ try {
       const imgs = [...document.querySelectorAll('img[src^="/art/silkspine/boss-"]')];
       return imgs.length === 4 && imgs.every((im) => im.complete && im.naturalWidth > 128);
     },
-    { timeout: 10000 }
+    { timeout: 10000 },
   );
 
   // 6. Test Daily Seeded Scroll entry
@@ -91,6 +91,44 @@ try {
   assert.equal(dailyState.phase, 'playing');
   assert(dailyState.sealCount >= 2, 'Daily Scroll must grant starting stance seal + daily bonus seal');
 
+  // Keyboard inputs go through the page, including a transfer while focusing.
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => window.__silkspine().state.player.tetherActive);
+  await page.keyboard.down('Shift');
+  await page.waitForFunction(() => window.__silkspine().state.player.focusActive);
+  assert.equal(await page.evaluate(() => window.__silkspine().state.player.dashCd), 0);
+  await page.keyboard.press('q');
+  await page.waitForFunction(() => window.__silkspine().state.transfers === 1);
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Space');
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__silkspine().state.player.dashCd > 0);
+  const abandon = async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Abandon run' }).click();
+  };
+  await abandon();
+  await page.getByRole('button', { name: /How to play/i }).click();
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Hunts & Trials' }).click();
+  await page.getByRole('button', { name: 'Master', exact: true }).click();
+  await page.getByRole('button', { name: /Namikiri/ }).click();
+  const hunt = await page.evaluate(() => {
+    const { mode, actIndex, rank, save } = window.__silkspine().state;
+    return [mode, actIndex, rank, save.aim];
+  });
+  assert.deepEqual(hunt, ['hunt', 1, 2, 'classic']);
+  await abandon();
+  await page.getByRole('button', { name: 'Hunts & Trials' }).click();
+  await page.getByRole('button', { name: /Hundred Lanterns/ }).click();
+  await page.evaluate(() => window.__silkspine().step(730));
+  await page.getByText('Lights gathered', { exact: true }).waitFor();
+  const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Save painting/ }).click()]);
+  assert.match(png.suggestedFilename(), /^Silkspine-\d+\.png$/);
+  assert.equal(await png.failure(), null);
+  await page.getByRole('button', { name: 'Try again' }).click();
+
   // 7. Mobile viewport check (390x844)
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
@@ -98,7 +136,9 @@ try {
   assert.equal(mobileOk, true, 'Mobile layout must not horizontally overflow');
 
   assert.equal(errors.length, 0, `Unexpected browser errors: ${errors.join(' | ')}`);
-  console.log('Silkspine E2E suite passed (Ukiyo-e sprites, tether/cleave, Pause, Atelier save, Scroll Codex, Daily Scroll, mobile).');
+  console.log(
+    'Silkspine E2E suite passed (Ukiyo-e sprites, tether/cleave, Pause, Atelier save, Scroll Codex, Daily Scroll, controls, hunts, trials, PNG, mobile).',
+  );
 } finally {
   await browser.close();
 }

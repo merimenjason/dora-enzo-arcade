@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ACTS,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/silkspine-data';
 import {
   FIXED_DT,
+  lightsRemaining,
   InputState,
   SAVE_KEY,
   SilkspineState,
@@ -34,123 +36,61 @@ import {
   startNewRun,
   stepGame,
   useShrineMend,
+  sealCost,
+  sealBonus,
+  upgradeSeal,
+  skipDraft,
+  equipRelic,
+  reroll,
+  inscribe,
+  paired,
+  isTrial,
+  cutGrade,
 } from '@/lib/silkspine-game';
 import { SilkspineRenderer } from '@/lib/silkspine-scene';
 import { SilkspineAudio } from '@/lib/silkspine-sound';
+import { PARTS, ACT_HINTS } from '@/lib/silkspine-guardians';
+import { Painting } from '@/lib/silkspine-painting';
 import './silkspine.css';
 
-interface HudSnap {
-  phase: SilkspineState['phase'];
-  mode: SilkspineState['mode'];
-  paused: boolean;
-  actIndex: number;
-  endlessLoop: number;
-  chamberInAct: number;
-  stance: SilkspineState['stance'];
-  hp: number;
-  maxHp: number;
-  ward: number;
-  tetherActive: boolean;
-  cleaveCharge: number;
-  focusMeter: number;
-  dashCd: number;
-  combo: number;
-  runGold: number;
-  runScore: number;
-  bankGold: number;
-  seals: string[];
-  activeDuals: SilkspineState['activeDuals'];
-  draftChoices: SilkspineState['draftChoices'];
-  routeChoices: SilkspineState['routeChoices'];
-  shopOffers: SilkspineState['shopOffers'];
-  boss: { name: string; kanji: string; hp: number; maxHp: number; phase: 1 | 2; spriteIndex: number } | null;
-  enemiesLeft: number;
-  bannerText: string;
-  bannerSubtext: string;
-  bannerTimer: number;
-  enzoLine: string;
-  enzoLineTimer: number;
-  unlockedStances: string[];
-  upgrades: SilkspineState['save']['upgrades'];
-  discoveredSeals: string[];
-  defeatedBosses: number[];
-  secretsFoundTotal: number;
-  bestScore: number;
-  bestEndlessAct: number;
-  dailyBest: number;
-  enemiesDefeatedRun: number;
-  secretsFoundRun: number;
-  bestComboRun: number;
-  cleavesRun: number;
-  sealsShatteredRun: number;
-  muted: boolean;
-}
-
+const asset = (name: string) => '/art/silkspine/' + name + '.webp';
+const modes = {
+  standard: 'The Painted Pilgrimage',
+  daily: 'Daily Seeded Scroll',
+  hunt: 'Guardian Hunt',
+  rush: 'The Black Scroll',
+  ascension: 'Eclipse Ascension',
+  trial: 'Brushstroke Trials',
+  lanterns: 'Hundred Lanterns',
+  endless: 'Endless Eclipse',
+};
+const controls = [
+  ['Space / Left click', 'Hold to swing. Release on gold for a perfect cut.'],
+  ['WASD / Arrows', 'Steer and pump the swing. W reels in, S extends. Press up and away at a wall to kick off.'],
+  ['Mouse', 'Point at a lantern, enemy or lotus. Point again to direct the cut.'],
+  ['Shift / Right click', 'Slow time to line up a cut. Strike orbs in focus to reflect them.'],
+  ['E / Q', 'Dash through a target or transfer to a different anchor mid-swing.'],
+  ['P / Esc', 'Pause and change aim assist or inspect your equipped seals.'],
+];
 function utcDateKey(): string {
   const d = new Date();
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
-function snapOf(s: SilkspineState, dk: string): HudSnap {
+function snapOf(s: SilkspineState) {
   const boss = s.enemies.find((e) => e.alive && e.isBoss);
+  // Copy mutable entities so React sees one consistent frame.
   return {
-    phase: s.phase,
-    mode: s.mode,
-    paused: s.paused,
-    actIndex: s.actIndex,
-    endlessLoop: s.endlessLoop,
-    chamberInAct: s.chamberInAct,
-    stance: s.stance,
-    hp: s.player.hp,
-    maxHp: s.player.maxHp,
-    ward: s.player.ward,
-    tetherActive: s.player.tetherActive,
-    cleaveCharge: s.player.cleaveCharge,
-    focusMeter: s.player.focusMeter,
-    dashCd: s.player.dashCd,
-    combo: s.player.combo,
-    runGold: s.runGold,
-    runScore: s.runScore,
-    bankGold: s.save.bankGold,
-    seals: [...s.seals],
-    activeDuals: [...s.activeDuals],
-    draftChoices: [...s.draftChoices],
-    routeChoices: [...s.routeChoices],
-    shopOffers: s.shopOffers.map((o) => ({ ...o })),
-    boss: boss
-      ? {
-          name: boss.name,
-          kanji: s.act.bossKanji,
-          hp: Math.max(0, boss.hp),
-          maxHp: boss.maxHp,
-          phase: boss.phase,
-          spriteIndex: boss.spriteIndex,
-        }
-      : null,
+    ...s,
+    player: { ...s.player },
+    save: { ...s.save },
+    boss: boss && { ...boss },
     enemiesLeft: s.enemies.filter((e) => e.alive).length,
-    bannerText: s.bannerText,
-    bannerSubtext: s.bannerSubtext,
-    bannerTimer: s.bannerTimer,
-    enzoLine: s.enzoLine,
-    enzoLineTimer: s.enzoLineTimer,
-    unlockedStances: [...s.save.unlockedStances],
-    upgrades: { ...s.save.upgrades },
-    discoveredSeals: [...s.save.discoveredSeals],
-    defeatedBosses: [...s.save.defeatedBosses],
-    secretsFoundTotal: s.save.secretsFoundTotal,
-    bestScore: s.save.bestScore,
-    bestEndlessAct: s.save.bestEndlessAct,
-    dailyBest: s.save.dailyBestScores[dk] ?? 0,
-    enemiesDefeatedRun: s.enemiesDefeatedRun,
-    secretsFoundRun: s.secretsFoundRun,
-    bestComboRun: s.bestComboRun,
-    cleavesRun: s.cleavesRun,
-    sealsShatteredRun: s.sealsShatteredRun,
-    muted: s.save.muted,
   };
 }
-
 export default function SilkspinePage() {
+  const [gallery] = useState(() => new Painting());
+  const printRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<SilkspineState | null>(null);
   const rendererRef = useRef<SilkspineRenderer | null>(null);
@@ -172,7 +112,11 @@ export default function SilkspinePage() {
   const [dateKey, setDateKey] = useState('2027-01-01');
   const dateKeyRef = useRef('2027-01-01');
 
-  const [hud, setHud] = useState<HudSnap>(() => snapOf(createGameState(164164), '2027-01-01'));
+  const [hud, setHud] = useState(() => snapOf(createGameState()));
+  const [printReady, setPrintReady] = useState(false);
+  const [rank, setRank] = useState(0),
+    [help, setHelp] = useState(false);
+  const transferRef = useRef(false);
 
   const persist = useCallback(() => {
     const s = stateRef.current;
@@ -186,32 +130,39 @@ export default function SilkspinePage() {
 
   const syncHud = useCallback(() => {
     const s = stateRef.current;
-    if (s) setHud(snapOf(s, dateKeyRef.current));
+    if (s) setHud(snapOf(s));
   }, []);
 
   const unlockAudio = useCallback(() => {
     audioRef.current?.unlock();
   }, []);
 
-  const startStandard = useCallback(() => {
+  const play = (mode: SilkspineState['mode'] = 'standard', act = 0, difficulty = rank) => {
     unlockAudio();
-    audioRef.current?.playUi(659.25);
     const s = stateRef.current;
     if (!s) return;
-    startNewRun(s, { mode: 'standard' });
+    pointerWorldRef.current = null;
+    gallery.reset();
+    setPrintReady(false);
+    setSlot('');
+    setReplace('');
+    setHelp(false);
+    const today = utcDateKey();
+    setDateKey(today);
+    dateKeyRef.current = today;
+    startNewRun(s, {
+      mode,
+      dateKey: today,
+      act,
+      rank: difficulty,
+      seed:
+        mode === 'daily' || mode === 'trial' || mode === 'lanterns'
+          ? undefined
+          : window.crypto.getRandomValues(new Uint32Array(1))[0],
+    });
     persist();
     syncHud();
-  }, [persist, syncHud, unlockAudio]);
-
-  const startDaily = useCallback(() => {
-    unlockAudio();
-    audioRef.current?.playUi(783.99);
-    const s = stateRef.current;
-    if (!s) return;
-    startNewRun(s, { mode: 'daily', dateKey: dateKeyRef.current });
-    persist();
-    syncHud();
-  }, [persist, syncHud, unlockAudio]);
+  };
 
   const openPhase = useCallback(
     (ph: SilkspineState['phase']) => {
@@ -219,12 +170,13 @@ export default function SilkspinePage() {
       audioRef.current?.playUi(523.25);
       const s = stateRef.current;
       if (!s) return;
+      if (ph === 'title') s.stance = s.save.selectedStance;
       s.phase = ph;
       s.paused = false;
       setAtelierMsg(null);
       syncHud();
     },
-    [syncHud, unlockAudio]
+    [syncHud, unlockAudio],
   );
 
   const toggleMute = useCallback(() => {
@@ -247,17 +199,20 @@ export default function SilkspinePage() {
   useEffect(() => {
     const dk = utcDateKey();
     dateKeyRef.current = dk;
-    setDateKey(dk);
 
-    const saved = parseSave(typeof window !== 'undefined' ? window.localStorage.getItem(SAVE_KEY) : null);
+    let rawSave = null;
+    try {
+      rawSave = window.localStorage.getItem(SAVE_KEY);
+    } catch {
+      /* Private browsing may block storage. */
+    }
+    const saved = parseSave(rawSave);
     const state = createGameState(164164, saved);
     stateRef.current = state;
 
     const audio = new SilkspineAudio();
     audio.setMuted(saved.muted);
     audioRef.current = audio;
-
-    setIsTouch(typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
 
     if (canvasRef.current) {
       canvasRef.current.width = WORLD_W;
@@ -287,6 +242,7 @@ export default function SilkspinePage() {
           moveY: inp?.moveY ?? 0,
           tether: inp?.tether ?? false,
           focus: inp?.focus ?? false,
+          transfer: inp?.transfer ?? false,
           dashTap: inp?.dashTap ?? false,
           aimX: inp?.aimX ?? null,
           aimY: inp?.aimY ?? null,
@@ -297,11 +253,29 @@ export default function SilkspinePage() {
       },
     });
 
-    syncHud();
-    setReady(true);
+    const onReady = requestAnimationFrame(() => {
+      setDateKey(dk);
+      setIsTouch('ontouchstart' in window || navigator.maxTouchPoints > 0);
+      syncHud();
+      setReady(true);
+    });
 
+    const clearInput = () => {
+      keysRef.current.clear();
+      pointerDownRef.current =
+        rightDownRef.current =
+        touchTetherRef.current =
+        touchFocusRef.current =
+        queuedDashRef.current =
+        transferRef.current =
+          false;
+      touchStickRef.current.active = false;
+      pointerWorldRef.current = null;
+    };
+    window.addEventListener('blur', clearInput);
     const onVisibility = () => {
       if (document.hidden && state.phase === 'playing') {
+        clearInput();
         state.paused = true;
         syncHud();
       }
@@ -309,9 +283,24 @@ export default function SilkspinePage() {
     document.addEventListener('visibilitychange', onVisibility);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLSelectElement) return;
       audio.unlock();
       const k = e.key.toLowerCase();
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (state.phase === 'playing' && !state.paused && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k))
+        e.preventDefault();
+      if (e.repeat) return;
+      if (k === 'escape' && state.phase === 'title') {
+        setHelp(false);
+        return;
+      }
+      if (k === 'q' && state.phase === 'playing' && !state.paused) transferRef.current = true;
+      if (k === 'escape' && state.phase !== 'playing' && ['atelier', 'codex', 'hunts'].includes(state.phase)) {
+        state.phase = 'title';
+        syncHud();
+        return;
+      }
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !pointerDownRef.current)
+        pointerWorldRef.current = null;
       if (k === 'escape' || k === 'p') {
         if (state.phase === 'playing') {
           state.paused = !state.paused;
@@ -326,10 +315,10 @@ export default function SilkspinePage() {
         syncHud();
         return;
       }
-      if (!keysRef.current.has(k) && (k === 'shift' || k === 'e') && state.phase === 'playing') {
+      if (!keysRef.current.has(k) && k === 'e' && !state.paused && state.phase === 'playing') {
         queuedDashRef.current = true;
       }
-      keysRef.current.add(k);
+      if (!state.paused && state.phase === 'playing') keysRef.current.add(k);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -365,32 +354,43 @@ export default function SilkspinePage() {
       const tether = keys.has(' ') || pointerDownRef.current || touchTetherRef.current;
       const focus = keys.has('shift') || rightDownRef.current || touchFocusRef.current;
 
+      const events: SilkspineState['events'] = [];
       while (acc >= FIXED_DT) {
         const input: InputState = {
           moveX: mx,
           moveY: my,
           tether,
           focus,
+          transfer: transferRef.current,
           dashTap: queuedDashRef.current,
           aimX: pointerWorldRef.current ? pointerWorldRef.current.x : null,
           aimY: pointerWorldRef.current ? pointerWorldRef.current.y : null,
         };
+        transferRef.current = false;
         queuedDashRef.current = false;
         stepGame(state, input, FIXED_DT);
         audio.update(state, FIXED_DT);
+        gallery.record(state);
+        events.push(...state.events);
         acc -= FIXED_DT;
       }
 
+      if (events.length) state.events = events;
+      if (events.some((e) => e.type === 'seal_shatter' || e.type === 'secret')) persist();
       if (state.phase !== prevPhase) {
+        if (prevPhase === 'playing') {
+          clearInput();
+          if (['draft', 'victory', 'defeat'].includes(state.phase)) rendererRef.current?.render(state, rawDt);
+        }
         prevPhase = state.phase;
         persist();
         syncHud();
       }
 
-      rendererRef.current?.render(state, rawDt);
+      if (state.phase === 'playing' && !state.paused) rendererRef.current?.render(state, rawDt);
 
       hudTimer += rawDt;
-      if (hudTimer >= 0.065) {
+      if (state.phase === 'playing' && !state.paused && hudTimer >= 0.05) {
         hudTimer = 0;
         syncHud();
       }
@@ -399,13 +399,16 @@ export default function SilkspinePage() {
 
     raf = requestAnimationFrame(loop);
     return () => {
+      cancelAnimationFrame(onReady);
       cancelAnimationFrame(raf);
+      delete (window as unknown as Record<string, unknown>).__silkspine;
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', onVisibility);
       audio.dispose();
     };
-  }, [persist, syncHud]);
+  }, [gallery, persist, syncHud]);
 
   const toWorld = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -420,7 +423,6 @@ export default function SilkspinePage() {
     pointerWorldRef.current = toWorld(e);
     if (e.button === 2) {
       rightDownRef.current = true;
-      queuedDashRef.current = true;
       return;
     }
     pointerDownRef.current = true;
@@ -442,7 +444,14 @@ export default function SilkspinePage() {
     unlockAudio();
     e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
-    touchStickRef.current = { active: true, x: 0, y: 0, id: e.pointerId, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
+    touchStickRef.current = {
+      active: true,
+      x: 0,
+      y: 0,
+      id: e.pointerId,
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+    };
   };
 
   const onStickMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -466,702 +475,869 @@ export default function SilkspinePage() {
     setStickUi({ x: 0, y: 0 });
   };
 
-  const act = ACTS[hud.actIndex] ?? ACTS[0];
-  const dailyInfo = dailyScrollForDate(dateKey);
-  const dailyStance = stanceById(dailyInfo.stance);
-  const dailyBonus = sealById(dailyInfo.bonusSealId);
-
-  const previewDualForSeal = (sealId: string) => {
-    const before = new Set(hud.activeDuals.map((d) => d.id));
-    const after = activeDualScrolls([...hud.seals, sealId]);
-    return after.find((d) => !before.has(d.id)) ?? null;
+  const { phase, act, player: p, save, boss, mode } = hud;
+  const trial = isTrial(hud),
+    paused = hud.paused,
+    playing = phase === 'playing';
+  const draft = phase === 'draft' || phase === 'shrine',
+    fin = phase === 'victory' || phase === 'defeat';
+  useEffect(() => {
+    const canvas = printRef.current;
+    if (fin && canvas)
+      void gallery.draw(canvas, hud).then(() => {
+        if (canvas.isConnected) setPrintReady(true);
+      });
+  }, [fin, gallery, hud]);
+  const savePainting = () => {
+    const canvas = printRef.current;
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.download = 'Silkspine-' + hud.seed + '.png';
+    a.href = canvas.toDataURL();
+    a.click();
   };
-
+  const daily = dailyScrollForDate(dateKey),
+    dailyBonus = sealById(daily.bonusSealId);
+  const apply = (f: (s: SilkspineState) => void) => {
+    const s = stateRef.current;
+    if (!s) return;
+    unlockAudio();
+    f(s);
+    persist();
+    syncHud();
+    audioRef.current?.playUi(659.25);
+  };
+  const modal = phase !== 'title' && (!playing || paused);
+  const aimControl = (
+    <div className="ss-aim">
+      <span>Aim</span>
+      {(['classic', 'assisted', 'precision'] as const).map((a) => (
+        <button
+          key={a}
+          aria-pressed={save.aim === a}
+          onClick={() =>
+            apply((s) => {
+              s.save.aim = a;
+            })
+          }
+        >
+          {a}
+        </button>
+      ))}
+    </div>
+  );
+  const instructions = (
+    <>
+      <div className="ss-help">
+        {controls.map(([key, desc]) => (
+          <div key={key}>
+            <b>{key}</b>
+            {desc}
+          </div>
+        ))}
+      </div>
+      {aimControl}
+      <small>
+        {save.aim === 'assisted'
+          ? 'Aim near a foe for a gentle correction. With no input, Enzo picks the closest threat.'
+          : save.aim === 'classic'
+            ? 'Extra steering towards nearby targets. Aim away to override.'
+            : 'Direct control. Point close to a target to latch, then guide your own release.'}
+      </small>
+    </>
+  );
+  const runHud = (
+    <div className="ss-balance">
+      {p.hp}/{p.maxHp} hearts　·　{p.ward} ward　·　{hud.runGold} gold
+    </div>
+  );
+  const record = (id: string, i = 0, d = rank) => {
+    const v = save.records[[id, i, d].join('-')];
+    return v ? 'Best ' + (id === 'lanterns' ? v + ' lights' : (v / 100).toFixed(2) + 's') : '';
+  };
+  const back = (
+    <button className="ss-back" onClick={() => openPhase('title')}>
+      Title
+    </button>
+  );
+  const menuTitle = (label: string, name: string) => (
+    <div className="ss-heading">
+      <small>{label}</small>
+      <h2>{name}</h2>
+    </div>
+  );
+  const [replace, setReplace] = useState(''),
+    [slot, setSlot] = useState('');
+  const retiring = hud.seals.length >= 8 ? (hud.seals.includes(replace) ? replace : hud.seals[0]) : undefined;
+  const glyph = { gold: '金', silk: '絹', thunder: '雷', wave: '波', origami: '紙', ink: '墨' };
+  const replacement = retiring && (
+    <label>
+      Replace　
+      <select value={retiring} onChange={(e) => setReplace(e.target.value)}>
+        {hud.seals.map((id) => (
+          <option key={id} value={id}>
+            {sealById(id)?.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const duos = activeDualScrolls(hud.seals);
+  const loadout = (
+    <details>
+      <summary>
+        {hud.seals.length}/8 seals　·　{hud.activeDuals.length}/2 dual scrolls　·　{paused ? 'Inspect build' : 'Upgrade & equip'}
+      </summary>
+      {duos.length > 2 && (
+        <label>
+          Switch out　
+          <select
+            value={hud.activeDuals.some((d) => d.id === slot) ? slot : hud.activeDuals[0]?.id}
+            onChange={(e) => setSlot(e.target.value)}
+          >
+            {hud.activeDuals.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="ss-grid-3">
+        {duos.map((d) => {
+          const active = hud.activeDuals.some((x) => x.id === d.id);
+          return (
+            <button
+              className="ss-card"
+              key={d.id}
+              aria-pressed={active}
+              onClick={() => apply((s) => inscribe(s, d.id, hud.activeDuals.some((x) => x.id === slot) ? slot : undefined))}
+            >
+              <small>
+                {active ? 'Equipped' : 'Switch in'} · {d.elements.join(' + ')}
+              </small>
+              <strong>{d.name}</strong>
+              {d.desc}
+            </button>
+          );
+        })}
+      </div>
+      <div className="ss-grid-4">
+        {hud.seals.map((id) => {
+          const k = sealById(id)!,
+            cost = sealCost(hud, id);
+          return (
+            <div className="ss-card" key={id}>
+              <small>
+                Rank {hud.sealRanks[id] || 1} · {k.element}
+              </small>
+              <strong>{k.name}</strong>
+              {k.shortDesc}
+              <em>Per upgrade　{sealBonus(id)}</em>
+              {!paused && cost > 0 && (
+                <button disabled={cost > hud.runGold} onClick={() => apply((s) => upgradeSeal(s, id))}>
+                  Upgrade · {cost} gold
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
   return (
-    <main className="ss-root" data-ready={ready ? 'true' : 'false'}>
+    <main className="ss-root" data-ready={ready ? 'true' : 'false'} data-screen={phase}>
       <canvas
         ref={canvasRef}
         className="ss-canvas"
         onPointerDown={onCanvasDown}
         onPointerMove={onCanvasMove}
         onPointerUp={onCanvasUp}
+        onPointerCancel={() => {
+          pointerDownRef.current = rightDownRef.current = false;
+        }}
         onPointerLeave={() => {
-          pointerDownRef.current = false;
-          rightDownRef.current = false;
+          pointerWorldRef.current = null;
+          pointerDownRef.current = rightDownRef.current = false;
         }}
         onContextMenu={(e) => e.preventDefault()}
       />
-
-      {/* Persistent Top Chrome (z-index 30) */}
-      <div className="ss-chrome">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <header className="ss-topbar">
-            <div className="ss-row ss-interactive">
-              <Link href="/" className="ss-btn ss-btn-ghost">
-                ← Arcade
-              </Link>
-              {hud.phase !== 'title' && (
-                <button type="button" className="ss-btn ss-btn-ghost" onClick={() => openPhase('title')}>
-                  Title
-                </button>
-              )}
-              {hud.phase === 'playing' && (
-                <button type="button" className="ss-btn ss-btn-ghost" onClick={togglePause}>
-                  {hud.paused ? 'Resume' : 'Pause'}
-                </button>
+      {!playing && !fin && phase !== 'draft' && (
+        <div className="ss-ground">
+          <Image
+            width={1280}
+            height={720}
+            unoptimized
+            loading="eager"
+            alt=""
+            src={asset(phase === 'title' ? 'title' : 'act-' + hud.actIndex)}
+          />
+          {phase === 'title' &&
+            Array.from({ length: 23 }, (_, i) => (
+              <i
+                key={i}
+                style={{
+                  left: 20 + ((i * 23) % 77) + '%',
+                  top: ((i * 67) % 98) + '%',
+                  animationDelay: -i * 0.87 + 's',
+                  animationDuration: 7 + (i % 6) + 's',
+                }}
+              />
+            ))}
+        </div>
+      )}
+      {!playing && (
+        <nav className="ss-nav">
+          <Link href="/">← Arcade</Link>
+          {phase !== 'title' && back}
+          <span />
+          <b>◆　{draft || phase === 'route' || phase === 'shop' ? hud.runGold : save.bankGold} Gold Leaf</b>
+          <button onClick={toggleMute} aria-pressed={!save.muted}>
+            {save.muted ? 'Sound off' : 'Sound on'}
+          </button>
+        </nav>
+      )}
+      {phase === 'title' && !help && (
+        <section className="ss-title">
+          <div className="ss-kicker">
+            <span>絹</span> Dora &amp; Enzo
+          </div>
+          <h1>Silkspine</h1>
+          <div className="ss-brush" />
+          <p>
+            One thread. Four guardians.
+            <br />
+            Paint a path through the eclipse.
+          </p>
+          <button className="ss-play" onClick={() => play()} disabled={!ready}>
+            <span>Unroll Scroll</span>
+            <span>→</span>
+          </button>
+          <div className="ss-stance">
+            {stanceById(save.selectedStance).name}　·　{save.equipped === -1 ? 'No relic' : PARTS[save.equipped][0]}
+          </div>
+          <div className="ss-home">
+            <button onClick={() => openPhase('hunts')}>Hunts &amp; Trials</button>
+            <button onClick={() => openPhase('atelier')}>Paper Atelier</button>
+            <button title={stanceById(daily.stance).name + ' · ' + dailyBonus?.name} onClick={() => play('daily')}>
+              Daily Seeded Scroll{!!save.dailyBestScores[dateKey] && <small>Best {save.dailyBestScores[dateKey]}</small>}
+            </button>
+            <button onClick={() => openPhase('codex')}>Scroll Codex</button>
+          </div>
+          <button className="ss-learn" onClick={() => setHelp(true)}>
+            How to play　↗
+          </button>
+        </section>
+      )}
+      {playing && (
+        <>
+          <header className="ss-fight">
+            <div className="ss-health">
+              <div aria-label={p.hp + ' hearts, ' + p.ward + ' ward'}>
+                {Array.from({ length: p.maxHp }, (_, i) => (
+                  <i key={i} className={i < p.hp ? 'alive' : ''} />
+                ))}
+                {Array.from({ length: p.ward }, (_, i) => (
+                  <i key={i} className="ward" />
+                ))}
+              </div>
+              <div className="ss-meter">
+                <i style={{ width: 100 * p.focusMeter + '%' }} />
+              </div>
+              <small>
+                {p.focusActive ? 'Ink focus' : p.dashCd > 0 ? 'Dash · ' + p.dashCd.toFixed(1) + 's' : 'Dash ready'}　{' '}
+                {p.combo >= 2 && '×' + p.combo}
+              </small>
+            </div>
+            <div className="ss-objective">
+              <small>
+                {trial
+                  ? modes[mode]
+                  : boss
+                    ? 'Guardian　/　' + ['I', 'II', 'III'][boss.phase - 1]
+                    : 'Act ' + (hud.actIndex + 1) + '　·　' + hud.chamberInAct + ' / 4'}
+              </small>
+              <b>
+                {trial
+                  ? hud.trialStep +
+                    (mode === 'trial' ? ' / 12' : ' lights') +
+                    '　·　' +
+                    (mode === 'lanterns' ? lightsRemaining(hud) : hud.runTime).toFixed(1) +
+                    's'
+                  : boss
+                    ? boss.name
+                    : act.name}
+              </b>
+              {boss ? (
+                <div className="ss-meter">
+                  <i style={{ width: (100 * boss.hp) / boss.maxHp + '%' }} />
+                </div>
+              ) : (
+                !trial && (
+                  <small>
+                    {hud.waves > 1 ? 'Wave ' + hud.wave + '/' + hud.waves + '　·　' : ''}
+                    {hud.enemiesLeft} remaining
+                  </small>
+                )
               )}
             </div>
-
-            <div className="ss-row ss-interactive">
-              <span className="ss-badge">
-                ✨ {hud.phase === 'playing' || hud.phase === 'shop' || hud.phase === 'route' || hud.phase === 'draft' ? `${hud.runGold} Run` : `${hud.bankGold} Bank`} Gold Leaf
-              </span>
-              <span className="ss-badge ss-badge-crimson">★ Score {hud.phase === 'title' ? hud.bestScore : hud.runScore}</span>
-              <button type="button" className="ss-btn ss-btn-ghost" onClick={toggleMute} aria-label="Toggle Sound">
-                {hud.muted ? '🔇 Muted' : '🔊 Sound'}
+            <div className="ss-actions">
+              <b>{hud.runScore.toLocaleString('en-US')}</b>
+              <button onClick={togglePause} aria-label="Pause">
+                Ⅱ
               </button>
             </div>
           </header>
-
-          {/* LIVE GAMEPLAY HUD */}
-          {hud.phase === 'playing' && (
-            <div className="ss-hud-row">
-              <div className="ss-hud-card">
-                <div className="ss-hearts">
-                  {Array.from({ length: hud.maxHp }).map((_, i) => (
-                    <span key={i}>{i < hud.hp ? '❤️' : '🖤'}</span>
-                  ))}
-                  {Array.from({ length: hud.ward }).map((_, i) => (
-                    <span key={`w-${i}`}>🛡️</span>
-                  ))}
-                </div>
-                <div className="ss-bar-track" title="Silk Swing Cleave Charge">
-                  <div className="ss-bar-charge" style={{ width: `${Math.round(hud.cleaveCharge * 100)}%` }} />
-                </div>
-                <div className="ss-bar-track" style={{ height: 6 }} title="Ink-Focus Bullet-Time">
-                  <div className="ss-bar-focus" style={{ width: `${Math.round(hud.focusMeter * 100)}%` }} />
-                </div>
-                <div className="ss-row" style={{ marginTop: 6 }}>
-                  <span className={`ss-pill-mini ${hud.tetherActive ? 'hot' : ''}`}>
-                    {hud.tetherActive ? 'RELEASE · CLEAVE!' : 'SPACE/CLICK · SILK TETHER'}
-                  </span>
-                  <span className={`ss-pill-mini ${hud.dashCd <= 0.05 ? 'hot' : ''}`}>
-                    {hud.dashCd <= 0.05 ? 'SHIFT · DASH-FOCUS' : `DASH ${hud.dashCd.toFixed(1)}s`}
-                  </span>
-                </div>
+          <div className="ss-foot">
+            <div>
+              <small>{trial ? 'Trace the lights' : '◆ ' + hud.runGold + ' gold　·　' + hud.seals.length + '/8 seals'}</small>
+              <strong>
+                {p.tetherActive
+                  ? ['Quick cut', 'Golden cleave', 'Perfect　·　release'][cutGrade(p.cleaveCharge)]
+                  : 'Hold Space to swing'}
+              </strong>
+            </div>
+            <div className="ss-talk">
+              {trial ? (
+                'Touch each marked lantern. Use Q mid-swing to change anchors.'
+              ) : hud.enzoLineTimer > 0 ? (
+                <>
+                  <b>Enzo　</b>
+                  {hud.enzoLine}
+                </>
+              ) : boss ? (
+                'Shatter the seal with a charged cut. Upper and lower breaks yield different parts.'
+              ) : (
+                'Release on gold　·　Q transfer　·　E dash　·　Shift focus'
+              )}
+            </div>
+            <div className="ss-active">
+              {hud.activeDuals.map((d) => (
+                <small key={d.id}>{d.name}</small>
+              ))}
+            </div>
+          </div>
+          {isTouch && (
+            <div className="ss-touch-bar ss-interactive">
+              <div
+                className="ss-stick"
+                onPointerDown={onStickStart}
+                onPointerMove={onStickMove}
+                onPointerUp={onStickEnd}
+                onPointerCancel={onStickEnd}
+              >
+                <div className="ss-stick-knob" style={{ transform: `translate(${stickUi.x}px, ${stickUi.y}px)` }} />
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                <div className="ss-row">
-                  <span className="ss-badge">
-                    Act {hud.endlessLoop * 4 + hud.actIndex + 1} · {act.name} ({hud.chamberInAct}/4)
-                  </span>
-                  {hud.combo >= 2 && <span className="ss-dual-chip">斬 ×{hud.combo} COMBO</span>}
-                </div>
-
-                {hud.boss && (
-                  <div className="ss-hud-card" style={{ width: 'min(440px, 92%)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.88rem' }}>
-                      <span>
-                        👑 {hud.boss.name} ({hud.boss.kanji}) {hud.boss.phase === 2 ? '⚡ PHASE II' : ''}
-                      </span>
-                      <span>
-                        {hud.boss.hp} / {hud.boss.maxHp}
-                      </span>
-                    </div>
-                    <div className="ss-bar-track" style={{ height: 12 }}>
-                      <div className="ss-bar-boss" style={{ width: `${Math.round((hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100)}%` }} />
-                    </div>
-                  </div>
-                )}
-
-                {hud.bannerTimer > 0 && hud.bannerText && (
-                  <div className="ss-banner">
-                    <div className="ss-banner-title">{hud.bannerText}</div>
-                    {hud.bannerSubtext && <div className="ss-banner-sub">{hud.bannerSubtext}</div>}
-                  </div>
-                )}
-              </div>
-
-              <div className="ss-hud-card" style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#ffe394' }}>
-                  {hud.boss ? 'Colossus Scroll · Shatter 破 Seal!' : `${hud.enemiesLeft} Yokai Remaining`}
-                </div>
-                <div className="ss-row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-                  {hud.activeDuals.map((d) => (
-                    <span key={d.id} className="ss-dual-chip" title={d.desc}>
-                      {d.icon} {d.name}
-                    </span>
-                  ))}
-                </div>
+              <div className="ss-row">
+                <button className="ss-touch-btn" onPointerDown={() => (queuedDashRef.current = true)}>
+                  Dash
+                </button>
+                <button className="ss-touch-btn" onPointerDown={() => (transferRef.current = true)}>
+                  Pass
+                </button>
+                <button
+                  type="button"
+                  className="ss-touch-btn focus"
+                  onPointerDown={() => {
+                    unlockAudio();
+                    touchFocusRef.current = true;
+                  }}
+                  onPointerUp={() => {
+                    touchFocusRef.current = false;
+                  }}
+                  onPointerLeave={() => {
+                    touchFocusRef.current = false;
+                  }}
+                >
+                  FOCUS
+                </button>
+                <button
+                  type="button"
+                  className="ss-touch-btn"
+                  onPointerDown={() => {
+                    unlockAudio();
+                    touchTetherRef.current = true;
+                  }}
+                  onPointerUp={() => {
+                    touchTetherRef.current = false;
+                  }}
+                  onPointerLeave={() => {
+                    touchTetherRef.current = false;
+                  }}
+                >
+                  TETHER
+                </button>
               </div>
             </div>
           )}
-        </div>
-
-        {/* Bottom Dock: Ink-Seal Tray & Enzo Commentary */}
-        {hud.phase === 'playing' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <div className="ss-seal-tray">
-                {hud.seals.map((id) => {
-                  const s = sealById(id);
-                  if (!s) return null;
-                  return (
-                    <span key={id} className="ss-seal-chip" title={`${s.name}: ${s.shortDesc}`}>
-                      {s.icon} {s.name}
-                    </span>
-                  );
-                })}
-              </div>
-              {hud.enzoLineTimer > 0 && hud.enzoLine && (
-                <div className="ss-hud-card" style={{ maxWidth: 430, fontSize: '0.82rem', color: '#fff3d6' }}>
-                  <strong style={{ color: '#ff8773' }}>Enzo:</strong> {hud.enzoLine}
+        </>
+      )}
+      {(modal || help || paused) && (
+        <div className={help ? 'ss-overlay ss-school' : 'ss-overlay'} key={phase + (paused ? 'pause' : '')}>
+          <section className="ss-panel">
+            {help && (
+              <>
+                {menuTitle('Brush school', 'How to play')}
+                {instructions}
+                <div className="ss-row">
+                  <button onClick={() => setHelp(false)}>Back</button>
+                  <button className="ss-primary" onClick={() => play('trial', 0)}>
+                    Practice on lanterns
+                  </button>
                 </div>
-              )}
-            </div>
-
-            {isTouch && (
-              <div className="ss-touch-bar ss-interactive">
-                <div
-                  className="ss-stick"
-                  onPointerDown={onStickStart}
-                  onPointerMove={onStickMove}
-                  onPointerUp={onStickEnd}
-                  onPointerCancel={onStickEnd}
-                >
-                  <div className="ss-stick-knob" style={{ transform: `translate(${stickUi.x}px, ${stickUi.y}px)` }} />
+              </>
+            )}
+            {paused && playing && (
+              <>
+                {menuTitle(modes[mode], 'Scroll Paused')}
+                <div className="ss-row">
+                  <button className="ss-primary" onClick={togglePause}>
+                    Resume Scroll
+                  </button>
+                  <button onClick={toggleMute}>Sound {save.muted ? 'off' : 'on'}</button>
+                  <button onClick={() => openPhase('title')}>Abandon run</button>
+                </div>
+                {instructions}
+                {loadout}
+              </>
+            )}
+            {phase === 'hunts' && (
+              <>
+                {menuTitle('Choose a challenge', 'Hunts & Trials')}
+                <div className="ss-row">
+                  Hunt rank{' '}
+                  {[0, 1, 2, 3].map((n) => (
+                    <button key={n} aria-pressed={n === rank} onClick={() => setRank(n)}>
+                      {['Apprentice', 'Adept', 'Master', 'Eclipse'][n]}
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  {rank < 2
+                    ? 'Hunts and the Black Scroll start with Gold Fracture and Kintsugi Mending. Break seals to restore Ward.'
+                    : rank === 2
+                      ? 'Master hunts start with New Lacquer. Perfect seal breaks restore Ward.'
+                      : 'Eclipse hunts start with Gold Fracture alone. Bring your best stance and a relic.'}
+                </p>
+                <div className="ss-grid-4">
+                  {ACTS.map((a, i) => (
+                    <button className="ss-card" key={a.id} onClick={() => play('hunt', i)}>
+                      <Image
+                        width={384}
+                        height={384}
+                        unoptimized
+                        loading="eager"
+                        className="ss-mon"
+                        alt=""
+                        src={asset('boss-' + i)}
+                      />
+                      <strong>{a.bossName.split(',')[0]}</strong>
+                      <small>
+                        {PARTS[i * 2][1]}　/　{PARTS[i * 2 + 1][1]}
+                      </small>
+                      {ACT_HINTS[i]}
+                      <em>{record('hunt', i) || 'Hunt guardian →'}</em>
+                    </button>
+                  ))}
+                </div>
+                <div className="ss-grid-3">
+                  {(
+                    [
+                      ['rush', 'Face every guardian in order. Recover two hearts between duels.'],
+                      ['ascension', 'A tougher campaign from rank one, with stronger monsters and faster attacks.'],
+                      ['lanterns', 'Chase the glowing lanterns. Every catch buys a little more time.'],
+                    ] as const
+                  ).map(([id, info]) => (
+                    <button key={id} className="ss-card" onClick={() => play(id)}>
+                      <strong>{modes[id]}</strong>
+                      {info}
+                      <em>{record(id, 0, id === 'lanterns' ? 0 : id === 'ascension' ? Math.max(1, rank) : rank)}</em>
+                    </button>
+                  ))}
+                </div>
+                <h3>Brushstroke Trials</h3>
+                <div className="ss-grid-4">
+                  {ACTS.map((a, i) => (
+                    <button key={i} onClick={() => play('trial', i)}>
+                      {a.name}
+                      <small>{record('trial', i, 0) || '12 lights'}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {phase === 'atelier' && (
+              <>
+                {menuTitle('Bank · ' + save.bankGold + ' gold leaf', 'The Paper Atelier')}
+                <div className="ss-row">
+                  <button className="ss-primary" onClick={() => play()}>
+                    Unroll Scroll →
+                  </button>
+                  {atelierMsg}
+                </div>
+                <h3>Choose a stance</h3>
+                <div className="ss-grid-4">
+                  {STANCE_LIST.map((st) => (
+                    <button
+                      className="ss-card"
+                      key={st.id}
+                      aria-pressed={save.selectedStance === st.id}
+                      onClick={() => apply((s) => setAtelierMsg(buyStanceOrEquip(s, st.id).reason ?? null))}
+                    >
+                      <span className="ss-glyph" style={{ color: st.accent }}>
+                        {st.kanji}
+                      </span>
+                      <strong>{st.name}</strong>
+                      {st.desc}
+                      <em>
+                        {save.selectedStance === st.id
+                          ? 'Equipped'
+                          : save.unlockedStances.includes(st.id)
+                            ? 'Equip'
+                            : st.cost + ' gold'}
+                      </em>
+                    </button>
+                  ))}
+                </div>
+                <h3>Guardian relics　·　Equip one</h3>
+                <small>Break a seal above or below a guardian to collect a part. Spend one to craft a relic.</small>
+                <div className="ss-grid-4">
+                  {PARTS.map(([name, part, desc], i) => (
+                    <button
+                      className="ss-card"
+                      key={name}
+                      disabled={!save.parts[i] && !save.crafted.includes(i)}
+                      aria-pressed={save.equipped === i}
+                      onClick={() => apply((s) => equipRelic(s.save, i))}
+                    >
+                      <small>
+                        {ACTS[i >> 1].bossName.split(',')[0]} · {i % 2 ? 'lower' : 'upper'} {part}
+                      </small>
+                      <strong>{name}</strong>
+                      {desc}
+                      <em>
+                        {save.equipped === i
+                          ? 'Remove'
+                          : save.crafted.includes(i)
+                            ? 'Equip'
+                            : save.parts[i]
+                              ? 'Craft & equip'
+                              : 'Missing part'}
+                      </em>
+                    </button>
+                  ))}
+                </div>
+                <h3>Permanent upgrades</h3>
+                <div className="ss-grid-4">
+                  {ATELIER_UPGRADES.map((u) => {
+                    const n = save.upgrades[u.id];
+                    return (
+                      <button
+                        key={u.id}
+                        className="ss-card"
+                        disabled={n >= u.maxRank}
+                        onClick={() => apply((s) => setAtelierMsg(buyAtelierUpgrade(s, u.id).reason ?? null))}
+                      >
+                        <small>
+                          Rank {n} / {u.maxRank}
+                        </small>
+                        <strong>{u.name}</strong>
+                        {u.desc}
+                        <em>{n >= u.maxRank ? 'Mastered' : u.baseCost + n * u.stepCost + ' gold'}</em>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            {phase === 'codex' && (
+              <>
+                {menuTitle(
+                  save.discoveredSeals.length +
+                    ' / ' +
+                    INK_SEALS.length +
+                    ' seals　·　' +
+                    save.secretsFoundTotal +
+                    ' lotuses　·　Best ' +
+                    save.bestScore,
+                  'Scroll Codex',
+                )}
+                <div className="ss-grid-4">
+                  {ACTS.map((a, i) => (
+                    <button key={i} className="ss-card" onClick={() => play('hunt', i)}>
+                      <Image
+                        width={384}
+                        height={384}
+                        unoptimized
+                        loading="eager"
+                        src={asset('boss-' + i)}
+                        className="ss-mon"
+                        alt=""
+                      />
+                      <strong>{a.bossName}</strong>
+                      {ACT_HINTS[i]}
+                      <em>{save.defeatedBosses.includes(i) ? 'Hunt again' : 'Hunt guardian'}</em>
+                    </button>
+                  ))}
+                </div>
+                <h3>Dual scrolls　·　Choose two from your available pairs</h3>
+                <div className="ss-grid-3">
+                  {DUAL_SCROLLS.map((d) => (
+                    <div className="ss-card" key={d.id}>
+                      <small>{d.elements.join(' + ')}</small>
+                      <strong>{d.name}</strong>
+                      {d.desc}
+                    </div>
+                  ))}
+                </div>
+                <h3>Ink-seals</h3>
+                <div className="ss-grid-3">
+                  {INK_SEALS.map((k) => (
+                    <div className="ss-card" key={k.id}>
+                      <small style={{ color: ELEMENT_META[k.element].color }}>
+                        {k.element}　·　{k.rarity}
+                      </small>
+                      <strong>
+                        {save.discoveredSeals.includes(k.id) ? '◆ ' : ''}
+                        {k.name}
+                      </strong>
+                      {k.shortDesc}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {draft && (
+              <>
+                {menuTitle(
+                  phase === 'shrine'
+                    ? 'The wayfarer shrine'
+                    : hud.chamberKind === 'boss'
+                      ? act.bossName + ' defeated'
+                      : act.name + '　·　Room clear',
+                  phase === 'shrine' ? 'Choose a blessing' : 'Choose an ink-seal',
+                )}
+                {runHud}
+                {replacement}
+                <div className="ss-grid-3">
+                  {hud.draftChoices.map((k) => {
+                    const next = [...hud.seals.filter((id) => id !== retiring), k.id];
+                    const equipped = paired(next, hud.activeDuals);
+                    const future = equipped.filter((d) => !hud.activeDuals.some((x) => x.id === d.id));
+                    const lost = hud.activeDuals.filter((d) => !equipped.some((x) => x.id === d.id));
+                    const available = activeDualScrolls(next).filter((d) => ![...duos, ...equipped].some((x) => x.id === d.id));
+                    return (
+                      <div key={k.id} className="ss-choice">
+                        <button className="ss-card" onClick={() => apply((s) => selectDraftSeal(s, k.id, retiring))}>
+                          <span style={{ color: ELEMENT_META[k.element].color }} className="ss-glyph">
+                            {glyph[k.element]}
+                          </span>
+                          <small>
+                            {k.rarity}　·　{ELEMENT_META[k.element].label}
+                          </small>
+                          <strong>{k.name}</strong>
+                          {k.shortDesc}
+                          {!!lost.length && <small className="ss-loss">Lose　{lost.map((d) => d.name).join(' · ')}</small>}
+                          {!!available.length && <em>Available to equip　{available.map((d) => d.name).join(' · ')}</em>}
+                          {future.map((d) => (
+                            <em key={d.id}>
+                              ◆ {d.name}
+                              <br />
+                              {d.desc}
+                            </em>
+                          ))}
+                        </button>
+                        {hud.rerolls > 0 && (
+                          <button className="ss-banish" onClick={() => apply((s) => reroll(s, k.id))}>
+                            Banish &amp; redraw
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
                 <div className="ss-row">
-                  <button
-                    type="button"
-                    className="ss-touch-btn focus"
-                    onPointerDown={() => {
-                      unlockAudio();
-                      touchFocusRef.current = true;
-                      queuedDashRef.current = true;
-                    }}
-                    onPointerUp={() => {
-                      touchFocusRef.current = false;
-                    }}
-                    onPointerLeave={() => {
-                      touchFocusRef.current = false;
-                    }}
-                  >
-                    FOCUS
-                  </button>
-                  <button
-                    type="button"
-                    className="ss-touch-btn"
-                    onPointerDown={() => {
-                      unlockAudio();
-                      touchTetherRef.current = true;
-                    }}
-                    onPointerUp={() => {
-                      touchTetherRef.current = false;
-                    }}
-                    onPointerLeave={() => {
-                      touchTetherRef.current = false;
-                    }}
-                  >
-                    TETHER
+                  {phase === 'shrine' ? (
+                    <button onClick={() => apply(useShrineMend)}>Restore all hearts + 1 ward</button>
+                  ) : (
+                    <button onClick={() => apply(skipDraft)}>Keep loadout　+20 gold</button>
+                  )}
+                  <button disabled={!hud.rerolls} onClick={() => apply((s) => reroll(s))}>
+                    Redraw all　{hud.rerolls} left
                   </button>
                 </div>
-              </div>
+                {loadout}
+              </>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* TITLE SCREEN */}
-      {hud.phase === 'title' && (
-        <div className="ss-overlay">
-          <div className="ss-title-card">
-            <div className="ss-title-art-wrap">
-              <img src="/art/silkspine/title.webp" alt="Silkspine ukiyo-e painted grapple adventure" className="ss-title-art" />
-            </div>
-            <div className="ss-title-body">
-              <div>
-                <div className="ss-eyebrow">Game 164 · Ukiyo-e Grapple-Slingshot Roguelite</div>
-                <h1 className="ss-h1">Silkspine</h1>
-                <p className="ss-copy">
-                  Swing across moonlit temple lanterns on Enzo’s vermilion silk tether, charge Kintsugi gold-leaf momentum,
-                  and slingshot-cleave straight through yokai volleys and four colossal hand-painted guardians. Combine 24
-                  Ink-Seals into 6 rule-breaking Dual-Scroll Evolutions.
+            {phase === 'route' && (
+              <>
+                {menuTitle(act.name, 'Choose your path')}
+                {runHud}
+                <div className="ss-road">
+                  {['I', 'II', 'III', 'IV'].map((label, i) => (
+                    <span key={i} className={i === hud.chamberInAct ? 'next' : i < hud.chamberInAct ? 'passed' : ''}>
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <div className={hud.routeChoices.length === 1 ? 'ss-grid-1' : 'ss-grid-2'}>
+                  {hud.routeChoices.map((rc, i) => (
+                    <button className="ss-card ss-route" key={i} onClick={() => apply((s) => pickRoute(s, i))}>
+                      <Image
+                        width={384}
+                        height={384}
+                        unoptimized
+                        loading="eager"
+                        src={asset(
+                          rc.kind === 'boss'
+                            ? 'boss-' + hud.actIndex
+                            : 'cast-' + { shrine: 8, combat: 1, shop: 7, vault: 4, elite: 2, storm: 6, rescue: 7 }[rc.kind],
+                        )}
+                        alt=""
+                      />
+                      <strong>{rc.title.replace('Colossus Scroll: ', '')}</strong>
+                      {rc.desc}
+                      <em>{rc.kind === 'boss' && hud.actIndex === 3 ? 'Final guardian' : rc.rewardHint} →</em>
+                    </button>
+                  ))}
+                </div>
+                {loadout}
+              </>
+            )}
+            {phase === 'shop' && (
+              <>
+                {menuTitle('Enzo’s travelling cart', 'The ink peddler')}
+                {runHud}
+                {replacement}
+                <div className="ss-grid-3">
+                  {hud.shopOffers.map((o) => (
+                    <button
+                      key={o.id}
+                      className="ss-card"
+                      disabled={
+                        o.bought ||
+                        hud.runGold < o.price ||
+                        (o.kind === 'heal' && p.hp === p.maxHp) ||
+                        (o.kind === 'ward' && p.ward === p.maxWard)
+                      }
+                      onClick={() => apply((s) => buyShopOffer(s, o.id, retiring))}
+                    >
+                      <small>{o.sealId ? sealById(o.sealId)?.element : o.kind}</small>
+                      <strong>{o.name}</strong>
+                      {o.desc}
+                      <em>{o.bought ? 'Sold' : o.price + ' gold'}</em>
+                    </button>
+                  ))}
+                  <button className="ss-card ss-primary" onClick={() => apply(leaveShop)}>
+                    Continue Journey →
+                  </button>
+                </div>
+                {loadout}
+              </>
+            )}
+            {fin && (
+              <>
+                <button
+                  className="ss-print"
+                  disabled={!printReady}
+                  onClick={savePainting}
+                  aria-label="Download this run’s painting"
+                >
+                  <canvas ref={printRef} />
+                </button>
+                {menuTitle(
+                  modes[mode],
+                  phase === 'defeat'
+                    ? mode === 'lanterns'
+                      ? 'Lights gathered'
+                      : 'The thread breaks'
+                    : trial
+                      ? 'A stroke of light'
+                      : mode === 'hunt'
+                        ? 'Guardian felled'
+                        : 'Dawn over the pagoda',
+                )}
+                <p className="ss-quote">
+                  <b>Enzo　</b>
+                  {mode === 'lanterns'
+                    ? hud.trialStep + ' lights. And I only dropped the matches twice.'
+                    : trial
+                      ? 'You know we could have taken the stairs.'
+                      : phase === 'victory'
+                        ? mode === 'hunt'
+                          ? 'The receipt says “one lightly used guardian”.'
+                          : 'I’m framing this one. You can explain the ceiling to the monks.'
+                        : hud.perfects > 10
+                          ? 'I counted ' + hud.perfects + ' perfect cuts. That last bit stays between us.'
+                          : 'Good news. I brought another spool.'}
                 </p>
-              </div>
-
-              <div style={{ display: 'grid', gap: 9 }}>
-                <button type="button" className="ss-btn ss-btn-vermilion" onClick={startStandard}>
-                  🖌️ Unroll Scroll ({stanceById(hud.stance).name})
-                </button>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-                  <button type="button" className="ss-btn ss-btn-gold" onClick={() => openPhase('atelier')}>
-                    🏮 Paper Atelier ({hud.bankGold} ✨)
-                  </button>
-                  <button type="button" className="ss-btn" onClick={() => openPhase('codex')}>
-                    📜 Scroll Codex ({hud.discoveredSeals.length}/24)
-                  </button>
-                </div>
-                <button type="button" className="ss-btn ss-btn-ghost" onClick={startDaily}>
-                  🌙 Daily Seeded Scroll · {dailyStance.name} + {dailyBonus?.name}{' '}
-                  {hud.dailyBest > 0 ? `(Best ${hud.dailyBest})` : ''}
-                </button>
-              </div>
-
-              <div className="ss-hud-card" style={{ fontSize: '0.78rem', color: '#dec9b0' }}>
-                <strong>Controls:</strong> Move/Aim <code>WASD</code> / Arrows / Mouse · Hold <code>Space</code> or Left-Click
-                to Silk-Tether &amp; Release to <strong>Kintsugi Cleave</strong> · <code>Shift</code> / <code>E</code> /
-                Right-Click for Ink-Focus Dash-Cleave · Pause <code>P</code>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PAPER ATELIER (4 SILK-STANCES + 4 PERMANENT UPGRADES) */}
-      {hud.phase === 'atelier' && (
-        <div className="ss-overlay">
-          <div className="ss-panel">
-            <div className="ss-panel-head">
-              <div>
-                <div className="ss-eyebrow">Persistent Calligraphy Workshop · Banked Gold Leaf: {hud.bankGold} ✨</div>
-                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>The Paper Atelier</h2>
-              </div>
-              <div className="ss-row">
-                <button type="button" className="ss-btn ss-btn-vermilion" onClick={startStandard}>
-                  🖌️ Unroll Scroll →
-                </button>
-                <button type="button" className="ss-btn ss-btn-ghost" onClick={() => openPhase('title')}>
-                  Back
-                </button>
-              </div>
-            </div>
-
-            {atelierMsg && <div style={{ color: '#ff9c7a', marginBottom: 10, fontFamily: 'system-ui, sans-serif' }}>{atelierMsg}</div>}
-
-            <div className="ss-eyebrow" style={{ marginBottom: 8 }}>Playable Silk-Stances</div>
-            <div className="ss-grid-2" style={{ marginBottom: 18 }}>
-              {STANCE_LIST.map((st) => {
-                const owned = hud.unlockedStances.includes(st.id);
-                const selected = hud.stance === st.id;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`ss-card ${selected ? 'active' : ''}`}
-                    onClick={() => {
-                      const s = stateRef.current;
-                      if (!s) return;
-                      const res = buyStanceOrEquip(s, st.id);
-                      if (res.ok) {
-                        audioRef.current?.playUi(783.99);
-                        setAtelierMsg(null);
-                        persist();
-                      } else {
-                        setAtelierMsg(res.reason ?? 'Locked');
-                      }
-                      syncHud();
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, fontWeight: 800 }}>
-                      <span>
-                        {st.kanji} {st.name} · <em style={{ color: '#f2c880' }}>{st.title}</em>
-                      </span>
-                      <span style={{ color: '#ffe58f', fontFamily: 'system-ui, sans-serif', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {selected ? 'SELECTED' : owned ? 'SELECT' : `${st.cost} ✨`}
-                      </span>
-                    </div>
-                    <div className="ss-copy" style={{ fontSize: '0.82rem' }}>{st.desc}</div>
-                    <div style={{ fontSize: '0.76rem', color: '#ffbb99', fontFamily: 'system-ui, sans-serif' }}>
-                      HP {st.maxHp} · Tether {st.tetherRange}px · Cleave {Math.round(st.cleavePower * 100)}%
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="ss-eyebrow" style={{ marginBottom: 8 }}>Permanent Ink Upgrades</div>
-            <div className="ss-grid-2">
-              {ATELIER_UPGRADES.map((up) => {
-                const rank = hud.upgrades[up.id];
-                const maxed = rank >= up.maxRank;
-                const cost = up.baseCost + rank * up.stepCost;
-                return (
-                  <button
-                    key={up.id}
-                    type="button"
-                    className="ss-card"
-                    disabled={maxed}
-                    onClick={() => {
-                      const s = stateRef.current;
-                      if (!s) return;
-                      const res = buyAtelierUpgrade(s, up.id);
-                      if (res.ok) {
-                        audioRef.current?.playUi(880);
-                        setAtelierMsg(null);
-                        persist();
-                      } else {
-                        setAtelierMsg(res.reason ?? 'Cannot upgrade');
-                      }
-                      syncHud();
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, fontWeight: 800 }}>
-                      <span>
-                        {up.name} (Lv {rank}/{up.maxRank})
-                      </span>
-                      <span style={{ color: '#ffe58f', fontFamily: 'system-ui, sans-serif', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {maxed ? 'MAXED' : `${cost} ✨`}
-                      </span>
-                    </div>
-                    <div className="ss-copy" style={{ fontSize: '0.82rem' }}>{up.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* INK-SEAL DRAFT / KINTSUGI SHRINE */}
-      {(hud.phase === 'draft' || hud.phase === 'shrine') && (
-        <div className="ss-overlay">
-          <div className="ss-panel">
-            <div className="ss-panel-head">
-              <div>
-                <div className="ss-eyebrow">
-                  {hud.phase === 'shrine' ? 'Kintsugi Wayfarer Shrine · Free Blessing' : `${act.name} · Ink-Seal Draft`}
-                </div>
-                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>
-                  {hud.phase === 'shrine' ? 'Claim an Ink-Seal or Mend Your Haori' : 'Inscribe 1 Ink-Seal Synergy'}
-                </h2>
-              </div>
-              {hud.phase === 'shrine' && (
-                <button
-                  type="button"
-                  className="ss-btn ss-btn-gold"
-                  onClick={() => {
-                    const s = stateRef.current;
-                    if (!s) return;
-                    audioRef.current?.playUi(783.99);
-                    useShrineMend(s);
-                    persist();
-                    syncHud();
-                  }}
-                >
-                  ❤️ Restore Full HP + 1 Ward
-                </button>
-              )}
-            </div>
-
-            <div className="ss-grid-3">
-              {hud.draftChoices.map((seal) => {
-                const el = ELEMENT_META[seal.element];
-                const newDual = previewDualForSeal(seal.id);
-                return (
-                  <button
-                    key={seal.id}
-                    type="button"
-                    className="ss-card"
-                    onClick={() => {
-                      const s = stateRef.current;
-                      if (!s) return;
-                      audioRef.current?.playUi(880);
-                      selectDraftSeal(s, seal.id);
-                      persist();
-                      syncHud();
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '1.4rem' }}>{seal.icon}</span>
-                      <span className="ss-pill-mini" style={{ borderColor: el.color, color: el.color }}>
-                        {el.icon} {el.label} · {seal.rarity.toUpperCase()}
-                      </span>
-                    </div>
-                    <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>{seal.name}</div>
-                    <div className="ss-copy" style={{ fontSize: '0.84rem' }}>{seal.shortDesc}</div>
-                    <div style={{ fontSize: '0.78rem', color: '#cab298', fontFamily: 'system-ui, sans-serif' }}>{seal.detail}</div>
-                    {newDual && (
-                      <div className="ss-card-dual-hint">
-                        {newDual.icon} AWAKENS DUAL-SCROLL: {newDual.name} ({newDual.kanji})!
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* BRANCHING SCROLL ROUTE MAP */}
-      {hud.phase === 'route' && (
-        <div className="ss-overlay">
-          <div className="ss-panel" style={{ maxWidth: 740 }}>
-            <div className="ss-panel-head">
-              <div>
-                <div className="ss-eyebrow">
-                  {act.name} · Scroll {hud.chamberInAct + 1} of 4
-                </div>
-                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>Choose Your Next Scroll</h2>
-              </div>
-            </div>
-            <div className="ss-grid-2">
-              {hud.routeChoices.map((rc, idx) => (
-                <button
-                  key={`${rc.kind}-${idx}`}
-                  type="button"
-                  className="ss-card"
-                  onClick={() => {
-                    const s = stateRef.current;
-                    if (!s) return;
-                    audioRef.current?.playUi(659.25);
-                    pickRoute(s, idx);
-                    syncHud();
-                  }}
-                >
-                  <div style={{ fontSize: '1.6rem' }}>{rc.icon}</div>
-                  <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{rc.title}</div>
-                  <div className="ss-copy" style={{ fontSize: '0.85rem' }}>{rc.desc}</div>
-                  <div style={{ color: '#ffe58f', fontFamily: 'system-ui, sans-serif', fontSize: '0.8rem', fontWeight: 700, marginTop: 'auto' }}>
-                    {rc.rewardHint} →
+                <div className="ss-result">
+                  <div>
+                    <small>Time</small>
+                    {hud.runTime.toFixed(2)}s
                   </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ENZO'S INK-PEDDLER CART (SHOP) */}
-      {hud.phase === 'shop' && (
-        <div className="ss-overlay">
-          <div className="ss-panel">
-            <div className="ss-panel-head">
-              <div>
-                <div className="ss-eyebrow">Enzo’s Ink-Peddler Cart · Run Gold Leaf: {hud.runGold} ✨</div>
-                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>Prepare Before the Next Scroll</h2>
-              </div>
-              <button
-                type="button"
-                className="ss-btn ss-btn-vermilion"
-                onClick={() => {
-                  const s = stateRef.current;
-                  if (!s) return;
-                  audioRef.current?.playUi(587.33);
-                  leaveShop(s);
-                  syncHud();
-                }}
-              >
-                Continue Journey →
-              </button>
-            </div>
-            <div className="ss-grid-3">
-              {hud.shopOffers.map((o) => {
-                const dualHint = o.sealId ? previewDualForSeal(o.sealId) : null;
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    className="ss-card"
-                    disabled={o.bought || hud.runGold < o.price}
-                    onClick={() => {
-                      const s = stateRef.current;
-                      if (!s) return;
-                      if (buyShopOffer(s, o.id)) {
-                        audioRef.current?.playUi(880);
-                        persist();
-                        syncHud();
-                      }
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, fontWeight: 800 }}>
-                      <span>
-                        {o.icon} {o.name}
-                      </span>
-                      <span style={{ color: '#ffe58f', fontFamily: 'system-ui, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {o.bought ? 'SOLD' : `${o.price} ✨`}
-                      </span>
-                    </div>
-                    <div className="ss-copy" style={{ fontSize: '0.82rem' }}>{o.desc}</div>
-                    {dualHint && !o.bought && (
-                      <div className="ss-card-dual-hint">
-                        {dualHint.icon} AWAKENS DUAL: {dualHint.name}!
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ILLUSTRATED SCROLL CODEX (4 PAINTED COLOSSI + 6 DUAL-SCROLLS + 24 INK-SEALS) */}
-      {hud.phase === 'codex' && (
-        <div className="ss-overlay">
-          <div className="ss-panel">
-            <div className="ss-panel-head">
-              <div>
-                <div className="ss-eyebrow">
-                  Illustrated Ukiyo-e Bestiary · Best Score {hud.bestScore} · Reliquaries {hud.secretsFoundTotal}
-                </div>
-                <h2 style={{ margin: '2px 0 0', fontSize: '1.5rem' }}>Dora &amp; Enzo’s Scroll Codex</h2>
-              </div>
-              <button type="button" className="ss-btn ss-btn-ghost" onClick={() => openPhase('title')}>
-                Back
-              </button>
-            </div>
-
-            <div className="ss-eyebrow" style={{ marginBottom: 8 }}>Four Colossal Guardians ({hud.defeatedBosses.length}/4 Vanquished)</div>
-            <div className="ss-grid-2" style={{ marginBottom: 16 }}>
-              {ACTS.map((a) => {
-                const beaten = hud.defeatedBosses.includes(a.index);
-                return (
-                  <div key={a.id} className="ss-card" style={{ cursor: 'default', flexDirection: 'row', alignItems: 'center' }}>
-                    <img
-                      src={`/art/silkspine/boss-${a.bossSpriteIndex}.webp`}
-                      alt={a.bossName}
-                      style={{ width: 84, height: 84, objectFit: 'contain', background: 'rgba(255,244,218,0.1)', borderRadius: 12, padding: 4 }}
-                    />
+                  {trial ? (
                     <div>
-                      <div style={{ fontWeight: 800, color: '#ffe388' }}>
-                        {a.bossName} {beaten ? '✓' : ''}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: '#ff9c87', fontFamily: 'system-ui, sans-serif' }}>
-                        {a.bossKanji} · {a.name}
-                      </div>
-                      <div className="ss-copy" style={{ fontSize: '0.78rem', marginTop: 4 }}>{a.bossTitle}</div>
+                      <small>Lanterns</small>
+                      {hud.trialStep}
                     </div>
+                  ) : (
+                    <>
+                      <div>
+                        <small>Perfect cuts</small>
+                        {hud.perfects}
+                      </div>
+                      <div>
+                        <small>Seals broken</small>
+                        {hud.sealsShatteredRun}
+                      </div>
+                      <div>
+                        <small>Parries</small>
+                        {hud.parries}
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <small>Score</small>
+                    {hud.runScore.toLocaleString('en-US')}
                   </div>
-                );
-              })}
-            </div>
-
-            <div className="ss-eyebrow" style={{ marginBottom: 8 }}>6 Dual-Scroll Evolutions</div>
-            <div className="ss-grid-3" style={{ marginBottom: 16 }}>
-              {DUAL_SCROLLS.map((d) => (
-                <div key={d.id} className="ss-card" style={{ cursor: 'default' }}>
-                  <div style={{ fontWeight: 800, color: '#ffe58f' }}>
-                    {d.icon} {d.name} ({d.kanji})
-                  </div>
-                  <div className="ss-copy" style={{ fontSize: '0.78rem' }}>{d.desc}</div>
                 </div>
-              ))}
-            </div>
-
-            <div className="ss-eyebrow" style={{ marginBottom: 8 }}>24 Ink-Seals ({hud.discoveredSeals.length}/24 Discovered)</div>
-            <div className="ss-grid-3">
-              {INK_SEALS.map((s) => {
-                const seen = hud.discoveredSeals.includes(s.id);
-                const el = ELEMENT_META[s.element];
-                return (
-                  <div key={s.id} className="ss-card" style={{ cursor: 'default', opacity: seen ? 1 : 0.55 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: 6 }}>
-                      <span>
-                        {s.icon} {s.name}
-                      </span>
-                      <span style={{ color: el.color, fontSize: '0.72rem', fontFamily: 'system-ui, sans-serif', whiteSpace: 'nowrap' }}>
-                        {el.label}
-                      </span>
-                    </div>
-                    <div className="ss-copy" style={{ fontSize: '0.76rem' }}>{s.shortDesc}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* VICTORY / DEFEAT RUN SUMMARY */}
-      {(hud.phase === 'victory' || hud.phase === 'defeat') && (
-        <div className="ss-overlay">
-          <div className="ss-panel" style={{ maxWidth: 640 }}>
-            <div className="ss-eyebrow">
-              {hud.phase === 'victory'
-                ? 'THE BLACK SUN PARTS · SILKSPINE SIGNED IN GOLD!'
-                : `SCROLL ENDED · ACT ${hud.endlessLoop * 4 + hud.actIndex + 1}`}
-            </div>
-            <h2 style={{ margin: '4px 0 12px', fontSize: '1.75rem', color: '#ffe388' }}>
-              {hud.phase === 'victory' ? '👑 Dawn Over the Eclipse Pagoda!' : 'Ink Faded — Return to the Atelier'}
-            </h2>
-            <p className="ss-copy" style={{ marginBottom: 14 }}>
-              {hud.phase === 'victory'
-                ? 'Dora and Enzo shattered the Kintsugi Shogun’s jade mask! Push onward into Endless Eclipse or unlock new Silk-Stances in the Atelier.'
-                : 'Every brushstroke sharpens your craft. Spend your banked Gold Leaf at the Paper Atelier to unlock new Stances and upgrades!'}
-            </p>
-
-            <div className="ss-grid-3" style={{ marginBottom: 16 }}>
-              <div className="ss-hud-card" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#ffe388' }}>{hud.runScore}</div>
-                <div style={{ fontSize: '0.72rem', color: '#d8c2a8' }}>RUN SCORE</div>
-              </div>
-              <div className="ss-hud-card" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#ff9c87' }}>
-                  {hud.enemiesDefeatedRun} / {hud.sealsShatteredRun}
+                {record(mode, hud.startAct, hud.rank) && <small>{record(mode, hud.startAct, hud.rank)}</small>}
+                {mode === 'daily' && <h3>Daily best　{save.dailyBestScores[dateKey] || 0}</h3>}
+                {!!hud.broken.length && <p>Recovered　{hud.broken.map((i) => PARTS[i][0]).join(' · ')}</p>}
+                {!trial && phase === 'defeat' && (
+                  <p>
+                    {hud.chamberKind === 'boss'
+                      ? ACT_HINTS[hud.actIndex]
+                      : 'Try slowing time with Shift. Release when the ring turns gold.'}
+                  </p>
+                )}
+                <div className="ss-row">
+                  <button
+                    className="ss-primary"
+                    onClick={() => play(mode === 'endless' ? 'standard' : mode, hud.startAct, hud.rank)}
+                  >
+                    {trial || mode === 'hunt' ? 'Try again' : 'New Scroll'}
+                  </button>
+                  {phase === 'victory' && ['standard', 'daily', 'ascension', 'endless'].includes(mode) && (
+                    <button
+                      onClick={() => {
+                        setPrintReady(false);
+                        apply(continueEndlessFromVictory);
+                      }}
+                    >
+                      Endless Eclipse →
+                    </button>
+                  )}
+                  <button onClick={() => openPhase('atelier')}>Paper Atelier</button>
+                  <button onClick={() => openPhase('hunts')}>Hunts &amp; Trials</button>
+                  <button disabled={!printReady} onClick={savePainting}>
+                    Save painting ↓
+                  </button>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#d8c2a8' }}>YOKAI / SEALS SHATTERED</div>
-              </div>
-              <div className="ss-hud-card" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#c4b8ff' }}>
-                  ×{hud.bestComboRun} / {hud.cleavesRun}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#d8c2a8' }}>BEST COMBO / CLEAVES</div>
-              </div>
-            </div>
-
-            <div className="ss-row" style={{ justifyContent: 'space-between' }}>
-              <div className="ss-row">
-                <button type="button" className="ss-btn ss-btn-gold" onClick={() => openPhase('atelier')}>
-                  🏮 Paper Atelier ({hud.bankGold} ✨)
-                </button>
-                <button type="button" className="ss-btn" onClick={startStandard}>
-                  🖌️ New Scroll
-                </button>
-              </div>
-              {hud.phase === 'victory' && (
-                <button
-                  type="button"
-                  className="ss-btn ss-btn-vermilion"
-                  onClick={() => {
-                    const s = stateRef.current;
-                    if (!s) return;
-                    continueEndlessFromVictory(s);
-                    syncHud();
-                  }}
-                >
-                  🌀 Endless Eclipse →
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PAUSE OVERLAY */}
-      {hud.paused && hud.phase === 'playing' && (
-        <div className="ss-overlay">
-          <div className="ss-panel" style={{ maxWidth: 420, textAlign: 'center' }}>
-            <div className="ss-eyebrow">Scroll Paused</div>
-            <h2 style={{ margin: '4px 0 10px' }}>Steady Your Brush</h2>
-            <p className="ss-copy" style={{ marginBottom: 14 }}>
-              Hold Space/Left-Click to swing on glowing lanterns, release to Kintsugi Cleave straight through Boss Seals
-              (破), and hold Shift/Right-Click for Ink-Focus bullet-time!
-            </p>
-            <div style={{ display: 'grid', gap: 9 }}>
-              <button type="button" className="ss-btn ss-btn-vermilion" onClick={togglePause}>
-                Resume Scroll
-              </button>
-              <button type="button" className="ss-btn" onClick={() => openPhase('atelier')}>
-                Return to Paper Atelier
-              </button>
-              <button type="button" className="ss-btn ss-btn-ghost" onClick={() => openPhase('title')}>
-                Title Screen
-              </button>
-            </div>
-          </div>
+              </>
+            )}
+          </section>
         </div>
       )}
     </main>
