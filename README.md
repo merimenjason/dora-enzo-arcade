@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty-three original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-four original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -173,6 +173,7 @@ Listed in arcade-menu order.
 | 161 | A Nice Quiet Hill | `/nice-quiet-hill` | Town building |
 | 162 | Goldvein | `/goldvein` | Action roguelite |
 | 163 | Definitely Not Sheep | `/definitely-not-sheep` | Flock action adventure |
+| 164 | Silkspine | `/silkspine` | Action roguelite |
 
 ## Run
 
@@ -2384,6 +2385,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:sheep` checks the rules; `test:sheep:words`, `:doors`, `:road`, `:places`, `:last`, `:home` and `:plunge` check every word on the screen, every door, the prices, each place, the evening after the ending and every fall and flight. `npm run bot:sheep` plays the ten places with good, casual, slow and new players. `npm run test:e2e:sheep` plays with real keys in a muted browser without a window.
 
 **Docs:** [Guide](docs/definitely-not-sheep.md), [rules](lib/sheep-game.ts), [places](lib/sheep-places.ts), [the beasts](lib/sheep-beast.ts) and [page](app/definitely-not-sheep/page.tsx).
+
+### 164 · Silkspine (`/silkspine`)
+
+**Play:** Swing across moonlit temple lanterns in an Ukiyo-e ink-wash and Kintsugi gold-leaf grapple-slingshot action roguelite starring Dora and Enzo. Hold `Space` or Left-Click to fire Enzo’s vermilion silk tether onto floating brass lanterns, yokai, or orbiting Colossus weak-point seals, build swing charge in pendulum arcs, and release to erupt into an invulnerable Kintsugi Slingshot-Cleave that shatters armor, parries enemy volleys, and chains aerial resets. Draft 24 Ink-Seals across six elements (`Vermilion Silk`, `Kintsugi Gold`, `Sumi-e Ink`, `Great Wave`, `Paper Origami`, and `Temple Thunder`) to awaken six named Dual-Scroll Evolutions (*Gilded Thread*, *Ink Tsunami*, *Thousand Gold Cranes*, *Storm-Strung Lantern*, *Calligraphy Tempest*, and *Paper Monsoon*), unearth hidden Origami Reliquaries, visit Enzo’s Ink-Peddler Cart and Kintsugi Shrines on branching scroll maps, battle four two-phase painted Colossi (*Kurokumo*, *Namikiri*, *Hi-Daruma*, and the *Kintsugi Shogun*), unlock 4 Silk-Stances and permanent upgrades in the Paper Atelier, browse the Scroll Codex, and push Daily Seeded Scrolls or Endless Eclipse loops.
+
+**Controls:** Move and aim with `WASD`, Arrow keys, or mouse cursor (virtual thumbstick on touch screens). Hold `Space` or Left-Click to latch Enzo’s Silk Tether and release to Kintsugi Cleave (`TETHER` button on touch). Hold `Shift`, `E`, or Right-Click for Ink-Focus Bullet-Time and Dash-Cleave (`FOCUS` button on touch). `P` or `Esc` pauses, and `M` mutes the procedural Web Audio koto/taiko soundscape.
+
+**Tests:** `npm run test:silkspine` runs `tests/silkspine.mjs` (14 deterministic test groups covering catalogue sanity, seeded replay determinism, pendulum Silk-Tether grappling & Kintsugi Slingshot-Cleave, Boss Weak-Point Seal shatter, Ink-Focus bullet-time & projectile parry, Ink-Seal & Dual-Scroll Evolution unlocks, hidden Origami Reliquaries, Shop/Shrine/Route flow, Paper Atelier stances & upgrades, Colossus Phase II awakening, Daily Scroll determinism & Endless Eclipse looping, save recovery, and a simultaneous Imperial Hanko + Thousand Gold Cranes + enemy-orb stress regression test) plus a quick balance check. `npm run bot:silkspine` verifies idle play loses and runs an active full-campaign bot across all four Acts. `npm run test:e2e:silkspine` verifies painted Ukiyo-e sprites, live grapple-cleaves, Pause, Paper Atelier save persistence, Scroll Codex, Daily Scroll, zero console errors, and mobile layout in Playwright.
+
+**Docs:** [Guide](docs/silkspine.md), [engine](lib/silkspine-game.ts), [catalogue](lib/silkspine-data.ts), [renderer](lib/silkspine-scene.ts), [audio](lib/silkspine-sound.ts) and [page](app/silkspine/page.tsx).
 
 ## Validation
 

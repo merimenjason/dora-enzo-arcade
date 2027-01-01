@@ -153,6 +153,7 @@ HIGH_RES_SINGLES = {
  'nice-quiet-hill': 'single-nice-quiet-hill.png',
  'goldvein': 'single-goldvein.png',
  'definitely-not-sheep': 'single-definitely-not-sheep.png',
+ 'silkspine': 'single-silkspine.png',
 }
 # Icons that never came out right. Their games keep the menu's cabinet.
 LEFT_OUT = set()

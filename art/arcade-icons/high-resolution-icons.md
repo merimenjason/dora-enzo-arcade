@@ -477,3 +477,11 @@ Source: [single-definitely-not-sheep.png](single-definitely-not-sheep.png). Outp
 ```text
 Game: Definitely Not Sheep, a flock of sheep that dresses up as a bull. Prop: one small, very plump, round sheep like a ball of cream wool, with a simple black face, two dot eyes and a shy smile, wearing two chunky toy bull horns on a red ribbon tied under its chin, obviously a disguise; the sheep is a little smaller than one of their heads. Dora on the left and Enzo on the right sit side by side, cheeks almost touching, VERY big and close, and hug the sheep between them in front of their tummies. Dora wears only a simple red waistcoat with one white flower; Enzo wears only a simple blue shirt. Nothing on their heads. Under them only a small, low, rounded cushion of soft muted-green grass with two tiny white flowers, no wider than the two of them. No sky, no fence, no bell, no other animals.
 ```
+
+### silkspine (house style)
+
+Source: [single-silkspine.png](single-silkspine.png). Output: [silkspine.png](../../public/arcade/icons/silkspine.png). Painted on 01-01-2027 in the arcade's cozy cel-shaded dark-espresso-outline house style, flood-matted to a crisp transparent RGBA silhouette with 5% padding and verified with `tests/icon-style.mjs` (`outline=0.243`, `fill=0.438`, `aspect=1.302`) and side-by-side zoom inspection beside `pips` and `market`.
+
+```text
+Game: Silkspine, Ukiyo-e ink-wash and Kintsugi gold-leaf grapple-slingshot roguelite. Prop: Dora (white chinchilla in crimson silk scarf holding a golden calligraphy brush-blade) and Enzo (grey chinchilla holding a glowing warm vermilion paper lantern) perched side by side on a small carved wooden temple cloud-ledge with a coiled golden silk grapple cord around a folded golden origami crane between them. Thick espresso-brown outlines, warm storybook colors, transparent background, no text.
+```

@@ -177,4 +177,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/nice-quiet-hill': ['strategy', 'adventure'],
  '/goldvein': ['action', 'roguelite'],
  '/definitely-not-sheep': ['action', 'adventure'],
+ '/silkspine': ['action', 'roguelite'],
 };
