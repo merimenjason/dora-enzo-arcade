@@ -15,6 +15,10 @@ export class GoldveinAudio {
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
   private unlocked = false;
+  private nextImpact = 0;
+  private nextZap = 0;
+  private warning = false;
+  private venting = false;
   private musicTimer = 0;
   private musicStep = 0;
 
@@ -28,7 +32,9 @@ export class GoldveinAudio {
   public unlock() {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
@@ -66,7 +72,7 @@ export class GoldveinAudio {
   public dispose() {
     try {
       this.drillOsc?.stop();
-      this.ctx?.close();
+      void this.ctx?.close();
     } catch {
       // ignore
     }
@@ -90,7 +96,8 @@ export class GoldveinAudio {
   }
 
   public update(state: GoldveinState, dt: number) {
-    if (!this.unlocked || !this.ctx || !this.master || !this.drillOsc || !this.drillFilter || !this.drillGain) return;
+    if (!this.unlocked || !this.ctx || !this.master || !this.drillOsc || !this.drillFilter || !this.drillGain)
+      return;
     const now = this.ctx.currentTime;
 
     // 1. Continuous soil-swimming auger rumble (silences crisply in open sky!)
@@ -99,17 +106,37 @@ export class GoldveinAudio {
       const frac = Math.min(1.4, spd / 400);
       this.drillOsc.frequency.setTargetAtTime(52 + frac * 55 + state.player.overdriveHeat * 30, now, 0.04);
       this.drillFilter.frequency.setTargetAtTime(170 + frac * 260, now, 0.05);
-      this.drillGain.gain.setTargetAtTime(0.055 + (state.player.boosting ? 0.045 : 0.015), now, 0.06);
+      this.drillGain.gain.setTargetAtTime(Math.min(1, frac) * (state.player.boosting ? 0.1 : 0.07), now, 0.06);
     } else {
       this.drillGain.gain.setTargetAtTime(0, now, 0.07);
     }
 
+    // Keep the drill and danger signals audible even during a dense projectile burst.
+    if (!this.muted && state.phase === 'playing' && !state.paused) {
+      const warn = !!state.guardian && state.enemies[0]?.aiState === 'telegraph';
+      if (warn && !this.warning) this.playNoiseBurst(0.36, 380, 2450, 0.27);
+      this.warning = warn;
+      if (state.player.overheated && !this.venting) this.playNoiseBurst(0.47, 5300, 480, 0.32);
+      this.venting = state.player.overheated > 0;
+    }
     for (const ev of state.events) {
+      if (ev.type === 'hit' || ev.type === 'crit') {
+        if (now < this.nextImpact) continue;
+        this.nextImpact = now + 0.065;
+      }
+      if (ev.type === 'lightning') {
+        if (now < this.nextZap) continue;
+        this.nextZap = now + 0.12;
+      }
       this.playEvent(ev);
     }
 
     // 2. Adaptive Kalimba/Marimba Underground Adventure Score
-    if (!this.muted && !state.paused && (state.phase === 'playing' || state.phase === 'camp' || state.phase === 'route')) {
+    if (
+      !this.muted &&
+      !state.paused &&
+      (state.phase === 'playing' || state.phase === 'camp' || state.phase === 'route')
+    ) {
       const bossActive = state.enemies.some((e) => e.alive && e.isBoss);
       const tempo = state.phase !== 'playing' ? 0.42 : bossActive ? 0.19 : 0.26;
       this.musicTimer += dt;
@@ -215,7 +242,13 @@ export class GoldveinAudio {
     } else if (ev.type === 'lightning' || ev.type === 'parry') {
       this.playNoiseBurst(0.15, 2800, 900, 0.22);
       this.playUi(1046.5);
-    } else if (ev.type === 'bell' || ev.type === 'duo_unlock' || ev.type === 'secret' || ev.type === 'boss_ko' || ev.type === 'victory') {
+    } else if (
+      ev.type === 'bell' ||
+      ev.type === 'duo_unlock' ||
+      ev.type === 'secret' ||
+      ev.type === 'boss_ko' ||
+      ev.type === 'victory'
+    ) {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
         if (!this.ctx || !this.master) return;
         const o = this.ctx.createOscillator();
