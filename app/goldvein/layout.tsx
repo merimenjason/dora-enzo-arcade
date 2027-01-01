@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Goldvein · Dora & Enzo’s Arcade',
   description:
-    'Swim through hand-painted destructible earth in Dora & Enzo’s brass auger-pod, breach into the sky, stack 24 Relics and 6 Duo Evolutions, discover buried secrets, and vanquish four colossal painted bosses.',
+    'Pilot Dora and Enzo’s auger, carve your escape through living earth, and hunt seven guardians. Choose a rig, build a settlement and find the Heart of the Vein.',
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

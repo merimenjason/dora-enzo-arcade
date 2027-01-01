@@ -1,41 +1,82 @@
-# Goldvein (`/goldvein`)
+# Goldvein 2.0
 
-**Goldvein** is Game #162 of Dora & Enzo's Arcade: a hand-painted subterranean burrow-and-breach action roguelite built around real-time destructible earth, kinetic momentum combat, and explosive Relic Synergy builds.
+[Arcade cabinet 162](/goldvein) · Solo action roguelite · Desktop
 
-## Concept & Core Loop
+Dora drives. Enzo has the compass, a set of tools and some opinions about the warranty.
 
-Dora pilots a brass-and-mahogany auger-pod while Enzo reads the jade resonance compass from the co-pilot dome. Every chamber is a living cross-section of sky and destructible soil (`128 × 76` cell grid at 10px resolution) painted with layered strata, embedded emerald Jade Veins, and volatile Amber Sap Pockets.
+## Your first expedition
 
-1. **Burrow & Carve:** Dive beneath the rolling surface to swim fluidly in 360°, carving permanent tunnels through the painted soil layer. Holding **Auger Overdrive** (`Space` / Left-Click) boosts speed, widens your drill tunnel, and builds Overdrive Heat for bonus damage.
-2. **Surface Breach:** Rocket upward out of the earth to erupt into the sky with a **Breach Surge**—granting temporary speed, armor-piercing damage, and triggering Breach-based Relics.
-3. **Meteor Slam & Drill Lunge:** Tap **Slam** (`Shift` / `E` / Right-Click) while airborne to plummet into the earth as a **Meteor Slam**, carving a massive crater and unleashing an armor-shattering shockwave. Underground, the same input fires a high-velocity **Drill Lunge**.
-4. **Buildcraft & Duo Synergy Evolutions:** After every chamber, draft from 24 Relics across six elemental tags (`Molten Heat`, `Jade Shatter`, `Storm Arc`, `Amber Echo`, `Root Bloom`, and `Enzo's Bell`). Collecting at least one relic from paired tags automatically awakens one of six **Duo Synergy Evolutions**:
-   - **Kiln Geiser** (`Molten + Amber`): Breaching detonates nearby ember wakes in a blazing chain-geyser.
-   - **Jade Thunderhead** (`Jade + Storm`): Every homing jade needle chains lightning onto a nearby enemy on impact.
-   - **Crimson Carillon** (`Molten + Bell`): Meteor Slams trigger a double molten-bell shockwave that scorches bosses.
-   - **Crystal Canopy** (`Jade + Bloom`): Pollen bursts and thorn lashes fire bonus piercing jade shards.
-   - **Monsoon Resonance** (`Storm + Bell`): Chain lightning builds +2 Combo stacks and cuts Meteor Slam cooldown by 40%.
-   - **Eternal Sap-Bloom** (`Amber + Bloom`): Amber explosions spawn healing golden dew and homing petal bursts.
-5. **Buried Secrets & Enzo's Compass:** Each combat and vault chamber hides buried Relic Chests and Golden Acorns deep in the strata. Enzo's compass emits rising audio chimes and a distance indicator as you tunnel closer.
-6. **Branching Route & Four Painted Bosses:** Between chambers, choose between Jade Vein Tunnels, Enzo's Tinker Outpost (Shop), Ancient Banyan Shrines, and high-risk Cursed Geode Vaults before facing each biome's two-phase guardian:
-   - **Biome 1 — Sunlit Banyan Grove:** *Banyan Stag-King*
-   - **Biome 2 — Peranakan Sunken Cistern:** *Sunken Porcelain Koi*
-   - **Biome 3 — Amber Resin Caverns:** *Amber Cicada Queen*
-   - **Biome 4 — Heart of the Clay Dragon:** *Clay Dragon of Bukit Timah*
+Drill into monsters nose first. Dig below a target, turn upwards and let the breach carry you out of the soil. A deep launch buys time to line up the gold landing ring. Press **E** near the apex for a wide, hard slam that also clears shots in its blast. The dotted forecast assumes you hold your current steering input.
 
-## Architecture
+Underground the same button lunges. The first 0.16 seconds can turn an incoming hit into a perfect counter. A counter cools the engine, shortens the recovery and can expose a guardian. Watch the cue beside the drill. The blue arc shows lunge readiness, gold means slam. The thin bar beneath the rig is heat.
 
-- [`lib/goldvein-data.ts`](../lib/goldvein-data.ts) — Zero-DOM catalogue of 4 Auger Chassis, 24 Relics, 6 Duo Synergy Evolutions, 4 Root Camp upgrades, 6 enemy archetypes, 4 Biomes/Bosses, and UTC date-hashed Daily Dig generator.
-- [`lib/goldvein-game.ts`](../lib/goldvein-game.ts) — Pure deterministic fixed-timestep (`1/60s`, Mulberry32 PRNG) simulation engine handling destructible terrain carving, burrow/breach/slam physics, Relic & Duo combat procs, two-phase Boss AI, buried secrets, route/shop/shrine progression, Endless Deep-Vein loops, and versioned save persistence (`goldvein-v1`).
-- [`lib/goldvein-scene.ts`](../lib/goldvein-scene.ts) — 60 FPS Canvas 2D renderer with an offscreen painted terrain canvas carved in real time via `destination-out`, parallax painted biome backdrops (`public/art/goldvein/biome-0..3.webp`), alpha-matted live painted sprites (`cast-0..8.webp` and `boss-0..3.webp`), squash-and-stretch hit flashes, lightning arcs, shockwaves, and debris particles.
-- [`lib/goldvein-sound.ts`](../lib/goldvein-sound.ts) — Procedural Web Audio synthesizer generating continuous velocity-reactive earth-drilling rumble, breach whooshes, Meteor Slam sub-booms, jade crystal chimes, Enzo proximity sonar pings, lightning crackles, and an adaptive kalimba/marimba score.
-- [`lib/goldvein-bot.ts`](../lib/goldvein-bot.ts) — Deterministic AI playtester driving steering, breaching, Meteor Slams, Relic drafting, and route selection for balance and CI verification.
-- [`app/goldvein/page.tsx`](../app/goldvein/page.tsx) — Client UI hosting the full-bleed canvas, painted title screen, Root Camp hanger, live HUD, Relic Draft with Duo Evolution previews, Route Map, Enzo's Shop, Banyan Shrine, Field Journal, mobile touch controls, and `window.__goldvein()` inspection hooks.
+| Input | Action |
+| --- | --- |
+| WASD or arrows | Steer. Releasing slows the rig underground. |
+| Space or primary drag | Boost. Drag also steers toward the pointer. |
+| E, Shift or right-click | Lunge underground or slam in the air |
+| Q | Enzo’s active skill |
+| F or Enter | Leave a cleared chamber |
+| 1–3 | Choose a relic or a route |
+| H at a shrine | Full repair and one shield instead of a relic |
+| Enter at a shop | Leave |
+| B | Inspect relics, replace duos and switch legendary |
+| P or Esc | Pause, resume or close a panel |
+| M | Toggle audio |
+
+Preferences offer lunge assist when you press strike without a direction, optional continuous auto-steering, banter and reduced motion. Manual steering takes priority. Gamepad combat uses left stick, A for boost or departure, B to strike, X for Enzo and Start to pause. Use mouse or keyboard for menus.
+
+## Read the ground
+
+* A tunnel you already cut is a cooler, faster return lane. Roots gradually reclaim it. Dense earth slows the auger.
+* Boost gets harder to steer near the red zone. A full gauge forces a vent. Release early, swim in water, breach or slam to cool down.
+* Granite yields to lunges, blasts and hot boosts. Obsidian kicks you back. Water runs down open shafts. Magma heats the hull and can burn through it. Where the two meet they can crystallise.
+* Jade goes in the pouch. Amber explodes and can set off a chain with Amber Bomb. Crystal splits into seeking shards.
+* Follow Enzo’s pings. After a clear you can dig without enemy pressure for as long as you want. A Golden Mole will still escape if you wait too long.
+
+## Pick a path
+
+Each regular stratum has five rooms. The first is a fight and the last is a guardian. Along the way you can take an elite pack, follow a lost caravan, visit a bazaar or shrine, open a vault, race a cave-in, hunt Old Gilt, hold out for 30 seconds, try a flawless fight or survey a treasure site. Gilded champions can charge faster, fire a fan of shots or lay burning trails.
+
+Find map fragments in three opening rooms to earn a hoard. Drill numbered pumps in sequence. In a vault, find the pink seal to wake its keeper. **Three seals from different strata** let you continue past the Clockwork City. You can also recover a seal under the guardian if you missed the vault. Check the count before you leave the sixth guardian.
+
+Gold markers identify breakable parts. Breaking one can restore a shield. A guardian’s shell hardens under sustained damage, then softens when you back off. Use the breathing room to set up a breach. The journal and pre-fight route card show each guardian and a specific tactic.
+
+| Guardian | Opening |
+| --- | --- |
+| Banyan Stag-King | Evade the charge and breach into the belly while its antlers are stuck. |
+| Sunken Porcelain Koi | Punch through a pool’s drain plug. |
+| Amber Cicada Queen | Crush cocoons, clip both wings and counter the sonar. |
+| Clay Dragon of Bukit Timah | Bait the hunt into old tunnels and grind along the spine. |
+| Lantern Angler | Break the lantern to escape the pull. |
+| Clockwork Pangolin | Jam the rolling shell with a counter and break gears to shorten its route. |
+| Heart of the Vein | Shatter prisms to cut their rays. Counter the pulse. |
+
+## Build a rig and a home
+
+The 72 relics belong to eight families. New families can unlock duos. You have three sockets. Press **B**, choose a socket, then select a pairing. A duplicate adds 4% damage per upgrade and rank III grants a family perk. Five ranks in one family unlock its legendary. Only one legendary can run at a time.
+
+Loose jade pays for the current expedition. A portion is banked on victory or defeat. Endless starts a new ledger while keeping the build. A successful campaign opens the first loop. Each loop toughens the inhabitants.
+
+In Root Camp, spend banked jade on six rigs, permanent equipment and six buildings with three levels each. Choose an Enzo role, pin one of nine hunts and return to collect its reward. A rescued neighbour discounts a building. Complete fossil pairs to earn extra jade. The journal records fourteen fossils and six residents.
+
+| Enzo role | Active ability |
+| --- | --- |
+| Prospector | Reveal buried objects and burst nearby ore |
+| Engineer | Repair hull and add a shield |
+| Stormcaller | Chain lightning through a pack |
+| Naturalist | Bind ordinary foes or expose a guardian |
+| Demolitionist | Blast a crater around the rig |
+| Gambler | Guarantee critical hits for four seconds |
+
+## Other ways to play
+
+* **Treasure Hunt** visits three peaceful survey sites. Power the pumps and hunt for fossils.
+* **Daily Seeded Dig** uses the UTC date, fixed chassis, a different bonus relic, Prospector Enzo and no permanent stat bonuses.
+* **Save & exit** keeps one expedition in this browser. The game also checkpoints every three seconds and when the tab loses focus. A new run requires confirmation if it would replace a suspended one. Camp progress carries over from the original `goldvein-v1` profile. The in-flight snapshot uses `goldvein-run-v2`.
 
 ## Verification
 
-```sh
-npm run test:goldvein     # 12 deterministic engine test groups + quick bot balance check
-npm run bot:goldvein      # Idle-loss assertion + full 4-biome campaign playtester
-npm run test:e2e:goldvein # Playwright live canvas, sprite, carving, save & mobile E2E
-```
+Run `npm run test:goldvein` for the seeded engine, save, build, camp and guardian suites. Run `npm run bot:goldvein` for idle, standard and seal-route playtests. The bot records actual attack transitions and per-guardian time. Append `-- --sweep` to the bot command for 150 matched seeds on both fresh and partly upgraded profiles. With the local server running, use `BASE_URL=http://localhost:3194 npm run test:e2e:goldvein` or set the port to match your server. Set `BROWSER=webkit` for WebKit instead of Chromium.
+
+The [engine](../lib/goldvein-game.ts) steps at 60 Hz. [Guardians](../lib/goldvein-guardians.ts), [builds](../lib/goldvein-builds.ts), [camp](../lib/goldvein-camp.ts) and [snapshots](../lib/goldvein-save.ts) share the same state in browser and tests. The [scene](../lib/goldvein-scene.ts) draws from that state without advancing the random stream.

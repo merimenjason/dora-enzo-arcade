@@ -1,12 +1,9 @@
 // Deterministic AI playtest & balance verification bot for GOLDVEIN (Game 162).
-// Plays full 4-biome runs: carves soil, breaches upward, executes Meteor Slams, drafts synergistic relics,
-// uses shops/shrines, and verifies idle play loses while skilled play clears all 4 bosses.
 
 import {
   FIXED_DT,
   GoldveinState,
   InputState,
-  SURFACE_Y,
   buyShopOffer,
   createGameState,
   leaveShop,
@@ -14,7 +11,7 @@ import {
   selectDraftRelic,
   startNewRun,
   stepGame,
-  useShrineHeal,
+  repairAtShrine,
 } from './goldvein-game.js';
 
 export function computeBotInput(state: GoldveinState, idle = false): InputState {
@@ -22,6 +19,7 @@ export function computeBotInput(state: GoldveinState, idle = false): InputState 
     return { steerX: 0, steerY: 0, boost: false, slam: false };
   }
   const p = state.player;
+  if (state.exploring) return { steerX: 0, steerY: 0, boost: false, slam: false, depart: true };
   const target =
     state.enemies.find((e) => e.alive && e.isBoss) ??
     state.enemies
@@ -35,35 +33,36 @@ export function computeBotInput(state: GoldveinState, idle = false): InputState 
   const dy = target.y - p.y;
   const dist = Math.hypot(dx, dy) || 1;
 
-  // Airborne Meteor Slam right on top of enemy/boss!
-  if (!p.inSoil && p.y < target.y - 45 && Math.abs(dx) < 95 && p.slamCd <= 0) {
-    return { steerX: dx / dist, steerY: 1, boost: true, slam: true };
-  }
-
-  // If underground and enemy is above surface, curve upward to BREACH right through them!
-  if (p.inSoil && target.y < SURFACE_Y + 10) {
-    const aimX = Math.max(-1, Math.min(1, dx / 120));
-    return { steerX: aimX, steerY: -1, boost: true, slam: dist < 170 && p.slamCd <= 0 };
-  }
-
-  // Dive directly through enemy with auger overdrive!
+  const slam = !p.inSoil && p.y < target.y - 45 && Math.abs(dx - p.vx * 0.16) < 130 && p.slamCd <= 0;
+  const lunge = p.inSoil && dist < 210 && p.lungeCooldown <= 0;
+  const dive = target.y < 320 && p.inSoil && p.y < 420 && Math.abs(dx) > 165;
+  const boost = p.overdriveHeat < 0.7 && dist > 90;
   return {
     steerX: dx / dist,
-    steerY: dy / dist,
-    boost: true,
-    slam: p.inSoil && dist < 190 && p.slamCd <= 0,
+    steerY: dive ? 0.75 : dy / dist,
+    boost,
+    slam: slam || lunge,
+    skill: dist < 280 && state.skillCd <= 0,
   };
 }
 
-export function runBotFullRun(options?: { seed?: number; idle?: boolean; maxSteps?: number; upgrades?: boolean }) {
+export function runBotFullRun(options?: {
+  seed?: number;
+  idle?: boolean;
+  maxSteps?: number;
+  upgrades?: boolean;
+  heart?: boolean;
+}) {
   const state = createGameState(options?.seed ?? 16201);
   if (options?.upgrades) {
     state.save.upgrades = { hull: 2, auger: 2, compass: 1, pouch: 1 };
   }
   startNewRun(state, { mode: 'standard', seed: options?.seed ?? 16201 });
 
-  const maxSteps = options?.maxSteps ?? 42000;
-  let bossesCleared = 0;
+  const maxSteps = options?.maxSteps ?? 96000;
+  let bossesCleared = 0,
+    attacks = 0;
+  const splits: { boss: number; seconds: number; attacks: number; hp: number }[] = [];
 
   for (let step = 0; step < maxSteps; step++) {
     if (state.phase === 'victory' || state.phase === 'defeat') break;
@@ -79,11 +78,11 @@ export function runBotFullRun(options?: { seed?: number; idle?: boolean; maxStep
     }
     if (state.phase === 'shrine') {
       if (state.player.hp <= state.player.maxHp * 0.55) {
-        useShrineHeal(state);
+        repairAtShrine(state);
       } else if (state.draftChoices[0]) {
         selectDraftRelic(state, state.draftChoices[0].id);
       } else {
-        useShrineHeal(state);
+        repairAtShrine(state);
       }
       continue;
     }
@@ -99,19 +98,52 @@ export function runBotFullRun(options?: { seed?: number; idle?: boolean; maxStep
       // Prefer shrine/shop when low HP, else combat/boss
       const idx =
         state.player.hp <= 2
-          ? Math.max(0, state.routeChoices.findIndex((c) => c.kind === 'shrine' || c.kind === 'shop'))
+          ? Math.max(
+              0,
+              state.routeChoices.findIndex((c) => c.kind === 'shrine' || c.kind === 'shop')
+            )
           : 0;
       pickRoute(state, idx);
       continue;
     }
 
-    stepGame(state, computeBotInput(state, options?.idle ?? false), FIXED_DT);
+    const attacking = state.enemies[0]?.aiState === 'attack';
+    const before = !!state.guardian;
+    const gate =
+      options?.heart && state.exploring && state.keys < 3
+        ? state.secrets.find((a) => !a.found && a.kind === 'gate')
+        : undefined;
+    stepGame(
+      state,
+      gate
+        ? {
+            ...computeBotInput(state, true),
+            aimX: gate.x,
+            aimY: gate.y,
+            boost: true,
+            slam: state.player.lungeCooldown <= 0,
+          }
+        : computeBotInput(state, options?.idle ?? false),
+      FIXED_DT
+    );
+    if (before && !attacking && state.enemies[0]?.aiState === 'attack') attacks++;
+    if (before && !state.guardian) {
+      splits.push({
+        boss: state.biomeIndex,
+        seconds: Math.round(state.chamberElapsed),
+        attacks,
+        hp: state.player.hp,
+      });
+      attacks = 0;
+    }
     for (const ev of state.events) {
-      if (ev.type === 'boss_ko') bossesCleared += 1;
+      if (ev.type === 'boss_ko') bossesCleared++;
     }
   }
 
   return {
+    splits,
+    trueEnding: state.trueEnding,
     won: state.phase === 'victory',
     phase: state.phase,
     biomeReached: state.biomeIndex + 1,

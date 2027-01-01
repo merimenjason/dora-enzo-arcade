@@ -1,3 +1,6 @@
+import { resume, suspend } from '../.checks/goldvein-save.js';
+import { computeBotInput } from '../.checks/goldvein-bot.js';
+import { giveRelic } from '../.checks/goldvein-builds.js';
 import assert from 'node:assert/strict';
 import {
   BIOMES,
@@ -16,6 +19,7 @@ import {
   FIXED_DT,
   GRID_W,
   SURFACE_Y,
+  surfaceAt,
   buyCampUpgrade,
   buyChassisOrEquip,
   buyShopOffer,
@@ -29,16 +33,16 @@ import {
   serializeSave,
   startNewRun,
   stepGame,
-  useShrineHeal,
+  repairAtShrine,
 } from '../.checks/goldvein-game.js';
 
 const NO_INPUT = { steerX: 0, steerY: 0, boost: false, slam: false };
 
 // 1. Catalogue sanity
-assert.equal(CHASSIS_LIST.length, 4, 'Expected 4 Auger Chassis');
-assert.equal(RELICS.length, 24, 'Expected 24 Relics');
-assert.equal(DUO_EVOLUTIONS.length, 6, 'Expected 6 Duo Synergy Evolutions');
-assert.equal(BIOMES.length, 4, 'Expected 4 Subterranean Biomes & Bosses');
+assert.equal(CHASSIS_LIST.length, 6, 'Expected 6 Auger Chassis');
+assert.equal(RELICS.length, 72, 'Expected 72 Relics');
+assert.equal(DUO_EVOLUTIONS.length, 20, 'Expected 20 Duo Synergy Evolutions');
+assert.equal(BIOMES.length, 7, 'Expected 7 Subterranean Biomes & Bosses');
 assert.equal(CAMP_UPGRADES.length, 4, 'Expected 4 Root Camp Upgrades');
 
 // 2. Seeded replay determinism
@@ -103,7 +107,7 @@ assert.deepEqual(
   const s = createGameState(16204);
   startNewRun(s, { mode: 'standard', seed: 16204 });
   s.player.x = 400;
-  s.player.y = SURFACE_Y + 35;
+  s.player.y = surfaceAt(s, 400) + 65;
   s.player.vx = 60;
   s.player.vy = -340;
   s.player.inSoil = true;
@@ -147,16 +151,32 @@ assert.deepEqual(
 // 6. Relic & Duo Synergy Evolutions unlock and fire combat procs
 {
   const duos = activeDuoEvolutions(['magma-wake', 'amber-bomb', 'jade-splinter', 'breach-bolt', 'bell-quake']);
-  assert(duos.some((d) => d.id === 'lava-breach'), 'Molten + Amber relics must activate Kiln Geiser Duo');
-  assert(duos.some((d) => d.id === 'storm-vein'), 'Jade + Storm relics must activate Jade Thunderhead Duo');
-  assert(duos.some((d) => d.id === 'bell-nova'), 'Molten + Bell relics must activate Crimson Carillon Duo');
-  assert(duos.some((d) => d.id === 'golden-typhoon'), 'Storm + Bell relics must activate Monsoon Resonance Duo');
+  assert(
+    duos.some((d) => d.id === 'lava-breach'),
+    'Molten + Amber relics must activate Kiln Geiser Duo'
+  );
+  assert(
+    duos.some((d) => d.id === 'storm-vein'),
+    'Jade + Storm relics must activate Jade Thunderhead Duo'
+  );
+  assert(
+    duos.some((d) => d.id === 'bell-nova'),
+    'Molten + Bell relics must activate Crimson Carillon Duo'
+  );
+  assert(
+    duos.some((d) => d.id === 'golden-typhoon'),
+    'Storm + Bell relics must activate Monsoon Resonance Duo'
+  );
 
   const s = createGameState(16206);
   startNewRun(s, { mode: 'standard', seed: 16206 });
   s.phase = 'draft';
+  s.draftChoices = [RELICS.find((r) => r.id === 'breach-bolt')];
   selectDraftRelic(s, 'breach-bolt');
-  assert(s.activeDuos.some((d) => d.id === 'storm-vein'), 'Drafting Storm with starter Jade must activate Jade Thunderhead Duo');
+  assert(
+    s.activeDuos.some((d) => d.id === 'storm-vein'),
+    'Drafting Storm with starter Jade must activate Jade Thunderhead Duo'
+  );
   assert(s.bannerText.includes('DUO EVOLUTION'), 'Unlocking a Duo must announce it in the banner');
 }
 
@@ -187,7 +207,15 @@ assert.deepEqual(
   // Defeat all enemies to enter Relic Draft -> Route
   for (const e of s.enemies) e.alive = false;
   stepGame(s, NO_INPUT, FIXED_DT);
-  assert.equal(s.phase, 'draft', 'Clearing chamber must open Relic Draft');
+  assert(s.nextWave > s.chamberElapsed);
+  for (let i = 0; i < 95; i++) stepGame(s, NO_INPUT);
+  assert.equal(s.wave, 2);
+  for (const e of s.enemies) e.alive = false;
+  stepGame(s, NO_INPUT);
+  assert(s.exploring);
+  assert.equal(s.phase, 'playing');
+  stepGame(s, { ...NO_INPUT, depart: true });
+  assert.equal(s.phase, 'draft', 'Departing a cleared chamber opens the draft');
   assert.equal(s.draftChoices.length, 3, 'Draft must offer 3 Relics');
   selectDraftRelic(s, s.draftChoices[0].id);
   assert.equal(s.phase, 'route', 'Selecting draft relic must present branching Route choices');
@@ -209,7 +237,7 @@ assert.deepEqual(
   s.player.hp = 2;
   pickRoute(s, 0);
   assert.equal(s.phase, 'shrine');
-  useShrineHeal(s);
+  repairAtShrine(s);
   assert.equal(s.player.hp, s.player.maxHp, 'Shrine heal must restore full hull HP');
 }
 
@@ -293,7 +321,9 @@ assert.deepEqual(
 
   const recovered = parseSave('{not valid json!!!');
   assert.equal(recovered.selectedChassis, 'badger', 'Corrupt save JSON must safely recover to defaults');
-  const clamped = parseSave(JSON.stringify({ bankJade: -999, upgrades: { hull: 99 }, selectedChassis: 'invalid' }));
+  const clamped = parseSave(
+    JSON.stringify({ bankJade: -999, upgrades: { hull: 99 }, selectedChassis: 'invalid' })
+  );
   assert.equal(clamped.bankJade, 0);
   assert.equal(clamped.upgrades.hull, 4);
   assert.equal(clamped.selectedChassis, 'badger');
@@ -364,4 +394,166 @@ assert.deepEqual(
   );
 }
 
-console.log('Goldvein deterministic engine tests passed (13/13 groups).');
+function fixture(kind, biome = 0) {
+  const s = createGameState(16214);
+  startNewRun(s, { seed: 16214 });
+  s.biome = BIOMES[biome];
+  s.biomeIndex = biome;
+  s.phase = 'route';
+  s.routeChoices = [{ kind }];
+  pickRoute(s, 0);
+  return s;
+}
+function dig(s, a) {
+  Object.assign(s.player, { x: a.x, y: a.y, vx: 0, vy: 0 });
+  s.hitStop = 0;
+  stepGame(s, NO_INPUT);
+}
+// 14. A paused guardian replay continues on the same RNG stream, including pending shots.
+{
+  const s = fixture('boss', 3);
+  giveRelic(s, 'breach-bolt');
+  for (let n = 0; n < 254; n++) stepGame(s, computeBotInput(s));
+  const raw = suspend(s);
+  const copy = resume(raw, parseSave(serializeSave(s.save)));
+  assert(copy);
+  assert(copy.terrain instanceof Uint8Array);
+  assert.deepEqual(copy.terrain, s.terrain);
+  assert.equal(copy.biome, s.biome);
+  assert.equal(copy.activeDuos[0], s.activeDuos[0]);
+  for (let n = 0; n < 360; n++) {
+    const intent = computeBotInput(s);
+    stepGame(s, intent);
+    stepGame(copy, intent);
+  }
+  for (const k of [
+    'player',
+    'terrain',
+    'rngState',
+    'guardian',
+    'enemies',
+    'runScore',
+    'build',
+    'secrets',
+    'projectiles',
+  ])
+    assert.deepEqual(copy[k], s[k], k);
+  const bad = JSON.parse(raw);
+  bad.run.terrain.pop();
+  assert.equal(resume(JSON.stringify(bad), s.save), null);
+  assert.equal(resume('broken', s.save), null);
+}
+// 15. Heat lock, timed counters and manual overrides.
+{
+  const s = fixture('combat');
+  s.enemies.forEach((e) => (e.stunTimer = 15));
+  for (let n = 0; n < 215; n++) stepGame(s, { ...NO_INPUT, boost: true });
+  assert(s.player.overheated > 0);
+  assert(!s.player.boosting);
+  for (let n = 0; n < 95; n++) stepGame(s, NO_INPUT);
+  assert.equal(s.player.overheated, 0);
+  const p = s.player;
+  p.x = 340;
+  p.y = 425;
+  s.projectiles.push({
+    kind: 'enemy_orb',
+    id: 123,
+    age: 0,
+    maxAge: 2,
+    x: p.x + 18,
+    y: p.y,
+    radius: 8,
+    damage: 1,
+    friendly: false,
+    vx: -20,
+    vy: 0,
+  });
+  stepGame(s, { ...NO_INPUT, slam: true, steerX: 1 });
+  assert.equal(s.counters, 1);
+  assert(s.projectiles.some((pr) => pr.kind === 'reflected'));
+  assert(p.vx > 0);
+}
+// 16. Pump ordering, peaceful expeditions, survival, merchant rescue and vault keeper.
+{
+  for (const kind of ['treasure', 'pursuit']) {
+    const s = fixture(kind);
+    dig(s, s.secrets[2]);
+    assert(!s.secrets[2].found);
+    for (const a of s.secrets.slice(0, 3)) dig(s, a);
+    assert(s.exploring);
+    assert.equal(s.seals, 3);
+    assert.equal(s.pursuer, 0);
+  }
+  const survey = createGameState();
+  startNewRun(survey, { mode: 'prospect', seed: 16221 });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(survey.enemies.length, 0);
+    for (const a of survey.secrets) dig(survey, a);
+    stepGame(survey, { ...NO_INPUT, depart: true });
+    selectDraftRelic(survey, survey.draftChoices[0].id);
+  }
+  assert.equal(survey.phase, 'victory');
+  assert.equal(survey.save.runsCompleted, 0);
+  continueEndlessFromVictory(survey);
+  assert.equal(survey.phase, 'victory');
+  const vault = fixture('vault');
+  vault.enemies = [];
+  stepGame(vault, NO_INPUT);
+  assert(!vault.exploring);
+  dig(
+    vault,
+    vault.secrets.find((a) => a.kind === 'gate')
+  );
+  assert(vault.enemies.some((e) => e.elite));
+  assert.equal(vault.keys, 1);
+  const caravan = fixture('merchant');
+  caravan.enemies = [];
+  dig(caravan, caravan.secrets[0]);
+  assert.equal(caravan.phase, 'shop');
+  assert.equal(caravan.save.camp.rescued.length, 1);
+  const last = fixture('survive');
+  last.chamberElapsed = 29.9;
+  stepGame(last, NO_INPUT);
+  assert(!last.exploring);
+  for (let n = 0; n < 12; n++) stepGame(last, NO_INPUT);
+  assert(last.exploring);
+}
+// 17. Daily scores do not require the local calendar after suspension.
+// Continuing a win spends the settled pouch exactly once.
+{
+  const s = fixture('boss', 5);
+  s.mode = 'daily';
+  s.dailyDateKey = '2027-01-02';
+  s.enemies = [];
+  s.runJade = 200;
+  s.enemiesDefeatedRun = 100;
+  stepGame(s, NO_INPUT);
+  stepGame(s, { ...NO_INPUT, depart: true });
+  assert.equal(s.phase, 'victory');
+  assert.equal(s.save.dailyBestScores[s.dailyDateKey], s.runScore);
+  const bank = s.save.bankJade;
+  assert(bank > 0);
+  continueEndlessFromVictory(s);
+  assert.equal(s.runJade, 0);
+  s.player.hp = 1;
+  s.player.shield = 0;
+  s.player.invulnTimer = 0;
+  s.projectiles.push({
+    kind: 'enemy_orb',
+    id: 555,
+    age: 0,
+    maxAge: 2,
+    x: s.player.x,
+    y: s.player.y,
+    radius: 23,
+    damage: 1,
+    friendly: false,
+    vx: 0,
+    vy: 0,
+  });
+  stepGame(s, NO_INPUT);
+  assert.equal(s.phase, 'defeat');
+  assert.equal(s.save.bankJade, bank);
+  assert.equal(suspend(s), null);
+}
+console.log('Goldvein simulation, expedition, recovery and economy passed (17 groups).');
