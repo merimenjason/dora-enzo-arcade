@@ -11,6 +11,8 @@ Notable changes to Dora & Enzo's Arcade, newest first. Every push to `main` depl
 
 ### Changed
 
+- **Prismkeep** (`/prismkeep`) now lets you curve, time and recall a shot. See predicted hits and dangerous landings in the arena. Hunt four animated Archons, break parts to craft lenses and build around 60 shards, 20 rose windows and eight legendary transformations. Take on daily geometry puzzles, boss rush and Ascension. Dora and Enzo move independently, the music follows the fight, and you can replay your best shot or save a stained-glass wallpaper made from your run.
+
 - **Silkspine** (`/silkspine`) adds mid-swing transfers, timed releases, separate focus and dash controls, and three aim settings. Dora and Enzo now move independently. Hunt four animated guardians, break their armour to craft relics and build a loadout from 48 ink-seals and 12 dual scrolls. Try the Black Scroll boss rush, lantern trials and harder campaign ranks, then save a painting made from your cuts.
 
 ## 01-01-2027
