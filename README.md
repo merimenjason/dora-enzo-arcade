@@ -1,6 +1,6 @@
 # Dora & Enzo's Arcade
 
-A collection of one hundred and sixty-five original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
+A collection of one hundred and sixty-six original browser games starring Dora (a white chinchilla) and Enzo (a grey one). Pick a cabinet from the arcade menu at `/` and play in the browser, with no install and no sign-in. Three.js renders the 3D games and Canvas 2D the flat ones. Every game keeps its rules in a standalone deterministic engine under `lib/`, which the tests drive directly.
 
 **Chin x Pit** is the sub-brand for the two pit-diving games: Classic (`/chin-x-pit`) and Night Survivors (`/survival`).
 
@@ -175,6 +175,7 @@ Listed in arcade-menu order.
 | 163 | Definitely Not Sheep | `/definitely-not-sheep` | Flock action adventure |
 | 164 | Silkspine | `/silkspine` | Action roguelite |
 | 165 | Prismkeep | `/prismkeep` | Action roguelite |
+| 166 | Tinkervale | `/tinkervale` | Action contraption defense |
 
 ## Run
 
@@ -2406,6 +2407,16 @@ Choose Daily on the title screen (keyboard X or gamepad B) for a fresh challenge
 **Tests:** `npm run test:prismkeep` runs `tests/prismkeep.mjs` (14 deterministic test groups covering catalogue sanity, seeded replay determinism, Clockwork Time-Still slow-mo & multi-bounce Mirror Pillar ricochets, domino wall-slam & enemy-crash collisions, Enzo’s Astrolabe Mirror Web & Zodiac Pentagram, Rose-Window Evolution unlocks, hidden Rose Reliquaries, Shop/Shrine/Route flow, Glassworks lenses & upgrades, Archon Phase II awakening, Daily Sanctum determinism & Endless Observatory looping, save recovery, Time-Echo / Chrono-Mirage replays, and a simultaneous Great Rose Bell + Cathedral Supernova + enemy-orb stress regression test) plus a quick balance check. `npm run bot:prismkeep` verifies idle play loses and runs an active full-campaign tactical bot across all four Sanctums. `npm run test:e2e:prismkeep` verifies painted Art-Nouveau sprites, live Time-Still aiming & Prism-Slice ricochets, Pause, Glassworks save persistence, Rose Gallery, Daily Sanctum, zero console errors, and mobile layout in Playwright.
 
 **Docs:** [Guide](docs/prismkeep.md), [engine](lib/prismkeep-game.ts), [catalogue](lib/prismkeep-data.ts), [renderer](lib/prismkeep-scene.ts), [audio](lib/prismkeep-sound.ts) and [page](app/prismkeep/page.tsx).
+
+### 166 · Tinkervale (`/tinkervale`)
+
+**Play:** Pilot Dora and Enzo directly across four handcrafted stop-motion miniature tabletop dioramas (*Sunlit Maple Workshop*, *Terracotta Tea-Garden*, *Candlelit Attic Railway*, and *Grand Orrery Toy-Theater*). Place and upgrade six kinetic contraptions (*Spring-Flipper*, *Acorn Mortar*, *Spin-Saw Totem*, *Tesla Bell-Spire*, *Honey-Tar Cauldron*, and *Clockwork Cannon*) onto glowing inlaid Brass Socket Pads, then wade in with Dora’s Brass Spanner-Mallet to overclock nearby towers and launch invaders backward into Domino Bowl chains and ×2.2 Spin-Saw shreds. Trigger Enzo’s Wind-Up Magnet-Pulse (`E`) to scoop every Cog on the tabletop and unleash a synchronized overclocked volley. Draft 24 Tinkering Blueprints across six Craft Schools to forge 6 named Masterwork Synergies (*Pinball Foundry*, *Stormbrewer Vat*, *Ember Catapult*, *Grand Carillon Overdrive*, *Molten Millworks*, and *Golden Clockwork Heart*), shatter four colossal Wind-Up Bosses (*Baron Tin-Crank*, *Empress Kitsune-Bell*, *Iron-Boiler Dreadnought*, and *Maestro Marionette-Rex*), unlock 4 Kits and permanent upgrades at the Tinker Bench, browse the Toy-Theater Showcase, and push Daily Seeded Dioramas or Endless Toybox runs.
+
+**Controls:** Move with `WASD` or Arrow keys (virtual thumbstick on touch screens). Press `1`–`6`, `Q`, or click the bottom Contraption Toolbelt to choose a contraption; click any Brass Socket Pad (or press `F` near one) to build or upgrade (`Tier I → II → III`), and Shift-Click or Right-Click an occupied pad to salvage for 72% Cogs. Left-Click open floor or tap `Space` to swing Dora’s Brass Spanner-Mallet (knockback + Overclock nearby contraptions). Press `E` or Right-Click open floor for Enzo’s Wind-Up Magnet-Pulse. `P` or `Esc` pauses.
+
+**Tests:** `npm run test:tinkervale` runs `tests/tinkervale.mjs` (14 deterministic test groups covering catalogue integrity, seeded determinism, daily seed stability, placement/upgrade/salvage, Mallet Overclock, Spring-Flipper knockbacks, Wind-Up Magnet-Pulse, all 6 Masterwork Synergies, Tesla/Resin arcs, wave-clear Blueprint Drafts, Tinker Bench persistence, Hearth defeat, Endless Toybox, and pause freeze) plus a quick bot run. `npm run bot:tinkervale` verifies idle play loses and runs 3 seeded full-campaign victories across all 4 Dioramas and 4 Bosses. `npm run test:e2e:tinkervale` verifies stop-motion sprites, contraption placement, Mallet/Pulse, Pause, Tinker Bench, Toy-Theater Codex, Daily Diorama, zero console errors, and mobile layout in Playwright.
+
+**Docs:** [Guide](docs/tinkervale.md), [engine](lib/tinkervale-game.ts), [catalogue](lib/tinkervale-data.ts), [renderer](lib/tinkervale-scene.ts), [audio](lib/tinkervale-sound.ts) and [page](app/tinkervale/page.tsx).
 
 ## Validation
 

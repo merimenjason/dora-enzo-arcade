@@ -179,4 +179,5 @@ export const GENRE_OF: Record<string, GenreId[]> = {
  '/definitely-not-sheep': ['action', 'adventure'],
  '/silkspine': ['action', 'roguelite'],
  '/prismkeep': ['action', 'roguelite'],
+ '/tinkervale': ['action', 'strategy'],
 };

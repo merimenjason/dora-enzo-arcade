@@ -493,3 +493,11 @@ Source: [single-prismkeep.png](single-prismkeep.png). Output: [prismkeep.png](..
 ```text
 Game: Prismkeep, Alphonse Mucha Art-Nouveau stained-glass and brass astrolabe time-slice ricochet roguelite. Prop: Dora (white chinchilla in emerald Art-Nouveau neckerchief holding a chunky faceted amber crystal sword) and Enzo (grey chinchilla in gold-brown vest holding an antique brass astrolabe ring) side by side on a small warm-cream marble mosaic step flanking a round colorful stained-glass rose-window medallion framed in dark brass. Thick espresso-brown outlines, transparent background, no text.
 ```
+
+### tinkervale (house style)
+
+Source: [single-tinkervale.png](single-tinkervale.png). Output: [tinkervale.png](../../public/arcade/icons/tinkervale.png). Painted on 02-01-2027 in the arcade's cozy cel-shaded dark-espresso-outline house style, flood-matted to a crisp transparent RGBA silhouette with 8% padding and verified with `tests/icon-style.mjs` (`outline=0.165`, `fill=0.451`, `aspect=1.269`) and side-by-side zoom inspection beside `pips` and `market`.
+
+```text
+Game: Tinkervale, handcrafted stop-motion miniature tabletop action-contraption defense. Prop: Dora (white chinchilla in olive-green tinker apron holding a chunky golden brass wrench) and Enzo (grey chinchilla with round brass goggles on his forehead holding a golden wind-up clockwork key) cheek-to-cheek behind a carved wooden workbench plinth studded with brass gears and a coiled brass spring-catapult pad. Thick espresso-brown outlines, warm storybook colors, transparent background, no text.
+```
