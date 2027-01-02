@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -22,7 +23,7 @@ try {
       const img = document.querySelector('img[src="/art/prismkeep/title.webp"]');
       return Boolean(img && img.complete && img.naturalWidth > 400);
     },
-    { timeout: 10000 }
+    { timeout: 10000 },
   );
 
   // Wait for all 17 live painted stained-glass sprites & Sanctum backdrops to decode
@@ -30,6 +31,12 @@ try {
 
   const canvasBox = await page.locator('canvas.pk-canvas').boundingBox();
   assert(canvasBox && canvasBox.width >= 1000 && canvasBox.height >= 600, 'Full-bleed canvas must fill viewport');
+
+  const click = (name) => page.getByRole('button', { name }).click({ timeout: 6000 });
+  await click(/How to play/);
+  await click(/^precision$/i);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.__prismkeep().state.save.aim), 'precision');
 
   // 2. Enter Sanctum, aim in Clockwork Time-Still, execute Mirror-Bank Prism-Slice & Astrolabe Pulse!
   await page.getByRole('button', { name: /Enter Sanctum/i }).click();
@@ -80,7 +87,7 @@ try {
       const imgs = [...document.querySelectorAll('img[src^="/art/prismkeep/boss-"]')];
       return imgs.length === 4 && imgs.every((im) => im.complete && im.naturalWidth > 128);
     },
-    { timeout: 10000 }
+    { timeout: 10000 },
   );
 
   // 6. Test Daily Seeded Sanctum entry
@@ -95,6 +102,46 @@ try {
   assert.equal(dailyState.phase, 'playing');
   assert(dailyState.shardCount >= 2, 'Daily Sanctum must grant starting lens shard + daily bonus shard');
 
+  // Shoot a generated puzzle with an actual integer pointer, save its
+  // wallpaper, then revisit the framed artwork on a fresh page.
+  await page.keyboard.press('p');
+  await click(/Abandon run/);
+  await click(/Hunts & Trials/);
+  await click(/^Knight$/);
+  await click(/Vitrarius/);
+  assert.equal(await page.evaluate(() => window.__prismkeep().state.rank), 1);
+  await page.keyboard.press('Escape');
+  await click(/Abandon run/);
+  await click(/Hunts & Trials/);
+  await click(/Daily geometry/);
+  const angle = await page.evaluate(() => window.__prismkeep().state.puzzleHint);
+  const x = Math.round(((190 + 300 * Math.cos(angle)) * canvasBox.width) / 1280);
+  const y = Math.round(((380 + 300 * Math.sin(angle)) * canvasBox.height) / 760);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForFunction(() => window.__prismkeep().state.player.forecast.hits === 3, null, { timeout: 3000 });
+  await page.mouse.up();
+  await click(/Frame in gallery/);
+  await click(/Replay best shot/);
+  await page.waitForSelector('canvas[aria-label="Best shot replay"][width="1280"]');
+  await click(/Show rose window/);
+  await page.getByRole('combobox', { name: /Frame/ }).selectOption('line');
+  const [download] = await Promise.all([page.waitForEvent('download'), click(/Save wallpaper/)]);
+  const png = await readFile(await download.path());
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2560, 1440]);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('main[data-ready="true"]');
+  await click(/Rose Gallery/);
+  await click(/^Windows$/);
+  await page.waitForSelector('canvas[aria-label="Stained glass from your slices"][width="2560"]');
+  const saved = await page.evaluate(() => window.__prismkeep().state.save);
+  assert.equal(saved.windows.length, 1);
+  assert.equal(saved.windows[0].paths[0].hits, 3);
+  assert.equal(saved.aim, 'precision');
+  await click(/^Title$/);
+  await click(/Enter Sanctum/);
+
   // 7. Mobile viewport check (390x844)
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
@@ -102,7 +149,9 @@ try {
   assert.equal(mobileOk, true, 'Mobile layout must not horizontally overflow');
 
   assert.equal(errors.length, 0, `Unexpected browser errors: ${errors.join(' | ')}`);
-  console.log('Prismkeep E2E suite passed (Art-Nouveau sprites, Time-Still/Slice/Mirror Web, Pause, Glassworks save, Rose Gallery, Daily Sanctum, mobile).');
+  console.log(
+    'Prismkeep E2E suite passed (Art-Nouveau sprites, Time-Still/Slice/Mirror Web, Pause, Glassworks save, Rose Gallery, Daily Sanctum, hunt ranks, geometry, replay, PNG, reload, mobile).',
+  );
 } finally {
   await browser.close();
 }

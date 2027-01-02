@@ -1,8 +1,17 @@
-// Pure deterministic simulation engine for PRISMKEEP (Game 165).
-// Zero DOM dependencies — drives Clockwork Time-Still slow-mo aiming, multi-bounce Prism-Slice
-// ricochets off Brass Mirror Pillars, domino knockback collisions, Enzo's Astrolabe Mirror Web (E),
-// 24 Stained-Glass Shards, 6 Rose-Window Evolutions, 4 two-phase painted Bosses, Daily Sanctum,
-// Endless Observatory, and bulletproof snapshot-iteration + recursion-guarded combat.
+// Prismkeep • fixed-step simulation shared by the cabinet and seeded tests.
+import {
+  createArchon,
+  prepareArena,
+  archonArmor,
+  updateArena,
+  cutArena,
+  reversed,
+  frozen,
+  unsafe,
+  type ArchonState,
+} from './prismkeep-archons.js';
+import * as Builds from './prismkeep-builds.js';
+import { grantShard, rollShardDraft } from './prismkeep-builds.js';
 
 import {
   GLASSWORKS_UPGRADES,
@@ -30,8 +39,20 @@ export const ARENA_PAD_X = 48;
 export const ARENA_TOP = 92;
 export const ARENA_BOTTOM = 708;
 
-export type RunMode = 'standard' | 'daily' | 'endless';
+export type RunMode = 'standard' | 'daily' | 'endless' | 'hunt' | 'rush' | 'ascension' | 'puzzle';
+export type AimMode = 'classic' | 'assisted' | 'precision';
+export type Stroke = { segments: PreviewSegment[]; perfect: boolean; banks: number; hits: number; act: number };
+export type WindowPrint = { seed: number; score: number; shards: string[]; bosses: number[]; paths: Stroke[]; label: string };
+export interface Replay extends Stroke {
+  mirrors: MirrorPillar[];
+  enemies: Pick<EnemyEntity, 'x' | 'y' | 'radius' | 'spriteIndex' | 'isBoss' | 'id'>[];
+  struck: number[];
+  score: number;
+}
+
 export type GamePhase =
+  | 'challenges'
+  | 'gamble'
   | 'title'
   | 'workshop'
   | 'route'
@@ -46,14 +67,21 @@ export type GamePhase =
 export interface InputState {
   moveX: number; // -1..1
   moveY: number; // -1..1
-  aimHold: boolean; // Hold Left-Click / Shift / Right-Click -> Time-Still slow-mo + live Ricochet Preview!
+  aimHold: boolean; // Hold Left-Click / Shift -> Time-Still slow-mo + live Ricochet Preview!
   sliceRelease: boolean; // Release Left-Click OR tap Space -> Execute Surgical Prism-Slice!
-  pulseTap: boolean; // Tap E / Q -> Enzo drops a Prism Mirror & detonates Star-Beams!
+  pulseTap: boolean; // Tap E / Right-Click -> Enzo drops a Prism Mirror & detonates Star-Beams!
+  recall?: boolean;
+  rotate?: number;
+  spin?: number;
   aimX?: number | null; // Optional world-space pointer aim
   aimY?: number | null;
 }
 
 export interface MirrorPillar {
+  twist?: number;
+  // Puzzles use flat mirror faces. A curved surface twice in a row can
+  // squeeze a valid solution below the resolution of a mouse pointer.
+  facet?: number;
   id: number;
   x: number;
   y: number;
@@ -91,6 +119,13 @@ export interface TimeEcho {
 }
 
 export interface PlayerState {
+  charge: number;
+  spin: number;
+  powered: boolean;
+  exhausted: boolean;
+  recallCd: number;
+  forecast: ReturnType<typeof emptyForecast>;
+
   x: number;
   y: number;
   vx: number;
@@ -134,7 +169,7 @@ export interface EnemyEntity {
   maxHp: number;
   armored: boolean;
   shoots: boolean;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
   aiState: 'patrol' | 'telegraph' | 'attack' | 'recover';
   aiTimer: number;
   telegraphMax: number;
@@ -160,6 +195,7 @@ export interface ProjectileEntity {
   damage: number;
   homing: boolean;
   pierce: number;
+  struck?: number[];
   age: number;
   maxAge: number;
   color: string;
@@ -217,6 +253,9 @@ export interface ShopOffer {
 
 export interface PrismEvent {
   type:
+    | 'perfect'
+    | 'warning'
+    | 'recall'
     | 'slice'
     | 'bank'
     | 'pulse'
@@ -248,6 +287,12 @@ export interface GlassworksUpgrades {
 }
 
 export interface SaveData {
+  aim: AimMode;
+  parts: number[];
+  achievements: string[];
+  windows: WindowPrint[];
+  records: Record<string, number>;
+  reducedMotion: boolean;
   version: 1;
   bankLumina: number;
   unlockedLenses: LensId[];
@@ -263,7 +308,35 @@ export interface SaveData {
   muted: boolean;
 }
 
-export interface PrismkeepState {
+function emptyForecast() {
+  return { hits: 0, kills: 0, banks: 0, damage: 0, slams: 0, danger: false };
+}
+export interface PrismkeepState extends Builds.BuildState {
+  rank: number;
+  startAct: number;
+  archon: ArchonState;
+  broken: number[];
+  shotBanks: number;
+  perfect: boolean;
+  runTime: number;
+  wave: number;
+  waves: number;
+  perfects: number;
+  recalls: number;
+  lastShot: PreviewSegment[];
+  replay: Replay | null;
+  strokes: Stroke[];
+  beaten: number[];
+  queued: Partial<InputState>;
+  wager: boolean;
+  guard: number;
+  storm: number;
+  puzzleTries: number;
+  puzzleHint: number;
+  treasureShots: number;
+  payout: number;
+  chain: number;
+
   seed: number;
   rngState: number;
   mode: RunMode;
@@ -319,6 +392,12 @@ export interface PrismkeepState {
 
 export function defaultSave(): SaveData {
   return {
+    aim: 'assisted',
+    parts: Array(8).fill(0),
+    achievements: [],
+    records: {},
+    windows: [],
+    reducedMotion: false,
     version: 1,
     bankLumina: 0,
     unlockedLenses: ['sunfacet'],
@@ -335,6 +414,29 @@ export function defaultSave(): SaveData {
   };
 }
 
+function validPrint(w: WindowPrint) {
+  return (
+    w &&
+    typeof w.label === 'string' &&
+    Number.isFinite(w.score) &&
+    Number.isFinite(w.seed) &&
+    Array.isArray(w.shards) &&
+    w.shards.every((id) => !!shardById(id)) &&
+    Array.isArray(w.bosses) &&
+    w.bosses.every((i) => Number.isInteger(i) && i >= 0 && i < 4) &&
+    Array.isArray(w.paths) &&
+    w.paths.length <= 36 &&
+    w.paths.every(
+      (p) =>
+        p &&
+        Number.isFinite(p.banks) &&
+        Number.isFinite(p.hits) &&
+        Array.isArray(p.segments) &&
+        p.segments.length < 90 &&
+        p.segments.every((l) => l && [l.x1, l.x2, l.y1, l.y2].every(Number.isFinite)),
+    )
+  );
+}
 export function sanitizeSave(raw: unknown): SaveData {
   const base = defaultSave();
   if (!raw || typeof raw !== 'object') return base;
@@ -384,6 +486,18 @@ export function sanitizeSave(raw: unknown): SaveData {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
 
   return {
+    aim: o.aim === 'classic' || o.aim === 'precision' ? o.aim : 'assisted',
+    parts: Array.from({ length: 8 }, (_, i) => (Array.isArray(o.parts) ? num(o.parts[i]) : 0)),
+    achievements: Array.isArray(o.achievements)
+      ? o.achievements.filter((v): v is string => typeof v === 'string').slice(0, 20)
+      : [],
+    records: Object.fromEntries(
+      Object.entries(o.records && typeof o.records === 'object' ? o.records : {})
+        .filter(([k]) => /^(hunt|rush|ascension|puzzle)-[\d-]+$/.test(k))
+        .map(([k, v]) => [k, num(v)]),
+    ),
+    windows: Array.isArray(o.windows) ? o.windows.filter(validPrint).slice(0, 8) : [],
+    reducedMotion: o.reducedMotion === true,
     version: 1,
     bankLumina: num(o.bankLumina),
     unlockedLenses,
@@ -466,7 +580,16 @@ function addShockRing(state: PrismkeepState, x: number, y: number, maxRadius: nu
   });
 }
 
-function addBeam(state: PrismkeepState, x1: number, y1: number, x2: number, y2: number, color: string, width = 10, maxAge = 0.32) {
+function addBeam(
+  state: PrismkeepState,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color: string,
+  width = 10,
+  maxAge = 0.32,
+) {
   if (state.beams.length >= 48) state.beams.shift();
   state.beams.push({ x1, y1, x2, y2, color, width, age: 0, maxAge });
 }
@@ -481,152 +604,180 @@ function distPointToSegment(px: number, py: number, x1: number, y1: number, x2: 
 }
 
 // Compute live geometric Prism-Slice ray with Mirror Pillar bank-shots!
-export function computeRicochetRay(
-  state: PrismkeepState,
-  startX: number,
-  startY: number,
-  dirX: number,
-  dirY: number
-): { segments: PreviewSegment[]; endX: number; endY: number; bankCount: number; hitMirrors: MirrorPillar[] } {
-  const lens = lensById(state.lens);
-  const maxBounces = lens.maxBounces + (hasShard(state, 'mirror-cascade') ? 1 : 0);
-  const segLen = 350 * (hasShard(state, 'eternal-dial') ? 1.25 : 1.0);
-  let len = Math.hypot(dirX, dirY);
-  let dx = len > 0.05 ? dirX / len : Math.cos(state.player.angle);
-  let dy = len > 0.05 ? dirY / len : Math.sin(state.player.angle);
-
-  let cx = startX;
-  let cy = startY;
-  const segments: PreviewSegment[] = [];
-  const hitMirrors: MirrorPillar[] = [];
-  const usedMirrorIds = new Set<number>();
-  let bankCount = 0;
-
-  for (let bounce = 0; bounce <= maxBounces; bounce++) {
-    let bestT = segLen;
-    let hitMirror: MirrorPillar | null = null;
-    let wallNormalX = 0;
-    let wallNormalY = 0;
-
-    // Check arena walls
-    if (dx < -1e-4) {
-      const t = (ARENA_PAD_X + 18 - cx) / dx;
-      if (t > 8 && t < bestT) {
-        bestT = t;
-        wallNormalX = 1;
-        wallNormalY = 0;
-      }
-    } else if (dx > 1e-4) {
-      const t = (WORLD_W - ARENA_PAD_X - 18 - cx) / dx;
-      if (t > 8 && t < bestT) {
-        bestT = t;
-        wallNormalX = -1;
-        wallNormalY = 0;
-      }
-    }
-    if (dy < -1e-4) {
-      const t = (ARENA_TOP + 18 - cy) / dy;
-      if (t > 8 && t < bestT) {
-        bestT = t;
-        wallNormalX = 0;
-        wallNormalY = 1;
-      }
-    } else if (dy > 1e-4) {
-      const t = (ARENA_BOTTOM - 18 - cy) / dy;
-      if (t > 8 && t < bestT) {
-        bestT = t;
-        wallNormalX = 0;
-        wallNormalY = -1;
-      }
-    }
-
-    // Check Mirror Pillars along ray!
+export function computeRicochetRay(state: PrismkeepState, startX: number, startY: number, dirX: number, dirY: number) {
+  const p = state.player,
+    puzzle = state.chamberKind === 'puzzle';
+  const aim = puzzle ? 'precision' : state.save.aim;
+  const perfect = p.charge >= 0.66 && p.charge <= 0.9;
+  const max = puzzle ? 2 : lensById(state.lens).maxBounces + Number(hasShard(state, 'mirror-cascade')) + Number(perfect);
+  const reach = puzzle ? 510 : (p.charge < 0.4 ? 350 : perfect ? 600 : 480) * (hasShard(state, 'eternal-dial') ? 1.25 : 1);
+  const sections: PreviewSegment[] = [],
+    mirrors: MirrorPillar[] = [];
+  let angle = Math.hypot(dirX, dirY) > 0.01 ? Math.atan2(dirY, dirX) : p.angle;
+  let x = Math.max(70, Math.min(1210, startX)),
+    y = Math.max(114, Math.min(686, startY));
+  const curve = puzzle ? 0 : p.spin;
+  // Short chords approximate the curved shot. A bounce restores a full segment of travel.
+  let remaining = reach,
+    banks = 0;
+  while (remaining > 0.01 && sections.length < 84) {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    let step = Math.min(remaining, Math.abs(curve) > 0.01 ? 44 : Infinity);
+    const horizontal = dx > 0 ? (1210 - x) / dx : dx < 0 ? (70 - x) / dx : Infinity;
+    const vertical = dy > 0 ? (686 - y) / dy : dy < 0 ? (114 - y) / dy : Infinity;
+    let wall = Math.min(horizontal, vertical) <= step;
+    if (wall) step = Math.max(0, Math.min(horizontal, vertical));
+    let struck: MirrorPillar | undefined;
     for (const m of state.mirrors) {
-      if (usedMirrorIds.has(m.id)) continue;
-      const ocx = cx - m.x;
-      const ocy = cy - m.y;
-      const b = ocx * dx + ocy * dy;
-      const hitR = m.radius + 18;
-      const c = ocx * ocx + ocy * ocy - hitR * hitR;
-      const disc = b * b - c;
-      if (disc >= 0) {
-        const t = -b - Math.sqrt(disc);
-        if (t > 12 && t < bestT) {
-          bestT = t;
-          hitMirror = m;
-          wallNormalX = 0;
-          wallNormalY = 0;
+      if (mirrors.includes(m) || frozen(state, m.id)) continue;
+      const ox = x - m.x,
+        oy = y - m.y,
+        b = dx * ox + dy * oy;
+      if (m.facet != null) {
+        const nx = Math.cos(m.facet),
+          ny = Math.sin(m.facet);
+        const v = dx * nx + dy * ny;
+        if (Math.abs(v) < 0.0001) continue;
+        const d = (-(m.radius + 18) - ox * nx - oy * ny) / v;
+        if (d > 0.01 && d <= step && Math.abs((ox + dx * d) * ny - (oy + dy * d) * nx) < 42) {
+          step = d;
+          struck = m;
+          wall = false;
         }
+        continue;
+      }
+      const disc = b * b - ox * ox - oy * oy + (m.radius + 18) ** 2;
+      if (disc < 0) continue;
+      const d = -b - Math.sqrt(disc);
+      if (d > 0.01 && d <= step) {
+        step = d;
+        struck = m;
+        wall = false;
       }
     }
-
-    const ex = Math.max(ARENA_PAD_X + 18, Math.min(WORLD_W - ARENA_PAD_X - 18, cx + dx * bestT));
-    const ey = Math.max(ARENA_TOP + 18, Math.min(ARENA_BOTTOM - 18, cy + dy * bestT));
-    segments.push({ x1: cx, y1: cy, x2: ex, y2: ey, bounced: bounce > 0 });
-    cx = ex;
-    cy = ey;
-
-    if (hitMirror && bounce < maxBounces) {
-      usedMirrorIds.add(hitMirror.id);
-      hitMirrors.push(hitMirror);
-      bankCount++;
-      // Smart refraction: aim cleanly toward the nearest alive enemy from the mirror (feels AMAZING & tactical!),
-      // or reflect geometrically if no enemies remain!
-      let target: EnemyEntity | null = null;
-      let bestD = 780;
-      for (const e of state.enemies) {
-        if (!e.alive) continue;
-        const d = Math.hypot(e.x - cx, e.y - cy);
-        if (d < bestD && d > 20) {
-          bestD = d;
-          target = e;
-        }
-      }
-      if (target) {
-        const td = Math.hypot(target.x - cx, target.y - cy) || 1;
-        dx = (target.x - cx) / td;
-        dy = (target.y - cy) / td;
-      } else {
-        const nx = (cx - hitMirror.x) / (Math.hypot(cx - hitMirror.x, cy - hitMirror.y) || 1);
-        const ny = (cy - hitMirror.y) / (Math.hypot(cx - hitMirror.x, cy - hitMirror.y) || 1);
-        const dot = dx * nx + dy * ny;
-        dx = dx - 2 * dot * nx;
-        dy = dy - 2 * dot * ny;
-      }
-    } else if ((wallNormalX !== 0 || wallNormalY !== 0) && bounce < 1 && maxBounces >= 2) {
-      // One crisp wall bounce allowed when slicing into a cathedral wall!
-      const dot = dx * wallNormalX + dy * wallNormalY;
-      dx = dx - 2 * dot * wallNormalX;
-      dy = dy - 2 * dot * wallNormalY;
-      len = Math.hypot(dx, dy) || 1;
-      dx /= len;
-      dy /= len;
-    } else {
-      break;
+    const ex = x + step * dx,
+      ey = y + step * dy;
+    if (step > 0.001) sections.push({ x1: x, y1: y, x2: ex, y2: ey, bounced: banks > 0 });
+    x = ex;
+    y = ey;
+    remaining -= step;
+    if (!struck && !wall) {
+      angle += curve * step * 0.002;
+      continue;
     }
+    if (banks >= max) break;
+    if (wall) {
+      angle = Math.atan2(vertical <= horizontal ? -dy : dy, horizontal <= vertical ? -dx : dx);
+    } else if (struck) {
+      mirrors.push(struck);
+      const normal = struck.facet ?? Math.atan2(y - struck.y, x - struck.x);
+      angle = 2 * normal - angle + Math.PI;
+      if (aim !== 'precision') {
+        let best = Infinity,
+          guide = angle;
+        for (const e of state.enemies) {
+          if (!e.alive) continue;
+          const d = Math.hypot(e.x - x, e.y - y),
+            a = Math.atan2(e.y - y, e.x - x);
+          if (d < 18 || d > reach + e.radius) continue;
+          const off = Math.acos(Math.max(-1, Math.min(1, Math.cos(angle - a))));
+          if (aim === 'assisted' && off > 0.42) continue;
+          const cost = aim === 'classic' ? d : d + off * 530;
+          if (cost < best) {
+            best = cost;
+            guide = a;
+          }
+        }
+        angle = guide;
+      }
+      angle += (struck.twist || 0) + (reversed(state) ? Math.PI : 0);
+    }
+    banks++;
+    remaining = reach;
   }
-
-  return { segments, endX: cx, endY: cy, bankCount, hitMirrors };
+  return { segments: sections, endX: x, endY: y, bankCount: banks, hitMirrors: mirrors };
 }
 
-function grantShard(state: PrismkeepState, shardId: string): void {
-  if (!shardById(shardId)) return;
-  const before = new Set(state.activeRoses.map((r) => r.id));
-  if (!state.shards.includes(shardId)) state.shards.push(shardId);
-  if (!state.save.discoveredShards.includes(shardId)) state.save.discoveredShards.push(shardId);
-  if (shardId === 'heart-rose') {
-    state.player.maxHp += 2;
-    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 2);
-  }
-  state.activeRoses = activeRoseEvolutions(state.shards);
-  for (const r of state.activeRoses) {
-    if (!before.has(r.id)) {
-      state.bannerText = `ROSE-WINDOW AWAKENED: ${r.name} ${r.emblem}`;
-      state.bannerSubtext = r.desc;
-      state.bannerTimer = 3.1;
-      addEvent(state, { type: 'rose_unlock', x: state.player.x, y: state.player.y, intensity: 1.5, label: r.name });
+type Ray = ReturnType<typeof computeRicochetRay>;
+function forecast(s: PrismkeepState, ray: Ray) {
+  const f = emptyForecast();
+  f.banks = ray.bankCount;
+  f.danger =
+    unsafe(s, ray.endX, ray.endY) || s.projectiles.some((o) => !o.friendly && Math.hypot(o.x - ray.endX, o.y - ray.endY) < 90);
+  for (const e of s.enemies) {
+    if (!e.alive) continue;
+    const line = ray.segments.find((l) => distPointToSegment(e.x, e.y, l.x1, l.y1, l.x2, l.y2) <= e.radius + 28);
+    if (line) {
+      const damage =
+        s.chamberKind === 'puzzle'
+          ? 1
+          : Math.max(
+              1,
+              Math.round(baseDamage(s, e, computeSliceDamage(s, ray.bankCount) + (hasShard(s, 'ruby-wake') ? 24 : 0), 'slice')),
+            );
+      f.hits++;
+      f.damage += damage;
+      if (damage >= e.hp) {
+        f.kills++;
+        continue;
+      }
+      const a = Math.atan2(line.y2 - line.y1, line.x2 - line.x1);
+      const x = e.x + Math.cos(a) * 115,
+        y = e.y + Math.sin(a) * 115;
+      if (
+        !e.isBoss &&
+        (x < 48 + e.radius ||
+          x > 1232 - e.radius ||
+          y < 92 + e.radius ||
+          y > 708 - e.radius ||
+          s.enemies.some((o) => o !== e && o.alive && distPointToSegment(o.x, o.y, e.x, e.y, x, y) < e.radius + o.radius))
+      )
+        f.slams++;
     }
+    if (
+      Math.hypot(e.x - ray.endX, e.y - ray.endY) < e.radius + 42 ||
+      (e.aiState === 'telegraph' && distPointToSegment(ray.endX, ray.endY, e.x, e.y, e.targetX, e.targetY) < 60)
+    )
+      f.danger = true;
   }
+  return f;
+}
+
+function setupPuzzle(s: PrismkeepState) {
+  // Construct two exact reflecting surfaces from a guaranteed three-leg solution.
+  const flip = nextRand(s) < 0.5 ? 1 : -1,
+    y = (v: number) => 380 + flip * (v + nextRand(s) * 82 - 41);
+  const pts = [
+    [190, 380],
+    [492, y(-165)],
+    [811, y(145)],
+    [1130, y(-80)],
+  ];
+  const angle = (i: number) => Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+  s.puzzleHint = angle(0);
+  s.mirrors = s.mirrors.slice(0, 2);
+  s.mirrors.forEach((m, i) => {
+    const a = (angle(i) + angle(i + 1) - Math.PI) / 2;
+    const sign = Math.cos(a - angle(i)) > 0 ? 1 : -1;
+    m.facet = sign === 1 ? a : a + Math.PI;
+    m.x = pts[i + 1][0] + sign * 44 * Math.cos(a);
+    m.y = pts[i + 1][1] + sign * 44 * Math.sin(a);
+  });
+  s.secrets = [];
+  s.enemies = s.enemies.slice(0, 3);
+  s.enemies.forEach((e, i) =>
+    Object.assign(e, {
+      x: pts[i][0] * 0.27 + pts[i + 1][0] * 0.73,
+      y: pts[i][1] * 0.27 + pts[i + 1][1] * 0.73,
+      vx: 0,
+      vy: 0,
+      hp: 1,
+      maxHp: 1,
+      radius: 20,
+      shoots: false,
+    }),
+  );
 }
 
 function spawnMirrorPillars(state: PrismkeepState): void {
@@ -657,7 +808,12 @@ function spawnSentinelsForChamber(state: PrismkeepState): void {
   const scale = 1 + state.sanctumIndex * 0.16 + state.endlessLoop * 0.34;
 
   if (state.chamberKind === 'boss') {
-    const hp = Math.round(sanctum.bossHp * (1 + state.endlessLoop * 0.42));
+    const hp = Math.round(
+      [2300, 3150, 4300, 5600][state.sanctumIndex] *
+        (1 + state.endlessLoop * 0.42 + state.rank * 0.18) *
+        (state.mode === 'rush' ? 0.82 : 1) *
+        (state.wager ? 1.4 : 1),
+    );
     state.enemies.push({
       id: state.nextId++,
       sentinel: 'boss',
@@ -690,13 +846,20 @@ function spawnSentinelsForChamber(state: PrismkeepState): void {
     return;
   }
 
-  const count = (state.chamberKind === 'vault' ? 6 : 4) + Math.min(4, state.chamberInSanctum + state.sanctumIndex);
+  const elite = state.chamberKind === 'elite';
+  const count = elite ? 3 : state.chamberKind === 'puzzle' ? 3 : 4 + Math.min(4, state.sanctumIndex + state.wave - 1);
   for (let i = 0; i < count; i++) {
-    const sid = sanctum.sentinelPool[Math.floor(nextRand(state) * sanctum.sentinelPool.length)];
+    const champion = elite && i === 0;
+    const sid = champion
+      ? 'golem'
+      : state.chamberKind === 'defence' && i % 2 === 0
+        ? 'censer'
+        : sanctum.sentinelPool[Math.floor(nextRand(state) * sanctum.sentinelPool.length)];
     const spec = SENTINEL_CATALOG[sid];
-    const ex = 440 + nextRand(state) * (WORLD_W - 540);
+    const raw = state.wave === 1 ? 440 + nextRand(state) * (WORLD_W - 540) : 130 + nextRand(state) * 1020;
+    const ex = Math.abs(raw - state.player.x) < 180 ? (raw < 640 ? raw + 420 : raw - 420) : raw;
     const ey = ARENA_TOP + 65 + nextRand(state) * (ARENA_BOTTOM - ARENA_TOP - 130);
-    const hp = Math.round(spec.hp * scale);
+    const hp = Math.round(spec.hp * scale * (champion ? 4.4 : 1.28) * (1 + state.rank * 0.15 + (state.wager ? 0.4 : 0)));
     state.enemies.push({
       id: state.nextId++,
       sentinel: sid,
@@ -708,7 +871,7 @@ function spawnSentinelsForChamber(state: PrismkeepState): void {
       y: ey,
       vx: (nextRand(state) - 0.5) * spec.speed,
       vy: (nextRand(state) - 0.5) * spec.speed,
-      radius: spec.radius,
+      radius: spec.radius * (champion ? 1.85 : 1),
       hp,
       maxHp: hp,
       armored: spec.armored,
@@ -723,7 +886,7 @@ function spawnSentinelsForChamber(state: PrismkeepState): void {
       knockbackTimer: 0,
       hitFlash: 0,
       score: spec.score,
-      shardDrop: spec.shardDrop,
+      shardDrop: Math.round(spec.shardDrop * 0.52) + (champion ? 105 : 0),
       alive: true,
     });
   }
@@ -744,16 +907,6 @@ function spawnReliquaries(state: PrismkeepState): void {
       pulse: nextRand(state) * Math.PI * 2,
     });
   }
-}
-
-function rollShardDraft(state: PrismkeepState, count = 3): GlassShardSpec[] {
-  const unowned = GLASS_SHARDS.filter((s) => !state.shards.includes(s.id));
-  const pool = unowned.length >= count ? unowned.slice() : GLASS_SHARDS.slice();
-  const out: GlassShardSpec[] = [];
-  while (out.length < count && pool.length > 0) {
-    out.push(pool.splice(Math.floor(nextRand(state) * pool.length), 1)[0]);
-  }
-  return out;
 }
 
 function rollRouteChoices(state: PrismkeepState): RouteChoice[] {
@@ -799,9 +952,51 @@ function rollRouteChoices(state: PrismkeepState): RouteChoice[] {
       rewardHint: '2 Reliquaries + Rich Loot',
     },
   ];
+  pool.push(
+    {
+      kind: 'elite',
+      title: 'Bell tower duel',
+      desc: 'A giant gilded golem and two attendants. Cut its guard with a perfect bank.',
+      rewardHint: '105 Lumina bounty',
+      icon: '♜',
+    },
+    {
+      kind: 'storm',
+      title: 'Fracture storm',
+      desc: 'The safe circle closes as you fight. Finish inside the glass.',
+      rewardHint: 'Extra redraw',
+      icon: '◎',
+    },
+    {
+      kind: 'defence',
+      title: 'The last light',
+      desc: 'Protect the central lantern. Intercept volleys before they reach it.',
+      rewardHint: 'Up to 125 Lumina',
+      icon: '☼',
+    },
+    {
+      kind: 'gamble',
+      title: 'Gambler’s chapel',
+      desc: 'Enzo has found a merchant who trades in terrible ideas. Stake a piece of your vessel.',
+      rewardHint: 'Choose a wager',
+      icon: '♢',
+    },
+    {
+      kind: 'puzzle',
+      title: 'The perfect line',
+      desc: 'Thread three targets with one geometric shot. No time limit.',
+      rewardHint: 'Solve for 90 Lumina',
+      icon: '△',
+    },
+  );
+  const safe = (c: RouteChoice) => ['puzzle', 'shrine', 'shop', 'gamble'].includes(c.kind);
   const a = pool.splice(Math.floor(nextRand(state) * pool.length), 1)[0];
   const b = pool.splice(Math.floor(nextRand(state) * pool.length), 1)[0];
-  return [a, b];
+  const options = [a, b, ...pool],
+    roads = options.filter((c) => !safe(c));
+  if (['shop', 'shrine', 'puzzle', 'gamble'].includes(state.chamberKind)) return roads.slice(0, 2);
+  if (state.player.hp <= state.player.maxHp * 0.5) return [roads[0], options.find((c) => c.kind === 'shrine')!];
+  return safe(a) && safe(b) ? [a, roads[0]] : [a, b];
 }
 
 function openShopForChamber(state: PrismkeepState): void {
@@ -844,6 +1039,26 @@ function openShopForChamber(state: PrismkeepState): void {
 function beginChamber(state: PrismkeepState, kind: SanctumNodeKind): void {
   state.sanctum = SANCTUMS[state.sanctumIndex % SANCTUMS.length];
   state.chamberKind = kind;
+  state.wave = 1;
+  state.guard = 5;
+  state.storm = 0;
+  state.treasureShots = 0;
+  state.chain = 0;
+  state.waves =
+    kind === 'boss' || kind === 'puzzle' || kind === 'elite' || (!state.sanctumIndex && state.chamberInSanctum === 1)
+      ? 1
+      : state.sanctumIndex >= 2 || kind === 'vault'
+        ? 3
+        : 2;
+  state.lastShot = [];
+  state.queued = {};
+  state.archon = createArchon();
+  state.hitStop = state.cameraShake = state.shotBanks = 0;
+  state.perfect = false;
+  if (kind === 'gamble') {
+    state.phase = 'gamble';
+    return;
+  }
   state.chamberElapsed = 0;
   state.projectiles = [];
   state.beams = [];
@@ -873,6 +1088,10 @@ function beginChamber(state: PrismkeepState, kind: SanctumNodeKind): void {
   p.vy = 0;
   p.angle = 0;
   p.aiming = false;
+  p.charge = p.spin = p.recallCd = p.hitFlash = 0;
+  p.exhausted = p.powered = false;
+  p.forecast = emptyForecast();
+  p.combo = p.comboTimer = 0;
   p.timeMeter = 1.0;
   p.timeSlowActive = false;
   p.timeBoostReady = false;
@@ -884,11 +1103,16 @@ function beginChamber(state: PrismkeepState, kind: SanctumNodeKind): void {
 
   spawnSentinelsForChamber(state);
   spawnReliquaries(state);
+  if (kind === 'puzzle') {
+    state.puzzleTries = 0;
+    setupPuzzle(state);
+  } else {
+    prepareArena(state);
+    Builds.beginRoom(state);
+  }
   state.phase = 'playing';
   state.bannerText =
-    kind === 'boss'
-      ? `ARCHON: ${state.sanctum.bossName}`
-      : `${state.sanctum.name} · Chamber ${state.chamberInSanctum}`;
+    kind === 'boss' ? `ARCHON: ${state.sanctum.bossName}` : `${state.sanctum.name} · Chamber ${state.chamberInSanctum}`;
   state.bannerSubtext =
     kind === 'boss'
       ? `${state.sanctum.bossEmblem} ${state.sanctum.bossTitle}`
@@ -899,16 +1123,64 @@ function beginChamber(state: PrismkeepState, kind: SanctumNodeKind): void {
   state.enzoLine =
     kind === 'boss'
       ? state.sanctum.bossIntroLine
-      : 'Hold Left-Click/Shift to aim in Time-Still slow-mo, release (or Space) to Prism-Slice off Mirrors, E for Astrolabe Web!';
+      : kind === 'storm'
+        ? 'The floor is coming apart. Stay in the circle!'
+        : kind === 'defence'
+          ? 'Keep those shots off my lamp. It’s rented.'
+          : kind === 'puzzle'
+            ? 'One shot, three targets. Trace the reflections.'
+            : kind === 'vault'
+              ? 'Two reliquaries, five slices. No pressure, except the entire ceiling.'
+              : state.sanctumIndex === 0 && state.chamberInSanctum === 1
+                ? 'Hold to aim. Release on gold. Try a shot through a mirror.'
+                : [
+                    'Try the pulse. I’ve been polishing these mirrors for hours.',
+                    'Dora, that window cost more than our house.',
+                    'A bell tower is just a very tall drum.',
+                    'If anyone asks, it was like this when we got here.',
+                  ][state.sanctumIndex];
   state.enzoLineTimer = 4.4;
 }
 
+function runDefaults() {
+  return {
+    rank: 0,
+    startAct: 0,
+    archon: createArchon(),
+    broken: [],
+    shotBanks: 0,
+    perfect: false,
+    runTime: 0,
+    wave: 1,
+    waves: 1,
+    perfects: 0,
+    recalls: 0,
+    lastShot: [],
+    replay: null,
+    strokes: [],
+    beaten: [],
+    queued: {},
+    wager: false,
+    guard: 5,
+    storm: 0,
+    puzzleTries: 0,
+    puzzleHint: 0,
+    treasureShots: 0,
+    payout: 0,
+    chain: 0,
+  };
+}
+function upgrade(s: PrismkeepState, k: keyof GlassworksUpgrades) {
+  return s.mode === 'puzzle' || s.mode === 'daily' ? 0 : s.save.upgrades[k];
+}
 export function createGameState(seed = 165165, initialSave?: SaveData): PrismkeepState {
   const save = initialSave ? sanitizeSave(initialSave) : defaultSave();
   const lens = lensById(save.selectedLens);
   const maxHp = lens.maxHp + save.upgrades.vessel;
   const startShards = [lens.startShard];
   const state: PrismkeepState = {
+    ...Builds.createBuild(),
+    ...runDefaults(),
     seed,
     rngState: seed >>> 0,
     mode: 'standard',
@@ -929,6 +1201,12 @@ export function createGameState(seed = 165165, initialSave?: SaveData): Prismkee
       vy: 0,
       angle: 0,
       radius: 22,
+      charge: 0,
+      spin: 0,
+      powered: false,
+      exhausted: false,
+      recallCd: 0,
+      forecast: emptyForecast(),
       aiming: false,
       timeMeter: 1,
       timeSlowActive: false,
@@ -988,10 +1266,20 @@ export function createGameState(seed = 165165, initialSave?: SaveData): Prismkee
 
 export function startNewRun(
   state: PrismkeepState,
-  options?: { mode?: RunMode; seed?: number; dateKey?: string; lens?: LensId }
+  options?: { act?: number; rank?: number; mode?: RunMode; seed?: number; dateKey?: string; lens?: LensId },
 ): void {
   const mode = options?.mode ?? 'standard';
+  Object.assign(state, runDefaults(), Builds.createBuild());
   state.mode = mode;
+  state.nextId = 1;
+  state.draftChoices = [];
+  state.routeChoices = [];
+  state.shopOffers = [];
+  state.shrineDone = false;
+  state.startAct = mode === 'hunt' ? Math.min(3, Math.max(0, Math.floor(options?.act ?? 0))) : 0;
+  state.rank = ['ascension', 'rush', 'hunt'].includes(mode)
+    ? Math.min(3, Math.max(mode === 'ascension' ? 1 : 0, Math.floor(options?.rank ?? 0)))
+    : 0;
   state.paused = false;
   state.events = [];
   state.dailyDateKey = null;
@@ -999,25 +1287,25 @@ export function startNewRun(
   let chosenLens = options?.lens ?? state.save.selectedLens;
   let bonusShard: string | null = null;
 
-  if (mode === 'daily') {
+  if (mode === 'daily' || mode === 'puzzle') {
     const dk = options?.dateKey ?? '2027-01-02';
     const d = dailySanctumForDate(dk);
     state.dailyDateKey = dk;
     state.seed = options?.seed ?? d.seed;
-    chosenLens = d.lens;
-    bonusShard = d.bonusShardId;
+    chosenLens = mode === 'daily' ? d.lens : 'sunfacet';
+    bonusShard = mode === 'daily' ? d.bonusShardId : null;
   } else {
-    state.seed = options?.seed ?? ((state.seed + 7919) >>> 0);
+    state.seed = options?.seed ?? (state.seed + 7919) >>> 0;
   }
   state.rngState = state.seed >>> 0;
   state.lens = chosenLens;
   const ln = lensById(chosenLens);
 
-  state.sanctumIndex = 0;
+  state.sanctumIndex = state.startAct;
   state.endlessLoop = 0;
   state.chamberInSanctum = 1;
-  state.sanctum = SANCTUMS[0];
-  state.runLumina = state.save.upgrades.coffer * 35;
+  state.sanctum = SANCTUMS[state.startAct];
+  state.runLumina = upgrade(state, 'coffer') * 35;
   state.runScore = 0;
   state.shards = [];
   state.activeRoses = [];
@@ -1029,7 +1317,7 @@ export function startNewRun(
   state.mirrorBanksRun = 0;
   state.dominoSlamsRun = 0;
 
-  const maxHp = ln.maxHp + state.save.upgrades.vessel;
+  const maxHp = ln.maxHp + upgrade(state, 'vessel');
   state.player.maxHp = maxHp;
   state.player.hp = maxHp;
   state.player.ward = 1;
@@ -1041,16 +1329,48 @@ export function startNewRun(
   grantShard(state, ln.startShard);
   if (bonusShard) grantShard(state, bonusShard);
 
-  beginChamber(state, 'combat');
+  if (mode === 'hunt' || mode === 'rush') {
+    grantShard(state, 'colossus-breaker');
+    state.chamberInSanctum = 4;
+    beginChamber(state, 'boss');
+  } else beginChamber(state, mode === 'puzzle' ? 'puzzle' : 'combat');
 }
 
-export function selectDraftShard(state: PrismkeepState, shardId: string): void {
+export function selectDraftShard(state: PrismkeepState, shardId: string, replaceId?: string): void {
   if (state.phase !== 'draft' && state.phase !== 'shrine') return;
-  grantShard(state, shardId);
+  if (!grantShard(state, shardId, replaceId)) return;
   state.draftChoices = [];
   advanceAfterChamber(state);
 }
 
+export function skipDraft(s: PrismkeepState) {
+  if (s.phase !== 'draft') return;
+  s.runLumina += 25;
+  s.draftChoices = [];
+  advanceAfterChamber(s);
+}
+export function bargain(s: PrismkeepState, risk: 0 | 1 | 2) {
+  if (s.phase !== 'gamble' || s.player.hp <= risk) return;
+  s.player.hp -= risk;
+  if (!risk) {
+    s.runLumina += 30;
+    advanceAfterChamber(s);
+    return;
+  }
+  s.wager = true;
+  if (risk === 1) {
+    s.runLumina += 145;
+    advanceAfterChamber(s);
+    return;
+  }
+  s.phase = 'draft';
+  s.rerolls++;
+  s.draftChoices = rollShardDraft(s);
+  const mythic = GLASS_SHARDS.filter(
+    (k) => k.rarity === 'mythic' && ![...s.shards, ...s.banished, ...s.draftChoices.map((c) => c.id)].includes(k.id),
+  );
+  if (mythic.length) s.draftChoices[0] = mythic[Math.floor(nextRand(s) * mythic.length)];
+}
 export function useShrineRestore(state: PrismkeepState): void {
   if (state.phase !== 'shrine') return;
   state.player.hp = state.player.maxHp;
@@ -1059,15 +1379,19 @@ export function useShrineRestore(state: PrismkeepState): void {
   advanceAfterChamber(state);
 }
 
-export function buyShopOffer(state: PrismkeepState, offerId: string): boolean {
+export function buyShopOffer(state: PrismkeepState, offerId: string, replaceId?: string): boolean {
   if (state.phase !== 'shop') return false;
   const offer = state.shopOffers.find((o) => o.id === offerId);
   if (!offer || offer.bought || state.runLumina < offer.price) return false;
+  if (
+    (offer.kind === 'heal' && state.player.hp >= state.player.maxHp) ||
+    (offer.kind === 'ward' && state.player.ward >= state.player.maxWard)
+  )
+    return false;
+  if (offer.kind === 'shard' && (!offer.shardId || !grantShard(state, offer.shardId, replaceId))) return false;
   state.runLumina -= offer.price;
   offer.bought = true;
-  if (offer.kind === 'shard' && offer.shardId) {
-    grantShard(state, offer.shardId);
-  } else if (offer.kind === 'heal') {
+  if (offer.kind === 'heal') {
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + 3);
   } else if (offer.kind === 'ward') {
     state.player.ward = Math.min(state.player.maxWard, state.player.ward + 2);
@@ -1089,8 +1413,13 @@ export function pickRoute(state: PrismkeepState, index: number): void {
 }
 
 export function continueEndlessFromVictory(state: PrismkeepState): void {
-  if (state.phase !== 'victory') return;
+  if (state.phase !== 'victory' || !['standard', 'ascension', 'daily', 'endless'].includes(state.mode)) return;
   state.mode = 'endless';
+  state.rank = 0;
+  state.broken = [];
+  state.runLumina = 0;
+  state.enemiesDefeatedRun = 0;
+  state.payout = 0;
   state.endlessLoop += 1;
   state.sanctumIndex = 0;
   state.chamberInSanctum = 1;
@@ -1105,6 +1434,11 @@ export function buyLensOrEquip(state: PrismkeepState, id: LensId): { ok: boolean
     state.save.selectedLens = id;
     state.lens = id;
     return { ok: true };
+  }
+  if (ln.recipe) {
+    const ok = Builds.craftLens(state.save, id);
+    if (ok) state.lens = id;
+    return { ok, reason: ok ? 'Forged and equipped' : 'Recover both parts first' };
   }
   if (state.save.bankLumina < ln.cost) return { ok: false, reason: `Need ${ln.cost} Lumina` };
   state.save.bankLumina -= ln.cost;
@@ -1134,10 +1468,17 @@ function advanceAfterChamber(state: PrismkeepState): void {
     state.player.ward += 1;
   }
 
+  if (!['shop', 'shrine', 'gamble'].includes(state.chamberKind)) state.player.ward = Math.max(1, state.player.ward);
   if (state.chamberKind === 'boss') {
     if (state.sanctumIndex + 1 < SANCTUMS.length) {
       state.sanctumIndex += 1;
       state.sanctum = SANCTUMS[state.sanctumIndex];
+      state.player.hp = Math.min(state.player.maxHp, state.player.hp + 3);
+      if (state.mode === 'rush') {
+        state.chamberInSanctum = 4;
+        beginChamber(state, 'boss');
+        return;
+      }
       state.chamberInSanctum = 1;
       beginChamber(state, 'combat');
       return;
@@ -1150,13 +1491,56 @@ function advanceAfterChamber(state: PrismkeepState): void {
   state.phase = 'route';
 }
 
+export function printOf(s: PrismkeepState): WindowPrint {
+  return {
+    seed: s.seed,
+    score: s.runScore,
+    shards: [...s.shards],
+    bosses: [...s.beaten],
+    paths: s.strokes.slice(-36),
+    label: s.sanctum.name,
+  };
+}
+export const awards = [
+  ['perfect', 'Glass cutter', 'Make ten perfect cuts in a run'],
+  ['prism', 'Through the glass', 'Bank three times in one shot'],
+  ['master', 'Master glazier', 'Defeat all four Archons'],
+  ['clean', 'Untouched', 'Win a hunt at full health'],
+  ['line', 'First light', 'Solve a daily puzzle in one shot'],
+  ['echo', 'There and back', 'Recall five shots in one run'],
+];
+function medal(s: PrismkeepState, id: string) {
+  if (!s.save.achievements.includes(id)) {
+    s.save.achievements.push(id);
+    s.enzoLine = 'Honour earned · ' + awards.find((a) => a[0] === id)?.[1] + '! New glass in the Rose Gallery.';
+    s.enzoLineTimer = 3;
+  }
+}
+export function recordKey(mode: RunMode, act: number, rank: number, date: string | null = null) {
+  return mode === 'puzzle' ? 'puzzle-' + date : [mode, act, rank].join('-');
+}
 function finalizeRun(state: PrismkeepState, won: boolean): void {
+  if (state.phase === 'defeat' || state.phase === 'victory') return;
+  const key = recordKey(state.mode, state.startAct, state.rank, state.dailyDateKey);
+  if (won && ['hunt', 'rush', 'ascension', 'puzzle'].includes(state.mode)) {
+    const stat = state.mode === 'puzzle' ? state.puzzleTries : Math.round(state.runTime * 100);
+    state.save.records[key] = Math.min(state.save.records[key] || Infinity, stat);
+  }
+  if (state.mode === 'puzzle') {
+    if (state.puzzleTries === 1) medal(state, 'line');
+    state.phase = 'victory';
+    addEvent(state, { type: 'victory', x: 640, y: 380, intensity: 1 });
+    return;
+  }
+  if (won && state.mode === 'hunt' && state.player.hp === state.player.maxHp) medal(state, 'clean');
+  if (won && state.beaten.length === 4) medal(state, 'master');
   const depth = state.endlessLoop * 4 + state.sanctumIndex + 1;
   const banked = Math.round(state.runLumina * 0.65) + (won ? 105 : 18) + state.enemiesDefeatedRun * 3;
+  state.payout = banked;
   state.save.bankLumina += banked;
   if (state.runScore > state.save.bestScore) state.save.bestScore = state.runScore;
-  if (depth > state.save.bestEndlessSanctum) state.save.bestEndlessSanctum = depth;
-  if (won) state.save.runsCompleted += 1;
+  if (state.mode === 'endless' && depth > state.save.bestEndlessSanctum) state.save.bestEndlessSanctum = depth;
+  if (won && ['daily', 'standard', 'ascension'].includes(state.mode)) state.save.runsCompleted += 1;
   if (state.mode === 'daily' && state.dailyDateKey) {
     const prev = state.save.dailyBestScores[state.dailyDateKey] ?? 0;
     if (state.runScore > prev) state.save.dailyBestScores[state.dailyDateKey] = state.runScore;
@@ -1167,14 +1551,17 @@ function finalizeRun(state: PrismkeepState, won: boolean): void {
 
 function computeSliceDamage(state: PrismkeepState, bankCount: number): number {
   const ln = lensById(state.lens);
-  const upMult = 1 + state.save.upgrades.edge * 0.1;
+  const upMult = 1 + upgrade(state, 'edge') * 0.1;
   const roseMult = hasShard(state, 'heart-rose') ? 1.25 : 1.0;
   const comboMult = hasShard(state, 'cathedral-chime')
     ? 1 + Math.min(0.9, state.player.combo * 0.1)
     : 1 + Math.min(0.36, state.player.combo * 0.04);
   const bankMult = 1 + bankCount * (hasShard(state, 'mirror-cascade') ? 0.28 : 0.16);
   const chronoMult = state.player.timeBoostReady && hasShard(state, 'chrono-slip') ? 1.28 : 1.0;
-  return 38 * ln.sliceDamage * upMult * roseMult * comboMult * bankMult * chronoMult;
+  const power = state.perfect ? 78 : state.player.powered ? 54 : 23;
+  return (
+    power * (state.save.aim === 'precision' ? 1.14 : 1) * ln.sliceDamage * upMult * roseMult * comboMult * bankMult * chronoMult
+  );
 }
 
 function spawnPrismRays(state: PrismkeepState, x: number, y: number, count: number, baseDmg: number, color = '#45e6a4'): void {
@@ -1219,24 +1606,28 @@ function triggerCathedralBellNova(state: PrismkeepState, x: number, y: number, d
   }
 }
 
+function baseDamage(s: PrismkeepState, e: EnemyEntity, raw: number, source: Parameters<typeof damageEnemy>[4]) {
+  let dmg = raw * Builds.power(s, e, source);
+  if (e.isBoss) {
+    dmg *= archonArmor(s, source);
+    if (hasShard(s, 'colossus-breaker')) dmg *= 1.38;
+  }
+  if (e.armored && source === 'slice' && !hasShard(s, 'colossus-breaker') && !s.perfect) dmg *= 0.68;
+  if (s.chamberKind === 'elite' && e === s.enemies[0] && !(s.perfect && s.shotBanks)) dmg *= 0.54;
+  return dmg;
+}
+
 function damageEnemy(
   state: PrismkeepState,
   enemy: EnemyEntity,
   rawDamage: number,
   allowCrit: boolean,
   source: 'slice' | 'domino' | 'prism' | 'beam' | 'echo' | 'bell' | 'reflect',
-  depth = 0
+  depth = 0,
 ): void {
   if (!enemy.alive || depth > 4) return;
-  let dmg = rawDamage;
+  let dmg = baseDamage(state, enemy, rawDamage, source);
   let isCrit = false;
-
-  if (enemy.armored && source === 'slice' && !hasShard(state, 'colossus-breaker')) {
-    dmg *= 0.68;
-  }
-  if (enemy.isBoss && hasShard(state, 'colossus-breaker')) {
-    dmg *= 1.38;
-  }
   if (allowCrit) {
     const critChance =
       0.14 +
@@ -1249,7 +1640,7 @@ function damageEnemy(
     }
   }
 
-  const finalDmg = Math.max(5, Math.round(dmg));
+  const finalDmg = Math.max(1, Math.round(dmg));
   enemy.hp -= finalDmg;
   enemy.hitFlash = 0.16;
 
@@ -1266,8 +1657,16 @@ function damageEnemy(
     enemy.x + (nextRand(state) - 0.5) * 26,
     enemy.y - enemy.radius * 0.78,
     isCrit ? `✦ ${finalDmg}!` : `${finalDmg}`,
-    isCrit ? '#ffe866' : source === 'domino' ? '#ffae3d' : source === 'beam' ? '#d29eff' : source === 'prism' ? '#45e6a4' : '#fff6e4',
-    isCrit ? 1.38 : 1.0
+    isCrit
+      ? '#ffe866'
+      : source === 'domino'
+        ? '#ffae3d'
+        : source === 'beam'
+          ? '#d29eff'
+          : source === 'prism'
+            ? '#45e6a4'
+            : '#fff6e4',
+    isCrit ? 1.38 : 1.0,
   );
   addEvent(state, { type: isCrit ? 'crit' : 'hit', x: enemy.x, y: enemy.y, intensity: isCrit ? 1.25 : 0.75 });
 
@@ -1286,15 +1685,20 @@ function damageEnemy(
   }
 
   // The Great Rose Bell: every 4th combo hit rings a 260px golden bell nova!
-  if (hasShard(state, 'great-rose-bell') && source !== 'bell' && depth === 0 && state.player.combo > 0 && state.player.combo % 4 === 0) {
+  if (
+    hasShard(state, 'great-rose-bell') &&
+    source !== 'bell' &&
+    depth === 0 &&
+    state.player.combo > 0 &&
+    state.player.combo % 4 === 0
+  ) {
     triggerCathedralBellNova(state, enemy.x, enemy.y, 58, 'GREAT ROSE BELL!');
   }
 
   // Boss Phase II Awakening at <= 52% HP!
   if (enemy.isBoss && enemy.phase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.52) {
     enemy.phase = 2;
-    enemy.aiState = 'patrol';
-    enemy.aiTimer = 0.6;
+
     state.hitStop = Math.max(state.hitStop, 0.085);
     state.cameraShake = Math.max(state.cameraShake, 0.88);
     state.bannerText = `${enemy.name.toUpperCase()} — PHASE II`;
@@ -1304,15 +1708,24 @@ function damageEnemy(
     addEvent(state, { type: 'boss_phase2', x: enemy.x, y: enemy.y, intensity: 1.45 });
   }
 
+  if (enemy.isBoss && state.sanctumIndex === 3 && enemy.phase === 2 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.27) {
+    enemy.phase = 3;
+    state.bannerText = 'The cathedral falls';
+    state.bannerTimer = 2;
+    state.enzoLine = 'Stay on solid glass. I am very attached to gravity.';
+    state.enzoLineTimer = 3;
+    addEvent(state, { type: 'boss_phase2', x: enemy.x, y: enemy.y, intensity: 1.5 });
+  }
   // Enemy / Archon KO!
   if (enemy.hp <= 0 && enemy.alive) {
     enemy.alive = false;
+    if (enemy.isBoss && !state.beaten.includes(state.sanctumIndex)) state.beaten.push(state.sanctumIndex);
+    Builds.onKO(state, enemy, damageEnemy);
     state.enemiesDefeatedRun += 1;
-    // Instant tactical Prism-Slice cooldown reset on KO!
-    state.player.sliceCd = 0;
+    if (state.perfect || state.shotBanks || source === 'domino') state.player.sliceCd = 0;
     state.player.timeMeter = Math.min(1, state.player.timeMeter + 0.25);
 
-    const luminaMult = 1 + state.save.upgrades.chrono * 0.15;
+    const luminaMult = 1 + upgrade(state, 'chrono') * 0.15;
     state.runLumina += Math.round(enemy.shardDrop * luminaMult);
     state.runScore += enemy.score + state.player.combo * 18;
     state.hitStop = Math.max(state.hitStop, enemy.isBoss ? 0.12 : 0.045);
@@ -1350,6 +1763,7 @@ function hurtPlayer(state: PrismkeepState, amount = 1): void {
   }
   addEvent(state, { type: 'hurt', x: p.x, y: p.y, intensity: 1.0 });
 
+  Builds.onHurt(state);
   if (p.hp <= 0) {
     finalizeRun(state, false);
   }
@@ -1374,7 +1788,7 @@ function applySliceSegments(
   segments: PreviewSegment[],
   dmg: number,
   source: 'slice' | 'echo',
-  color: string
+  color: string,
 ): boolean {
   let hitAny = false;
   const hitIds = new Set<number>();
@@ -1398,10 +1812,11 @@ function applySliceSegments(
         hitIds.add(e.id);
         hitAny = true;
         damageEnemy(state, e, dmg + (hasShard(state, 'ruby-wake') && source === 'slice' ? 24 : 0), true, source);
-        const kbForce = (hasShard(state, 'lead-impact') ? 540 : 340) * (e.isBoss ? 0.22 : 1.0);
+        if (e.isBoss) continue;
+        const kbForce = (hasShard(state, 'lead-impact') ? 760 : 475) * (state.perfect ? 1.35 : 1);
         e.vx = snx * kbForce;
         e.vy = sny * kbForce;
-        e.knockbackTimer = e.isBoss ? 0.15 : 0.48;
+        e.knockbackTimer = 0.31;
       }
     }
 
@@ -1458,7 +1873,65 @@ function collectReliquary(state: PrismkeepState, sec: GlassReliquary): void {
 function executePrismSlice(state: PrismkeepState, dirX: number, dirY: number): void {
   const p = state.player;
   const ray = computeRicochetRay(state, p.x, p.y, dirX, dirY);
+  state.perfect = p.charge >= 0.66 && p.charge <= 0.9;
+  state.shotBanks = ray.bankCount;
   const dmg = computeSliceDamage(state, ray.bankCount);
+  const struck = state.enemies.filter(
+    (e) => e.alive && ray.segments.some((l) => distPointToSegment(e.x, e.y, l.x1, l.y1, l.x2, l.y2) <= e.radius + 28),
+  );
+  const stroke: Stroke = {
+    segments: ray.segments,
+    act: state.sanctumIndex,
+    perfect: state.perfect,
+    banks: ray.bankCount,
+    hits: struck.length,
+  };
+  const score = stroke.hits * 3 + stroke.banks * 2 + Number(stroke.perfect) * 3 + Number(struck.some((e) => e.isBoss));
+  if (!state.replay || score > state.replay.score)
+    state.replay = {
+      ...stroke,
+      score,
+      mirrors: state.mirrors.map((m) => ({ ...m })),
+      enemies: state.enemies.filter((e) => e.alive).map((e) => ({ ...e })),
+      struck: struck.map((e) => e.id),
+    };
+  if (state.strokes.length >= 36) state.strokes.shift();
+  state.strokes.push(stroke);
+  if (state.chamberKind === 'puzzle') {
+    state.puzzleTries++;
+    for (const l of ray.segments) addBeam(state, l.x1, l.y1, l.x2, l.y2, '#ffde80', 9, 0.55);
+    if (struck.length === state.enemies.length) {
+      state.runScore += Math.max(100, 1200 - 100 * (state.puzzleTries - 1));
+      state.runLumina += 90;
+      if (state.mode === 'puzzle') finalizeRun(state, true);
+      else advanceAfterChamber(state);
+    } else {
+      state.enzoLine = struck.length + ' / 3. Try a different angle. All three must fall in one cut.';
+      state.enzoLineTimer = 3;
+      p.sliceCd = 0.28;
+    }
+    return;
+  }
+  if (state.chamberKind === 'vault' && ++state.treasureShots === 6) state.secrets = [];
+  state.lastShot = ray.segments;
+  if (state.perfect) {
+    state.perfects++;
+    if (state.perfects === 10) medal(state, 'perfect');
+    addEvent(state, { type: 'perfect', x: p.x, y: p.y, intensity: 1 });
+    if (struck.length) p.timeMeter = Math.min(1, p.timeMeter + 0.07);
+  }
+  if (ray.bankCount >= 3) medal(state, 'prism');
+  if (struck.length && ray.bankCount) state.chain++;
+  else state.chain = 0;
+  if (state.chain > 0 && state.chain % 3 === 0) {
+    p.ward = Math.min(p.maxWard, p.ward + 1);
+    addPopup(state, p.x, p.y - 40, 'TRIPLE BANK · WARD', '#79eed7', 1.1);
+  }
+  if (struck.length >= 3) {
+    state.enzoLine = 'You meant to do that, right?';
+    state.enzoLineTimer = 2.4;
+  }
+  cutArena(state, ray.segments, ray.hitMirrors);
 
   state.slicesRun += 1;
   state.mirrorBanksRun += ray.bankCount;
@@ -1468,9 +1941,16 @@ function executePrismSlice(state: PrismkeepState, dirX: number, dirY: number): v
   if (lastSeg) {
     p.angle = Math.atan2(lastSeg.y2 - lastSeg.y1, lastSeg.x2 - lastSeg.x1);
   }
-  p.sliceInvuln = 0.28;
-  p.invulnTimer = Math.max(p.invulnTimer, 0.3);
-  p.sliceCd = ray.bankCount > 0 && hasShard(state, 'pendulum-haste') ? 0.08 : 0.42;
+  p.sliceInvuln = state.perfect ? 0.36 : p.powered ? 0.22 : 0.1;
+  p.invulnTimer = Math.max(p.invulnTimer, p.sliceInvuln);
+  p.sliceCd =
+    ray.bankCount > 0 && hasShard(state, 'pendulum-haste')
+      ? 0.08
+      : state.perfect && ray.bankCount
+        ? 0.14
+        : p.powered
+          ? 0.35
+          : 0.54;
   p.timeBoostReady = false;
   state.hitStop = Math.max(state.hitStop, ray.bankCount > 0 ? 0.055 : 0.036);
   state.cameraShake = Math.max(state.cameraShake, 0.45 + ray.bankCount * 0.22);
@@ -1537,13 +2017,31 @@ function executePrismSlice(state: PrismkeepState, dirX: number, dirY: number): v
 
   // Grand Orrery: nearest mirror fires an orbital amethyst beam!
   if (hasShard(state, 'celestial-orrery') && state.mirrors.length > 0) {
-    const nearM = state.mirrors[0];
+    const nearM = [...state.mirrors].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
     const target = state.enemies.find((e) => e.alive);
     if (target) {
       addBeam(state, nearM.x, nearM.y, target.x, target.y, '#c48aff', 9, 0.34);
       damageEnemy(state, target, 32, false, 'beam', 1);
     }
   }
+  Builds.afterSlice(state, ray.segments, ray.hitMirrors, dmg, damageEnemy);
+}
+
+function recall(s: PrismkeepState) {
+  const p = s.player;
+  if (p.recallCd > 0 || !s.lastShot.length) return;
+  const lines = [...s.lastShot].reverse().map((l) => ({ x1: l.x2, y1: l.y2, x2: l.x1, y2: l.y1, bounced: l.bounced }));
+  const end = lines[lines.length - 1];
+  p.x = end.x2;
+  p.y = end.y2;
+  p.vx = p.vy = 0;
+  p.recallCd = 3;
+  p.invulnTimer = Math.max(0.24, p.invulnTimer);
+  s.lastShot = [];
+  s.recalls++;
+  if (s.recalls === 5) medal(s, 'echo');
+  applySliceSegments(s, lines, computeSliceDamage(s, s.shotBanks) * 0.64, 'echo', '#91e1ff');
+  addEvent(s, { type: 'recall', x: p.x, y: p.y, intensity: 0.9 });
 }
 
 function executeAstrolabePulse(state: PrismkeepState): void {
@@ -1592,13 +2090,16 @@ function executeAstrolabePulse(state: PrismkeepState): void {
     for (const o of others) links.push([placed, o]);
   }
 
+  const crossings = new Map<number, number>();
   for (const [a, b] of links) {
     a.glow = 1.0;
     b.glow = 1.0;
     addBeam(state, a.x, a.y, b.x, b.y, webAll ? '#ffe073' : '#c48aff', 10, 0.45);
     for (const e of state.enemies) {
       if (e.alive && distPointToSegment(e.x, e.y, a.x, a.y, b.x, b.y) <= e.radius + beamWidth) {
-        damageEnemy(state, e, beamDmg, true, 'beam', 1);
+        const n = crossings.get(e.id) ?? 0;
+        if (n < 3) damageEnemy(state, e, beamDmg * (n ? 0.45 : 1), true, 'beam', 1);
+        crossings.set(e.id, n + 1);
       }
     }
     if (hasShard(state, 'starlight-lens') || webAll) {
@@ -1609,6 +2110,7 @@ function executeAstrolabePulse(state: PrismkeepState): void {
       }
     }
   }
+  Builds.afterPulse(state, damageEnemy);
 }
 
 function updateEnemy(state: PrismkeepState, e: EnemyEntity, dt: number): void {
@@ -1650,6 +2152,11 @@ function updateEnemy(state: PrismkeepState, e: EnemyEntity, dt: number): void {
         if (!o.alive || o.id === e.id) continue;
         if (Math.hypot(o.x - e.x, o.y - e.y) <= o.radius + e.radius + 6) {
           e.knockbackTimer = 0;
+          o.knockbackTimer = 0.27;
+          o.vx = e.vx * 0.73;
+          o.vy = e.vy * 0.73;
+          e.vx *= -0.18;
+          e.vy *= -0.18;
           state.dominoSlamsRun += 1;
           const domDmg = hasShard(state, 'domino-chain') ? 38 : 20;
           damageEnemy(state, o, domDmg, false, 'domino', 1);
@@ -1689,8 +2196,9 @@ function updateEnemy(state: PrismkeepState, e: EnemyEntity, dt: number): void {
         e.aiState = 'telegraph';
         e.telegraphMax = e.isBoss ? (e.phase === 2 ? 0.68 : 0.9) : 0.78;
         e.aiTimer = e.telegraphMax;
-        e.targetX = p.x;
-        e.targetY = p.y;
+        const defend = state.chamberKind === 'defence' && e.shoots;
+        e.targetX = defend ? 640 : p.x;
+        e.targetY = defend ? 380 : p.y;
       }
     } else if (e.aiState === 'telegraph') {
       e.vx *= Math.exp(-5 * dt);
@@ -1780,16 +2288,18 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
   state.enzoLineTimer = Math.max(0, state.enzoLineTimer - dtBase);
   state.cameraShake = Math.max(0, state.cameraShake - dtBase * 2.4);
 
-  if (state.phase !== 'playing') {
-    state.elapsed += dtBase;
-    return;
-  }
-
+  if (state.phase !== 'playing') return;
+  state.runTime += dtBase;
   if (state.hitStop > 0) {
+    if (input.sliceRelease) state.queued = { ...state.queued, sliceRelease: true, aimX: input.aimX, aimY: input.aimY };
+    if (input.recall) state.queued.recall = true;
+    if (input.pulseTap) state.queued.pulseTap = true;
+    if (input.rotate) state.queued.rotate = input.rotate;
     state.hitStop = Math.max(0, state.hitStop - dtBase);
     return;
   }
-
+  input = { ...input, ...state.queued };
+  state.queued = {};
   const p = state.player;
   const ln = lensById(state.lens);
 
@@ -1801,47 +2311,48 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
     mx /= mag;
     my /= mag;
   }
-  let aimDx = mx;
-  let aimDy = my;
-  if (input.aimX != null && input.aimY != null) {
-    const adx = input.aimX - p.x;
-    const ady = input.aimY - p.y;
-    const ad = Math.hypot(adx, ady);
-    if (ad > 12) {
-      aimDx = adx / ad;
-      aimDy = ady / ad;
-    }
-  }
-  if (Math.hypot(aimDx, aimDy) > 0.1) {
-    p.angle = Math.atan2(aimDy, aimDx);
-  }
-
+  const firingPreview = p.aiming && input.sliceRelease;
   // Hybrid Clockwork Time-Still Slow-Mo when holding Aim!
-  const reserveMult = ln.timeReserve * (1 + state.save.upgrades.chrono * 0.15);
+  const reserveMult = ln.timeReserve * (1 + upgrade(state, 'chrono') * 0.15);
   const drainRate = 0.52 / reserveMult;
   const regenRate = (hasShard(state, 'pendulum-haste') ? 0.44 : 0.28) * reserveMult;
-  const wantsSlow = Boolean(input.aimHold) && p.timeMeter > 0.05;
-  p.aiming = Boolean(input.aimHold);
-  p.timeSlowActive = wantsSlow;
+  const puzzle = state.chamberKind === 'puzzle';
+  if (input.aimHold && p.timeMeter <= 0.05) p.exhausted = true;
+  const released = p.aiming && input.sliceRelease && p.timeSlowActive;
+  if (!input.aimHold && p.timeMeter > 0.22) p.exhausted = false;
+  const wantsSlow = input.aimHold && !p.exhausted;
+  p.aiming = input.aimHold;
+  p.timeSlowActive = wantsSlow || released;
   if (wantsSlow) {
-    p.timeMeter = Math.max(0, p.timeMeter - drainRate * dtBase);
+    if (!puzzle) p.timeMeter = Math.max(0, p.timeMeter - drainRate * dtBase);
     p.timeBoostReady = true;
-  } else {
-    p.timeMeter = Math.min(1, p.timeMeter + regenRate * dtBase);
+  } else if (!input.aimHold) p.timeMeter = Math.min(1, p.timeMeter + regenRate * dtBase);
+  if (input.aimHold && !firingPreview) {
+    p.charge = Math.min(1, p.charge + dtBase * 1.18);
+    if (!puzzle) p.spin = Math.min(1, Math.max(-1, p.spin + (input.spin || 0) * dtBase * 2));
+  } else if (!input.sliceRelease) {
+    p.charge = p.spin = 0;
+    p.timeBoostReady = false;
   }
-
-  // Live geometric Ricochet Preview Ray while aiming (or anytime slice is ready)!
-  if (p.aiming || p.sliceCd <= 0.05) {
-    p.previewRay = computeRicochetRay(state, p.x, p.y, Math.cos(p.angle), Math.sin(p.angle)).segments;
-  } else {
-    p.previewRay = [];
+  p.powered = p.charge >= 0.4;
+  if (input.rotate && !puzzle) {
+    const tx = input.aimX ?? p.x,
+      ty = input.aimY ?? p.y;
+    const m = state.mirrors
+      .filter((m) => !frozen(state, m.id))
+      .sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0];
+    if (m) {
+      m.twist = ((m.twist ?? 0) + (Math.sign(input.rotate) * Math.PI) / 12) % (Math.PI * 2);
+      m.glow = 1;
+      addEvent(state, { type: 'bank', x: m.x, y: m.y, intensity: 0.4 });
+    }
   }
-
+  p.recallCd = Math.max(0, p.recallCd - dtBase);
   const worldDt = wantsSlow ? dtBase * 0.14 : dtBase;
   state.elapsed += worldDt;
   state.chamberElapsed += worldDt;
 
-  p.invulnTimer = Math.max(0, p.invulnTimer - worldDt);
+  p.invulnTimer = Math.max(0, p.invulnTimer - dtBase);
   p.sliceInvuln = Math.max(0, p.sliceInvuln - dtBase);
   p.hitFlash = Math.max(0, p.hitFlash - dtBase);
   p.sliceCd = Math.max(0, p.sliceCd - dtBase);
@@ -1857,22 +2368,65 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
   }
 
   // Crisp top-down movement (slips smoothly even during Time-Still!)
-  const moveSpd = wantsSlow ? 165 : 310;
-  p.vx += (mx * moveSpd - p.vx) * Math.min(1, dtBase * 14);
-  p.vy += (my * moveSpd - p.vy) * Math.min(1, dtBase * 14);
-  p.x = Math.max(ARENA_PAD_X + p.radius, Math.min(WORLD_W - ARENA_PAD_X - p.radius, p.x + p.vx * dtBase));
-  p.y = Math.max(ARENA_TOP + p.radius, Math.min(ARENA_BOTTOM - p.radius, p.y + p.vy * dtBase));
-
-  // Execute Surgical Prism-Slice on release / Space!
-  if (input.sliceRelease && p.sliceCd <= 0) {
-    executePrismSlice(state, Math.cos(p.angle), Math.sin(p.angle));
+  const moveSpd = puzzle ? 0 : wantsSlow ? 148 : 310;
+  if (input.aimHold && input.aimX != null && input.spin) {
+    mx = 0;
   }
-
-  // Execute Enzo's Astrolabe Mirror Pulse (E / Q)!
-  if (input.pulseTap && p.pulseCd <= 0) {
-    executeAstrolabePulse(state);
+  if (!firingPreview) {
+    p.vx += (mx * moveSpd - p.vx) * Math.min(1, dtBase * 14);
+    p.vy += (my * moveSpd - p.vy) * Math.min(1, dtBase * 14);
+    p.x = Math.max(ARENA_PAD_X + p.radius, Math.min(WORLD_W - ARENA_PAD_X - p.radius, p.x + p.vx * dtBase));
+    p.y = Math.max(ARENA_TOP + p.radius, Math.min(ARENA_BOTTOM - p.radius, p.y + p.vy * dtBase));
   }
-
+  if (!firingPreview || (input.aimX != null && input.aimY != null)) {
+    let aimDx = mx;
+    let aimDy = my;
+    if (input.aimX != null && input.aimY != null) {
+      const adx = input.aimX - p.x;
+      const ady = input.aimY - p.y;
+      const ad = Math.hypot(adx, ady);
+      if (ad > 12) {
+        aimDx = adx / ad;
+        aimDy = ady / ad;
+      }
+    }
+    if (puzzle && input.aimX == null) {
+      p.angle += mx * dtBase * (input.aimHold ? 0.36 : 1.05);
+    } else if (Math.hypot(aimDx, aimDy) > 0.1) {
+      p.angle = Math.atan2(aimDy, aimDx);
+    }
+  }
+  // Resolve exactly the ray shown to the player. For a held release, keep the
+  // previous frame's charge and slow-time flags through all the release effects.
+  if (input.recall && !puzzle) recall(state);
+  if (input.sliceRelease) {
+    // Accept the final few frames of a follow-up shot to account for input latency.
+    if (p.sliceCd > 0 && p.sliceCd <= 0.075 && !puzzle) {
+      state.queued = { sliceRelease: true, aimX: input.aimX, aimY: input.aimY };
+      p.aiming = true;
+    } else {
+      if (p.sliceCd <= 0) executePrismSlice(state, Math.cos(p.angle), Math.sin(p.angle));
+      p.timeSlowActive = wantsSlow;
+      p.charge = p.spin = 0;
+      p.powered = false;
+      p.timeBoostReady = false;
+    }
+  }
+  if (state.phase !== 'playing') return;
+  if (input.pulseTap && p.pulseCd <= 0 && !puzzle) executeAstrolabePulse(state);
+  if (!puzzle) {
+    Builds.stepBuild(state, worldDt);
+    updateArena(
+      state,
+      worldDt,
+      () => hurtPlayer(state),
+      (e, d) => damageEnemy(state, e, d, false, 'domino', 1),
+    );
+    if (state.chamberKind === 'storm') {
+      state.storm = Math.min(1, state.chamberElapsed / 28);
+      if (state.chamberElapsed > 2 && Math.hypot(p.x - 640, p.y - 380) > 330 - state.storm * 200) hurtPlayer(state);
+    }
+  }
   // Hidden Rose Reliquaries pickup
   for (const sec of state.secrets) {
     if (sec.found) continue;
@@ -1896,7 +2450,8 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
   // Update Sentinels & Archon Bosses
   for (const e of state.enemies) {
     if (!e.alive) continue;
-    updateEnemy(state, e, worldDt);
+    if (puzzle) continue;
+    if (!e.isBoss) updateEnemy(state, e, worldDt);
     if (!e.alive) continue;
     if (Math.hypot(p.x - e.x, p.y - e.y) < p.radius + e.radius - 4) {
       hurtPlayer(state, 1);
@@ -1919,6 +2474,7 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
       let bestD = 640;
       for (const e of state.enemies) {
         if (!e.alive) continue;
+        if (pr.struck?.includes(e.id)) continue;
         const d = Math.hypot(e.x - pr.x, e.y - pr.y);
         if (d < bestD) {
           bestD = d;
@@ -1939,7 +2495,9 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
     if (pr.friendly) {
       for (const e of state.enemies) {
         if (!e.alive) continue;
+        if (pr.struck?.includes(e.id)) continue;
         if (Math.hypot(e.x - pr.x, e.y - pr.y) <= e.radius + pr.radius) {
+          (pr.struck ??= []).push(e.id);
           damageEnemy(state, e, pr.damage, pr.kind === 'reflected', pr.kind === 'reflected' ? 'reflect' : 'prism');
           if (pr.pierce > 0) {
             pr.pierce -= 1;
@@ -1952,8 +2510,27 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
     } else if (Math.hypot(p.x - pr.x, p.y - pr.y) <= p.radius + pr.radius) {
       pr.age = pr.maxAge + 1;
       hurtPlayer(state, pr.damage);
+    } else if (state.chamberKind === 'defence' && state.guard > 0 && Math.hypot(pr.x - 640, pr.y - 380) < 37) {
+      pr.age = pr.maxAge;
+      state.guard--;
+      addPopup(state, 640, 320, '−25 LUMINA', '#ff886b', 1.1);
     }
   }
+  if (p.aiming || p.sliceCd <= 0.05) {
+    const ray = computeRicochetRay(state, p.x, p.y, Math.cos(p.angle), Math.sin(p.angle));
+    p.previewRay = ray.segments;
+    const prev = state.perfect,
+      n = state.shotBanks;
+    state.perfect = p.charge >= 0.66 && p.charge <= 0.9;
+    state.shotBanks = ray.bankCount;
+    p.forecast = forecast(state, ray);
+    state.perfect = prev;
+    state.shotBanks = n;
+  } else {
+    p.previewRay = [];
+    p.forecast = emptyForecast();
+  }
+
   state.projectiles = state.projectiles.filter((pr) => pr.age < pr.maxAge);
 
   // Age visual FX
@@ -1977,11 +2554,22 @@ export function stepGame(state: PrismkeepState, input: InputState, rawDt = FIXED
 
   // Check Chamber Clear!
   if (state.phase === 'playing' && state.enemies.every((e) => !e.alive)) {
+    if (state.wave < state.waves) {
+      state.wave++;
+      state.projectiles = state.projectiles.filter((pr) => pr.friendly);
+      spawnSentinelsForChamber(state);
+      state.enzoLine = state.wave === 2 ? 'Fresh glass, straight from the kiln!' : 'Last wave. I can see the door.';
+      state.enzoLineTimer = 1.8;
+      return;
+    }
     const wasBoss = state.chamberKind === 'boss';
+    if (state.chamberKind === 'storm') state.rerolls++;
+    if (state.chamberKind === 'defence') state.runLumina += state.guard * 25;
+    state.wager = false;
     state.runScore += wasBoss ? 1150 : 290;
     addEvent(state, { type: 'chamber_clear', x: p.x, y: p.y, intensity: 1.2 });
 
-    if (wasBoss && state.sanctumIndex === SANCTUMS.length - 1) {
+    if (wasBoss && (state.mode === 'hunt' || state.sanctumIndex === SANCTUMS.length - 1)) {
       finalizeRun(state, true);
       return;
     }
