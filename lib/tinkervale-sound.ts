@@ -64,6 +64,12 @@ export class TinkervaleAudio {
         case 'bash':
           this.tone(240, 0.11, 'triangle', 0.08, 120);
           break;
+        case 'key_spark':
+          this.tone(740, 0.12, 'triangle', 0.065, 1180);
+          break;
+        case 'swap':
+          this.tone(587.33, 0.11, 'sine', 0.06, 880);
+          break;
         case 'spring':
           this.tone(210, 0.2, 'sine', 0.075, 590);
           break;

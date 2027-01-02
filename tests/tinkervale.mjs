@@ -25,6 +25,7 @@ import {
   serializeSave,
   startNewRun,
   stepGame,
+  switchActivePartner,
 } from '../.checks/tinkervale-game.js';
 import { emptyInput } from '../.checks/tinkervale-bot.js';
 
@@ -84,8 +85,8 @@ startNewRun(g2, { mode: 'standard', seed: 16603 });
 g2.cogs = 300;
 placeOrUpgradeContraption(g2, 1, 'saw');
 g2.contraptions[0].overclockTimer = 0;
-g2.player.x = g2.contraptions[0].x - 30;
-g2.player.y = g2.contraptions[0].y;
+g2.dora.x = g2.contraptions[0].x - 30;
+g2.dora.y = g2.contraptions[0].y;
 stepGame(g2, { ...emptyInput(), bashTap: true }, FIXED_DT);
 assert.ok(g2.contraptions[0].overclockTimer > 4.0, 'Mallet bash near contraption triggers Overclock');
 assert.ok(g2.overclocksRun >= 1);
@@ -136,7 +137,7 @@ const g5 = createGameState(16606);
 startNewRun(g5, { mode: 'standard', seed: 16606 });
 g5.cogs = 500;
 placeOrUpgradeContraption(g5, 1, 'resin');
-placeOrUpgradeContraption(g5, 2, 'tesla');
+placeOrUpgradeContraption(g5, 0, 'tesla');
 let sawLightning = false;
 for (let i = 0; i < 60 * 14; i++) {
   stepGame(g5, emptyInput(), FIXED_DT);
@@ -231,4 +232,23 @@ const tBefore = g10.elapsed;
 stepGame(g10, { ...emptyInput(), moveX: 1, bashTap: true }, FIXED_DT);
 assert.equal(g10.elapsed, tBefore, 'paused state freezes simulation');
 
-console.log('Tinkervale deterministic engine tests passed (14/14 groups).');
+// 15. Equal-Partner Co-Op: Tagging Dora <-> Enzo, Enzo Key-Spark & Super-Overclock, Autonomous Partner AI & Tandem Beam
+const g11 = createGameState(16612);
+startNewRun(g11, { mode: 'standard', seed: 16612 });
+assert.equal(g11.activePartner, 'dora');
+assert.equal(switchActivePartner(g11), 'enzo', 'switches lead to Enzo');
+g11.cogs = 200;
+placeOrUpgradeContraption(g11, 1, 'saw');
+g11.contraptions[0].overclockTimer = 0;
+g11.enzo.x = g11.contraptions[0].x + 40;
+g11.enzo.y = g11.contraptions[0].y;
+stepGame(g11, { ...emptyInput(), bashTap: true, aimX: 100, aimY: 200 }, FIXED_DT);
+assert.ok(g11.projectiles.some((pr) => pr.kind === 'key_spark'), 'Enzo fires piercing Wind-Up Key-Spark bolt');
+assert.ok(g11.contraptions[0].overclockTimer > 7.0, 'Enzo triggers extended Super-Overclock');
+const doraStartX = g11.dora.x;
+for (let i = 0; i < 90; i++) stepGame(g11, emptyInput(), FIXED_DT);
+assert.notEqual(g11.dora.x, doraStartX, 'Autonomous Dora actively moves to support Enzo');
+stepGame(g11, { ...emptyInput(), pulseTap: true }, FIXED_DT);
+assert.ok(g11.arcs.length >= 1, 'Tandem Carillon Pulse links Dora & Enzo with golden duet arc');
+
+console.log('Tinkervale deterministic engine tests passed (15/15 groups).');

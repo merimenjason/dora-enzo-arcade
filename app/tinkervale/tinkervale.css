@@ -157,6 +157,51 @@
   color: #dcffef;
 }
 
+.tv-partner-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.tv-partner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(230, 179, 85, 0.35);
+  background: rgba(24, 16, 11, 0.9);
+  color: #d9c5ae;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.1s ease;
+}
+
+.tv-partner-pill:hover {
+  transform: translateY(-1px);
+  border-color: #ffe378;
+}
+
+.tv-partner-pill.lead-dora {
+  border-color: #ffe378;
+  background: rgba(168, 108, 24, 0.38);
+  color: #fff6d4;
+}
+
+.tv-partner-pill.lead-enzo {
+  border-color: #52e69c;
+  background: rgba(28, 106, 74, 0.45);
+  color: #dcffef;
+}
+
+.tv-partner-ava {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
 .tv-bar-track {
   height: 11px;
   border-radius: 999px;

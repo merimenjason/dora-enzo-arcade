@@ -34,15 +34,22 @@ const built = await page.evaluate(() => {
   api.place(1, 'spring');
   api.place(2, 'saw');
   api.step(12, { bashTap: true, pulseTap: true });
+  const afterSwap = api.switchPartner();
+  api.step(6, { bashTap: true });
   return {
     contraptions: api.state.contraptions.length,
     phase: api.state.phase,
     pulseCd: api.state.player.pulseCd,
+    afterSwap,
   };
 });
 assert.equal(built.phase, 'playing');
 assert.equal(built.contraptions, 2, 'placed Spring-Flipper and Spin-Saw cleanly');
-assert.ok(built.pulseCd > 0, 'Wind-Up Pulse fired cleanly');
+assert.ok(built.pulseCd > 0, 'Tandem Carillon Pulse fired cleanly');
+assert.equal(built.afterSwap, 'enzo', 'switches equal lead cleanly to Enzo');
+await page.keyboard.press('Tab');
+const backToDora = await page.evaluate(() => window.__tinkervale().state.activePartner);
+assert.equal(backToDora, 'dora', 'Tab hotkey swaps lead back to Dora');
 
 // Pause & Resume via keyboard
 await page.keyboard.press('p');

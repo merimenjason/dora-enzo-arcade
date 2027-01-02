@@ -32,6 +32,7 @@ export const SAVE_KEY = 'tinkervale-v1';
 export const WAVES_PER_DIORAMA = 3; // Wave 1 Skirmish, Wave 2 Mixed Assault, Wave 3 Colossal Wind-Up Boss!
 
 export type RunMode = 'standard' | 'daily' | 'endless';
+export type PartnerId = 'dora' | 'enzo';
 export type GamePhase =
   | 'title'
   | 'workshop'
@@ -47,12 +48,13 @@ export interface InputState {
   moveY: number;
   aimX: number | null;
   aimY: number | null;
-  bashTap: boolean; // Left-Click / Space: Dora's Mallet Bash + Overclock nearby contraption
-  pulseTap: boolean; // E / Right-Click: Enzo's Wind-Up Magnet-Pulse + Synchronized Volley
-  placePadId: number | null; // Clicking a brass socket pad (builds selected contraption OR upgrades/overclocks existing!)
-  placeAtNearest: boolean; // F key: build/upgrade at nearest socket pad to Dora
+  bashTap: boolean; // Left-Click / Space: Active partner primary (Dora Mallet Bash OR Enzo Key-Spark & Super-Overclock!)
+  pulseTap: boolean; // E / Right-Click: Shared Dora & Enzo Tandem Carillon Pulse!
+  switchPartner?: boolean; // Tab / C: Instantly swap lead control between Dora and Enzo!
+  placePadId: number | null; // Clicking a brass socket pad (builds selected contraption OR upgrades existing!)
+  placeAtNearest: boolean; // F key: build/upgrade at nearest socket pad to active partner
   selectContraption: ContraptionId | null; // 1..6 hotkey
-  sellPadId: number | null; // Optional salvage/refund (70% Cogs)
+  sellPadId: number | null; // Optional salvage/refund (72% Cogs)
 }
 
 export interface ContraptionEntity {
@@ -110,7 +112,7 @@ export interface InvaderEntity {
 
 export interface ProjectileEntity {
   id: number;
-  kind: 'mortar' | 'cannon' | 'saw_disc' | 'resin_glob' | 'ember_mine';
+  kind: 'mortar' | 'cannon' | 'saw_disc' | 'resin_glob' | 'ember_mine' | 'key_spark';
   x: number;
   y: number;
   vx: number;
@@ -199,6 +201,20 @@ export interface WaveSpawnEntry {
   delay: number;
 }
 
+export interface PartnerActor {
+  id: PartnerId;
+  name: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  radius: number;
+  actionCd: number;
+  hitFlash: number;
+  orbitAngle: number;
+}
+
 export interface PlayerState {
   x: number;
   y: number;
@@ -219,6 +235,8 @@ export interface PlayerState {
 export interface TinkerEvent {
   type:
     | 'bash'
+    | 'key_spark'
+    | 'swap'
     | 'overclock'
     | 'pulse'
     | 'place'
@@ -287,8 +305,13 @@ export interface TinkervaleState {
   maxHearthHp: number;
   runScore: number;
   selectedContraption: ContraptionId;
-  // Entities
-  player: PlayerState;
+  // Equal Co-Op Partners (Dora & Enzo!)
+  activePartner: PartnerId;
+  dora: PartnerActor;
+  enzo: PartnerActor;
+  player: PlayerState; // Mirrors active partner position + shared combo/pulse meters
+  partnerSpeaker: 'dora' | 'enzo' | 'duo';
+  playerEngaged: boolean;
   contraptions: ContraptionEntity[];
   invaders: InvaderEntity[];
   spawnQueue: WaveSpawnEntry[];
@@ -628,8 +651,21 @@ function setupDiorama(state: TinkervaleState, dioramaIdx: number, resetContrapti
   state.pickups = [];
   state.popups = [];
 
-  state.player.x = WORLD_W * 0.52;
-  state.player.y = WORLD_H * 0.52;
+  state.dora.x = WORLD_W * 0.48;
+  state.dora.y = WORLD_H * 0.52;
+  state.dora.vx = 0;
+  state.dora.vy = 0;
+  state.dora.actionCd = 0;
+
+  state.enzo.x = WORLD_W * 0.57;
+  state.enzo.y = WORLD_H * 0.52;
+  state.enzo.vx = 0;
+  state.enzo.vy = 0;
+  state.enzo.actionCd = 0;
+
+  const lead = state.activePartner === 'dora' ? state.dora : state.enzo;
+  state.player.x = lead.x;
+  state.player.y = lead.y;
   state.player.vx = 0;
   state.player.vy = 0;
   state.player.bashCd = 0;
@@ -661,8 +697,16 @@ function startWave(state: TinkervaleState): void {
   state.bannerTimer = 2.4;
 
   if (state.totalWaveNumber === 1) {
-    state.enzoLine = 'Click any glowing Brass Socket (or press 1–6 & F) to place Contraptions! Swing Mallet (Click/Space) near towers to Overclock!';
-    state.enzoLineTimer = 5.2;
+    state.partnerSpeaker = 'duo';
+    state.enzoLine = 'Press Tab/C anytime to swap between Dora (Mallet Knockback) & Enzo (Key-Spark + Super-Overclock)! Press E for Tandem Pulse!';
+    state.enzoLineTimer = 5.4;
+  } else {
+    state.partnerSpeaker = state.totalWaveNumber % 2 === 0 ? 'dora' : 'enzo';
+    state.enzoLine =
+      state.partnerSpeaker === 'dora'
+        ? 'I’ll hold the front cobblestones with my Spanner—crank up our traps, Enzo!'
+        : 'Every spring and coil is tuned to perfection—let’s make this diorama sing, Dora!';
+    state.enzoLineTimer = 3.8;
   }
 }
 
@@ -690,13 +734,40 @@ export function createGameState(seed = 166166, initialSave?: SaveData): Tinkerva
     maxHearthHp: maxHearth,
     runScore: 0,
     selectedContraption: 'spring',
-    player: {
-      x: WORLD_W * 0.52,
+    activePartner: 'dora',
+    dora: {
+      id: 'dora',
+      name: 'Dora',
+      x: WORLD_W * 0.48,
       y: WORLD_H * 0.52,
       vx: 0,
       vy: 0,
       angle: 0,
-      radius: 22,
+      radius: 21,
+      actionCd: 0,
+      hitFlash: 0,
+      orbitAngle: 0,
+    },
+    enzo: {
+      id: 'enzo',
+      name: 'Enzo',
+      x: WORLD_W * 0.57,
+      y: WORLD_H * 0.52,
+      vx: 0,
+      vy: 0,
+      angle: Math.PI,
+      radius: 21,
+      actionCd: 0,
+      hitFlash: 0,
+      orbitAngle: Math.PI,
+    },
+    player: {
+      x: WORLD_W * 0.48,
+      y: WORLD_H * 0.52,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      radius: 21,
       bashCd: 0,
       pulseCd: 0,
       pulseMaxCd: 6.5,
@@ -706,6 +777,8 @@ export function createGameState(seed = 166166, initialSave?: SaveData): Tinkerva
       combo: 0,
       comboTimer: 0,
     },
+    partnerSpeaker: 'duo',
+    playerEngaged: false,
     contraptions: [],
     invaders: [],
     spawnQueue: [],
@@ -760,6 +833,8 @@ export function startNewRun(
   state.dominoBowlsRun = 0;
   state.overclocksRun = 0;
   state.bestComboRun = 0;
+  state.activePartner = 'dora';
+  state.playerEngaged = false;
   state.events = [];
 
   if (mode === 'daily') {
@@ -1413,40 +1488,76 @@ function triggerContraption(state: TinkervaleState, c: ContraptionEntity, forced
   return true;
 }
 
-function performMalletBash(state: TinkervaleState): void {
-  const p = state.player;
-  if (p.bashCd > 0) return;
-  p.bashCd = 0.36;
+function pointToSegDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-4) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+export function switchActivePartner(state: TinkervaleState): PartnerId {
+  state.activePartner = state.activePartner === 'dora' ? 'enzo' : 'dora';
+  const lead = state.activePartner === 'dora' ? state.dora : state.enzo;
+  state.player.x = lead.x;
+  state.player.y = lead.y;
+  state.player.vx = lead.vx;
+  state.player.vy = lead.vy;
+  state.player.angle = lead.angle;
+  state.player.bashCd = lead.actionCd;
+  addRing(state, lead.x, lead.y, 58, state.activePartner === 'dora' ? '#ffe378' : '#52e69c', 0.34);
+  addPopup(
+    state,
+    lead.x,
+    lead.y - 30,
+    state.activePartner === 'dora' ? '🔧 LEAD: DORA!' : '🔑 LEAD: ENZO!',
+    state.activePartner === 'dora' ? '#ffe378' : '#52e69c',
+    1.08
+  );
+  state.partnerSpeaker = state.activePartner;
+  state.enzoLine =
+    state.activePartner === 'dora'
+      ? 'Taking point! Enzo, keep our contraptions super-overclocked while I punt them back!'
+      : 'Clockwork Key at the ready! Dora, hold the lane while I supercharge every trap!';
+  state.enzoLineTimer = 3.2;
+  pushEvent(state, { type: 'swap', x: lead.x, y: lead.y, intensity: 0.9 });
+  return state.activePartner;
+}
+
+function performDoraBash(state: TinkervaleState, actor: PartnerActor, autonomous = false): void {
+  if (actor.actionCd > 0) return;
+  actor.actionCd = autonomous ? 0.92 : 0.36;
 
   const kit = kitById(state.kit);
   const malletUp = 1 + state.save.upgrades.mallet * 0.15;
   const coilBonus = hasBp(state, 'coil-mallet') ? 1.35 : 1.0;
-  const dmg = 34 * kit.malletMult * malletUp * coilBonus;
+  const dmg = 34 * kit.malletMult * malletUp * coilBonus * (autonomous ? 0.72 : 1.0);
   const kbForce = 195 * malletUp * (hasBp(state, 'coil-mallet') ? 1.3 : 1.0);
   const reach = 108;
 
   state.swings.push({
-    x: p.x,
-    y: p.y,
-    angle: p.angle,
+    x: actor.x,
+    y: actor.y,
+    angle: actor.angle,
     radius: reach,
     age: 0,
     maxAge: 0.22,
     color: hasBp(state, 'hearth-cinders') ? '#ff7a45' : '#ffe378',
   });
-  pushEvent(state, { type: 'bash', x: p.x, y: p.y, intensity: 0.9 });
+  pushEvent(state, { type: 'bash', x: actor.x, y: actor.y, intensity: autonomous ? 0.55 : 0.9 });
 
-  // 1. Overclock & un-jam any Contraption near Dora!
-  const ocDur = (5.5 + (hasBp(state, 'coil-mallet') ? 2.0 : 0)) * (1 + state.save.upgrades.overclock * 0.18);
+  // 1. Overclock & un-jam any Contraption adjacent to Dora
+  const ocDur = (5.2 + (hasBp(state, 'coil-mallet') ? 2.0 : 0)) * (1 + state.save.upgrades.overclock * 0.18);
   for (const c of state.contraptions) {
-    if (Math.hypot(c.x - p.x, c.y - p.y) <= 110) {
+    if (Math.hypot(c.x - actor.x, c.y - actor.y) <= 105) {
       c.overclockTimer = Math.max(c.overclockTimer, ocDur);
       c.jamTimer = 0;
       c.cd = Math.min(c.cd, 0.08);
       state.overclocksRun += 1;
-      addRing(state, c.x, c.y, 58, '#52e69c', 0.32);
-      addPopup(state, c.x, c.y - 26, '⚡ OVERCLOCK!', '#52e69c', 0.98);
-      pushEvent(state, { type: 'overclock', x: c.x, y: c.y, intensity: 0.85 });
+      addRing(state, c.x, c.y, 56, '#ffe378', 0.3);
+      if (!autonomous) addPopup(state, c.x, c.y - 26, '⚡ OVERCLOCK!', '#ffe378', 0.95);
+      pushEvent(state, { type: 'overclock', x: c.x, y: c.y, intensity: 0.8 });
     }
   }
 
@@ -1455,49 +1566,107 @@ function performMalletBash(state: TinkervaleState): void {
   let zappedFirst: InvaderEntity | null = null;
   for (const inv of snap) {
     if (!inv.alive) continue;
-    const dx = inv.x - p.x;
-    const dy = inv.y - p.y;
+    const dx = inv.x - actor.x;
+    const dy = inv.y - actor.y;
     const dist = Math.hypot(dx, dy);
     if (dist > reach + inv.radius) continue;
     const angTo = Math.atan2(dy, dx);
-    let diff = angTo - p.angle;
+    let diff = angTo - actor.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 1.25 || dist < 44) {
-      // Launch backward along lane if possible, else along mallet swing vector!
       const lane = state.diorama.lanes[inv.laneIndex % state.diorama.lanes.length];
       const prevWp = lane[Math.max(0, inv.waypointIndex - 1)];
-      const px = prevWp.x - inv.x + Math.cos(p.angle) * 60;
-      const py = prevWp.y - inv.y + Math.sin(p.angle) * 60;
+      const px = prevWp.x - inv.x + Math.cos(actor.angle) * 60;
+      const py = prevWp.y - inv.y + Math.sin(actor.angle) * 60;
       launchInvader(state, inv, px, py, kbForce);
       damageInvader(state, inv, dmg, { damageType: 'mallet', ignoreArmor: true });
       if (hasBp(state, 'hearth-cinders')) {
         inv.burnTimer = Math.max(inv.burnTimer, 3.0);
         inv.burnDps = Math.max(inv.burnDps, 14);
-        damageInvader(state, inv, 26, { damageType: 'fire', depth: 1 });
+        damageInvader(state, inv, 24, { damageType: 'fire', depth: 1 });
       }
       if (!zappedFirst) zappedFirst = inv;
-      state.cameraShake = Math.max(state.cameraShake, 4.5);
+      if (!autonomous) state.cameraShake = Math.max(state.cameraShake, 4.2);
     }
   }
 
   if (zappedFirst && hasBp(state, 'static-spanner')) {
-    fireChainLightning(state, p.x, p.y, zappedFirst, 22, 3);
+    fireChainLightning(state, actor.x, actor.y, zappedFirst, 22, 3);
   }
 }
 
-function performWindUpPulse(state: TinkervaleState): void {
+function performEnzoKeySpark(state: TinkervaleState, actor: PartnerActor, autonomous = false): void {
+  if (actor.actionCd > 0) return;
+  actor.actionCd = autonomous ? 0.96 : 0.36;
+
+  const kit = kitById(state.kit);
+  const malletUp = 1 + state.save.upgrades.mallet * 0.15;
+  const coilBonus = hasBp(state, 'coil-mallet') ? 1.35 : 1.0;
+  const boltDmg = 30 * kit.malletMult * malletUp * coilBonus * (autonomous ? 0.72 : 1.0);
+
+  // 1. Fire Enzo's piercing Golden Wind-Up Key-Spark Bolt!
+  const spd = 640;
+  if (state.projectiles.length >= 96) state.projectiles.shift();
+  state.projectiles.push({
+    id: state.nextId++,
+    kind: 'key_spark',
+    x: actor.x + Math.cos(actor.angle) * 18,
+    y: actor.y + Math.sin(actor.angle) * 18,
+    vx: Math.cos(actor.angle) * spd,
+    vy: Math.sin(actor.angle) * spd,
+    startX: actor.x,
+    startY: actor.y,
+    targetX: actor.x + Math.cos(actor.angle) * 340,
+    targetY: actor.y + Math.sin(actor.angle) * 340,
+    radius: 11,
+    damage: boltDmg,
+    splashRadius: 0,
+    pierce: 3,
+    hitIds: [],
+    age: 0,
+    maxAge: 0.62,
+    color: '#52e69c',
+    alive: true,
+  });
+  pushEvent(state, { type: 'key_spark', x: actor.x, y: actor.y, intensity: autonomous ? 0.5 : 0.85 });
+
+  // 2. Enzo's Master Clockwork Crank: Super-Overclocks (+40% longer!) every contraption within 155px!
+  const ocDur = (7.4 + (hasBp(state, 'coil-mallet') ? 2.4 : 0)) * (1 + state.save.upgrades.overclock * 0.18);
+  let cranked = false;
+  for (const c of state.contraptions) {
+    if (Math.hypot(c.x - actor.x, c.y - actor.y) <= 155) {
+      c.overclockTimer = Math.max(c.overclockTimer, ocDur);
+      c.jamTimer = 0;
+      c.cd = Math.min(c.cd, 0.04);
+      state.overclocksRun += 1;
+      cranked = true;
+      addRing(state, c.x, c.y, 64, '#52e69c', 0.34);
+      if (!autonomous) addPopup(state, c.x, c.y - 26, '🔑 SUPER-OVERCLOCK!', '#52e69c', 1.0);
+      pushEvent(state, { type: 'overclock', x: c.x, y: c.y, intensity: 0.9 });
+    }
+  }
+  if (cranked) addRing(state, actor.x, actor.y, 125, '#52e69c', 0.3);
+}
+
+function performTandemPulse(state: TinkervaleState): void {
   const p = state.player;
   if (p.pulseCd > 0) return;
   const cdBase = hasBp(state, 'overvolt-chime') ? p.pulseMaxCd * 0.72 : p.pulseMaxCd;
   p.pulseCd = cdBase;
 
   const kit = kitById(state.kit);
-  const radius = 290 * kit.pulseRadiusMult;
-  addRing(state, p.x, p.y, radius, '#52e69c', 0.55);
-  addPopup(state, p.x, p.y - 34, '🔑 WIND-UP PULSE!', '#52e69c', 1.18);
-  state.cameraShake = Math.max(state.cameraShake, 7);
-  pushEvent(state, { type: 'pulse', x: p.x, y: p.y, intensity: 1.3 });
+  const radius = 260 * kit.pulseRadiusMult;
+  const dora = state.dora;
+  const enzo = state.enzo;
+
+  // Synchronized Dual Shockwave Rings from BOTH Dora AND Enzo + Golden Tandem Duet Beam between them!
+  addRing(state, dora.x, dora.y, radius, '#ffe378', 0.55);
+  addRing(state, enzo.x, enzo.y, radius, '#52e69c', 0.55);
+  addArc(state, [{ x: dora.x, y: dora.y }, { x: enzo.x, y: enzo.y }], '#ffe378', 6.5, 0.48);
+  addPopup(state, (dora.x + enzo.x) / 2, (dora.y + enzo.y) / 2 - 34, '🔧🔑 TANDEM CARILLON!', '#ffe378', 1.24);
+  state.cameraShake = Math.max(state.cameraShake, 7.5);
+  pushEvent(state, { type: 'pulse', x: (dora.x + enzo.x) / 2, y: (dora.y + enzo.y) / 2, intensity: 1.35 });
 
   // 1. Auto-collect EVERY Cog pickup on the entire tabletop!
   for (const pk of state.pickups) {
@@ -1507,11 +1676,13 @@ function performWindUpPulse(state: TinkervaleState): void {
     }
   }
 
-  // 2. Overclock & trigger a synchronized volley from nearby contraptions (ALL contraptions with Grand Carillon!)
-  const ocDur = 6.0 * (1 + state.save.upgrades.overclock * 0.18);
+  // 2. Overclock & trigger synchronized volley from contraptions near EITHER Dora OR Enzo (ALL with Grand Carillon!)
+  const ocDur = 6.5 * (1 + state.save.upgrades.overclock * 0.18);
   const grandCarillon = hasMasterwork(state, 'grand-carillon');
   for (const c of state.contraptions) {
-    if (grandCarillon || Math.hypot(c.x - p.x, c.y - p.y) <= radius) {
+    const nearEither =
+      Math.hypot(c.x - dora.x, c.y - dora.y) <= radius || Math.hypot(c.x - enzo.x, c.y - enzo.y) <= radius;
+    if (grandCarillon || nearEither) {
       c.overclockTimer = Math.max(c.overclockTimer, ocDur);
       c.jamTimer = 0;
       triggerContraption(state, c, true);
@@ -1522,17 +1693,99 @@ function performWindUpPulse(state: TinkervaleState): void {
     }
   }
 
-  // 3. Slow & shock invaders inside pulse ring!
+  // 3. Slow & shock invaders inside EITHER ring OR caught along the Golden Tandem Beam connecting Dora & Enzo!
   const snap = state.invaders.slice();
   for (const inv of snap) {
     if (!inv.alive) continue;
-    if (Math.hypot(inv.x - p.x, inv.y - p.y) <= radius + inv.radius) {
-      inv.slowTimer = Math.max(inv.slowTimer, 2.6);
+    const inRings =
+      Math.hypot(inv.x - dora.x, inv.y - dora.y) <= radius + inv.radius ||
+      Math.hypot(inv.x - enzo.x, inv.y - enzo.y) <= radius + inv.radius;
+    const inBeam = pointToSegDist(inv.x, inv.y, dora.x, dora.y, enzo.x, enzo.y) <= 38 + inv.radius;
+    if (inRings || inBeam) {
+      inv.slowTimer = Math.max(inv.slowTimer, 2.8);
       inv.slowFactor = Math.max(inv.slowFactor, 0.45);
-      if (hasBp(state, 'overvolt-chime')) {
-        damageInvader(state, inv, 34, { damageType: 'electric', ignoreArmor: true });
+      if (inBeam || hasBp(state, 'overvolt-chime')) {
+        damageInvader(state, inv, inBeam ? 44 : 34, { damageType: 'electric', ignoreArmor: true });
       }
     }
+  }
+}
+
+function stepAutonomousPartner(state: TinkervaleState, dt: number): void {
+  // Autonomous co-op partner springs into action once the player moves, acts, or builds a contraption
+  // (keeps idle-test integrity strict while making live co-op feel vibrant and heroic!)
+  const partner = state.activePartner === 'dora' ? state.enzo : state.dora;
+  const lead = state.activePartner === 'dora' ? state.dora : state.enzo;
+  if (!state.playerEngaged && state.contraptions.length === 0) {
+    partner.vx = 0;
+    partner.vy = 0;
+    return;
+  }
+
+  const moveSpd = 235 * (hasBp(state, 'salvage-magnet') ? 1.18 : 1.0);
+  let tx = lead.x + (partner.id === 'enzo' ? 76 : -76);
+  let ty = lead.y + 18;
+
+  if (partner.id === 'enzo') {
+    // Enzo Co-Op AI: prioritize jammed/un-overclocked contraptions, then loose Cogs, then snipe invaders!
+    const jammed = state.contraptions.find((c) => c.jamTimer > 0);
+    const needsCrank = jammed ?? state.contraptions.find((c) => c.overclockTimer < 1.6);
+    const nearestCog = state.pickups.find((pk) => !pk.collected);
+    const leadInv = state.invaders.find((e) => e.alive);
+
+    if (needsCrank) {
+      tx = needsCrank.x + 28;
+      ty = needsCrank.y + 18;
+      if (Math.hypot(needsCrank.x - partner.x, needsCrank.y - partner.y) <= 135 && partner.actionCd <= 0) {
+        if (leadInv) partner.angle = Math.atan2(leadInv.y - partner.y, leadInv.x - partner.x);
+        performEnzoKeySpark(state, partner, true);
+      }
+    } else if (nearestCog) {
+      tx = nearestCog.x;
+      ty = nearestCog.y;
+    } else if (leadInv) {
+      tx = Math.max(ARENA_LEFT + 70, Math.min(ARENA_RIGHT - 70, leadInv.x + 140));
+      ty = Math.max(ARENA_TOP + 60, Math.min(ARENA_BOTTOM - 60, leadInv.y));
+    }
+
+    if (leadInv && partner.actionCd <= 0 && Math.hypot(leadInv.x - partner.x, leadInv.y - partner.y) <= 320) {
+      partner.angle = Math.atan2(leadInv.y - partner.y, leadInv.x - partner.x);
+      performEnzoKeySpark(state, partner, true);
+    }
+  } else {
+    // Dora Co-Op AI: actively intercept lead invader / Boss on the cobblestone lane and knock them into traps!
+    let threat: InvaderEntity | null = null;
+    let bestScore = -1;
+    for (const inv of state.invaders) {
+      if (!inv.alive) continue;
+      const sc = inv.waypointIndex * 400 + (inv.isBoss ? 1200 : 0);
+      if (sc > bestScore) {
+        bestScore = sc;
+        threat = inv;
+      }
+    }
+    if (threat) {
+      tx = threat.x + 48;
+      ty = threat.y;
+      partner.angle = Math.atan2(threat.y - partner.y, threat.x - partner.x);
+      if (Math.hypot(threat.x - partner.x, threat.y - partner.y) <= 104 && partner.actionCd <= 0) {
+        performDoraBash(state, partner, true);
+      }
+    }
+  }
+
+  const dx = tx - partner.x;
+  const dy = ty - partner.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 14) {
+    partner.vx = (dx / dist) * moveSpd;
+    partner.vy = (dy / dist) * moveSpd;
+    partner.x = Math.max(ARENA_LEFT + partner.radius, Math.min(ARENA_RIGHT - partner.radius, partner.x + partner.vx * dt));
+    partner.y = Math.max(ARENA_TOP + partner.radius, Math.min(ARENA_BOTTOM - partner.radius, partner.y + partner.vy * dt));
+    if (Math.abs(partner.vx) > 20) partner.angle = Math.atan2(partner.vy, partner.vx);
+  } else {
+    partner.vx = 0;
+    partner.vy = 0;
   }
 }
 
@@ -1551,47 +1804,63 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
   if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
   if (state.enzoLineTimer > 0) state.enzoLineTimer = Math.max(0, state.enzoLineTimer - dt);
 
-  // Hotkey contraption selection & placement/sale inputs
+  // Hotkey contraption selection, partner switch & placement/sale inputs
   if (input.selectContraption) state.selectedContraption = input.selectContraption;
   if (input.sellPadId !== null) sellContraption(state, input.sellPadId);
-  if (input.placePadId !== null) placeOrUpgradeContraption(state, input.placePadId);
+  if (input.placePadId !== null) {
+    state.playerEngaged = true;
+    placeOrUpgradeContraption(state, input.placePadId);
+  }
+  if (input.switchPartner) {
+    state.playerEngaged = true;
+    switchActivePartner(state);
+  }
 
   const p = state.player;
-  p.bashCd = Math.max(0, p.bashCd - dt);
+  state.dora.actionCd = Math.max(0, state.dora.actionCd - dt);
+  state.enzo.actionCd = Math.max(0, state.enzo.actionCd - dt);
+  state.dora.hitFlash = Math.max(0, state.dora.hitFlash - dt);
+  state.enzo.hitFlash = Math.max(0, state.enzo.hitFlash - dt);
+  state.dora.orbitAngle += dt * 4.4;
+  state.enzo.orbitAngle += dt * 4.4;
   p.pulseCd = Math.max(0, p.pulseCd - dt);
-  p.hitFlash = Math.max(0, p.hitFlash - dt);
   p.orbitAngle += dt * 4.4;
   if (p.comboTimer > 0) {
     p.comboTimer -= dt;
     if (p.comboTimer <= 0) p.combo = 0;
   }
 
-  // Player Movement (snappy tabletop sprint!)
+  const lead = state.activePartner === 'dora' ? state.dora : state.enzo;
+
+  // Active Partner Movement (snappy tabletop sprint!)
   const moveSpeed = 305 * (hasBp(state, 'salvage-magnet') ? 1.22 : 1.0);
   let mx = input.moveX;
   let my = input.moveY;
   const mlen = Math.hypot(mx, my);
+  if (mlen > 0.05 || input.bashTap || input.pulseTap || input.placeAtNearest) {
+    state.playerEngaged = true;
+  }
   if (mlen > 1) {
     mx /= mlen;
     my /= mlen;
   }
-  p.vx = mx * moveSpeed;
-  p.vy = my * moveSpeed;
-  p.x = Math.max(ARENA_LEFT + p.radius, Math.min(ARENA_RIGHT - p.radius, p.x + p.vx * dt));
-  p.y = Math.max(ARENA_TOP + p.radius, Math.min(ARENA_BOTTOM - p.radius, p.y + p.vy * dt));
+  lead.vx = mx * moveSpeed;
+  lead.vy = my * moveSpeed;
+  lead.x = Math.max(ARENA_LEFT + lead.radius, Math.min(ARENA_RIGHT - lead.radius, lead.x + lead.vx * dt));
+  lead.y = Math.max(ARENA_TOP + lead.radius, Math.min(ARENA_BOTTOM - lead.radius, lead.y + lead.vy * dt));
 
   if (input.aimX !== null && input.aimY !== null) {
-    p.angle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+    lead.angle = Math.atan2(input.aimY - lead.y, input.aimX - lead.x);
   } else if (mlen > 0.15) {
-    p.angle = Math.atan2(my, mx);
+    lead.angle = Math.atan2(my, mx);
   }
 
-  // F key: build/upgrade at nearest socket pad within 140px of Dora
+  // F key: build/upgrade at nearest socket pad within 155px of active partner
   if (input.placeAtNearest) {
     let bestPad = -1;
     let bestD = 155;
     for (const sock of state.diorama.sockets) {
-      const d = Math.hypot(sock.x - p.x, sock.y - p.y);
+      const d = Math.hypot(sock.x - lead.x, sock.y - lead.y);
       if (d < bestD) {
         bestD = d;
         bestPad = sock.id;
@@ -1600,16 +1869,34 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
     if (bestPad >= 0) placeOrUpgradeContraption(state, bestPad);
   }
 
-  if (input.bashTap) performMalletBash(state);
-  if (input.pulseTap) performWindUpPulse(state);
+  if (input.bashTap) {
+    if (state.activePartner === 'dora') performDoraBash(state, state.dora, false);
+    else performEnzoKeySpark(state, state.enzo, false);
+  }
+  if (input.pulseTap) performTandemPulse(state);
 
-  // Orbiting Saw-Escort blueprint
+  // Step Autonomous Equal Partner AI!
+  stepAutonomousPartner(state, dt);
+
+  // Keep player mirror synced to lead partner
+  p.x = lead.x;
+  p.y = lead.y;
+  p.vx = lead.vx;
+  p.vy = lead.vy;
+  p.angle = lead.angle;
+  p.bashCd = lead.actionCd;
+  p.hitFlash = lead.hitFlash;
+
+  // Orbiting Saw-Escort blueprint: 1 orbiting saw on Dora + 1 orbiting saw on Enzo!
   if (hasBp(state, 'orbiting-blades')) {
     const snap = state.invaders.slice();
-    for (let k = 0; k < 2; k++) {
-      const a = p.orbitAngle + k * Math.PI;
-      const bx = p.x + Math.cos(a) * 64;
-      const by = p.y + Math.sin(a) * 64;
+    const orbiters: [PartnerActor, number][] = [
+      [state.dora, state.dora.orbitAngle],
+      [state.enzo, state.enzo.orbitAngle],
+    ];
+    for (const [who, ang] of orbiters) {
+      const bx = who.x + Math.cos(ang) * 56;
+      const by = who.y + Math.sin(ang) * 56;
       for (const inv of snap) {
         if (!inv.alive || inv.hitFlash > 0.05) continue;
         if (Math.hypot(inv.x - bx, inv.y - by) <= 22 + inv.radius) {
@@ -1772,7 +2059,7 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
       }
       if (pr.age >= pr.maxAge) pr.alive = false;
     } else {
-      // Piercing Cannon Bolt & Pinball Saw-Disc
+      // Piercing Cannon Bolt, Enzo's Golden Key-Spark Bolt & Pinball Saw-Disc
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       const invSnap = state.invaders.slice();
@@ -1781,11 +2068,21 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
         if (Math.hypot(inv.x - pr.x, inv.y - pr.y) <= pr.radius + inv.radius) {
           pr.hitIds.push(inv.id);
           damageInvader(state, inv, pr.damage, {
-            damageType: pr.kind === 'cannon' ? 'cannon' : 'saw',
-            ignoreArmor: pr.kind === 'cannon',
+            damageType: pr.kind === 'cannon' ? 'cannon' : pr.kind === 'key_spark' ? 'electric' : 'saw',
+            ignoreArmor: pr.kind === 'cannon' || pr.kind === 'key_spark',
           });
           if (pr.kind === 'cannon') {
             launchInvader(state, inv, pr.vx, pr.vy, 55);
+          } else if (pr.kind === 'key_spark') {
+            inv.slowTimer = Math.max(inv.slowTimer, 1.4);
+            inv.slowFactor = Math.max(inv.slowFactor, 0.35);
+            if (hasBp(state, 'hearth-cinders')) {
+              inv.burnTimer = Math.max(inv.burnTimer, 2.8);
+              inv.burnDps = Math.max(inv.burnDps, 14);
+            }
+            if (pr.hitIds.length === 1 && hasBp(state, 'static-spanner')) {
+              fireChainLightning(state, pr.x, pr.y, inv, 22, 3);
+            }
           }
           if (pr.pierce > 0) {
             pr.pierce -= 1;
@@ -1947,7 +2244,7 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
   }
   state.invaders = state.invaders.filter((e) => e.alive);
 
-  // Update Cog Pickups (magnetic pull toward Dora & Enzo!)
+  // Update Cog Pickups (magnetic pull toward BOTH Dora AND Enzo!)
   const magRadius = hasBp(state, 'salvage-magnet') ? 210 : 145;
   for (const pk of state.pickups) {
     if (pk.collected) continue;
@@ -1956,10 +2253,13 @@ export function stepGame(state: TinkervaleState, input: InputState, dt = FIXED_D
     pk.y += pk.vy * dt;
     pk.vx *= Math.exp(-5 * dt);
     pk.vy *= Math.exp(-5 * dt);
-    const dx = p.x - pk.x;
-    const dy = p.y - pk.y;
-    const dist = Math.hypot(dx, dy);
+    const dDora = Math.hypot(state.dora.x - pk.x, state.dora.y - pk.y);
+    const dEnzo = Math.hypot(state.enzo.x - pk.x, state.enzo.y - pk.y);
+    const collector = dDora <= dEnzo ? state.dora : state.enzo;
+    const dist = Math.min(dDora, dEnzo);
     if (dist < magRadius) {
+      const dx = collector.x - pk.x;
+      const dy = collector.y - pk.y;
       const pull = 360 * (1 - dist / magRadius) + 120;
       pk.x += (dx / (dist || 1)) * pull * dt;
       pk.y += (dy / (dist || 1)) * pull * dt;

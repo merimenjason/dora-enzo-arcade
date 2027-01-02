@@ -5,10 +5,12 @@ Handcrafted stop-motion miniature tabletop **Action-Contraption Defense** starri
 ## Play & Controls
 
 - **Move:** `WASD` or Arrow keys (virtual joystick on touch devices)
+- **Swap Equal Partners (`Dora ↔ Enzo`):** `Tab`, `C`, or click the Dora/Enzo portrait pill in the HUD (`⇄ TAG` on touch). Whichever partner you aren’t steering fights and supports autonomously on the tabletop!
+  - **Dora (Spanner Striker):** Left-Click / `Space` swings her **Brass Spanner-Mallet** to knock invaders backward into traps for **Domino Bowl** damage and Overclock nearby contraptions.
+  - **Enzo (Clockwork Master):** Left-Click / `Space` fires a piercing **Golden Wind-Up Key-Spark** bolt (ignores shields + slows) and **Super-Overclocks** (`+40%` longer duration + un-jams) every contraption within 155px.
 - **Select Contraption:** `1`–`6` hotkeys, `Q` to cycle, or click the bottom Contraption Toolbelt
 - **Build / Upgrade Contraption:** Click any glowing inlaid Brass Socket Pad on the diorama (or press `F` near a pad). Clicking an existing contraption upgrades it (`Tier I → II → III`); Shift-Click or Right-Click a placed contraption to salvage it for 72% Cogs
-- **Mallet Bash & Overclock:** Left-Click open floor or `Space` to swing Dora’s Brass Spanner-Mallet — knocks invaders backward into traps for **Domino Bowl** damage and **Overclocks** (`+65%` / `+90%` speed) every contraption near Dora
-- **Enzo’s Wind-Up Magnet-Pulse:** `E` or Right-Click open floor to magnet-collect every Brass Cog on the tabletop, slow nearby invaders, and fire a synchronized overclocked volley
+- **Tandem Carillon Pulse (`E` / Right-Click):** Both Dora and Enzo chime together — emitting synchronized shockwave rings from **both** partners connected by a golden **Tandem Duet Beam**, magnet-collecting every Brass Cog on the tabletop, and firing an overclocked volley
 - **Pause:** `P` or `Escape`
 
 ## Contraptions & Rube-Goldberg Combos

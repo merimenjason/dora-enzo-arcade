@@ -35,6 +35,8 @@ export class TinkervaleRenderer {
   private kitImgs: HTMLImageElement[] = [];
   private foeImgs: HTMLImageElement[] = [];
   private bossImgs: HTMLImageElement[] = [];
+  private doraImg: HTMLImageElement;
+  private enzoImg: HTMLImageElement;
   private debris: DebrisShard[] = [];
   private time = 0;
 
@@ -53,10 +55,12 @@ export class TinkervaleRenderer {
     for (let i = 0; i < 9; i++) this.kitImgs.push(load(`/art/tinkervale/kit-${i}.webp`));
     for (let i = 0; i < 9; i++) this.foeImgs.push(load(`/art/tinkervale/foe-${i}.webp`));
     for (let i = 0; i < 4; i++) this.bossImgs.push(load(`/art/tinkervale/boss-${i}.webp`));
+    this.doraImg = load('/art/tinkervale/dora.webp');
+    this.enzoImg = load('/art/tinkervale/enzo.webp');
   }
 
   public allSpritesLoaded(): boolean {
-    const all = [...this.dioramaImgs, ...this.kitImgs, ...this.foeImgs, ...this.bossImgs];
+    const all = [...this.dioramaImgs, ...this.kitImgs, ...this.foeImgs, ...this.bossImgs, this.doraImg, this.enzoImg];
     return all.every((img) => img.complete && img.naturalWidth > 0);
   }
 
@@ -474,17 +478,19 @@ export class TinkervaleRenderer {
       }
     }
 
-    // 11. Dora & Enzo Tinker Duo (kit-0) + Orbiting Saw-Escort + Mallet Swing Arcs!
-    const p = state.player;
+    // 11. Dora & Enzo — Equal Co-Op Miniature Figurines + Orbiting Saw-Escorts + Mallet Swing Arcs!
     if (hasBp(state, 'orbiting-blades')) {
-      for (let k = 0; k < 2; k++) {
-        const a = p.orbitAngle + k * Math.PI;
-        const bx = p.x + Math.cos(a) * 64;
-        const by = p.y + Math.sin(a) * 64;
+      const orbiters = [
+        { who: state.dora, color: '#ffe378' },
+        { who: state.enzo, color: '#52e69c' },
+      ];
+      for (const { who, color } of orbiters) {
+        const bx = who.x + Math.cos(who.orbitAngle) * 56;
+        const by = who.y + Math.sin(who.orbitAngle) * 56;
         ctx.save();
         ctx.translate(bx, by);
         ctx.rotate(this.time * 14);
-        ctx.strokeStyle = '#ffe378';
+        ctx.strokeStyle = color;
         ctx.fillStyle = '#f55c7a';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -509,29 +515,72 @@ export class TinkervaleRenderer {
       ctx.restore();
     }
 
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.fillStyle = 'rgba(12, 8, 6, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(0, 22, 30, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Subtle warm workshop spotlight halo beneath Dora & Enzo
-    ctx.strokeStyle = 'rgba(255, 227, 120, 0.65)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 6, 36, 0, Math.PI * 2);
-    ctx.stroke();
-    if (Math.cos(p.angle) < -0.2) ctx.scale(-1, 1);
-    const heroImg = this.kitImgs[0];
-    if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
-      ctx.drawImage(heroImg, -46, -48, 92, 92);
-    } else {
-      ctx.fillStyle = '#fff3d6';
+    // Subtle warm partnership tether line when Dora & Enzo are within duet range
+    const pairDist = Math.hypot(state.dora.x - state.enzo.x, state.dora.y - state.enzo.y);
+    if (pairDist > 42 && pairDist < 420) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 227, 138, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 8]);
       ctx.beginPath();
-      ctx.arc(0, 0, 22, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(state.dora.x, state.dora.y + 8);
+      ctx.lineTo(state.enzo.x, state.enzo.y + 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
-    ctx.restore();
+
+    // Draw BOTH Dora and Enzo as equal-sized stop-motion figurines sorted by Y!
+    const partners = [
+      { actor: state.dora, img: this.doraImg, accent: '#ffe378', label: 'DORA' },
+      { actor: state.enzo, img: this.enzoImg, accent: '#52e69c', label: 'ENZO' },
+    ].sort((a, b) => a.actor.y - b.actor.y);
+
+    for (const { actor, img, accent, label } of partners) {
+      const isLead = state.activePartner === actor.id;
+      const strideBob = Math.hypot(actor.vx, actor.vy) > 18 ? Math.abs(Math.sin(this.time * 12)) * 4 : Math.sin(this.time * 3.5 + (actor.id === 'dora' ? 0 : 2)) * 1.5;
+      ctx.save();
+      ctx.translate(actor.x, actor.y);
+      ctx.fillStyle = 'rgba(12, 8, 6, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 24, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spotlight ring: solid bright gold/emerald for Active Lead, dashed soft ring for Autonomous Co-Op Partner!
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = isLead ? 0.92 : 0.56;
+      ctx.lineWidth = isLead ? 2.8 : 1.8;
+      if (!isLead) ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 8, isLead ? 31 : 27, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+
+      ctx.save();
+      ctx.translate(0, -strideBob);
+      if (Math.cos(actor.angle) < -0.2) ctx.scale(-1, 1);
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, -36, -42, 72, 72);
+      } else {
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Crisp name tag + LEAD crown beneath paws
+      ctx.font = isLead ? '900 10px system-ui, sans-serif' : '700 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(18, 12, 8, 0.92)';
+      const tag = isLead ? `★ ${label}` : label;
+      ctx.strokeText(tag, 0, 34);
+      ctx.fillStyle = accent;
+      ctx.fillText(tag, 0, 34);
+      ctx.restore();
+    }
 
     // 12. Projectiles (Arcing Acorn Shells, Ember Mines, Cannon Bolts, Saw-Discs!)
     const mineImg = this.foeImgs[7];
@@ -572,6 +621,12 @@ export class TinkervaleRenderer {
         ctx.beginPath();
         if (pr.kind === 'cannon') {
           ctx.roundRect(-14, -5, 28, 10, 4);
+        } else if (pr.kind === 'key_spark') {
+          ctx.moveTo(15, 0);
+          ctx.lineTo(0, -8);
+          ctx.lineTo(-12, 0);
+          ctx.lineTo(0, 8);
+          ctx.closePath();
         } else {
           ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
         }

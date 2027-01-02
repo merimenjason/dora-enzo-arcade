@@ -39,6 +39,7 @@ export function emptyInput(): InputState {
     aimY: null,
     bashTap: false,
     pulseTap: false,
+    switchPartner: false,
     placePadId: null,
     placeAtNearest: false,
     selectContraption: null,
@@ -97,20 +98,30 @@ export function computeBotInput(state: TinkervaleState): InputState {
   }
 
   const p = state.player;
+  // Swap cleanly between Dora (close-range knockback) and Enzo (Key-Spark + Super-Overclock) as equal partners!
+  const needsSuperCrank = state.contraptions.some((c) => c.jamTimer > 0 || c.overclockTimer < 1.2);
+  if (needsSuperCrank && state.activePartner === 'dora' && state.contraptions.length >= 2) {
+    inp.switchPartner = true;
+  } else if (!needsSuperCrank && lead && state.activePartner === 'enzo' && Math.hypot(lead.x - state.dora.x, lead.y - state.dora.y) < 220) {
+    inp.switchPartner = true;
+  }
+
   if (lead) {
     const dx = lead.x - p.x;
     const dy = lead.y - p.y;
     const dist = Math.hypot(dx, dy) || 1;
     inp.aimX = lead.x;
     inp.aimY = lead.y;
-    if (dist > 62) {
+    const idealDist = state.activePartner === 'enzo' ? 165 : 62;
+    if (dist > idealDist) {
       inp.moveX = dx / dist;
       inp.moveY = dy / dist;
     }
-    if (dist <= 112 && p.bashCd <= 0) {
+    const strikeRange = state.activePartner === 'enzo' ? 280 : 112;
+    if (dist <= strikeRange && p.bashCd <= 0) {
       inp.bashTap = true;
     }
-    // Trigger Enzo's Wind-Up Magnet-Pulse whenever ready and enemies are present
+    // Trigger Dora & Enzo's Tandem Carillon Pulse whenever ready and enemies are present
     if (p.pulseCd <= 0 && state.invaders.length >= 2) {
       inp.pulseTap = true;
     }

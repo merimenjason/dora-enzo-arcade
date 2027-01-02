@@ -267,10 +267,10 @@ export const CONTRAPTION_LIST: ContraptionSpec[] = [
 export const KIT_LIST: KitSpec[] = [
   {
     id: 'spanner',
-    name: 'Brass Spanner',
-    emblem: '🔧',
-    title: 'Balanced Workshop Tactician',
-    desc: 'Crisp mallet knockbacks, instant contraption overclocks, and 115 starting Cogs. Starts with Coil-Boosted Mallet.',
+    name: 'Tandem Workshop Kit',
+    emblem: '🔧🔑',
+    title: 'Balanced Co-Op Partnership',
+    desc: 'Balanced power for Dora’s Spanner-Mallet and Enzo’s Wind-Up Key-Spark, with 115 starting Cogs. Starts with Coil-Boosted Duo Tools.',
     cost: 0,
     startCogs: 115,
     hearthBonus: 0,
@@ -335,12 +335,12 @@ export const BLUEPRINTS: BlueprintSpec[] = [
   // SPRINGCRAFT (4)
   {
     id: 'coil-mallet',
-    name: 'Coil-Boosted Mallet',
+    name: 'Coil-Boosted Duo Tools',
     school: 'spring',
     rarity: 'common',
     icon: '🔧',
-    shortDesc: 'Dora’s Mallet deals +35% damage, knocks enemies 30% farther, and extends Overclock +2s.',
-    flavor: 'Tempered walnut grip wrapped in double-wound watchmaker coils.',
+    shortDesc: 'Dora’s Mallet & Enzo’s Key-Spark deal +35% damage, launch foes 30% farther, and extend Overclock +2s.',
+    flavor: 'Matched brass tools wound on the same watchmaker lathe by Dora & Enzo.',
   },
   {
     id: 'bumper-dominoes',
@@ -386,8 +386,8 @@ export const BLUEPRINTS: BlueprintSpec[] = [
     school: 'pyro',
     rarity: 'common',
     icon: '🔥',
-    shortDesc: 'Dora’s Mallet swings burst a fiery ember fan dealing +26 burn damage in front.',
-    flavor: 'Warm hearth sparks leap from every spanner strike.',
+    shortDesc: 'Dora’s Mallet swings & Enzo’s Key-Sparks ignite invaders for +26 ember burn damage.',
+    flavor: 'Warm hearth sparks leap whenever either partner strikes.',
   },
   {
     id: 'twin-barrels',
@@ -433,8 +433,8 @@ export const BLUEPRINTS: BlueprintSpec[] = [
     school: 'saw',
     rarity: 'rare',
     icon: '🎡',
-    shortDesc: 'Two miniature brass buzzsaws continuously orbit Dora & Enzo, slicing invaders on contact.',
-    flavor: 'Turns Dora’s sprint into a walking miniature lumber-mill.',
+    shortDesc: 'Twin miniature brass buzzsaws orbit both Dora and Enzo separately, slicing invaders on contact.',
+    flavor: 'Turns both partners’ sprints into twin miniature sawmills.',
   },
   {
     id: 'clock-ripper',
@@ -458,12 +458,12 @@ export const BLUEPRINTS: BlueprintSpec[] = [
   },
   {
     id: 'static-spanner',
-    name: 'Static Spanner',
+    name: 'Static Spanner & Key',
     school: 'voltaic',
     rarity: 'common',
     icon: '🌩️',
-    shortDesc: 'Dora’s Mallet hits zap 3 nearby invaders with 22-damage chain lightning.',
-    flavor: 'One clank of brass sends sparks leaping down the cobblestone lane.',
+    shortDesc: 'Dora’s Mallet & Enzo’s Key-Spark hits zap 3 nearby invaders with 22-damage chain lightning.',
+    flavor: 'One clank of brass or turn of the key sends sparks leaping down the lane.',
   },
   {
     id: 'overvolt-chime',
@@ -471,8 +471,8 @@ export const BLUEPRINTS: BlueprintSpec[] = [
     school: 'voltaic',
     rarity: 'rare',
     icon: '🔔',
-    shortDesc: 'Enzo’s Wind-Up Pulse cools down 28% faster and shocks every enemy inside its ring.',
-    flavor: 'A crystal bell toll that rattles every wind-up spring in the valley.',
+    shortDesc: 'Dora & Enzo’s Tandem Carillon Pulse cools down 28% faster and shocks every foe in both rings.',
+    flavor: 'A twin crystal bell toll that rattles every wind-up spring in the valley.',
   },
   {
     id: 'storm-capacitor',
@@ -500,7 +500,7 @@ export const BLUEPRINTS: BlueprintSpec[] = [
     school: 'resin',
     rarity: 'common',
     icon: '🟨',
-    shortDesc: 'Resin-coated invaders take +30% extra damage from ALL contraptions and Dora’s Mallet.',
+    shortDesc: 'Resin-coated invaders take +30% extra damage from ALL contraptions and both partners.',
     flavor: 'Turns sturdy tin armor brittle as caramelized sugar.',
   },
   {
@@ -595,7 +595,7 @@ export const MASTERWORK_SYNERGIES: MasterworkSpec[] = [
     schools: ['master', 'voltaic'],
     icon: '🔔',
     emblem: '🔑⚡',
-    desc: 'Master-Key + Voltaic: Enzo’s Wind-Up Pulse arcs synchronized golden lightning from EVERY contraption simultaneously!',
+    desc: 'Master-Key + Voltaic: Dora & Enzo’s Tandem Carillon Pulse arcs golden lightning from EVERY contraption simultaneously!',
     accent: '#68ffca',
   },
   {
@@ -613,7 +613,7 @@ export const MASTERWORK_SYNERGIES: MasterworkSpec[] = [
     schools: ['master', 'resin'],
     icon: '💛',
     emblem: '🔑🍯',
-    desc: 'Master-Key + Resin-Lore: Every wave start mends +2 Hearth HP, mints +35 bonus Cogs, and grants Dora a Brass Ward!',
+    desc: 'Master-Key + Resin-Lore: Every wave start mends +2 Hearth HP, mints +35 bonus Cogs, and grants Dora & Enzo a Brass Ward!',
     accent: '#ffe378',
   },
 ];

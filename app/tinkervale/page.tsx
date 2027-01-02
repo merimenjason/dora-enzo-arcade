@@ -37,10 +37,12 @@ import {
   serializeSave,
   startNewRun,
   stepGame,
+  switchActivePartner,
   upgradeCost,
   type BenchUpgrades,
   type GamePhase,
   type InputState,
+  type PartnerId,
   type TinkervaleState,
 } from '@/lib/tinkervale-game';
 import { TinkervaleRenderer } from '@/lib/tinkervale-scene';
@@ -61,6 +63,8 @@ interface HudSnap {
   maxHearthHp: number;
   runScore: number;
   selectedContraption: ContraptionId;
+  activePartner: PartnerId;
+  partnerSpeaker: 'dora' | 'enzo' | 'duo';
   bashCd: number;
   pulseCd: number;
   combo: number;
@@ -113,6 +117,8 @@ function snapOf(s: TinkervaleState, dk: string): HudSnap {
     maxHearthHp: s.maxHearthHp,
     runScore: s.runScore,
     selectedContraption: s.selectedContraption,
+    activePartner: s.activePartner,
+    partnerSpeaker: s.partnerSpeaker,
     bashCd: s.player.bashCd,
     pulseCd: s.player.pulseCd,
     combo: s.player.combo,
@@ -154,8 +160,8 @@ function snapOf(s: TinkervaleState, dk: string): HudSnap {
 const UPGRADE_INFO: { key: keyof BenchUpgrades; title: string; desc: string }[] = [
   { key: 'hearth', title: 'Reinforced Music-Box Hearth', desc: '+3 Max Hearth HP on every miniature diorama.' },
   { key: 'coffer', title: 'Glazier’s Brass Pouch', desc: '+25 Starting Brass Cogs at the beginning of each run.' },
-  { key: 'mallet', title: 'Tempered Spanner-Head', desc: '+15% Dora Mallet damage & knockback launch force.' },
-  { key: 'overclock', title: 'Enzo’s Master Mainspring', desc: '+18% Contraption Overclock duration per rank.' },
+  { key: 'mallet', title: 'Tempered Spanner & Key', desc: '+15% Dora Mallet & Enzo Key-Spark damage and launch force.' },
+  { key: 'overclock', title: 'Tandem Master Mainspring', desc: '+18% Contraption Overclock duration for both Dora & Enzo.' },
 ];
 
 export default function TinkervalePage() {
@@ -169,6 +175,7 @@ export default function TinkervalePage() {
   const hoverPadRef = useRef<number | null>(null);
   const queuedBashRef = useRef(false);
   const queuedPulseRef = useRef(false);
+  const queuedSwitchRef = useRef(false);
   const queuedPlacePadRef = useRef<number | null>(null);
   const queuedPlaceNearestRef = useRef(false);
   const queuedSellPadRef = useRef<number | null>(null);
@@ -345,6 +352,11 @@ export default function TinkervalePage() {
         syncHud();
         return ok;
       },
+      switchPartner: () => {
+        const next = switchActivePartner(state);
+        syncHud();
+        return next;
+      },
       openWorkshop: () => {
         state.phase = 'workshop';
         syncHud();
@@ -361,6 +373,7 @@ export default function TinkervalePage() {
           aimY: inp?.aimY ?? null,
           bashTap: inp?.bashTap ?? false,
           pulseTap: inp?.pulseTap ?? false,
+          switchPartner: inp?.switchPartner ?? false,
           placePadId: inp?.placePadId ?? null,
           placeAtNearest: inp?.placeAtNearest ?? false,
           selectContraption: inp?.selectContraption ?? null,
@@ -385,7 +398,7 @@ export default function TinkervalePage() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
       keysRef.current.add(k);
 
       if (k === 'p' || k === 'escape') {
@@ -399,6 +412,7 @@ export default function TinkervalePage() {
 
       if (k === ' ') queuedBashRef.current = true;
       if (k === 'e') queuedPulseRef.current = true;
+      if (k === 'tab' || k === 'c') queuedSwitchRef.current = true;
       if (k === 'f') queuedPlaceNearestRef.current = true;
       if (k >= '1' && k <= '6') {
         const idx = Number(k) - 1;
@@ -447,6 +461,7 @@ export default function TinkervalePage() {
             aimY: pointerWorldRef.current?.y ?? null,
             bashTap: queuedBashRef.current,
             pulseTap: queuedPulseRef.current,
+            switchPartner: queuedSwitchRef.current,
             placePadId: queuedPlacePadRef.current,
             placeAtNearest: queuedPlaceNearestRef.current,
             selectContraption: queuedSelectRef.current,
@@ -454,6 +469,7 @@ export default function TinkervalePage() {
           };
           queuedBashRef.current = false;
           queuedPulseRef.current = false;
+          queuedSwitchRef.current = false;
           queuedPlacePadRef.current = null;
           queuedPlaceNearestRef.current = false;
           queuedSelectRef.current = null;
@@ -608,19 +624,55 @@ export default function TinkervalePage() {
       {hud.phase === 'playing' && (
         <div className="tv-hud">
           <div className="tv-hud-top">
-            <div className="tv-hud-card">
-              <div className="tv-row" style={{ justifyContent: 'space-between', fontWeight: 800, fontSize: '0.86rem' }}>
+            <div className="tv-hud-card" style={{ pointerEvents: 'auto' }}>
+              <div className="tv-row" style={{ justifyContent: 'space-between', fontWeight: 800, fontSize: '0.84rem' }}>
                 <span style={{ color: hud.hearthHp <= 4 ? '#ff7682' : '#ffe378' }}>
                   ❤️ Hearth {hud.hearthHp}/{hud.maxHearthHp}
                 </span>
                 <span style={{ color: '#52e69c' }}>⚙️ {hud.cogs} Cogs</span>
               </div>
+              <div className="tv-partner-bar" style={{ marginTop: 6 }}>
+                <button
+                  type="button"
+                  className={`tv-partner-pill ${hud.activePartner === 'dora' ? 'lead-dora' : ''}`}
+                  onClick={() => {
+                    const s = stateRef.current;
+                    if (s && s.activePartner !== 'dora') {
+                      switchActivePartner(s);
+                      syncHud();
+                    }
+                  }}
+                  title="Lead as Dora: Brass Spanner-Mallet knockback & Domino Bowls (Tab / C)"
+                >
+                  <img src="/art/tinkervale/dora.webp" alt="Dora" className="tv-partner-ava" />
+                  <span>{hud.activePartner === 'dora' ? '★ Dora' : 'Dora · AI'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`tv-partner-pill ${hud.activePartner === 'enzo' ? 'lead-enzo' : ''}`}
+                  onClick={() => {
+                    const s = stateRef.current;
+                    if (s && s.activePartner !== 'enzo') {
+                      switchActivePartner(s);
+                      syncHud();
+                    }
+                  }}
+                  title="Lead as Enzo: Wind-Up Key-Spark bolt & Super-Overclock crank (Tab / C)"
+                >
+                  <img src="/art/tinkervale/enzo.webp" alt="Enzo" className="tv-partner-ava" />
+                  <span>{hud.activePartner === 'enzo' ? '★ Enzo' : 'Enzo · AI'}</span>
+                </button>
+              </div>
               <div className="tv-row" style={{ marginTop: 6 }}>
                 <span className={`tv-pill-mini ${hud.bashCd <= 0.04 ? 'hot' : ''}`}>
-                  {hud.bashCd <= 0.04 ? 'SPACE/CLICK · MALLET' : `MALLET ${hud.bashCd.toFixed(1)}s`}
+                  {hud.bashCd <= 0.04
+                    ? hud.activePartner === 'dora'
+                      ? 'SPACE · MALLET'
+                      : 'SPACE · KEY-SPARK'
+                    : `ACTION ${hud.bashCd.toFixed(1)}s`}
                 </span>
                 <span className={`tv-pill-mini ${hud.pulseCd <= 0.04 ? 'hot' : ''}`}>
-                  {hud.pulseCd <= 0.04 ? 'E · WIND-UP PULSE' : `PULSE ${hud.pulseCd.toFixed(1)}s`}
+                  {hud.pulseCd <= 0.04 ? 'E · TANDEM PULSE' : `PULSE ${hud.pulseCd.toFixed(1)}s`}
                 </span>
               </div>
             </div>
@@ -704,7 +756,23 @@ export default function TinkervalePage() {
 
               {hud.enzoLineTimer > 0 && hud.enzoLine && (
                 <div className="tv-hud-card" style={{ maxWidth: 420, fontSize: '0.78rem', color: '#fff4e0' }}>
-                  <strong style={{ color: '#52e69c' }}>Enzo:</strong> {hud.enzoLine}
+                  <strong
+                    style={{
+                      color:
+                        hud.partnerSpeaker === 'dora'
+                          ? '#ffe378'
+                          : hud.partnerSpeaker === 'enzo'
+                            ? '#52e69c'
+                            : '#70f5b5',
+                    }}
+                  >
+                    {hud.partnerSpeaker === 'dora'
+                      ? 'Dora:'
+                      : hud.partnerSpeaker === 'enzo'
+                        ? 'Enzo:'
+                        : 'Dora & Enzo:'}
+                  </strong>{' '}
+                  {hud.enzoLine}
                 </div>
               )}
             </div>
@@ -724,14 +792,17 @@ export default function TinkervalePage() {
                   />
                 </div>
                 <div className="tv-row">
+                  <button type="button" className="tv-btn tv-btn-ghost" onClick={() => { queuedSwitchRef.current = true; }}>
+                    ⇄ TAG
+                  </button>
                   <button type="button" className="tv-btn tv-btn-brass" onClick={() => { queuedPlaceNearestRef.current = true; }}>
                     🔨 BUILD
                   </button>
                   <button type="button" className="tv-btn tv-btn-emerald" onClick={() => { queuedBashRef.current = true; }}>
-                    🔧 BASH
+                    {hud.activePartner === 'dora' ? '🔧 BASH' : '🔑 SPARK'}
                   </button>
                   <button type="button" className="tv-btn" onClick={() => { queuedPulseRef.current = true; }}>
-                    🔑 PULSE
+                    ✨ TANDEM
                   </button>
                 </div>
               </div>
@@ -756,10 +827,11 @@ export default function TinkervalePage() {
                 <div className="tv-eyebrow">Game 166 · Handcrafted Diorama Contraption Defense</div>
                 <h1 className="tv-h1">Tinkervale</h1>
                 <p className="tv-copy">
-                  Pilot Dora &amp; Enzo directly across four handcrafted stop-motion miniature tabletops. Place coiled
-                  Spring-Flippers, Acorn Mortars, Spin-Saws, Tesla Bell-Spires, Honey-Tar Cauldrons, and Clockwork
-                  Cannons—then wade in with Dora’s Spanner-Mallet to overclock towers, punt invaders into domino chains,
-                  and shatter four colossal Wind-Up Bosses!
+                  Team up as equal co-op partners <strong>Dora &amp; Enzo</strong> across four handcrafted stop-motion
+                  miniature tabletops! Swap freely between <strong>Dora</strong> (Brass Spanner-Mallet knockbacks &amp;
+                  Domino Bowls) and <strong>Enzo</strong> (piercing Wind-Up Key-Sparks &amp; Super-Overclocks) while
+                  your partner fights autonomously beside you—then chime together for a{' '}
+                  <strong>Tandem Carillon Pulse</strong> against four colossal Wind-Up Bosses!
                 </p>
               </div>
 
@@ -792,9 +864,10 @@ export default function TinkervalePage() {
               </div>
 
               <div className="tv-hud-card" style={{ fontSize: '0.76rem', color: '#e6d6c3' }}>
-                <strong>Controls:</strong> Move <code>WASD</code>/Arrows · Click Brass Sockets (or <code>1–6</code> +{' '}
-                <code>F</code>) to Build/Upgrade · Click/<code>Space</code> Mallet Bash &amp; <strong>Overclock</strong>{' '}
-                · <code>E</code>/Right-Click Enzo’s Wind-Up Pulse · Pause <code>P</code>
+                <strong>Controls:</strong> Move <code>WASD</code>/Arrows · <code>Tab</code>/<code>C</code>{' '}
+                <strong>Swap Dora ↔ Enzo</strong> · Click Brass Sockets (or <code>1–6</code>+<code>F</code>) to Build ·
+                Click/<code>Space</code> Partner Strike · <code>E</code>/Right-Click <strong>Tandem Pulse</strong> ·{' '}
+                Pause <code>P</code>
               </div>
             </div>
           </div>
