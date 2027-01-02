@@ -1,9 +1,27 @@
 // Pure data & tactical roguelite catalogue for PRISMKEEP (Game 165 of Dora & Enzo's Arcade).
 // Zero DOM dependencies — shared cleanly by the time-slice engine, AI bot, tests, and client UI.
 
-export type PrismSpectrum = 'amber' | 'emerald' | 'sapphire' | 'ruby' | 'amethyst' | 'gilded';
-export type LensId = 'sunfacet' | 'chronospire' | 'amberguard' | 'starrefract';
-export type SanctumNodeKind = 'combat' | 'shop' | 'shrine' | 'vault' | 'boss';
+export type PrismSpectrum = 'amber' | 'emerald' | 'sapphire' | 'ruby' | 'amethyst' | 'gilded' | 'ivory' | 'obsidian';
+export type LensId =
+  | 'sunfacet'
+  | 'chronospire'
+  | 'amberguard'
+  | 'starrefract'
+  | 'sunwing'
+  | 'clockhorn'
+  | 'rosefire'
+  | 'ecliptic';
+export type SanctumNodeKind =
+  | 'combat'
+  | 'shop'
+  | 'shrine'
+  | 'vault'
+  | 'boss'
+  | 'elite'
+  | 'defence'
+  | 'storm'
+  | 'gamble'
+  | 'puzzle';
 
 export interface LensSpec {
   id: LensId;
@@ -12,6 +30,7 @@ export interface LensSpec {
   title: string;
   desc: string;
   cost: number;
+  recipe?: [number, number];
   maxHp: number;
   maxBounces: number;
   sliceDamage: number;
@@ -27,6 +46,7 @@ export interface GlassShardSpec {
   rarity: 'common' | 'rare' | 'mythic';
   icon: string;
   price: number;
+  cursed?: boolean;
   shortDesc: string;
   detail: string;
 }
@@ -91,6 +111,8 @@ export const SPECTRUM_META: Record<PrismSpectrum, { label: string; color: string
   sapphire: { label: 'Sapphire Chrono', color: '#58bfff', icon: '🔷' },
   ruby: { label: 'Ruby Flare', color: '#ff5266', icon: '♦️' },
   amethyst: { label: 'Amethyst Astral', color: '#c48aff', icon: '🔮' },
+  ivory: { label: 'Ivory Choir', color: '#ffefce', icon: '♬' },
+  obsidian: { label: 'Obsidian Eclipse', color: '#dc99f9', icon: '☾' },
   gilded: { label: 'Gilded Lead', color: '#ffe073', icon: '☀️' },
 };
 
@@ -100,7 +122,7 @@ export const LENS_LIST: LensSpec[] = [
     name: 'Sun-Facet Blade',
     emblem: '☀',
     title: 'Balanced Prism Tactician',
-    desc: '2 Mirror Ricochets per Prism-Slice and crisp blink control. Starts with Prismatic Split.',
+    desc: 'Two banks per slice. Start with Prismatic Split.',
     cost: 0,
     maxHp: 6,
     maxBounces: 2,
@@ -114,7 +136,7 @@ export const LENS_LIST: LensSpec[] = [
     name: 'Chrono-Spire',
     emblem: '⌛',
     title: 'Time-Still Grandmaster',
-    desc: '+55% Time-Still reserve and wider Astrolabe beams. Starts with Pendulum Haste.',
+    desc: '55% more time and wider Pulse beams. Start with Pendulum Haste.',
     cost: 115,
     maxHp: 5,
     maxBounces: 2,
@@ -128,7 +150,7 @@ export const LENS_LIST: LensSpec[] = [
     name: 'Amber Vanguard',
     emblem: '❖',
     title: 'Domino Shatter Bulwark',
-    desc: '+2 Max HP and brutal +22% domino wall-slam force. Starts with Lead-Glass Impact.',
+    desc: 'Two extra hearts and 22% stronger slices. Start with Lead-Glass Impact.',
     cost: 155,
     maxHp: 8,
     maxBounces: 2,
@@ -142,7 +164,7 @@ export const LENS_LIST: LensSpec[] = [
     name: 'Star-Refractor',
     emblem: '✦',
     title: 'Triple-Bank Geometry Ace',
-    desc: '+1 extra Mirror Ricochet bounce (3 banks!) and deadly crits. Starts with Astrolabe Star.',
+    desc: 'Three banks and a higher critical chance. Start with Astrolabe Star.',
     cost: 195,
     maxHp: 5,
     maxBounces: 3,
@@ -150,6 +172,66 @@ export const LENS_LIST: LensSpec[] = [
     timeReserve: 1.18,
     startShard: 'astrolabe-star',
     accent: '#c48aff',
+  },
+  {
+    id: 'sunwing',
+    name: 'Sunwing',
+    emblem: '✧',
+    title: 'Seraph’s Fire',
+    cost: 0,
+    recipe: [0, 1],
+    maxHp: 6,
+    maxBounces: 2,
+    sliceDamage: 1,
+    timeReserve: 1.12,
+    startShard: 'daybreak',
+    accent: '#ffdf7a',
+    desc: 'Perfect shots surround your landing with a sunburst. Start with Daybreak.',
+  },
+  {
+    id: 'clockhorn',
+    name: 'Clockhorn',
+    emblem: '♜',
+    title: 'Midnight Replay',
+    cost: 0,
+    recipe: [2, 3],
+    maxHp: 5,
+    maxBounces: 2,
+    sliceDamage: 0.92,
+    timeReserve: 1.35,
+    startShard: 'second-hand',
+    accent: '#76dfff',
+    desc: 'A perfect shot replays at half strength. Start with Second Hand.',
+  },
+  {
+    id: 'rosefire',
+    name: 'Rosefire',
+    emblem: '❂',
+    title: 'Living Furnace',
+    cost: 0,
+    recipe: [4, 5],
+    maxHp: 7,
+    maxBounces: 2,
+    sliceDamage: 1.05,
+    timeReserve: 0.95,
+    startShard: 'banked-coals',
+    accent: '#ff7293',
+    desc: 'When hit, detonate a ring that destroys incoming shots. Start with Banked Coals.',
+  },
+  {
+    id: 'ecliptic',
+    name: 'Ecliptic',
+    emblem: '◐',
+    title: 'The Last Meridian',
+    cost: 0,
+    recipe: [6, 7],
+    maxHp: 5,
+    maxBounces: 3,
+    sliceDamage: 1,
+    timeReserve: 1.15,
+    startShard: 'umbra',
+    accent: '#c38af7',
+    desc: 'Every mirror in a bank shot strikes the closest foe. Start with Umbra.',
   },
 ];
 
@@ -162,7 +244,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🔶',
     price: 45,
-    shortDesc: 'Prism-Slices launch foes with heavy domino knockback; wall slams deal +32 bonus dmg!',
+    shortDesc: 'Launch enemies farther. Wall slams deal 42 base damage.',
     detail: 'Slamming enemies into cathedral walls or other sentinels shatters armor in an amber shockwave.',
   },
   {
@@ -172,7 +254,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🧱',
     price: 50,
-    shortDesc: 'Knocking a foe into another foe stuns both and deals 36 shattering collision dmg.',
+    shortDesc: 'A collision stuns both ordinary foes and hits the second for 38 base damage.',
     detail: 'Turns tight cathedral formations into explosive stained-glass billiard chain reactions.',
   },
   {
@@ -182,7 +264,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '💥',
     price: 68,
-    shortDesc: 'Landing at the end of a Prism-Slice blasts all foes within 135px for 30 dmg.',
+    shortDesc: 'Landing blasts nearby enemies for 30 base damage.',
     detail: 'Finishes every surgical blink-dash with a golden cathedral floor shock-ring.',
   },
   {
@@ -192,7 +274,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '⚒️',
     price: 95,
-    shortDesc: 'Ignores all armor, +38% damage to Bosses, and every wall-slam heals 10% Time-Still.',
+    shortDesc: 'Pierce ordinary armour. Gain 38% Archon damage and 12% time per wall slam.',
     detail: 'Cracks heavy gothic plating cleanly with every single banked Prism-Slice.',
   },
 
@@ -204,7 +286,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '💚',
     price: 45,
-    shortDesc: 'Banking off a Mirror Pillar fires 2 homing emerald crystal shards for 20 dmg each.',
+    shortDesc: 'Each mirror bank fires two homing rays for 20 base damage each.',
     detail: 'Refracts your dash energy through cathedral mirrors into seeking emerald splinters.',
   },
   {
@@ -214,7 +296,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🪞',
     price: 52,
-    shortDesc: '+1 extra Mirror Ricochet bounce and +22% damage per consecutive bank-shot!',
+    shortDesc: 'Add one bounce and raise the damage bonus per bank from 16% to 28%.',
     detail: 'Rewards multi-angle geometric bank shots with escalating emerald-laser lethality.',
   },
   {
@@ -224,7 +306,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '❇️',
     price: 68,
-    shortDesc: 'Defeated foes shatter into 4 piercing emerald prism needles across the sanctum.',
+    shortDesc: 'Each enemy shatters into four piercing rays on defeat.',
     detail: 'Turns every clean tactical KO into a dazzling kaleidoscope crossfire.',
   },
   {
@@ -234,7 +316,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '👑',
     price: 95,
-    shortDesc: 'All homing prism rays pierce 2 extra targets and deal +45% refracted damage.',
+    shortDesc: 'Mirror and shatter rays pierce two extra targets and deal 45% more damage.',
     detail: 'Elevates mirror geometry into room-sweeping emerald brilliance.',
   },
 
@@ -246,7 +328,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🔷',
     price: 45,
-    shortDesc: 'Time-Still refills 45% faster and Prism-Slices recharge immediately on any mirror bank.',
+    shortDesc: 'Time-Still recharges faster. Bank shots recover in 0.08s.',
     detail: 'Keeps Dora flowing seamlessly between slow-mo tactical reads and blinding dashes.',
   },
   {
@@ -256,7 +338,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '⏱️',
     price: 52,
-    shortDesc: 'Enemy projectiles move 30% slower and aiming in Time-Still boosts next slice +28%.',
+    shortDesc: 'Ordinary enemy shots fly 30% slower. Aiming in Time-Still boosts the slice by 28%.',
     detail: 'Gives surgical clarity to thread the needle through dense boss patterns.',
   },
   {
@@ -266,7 +348,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '👤',
     price: 68,
-    shortDesc: 'Every Prism-Slice leaves a phantom echo that strikes the path again 0.35s later.',
+    shortDesc: 'Your path repeats at 65% strength after 0.35s.',
     detail: 'Double-strikes every enemy along your geometric ricochet line.',
   },
   {
@@ -276,7 +358,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '🕰️',
     price: 95,
-    shortDesc: 'Releasing from Time-Still freezes non-boss foes for 0.8s and extends dash reach +25%.',
+    shortDesc: 'Extend reach by 25%. Releasing Time-Still freezes ordinary foes for 0.8s.',
     detail: 'Locks the cathedral clockwork in place while Dora executes impossible multi-kills.',
   },
 
@@ -288,7 +370,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '♦️',
     price: 45,
-    shortDesc: 'Your Prism-Slice trail ignites as a ruby laser line scorching foes for 24 dmg.',
+    shortDesc: 'Each slice burns enemies along its path for 24 extra base damage.',
     detail: 'Leaves glowing leaded-ruby beams etched across the marble after every blink.',
   },
   {
@@ -298,7 +380,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🔥',
     price: 52,
-    shortDesc: 'Slicing through enemy shots reflects them back as explosive 2.4x homing ruby bolts!',
+    shortDesc: 'Slice through bullets to send them back as homing bolts with 58 base damage.',
     detail: 'Converts boss bullet-hells into devastating counter-artillery.',
   },
   {
@@ -308,7 +390,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '🌹',
     price: 68,
-    shortDesc: 'Critical slices erupt in a 140px crimson glass-shatter wave dealing 34 area dmg.',
+    shortDesc: 'Critical slices blast other foes within 140 px for 34 base damage.',
     detail: 'Pairs lethal accuracy with blazing cathedral-wide splashes.',
   },
   {
@@ -318,7 +400,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '❤️‍🔥',
     price: 95,
-    shortDesc: '+2 Max HP, +25% base slice damage, and heal +1 HP on clearing every sanctum.',
+    shortDesc: 'Gain two maximum hearts and 25% stronger slices. Heal one heart between chambers.',
     detail: 'Infuses Dora’s prism rapier with the living furnace of the Ruby Bell-Foundry.',
   },
 
@@ -330,7 +412,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🔮',
     price: 45,
-    shortDesc: 'Enzo’s Astrolabe Pulse (E) drops a living Prism Mirror & links beams for 38 dmg!',
+    shortDesc: 'Raise Pulse beam damage from 32 to 44.',
     detail: 'Build your own mirror triangles anywhere in the sanctum and detonate them on command.',
   },
   {
@@ -340,7 +422,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🌌',
     price: 50,
-    shortDesc: 'Astrolabe Pulse cooldown drops 35% and Mirror Beams arc to +2 nearby foes.',
+    shortDesc: 'Recharge Pulse in 2.1s and link two extra mirrors.',
     detail: 'Lets Enzo rapidly weave constellations of amethyst refractions mid-fight.',
   },
   {
@@ -350,7 +432,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '🌠',
     price: 68,
-    shortDesc: 'Detonating Astrolabe Mirrors erases enemy shots along every beam and grants +15% crit.',
+    shortDesc: 'Erase bullets along Pulse beams. Add 15 percentage points to critical chance.',
     detail: 'Turns geometric constellations into defensive sanctuary zones.',
   },
   {
@@ -360,7 +442,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '🪐',
     price: 95,
-    shortDesc: 'Every Prism-Slice automatically triggers an amethyst star-beam from the nearest mirror!',
+    shortDesc: 'Each slice fires a beam at a foe from the nearest mirror.',
     detail: 'Synchronizes Dora’s blade with Enzo’s astrolabe for constant orbital crossfire.',
   },
 
@@ -372,7 +454,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '☀️',
     price: 45,
-    shortDesc: '+25% Critical Slice chance; every crit drops +8 bonus Lumina Shards.',
+    shortDesc: 'Add 25 percentage points to critical chance. Earn eight Lumina per critical hit.',
     detail: 'Burnished gold tracery sharpens every stroke and funds lavish Glassworks drafts.',
   },
   {
@@ -382,7 +464,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'common',
     icon: '🔔',
     price: 50,
-    shortDesc: 'Each consecutive combo hit adds +10% damage (up to +90% at 9+ combo).',
+    shortDesc: 'Gain 10% slice damage per combo hit, up to 90%.',
     detail: 'Turns rapid mirror-bank chains into resonant cathedral crescendos.',
   },
   {
@@ -392,7 +474,7 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'rare',
     icon: '🛡️',
     price: 68,
-    shortDesc: 'Gain +1 Gilded Ward after every Sanctum and +1 Ward when opening a Reliquary.',
+    shortDesc: 'Gain one Ward between chambers and when opening a reliquary.',
     detail: 'Wraps Dora and Enzo in luminous leaded glass that shrugs off stray strikes.',
   },
   {
@@ -402,12 +484,87 @@ export const GLASS_SHARDS: GlassShardSpec[] = [
     rarity: 'mythic',
     icon: '🌟',
     price: 95,
-    shortDesc: 'Every 4th combo hit rings a 260px golden bell nova dealing 58 dmg & clearing enemy shots!',
+    shortDesc: 'Every fourth combo hit rings the bell, clearing nearby shots and dealing 58 base damage.',
     detail: 'Tolls the cathedral’s master bell on rhythm, shattering bosses and bullet patterns alike.',
   },
+  ...facets(),
 ];
 
-// 6 Named Rose-Window Evolutions (activate automatically when holding >=1 Shard from BOTH paired spectrums!)
+// Facet prices reflect risk as well as rarity. A curse always states its drawback up front.
+function facets(): GlassShardSpec[] {
+  const cards: [PrismSpectrum, string, string, GlassShardSpec['rarity'], string, boolean?][] = [
+    ['amber', 'buttress', 'Flying Buttress', 'common', 'Domino impacts deal 45% more damage.'],
+    ['amber', 'fault', 'Fault Line', 'rare', 'Two mirror banks in one shot blast the landing for 45 damage.'],
+    ['amber', 'loadstone', 'Lodestone', 'mythic', 'Pulses tow loose sentinels toward your newest mirror.'],
+    ['amber', 'blind-ram', 'Blind Ram', 'rare', 'Lose 20% slice damage. Domino damage triples.', true],
+    ['emerald', 'daybreak', 'Daybreak', 'common', 'Your first mirror bank each fight restores one Ward.'],
+    ['emerald', 'malachite', 'Malachite Needle', 'rare', 'Prism rays deal 25% more damage to armoured targets.'],
+    ['emerald', 'bough', 'Forking Bough', 'mythic', 'A perfect mirror bank fires an additional pair of homing rays.'],
+    [
+      'emerald',
+      'tarnish',
+      'Tarnished Silver',
+      'rare',
+      'Unbanked slices deal 35% less damage. Banked slices deal 35% more.',
+      true,
+    ],
+    ['sapphire', 'second-hand', 'Second Hand', 'common', 'Each perfect release restores 12% of Time-Still.'],
+    ['sapphire', 'stasis', 'Still Life', 'rare', 'Pulses stun ordinary sentinels within 260 px for one second.'],
+    ['sapphire', 'hourglass', 'Cut Hourglass', 'mythic', 'Your first hit each fight restores full Time-Still and resets Pulse.'],
+    ['sapphire', 'arrears', 'Borrowed Time', 'rare', 'Each slice costs 12% Time-Still. Echoes deal 75% more damage.', true],
+    ['ruby', 'banked-coals', 'Banked Coals', 'common', 'Mirror bank shots light a 24 damage flare on the final mirror.'],
+    ['ruby', 'chisel', 'Ruby Chisel', 'rare', 'Deal 20% extra slice damage to targets under half health.'],
+    ['ruby', 'starfall', 'Starfall', 'mythic', 'A perfect slice detonates a flare on Enzo’s last mirror.'],
+    ['ruby', 'hot-glass', 'Molten Edge', 'rare', 'Lose two maximum hearts for 32% stronger direct slices.', true],
+    ['amethyst', 'fulcrum', 'Fulcrum', 'common', 'Perfect cuts take half a second off Pulse recovery.'],
+    ['amethyst', 'third-eye', 'Third Eye', 'rare', 'Every Pulse restores 18% of Time-Still.'],
+    ['amethyst', 'lodestar', 'Lodestar', 'mythic', 'Each Pulse fires a homing ray from every mirror you placed.'],
+    ['amethyst', 'black-star', 'Black Star', 'rare', 'Pulse beams deal 65% more damage but recharge 1.5s slower.', true],
+    ['gilded', 'folio', 'Enzo’s Ledger', 'common', 'Collect four extra Lumina for each sentinel defeated.'],
+    ['gilded', 'investment', 'Dividend', 'rare', 'Entering combat with 100 Lumina grants one Ward.'],
+    ['gilded', 'writ', 'Golden Writ', 'mythic', 'An Archon defeat grants a redraw and 65 extra Lumina.'],
+    ['gilded', 'tithe', 'Blood Tithe', 'rare', 'Lose one maximum heart. Earn 12 extra Lumina per foe.', true],
+    ['ivory', 'refrain', 'Refrain', 'common', 'The third slice in each fight adds a half-strength echo.'],
+    ['ivory', 'chorister', 'Chorister', 'common', 'Slay a sentinel to refill 8% Time-Still.'],
+    ['ivory', 'requiem', 'Requiem', 'rare', 'Clearing a sentinel stuns nearby ordinary foes for 0.5s.'],
+    ['ivory', 'metronome', 'Metronome', 'mythic', 'Every third perfect shot restores a heart.'],
+    ['ivory', 'silence', 'Vow of Silence', 'rare', 'Beams deal 50% less damage. Perfect slices gain 40%.', true],
+    [
+      'ivory',
+      'fugue',
+      'Wild Fugue',
+      'mythic',
+      'Miss the perfect window and lose 10% Time-Still. Perfect shots repeat at 60% strength.',
+      true,
+    ],
+    ['obsidian', 'umbra', 'Umbra', 'common', 'Deal 18% extra damage while below half Time-Still.'],
+    ['obsidian', 'equinox', 'Equinox', 'rare', 'Bank off two mirrors to erase nearby enemy shots.'],
+    ['obsidian', 'gravity', 'Dark Matter', 'rare', 'Pulses repel nearby enemy fire but drain 20% Time-Still.', true],
+    [
+      'obsidian',
+      'singularity',
+      'Singularity',
+      'mythic',
+      'Start with one less maximum heart. Pulse draws foes inward and hits for 60 damage.',
+      true,
+    ],
+    ['obsidian', 'midnight', 'Midnight Oath', 'mythic', 'Lose one maximum heart. Double bank shots deal 75% more damage.', true],
+    ['obsidian', 'debt', 'Shadow Debt', 'rare', 'Pay five Lumina per slice if available. All slices deal 18% more damage.', true],
+  ];
+  return cards.map(([spectrum, id, name, rarity, shortDesc, cursed]) => ({
+    spectrum,
+    id,
+    name,
+    rarity,
+    shortDesc,
+    detail: shortDesc,
+    cursed,
+    icon: SPECTRUM_META[spectrum].icon,
+    price: cursed ? 35 : rarity === 'mythic' ? 95 : rarity === 'rare' ? 68 : 45,
+  }));
+}
+
+// The catalogue lists every pairing. The frame holds only two active roses.
 export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
   {
     id: 'solar-kaleidoscope',
@@ -415,7 +572,7 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '❖',
     spectrums: ['amber', 'emerald'],
     icon: '❇️',
-    desc: 'Amber + Emerald: Every Mirror Pillar bank-shot bursts 4 piercing amber-emerald prism rays!',
+    desc: 'Each mirror bank fires four piercing rays.',
   },
   {
     id: 'chrono-mirage',
@@ -423,7 +580,7 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '⌛',
     spectrums: ['sapphire', 'ruby'],
     icon: '👤',
-    desc: 'Sapphire + Ruby: Every Prism-Slice leaves a ruby-sapphire Time-Echo that replays your entire slash!',
+    desc: 'Each slice repeats at 95% strength after 0.35s.',
   },
   {
     id: 'zodiac-pentagram',
@@ -431,7 +588,7 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '✦',
     spectrums: ['emerald', 'amethyst'],
     icon: '🔮',
-    desc: 'Emerald + Amethyst: Astrolabe Pulse links ALL mirrors & pillars into a giant star-beam web!',
+    desc: 'Pulse links every pair of mirrors less than 620 px apart.',
   },
   {
     id: 'cathedral-supernova',
@@ -439,7 +596,7 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '☀',
     spectrums: ['ruby', 'gilded'],
     icon: '🌟',
-    desc: 'Ruby + Gilded: Critical slices & wall-slams ring a 250px golden supernova clearing enemy shots!',
+    desc: 'Critical slices and wall slams blast nearby foes and clear enemy shots.',
   },
   {
     id: 'astral-freeze',
@@ -447,7 +604,7 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '❄',
     spectrums: ['sapphire', 'amethyst'],
     icon: '🌠',
-    desc: 'Sapphire + Amethyst: Releasing Time-Still converts nearby enemy shots into friendly homing crystals!',
+    desc: 'Releasing Time-Still turns nearby enemy shots into friendly homing crystals.',
   },
   {
     id: 'stained-aegis',
@@ -455,15 +612,106 @@ export const ROSE_EVOLUTIONS: RoseEvolutionSpec[] = [
     emblem: '🛡',
     spectrums: ['amber', 'gilded'],
     icon: '🛡️',
-    desc: 'Amber + Gilded: Every 3rd mirror bank or wall-slam mends +1 Ward and blasts a golden shock-ring!',
+    desc: 'Every third mirror bank or wall slam restores one Ward and unleashes a shockwave.',
   },
+  ...newRoses(),
 ];
 
+function newRoses(): RoseEvolutionSpec[] {
+  const pairs: [string, string, string, PrismSpectrum, PrismSpectrum, string][] = [
+    ['orchestra', 'Guillotine Orchestra', '♬', 'amber', 'ivory', 'Every fourth slice repeats the last three paths at 38% power.'],
+    ['hall', 'Infinite Hall', '∞', 'emerald', 'ivory', 'Bank shots leave miniature mirrors for four seconds.'],
+    ['canon', 'Midnight Canon', '♪', 'sapphire', 'ivory', 'Pulse replays your last slice at 65% power.'],
+    ['chorus', 'Crimson Chorus', '✺', 'ruby', 'ivory', 'Every third perfect release sends out a ring of six rays.'],
+    [
+      'guillotine',
+      'Heaven’s Guillotine',
+      '△',
+      'amethyst',
+      'ivory',
+      'Pulse strikes the triangle between your new mirror and its two nearest neighbours.',
+    ],
+    ['choir', 'Gilded Choir', '☊', 'gilded', 'ivory', 'Each Archon kill grants one heart and 80 Lumina.'],
+    ['elegy', 'Eclipse Waltz', '◐', 'obsidian', 'ivory', 'Each perfect shot without a mirror bank restores a Ward.'],
+    [
+      'black-hole',
+      'Black Hole Cathedral',
+      '◉',
+      'amber',
+      'obsidian',
+      'During Time-Still mirrors attract ordinary foes and hostile shots.',
+    ],
+    [
+      'plague',
+      'The Glass Plague',
+      '☣',
+      'emerald',
+      'obsidian',
+      'Fallen sentinels scatter fractures, damaging neighbours and making survivors vulnerable.',
+    ],
+    [
+      'horizon',
+      'Event Horizon',
+      '✧',
+      'sapphire',
+      'obsidian',
+      'Pulse in Time-Still with half a reserve to spend it on a beam collapse.',
+    ],
+    [
+      'abyss',
+      'The Black Furnace',
+      '☄',
+      'ruby',
+      'obsidian',
+      'Your first hit in each fight clears all bullets and calls a ring of rays.',
+    ],
+    ['void', 'Veil of Stars', '✴', 'amethyst', 'obsidian', 'Pulse mirrors shatter approaching shots within 60 px.'],
+    [
+      'indulgence',
+      'Golden Eclipse',
+      '☽',
+      'gilded',
+      'obsidian',
+      'Every second perfect mirror bank earns 12 Lumina and restores a Ward.',
+    ],
+    [
+      'pendulum',
+      'Brass Pendulum',
+      '⌁',
+      'amber',
+      'sapphire',
+      'Each mirror bank stuns nearby sentinels for 0.6s and restores 9% Time-Still.',
+    ],
+  ];
+  return pairs.map(([id, name, emblem, a, b, desc]) => ({ id, name, emblem, spectrums: [a, b], icon: emblem, desc }));
+}
+
 export const GLASSWORKS_UPGRADES: GlassworksUpgradeSpec[] = [
-  { id: 'vessel', name: 'Annealed Crystal Vessel', desc: '+1 Max HP at the start of every cathedral run.', maxRank: 4, baseCost: 50, stepCost: 45 },
-  { id: 'edge', name: 'Diamond-Cut Facet', desc: '+10% Base Prism-Slice & Beam damage per rank.', maxRank: 4, baseCost: 55, stepCost: 50 },
-  { id: 'chrono', name: 'Brass Escapement Gear', desc: '+15% Time-Still reserve & +15% Lumina found per rank.', maxRank: 4, baseCost: 45, stepCost: 40 },
-  { id: 'coffer', name: 'Glazier’s Starting Coffer', desc: 'Begin every run with +35 Lumina Shards for Enzo’s Cart.', maxRank: 3, baseCost: 60, stepCost: 55 },
+  {
+    id: 'vessel',
+    name: 'Annealed Crystal Vessel',
+    desc: '+1 Max HP at the start of every cathedral run.',
+    maxRank: 4,
+    baseCost: 50,
+    stepCost: 45,
+  },
+  { id: 'edge', name: 'Diamond-Cut Facet', desc: '+10% base slice damage per rank.', maxRank: 4, baseCost: 55, stepCost: 50 },
+  {
+    id: 'chrono',
+    name: 'Brass Escapement Gear',
+    desc: '+15% time reserve and enemy Lumina per rank.',
+    maxRank: 4,
+    baseCost: 45,
+    stepCost: 40,
+  },
+  {
+    id: 'coffer',
+    name: 'Glazier’s Starting Coffer',
+    desc: 'Start with 35 extra Lumina per rank.',
+    maxRank: 3,
+    baseCost: 60,
+    stepCost: 55,
+  },
 ];
 
 export const SENTINEL_CATALOG: Record<SentinelId, SentinelSpec> = {
@@ -654,7 +902,7 @@ export function dailySanctumForDate(dateKey: string): {
     h = Math.imul(h, 16777619) >>> 0;
   }
   const lens = LENS_LIST[h % LENS_LIST.length].id;
-  const rareOrMythic = GLASS_SHARDS.filter((s) => s.rarity !== 'common');
+  const rareOrMythic = GLASS_SHARDS.filter((s) => s.rarity !== 'common' && !s.cursed && s.id !== lensById(lens).startShard);
   const bonus = rareOrMythic[(h >>> 4) % rareOrMythic.length];
   const titles = [
     'Equinox Rose Trial',

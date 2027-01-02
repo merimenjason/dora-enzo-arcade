@@ -23,15 +23,15 @@ import {
   serializeSave,
   startNewRun,
   stepGame,
-  useShrineRestore,
+  useShrineRestore as restore,
 } from '../.checks/prismkeep-game.js';
 
 const NO_INPUT = { moveX: 0, moveY: 0, aimHold: false, sliceRelease: false, pulseTap: false };
 
 // 1. Catalogue sanity
-assert.equal(LENS_LIST.length, 4, 'Expected 4 Prism Lenses');
-assert.equal(GLASS_SHARDS.length, 24, 'Expected 24 Stained-Glass Shards');
-assert.equal(ROSE_EVOLUTIONS.length, 6, 'Expected 6 Rose-Window Evolutions');
+assert.equal(LENS_LIST.length, 8, 'Expected 8 Prism Lenses');
+assert.equal(GLASS_SHARDS.length, 60, 'Expected 60 Stained-Glass Shards');
+assert.equal(ROSE_EVOLUTIONS.length, 20, 'Expected 20 Rose-Window Evolutions');
 assert.equal(SANCTUMS.length, 4, 'Expected 4 Cathedral Sanctums & Archons');
 assert.equal(GLASSWORKS_UPGRADES.length, 4, 'Expected 4 Glassworks Upgrades');
 
@@ -49,7 +49,7 @@ function runSample(seed) {
         sliceRelease: i % 30 === 20,
         pulseTap: i === 45,
       },
-      FIXED_DT
+      FIXED_DT,
     );
   }
   return {
@@ -108,7 +108,10 @@ assert.deepEqual(runSample(16542), runSample(16542), 'Same seed + inputs must pr
   startNewRun(s, { mode: 'standard', seed: 16505 });
   s.shards.push('astrolabe-star', 'prismatic-split');
   s.activeRoses = activeRoseEvolutions(s.shards);
-  assert(s.activeRoses.some((r) => r.id === 'zodiac-pentagram'), 'Emerald + Amethyst must awaken ZODIAC PENTAGRAM');
+  assert(
+    s.activeRoses.some((r) => r.id === 'zodiac-pentagram'),
+    'Emerald + Amethyst must awaken ZODIAC PENTAGRAM',
+  );
   const mirrorsBefore = s.mirrors.length;
   stepGame(s, { moveX: 0, moveY: 0, aimHold: false, sliceRelease: false, pulseTap: true }, FIXED_DT);
   assert.equal(s.mirrors.length, mirrorsBefore + 1, 'Astrolabe Pulse must place a living Prism Mirror');
@@ -117,15 +120,22 @@ assert.deepEqual(runSample(16542), runSample(16542), 'Same seed + inputs must pr
 
 // 6. All 6 Rose-Window Evolutions activate & announce cleanly
 {
-  const roses = activeRoseEvolutions(['lead-impact', 'prismatic-split', 'pendulum-haste', 'ruby-wake', 'astrolabe-star', 'gilded-edge']);
-  assert.equal(roses.length, 6, 'Holding all 6 spectrums must activate all 6 Rose-Window Evolutions');
+  const roses = activeRoseEvolutions([
+    'lead-impact',
+    'prismatic-split',
+    'pendulum-haste',
+    'ruby-wake',
+    'astrolabe-star',
+    'gilded-edge',
+  ]);
+  assert.equal(roses.length, 7, 'Holding the original six spectrums unlocks 7 Rose-Window Evolutions');
 
   const s = createGameState(16506);
   startNewRun(s, { mode: 'standard', seed: 16506 });
   s.phase = 'draft';
   selectDraftShard(s, 'lead-impact'); // pairs with starter prismatic-split -> SOLAR KALEIDOSCOPE!
   assert(s.activeRoses.some((r) => r.id === 'solar-kaleidoscope'));
-  assert(s.bannerText.includes('ROSE-WINDOW AWAKENED'));
+  assert(s.events.some((e) => e.type === 'rose_unlock' && e.label === 'SOLAR KALEIDOSCOPE'));
 }
 
 // 7. Hidden Golden Rose Reliquary discovery
@@ -166,7 +176,7 @@ assert.deepEqual(runSample(16542), runSample(16542), 'Same seed + inputs must pr
   s.player.hp = 2;
   pickRoute(s, 0);
   assert.equal(s.phase, 'shrine');
-  useShrineRestore(s);
+  restore(s);
   assert.equal(s.player.hp, s.player.maxHp);
 }
 
@@ -254,7 +264,11 @@ assert.deepEqual(runSample(16542), runSample(16542), 'Same seed + inputs must pr
   target.x = s.player.x + 150;
   target.y = s.player.y;
   target.hp = 500;
-  stepGame(s, { moveX: 0, moveY: 0, aimHold: false, sliceRelease: true, pulseTap: false, aimX: target.x, aimY: target.y }, FIXED_DT);
+  stepGame(
+    s,
+    { moveX: 0, moveY: 0, aimHold: false, sliceRelease: true, pulseTap: false, aimX: target.x, aimY: target.y },
+    FIXED_DT,
+  );
   assert.equal(s.echoes.length, 1, 'Chrono-Mirage must queue a Time-Echo');
   const hpAfterFirst = target.hp;
   // Advance 0.4s so Time-Echo fires!
@@ -271,7 +285,16 @@ assert.deepEqual(runSample(16542), runSample(16542), 'Same seed + inputs must pr
   s.phase = 'route';
   s.routeChoices = [{ kind: 'boss', title: 'Archon', desc: 'Boss', icon: '👑', rewardHint: 'Next' }];
   pickRoute(s, 0);
-  s.shards.push('great-rose-bell', 'ruby-wake', 'gilded-edge', 'lead-impact', 'prismatic-split', 'pendulum-haste', 'astrolabe-star', 'flare-parry');
+  s.shards.push(
+    'great-rose-bell',
+    'ruby-wake',
+    'gilded-edge',
+    'lead-impact',
+    'prismatic-split',
+    'pendulum-haste',
+    'astrolabe-star',
+    'flare-parry',
+  );
   s.activeRoses = activeRoseEvolutions(s.shards);
   s.player.combo = 75;
   s.player.comboTimer = 3.8;
